@@ -1,0 +1,76 @@
+package com.radr.app.data.navigation
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Looper
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.LocationProvider
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.tasks.await
+
+class FusedLocationProviderAdapter(
+    context: Context,
+    private val client: FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context),
+) : LocationProvider {
+
+    @SuppressLint("MissingPermission")
+    override suspend fun lastKnownLocation(): LocationFix? {
+        val loc = runCatching { client.lastLocation.await() }.getOrNull() ?: return null
+        return loc.toLocationFix()
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = callbackFlow {
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+            .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(500L))
+            .build()
+
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                trySend(loc.toLocationFix())
+            }
+        }
+
+        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        awaitClose { client.removeLocationUpdates(callback) }
+    }
+
+    private fun android.location.Location.toLocationFix(): LocationFix = LocationFix(
+        point = GeoPoint(latitude = latitude, longitude = longitude),
+        horizontalAccuracyMeters = accuracy.toDouble(),
+        speedMetersPerSecond = speed.toDouble(),
+        bearingDegrees = if (hasBearing()) bearing.toDouble() else null,
+        timestampEpochMs = time,
+    )
+}
+
+// Emits a deterministic sequence of GPS fixes for offline route-progression tests and M0 hardware demos.
+class ReplayLocationProvider(
+    private val fixes: List<LocationFix>,
+    private val emitDelayMs: Long = 1_000L,
+) : LocationProvider {
+
+    override suspend fun lastKnownLocation(): LocationFix? = fixes.firstOrNull()
+
+    override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = flow {
+        val cadenceMs = if (emitDelayMs >= 0L) emitDelayMs else intervalMs
+        for ((index, fix) in fixes.withIndex()) {
+            if (index > 0 && cadenceMs > 0L) {
+                delay(cadenceMs)
+            }
+            emit(fix)
+        }
+    }
+}
