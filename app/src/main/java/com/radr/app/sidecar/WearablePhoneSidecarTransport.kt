@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandAckPayload
@@ -30,6 +31,11 @@ class WearablePhoneSidecarTransport(
     private val dataClient = Wearable.getDataClient(context)
     private val messageClient = Wearable.getMessageClient(context)
     private val capabilityClient = Wearable.getCapabilityClient(context)
+    private val nodeClient = Wearable.getNodeClient(context)
+
+    init {
+        capabilityClient.addLocalCapability(SidecarCapabilities.PHONE)
+    }
 
     override val incomingCommands: Flow<WatchCommandPayload> = callbackFlow {
         val listener = MessageClient.OnMessageReceivedListener { event ->
@@ -89,16 +95,22 @@ class WearablePhoneSidecarTransport(
     }
 
     private suspend fun resolvePreferredWatchNodeId(): String? {
-        val capabilityInfo = runCatching {
+        val capabilityNodes = runCatching {
             capabilityClient.getCapability(
                 SidecarCapabilities.WATCH,
                 CapabilityClient.FILTER_REACHABLE,
-            ).await()
-        }.getOrNull() ?: return null
+            ).await().nodes
+        }.getOrDefault(emptySet())
+        pickPreferredNode(capabilityNodes)?.let { return it.id }
 
-        val nodes = capabilityInfo.nodes
+        // Fall back to connectedNodes when GMS static capability replication lags on fresh installs or emulators.
+        val connected = runCatching { nodeClient.connectedNodes.await() }.getOrDefault(emptyList())
+        return pickPreferredNode(connected)?.id
+    }
+
+    private fun pickPreferredNode(nodes: Collection<Node>): Node? {
         if (nodes.isEmpty()) return null
-        return nodes.firstOrNull { it.isNearby }?.id ?: nodes.first().id
+        return nodes.firstOrNull { it.isNearby } ?: nodes.first()
     }
 
     private companion object {
