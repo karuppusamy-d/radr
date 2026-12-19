@@ -345,7 +345,7 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
         calls.append(list(cmd))
         assert env is not None and env["RCLONE_CONFIG_R2_PROVIDER"] == "Cloudflare"
         if "lsjson" in cmd:
-            return subprocess.CompletedProcess(cmd, 0, stdout='{"Size": 100}', stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout='[{"Name":"catalog.json","Size":100}]', stderr="")
         assert "copyto" in cmd
         Path(cmd[-1]).write_text(json.dumps(sample_cat) + "\n", encoding="ascii")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -360,7 +360,7 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
     # Corrupt downloaded catalog raises PipelineError and leaves no partial file.
     def fake_run_corrupt(cmd, *, env=None, capture=False, check=True, **kw):
         if "lsjson" in cmd:
-            return subprocess.CompletedProcess(cmd, 0, stdout='{"Size": 10}', stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout='[{"Name":"catalog.json","Size":10}]', stderr="")
         Path(cmd[-1]).write_text('{"bad": true}\n', encoding="ascii")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
@@ -370,3 +370,40 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
         publish.fetch_catalog(bad_dest, bucket="radr-packs")
     assert not bad_dest.exists()
     assert not bad_dest.with_name(bad_dest.name + ".part").exists()
+
+
+def test_fetch_catalog_empty_s3_prefix(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish, "require_tools", lambda names: None)
+    monkeypatch.setattr(publish, "_r2_env", lambda: {})
+
+    def empty_bucket(cmd, **kwargs):
+        assert "lsjson" in cmd, "attempted to download a missing catalog"
+        if "--stat" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"IsDir":true,"Size":-1}')
+        assert cmd[-1].rstrip("/") == "r2:bucket/prod/catalog/v1"
+        return subprocess.CompletedProcess(cmd, 0, stdout='[{"Name":"backup.json"}]')
+
+    monkeypatch.setattr(publish, "run", empty_bucket)
+    dest = tmp_path / "published.json"
+    assert not publish.fetch_catalog(dest, bucket="bucket", prefix="/prod/")
+
+
+def test_fetch_catalog_absent_rejects_stale_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(publish, "require_tools", lambda names: None)
+    monkeypatch.setattr(publish, "_r2_env", lambda: {})
+    monkeypatch.setattr(publish, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 3))
+    dest = tmp_path / "published.json"
+    dest.write_text("stale catalog")
+    with pytest.raises(common.PipelineError, match="already exists"):
+        publish.fetch_catalog(dest, bucket="bucket", prefix="/prod/")
+    assert dest.read_text() == "stale catalog"
+
+
+def test_publish_rejects_same_size_corruption_before_first_upload(tmp_path, monkeypatch):
+    doc = _sample_manifest(tmp_path)
+    manifest.write_json(tmp_path / "manifest.json", doc)
+    artifact = tmp_path / "places.sqlite.zst"
+    artifact.write_bytes(b"x" * artifact.stat().st_size)
+    monkeypatch.setattr(publish, "_upload_one", lambda *a, **kw: pytest.fail("started upload"))
+    with pytest.raises(common.PipelineError, match="places.sqlite.zst"):
+        publish.publish_pack(tmp_path, region_id="in-goa", build_id=doc["build_id"], bucket="bucket", dry_run=True)

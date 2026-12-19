@@ -10,7 +10,7 @@ import shlex
 from pathlib import Path
 
 from radr_region_builder import manifest
-from radr_region_builder.common import PipelineError, log, require_tools, run
+from radr_region_builder.common import PipelineError, log, require_tools, run, sha256_file
 
 IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 MUTABLE_CACHE_CONTROL = "public, max-age=300"
@@ -159,6 +159,8 @@ def publish_pack(
             raise PipelineError(
                 f"artifact {artifact.name} size {artifact.stat().st_size} != manifest {entry['compressed_bytes']}"
             )
+        if sha256_file(artifact) != entry["sha256"]:
+            raise PipelineError(f"artifact {artifact.name} does not match its manifest sha256")
         upload_plan.append(
             (artifact, _join_key(prefix, f"packs/{region_id}/{build_id}/{entry['filename']}"), IMMUTABLE_CACHE_CONTROL)
         )
@@ -207,13 +209,23 @@ def fetch_catalog(dest: Path, *, bucket: str, prefix: str = "") -> bool:
     env = _r2_env()
     key = _join_key(prefix, "catalog/v1/catalog.json")
 
-    stat_result = run(_verify_cmd(bucket, key), env=env, capture=True, check=False)
-    # rclone exit codes 3 (directory not found) and 4 (file not found) mean no catalog is published yet.
-    if stat_result.returncode in (3, 4):
+    # On S3, lsjson --stat can report a missing object as an empty directory with exit code 0.
+    parent, name = key.rsplit("/", 1)
+    listing = run(["rclone", "--config", "/dev/null", "lsjson", "--files-only", "--max-depth", "1",
+                   "--no-modtime", "--no-mimetype", f"r2:{bucket}/{parent}/"], env=env, capture=True, check=False)
+    if listing.returncode in (3, 4):
+        entries = []
+    elif listing.returncode != 0:
+        detail = (listing.stderr or "").strip()[-2000:]
+        raise PipelineError(f"failed to check remote catalog r2:{bucket}/{key} (exit {listing.returncode}): {detail}")
+    else:
+        entries = json.loads(listing.stdout)
+        if not isinstance(entries, list) or not all(isinstance(e, dict) and e.get("Name") for e in entries):
+            raise PipelineError(f"invalid rclone listing for r2:{bucket}/{parent}")
+    if not any(e["Name"] == name for e in entries):
+        if dest.exists():
+            raise PipelineError(f"remote catalog is absent but {dest} already exists")
         return False
-    if stat_result.returncode != 0:
-        detail = (stat_result.stderr or "").strip()[-2000:]
-        raise PipelineError(f"failed to check remote catalog r2:{bucket}/{key} (exit {stat_result.returncode}): {detail}")
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
