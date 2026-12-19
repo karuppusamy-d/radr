@@ -21,7 +21,7 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 
 ## 2. Capabilities and Manifest Configuration
 
-- **Capabilities (`res/xml/wear.xml`)**:
+- **Capabilities (`res/values/wear.xml`)**:
   - `:app` advertises `radr_phone_v1`.
   - `:wear` advertises `radr_watch_v1`.
   - Both sides discover peers via `CapabilityClient.getCapability(..., FILTER_REACHABLE)` and observe `CAPABILITY_CHANGED`. Never assume only one node is connected; prefer the nearby (`isNearby`) reachable node advertising the matching versioned capability.

@@ -9,9 +9,11 @@ The Android build toolchain for the phone (`app/`) and watch (`wear/`) modules, 
 | Gradle | 9.9.4 | `gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle plugin (AGP) | 9.5.3 | `agp` in `gradle/libs.versions.toml` |
 | Kotlin and the Compose compiler | 2.5.0 | `kotlin` in `gradle/libs.versions.toml` |
+| Compose BOM | 2026.12.00 | `composeBom` in `gradle/libs.versions.toml` |
+| Core library desugaring (`:app`) | `desugar_jdk_libs` 2.1.5 | `desugarJdkLibs` in `gradle/libs.versions.toml` |
 | `compileSdk` | 37.2 (both modules) | `compileSdk { version = release(37) { minorApiLevel = 2 } }` |
 | `targetSdk` | 36 (both modules) | `defaultConfig` |
-| `minSdk` | 24 phone, 30 watch | `defaultConfig` |
+| `minSdk` | 25 phone, 30 watch | `defaultConfig` (phone raised from 24 to 25 for Ferrostar 0.61.0) |
 
 ## How the versions depend on each other
 

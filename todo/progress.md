@@ -5,12 +5,12 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 ## Open
 
 ### M0 - Feasibility Spike
-- [ ] Upgrade `compose-bom` in `gradle/libs.versions.toml` from `2024.09.00` to a release aligned with Kotlin 2.5.0 and AGP 9.5.3.
-- [ ] Add pure Kotlin/JVM `:core:protocol` module implementing the Sidecar v1 schema, path/capability constants, `kotlinx.serialization` JSON codec, and golden tests. See `docs/specs/sidecar-protocol.md`.
-- [ ] Integrate Ferrostar (`com.stadiamaps.ferrostar`, pinned exact version) behind a narrow `NavigationEngine` adapter; verify Gradle dependency resolution against `org.maplibre.gl:android-sdk:13.8.0`, native ABIs, release shrinking, and 16 KB page alignment. See `docs/map-stack.md` and `docs/architecture.md`.
-- [ ] Validate offline PMTiles rendering (`pmtiles://file://<abs-path>`) with OLED neon style, bundled glyphs/sprite, and OSM attribution in airplane mode (Gate G2).
-- [ ] Implement `:app` `NavigationService` (`foregroundServiceType="location"`, `POST_NOTIFICATIONS`, `play-services-location` + deterministic GPS replay provider) and verify screen-off progression (Gates G3, G4).
-- [ ] Implement `:wear` Sidecar receiver (`standalone = false`, `res/xml/wear.xml` capabilities, `MessageClient` + `DataClient` split, `OngoingActivity` + foreground service + `AmbientLifecycleObserver`, monotonic freshness watchdog) and verify reconnect/recovery on real paired hardware (Gates G5, G6).
+- [x] Upgrade `compose-bom` in `gradle/libs.versions.toml` from `2024.09.00` to `2026.12.00` aligned with Kotlin 2.5.0 and AGP 9.5.3.
+- [x] Add pure Kotlin/JVM `:core:protocol` module implementing the Sidecar v1 schema, path/capability constants, `kotlinx.serialization` JSON codec, ordering/freshness/haptic rules, and golden tests. See `docs/specs/sidecar-protocol.md`.
+- [x] Integrate Ferrostar (`com.stadiamaps.ferrostar:core:0.61.0`) behind a narrow `NavigationEngine` adapter; verified Gradle dependency resolution against `org.maplibre.gl:android-sdk:13.8.0`, core library desugaring (`2.1.5`), `minSdk 25`, 4-ABI packaging, R8 release builds, and 16 KB ELF + APK alignment (Gate G1). See `docs/m0-feasibility-spike.md`.
+- [x] Implement `:app` offline PMTiles OLED style (`OfflineMapStyleBuilder` + `MapLibreHudView`), `NavigationSessionCoordinator` (2.5s heartbeat + idempotent commands), and `NavigationService` (`foregroundServiceType="location"` + deterministic motorcycle/bicycle replay engine).
+- [x] Implement `:wear` Sidecar receiver (`standalone = false`, `res/values/wear.xml` capabilities, `MessageClient` + `DataClient` split, `WatchNavigationService` + `OngoingActivity`, `AmbientLifecycleObserver` HUD, service-driven haptics, and monotonic freshness watchdog).
+- [ ] Run on-device paired phone + Wear OS hardware validation for Gates G2, G4, G5, and G6 (airplane-mode `.pmtiles` render, locked-phone FGS progression, real watch ambient/haptics, and Bluetooth disconnect/reconnect recovery). See `docs/m0-feasibility-spike.md`.
 
 ### M1 - Riding Prototype
 - [ ] Implement SAF `.pmtiles` import (atomic `.part` -> verify -> rename into `context.filesDir/maps/`), installed region list, active selection, and delete.
@@ -32,6 +32,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ## Done
 
+- [x] Completed M0 feasibility spike implementation and Gate G1 build/R8/16 KB alignment verification across `:core:protocol`, `:app`, and `:wear` (`docs/m0-feasibility-spike.md`) (2026-12-19).
 - [x] Finalized v1 product requirements, native Kotlin/Compose architecture, and Sidecar v1 protocol specs (`docs/product-requirements.md`, `docs/architecture.md`, `docs/specs/sidecar-protocol.md`) (2026-12-19).
 - [x] Bootstrapped EGM `README.md` contracts across root, `app/`, and `wear/` (19 files) (2026-12-19).
 - [x] Retired Flutter SDK setup for Radr v1 (staying 100% native Kotlin/Compose per `docs/architecture.md`) (2026-12-19).
