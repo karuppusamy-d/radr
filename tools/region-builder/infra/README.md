@@ -79,7 +79,7 @@ mb --all-enabled                           # the monthly run: builds, publishes,
 
 ## When something is left behind
 
-The driver deletes its VM from an `EXIT` trap, so only `SIGKILL`, a lost laptop or `--keep-server` leaves one running. Each provider lists and removes its builder VMs by label:
+The driver calls `vm-delete` from an `EXIT` trap unless you pass `--keep-server`. A failed deletion makes the run fail. Check for orphans after a cleanup failure, a lost laptop or a `SIGKILL`. Each provider lists and removes its builder VMs by label:
 
 ```sh
 gcp status && gcp cleanup                                # asks first; --yes skips the prompt

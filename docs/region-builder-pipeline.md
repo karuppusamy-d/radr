@@ -54,7 +54,7 @@ The first build on a machine also downloads Planetiler's global sources (land an
 6. **hash**: SHA-256 and byte counts of every file, compressed and uncompressed.
 7. **manifest**: `manifest.json`, validated against its schema; then the staging directory is renamed to `out/<region_id>/<build_id>/` in one step, so a half-built pack never appears in the output tree.
 
-`build_id` is the UTC start time, `YYYYMMDDTHHMMSSZ`. An existing pack directory is never overwritten.
+`build_id` is the UTC start time, `YYYYMMDDTHHMMSSZ`. The builder checks the ID format before starting work and writes the report into the staging directory before the final rename. An existing pack directory is never overwritten.
 
 ### Source stage
 
@@ -304,7 +304,7 @@ The app should check `sha256` after download and `uncompressed_sha256` after dec
 
 ## Catalog and R2 layout
 
-`catalog` writes `catalog.json` from the newest pack of each region in `out/`. Each entry repeats the manifest's identity, bbox and dates, adds `manifest_key`, `download_bytes` (sum of `compressed_bytes`), `install_bytes` (sum of `uncompressed_bytes`) and `tier` (`free`). With `--merge <published catalog>` it keeps every published region that this run did not rebuild, and never replaces a newer published build with an older one, so a run that builds one region cannot drop the others.
+`catalog` writes `catalog.json` from the newest pack of each region in `out/`. The monthly driver passes one `--pack <directory>` per successful build to limit the catalog to packs it will upload. Each entry repeats the manifest's identity, bbox and dates, adds `manifest_key`, `download_bytes` (sum of `compressed_bytes`), `install_bytes` (sum of `uncompressed_bytes`) and `tier` (`free`). With `--merge <published catalog>` it keeps every published region that this run did not rebuild, and never replaces a newer published build with an older one, so a run that builds one region cannot drop the others.
 
 Objects in the bucket (with an optional `R2_PREFIX`):
 
@@ -316,7 +316,9 @@ Objects in the bucket (with an optional `R2_PREFIX`):
 
 The bucket itself, its lifecycle rule and the tokens are set up once with [`infra/r2/r2.sh`](../tools/region-builder/infra/r2/README.md); `check-r2` (run by `r2.sh keys`) writes, stats, reads and deletes a probe object under `_radr-probe/` with the builder's own S3 key and lists the prefix.
 
-`publish` uploads in that order and checks each object's size after upload, so a reader never sees a manifest or catalog entry whose files are not there yet. Build ids make every pack path immutable; a rebuilt region gets a new directory. Credentials come only from the environment (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), through an rclone remote defined in environment variables with `--config /dev/null`, and are never written to disk or printed; `--dry-run` prints the upload plan with secrets redacted.
+`fetch-catalog` lists the parent prefix to detect a first publish. If the remote catalog is absent and the output file already exists, it stops to avoid merging stale data.
+
+`publish` checks every local artifact against its manifest size and SHA-256 before the first upload. It uploads in the order shown above and checks each object's size after upload, so a reader never sees a manifest or catalog entry whose files are not there yet. Build ids make every pack path immutable; a rebuilt region gets a new directory. Credentials come only from the environment (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), through an rclone remote defined in environment variables with `--config /dev/null`, and are never written to disk or printed; `--dry-run` prints the upload plan with secrets redacted.
 
 ## Region config
 
@@ -370,7 +372,7 @@ What a run does:
 2. Installs an `EXIT` trap, creates the VM, waits for Docker on it, and ships the tool with `git archive` over SSH stdin.
 3. Builds the image on the VM and builds each region in turn, with a log per region. A failed region is logged and skipped; the others still build and publish, and the script exits 1 at the end.
 4. Streams the R2 credentials over SSH stdin into a mode 600 file in `/dev/shm`, fetches the published catalog, merges this run's packs into it, publishes each pack and then the catalog, and deletes the credentials file.
-5. Copies manifests, build reports, `catalog.json` and logs to `tools/region-builder/out/<run_id>/` (gitignored), prints sizes, failures, elapsed hours and the provider's billing line, and the trap deletes the VM and its disk.
+5. Copies manifests, build reports, `catalog.json` and logs to `tools/region-builder/out/<run_id>/` (gitignored), prints sizes, failures, elapsed hours and the provider's billing line, and the trap deletes the VM and its disk. If deletion fails, the driver reports the VM name and exits with an error. Check the provider status and run cleanup to avoid ongoing charges.
 
 If the driver is killed with `SIGKILL`, loses its laptop, or ran with `--keep-server`, the provider's `status` lists what is left and `cleanup` deletes it after a prompt. A GCP spot VM can be preempted mid-build; the regions it had not finished fail, and their logs are lost with the VM.
 
@@ -397,7 +399,7 @@ Verification evidence from the Tamil Nadu pack (in `build-report.json`): all eig
 
 ## Tests
 
-`tools/region-builder/build.sh --no-build --dev test` runs the whole suite inside the image, with no network: 181 tests in about 8 seconds. They cover clipping (enclaves, buffers, a boundary split across two extracts, mixed snapshots), the admin fallback through a real `valhalla_build_admins`, the map codec and attribute filter, Valhalla builds of a fixture with a roundabout, a turn restriction, a oneway and a footway, the places schema, Tamil and accented search, R-Tree against index results, manifest and catalog validation and merging, the region config, the CLI with stubbed stages, and the R2 probe against a fake rclone. The shell scripts (`monthly-build.sh`, `gcp.sh`, `hetzner.sh`, `r2.sh`) are tested against fake `gcloud`, `hcloud`, `ssh`, `curl` and `docker` binaries that record their argv: command quoting through `vm-exec`, binary stdin, exit codes, the build, publish and delete order, keep-going after a failed region, idempotent setup, and that no secret reaches an argv or a log. `RADR_SKIP_VALHALLA_E2E=1` skips the fixture Valhalla builds. The shell tests also pass on the host under macOS `/bin/bash` 3.2 (`RADR_TEST_BASH=/bin/bash`, with pytest from `uvx pytest`), which is what an operator's Mac runs the driver with.
+`tools/region-builder/build.sh --no-build --dev test` runs the whole suite inside the image without network access. The tests cover clipping (enclaves, buffers, a boundary split across two extracts, mixed snapshots), the admin fallback through a real `valhalla_build_admins`, the map codec and attribute filter, Valhalla builds of a fixture with a roundabout, a turn restriction, a oneway and a footway, the places schema, Tamil and accented search, R-Tree against index results, manifest and catalog validation and merging, the region config, the CLI with stubbed stages, and the R2 probe against a fake rclone. The shell scripts (`monthly-build.sh`, `gcp.sh`, `hetzner.sh`, `r2.sh`) are tested against fake `gcloud`, `hcloud`, `ssh`, `curl` and `docker` binaries that record their argv: command quoting through `vm-exec`, binary stdin, exit codes, the build, publish and delete order, keep-going after a failed region, idempotent setup, and that no secret reaches an argv or a log. `RADR_SKIP_VALHALLA_E2E=1` skips the fixture Valhalla builds. The shell tests also pass on the host under macOS `/bin/bash` 3.2 (`RADR_TEST_BASH=/bin/bash`, with pytest from `uvx pytest`), which is what an operator's Mac runs the driver with.
 
 ## Known limits and follow-ups
 
