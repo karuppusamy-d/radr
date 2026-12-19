@@ -1,0 +1,77 @@
+# Radr System Architecture
+
+Status: Approved baseline (2026-12-19, validated via multi-model council review).
+
+## 1. Platform Decision: Native Kotlin and Jetpack Compose
+
+Radr stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) and `:wear` (Wear OS watch) for v1. Flutter is excluded from v1 scope.
+
+- **Rationale**: Both Gradle modules (`:app` and `:wear`), MapLibre Native Android (`13.8.0`), Ferrostar Android (`com.stadiamaps.ferrostar`), Android `location` Foreground Services, Play Services Wearable Data Layer (`19.0.0`), and Wear OS `OngoingActivity` / `AmbientLifecycleObserver` are native Android/Kotlin APIs. Adding a Flutter bridge would add build, rendering, and lifecycle complexity with no v1 benefit.
+- **Impact**: Treat Flutter SDK setup tasks as retired for Radr v1. Retain existing agent skill files only as generic workspace tooling unless explicitly removed later.
+
+## 2. Module Topology
+
+| Module | Type | Responsibility | Allowed Dependencies |
+|---|---|---|---|
+| `:core:protocol` | Pure Kotlin/JVM library | Sidecar wire DTOs, `protocolVersion`, Data Layer path and capability constants, `ThemeId`, `RiderProfile`, maneuver enums, `kotlinx.serialization` JSON codec, golden compatibility tests | Kotlin stdlib, `kotlinx.serialization.json`, JUnit (no Android, Compose, GMS, or Ferrostar) |
+| `:app` | Android phone app (`com.radr.app`) | Offline MapLibre/PMTiles rendering, Ferrostar + Valhalla routing adapter, Pelias geocoder adapter, `NavigationService` foreground service, SAF `.pmtiles` manager, `DataStore` preferences, Sidecar publisher | `:core:protocol`, Compose M3, MapLibre Native, Ferrostar, `play-services-wearable`, `play-services-location`, `datastore-preferences` |
+| `:wear` | Wear OS companion app (`com.radr.app`) | `OngoingActivity` + watch foreground service, `AmbientLifecycleObserver` OLED HUD, service-driven haptics, Sidecar receiver + freshness watchdog | `:core:protocol`, Wear Compose M3, `androidx.wear.ongoing`, `play-services-wearable`, `datastore-preferences` |
+
+Both `:app` and `:wear` must keep identical `applicationId = "com.radr.app"` and matching signing certificates (debug and release) for Wearable Data Layer pairing.
+
+## 3. Layered Architecture and State Management
+
+Both `:app` and `:wear` follow Presentation -> Domain -> Data:
+
+- **Presentation**: Stateless Jetpack Compose / Wear Compose screens driven by immutable `StateFlow` UI state data classes, with mobile and round/square Wear OS previews. Fix deprecated `window.statusBarColor` in [Theme.kt](../app/src/main/java/com/radr/app/ui/theme/Theme.kt#L63) using `enableEdgeToEdge()` and `WindowInsetsControllerCompat`.
+- **Domain**: Pure Kotlin use cases, navigation session state machine, speed-aware haptic cue scheduler, and narrow interfaces (`RoutingProvider`, `Geocoder`, `LocationProvider`, `RegionStore`, `SidecarTransport`). Wrap Ferrostar behind a thin `NavigationEngine` adapter so the app is not tightly coupled to pre-1.0 Ferrostar types.
+- **Data**: Concrete adapters for Ferrostar, Stadia Maps Valhalla/Pelias, `FusedLocationProviderClient` (plus a deterministic GPS replay `LocationProvider` for tests), SAF `.pmtiles` file store, Preferences `DataStore` (theme, units, rider profile, haptic/TTS toggles, installed region metadata reconciled with files on disk), and Wearable Data Layer clients.
+- **Dependency Injection**: Manual constructor injection via an app-scoped container (`AppContainer` / `WearContainer`). Defer Hilt unless module complexity justifies codegen overhead.
+
+## 4. Phone Navigation Lifecycle (`targetSdk` 36)
+
+Because riders pocket the phone while watching the wrist HUD, active navigation is owned by a dedicated `NavigationService`, never by `MainActivity`:
+
+- **Manifest permissions (`:app`)**: Declare `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and `POST_NOTIFICATIONS`. Do **not** request `ACCESS_BACKGROUND_LOCATION` in v1.
+- **Service declaration**: `<service android:name=".navigation.NavigationService" android:exported="false" android:foregroundServiceType="location" />`.
+- **Start and stop rules**:
+  1. Rider opens `:app`, grants fine location (handle approximate-only explicitly by blocking turn-by-turn start with a clear prompt), and taps Start Navigation while the activity is in the foreground.
+  2. `:app` starts `NavigationService` and immediately calls `startForeground()` with a persistent navigation notification and a Stop action (handle denied `POST_NOTIFICATIONS` gracefully without crashing).
+  3. `NavigationService` owns `FusedLocationProviderClient` updates, Ferrostar route progression, active route snapshot persistence, phone TTS (if enabled), and Sidecar publishing.
+  4. Watch commands (`STOP_NAV`, `SET_THEME`) only control an already-running session; a watch message must never attempt to cold-start a `location` foreground service from the background (blocked on Android 14+).
+  5. Stop, arrival, permission revocation, or unrecoverable failure releases location subscriptions, publishes terminal session state to the watch, and stops the service.
+
+## 5. Watch Lifecycle, Ambient Mode, and Haptics (`:wear`)
+
+- **Companion manifest**: Set `com.google.android.wearable.standalone` to `false` (Play Store recognizes `:wear` as a phone companion; note that watches paired to iOS or without the phone app will not install it). Add `android.permission.VIBRATE` and `android.permission.FOREGROUND_SERVICE` (plus `POST_NOTIFICATIONS` on Wear OS 4+ / API 33+).
+- **Ongoing Activity + Foreground Service**: While a navigation session is active, run a watch foreground service backing an `androidx.wear.ongoing.OngoingActivity` so Wear OS keeps the navigation session alive and lets the rider return directly from the watch face.
+- **Ambient Mode**: Implement `AmbientLifecycleObserver` in the watch HUD activity. Interactive mode displays full neon-on-black HUD with adaptive live updates; ambient mode renders a minimal, burn-in-safe, low-bit wireframe/text HUD without large filled neon shapes and with conservative freshness handling. Do not assume automatic wake-to-interactive from background Data Layer messages without validating hardware behavior.
+- **Service-driven speed-aware haptics**: Trigger vibration cues from the watch service (not UI composables) so haptics remain active in ambient mode. Compute cue timing from time-to-maneuver (starting target ~8s advance cue and ~3s imminent cue, clamped for min/max distances per rider profile) and deduplicate every cue by `(sessionId, routeRevision, maneuverId, cueStage)`. Suppress haptics immediately if state is `STALE`, `DISCONNECTED`, or `GPS_UNAVAILABLE`.
+
+## 6. Map, Ferrostar, and Toolchain Constraints
+
+- **MapLibre + PMTiles**: See [map-stack.md](map-stack.md). Local files live in `context.filesDir/maps/` and load via `pmtiles://file://<absolute path>`. Bundle offline glyphs and sprite in `asset://` or `file://`.
+- **Ferrostar integration**: Pin exact pre-1.0 Ferrostar versions in `gradle/libs.versions.toml`. Prefer Ferrostar core + our own MapLibre view (or enforce a single MapLibre Android version via Gradle constraints if using Ferrostar UI / `maplibre-compose`) and verify `./gradlew :app:dependencies`, native `.so` ABIs (`arm64-v8a`, `x86_64`), and 16 KB page alignment (`zipalign -c -P 16`).
+- **Toolchain housekeeping**: Upgrade `compose-bom` from `2024.09.00` to a release aligned with Kotlin 2.5.0 / AGP 9.5.3 ([build-toolchain.md](build-toolchain.md)). Keep `minSdk 24` on `:app` unless Ferrostar or MapLibre requires raising to `minSdk 26+` (verify during M0).
+- **Credentials and licensing**: Never commit API keys to git; inject dev Stadia Maps keys via git-ignored `local.properties` / `BuildConfig` for closed beta and add a backend proxy if moving to public launch. Maintain a release attribution checklist covering OSM (`ODbL`), Protomaps extract provenance, bundled fonts/sprites, and Stadia Maps terms (including route caching rights).
+
+## 7. Sidecar Protocol
+
+The full transport, message schema, heartbeat, and freshness contract is defined in [specs/sidecar-protocol.md](specs/sidecar-protocol.md).
+
+## 8. Feasibility Gates (Required Before Full Feature Buildout)
+
+Run hardware gates on a real paired Android phone and Wear OS watch (emulator-only results are insufficient for transport, ambient, and power gates):
+
+| Gate | Pass Condition |
+|---|---|
+| G1 - Build compatibility | `:app`, `:wear`, and `:core:protocol` build in debug and release (with R8 shrinking) with upgraded `compose-bom`, MapLibre, and Ferrostar; 16 KB alignment passes |
+| G2 - Offline renderer | Imported `.pmtiles` file renders OLED neon style with labels, sprites, and OSM attribution in airplane mode |
+| G3 - Navigation engine | Replayed GPS progresses through a cached route's maneuvers in airplane mode for both `motorcycle` and `bicycle` route fixtures |
+| G4 - Background operation | Phone `NavigationService` continues progressing and publishing updates with screen locked and activity dismissed |
+| G5 - Watch lifecycle | Real watch behavior is verified across interactive, ambient (`AmbientLifecycleObserver`), `OngoingActivity`, and screen-off states |
+| G6 - Connection recovery | Disconnect watch, reroute twice, stop navigation, reconnect: watch converges to stopped without flashing obsolete maneuvers |
+| G7 - Haptic correctness | Speed-aware cues fire accurately in interactive and ambient modes with zero duplicate or stale vibrations |
+| G8 - Power | Phone and watch battery drain measured across a representative 30-60 minute ride |
+| G9 - Offline failure | Missed turn in airplane mode suspends stale guidance and displays `Off route - waiting for signal` cleanly |
+| G10 - Process recovery | Force-stop/process death and permission revocation produce safe, documented recovery without crashes |
