@@ -331,4 +331,99 @@ class WatchSidecarStoreTest {
         store.onNavTick(poseTick("s-1", 3, ThemeId.STREET_MAP), fromLiveMessage = true)
         assertEquals("Street Map", store.uiState.value.themeTokens.label)
     }
+
+    @Test
+    fun keepScreenOnDefaultsTrueAndPersistsAcrossSessionTransitions() {
+        val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+        assertTrue(store.uiState.value.keepScreenOn)
+
+        store.setKeepScreenOn(false)
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 1L))
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.IDLE, timestampMs = 2L))
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.setKeepScreenOn(true)
+        assertTrue(store.uiState.value.keepScreenOn)
+    }
+
+    @Test
+    fun persistedSettingsAndDegradedReasonFollowSessionLifecycle() {
+        val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+        assertFalse(store.uiState.value.settingsLoaded)
+        assertFalse(store.uiState.value.notificationPrompted)
+        assertNull(store.uiState.value.serviceDegradedReason)
+
+        store.applyPersistedSettings(
+            settings = SettingsPayload(themeId = ThemeId.CITY_GLOW, timestampMs = 1L),
+            themeTokens = null,
+            keepScreenOn = false,
+            notificationPrompted = true,
+        )
+        assertTrue(store.uiState.value.settingsLoaded)
+        assertFalse(store.uiState.value.keepScreenOn)
+        assertTrue(store.uiState.value.notificationPrompted)
+        assertEquals("City Glow", store.uiState.value.themeTokens.label)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L))
+        store.setServiceDegradedReason(WatchServiceDegradedReason.FGS_TIMEOUT)
+        assertEquals(WatchServiceDegradedReason.FGS_TIMEOUT, store.uiState.value.serviceDegradedReason)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.ARRIVED, timestampMs = 3L))
+        assertNull(store.uiState.value.serviceDegradedReason)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-2", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 4L))
+        store.setServiceDegradedReason(WatchServiceDegradedReason.BACKGROUND_START_BLOCKED)
+        assertEquals(WatchServiceDegradedReason.BACKGROUND_START_BLOCKED, store.uiState.value.serviceDegradedReason)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-2", routeRevision = 1, state = SessionState.IDLE, timestampMs = 5L))
+        assertNull(store.uiState.value.serviceDegradedReason)
+        assertNull(store.uiState.value.maneuverId)
+
+        store.onNavTick(poseTick("s-3", 1), fromLiveMessage = true)
+        assertEquals("m-1", store.uiState.value.maneuverId)
+        store.onNavTick(poseTick("s-3", 2).copy(state = SessionState.IDLE), fromLiveMessage = true)
+        assertNull(store.uiState.value.maneuverId)
+    }
+
+    @Test
+    fun staleNavigatingPacketsAfterArrivalNeverRequestServiceRestart() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+
+        val arrived = poseTick("s-10", 10).copy(state = SessionState.ARRIVED, routeRevision = 2)
+        val (_, runOnArrival) = applyNavTickAndShouldRunService(store, arrived, fromLiveMessage = true)
+        assertFalse(runOnArrival)
+
+        // Delayed older navigating heartbeat must be rejected and keep service stopped.
+        val lateHeartbeat = poseTick("s-10", 9).copy(state = SessionState.NAVIGATING, routeRevision = 2)
+        val (lateCue, runOnLateHeartbeat) = applyNavTickAndShouldRunService(store, lateHeartbeat, fromLiveMessage = true)
+        assertNull(lateCue)
+        assertFalse(runOnLateHeartbeat)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+
+        // Delayed older session payload with lower revision must also keep service stopped.
+        val runOnOldSession = applySessionAndShouldRunService(
+            store,
+            SessionStatePayload(sessionId = "s-10", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 8L),
+        )
+        assertFalse(runOnOldSession)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+
+        // Delayed sync snapshot from a retired session must also keep service stopped.
+        store.onSessionState(SessionStatePayload(sessionId = "s-11", routeRevision = 1, state = SessionState.IDLE, timestampMs = 11L))
+        val (syncCue, runOnOldSync) = applySyncSnapshotAndShouldRunService(
+            store,
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-10", routeRevision = 2, state = SessionState.NAVIGATING, timestampMs = 9L),
+                nav = lateHeartbeat,
+                timestampMs = 9L,
+            ),
+        )
+        assertNull(syncCue)
+        assertFalse(runOnOldSync)
+        assertEquals(SessionState.IDLE, store.uiState.value.sessionState)
+    }
 }

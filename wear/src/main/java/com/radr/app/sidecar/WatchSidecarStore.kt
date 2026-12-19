@@ -29,6 +29,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.roundToInt
 
+enum class WatchServiceDegradedReason {
+    FGS_TIMEOUT,
+    BACKGROUND_START_BLOCKED,
+}
+
 data class WatchHudUiState(
     val activeSessionId: String? = null,
     val routeRevision: Int = 0,
@@ -41,6 +46,7 @@ data class WatchHudUiState(
     val destinationLabel: String? = null,
     val maneuverType: ManeuverType = ManeuverType.UNKNOWN,
     val maneuverModifier: ManeuverModifier = ManeuverModifier.NONE,
+    val maneuverId: String? = null,
     val distanceToManeuverMeters: Int? = null,
     val roadName: String? = null,
     val speedKmh: Int = 0,
@@ -53,6 +59,10 @@ data class WatchHudUiState(
     val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
     val mirrorHazards: Boolean = true,
     val showBuildings: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val settingsLoaded: Boolean = false,
+    val notificationPrompted: Boolean = false,
+    val serviceDegradedReason: WatchServiceDegradedReason? = null,
     val themeKey: String = ThemeCatalog.DEFAULT.id,
     val themeTokens: ThemeTokens = ThemeCatalog.DEFAULT,
     val themeChoices: List<ThemeTokens> = ThemeCatalog.BUILT_IN,
@@ -150,6 +160,42 @@ class WatchSidecarStore(
     }
 
     @Synchronized
+    fun setKeepScreenOn(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(keepScreenOn = enabled)
+    }
+
+    @Synchronized
+    fun applyPersistedSettings(
+        settings: SettingsPayload,
+        themeTokens: ThemeTokensPayload?,
+        keepScreenOn: Boolean,
+        notificationPrompted: Boolean,
+    ) {
+        onSettings(settings)
+        themeTokens?.let { onThemeTokens(it) }
+        _uiState.value = _uiState.value.copy(
+            keepScreenOn = keepScreenOn,
+            notificationPrompted = notificationPrompted,
+            settingsLoaded = true,
+        )
+    }
+
+    @Synchronized
+    fun markSettingsLoaded() {
+        _uiState.value = _uiState.value.copy(settingsLoaded = true)
+    }
+
+    @Synchronized
+    fun setNotificationPrompted(prompted: Boolean) {
+        _uiState.value = _uiState.value.copy(notificationPrompted = prompted)
+    }
+
+    @Synchronized
+    fun setServiceDegradedReason(reason: WatchServiceDegradedReason?) {
+        _uiState.value = _uiState.value.copy(serviceDegradedReason = reason)
+    }
+
+    @Synchronized
     fun onSettings(settings: SettingsPayload) {
         val resolvedTheme = if (settings.themeId == ThemeId.UNKNOWN) _uiState.value.themeId else settings.themeId
         val resolvedUnits = if (settings.unitSystem == UnitSystem.UNKNOWN) _uiState.value.unitSystem else settings.unitSystem
@@ -193,6 +239,7 @@ class WatchSidecarStore(
                 sessionState = SessionState.IDLE,
                 maneuverType = ManeuverType.UNKNOWN,
                 maneuverModifier = ManeuverModifier.NONE,
+                maneuverId = null,
                 distanceToManeuverMeters = null,
                 roadName = null,
                 speedKmh = 0,
@@ -205,6 +252,7 @@ class WatchSidecarStore(
                 legDistanceMeters = null,
                 route = null,
                 corridor = null,
+                serviceDegradedReason = null,
             )
         } else {
             val previous = _uiState.value
@@ -218,6 +266,7 @@ class WatchSidecarStore(
                 riderLatitude = previous.riderLatitude.takeUnless { sessionChanged },
                 riderLongitude = previous.riderLongitude.takeUnless { sessionChanged },
                 riderHeadingDeg = previous.riderHeadingDeg.takeUnless { sessionChanged },
+                serviceDegradedReason = if (session.state == SessionState.ARRIVED) null else previous.serviceDegradedReason,
             )
             pendingRoute?.takeIf { it.sessionId == session.sessionId }?.let {
                 pendingRoute = null
@@ -260,11 +309,13 @@ class WatchSidecarStore(
             corridor = if (idle) null else previous.corridor?.takeIf { it.sessionId == tick.sessionId },
             maneuverType = if (tick.state == SessionState.IDLE) ManeuverType.UNKNOWN else tick.maneuverType,
             maneuverModifier = if (tick.state == SessionState.IDLE) ManeuverModifier.NONE else tick.maneuverModifier,
+            maneuverId = if (idle) null else tick.maneuverId,
             distanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters,
             roadName = if (tick.state == SessionState.IDLE) null else tick.roadName,
             speedKmh = if (tick.state == SessionState.IDLE) 0 else tick.speedKmh,
             remainingDistanceMeters = if (tick.state == SessionState.IDLE) null else tick.remainingDistanceMeters,
             etaEpochSeconds = if (tick.state == SessionState.IDLE) null else tick.etaEpochSeconds,
+            serviceDegradedReason = if (idle || tick.state == SessionState.ARRIVED) null else previous.serviceDegradedReason,
         )
 
         if (!idle) {

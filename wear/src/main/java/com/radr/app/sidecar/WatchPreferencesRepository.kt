@@ -22,6 +22,8 @@ private val Context.wearSettingsDataStore: DataStore<Preferences> by preferences
 data class PersistedWatchState(
     val settings: SettingsPayload,
     val themeTokens: ThemeTokensPayload?,
+    val keepScreenOn: Boolean = true,
+    val notificationPrompted: Boolean = false,
 )
 
 // Persists synced settings, HUD style, and the last theme token set so the watch renders correctly before the phone reconnects.
@@ -49,7 +51,12 @@ class WatchPreferencesRepository(
         val tokens = prefs[KEY_TOKENS]?.let { json ->
             runCatching { SidecarJson.decodeFromString<ThemeTokensPayload>(json) }.getOrNull()
         }
-        return PersistedWatchState(settings, tokens)
+        return PersistedWatchState(
+            settings = settings,
+            themeTokens = tokens,
+            keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
+            notificationPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
+        )
     }
 
     suspend fun save(settings: SettingsPayload) {
@@ -73,6 +80,14 @@ class WatchPreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_TOKENS] = SidecarJson.encodeToString(payload) }
     }
 
+    suspend fun saveKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_KEEP_SCREEN_ON] = enabled }
+    }
+
+    suspend fun saveNotificationPrompted(prompted: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_NOTIFICATION_PROMPTED] = prompted }
+    }
+
     private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
         name?.let { raw -> enumValues<T>().firstOrNull { it.name == raw } }
 
@@ -85,5 +100,7 @@ class WatchPreferencesRepository(
         val KEY_HAZARDS = booleanPreferencesKey("mirror_hazards")
         val KEY_BUILDINGS = booleanPreferencesKey("show_buildings")
         val KEY_TOKENS = stringPreferencesKey("theme_tokens_json")
+        val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_prompted")
     }
 }

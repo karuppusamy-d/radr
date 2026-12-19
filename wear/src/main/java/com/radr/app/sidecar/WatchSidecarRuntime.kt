@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
+import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RouteMetadataPayload
@@ -29,6 +30,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
+internal fun applySessionAndShouldRunService(
+    store: WatchSidecarStore,
+    payload: SessionStatePayload,
+): Boolean {
+    store.onSessionState(payload)
+    return store.uiState.value.sessionState.isActiveSession()
+}
+
+internal fun applyNavTickAndShouldRunService(
+    store: WatchSidecarStore,
+    tick: NavTickPayload,
+    fromLiveMessage: Boolean = false,
+): Pair<HapticCueStage?, Boolean> {
+    val cue = store.onNavTick(tick, fromLiveMessage = fromLiveMessage)
+    return cue to store.uiState.value.sessionState.isActiveSession()
+}
+
+internal fun applySyncSnapshotAndShouldRunService(
+    store: WatchSidecarStore,
+    snapshot: SyncSnapshotPayload,
+): Pair<HapticCueStage?, Boolean> {
+    val cue = store.onSyncSnapshot(snapshot)
+    return cue to store.uiState.value.sessionState.isActiveSession()
+}
+
 // Process-wide Sidecar state hub shared between DataLayerListenerService, WatchNavigationService, and MainActivity.
 object WatchSidecarRuntime {
 
@@ -44,8 +70,16 @@ object WatchSidecarRuntime {
         runtimeScope.launch {
             runCatching { WatchPreferencesRepository(appContext).load() }
                 .onSuccess { persisted ->
-                    store.onSettings(persisted.settings)
-                    persisted.themeTokens?.let { store.onThemeTokens(it) }
+                    store.applyPersistedSettings(
+                        settings = persisted.settings,
+                        themeTokens = persisted.themeTokens,
+                        keepScreenOn = persisted.keepScreenOn,
+                        notificationPrompted = persisted.notificationPrompted,
+                    )
+                }
+                .onFailure {
+                    Log.w(TAG, "Failed to load persisted watch settings", it)
+                    store.markSettingsLoaded()
                 }
         }
     }
@@ -54,8 +88,8 @@ object WatchSidecarRuntime {
         when (path) {
             SidecarPaths.SESSION -> runCatching {
                 val payload = SidecarJson.decodeFromString<SessionStatePayload>(jsonPayload)
-                store.onSessionState(payload)
-                syncWatchServiceLifecycle(context, payload.state.isActiveSession())
+                val shouldRun = applySessionAndShouldRunService(store, payload)
+                syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid session payload", it) }
 
             SidecarPaths.ROUTE -> runCatching {
@@ -64,9 +98,9 @@ object WatchSidecarRuntime {
 
             SidecarPaths.NAV_SNAPSHOT -> runCatching {
                 val tick = SidecarJson.decodeFromString<NavTickPayload>(jsonPayload)
-                val cue = store.onNavTick(tick)
+                val (cue, shouldRun) = applyNavTickAndShouldRunService(store, tick)
                 if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
-                syncWatchServiceLifecycle(context, tick.state.isActiveSession())
+                syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav_snapshot payload", it) }
 
             SidecarPaths.SETTINGS -> runCatching {
@@ -97,14 +131,14 @@ object WatchSidecarRuntime {
         when (path) {
             SidecarPaths.NAV -> runCatching {
                 val tick = SidecarJson.decodeFromBytes<NavTickPayload>(data)
-                val cue = store.onNavTick(tick, fromLiveMessage = true)
+                val (cue, shouldRun) = applyNavTickAndShouldRunService(store, tick, fromLiveMessage = true)
                 if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
-                syncWatchServiceLifecycle(context, tick.state.isActiveSession())
+                syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav tick", it) }
 
             SidecarPaths.SYNC -> runCatching {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
-                val cue = store.onSyncSnapshot(snapshot)
+                val (cue, shouldRun) = applySyncSnapshotAndShouldRunService(store, snapshot)
                 val maneuverType = snapshot.nav?.maneuverType ?: ManeuverType.UNKNOWN
                 if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
                 val appContext = context.applicationContext
@@ -113,7 +147,7 @@ object WatchSidecarRuntime {
                     snapshot.settings?.let { runCatching { prefs.save(it) } }
                     snapshot.themeTokens?.let { runCatching { prefs.saveThemeTokens(it) } }
                 }
-                syncWatchServiceLifecycle(context, snapshot.session.state.isActiveSession())
+                syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid sync snapshot", it) }
         }
     }
@@ -149,6 +183,25 @@ object WatchSidecarRuntime {
                 timestampMs = System.currentTimeMillis(),
             ),
         )
+    }
+
+    suspend fun setKeepScreenOn(context: Context, enabled: Boolean) {
+        store.setKeepScreenOn(enabled)
+        runCatching { WatchPreferencesRepository(context.applicationContext).saveKeepScreenOn(enabled) }
+            .onFailure { Log.w(TAG, "Failed to persist keepScreenOn", it) }
+    }
+
+    fun markNotificationPrompted(context: Context) {
+        store.setNotificationPrompted(true)
+        val appContext = context.applicationContext
+        runtimeScope.launch {
+            runCatching { WatchPreferencesRepository(appContext).saveNotificationPrompted(true) }
+                .onFailure { Log.w(TAG, "Failed to persist notificationPrompted", it) }
+        }
+    }
+
+    fun onServiceDegraded(reason: WatchServiceDegradedReason?) {
+        store.setServiceDegradedReason(reason)
     }
 
     suspend fun sendStopNavCommand(context: Context, sessionId: String) {
@@ -212,7 +265,7 @@ object WatchSidecarRuntime {
 
     private fun syncWatchServiceLifecycle(context: Context, active: Boolean) {
         if (active) {
-            WatchNavigationService.start(context)
+            WatchNavigationService.start(context, fromBackground = true)
         } else {
             WatchNavigationService.stop(context)
         }

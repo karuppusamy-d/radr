@@ -45,6 +45,11 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("androidx.wear:wear:1.4.0 pulls fragment 1.2.4; ActivityResult APIs require 1.3.0+")
+        }
+    }
     implementation(project(":core:protocol"))
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.android)
@@ -61,6 +66,7 @@ dependencies {
     implementation(libs.compose.ui.tooling)
     implementation(libs.androidx.wear.tooling.preview)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

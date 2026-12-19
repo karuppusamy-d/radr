@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +47,7 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -63,16 +65,23 @@ import com.radr.app.presentation.theme.White
 import com.radr.app.radar.RadarHudMath
 import com.radr.app.radar.RadarScene
 import com.radr.app.sidecar.WatchHudUiState
+import com.radr.app.sidecar.WatchServiceDegradedReason
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.WatchHudStyle
 import kotlin.math.atan2
 
+internal fun shouldKeepScreenOn(state: WatchHudUiState, isAmbient: Boolean): Boolean =
+    state.keepScreenOn && state.sessionState.isActiveSession() && !isAmbient
+
 class WatchHudActions(
     val onNextTheme: () -> Unit = {},
     val onCycleHudStyle: () -> Unit = {},
+    val onToggleKeepScreenOn: (Boolean) -> Unit = {},
     val onConfirmStop: (String) -> Unit = {},
+    val onEnableNotifications: () -> Unit = {},
+    val onResumeService: () -> Unit = {},
 )
 
 @Composable
@@ -81,9 +90,11 @@ fun WatchHudApp(
     isAmbient: Boolean,
     isRound: Boolean,
     actions: WatchHudActions,
+    notificationsGranted: Boolean = true,
 ) {
     RadrWearTheme(tokens = state.themeTokens, ambient = isAmbient) {
-        AppScaffold {
+        // Hold KEEP_SCREEN_ON only during active interactive rides so idle screens sleep and ambient is not fought.
+        AppScaffold(modifier = if (shouldKeepScreenOn(state, isAmbient)) Modifier.keepScreenOn() else Modifier) {
             var controlsOpen by rememberSaveable { mutableStateOf(false) }
             var confirmStop by remember { mutableStateOf(false) }
             val sid = state.activeSessionId
@@ -93,8 +104,11 @@ fun WatchHudApp(
             if (showControls) {
                 HudControlsScreen(
                     state = state,
+                    notificationsGranted = notificationsGranted,
                     onNextTheme = actions.onNextTheme,
                     onCycleHudStyle = actions.onCycleHudStyle,
+                    onToggleKeepScreenOn = actions.onToggleKeepScreenOn,
+                    onEnableNotifications = actions.onEnableNotifications,
                     onStop = { confirmStop = true },
                     onBack = { controlsOpen = false },
                 )
@@ -103,7 +117,10 @@ fun WatchHudApp(
                     state = state,
                     isAmbient = isAmbient,
                     isRound = isRound,
+                    notificationsGranted = notificationsGranted,
                     onOpenControls = { controlsOpen = true },
+                    onEnableNotifications = actions.onEnableNotifications,
+                    onResumeService = actions.onResumeService,
                     onNextTheme = actions.onNextTheme,
                     onStop = { confirmStop = true },
                     onDone = { sid?.let(actions.onConfirmStop) },
@@ -133,7 +150,10 @@ private fun HudScreen(
     state: WatchHudUiState,
     isAmbient: Boolean,
     isRound: Boolean,
+    notificationsGranted: Boolean,
     onOpenControls: () -> Unit,
+    onEnableNotifications: () -> Unit,
+    onResumeService: () -> Unit,
     onNextTheme: () -> Unit,
     onStop: () -> Unit,
     onDone: () -> Unit,
@@ -144,12 +164,19 @@ private fun HudScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(enabled = active && !isAmbient, onClickLabel = "Show ride controls", onClick = onOpenControls),
+                .clickable(
+                    enabled = active && !isAmbient,
+                    onClickLabel = "Show ride controls",
+                    onClick = {
+                        if (state.serviceDegradedReason != null) onResumeService()
+                        onOpenControls()
+                    },
+                ),
         ) {
             val radarScene = remember(state.route, state.corridor) { RadarScene.build(state.route, state.corridor) }
             val wantsRadar = state.hudStyle != WatchHudStyle.TURN_ONLY
             when {
-                state.sessionState == SessionState.IDLE -> IdleHud(state, isAmbient)
+                state.sessionState == SessionState.IDLE -> IdleHud(state, isAmbient, notificationsGranted, onEnableNotifications)
                 state.sessionState == SessionState.ARRIVED -> ArrivedHud(state, isAmbient, onDone)
                 state.clearGuidance -> SignalLostHud(isAmbient)
                 wantsRadar && state.canDrawRadar && radarScene != null -> RadarHud(state, radarScene, isAmbient, isRound)
@@ -159,9 +186,10 @@ private fun HudScreen(
     }
 }
 
-private fun statusFor(state: WatchHudUiState): Pair<String, HudTone>? = when {
+internal fun statusFor(state: WatchHudUiState): Pair<String, HudTone>? = when {
     state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.GPS_UNAVAILABLE -> "GPS lost" to HudTone.DANGER
     state.showReconnectingBanner || state.freshness == FreshnessState.DISCONNECTED -> "Reconnecting..." to HudTone.DANGER
+    state.serviceDegradedReason != null -> "HUD paused - tap to resume" to HudTone.WARN
     state.sessionState == SessionState.OFF_ROUTE -> "Off route - waiting for signal" to HudTone.WARN
     state.sessionState == SessionState.REROUTING -> "Rerouting..." to HudTone.WARN
     state.freshness == FreshnessState.DELAYED -> "Delayed" to HudTone.WARN
@@ -346,7 +374,12 @@ private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, onNextTheme:
 }
 
 @Composable
-private fun IdleHud(state: WatchHudUiState, isAmbient: Boolean) {
+private fun IdleHud(
+    state: WatchHudUiState,
+    isAmbient: Boolean,
+    notificationsGranted: Boolean,
+    onEnableNotifications: () -> Unit,
+) {
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     Column(
         modifier = Modifier
@@ -372,6 +405,18 @@ private fun IdleHud(state: WatchHudUiState, isAmbient: Boolean) {
                 textAlign = TextAlign.Center,
                 maxLines = 2,
             )
+            if (!notificationsGranted) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Notifications off - AOD may close HUD",
+                    color = MaterialTheme.colorScheme.tertiary,
+                    style = MaterialTheme.typography.bodyExtraSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(4.dp))
+                CompactButton(onClick = onEnableNotifications, label = { Text("ENABLE") })
+            }
         }
     }
 }
@@ -436,8 +481,11 @@ private fun SignalLostHud(isAmbient: Boolean) {
 @Composable
 private fun HudControlsScreen(
     state: WatchHudUiState,
+    notificationsGranted: Boolean,
     onNextTheme: () -> Unit,
     onCycleHudStyle: () -> Unit,
+    onToggleKeepScreenOn: (Boolean) -> Unit,
+    onEnableNotifications: () -> Unit,
     onStop: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -493,6 +541,40 @@ private fun HudControlsScreen(
                         .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
                         .fillMaxWidth(),
                 )
+            }
+            item {
+                SwitchButton(
+                    checked = state.keepScreenOn,
+                    onCheckedChange = onToggleKeepScreenOn,
+                    label = { Text("Keep screen on", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = {
+                        Text(
+                            if (state.keepScreenOn) "Prevents sleep" else "Watch timeout",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            if (!notificationsGranted) {
+                item {
+                    Button(
+                        onClick = onEnableNotifications,
+                        label = { Text("Notifications off", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text("Needed for AOD", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        transformation = SurfaceTransformation(spec),
+                        modifier = Modifier
+                            .transformedHeight(this, spec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .fillMaxWidth(),
+                    )
+                }
             }
             item {
                 Button(
