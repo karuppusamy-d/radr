@@ -58,4 +58,7 @@ dependencies {
 
     // Standard Wearable Data Layer API
     implementation(libs.play.services.wearable)
+
+    implementation(libs.mapbox.maps.ndk)
+    implementation(libs.mapbox.extension.compose.ndk)
 }

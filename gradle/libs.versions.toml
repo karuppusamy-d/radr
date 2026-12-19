@@ -14,8 +14,11 @@ composeFoundation = "1.5.6"
 composeUiTooling = "1.5.6"
 wearToolingPreview = "1.0.0"
 coreSplashscreen = "1.2.0"
+mapboxNdk = "11.18.2"
+mapboxComposeNdk = "11.18.2"
 
 [libraries]
+
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
@@ -36,8 +39,9 @@ androidx-compose-foundation = { group = "androidx.wear.compose", name = "compose
 compose-ui-tooling = { group = "androidx.wear.compose", name = "compose-ui-tooling", version.ref = "composeUiTooling" }
 androidx-wear-tooling-preview = { group = "androidx.wear", name = "wear-tooling-preview", version.ref = "wearToolingPreview" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
+mapbox-maps-ndk = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapboxNdk" }
+mapbox-extension-compose-ndk = { group = "com.mapbox.extension", name = "maps-compose-ndk27", version.ref = "mapboxComposeNdk" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-
