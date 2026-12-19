@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -40,12 +41,25 @@ class ReplayNavigationEngine(
 
     override fun startNavigation(route: NavigationRoute) {
         job?.cancel()
+        val tracker = RouteTracker(route.geometry, offRouteThresholdMeters)
+        val maneuverAlong = tracker.maneuverPositions(route.maneuvers)
+        val destination = route.geometry.lastOrNull() ?: route.maneuvers.lastOrNull()?.location
+        val loopRoute = destination == null || route.geometry.isEmpty() ||
+            haversineMeters(route.geometry.first(), destination) <= 2 * ARRIVAL_RADIUS_M
         var maneuverIndex = 0
+        var previousPoint: GeoPoint? = null
+        var lastHeading: Double? = null
         job = scope.launch {
             locationProvider.locationUpdates().collect { fix ->
+                val moved = previousPoint?.let { haversineMeters(it, fix.point) } ?: 0.0
+                // Derive a course from consecutive fixes when the provider omits bearing; ignore jitter while stopped.
+                val heading = fix.bearingDegrees ?: if (moved >= MIN_HEADING_MOVE_M) bearingDegrees(previousPoint!!, fix.point) else lastHeading
+                if (moved >= MIN_HEADING_MOVE_M || previousPoint == null) previousPoint = fix.point
+                lastHeading = heading
                 if (fix.horizontalAccuracyMeters > maxAccuracyMeters) {
                     _progress.value = _progress.value.copy(
                         state = SessionState.GPS_UNAVAILABLE,
+                        riderLocation = fix.point,
                         speedKmh = (fix.speedMetersPerSecond * 3.6).roundToInt().coerceAtLeast(0),
                     )
                     return@collect
@@ -57,23 +71,32 @@ class ReplayNavigationEngine(
                     return@collect
                 }
 
-                val minDistanceToPolyline = distanceToPolylineMeters(fix.point, route.geometry)
-                val isOffRoute = minDistanceToPolyline > offRouteThresholdMeters
-
-                while (maneuverIndex < maneuvers.lastIndex &&
-                    haversineMeters(fix.point, maneuvers[maneuverIndex].location) <= STEP_ADVANCE_RADIUS_M
-                ) {
+                val match = tracker.locate(fix.point)
+                val isOffRoute = !match.onRoute
+                // Progress is distance along the route line, so a turn counts as done once the rider is past it, however wide the junction.
+                while (maneuverIndex < maneuvers.lastIndex && maneuverAlong[maneuverIndex] <= tracker.alongMeters + PASSED_TOLERANCE_M) {
                     maneuverIndex += 1
                 }
 
                 val current = maneuvers[maneuverIndex]
-                val distToManeuver = haversineMeters(fix.point, current.location).roundToInt()
-                val reachedFinal = maneuverIndex == maneuvers.lastIndex && distToManeuver <= ARRIVAL_RADIUS_M
-                val remaining = if (reachedFinal) {
-                    0
+                val distToManeuver = if (isOffRoute) {
+                    haversineMeters(fix.point, current.location).roundToInt()
                 } else {
-                    (route.totalDistanceMeters - current.distanceFromStartMeters + distToManeuver).coerceAtLeast(distToManeuver)
+                    (maneuverAlong[maneuverIndex] - tracker.alongMeters).roundToInt().coerceAtLeast(0)
                 }
+                val toEnd = if (isOffRoute) {
+                    tracker.totalMeters - maneuverAlong[maneuverIndex] + distToManeuver
+                } else {
+                    tracker.totalMeters - tracker.alongMeters
+                }
+                // Being at the destination counts even when the route still loops past it, as one-way streets and reroutes can make it do.
+                val atDestination = destination != null && haversineMeters(fix.point, destination) <= ARRIVAL_RADIUS_M &&
+                    (!loopRoute || tracker.furthestMeters >= tracker.totalMeters / 2)
+                val reachedFinal = atDestination || (
+                    maneuverIndex == maneuvers.lastIndex &&
+                        (haversineMeters(fix.point, current.location) <= ARRIVAL_RADIUS_M || (!isOffRoute && toEnd <= ARRIVAL_RADIUS_M))
+                    )
+                val remaining = if (reachedFinal) 0 else toEnd.roundToInt().coerceAtLeast(distToManeuver)
                 val speedMps = fix.speedMetersPerSecond.coerceAtLeast(0.0)
                 val speedKmh = (speedMps * 3.6).roundToInt()
                 val effectiveMps = speedMps.coerceAtLeast(defaultSpeedMps(route.riderProfile))
@@ -95,6 +118,9 @@ class ReplayNavigationEngine(
                     etaEpochSeconds = etaSec,
                     isOffRoute = isOffRoute,
                     isRerouting = false,
+                    riderLocation = fix.point,
+                    headingDegrees = heading,
+                    legDistanceMeters = legDistance(maneuverAlong, maneuverIndex),
                 )
             }
         }
@@ -106,13 +132,18 @@ class ReplayNavigationEngine(
         _progress.value = NavigationProgress()
     }
 
+    private fun legDistance(maneuverAlong: DoubleArray, index: Int): Int? {
+        val start = if (index == 0) 0.0 else maneuverAlong[index - 1]
+        return (maneuverAlong[index] - start).roundToInt().takeIf { it > 0 }
+    }
+
     private fun defaultSpeedMps(profile: RiderProfile): Double = when (profile) {
         RiderProfile.BICYCLE -> 5.0
         RiderProfile.MOTORCYCLE, RiderProfile.UNKNOWN -> 12.0
     }
 
     companion object {
-        private const val STEP_ADVANCE_RADIUS_M = 20.0
+        private const val PASSED_TOLERANCE_M = 3.0
         private const val ARRIVAL_RADIUS_M = 25.0
 
         fun distanceToPolylineMeters(point: GeoPoint, polyline: List<GeoPoint>): Double {
@@ -144,6 +175,17 @@ class ReplayNavigationEngine(
             val dx = px - t * abx
             val dy = py - t * aby
             return sqrt(dx * dx + dy * dy)
+        }
+
+        private const val MIN_HEADING_MOVE_M = 2.0
+
+        fun bearingDegrees(from: GeoPoint, to: GeoPoint): Double {
+            val lat1 = Math.toRadians(from.latitude)
+            val lat2 = Math.toRadians(to.latitude)
+            val dLon = Math.toRadians(to.longitude - from.longitude)
+            val y = sin(dLon) * cos(lat2)
+            val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+            return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
         }
 
         fun haversineMeters(a: GeoPoint, b: GeoPoint): Double {
@@ -192,26 +234,38 @@ class ReplayNavigationEngine(
         fun sampleFixes(profile: RiderProfile): List<LocationFix> =
             fixesAlongRoute(sampleRoute(profile))
 
-        // Generates deterministic GPS fixes interpolated along any route's geometry for offline replay testing.
-        fun fixesAlongRoute(route: NavigationRoute): List<LocationFix> {
+        // Seconds of travel between replay fixes; matches the service's replay emit cadence so replays run in real time.
+        const val REPLAY_STEP_SECONDS: Double = 2.0
+
+        // Deterministic fixes every replay step along the geometry, so the replayed rider glides instead of jumping vertex to vertex.
+        fun fixesAlongRoute(route: NavigationRoute, stepSeconds: Double = REPLAY_STEP_SECONDS): List<LocationFix> {
             val speedMps = if (route.riderProfile == RiderProfile.BICYCLE) 5.0 else 15.0
             val geom = route.geometry
             if (geom.isEmpty()) return emptyList()
             if (geom.size == 1) {
                 return listOf(LocationFix(geom.first(), 5.0, 0.0, 0.0, 1_000L))
             }
+            val stepMeters = (speedMps * stepSeconds).coerceAtLeast(1.0)
+            val stepMs = (stepSeconds * 1000).toLong().coerceAtLeast(1L)
             val result = mutableListOf<LocationFix>()
             var ts = 1_000L
+            var course = bearingDegrees(geom[0], geom[1])
             for (i in 0 until geom.lastIndex) {
                 val a = geom[i]
                 val b = geom[i + 1]
-                val mid = GeoPoint((a.latitude + b.latitude) * 0.5, (a.longitude + b.longitude) * 0.5)
-                result.add(LocationFix(a, 5.0, speedMps, 0.0, ts))
-                ts += 1_000L
-                result.add(LocationFix(mid, 5.0, speedMps, 0.0, ts))
-                ts += 1_000L
+                val length = haversineMeters(a, b)
+                if (length < 0.5) continue
+                // Real course per segment so the heading-up watch radar turns with the replayed route.
+                course = bearingDegrees(a, b)
+                val steps = ceil(length / stepMeters).toInt().coerceAtLeast(1)
+                for (step in 0 until steps) {
+                    val f = step.toDouble() / steps
+                    val point = GeoPoint(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f)
+                    result.add(LocationFix(point, 5.0, speedMps, course, ts))
+                    ts += stepMs
+                }
             }
-            result.add(LocationFix(geom.last(), 5.0, 0.0, 0.0, ts))
+            result.add(LocationFix(geom.last(), 5.0, 0.0, course, ts))
             return result
         }
     }

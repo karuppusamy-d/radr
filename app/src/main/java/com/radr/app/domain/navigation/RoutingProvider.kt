@@ -8,5 +8,7 @@ interface RoutingProvider {
         destination: GeoPoint,
         destinationLabel: String,
         profile: RiderProfile,
+        // Rider's course over ground, so a reroute starts the way they are already moving.
+        originHeadingDegrees: Double? = null,
     ): Result<NavigationRoute>
 }

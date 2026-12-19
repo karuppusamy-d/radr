@@ -1,0 +1,118 @@
+package com.radr.app.data.map.routing
+
+import com.radr.app.data.map.MvtTestLayer
+import com.radr.app.data.map.PmtilesTestWriter
+import com.radr.app.data.map.WebMercator
+import com.radr.app.data.map.mvtTile
+import com.radr.app.data.map.pmtiles.TileCoord
+import com.radr.app.data.map.search.PmtilesPlaceSearch
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.ManeuverType
+import com.radr.core.protocol.RiderProfile
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlin.math.floor
+
+class PmtilesRoutingProviderTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val west = TileCoord(15, floor(WebMercator.tileX(80.2000, 15)).toInt(), floor(WebMercator.tileY(13.0000, 15)).toInt())
+    private val east = TileCoord(15, west.x + 1, west.y)
+
+    private fun point(tile: TileCoord, px: Int, py: Int) = GeoPoint(
+        latitude = WebMercator.lat(tile.y + py / 4096.0, tile.z),
+        longitude = WebMercator.lon(tile.x + px / 4096.0, tile.z),
+    )
+
+    private val primary = mapOf("kind" to "major_road", "kind_detail" to "primary", "name" to "Long Road")
+    private val residential = mapOf("kind" to "minor_road", "kind_detail" to "residential", "name" to "Cross Street")
+
+    private fun archive(): File {
+        // Each tile repeats the road into its 64-unit buffer, as planetiler does, so the router must clip and re-join it.
+        val westRoads = MvtTestLayer("roads").apply { line(primary, 100 to 2048, 4160 to 2048) }
+        val eastRoads = MvtTestLayer("roads").apply {
+            line(primary, -64 to 2048, 4000 to 2048)
+            line(residential, 2000 to 100, 2000 to 4000)
+            line(mapOf("kind" to "rail", "kind_detail" to "rail"), 0 to 1000, 4096 to 1000)
+        }
+        val bounds = PmtilesTestWriter.tileBounds(west).let { w ->
+            val e = PmtilesTestWriter.tileBounds(east)
+            doubleArrayOf(w[0], w[1], e[2], e[3])
+        }
+        val file = tempFolder.newFile("roads.pmtiles")
+        PmtilesTestWriter.write(
+            file,
+            listOf(PmtilesTestWriter.Run(west, mvtTile(westRoads)), PmtilesTestWriter.Run(east, mvtTile(eastRoads))),
+            minZoom = 15,
+            maxZoom = 15,
+            bounds = bounds,
+        )
+        return file
+    }
+
+    @Test
+    fun routesAcrossTheTileSeamAndTurnsAtAnUnnodedCrossing() = runBlocking {
+        val file = archive()
+        val provider = PmtilesRoutingProvider { listOf(file) }
+        val route = provider.computeRoute(point(west, 500, 2048), point(east, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
+        assertEquals(
+            listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE),
+            route.maneuvers.map { it.maneuverType },
+        )
+        assertEquals("Cross Street", route.maneuvers[1].roadName)
+        assertEquals("Long Road", route.maneuvers[0].roadName)
+        // (4096 - 500) + 2000 east, then 1548 north, in z15 tile units of about 0.29 m.
+        val expected = (3596 + 2000 + 1548) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
+        assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
+        provider.close()
+    }
+
+    @Test
+    fun pointsOutsideEveryRegionFailWithAReason() = runBlocking {
+        val file = archive()
+        val provider = PmtilesRoutingProvider { listOf(file) }
+        val result = provider.computeRoute(point(west, 500, 2048), GeoPoint(12.0, 79.0), "Far", RiderProfile.MOTORCYCLE)
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()!!.message!!.contains("outside"))
+        provider.close()
+    }
+
+    @Test
+    fun placeSearchFindsSuburbsAndPoisOffline() = runBlocking {
+        val z12 = TileCoord(12, west.x shr 3, west.y shr 3)
+        val focus = point(west, 2048, 2048)
+        val z14 = TileCoord(14, west.x shr 1, west.y shr 1)
+        val places = MvtTestLayer("places").apply {
+            point(mapOf("kind" to "neighbourhood", "kind_detail" to "suburb", "name" to "Guindy"), 1000, 1000)
+            point(mapOf("kind" to "locality", "kind_detail" to "city", "name" to "Tambaram"), 3000, 3000)
+            // Buffer copies of a neighbour's label must not show up twice.
+            point(mapOf("kind" to "neighbourhood", "name" to "Guindy"), -20, 1000)
+        }
+        val pois = MvtTestLayer("pois").apply {
+            point(mapOf("kind" to "industrial", "name" to "Guindy Industrial Estate"), 2000, 2000)
+        }
+        val file = tempFolder.newFile("places.pmtiles")
+        val b12 = PmtilesTestWriter.tileBounds(z12)
+        PmtilesTestWriter.write(
+            file,
+            listOf(PmtilesTestWriter.Run(z12, mvtTile(places)), PmtilesTestWriter.Run(z14, mvtTile(pois))),
+            minZoom = 12,
+            maxZoom = 14,
+            bounds = b12,
+        )
+        val search = PmtilesPlaceSearch { listOf(file) }
+        val guindy = search.search("guin", focus).getOrThrow()
+        assertEquals(listOf("Guindy", "Guindy Industrial Estate"), guindy.map { it.title })
+        assertTrue(guindy[0].subtitle.startsWith("Suburb"))
+        assertEquals("Tambaram", search.search("Tamb", focus).getOrThrow().single().title)
+        assertTrue(search.search("Velachery", focus).getOrThrow().isEmpty())
+        search.close()
+    }
+}

@@ -1,0 +1,115 @@
+package com.radr.app.data.navigation
+
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteManeuver
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sqrt
+
+// Projects fixes onto the route line and keeps the rider's distance along it, searching near the furthest point reached so loops and parallel carriageways do not make it jump.
+// Where several stretches are inside the corridor (a cloverleaf loop crossing its own route, a U-turn), the one just ahead of progress wins over a nearer one further on.
+internal class RouteTracker(private val geometry: List<GeoPoint>, private val offRouteMeters: Double) {
+
+    class Match(val alongMeters: Double, val offsetMeters: Double, val onRoute: Boolean)
+
+    private class Projection(val along: Double, val offset: Double)
+
+    private val cumulative = DoubleArray(geometry.size)
+    val totalMeters: Double
+
+    var alongMeters = 0.0
+        private set
+
+    // Furthest progress so far; matches more than BACK_WINDOW_M behind it are off route, so riding the wrong way cannot drag progress back.
+    var furthestMeters = 0.0
+        private set
+
+    private var matchedOnce = false
+    private var lastOnRoutePoint: GeoPoint? = null
+
+    init {
+        for (i in 1 until geometry.size) {
+            cumulative[i] = cumulative[i - 1] + ReplayNavigationEngine.haversineMeters(geometry[i - 1], geometry[i])
+        }
+        totalMeters = cumulative.lastOrNull() ?: 0.0
+    }
+
+    // Distance along the line of each maneuver, in route order and never decreasing.
+    fun maneuverPositions(maneuvers: List<RouteManeuver>): DoubleArray {
+        var floor = 0.0
+        return DoubleArray(maneuvers.size) { i ->
+            val p = project(maneuvers[i].location, floor - 1.0, Double.POSITIVE_INFINITY)
+            val along = if (p != null && p.offset <= MANEUVER_SNAP_M) p.along else maneuvers[i].distanceFromStartMeters.toDouble()
+            floor = max(floor, along.coerceAtMost(totalMeters))
+            floor
+        }
+    }
+
+    fun locate(point: GeoPoint): Match {
+        val floor = if (matchedOnce) furthestMeters - BACK_WINDOW_M else Double.NEGATIVE_INFINITY
+        // Road distance since the last match is rarely over twice the straight-line distance, so matches further ahead pay for the excess.
+        val moved = lastOnRoutePoint?.let { ReplayNavigationEngine.haversineMeters(it, point) } ?: 0.0
+        val aheadLimit = (if (matchedOnce) furthestMeters else 0.0) + FREE_AHEAD_M + 2.0 * moved
+        val window = if (matchedOnce) project(point, floor, furthestMeters + AHEAD_WINDOW_M, aheadLimit) else null
+        val chosen = if (window != null && window.offset <= offRouteMeters) {
+            window
+        } else {
+            val global = project(point, floor, Double.POSITIVE_INFINITY, aheadLimit)
+            if (window == null || (global != null && global.offset < window.offset)) global else window
+        } ?: return Match(alongMeters, Double.POSITIVE_INFINITY, false)
+        val onRoute = chosen.offset <= offRouteMeters
+        if (onRoute) {
+            alongMeters = chosen.along
+            furthestMeters = max(furthestMeters, chosen.along)
+            matchedOnce = true
+            lastOnRoutePoint = point
+        }
+        return Match(chosen.along, chosen.offset, onRoute)
+    }
+
+    // Best projection in [minAlong, maxAlong]: a match inside the corridor beats one outside it, and inside it the metres beyond aheadLimit count as offset.
+    private fun project(point: GeoPoint, minAlong: Double, maxAlong: Double, aheadLimit: Double = Double.POSITIVE_INFINITY): Projection? {
+        if (geometry.isEmpty()) return null
+        if (geometry.size == 1) return Projection(0.0, ReplayNavigationEngine.haversineMeters(point, geometry[0]))
+        var best: Projection? = null
+        var bestInside = false
+        var bestScore = Double.POSITIVE_INFINITY
+        for (i in 0 until geometry.lastIndex) {
+            if (cumulative[i + 1] < minAlong || cumulative[i] > maxAlong) continue
+            val a = geometry[i]
+            val b = geometry[i + 1]
+            // Equirectangular projection is accurate to well under a metre at road-segment scale.
+            val mPerDegLon = M_PER_DEG * cos(Math.toRadians((a.latitude + b.latitude) * 0.5))
+            val bx = (b.longitude - a.longitude) * mPerDegLon
+            val by = (b.latitude - a.latitude) * M_PER_DEG
+            val px = (point.longitude - a.longitude) * mPerDegLon
+            val py = (point.latitude - a.latitude) * M_PER_DEG
+            val lenSq = bx * bx + by * by
+            // Long segments only partly inside the window may only match on that part.
+            val span = cumulative[i + 1] - cumulative[i]
+            val tMin = if (span > 0.0) ((minAlong - cumulative[i]) / span).coerceIn(0.0, 1.0) else 0.0
+            val tMax = if (span > 0.0) ((maxAlong - cumulative[i]) / span).coerceIn(0.0, 1.0) else 1.0
+            val t = if (lenSq <= 1e-6) tMin else ((px * bx + py * by) / lenSq).coerceIn(tMin, tMax)
+            val dx = px - t * bx
+            val dy = py - t * by
+            val offset = sqrt(dx * dx + dy * dy)
+            val along = cumulative[i] + t * (cumulative[i + 1] - cumulative[i])
+            val inside = offset <= offRouteMeters
+            val score = if (inside) offset + max(0.0, along - aheadLimit) else offset
+            if (best == null || (inside && !bestInside) || (inside == bestInside && score < bestScore)) {
+                best = Projection(along, offset)
+                bestInside = inside
+                bestScore = score
+            }
+        }
+        return best
+    }
+
+    private companion object {
+        const val M_PER_DEG = 111_320.0
+        const val BACK_WINDOW_M = 60.0
+        const val AHEAD_WINDOW_M = 2_000.0
+        const val MANEUVER_SNAP_M = 40.0
+        const val FREE_AHEAD_M = 50.0
+    }
+}

@@ -1,5 +1,6 @@
 package com.radr.app.data.navigation
 
+import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -62,6 +63,9 @@ object FerrostarMappers {
                     etaEpochSeconds = nowEpochSeconds + remainingDurationSec,
                     isOffRoute = isOffRoute,
                     isRerouting = state.isCalculatingNewRoute,
+                    riderLocation = trip.snappedUserLocation.coordinates.let { GeoPoint(it.lat, it.lng) },
+                    headingDegrees = trip.snappedUserLocation.courseOverGround?.degrees?.toDouble(),
+                    legDistanceMeters = trip.remainingSteps.firstOrNull()?.distance?.roundToInt()?.takeIf { it > 0 },
                 )
             }
         }

@@ -22,6 +22,10 @@ data class LocationFix(
 
 interface LocationProvider {
     suspend fun lastKnownLocation(): LocationFix?
+
+    // A fix taken now; the cached last location can be hours old or left behind by a mock provider.
+    suspend fun currentLocation(): LocationFix? = lastKnownLocation()
+
     fun locationUpdates(intervalMs: Long = 1_000L): Flow<LocationFix>
 }
 
@@ -57,6 +61,10 @@ data class NavigationProgress(
     val etaEpochSeconds: Long? = null,
     val isOffRoute: Boolean = false,
     val isRerouting: Boolean = false,
+    // Rider pose and current leg length feed the watch Chase Radar; null when the engine has no fix yet.
+    val riderLocation: GeoPoint? = null,
+    val headingDegrees: Double? = null,
+    val legDistanceMeters: Int? = null,
 )
 
 interface NavigationEngine {

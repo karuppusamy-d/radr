@@ -9,6 +9,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.LocationProvider
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 class FusedLocationProviderAdapter(
     context: Context,
@@ -28,6 +30,19 @@ class FusedLocationProviderAdapter(
     override suspend fun lastKnownLocation(): LocationFix? {
         val loc = runCatching { client.lastLocation.await() }.getOrNull() ?: return null
         return loc.toLocationFix()
+    }
+
+    @SuppressLint("MissingPermission")
+    override suspend fun currentLocation(): LocationFix? {
+        val token = CancellationTokenSource()
+        val fresh = try {
+            withTimeoutOrNull(CURRENT_FIX_TIMEOUT_MS) {
+                runCatching { client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, token.token).await() }.getOrNull()
+            }
+        } finally {
+            token.cancel()
+        }
+        return fresh?.toLocationFix() ?: lastKnownLocation()
     }
 
     @SuppressLint("MissingPermission")
@@ -45,6 +60,10 @@ class FusedLocationProviderAdapter(
 
         client.requestLocationUpdates(request, callback, Looper.getMainLooper())
         awaitClose { client.removeLocationUpdates(callback) }
+    }
+
+    private companion object {
+        const val CURRENT_FIX_TIMEOUT_MS = 6_000L
     }
 
     private fun android.location.Location.toLocationFix(): LocationFix = LocationFix(

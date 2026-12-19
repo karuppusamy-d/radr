@@ -31,6 +31,10 @@ class ValhallaAndPersistenceTest {
         assertTrue(bikeJson.contains("\"costing\":\"bicycle\""))
         assertTrue(motoJson.contains("13.058"))
         assertTrue(motoJson.contains("80.258"))
+        assertTrue(!motoJson.contains("heading"))
+        // Only the origin carries the rider's course, normalised to Valhalla's 0-359 range.
+        val headed = ValhallaRouteCodec.buildRequestJson(origin, dest, RiderProfile.MOTORCYCLE, originHeadingDegrees = -90.4)
+        assertEquals(1, Regex("\"heading\":270\\b").findAll(headed).count())
     }
 
     @Test

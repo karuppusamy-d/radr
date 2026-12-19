@@ -26,6 +26,7 @@ object ValhallaRouteCodec {
     private data class ValhallaLocation(
         val lat: Double,
         val lon: Double,
+        val heading: Int? = null,
     )
 
     @Serializable
@@ -76,10 +77,11 @@ object ValhallaRouteCodec {
         origin: GeoPoint,
         destination: GeoPoint,
         profile: RiderProfile,
+        originHeadingDegrees: Double? = null,
     ): String {
         val request = ValhallaRouteRequest(
             locations = listOf(
-                ValhallaLocation(origin.latitude, origin.longitude),
+                ValhallaLocation(origin.latitude, origin.longitude, originHeadingDegrees?.let { ((it.roundToInt() % 360) + 360) % 360 }),
                 ValhallaLocation(destination.latitude, destination.longitude),
             ),
             costing = FerrostarMappers.toValhallaCostingProfile(profile),
