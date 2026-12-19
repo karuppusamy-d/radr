@@ -262,3 +262,17 @@ def test_search_keeps_one_row_per_street_name_and_kind(con):
     # Same-named streets of other kinds are different roads and stay.
     assert sorted(r["kind"] for r in places.search(con, "gandhi road") if r["name"] == "Gandhi Road") == \
         ["residential", "tertiary"]
+
+
+@requires_osmium
+def test_verify_detects_out_of_sync_fts_content(built, tmp_path):
+    out, _, _ = built
+    db = tmp_path / places.DB_FILENAME
+    places.zstd_decompress(out, db)
+    with sqlite3.connect(db) as con:
+        con.execute("UPDATE places SET name = 'Changed without reindexing' WHERE id = 1")
+    con.close()
+    damaged = tmp_path / "damaged.sqlite.zst"
+    places.zstd_compress(db, damaged)
+    with pytest.raises(VerificationError, match="FTS index"):
+        places.verify_places(damaged, tmp_path / "verify", queries=["gandhi road"])

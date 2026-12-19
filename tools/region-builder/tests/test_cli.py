@@ -180,3 +180,34 @@ def test_latest_manifests_ignores_older_builds(tmp_path):
         (d / "manifest.json").write_text(json.dumps({"region_id": region, "build_id": build}))
     assert [(m["region_id"], m["build_id"]) for m in cli.latest_manifests(tmp_path)] == [
         ("xx-a", "20261201T000000Z"), ("xx-b", "20261015T000000Z")]
+
+
+@pytest.mark.parametrize("build_id", ["../invalid", ""])
+def test_build_rejects_invalid_id_before_starting_stages(tmp_path, config, fake_stages, build_id):
+    assert cli.main(build_args(tmp_path, config, build_id)) == 1
+    assert fake_stages == []
+    assert not (tmp_path / "work").exists()
+
+
+@needs_zstd
+def test_build_report_is_present_at_atomic_rename(tmp_path, config, fake_stages, monkeypatch):
+    rename = Path.rename
+
+    def check_report(path, target):
+        if path.name == "pack":
+            assert (path / "build-report.json").is_file()
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", check_report)
+    assert cli.main(build_args(tmp_path, config)) == 0
+
+
+@needs_zstd
+def test_catalog_explicit_packs_exclude_unpublished_builds(tmp_path, config, fake_stages):
+    assert cli.main(build_args(tmp_path, config, "20261101T000000Z")) == 0
+    assert cli.main(build_args(tmp_path, config, "20261201T000000Z")) == 0
+    out = tmp_path / "out"
+    pack = out / "xx-test-state" / "20261101T000000Z"
+    assert cli.main(["catalog", "--out", str(out), "--pack", str(pack)]) == 0
+    catalog = json.loads((out / "catalog.json").read_text())
+    assert [r["build_id"] for r in catalog["regions"]] == ["20261101T000000Z"]

@@ -207,3 +207,13 @@ def test_valhalla_reads_left_hand_traffic_from_admin_fallback(tmp_path):
     rows = sqlite3.connect(tmp_path / "admin.sqlite").execute("SELECT admin_level, iso_code, drive_on_right FROM admins").fetchall()
     # Valhalla 3.9.3 ignores driving_side and looks the country name up in its own left-hand traffic list.
     assert rows == [(2, "IN", 0)]
+
+
+def test_download_not_modified_ignores_interrupted_part(tmp_path, monkeypatch):
+    cached = tmp_path / "zone.osm.pbf"
+    cached.write_bytes(b"complete")
+    part = tmp_path / "zone.osm.pbf.part"
+    part.write_bytes(b"partial")
+    monkeypatch.setattr(source, "run", lambda cmd: None)
+    assert source.download_pbf("https://example.org/zone.osm.pbf", tmp_path).read_bytes() == b"complete"
+    assert not part.exists()

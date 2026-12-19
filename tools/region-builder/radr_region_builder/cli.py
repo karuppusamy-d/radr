@@ -6,6 +6,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -62,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("catalog", help="write catalog.json from the newest pack of each region")
     p.add_argument("--out", type=Path, default=Path("/data/out"))
     p.add_argument("--output", type=Path)
+    p.add_argument("--pack", type=Path, action="append", help="include only these completed packs (repeatable)")
     p.add_argument("--merge", type=Path, help="published catalog.json whose regions are kept unless rebuilt here")
     p.set_defaults(func=cmd_catalog)
 
@@ -137,7 +139,9 @@ def cmd_build(args: argparse.Namespace) -> int:
     from radr_region_builder import manifest, maptiles, places, routing, source
 
     started = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
-    build_id = args.build_id or started.strftime(BUILD_ID_FORMAT)
+    build_id = started.strftime(BUILD_ID_FORMAT) if args.build_id is None else args.build_id
+    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", build_id):
+        raise PipelineError("--build-id must have the form YYYYMMDDTHHMMSSZ")
     build_date = started.isoformat().replace("+00:00", "Z")
     work = args.work / region["region_id"] / build_id
     pack = args.out / region["region_id"] / build_id
@@ -171,12 +175,11 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     report = {"region_id": region["region_id"], "build_id": build_id, "stage_seconds": timer.seconds,
               "evidence": evidence, "files": {f["filename"]: f["compressed_bytes"] for f in files}}
-    (work / "build-report.json").write_text(json.dumps(report, indent=2, ensure_ascii=True, default=str) + "\n")
+    (staging / "build-report.json").write_text(json.dumps(report, indent=2, ensure_ascii=True, default=str) + "\n")
 
     # Publish the pack directory in one rename so a half-built pack never sits in the output tree.
     pack.parent.mkdir(parents=True, exist_ok=True)
     staging.rename(pack)
-    shutil.copy2(work / "build-report.json", pack / "build-report.json")
     if not args.keep_work:
         shutil.rmtree(work, ignore_errors=True)
     summarize(doc, timer.seconds)
@@ -261,7 +264,10 @@ def latest_manifests(out_root: Path) -> list[dict]:
 def cmd_catalog(args: argparse.Namespace) -> int:
     from radr_region_builder import manifest
 
-    manifests = latest_manifests(args.out)
+    if args.pack:
+        manifests = [json.loads((pack / "manifest.json").read_text()) for pack in args.pack]
+    else:
+        manifests = latest_manifests(args.out)
     if not manifests:
         raise PipelineError(f"no packs under {args.out}")
     generated_at = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -272,7 +278,7 @@ def cmd_catalog(args: argparse.Namespace) -> int:
     manifest.validate_catalog(doc)
     output = args.output or args.out / "catalog.json"
     manifest.write_json(output, doc)
-    log(f"catalog with {len(manifests)} regions written to {output}")
+    log(f"catalog with {len(doc['regions'])} regions written to {output}")
     print(output)
     return 0
 

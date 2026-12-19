@@ -876,7 +876,8 @@ def verify_places(path: Path, work_dir: Path, *, queries: list[str] | None = Non
         if rows == 0 or rows != rtree_rows or str(rows) != meta["row_count"]:
             raise VerificationError(f"row counts disagree: places={rows} rtree={rtree_rows} meta={meta['row_count']}")
         try:
-            con.execute("INSERT INTO places_fts (places_fts) VALUES ('integrity-check')")
+            # Rank 1 also checks the external places rows against the indexed tokens.
+            con.execute("INSERT INTO places_fts (places_fts, rank) VALUES ('integrity-check', 1)")
         except sqlite3.DatabaseError as exc:
             raise VerificationError(f"FTS index does not match places: {exc}") from exc
         rtree_check = con.execute("SELECT rtreecheck('places_rtree')").fetchone()[0]

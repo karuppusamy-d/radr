@@ -118,6 +118,8 @@ def download_pbf(url: str, dest_dir: Path) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / Path(parsed.path).name
     part = dest.with_name(dest.name + ".part")
+    # A 304 leaves the output untouched, including any partial file from a failed attempt.
+    part.unlink(missing_ok=True)
     # -z refetches only when the server copy is newer, so regions sharing a zone extract download it once.
     cmd = ["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "-R", "-o", str(part)]
     if dest.exists():
