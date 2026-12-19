@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.agents/hooks/check-prose.mjs\"",
+            "timeout": 15,
+            "statusMessage": "Checking prose and comments (Rules 10, 11, ASCII)"
+          }
+        ]
+      }
+    ]
+  }
+}

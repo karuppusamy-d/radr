@@ -1,0 +1,39 @@
+# Radr Product Guidelines
+
+This document preserves Radr's core product architecture, HUD visual design rules, and development workflows (migrated from the legacy `.agent/` folder when the repository moved to the shared `.agents/` setup).
+
+## Core Architecture
+
+- **Pattern**: Layered architecture (Presentation / UI -> Domain / Logic -> Data).
+- **Wearable integration (the Sidecar pattern)**:
+  - The phone app is the brain; the watch app is the glanceable display.
+  - Keep heavy routing and navigation computation off the watch.
+  - The phone calculates route/position updates and transmits compact polyline and turn-instruction payloads to the watch to preserve watch battery life.
+  - Fail gracefully when the phone-to-watch link drops: show a clear "Reconnecting..." state (Neon Red/Orange) rather than crashing.
+
+## UI Design and Aesthetics
+
+- **Safety and glanceability**: The HUD must stay readable at a glance while riding.
+- **High contrast on OLED**: Absolute Black (`#000000`) background for OLED power saving, paired with high-contrast neon accents.
+- **Primary accent**: Neon Green (`#39FF14`), with dynamic theme switching (Neon Green, Neon Blue, Neon Orange) that applies immediately across the active screen.
+- **Error / disconnected state**: Neon Red/Orange for "Reconnecting..." and critical alerts.
+- **Stateless UI components**: Drive views from immutable state objects and keep widgets/composables small, reusable, and preview-friendly (mobile and both round and square watch shapes).
+
+## Existing Android and Wear OS Scaffolding
+
+- `app/` holds the initial Kotlin / Jetpack Compose phone scaffolding and Mapbox dependency setup.
+- `wear/` holds the initial Kotlin / Compose for Wear OS companion scaffolding and Wearable Data Layer listener stub.
+- For Flutter development, follow the installed `flutter-*` and `dart-*` skills under `.agents/skills/` (layered UI/Logic/Data architecture, widget/integration tests, declarative routing, responsive layouts, and Dart static analysis).
+
+## Feature and Debugging Checklists
+
+### Implementing a feature
+
+1. **Domain / model layer**: Define data models and repository interfaces (and the phone-to-watch sync payload if the watch displays it).
+2. **Data layer**: Implement the phone-side data source/repository and compact sync transmission.
+3. **Presentation / UI layer**: Expose immutable state, build glanceable neon-on-black components, and add previews and tests.
+
+### Debugging issues
+
+1. Identify whether the fault sits in phone-side logic/state, phone-to-watch transmission, or watch-side rendering.
+2. Keep fixes within watch battery constraints and preserve the Sidecar boundary.

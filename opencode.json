@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [".agents/rules/agent-instructions.md"],
+  "mcp": {
+    "dart": {
+      "type": "local",
+      "command": ["dart", "mcp-server"]
+    }
+  }
+}

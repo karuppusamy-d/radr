@@ -14,5 +14,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Temporary and agent-local files
+tmp
+.tmp
+CLAUDE.local.md
+.claude/worktrees
+.claude/settings.local.json
+.claude/commands
 /skills-lock.json
 /.idea/studiobot.xml
