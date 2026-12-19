@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -50,11 +52,14 @@ import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.navigation.StadiaValhallaRoutingProvider
 import com.radr.app.data.settings.RadrPreferencesRepository
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.map.MapLibreHudView
 import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
@@ -76,7 +81,10 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -86,16 +94,20 @@ class MainActivity : ComponentActivity() {
             val activeRouteStore = remember { ActiveRouteStore(context) }
             val sidecarTransport = remember { WearablePhoneSidecarTransport(context) }
             val routingProvider = remember { StadiaValhallaRoutingProvider(BuildConfig.STADIA_MAPS_API_KEY) }
+            val geocoder = remember { StadiaPeliasGeocoder(BuildConfig.STADIA_MAPS_API_KEY) }
             val locationProvider = remember { FusedLocationProviderAdapter(context) }
 
             val settings by preferencesRepo.settings.collectAsState(initial = RadrSettings())
             val isRunning by NavigationService.isRunning.collectAsState()
             val statusSummary by NavigationService.statusSummary.collectAsState()
+            val currentSpeedKmh by NavigationService.currentSpeedKmh.collectAsState()
             val serviceTheme by NavigationService.activeTheme.collectAsState()
 
             var installedRegions by remember { mutableStateOf(regionStore.listRegions()) }
             var showRegionsDialog by remember { mutableStateOf(false) }
             var showSettingsDialog by remember { mutableStateOf(false) }
+            var showSearchDialog by remember { mutableStateOf(false) }
+            var showAttributionDialog by remember { mutableStateOf(false) }
             var statusBanner by remember { mutableStateOf<String?>(null) }
 
             var destinationPin by remember { mutableStateOf<GeoPoint?>(null) }
@@ -133,6 +145,7 @@ class MainActivity : ComponentActivity() {
                         themeId = settings.themeId,
                         unitSystem = settings.unitSystem,
                         hapticsEnabled = settings.hapticsEnabled,
+                        ttsEnabled = settings.ttsEnabled,
                         useLiveGps = pending.second,
                     )
                 } else {
@@ -175,6 +188,7 @@ class MainActivity : ComponentActivity() {
                         themeId = settings.themeId,
                         unitSystem = settings.unitSystem,
                         hapticsEnabled = settings.hapticsEnabled,
+                        ttsEnabled = settings.ttsEnabled,
                         useLiveGps = useLiveGps,
                     )
                 } else {
@@ -190,13 +204,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            fun computePinRoute(pin: GeoPoint, profile: RiderProfile) {
+            fun computePinRoute(pin: GeoPoint, profile: RiderProfile, customLabel: String? = null) {
                 destinationPin = pin
                 statusBanner = "Routing (${profile.name.lowercase()})..."
                 scope.launch {
                     val origin = locationProvider.lastKnownLocation()?.point
                         ?: GeoPoint(13.0580, 80.2540)
-                    val label = String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude)
+                    val label = customLabel ?: String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude)
                     routingProvider.computeRoute(
                         origin = origin,
                         destination = pin,
@@ -224,6 +238,7 @@ class MainActivity : ComponentActivity() {
                         previewRoute = previewRoute,
                         destinationPin = destinationPin,
                         recoverableRoute = recoverableRoute,
+                        onOpenSearch = { showSearchDialog = true },
                         onOpenMaps = {
                             installedRegions = regionStore.listRegions()
                             showRegionsDialog = true
@@ -289,6 +304,27 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                if (!settings.safetyNoticeAccepted) {
+                    RiderSafetyNoticeDialog(
+                        onAccept = { scope.launch { preferencesRepo.setSafetyNoticeAccepted(true) } },
+                    )
+                }
+
+                if (showSearchDialog) {
+                    AddressSearchDialog(
+                        isMotionLocked = RiderSafetyPolicy.isTextEntryLockedOut(currentSpeedKmh),
+                        onSearch = { query ->
+                            val focus = locationProvider.lastKnownLocation()?.point ?: GeoPoint(13.0604, 80.2580)
+                            geocoder.search(query, focus)
+                        },
+                        onResultSelected = { result ->
+                            showSearchDialog = false
+                            computePinRoute(result.point, settings.riderProfile, result.title)
+                        },
+                        onDismiss = { showSearchDialog = false },
+                    )
+                }
+
                 if (showSettingsDialog) {
                     SettingsDialog(
                         settings = settings,
@@ -302,8 +338,19 @@ class MainActivity : ComponentActivity() {
                             scope.launch { preferencesRepo.setHapticsEnabled(enabled) }
                             syncSettingsToWatch(updated)
                         },
+                        onTtsChanged = { enabled ->
+                            scope.launch { preferencesRepo.setTtsEnabled(enabled) }
+                        },
+                        onOpenAttribution = {
+                            showSettingsDialog = false
+                            showAttributionDialog = true
+                        },
                         onDismiss = { showSettingsDialog = false },
                     )
+                }
+
+                if (showAttributionDialog) {
+                    AttributionDialog(onDismiss = { showAttributionDialog = false })
                 }
             }
         }
@@ -325,6 +372,7 @@ fun RadrMainScreen(
     previewRoute: NavigationRoute?,
     destinationPin: GeoPoint?,
     recoverableRoute: PersistedActiveRoute?,
+    onOpenSearch: () -> Unit,
     onOpenMaps: () -> Unit,
     onOpenSettings: () -> Unit,
     onMapLongClick: (GeoPoint) -> Unit,
@@ -354,7 +402,10 @@ fun RadrMainScreen(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = onOpenSearch) {
+                    Text("FIND", color = MaterialTheme.colorScheme.primary)
+                }
                 OutlinedButton(onClick = onOpenMaps) {
                     Text("MAPS", color = MaterialTheme.colorScheme.primary)
                 }
@@ -574,10 +625,118 @@ private fun RegionManagerDialog(
 }
 
 @Composable
+private fun RiderSafetyNoticeDialog(
+    onAccept: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Black,
+        title = { Text("Rider Safety Notice", color = MaterialTheme.colorScheme.primary) },
+        text = {
+            Text(
+                text = "Keep your eyes on the road. Always obey traffic laws and road signs. Set destinations only while safely parked; text search locks automatically while moving.",
+                color = MaterialTheme.colorScheme.onSecondary,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onAccept,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Black,
+                ),
+            ) {
+                Text("I UNDERSTAND")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddressSearchDialog(
+    isMotionLocked: Boolean,
+    onSearch: suspend (String) -> Result<List<SearchResult>>,
+    onResultSelected: (SearchResult) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Black,
+        title = { Text("Find Destination", color = MaterialTheme.colorScheme.primary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isMotionLocked) {
+                    Text(
+                        text = "Stop riding before typing an address. Long-press the map when parked.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        label = { Text("Address or place") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            errorText = null
+                            scope.launch {
+                                onSearch(query).onSuccess { found ->
+                                    results = found
+                                    if (found.isEmpty()) errorText = "No matching places found."
+                                }.onFailure { err ->
+                                    errorText = err.message ?: "Search unavailable offline."
+                                }
+                            }
+                        },
+                        enabled = query.trim().length >= 2,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Black,
+                        ),
+                    ) {
+                        Text("SEARCH")
+                    }
+                    errorText?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    results.forEach { item ->
+                        TextButton(
+                            onClick = { onResultSelected(item) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(item.title, color = MaterialTheme.colorScheme.primary)
+                                if (item.subtitle.isNotBlank()) {
+                                    Text(
+                                        item.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("CLOSE") }
+        },
+    )
+}
+
+@Composable
 private fun SettingsDialog(
     settings: RadrSettings,
     onUnitSystemChanged: (UnitSystem) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
+    onTtsChanged: (Boolean) -> Unit,
+    onOpenAttribution: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -610,10 +769,47 @@ private fun SettingsDialog(
                         onCheckedChange = onHapticsChanged,
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Helmet voice TTS (ducks audio)", color = MaterialTheme.colorScheme.onSecondary)
+                    Switch(
+                        checked = settings.ttsEnabled,
+                        onCheckedChange = onTtsChanged,
+                    )
+                }
+                TextButton(onClick = onOpenAttribution) {
+                    Text("Map Attribution & Licenses")
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("DONE") }
+        },
+    )
+}
+
+@Composable
+private fun AttributionDialog(
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Black,
+        title = { Text("Attribution & Licenses", color = MaterialTheme.colorScheme.primary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Map Data: OpenStreetMap contributors (ODbL)", color = MaterialTheme.colorScheme.onSecondary)
+                Text("Basemap Tiles: Protomaps (PMTiles)", color = MaterialTheme.colorScheme.onSecondary)
+                Text("Map Renderer: MapLibre Native (BSD-2-Clause)", color = MaterialTheme.colorScheme.onSecondary)
+                Text("Navigation Core: Ferrostar by Stadia Maps (BSD-3-Clause)", color = MaterialTheme.colorScheme.onSecondary)
+                Text("Routing & Search: Stadia Maps (Valhalla / Pelias)", color = MaterialTheme.colorScheme.onSecondary)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("CLOSE") }
         },
     )
 }
@@ -676,6 +872,7 @@ fun ThemeSelectorPreview() {
             previewRoute = null,
             destinationPin = null,
             recoverableRoute = null,
+            onOpenSearch = {},
             onOpenMaps = {},
             onOpenSettings = {},
             onMapLongClick = {},

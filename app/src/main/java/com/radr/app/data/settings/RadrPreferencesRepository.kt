@@ -22,6 +22,8 @@ data class RadrSettings(
     val unitSystem: UnitSystem = defaultUnitSystemForLocale(Locale.getDefault()),
     val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
     val hapticsEnabled: Boolean = true,
+    val ttsEnabled: Boolean = false,
+    val safetyNoticeAccepted: Boolean = false,
     val activeRegionFileName: String? = null,
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
@@ -53,6 +55,8 @@ class RadrPreferencesRepository(
             riderProfile = prefs[KEY_PROFILE]?.let { runCatching { RiderProfile.valueOf(it) }.getOrNull() }
                 ?.takeIf { it != RiderProfile.UNKNOWN } ?: RiderProfile.MOTORCYCLE,
             hapticsEnabled = prefs[KEY_HAPTICS] ?: true,
+            ttsEnabled = prefs[KEY_TTS] ?: false,
+            safetyNoticeAccepted = prefs[KEY_SAFETY_ACCEPTED] ?: false,
             activeRegionFileName = prefs[KEY_ACTIVE_REGION],
         )
     }
@@ -76,6 +80,14 @@ class RadrPreferencesRepository(
         dataStore.edit { it[KEY_HAPTICS] = enabled }
     }
 
+    suspend fun setTtsEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_TTS] = enabled }
+    }
+
+    suspend fun setSafetyNoticeAccepted(accepted: Boolean) {
+        dataStore.edit { it[KEY_SAFETY_ACCEPTED] = accepted }
+    }
+
     suspend fun setActiveRegion(fileName: String?) {
         dataStore.edit { prefs ->
             if (fileName == null) prefs.remove(KEY_ACTIVE_REGION) else prefs[KEY_ACTIVE_REGION] = fileName
@@ -87,6 +99,8 @@ class RadrPreferencesRepository(
         val KEY_UNITS = stringPreferencesKey("unit_system")
         val KEY_PROFILE = stringPreferencesKey("rider_profile")
         val KEY_HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val KEY_TTS = booleanPreferencesKey("tts_enabled")
+        val KEY_SAFETY_ACCEPTED = booleanPreferencesKey("safety_notice_accepted")
         val KEY_ACTIVE_REGION = stringPreferencesKey("active_region_file")
     }
 }

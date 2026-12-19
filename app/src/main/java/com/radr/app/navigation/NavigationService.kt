@@ -45,6 +45,7 @@ class NavigationService : Service() {
     private lateinit var activeRouteStore: ActiveRouteStore
     private lateinit var preferencesRepository: RadrPreferencesRepository
     private var coordinator: NavigationSessionCoordinator? = null
+    private var voiceGuidance: VoiceGuidanceController? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -68,6 +69,7 @@ class NavigationService : Service() {
                 val unitName = intent.getStringExtra(EXTRA_UNIT_SYSTEM) ?: UnitSystem.METRIC.name
                 val units = runCatching { UnitSystem.valueOf(unitName) }.getOrDefault(UnitSystem.METRIC)
                 val haptics = intent.getBooleanExtra(EXTRA_HAPTICS_ENABLED, true)
+                val ttsEnabled = intent.getBooleanExtra(EXTRA_TTS_ENABLED, false)
 
                 if (!hasFineLocationPermission()) {
                     _statusSummary.value = "Fine location permission required"
@@ -89,7 +91,7 @@ class NavigationService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startNavigationSession(route, theme, units, haptics, useLiveGps)
+                startNavigationSession(route, theme, units, haptics, ttsEnabled, useLiveGps)
                 return START_NOT_STICKY
             }
             ACTION_UPDATE_THEME -> {
@@ -107,9 +109,12 @@ class NavigationService : Service() {
         theme: ThemeId,
         units: UnitSystem,
         haptics: Boolean,
+        ttsEnabled: Boolean,
         useLiveGps: Boolean,
     ) {
         coordinator?.shutdown()
+        voiceGuidance?.shutdown()
+        voiceGuidance = if (ttsEnabled) VoiceGuidanceController(applicationContext) else null
         val locationProvider = if (useLiveGps) {
             FusedLocationProviderAdapter(applicationContext)
         } else {
@@ -154,6 +159,8 @@ class NavigationService : Service() {
                     stopNavigationAndSelf(clearSavedRoute = true)
                     return@collect
                 }
+                _currentSpeedKmh.value = tick.speedKmh
+                voiceGuidance?.onNavTick(tick)
                 val summary = when (tick.state) {
                     SessionState.NAVIGATING -> "${tick.maneuverType.name} in ${tick.distanceToManeuverMeters ?: 0}m (${tick.roadName ?: "Route"})"
                     SessionState.OFF_ROUTE -> "Off route - waiting for signal"
@@ -233,10 +240,13 @@ class NavigationService : Service() {
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
         coordinator?.shutdown()
         coordinator = null
+        voiceGuidance?.shutdown()
+        voiceGuidance = null
         if (clearSavedRoute) {
             activeRouteStore.clear()
         }
         _isRunning.value = false
+        _currentSpeedKmh.value = 0
         _statusSummary.value = "Idle"
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -245,7 +255,10 @@ class NavigationService : Service() {
     override fun onDestroy() {
         coordinator?.shutdown()
         coordinator = null
+        voiceGuidance?.shutdown()
+        voiceGuidance = null
         _isRunning.value = false
+        _currentSpeedKmh.value = 0
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -261,6 +274,7 @@ class NavigationService : Service() {
         const val EXTRA_THEME_ID = "extra_theme_id"
         const val EXTRA_UNIT_SYSTEM = "extra_unit_system"
         const val EXTRA_HAPTICS_ENABLED = "extra_haptics_enabled"
+        const val EXTRA_TTS_ENABLED = "extra_tts_enabled"
 
         private const val CHANNEL_ID = "radr_navigation"
         private const val NOTIFICATION_ID = 1001
@@ -271,6 +285,9 @@ class NavigationService : Service() {
         private val _statusSummary = MutableStateFlow("Idle")
         val statusSummary: StateFlow<String> = _statusSummary.asStateFlow()
 
+        private val _currentSpeedKmh = MutableStateFlow(0)
+        val currentSpeedKmh: StateFlow<Int> = _currentSpeedKmh.asStateFlow()
+
         private val _activeTheme = MutableStateFlow<ThemeId?>(null)
         val activeTheme: StateFlow<ThemeId?> = _activeTheme.asStateFlow()
 
@@ -280,6 +297,7 @@ class NavigationService : Service() {
             themeId: ThemeId,
             unitSystem: UnitSystem,
             hapticsEnabled: Boolean,
+            ttsEnabled: Boolean = false,
             useLiveGps: Boolean,
         ) {
             ActiveRouteStore(context).save(PersistedActiveRoute.from(route.routeId, 1, route))
@@ -289,6 +307,7 @@ class NavigationService : Service() {
                 putExtra(EXTRA_THEME_ID, themeId.name)
                 putExtra(EXTRA_UNIT_SYSTEM, unitSystem.name)
                 putExtra(EXTRA_HAPTICS_ENABLED, hapticsEnabled)
+                putExtra(EXTRA_TTS_ENABLED, ttsEnabled)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
