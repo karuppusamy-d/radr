@@ -21,10 +21,11 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Run real paired phone + Wear OS field validation for Gates G7, G8, G9, and G10 (physical ambient haptics, 30-60 minute power drain, airplane-mode off-route ride, and force-stop/permission recovery on physical devices). See `docs/m1-riding-prototype.md`.
 
 ### M2 - Closed-Beta MVP
-- [ ] Integrate Stadia Maps Pelias address search (`Geocoder` adapter) with motion-lockout safety guard and first-run rider-distraction notice.
-- [ ] Add optional phone-side Android `TextToSpeech` toggle (default off) with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` for helmet intercoms.
-- [ ] Replace the deprecated `window.statusBarColor` in `app/src/main/java/com/radr/app/ui/theme/Theme.kt:63` with edge-to-edge handling (`enableEdgeToEdge()` plus insets).
-- [ ] Benchmark HUD map style on a mid-range phone (frame time, cold start, memory) and complete the OSM/Protomaps/Stadia Maps attribution and licensing checklist.
+- [x] Integrate Stadia Maps Pelias address search (`StadiaPeliasGeocoder`) with motion-lockout safety guard (`RiderSafetyPolicy`) and first-run rider-distraction notice (`RiderSafetyNoticeDialog`).
+- [x] Add optional phone-side Android `TextToSpeech` toggle (`VoiceGuidanceController`, default off) with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` for helmet intercoms.
+- [x] Replace the deprecated `window.statusBarColor` in `app/src/main/java/com/radr/app/ui/theme/Theme.kt` with `enableEdgeToEdge(SystemBarStyle.dark(...))` plus `adjustResize` IME handling.
+- [x] Complete the OSM/Protomaps/MapLibre/Ferrostar/Stadia Maps attribution and licensing checklist (`docs/attribution-and-licensing.md` + in-app `AttributionDialog`).
+- [ ] Benchmark HUD map style on a mid-range physical phone (frame time, cold start, memory) during closed-beta field rides.
 
 ### Deferred (v2+)
 - [ ] Full on-device offline route calculation and offline rerouting (Valhalla routing tiles on phone).
@@ -33,6 +34,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ## Done
 
+- [x] Implemented M2 Closed-Beta MVP (Stadia Pelias geocoder, motion-lockout guard, first-run rider safety notice, opt-in phone TTS with audio ducking, edge-to-edge `Theme.kt` cleanup, and attribution/licensing checklist) (`docs/m2-closed-beta-mvp.md`) (2026-12-19).
+- [x] Installed vetted Android/Wear OS and UI design skills (`wear-compose-m3`, `edge-to-edge`, `adaptive`, `jetpack-compose-performance`, `mobile-android-design`) (2026-12-19).
 - [x] Implemented M1 Riding Prototype across `:app` and `:wear` (SAF atomic `.pmtiles` region manager, Stadia Maps Valhalla routing + pin-drop preview, `ActiveRouteStore` persistence, `DataStore` settings sync, Wear OS maneuver-arrow HUD + live interpolation + directional haptics) (`docs/m1-riding-prototype.md`) (2026-12-19).
 - [x] Completed M0 feasibility spike implementation and Gate G1 build/R8/16 KB alignment verification across `:core:protocol`, `:app`, and `:wear` (`docs/m0-feasibility-spike.md`) (2026-12-19).
 - [x] Finalized v1 product requirements, native Kotlin/Compose architecture, and Sidecar v1 protocol specs (`docs/product-requirements.md`, `docs/architecture.md`, `docs/specs/sidecar-protocol.md`) (2026-12-19).
