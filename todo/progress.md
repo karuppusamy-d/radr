@@ -53,11 +53,19 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ### v1 architecture
 - [x] Milestone 1: Lock in v1 open-core architecture (`docs/v1-open-core-architecture.md`), add `LICENSE` (GPLv3), `CLA.md`, `TRADEMARK.md`, split `:app` into `foss` and `play` Gradle flavors, strip `STADIA_MAPS_API_KEY` from release APKs, and introduce the `EntitlementRepository` boundary.
-- [ ] Milestone 2: Build Dockerized region pack pipeline under `tools/region-builder/` (stripped `maxzoom=14` `.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`, and ephemeral Hetzner -> Cloudflare R2 automation). (In progress in worktree `m2-region-builder-pipeline`.)
+- [x] Milestone 2: Build Dockerized region pack pipeline under `tools/region-builder/` (stripped `maxzoom=14` `.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`, and ephemeral GCP or Hetzner -> Cloudflare R2 automation). Built and verified locally; the first live run and follow-ups are in the M2 section below.
 - [ ] Milestone 3: Build standalone FLOSS `:offline-valhalla` Android NDK module (C++ Valhalla + Boost + Protobuf, 16 KB ELF page-aligned across `arm64-v8a`/`armeabi-v7a`/`x86_64`, JNI `ValhallaNativeRoutingProvider`, and `SqlitePlaceSearch` over FTS5). (In progress in worktree `m3-offline-valhalla-ndk`.)
 - [ ] Milestone 4: Implement in-app state/region catalog browser, resumable `WorkManager` downloader, SHA-256 verification, Zstd extraction, and Free (1-2 regions / quarterly) vs. Pro (unlimited / monthly) update enforcement.
 - [ ] Milestone 5: Implement backend proxy (Cloudflare Worker / Firebase Functions) protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification plus Free onboarding trial quota (10-15 req/mo).
 - [ ] Connect Play Billing to the Play flavor entitlement repository.
+
+### v1 open-core M2 - Region Builder Pipeline
+- [x] Dockerized region builder producing `map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst` and `manifest.json` per region, with catalog, R2 publish, a monthly build on an ephemeral GCP or Hetzner VM, and R2 and VM init scripts (`tools/region-builder/`, `tools/region-builder/infra/`, `docs/region-builder-pipeline.md`).
+- [ ] First live run: `tools/region-builder/monthly-build.sh --provider gcp --regions in-goa --skip-publish`, then `--all-enabled` with R2; record VM time, peak disk and cost in `docs/region-builder-pipeline.md` and `tools/region-builder/infra/gcp/README.md`. Hetzner (`--provider hetzner`) stays untested until there is an account.
+- [ ] Build and measure Kerala, Karnataka, Andhra Pradesh and Telangana locally or on the build VM, and add them to the measured sizes table in `docs/region-builder-pipeline.md` (Monaco, Andorra, Puducherry, Goa and Tamil Nadu are measured).
+- [ ] R2 retention: nothing deletes old immutable builds under `packs/<region_id>/<build_id>/`. An age-based lifecycle rule could delete a region's current pack after a few failed months, so write a pruning step that keeps every build `latest.json` or `catalog.json` still references (`tools/region-builder/radr_region_builder/publish.py`).
+- [ ] Rider overlay skips POIs mapped only as multipolygon relations (tags on the relation, not on a node or closed way) (`tools/region-builder/radr_region_builder/rider_overlay.py`).
+- [ ] App side: download packs from the catalog through the presigned-URL Worker, check `sha256` and `uncompressed_sha256`, and decompress the `.zst` files on install (owned with the M3 `:offline-valhalla` work).
 
 ### Deferred (v2+)
 - [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).
