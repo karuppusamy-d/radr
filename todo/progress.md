@@ -13,11 +13,12 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Run on-device paired phone + Wear OS hardware validation for Gates G2, G4, G5, and G6 (airplane-mode `.pmtiles` render, locked-phone FGS progression, real watch ambient/haptics, and Bluetooth disconnect/reconnect recovery). See `docs/m0-feasibility-spike.md`.
 
 ### M1 - Riding Prototype
-- [ ] Implement SAF `.pmtiles` import (atomic `.part` -> verify -> rename into `context.filesDir/maps/`), installed region list, active selection, and delete.
-- [ ] Integrate dev-tier hosted Stadia Maps Valhalla routing (`RoutingProvider` adapter) supporting both selectable `motorcycle` and `bicycle` costing profiles, plus map long-press pin-drop and route preview.
-- [ ] Build `:wear` glanceable OLED maneuver HUD (round + square previews) and service-driven speed-aware haptics (`VIBRATE`, deduplicated by `maneuverId`) across both rider profiles (Gates G7, G8).
-- [ ] Persist active route snapshot for offline turn-by-turn continuation and implement `Off route - waiting for signal` plus process-death/permission-revocation recovery (Gates G9, G10).
-- [ ] Persist theme, units (locale default), rider profile, and haptic/TTS settings in `DataStore` and sync via `/radr/v1/settings`.
+- [x] Implement SAF `.pmtiles` import (atomic `.part` -> verify -> rename into `context.filesDir/maps/`), installed region list, active selection, and delete (`OfflineRegionStore`).
+- [x] Integrate dev-tier hosted Stadia Maps Valhalla routing (`StadiaValhallaRoutingProvider` + `ValhallaRouteCodec`) supporting both selectable `motorcycle` and `bicycle` costing profiles, plus map long-press pin-drop and GeoJSON route preview (`MapLibreHudView`).
+- [x] Build `:wear` glanceable OLED maneuver-arrow HUD (`ManeuverArrowIcon`, round + ambient previews, live speed interpolation, metric/imperial + ETA) and service-driven directional speed-aware haptics (`WatchHapticsController`, deduplicated by `maneuverId`) across both rider profiles.
+- [x] Persist active route snapshot (`ActiveRouteStore`) for offline turn-by-turn continuation and implement `Off route - waiting for signal` plus cold-restart recovery and permission-revocation handling.
+- [x] Persist theme, units (locale default), rider profile, and haptic settings in `DataStore` (`RadrPreferencesRepository`, `WatchPreferencesRepository`) and sync via `/radr/v1/settings`.
+- [ ] Run real paired phone + Wear OS field validation for Gates G7, G8, G9, and G10 (physical ambient haptics, 30-60 minute power drain, airplane-mode off-route ride, and force-stop/permission recovery on physical devices). See `docs/m1-riding-prototype.md`.
 
 ### M2 - Closed-Beta MVP
 - [ ] Integrate Stadia Maps Pelias address search (`Geocoder` adapter) with motion-lockout safety guard and first-run rider-distraction notice.
@@ -32,6 +33,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ## Done
 
+- [x] Implemented M1 Riding Prototype across `:app` and `:wear` (SAF atomic `.pmtiles` region manager, Stadia Maps Valhalla routing + pin-drop preview, `ActiveRouteStore` persistence, `DataStore` settings sync, Wear OS maneuver-arrow HUD + live interpolation + directional haptics) (`docs/m1-riding-prototype.md`) (2026-12-19).
 - [x] Completed M0 feasibility spike implementation and Gate G1 build/R8/16 KB alignment verification across `:core:protocol`, `:app`, and `:wear` (`docs/m0-feasibility-spike.md`) (2026-12-19).
 - [x] Finalized v1 product requirements, native Kotlin/Compose architecture, and Sidecar v1 protocol specs (`docs/product-requirements.md`, `docs/architecture.md`, `docs/specs/sidecar-protocol.md`) (2026-12-19).
 - [x] Bootstrapped EGM `README.md` contracts across root, `app/`, and `wear/` (19 files) (2026-12-19).
