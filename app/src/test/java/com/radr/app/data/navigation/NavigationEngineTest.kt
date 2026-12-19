@@ -72,10 +72,27 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun midSegmentPointRemainsOnRouteNotOffRoute() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val midSegmentFix = ReplayNavigationEngine.sampleFixes(RiderProfile.MOTORCYCLE)[1]
+        assertTrue(ReplayNavigationEngine.distanceToPolylineMeters(midSegmentFix.point, route.geometry) < 1.0)
+
+        val engine = ReplayNavigationEngine(
+            locationProvider = ReplayLocationProvider(listOf(midSegmentFix), emitDelayMs = 0L),
+            scope = this,
+        )
+        engine.startNavigation(route)
+        advanceUntilIdle()
+        assertEquals(SessionState.NAVIGATING, engine.progress.value.state)
+        assertEquals("Anna Salai", engine.progress.value.roadName)
+        engine.stopNavigation()
+    }
+
+    @Test
     fun replayEngineFlagsOffRouteAndGpsUnavailable() = runTest {
         val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
         val offRouteFix = LocationFix(
-            point = GeoPoint(12.9750, 77.6000),
+            point = GeoPoint(13.0650, 80.2650),
             horizontalAccuracyMeters = 8.0,
             speedMetersPerSecond = 10.0,
             bearingDegrees = 45.0,
@@ -92,7 +109,7 @@ class NavigationEngineTest {
         engine.stopNavigation()
 
         val poorGpsFix = LocationFix(
-            point = GeoPoint(12.9716, 77.5946),
+            point = GeoPoint(13.0580, 80.2540),
             horizontalAccuracyMeters = 120.0,
             speedMetersPerSecond = 0.0,
             bearingDegrees = null,

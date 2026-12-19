@@ -57,7 +57,7 @@ class ReplayNavigationEngine(
                     return@collect
                 }
 
-                val minDistanceToPolyline = route.geometry.minOfOrNull { haversineMeters(fix.point, it) } ?: 0.0
+                val minDistanceToPolyline = distanceToPolylineMeters(fix.point, route.geometry)
                 val isOffRoute = minDistanceToPolyline > offRouteThresholdMeters
 
                 while (maneuverIndex < maneuvers.lastIndex &&
@@ -115,6 +115,37 @@ class ReplayNavigationEngine(
         private const val STEP_ADVANCE_RADIUS_M = 20.0
         private const val ARRIVAL_RADIUS_M = 25.0
 
+        fun distanceToPolylineMeters(point: GeoPoint, polyline: List<GeoPoint>): Double {
+            if (polyline.isEmpty()) return 0.0
+            if (polyline.size == 1) return haversineMeters(point, polyline.first())
+            var best = Double.POSITIVE_INFINITY
+            for (i in 0 until polyline.lastIndex) {
+                val dist = distanceToSegmentMeters(point, polyline[i], polyline[i + 1])
+                if (dist < best) best = dist
+            }
+            return best
+        }
+
+        private fun distanceToSegmentMeters(p: GeoPoint, a: GeoPoint, b: GeoPoint): Double {
+            // Equirectangular local projection is accurate to < 0.1% at road-segment scale.
+            val refLatRad = Math.toRadians((a.latitude + b.latitude) * 0.5)
+            val mPerDegLat = 111_320.0
+            val mPerDegLon = 111_320.0 * cos(refLatRad)
+            val ax = 0.0
+            val ay = 0.0
+            val bx = (b.longitude - a.longitude) * mPerDegLon
+            val by = (b.latitude - a.latitude) * mPerDegLat
+            val px = (p.longitude - a.longitude) * mPerDegLon
+            val py = (p.latitude - a.latitude) * mPerDegLat
+            val abx = bx - ax
+            val aby = by - ay
+            val abLenSq = abx * abx + aby * aby
+            val t = if (abLenSq <= 1e-6) 0.0 else ((px * abx + py * aby) / abLenSq).coerceIn(0.0, 1.0)
+            val dx = px - t * abx
+            val dy = py - t * aby
+            return sqrt(dx * dx + dy * dy)
+        }
+
         fun haversineMeters(a: GeoPoint, b: GeoPoint): Double {
             val r = 6_371_000.0
             val dLat = Math.toRadians(b.latitude - a.latitude)
@@ -126,47 +157,62 @@ class ReplayNavigationEngine(
             return 2.0 * r * atan2(sqrt(h), sqrt(1.0 - h))
         }
 
-        // Sample offline fixtures for motorcycle and bicycle Gate G3 verification.
+        // Sample offline Chennai fixtures for motorcycle and bicycle Gate G3 verification.
         fun sampleRoute(profile: RiderProfile): NavigationRoute {
-            val p0 = GeoPoint(12.9716, 77.5946)
-            val p1 = GeoPoint(12.9734, 77.5946)
-            val p2 = GeoPoint(12.9734, 77.5974)
+            val p0 = GeoPoint(13.0580, 80.2540)
+            val p1 = GeoPoint(13.0604, 80.2540)
+            val p2 = GeoPoint(13.0604, 80.2580)
             return NavigationRoute(
                 routeId = "fixture-${profile.name.lowercase()}",
-                destinationLabel = "Cubbon Park Gate",
+                destinationLabel = "Marina Beach",
                 riderProfile = profile,
-                totalDistanceMeters = 500,
+                totalDistanceMeters = 700,
                 geometry = listOf(p0, p1, p2),
                 maneuvers = listOf(
                     RouteManeuver(
                         maneuverId = "m-01",
                         maneuverType = ManeuverType.TURN_RIGHT,
                         maneuverModifier = ManeuverModifier.RIGHT,
-                        roadName = "MG Road",
+                        roadName = "Anna Salai",
                         location = p1,
-                        distanceFromStartMeters = 200,
+                        distanceFromStartMeters = 270,
                     ),
                     RouteManeuver(
                         maneuverId = "m-02",
                         maneuverType = ManeuverType.ARRIVE,
                         maneuverModifier = ManeuverModifier.NONE,
-                        roadName = "Cubbon Park Gate",
+                        roadName = "Marina Beach",
                         location = p2,
-                        distanceFromStartMeters = 500,
+                        distanceFromStartMeters = 700,
                     ),
                 ),
             )
         }
 
-        fun sampleFixes(profile: RiderProfile): List<LocationFix> {
-            val speedMps = if (profile == RiderProfile.BICYCLE) 5.0 else 15.0
-            return listOf(
-                LocationFix(GeoPoint(12.9716, 77.5946), 5.0, speedMps, 0.0, 1_000L),
-                LocationFix(GeoPoint(12.9726, 77.5946), 5.0, speedMps, 0.0, 2_000L),
-                LocationFix(GeoPoint(12.9734, 77.5946), 5.0, speedMps, 90.0, 3_000L),
-                LocationFix(GeoPoint(12.9734, 77.5960), 5.0, speedMps, 90.0, 4_000L),
-                LocationFix(GeoPoint(12.9734, 77.5974), 5.0, 0.0, 90.0, 5_000L),
-            )
+        fun sampleFixes(profile: RiderProfile): List<LocationFix> =
+            fixesAlongRoute(sampleRoute(profile))
+
+        // Generates deterministic GPS fixes interpolated along any route's geometry for offline replay testing.
+        fun fixesAlongRoute(route: NavigationRoute): List<LocationFix> {
+            val speedMps = if (route.riderProfile == RiderProfile.BICYCLE) 5.0 else 15.0
+            val geom = route.geometry
+            if (geom.isEmpty()) return emptyList()
+            if (geom.size == 1) {
+                return listOf(LocationFix(geom.first(), 5.0, 0.0, 0.0, 1_000L))
+            }
+            val result = mutableListOf<LocationFix>()
+            var ts = 1_000L
+            for (i in 0 until geom.lastIndex) {
+                val a = geom[i]
+                val b = geom[i + 1]
+                val mid = GeoPoint((a.latitude + b.latitude) * 0.5, (a.longitude + b.longitude) * 0.5)
+                result.add(LocationFix(a, 5.0, speedMps, 0.0, ts))
+                ts += 1_000L
+                result.add(LocationFix(mid, 5.0, speedMps, 0.0, ts))
+                ts += 1_000L
+            }
+            result.add(LocationFix(geom.last(), 5.0, 0.0, 0.0, ts))
+            return result
         }
     }
 }

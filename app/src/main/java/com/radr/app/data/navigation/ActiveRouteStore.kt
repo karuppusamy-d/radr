@@ -1,0 +1,122 @@
+package com.radr.app.data.navigation
+
+import android.content.Context
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteManeuver
+import com.radr.core.protocol.ManeuverModifier
+import com.radr.core.protocol.ManeuverType
+import com.radr.core.protocol.RiderProfile
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+@Serializable
+data class PersistedGeoPoint(
+    val lat: Double,
+    val lon: Double,
+)
+
+@Serializable
+data class PersistedManeuver(
+    val maneuverId: String,
+    val maneuverType: ManeuverType,
+    val maneuverModifier: ManeuverModifier,
+    val roadName: String,
+    val location: PersistedGeoPoint,
+    val distanceFromStartMeters: Int,
+)
+
+@Serializable
+data class PersistedActiveRoute(
+    val sessionId: String,
+    val routeRevision: Int,
+    val routeId: String,
+    val destinationLabel: String,
+    val riderProfile: RiderProfile,
+    val totalDistanceMeters: Int,
+    val geometry: List<PersistedGeoPoint>,
+    val maneuvers: List<PersistedManeuver>,
+    val savedAtEpochMs: Long,
+) {
+    fun toNavigationRoute(): NavigationRoute = NavigationRoute(
+        routeId = routeId,
+        destinationLabel = destinationLabel,
+        riderProfile = riderProfile,
+        totalDistanceMeters = totalDistanceMeters,
+        geometry = geometry.map { GeoPoint(it.lat, it.lon) },
+        maneuvers = maneuvers.map {
+            RouteManeuver(
+                maneuverId = it.maneuverId,
+                maneuverType = it.maneuverType,
+                maneuverModifier = it.maneuverModifier,
+                roadName = it.roadName,
+                location = GeoPoint(it.location.lat, it.location.lon),
+                distanceFromStartMeters = it.distanceFromStartMeters,
+            )
+        },
+    )
+
+    companion object {
+        fun from(
+            sessionId: String,
+            routeRevision: Int,
+            route: NavigationRoute,
+            savedAtEpochMs: Long = System.currentTimeMillis(),
+        ): PersistedActiveRoute = PersistedActiveRoute(
+            sessionId = sessionId,
+            routeRevision = routeRevision,
+            routeId = route.routeId,
+            destinationLabel = route.destinationLabel,
+            riderProfile = route.riderProfile,
+            totalDistanceMeters = route.totalDistanceMeters,
+            geometry = route.geometry.map { PersistedGeoPoint(it.latitude, it.longitude) },
+            maneuvers = route.maneuvers.map {
+                PersistedManeuver(
+                    maneuverId = it.maneuverId,
+                    maneuverType = it.maneuverType,
+                    maneuverModifier = it.maneuverModifier,
+                    roadName = it.roadName,
+                    location = PersistedGeoPoint(it.location.latitude, it.location.longitude),
+                    distanceFromStartMeters = it.distanceFromStartMeters,
+                )
+            },
+            savedAtEpochMs = savedAtEpochMs,
+        )
+    }
+}
+
+// Atomically persists the active route snapshot so offline turn-by-turn guidance survives UI backgrounding and restarts.
+class ActiveRouteStore(
+    private val snapshotFile: File,
+) {
+    constructor(context: Context) : this(File(context.applicationContext.filesDir, "active_route.json"))
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    @Synchronized
+    fun save(snapshot: PersistedActiveRoute) {
+        snapshotFile.parentFile?.mkdirs()
+        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
+        partFile.writeText(json.encodeToString(snapshot))
+        if (snapshotFile.exists()) snapshotFile.delete()
+        partFile.renameTo(snapshotFile)
+    }
+
+    @Synchronized
+    fun load(): PersistedActiveRoute? {
+        if (!snapshotFile.isFile) return null
+        return runCatching { json.decodeFromString<PersistedActiveRoute>(snapshotFile.readText()) }.getOrNull()
+    }
+
+    @Synchronized
+    fun clear() {
+        if (snapshotFile.exists()) snapshotFile.delete()
+        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
+        if (partFile.exists()) partFile.delete()
+    }
+}
