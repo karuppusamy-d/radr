@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+# monthly-build.sh copies manifests and logs of each run here.
+/out/
