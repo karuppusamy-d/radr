@@ -1,0 +1,89 @@
+package com.radr.app.data.settings
+
+import com.radr.app.sidecar.SidecarStatePublisher
+import com.radr.core.protocol.ThemeCatalog
+import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.WatchHudStyle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeStudioAndWireSettingsTest {
+
+    private val start = ThemeStudioState()
+    private val second = ThemeCatalog.BUILT_IN[1]
+
+    @Test
+    fun selectAppliesBuiltInsAndRejectsUnknownKeys() {
+        val selected = ThemeStudioReducer.select(start, second.id)!!
+        assertEquals(second.id, selected.activeKey)
+        assertEquals(second, selected.activeTokens)
+        assertNull(ThemeStudioReducer.select(start, "NOT_A_THEME"))
+    }
+
+    @Test
+    fun editKeepsBaseAcrossEditsAndResetReturnsToIt() {
+        val selected = ThemeStudioReducer.select(start, second.id)!!
+        val once = ThemeStudioReducer.edit(selected, selected.activeTokens.copy(hudAccent = "#123456"))
+        val twice = ThemeStudioReducer.edit(once, once.activeTokens.copy(background = "#010203"))
+        assertTrue(twice.isUnsavedEdit)
+        assertEquals(second.id, twice.baseKey)
+        assertEquals("#123456", twice.activeTokens.hudAccent)
+        assertEquals(ThemeId.CUSTOM, twice.themeId)
+
+        val reset = ThemeStudioReducer.reset(twice)
+        assertEquals(second.id, reset.activeKey)
+        assertEquals(second, reset.activeTokens)
+    }
+
+    @Test
+    fun editSanitizesMalformedTokens() {
+        val edited = ThemeStudioReducer.edit(start, start.activeTokens.copy(hudAccent = "red", majorRoads = start.activeTokens.majorRoads.copy(width = Float.NaN)))
+        assertEquals(ThemeCatalog.DEFAULT.hudAccent.uppercase(), edited.activeTokens.hudAccent)
+        assertTrue(edited.activeTokens.majorRoads.width.isFinite())
+    }
+
+    @Test
+    fun saveCustomCapsListAndDeleteFallsBackToDefault() {
+        assertNull(ThemeStudioReducer.saveCustom(start, "   "))
+        var state = start
+        repeat(ThemeStudioReducer.MAX_CUSTOM_THEMES + 3) { i ->
+            state = ThemeStudioReducer.saveCustom(ThemeStudioReducer.edit(state, state.activeTokens), "Ride $i")!!
+        }
+        assertEquals(ThemeStudioReducer.MAX_CUSTOM_THEMES, state.customThemes.size)
+        assertTrue(state.activeKey.startsWith(ThemeTokens.CUSTOM_PREFIX))
+        assertEquals("Ride ${ThemeStudioReducer.MAX_CUSTOM_THEMES + 2}", state.activeTokens.label)
+
+        val deleted = ThemeStudioReducer.deleteCustom(state, state.activeKey)
+        assertEquals(ThemeCatalog.DEFAULT.id, deleted.activeKey)
+        assertFalse(deleted.customThemes.any { it.id == state.activeKey })
+    }
+
+    @Test
+    fun wireSettingsUsesStudioThemeAndOverlayGates() {
+        val settings = RadrSettings(
+            themeId = ThemeId.GREEN_CRT,
+            unitSystem = UnitSystem.IMPERIAL,
+            hudStyle = WatchHudStyle.TURN_ONLY,
+            mirrorHazards = true,
+            mapOverlays = setOf(MapOverlay.BUILDINGS),
+        )
+        val studio = ThemeStudioReducer.select(start, second.id)!!
+        val wire = SidecarStatePublisher.wireSettings(settings, studio)
+        assertEquals(ThemeCatalog.themeIdFor(second.id), wire.themeId)
+        assertEquals(UnitSystem.IMPERIAL, wire.unitSystem)
+        assertEquals(WatchHudStyle.TURN_ONLY, wire.hudStyle)
+        // Hazards mirror only when the hazard overlay itself is on.
+        assertFalse(wire.mirrorHazards)
+        assertTrue(wire.showBuildings)
+        assertEquals(0L, wire.timestampMs)
+
+        val withHazards = SidecarStatePublisher.wireSettings(settings.copy(mapOverlays = setOf(MapOverlay.HAZARDS)), studio)
+        assertTrue(withHazards.mirrorHazards)
+        assertFalse(withHazards.showBuildings)
+    }
+}

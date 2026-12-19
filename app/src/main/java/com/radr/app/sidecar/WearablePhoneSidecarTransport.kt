@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandAckPayload
+import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RouteMetadataPayload
 import com.radr.core.protocol.SessionStatePayload
@@ -17,6 +18,7 @@ import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.SidecarPaths
 import com.radr.core.protocol.SyncSnapshotPayload
+import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchCommandPayload
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +60,14 @@ class WearablePhoneSidecarTransport(
 
     override suspend fun putNavSnapshot(payload: NavTickPayload) {
         putUrgentDataItem(SidecarPaths.NAV_SNAPSHOT, SidecarJson.encodeToString(payload))
+    }
+
+    override suspend fun putThemeTokens(payload: ThemeTokensPayload) {
+        putUrgentDataItem(SidecarPaths.THEME_TOKENS, SidecarJson.encodeToString(payload))
+    }
+
+    override suspend fun putCorridor(payload: CorridorPayload) {
+        putUrgentDataItem(SidecarPaths.CORRIDOR, SidecarJson.encodeToString(payload))
     }
 
     override suspend fun putSettings(payload: SettingsPayload) {

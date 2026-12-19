@@ -12,31 +12,45 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.radr.app.MainActivity
 import com.radr.app.R
+import com.radr.app.appContainer
+import com.radr.app.data.map.corridor.PmtilesCorridorExtractor
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.ReplayLocationProvider
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.ridelog.RideRecorder
 import com.radr.app.data.settings.RadrPreferencesRepository
+import com.radr.app.data.settings.ThemeStudioReducer
+import com.radr.app.data.settings.ThemeStudioRepository
+import com.radr.app.data.settings.ThemeStudioState
+import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
+import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 
 // Foreground service (location type) owning active navigation, route persistence, and Sidecar publishing while locked.
 class NavigationService : Service() {
@@ -44,14 +58,43 @@ class NavigationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var activeRouteStore: ActiveRouteStore
     private lateinit var preferencesRepository: RadrPreferencesRepository
+    private lateinit var themeStudioRepository: ThemeStudioRepository
     private var coordinator: NavigationSessionCoordinator? = null
     private var voiceGuidance: VoiceGuidanceController? = null
+    private var corridorExtractor: PmtilesCorridorExtractor? = null
+    private var rerouteJob: Job? = null
+
+    // Shown instead of the generic off-route text so the next tick does not hide the reroute state.
+    @Volatile private var rerouteNote: String? = null
+
+    @Volatile
+    private var activeRegionFile: File? = null
+
+    @Volatile
+    private var latestStudio: ThemeStudioState? = null
+
+    private val rideRecorder = RideRecorder()
 
     override fun onCreate() {
         super.onCreate()
+        val container = applicationContext.appContainer
         activeRouteStore = ActiveRouteStore(applicationContext)
-        preferencesRepository = RadrPreferencesRepository(applicationContext)
+        preferencesRepository = container.settingsRepository
+        themeStudioRepository = container.themeStudioRepository
         ensureNotificationChannel()
+        serviceScope.launch {
+            preferencesRepository.settings
+                .map { it.activeRegionFileName }
+                .distinctUntilChanged()
+                .collect { name -> activeRegionFile = container.offlineRegionStore.resolveActiveRegion(name)?.file }
+        }
+        serviceScope.launch {
+            themeStudioRepository.state.collect { studio ->
+                latestStudio = studio
+                coordinator?.syncTheme(studio.themeId)
+                _activeTheme.value = studio.themeId
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -113,6 +156,9 @@ class NavigationService : Service() {
         useLiveGps: Boolean,
     ) {
         coordinator?.shutdown()
+        finishRideRecording()
+        // Only real GPS rides go into the ride log; replays are simulations.
+        if (useLiveGps) rideRecorder.start(route.riderProfile, route.destinationLabel)
         voiceGuidance?.shutdown()
         voiceGuidance = if (ttsEnabled) VoiceGuidanceController(applicationContext) else null
         val locationProvider = if (useLiveGps) {
@@ -120,36 +166,54 @@ class NavigationService : Service() {
         } else {
             ReplayLocationProvider(
                 fixes = ReplayNavigationEngine.fixesAlongRoute(route),
-                emitDelayMs = 2_000L,
+                emitDelayMs = (ReplayNavigationEngine.REPLAY_STEP_SECONDS * 1000).toLong(),
             )
         }
         val engine = ReplayNavigationEngine(
             locationProvider = locationProvider,
             scope = serviceScope,
         )
+        val container = applicationContext.appContainer
         val transport = WearablePhoneSidecarTransport(applicationContext)
+        corridorExtractor?.close()
+        val extractor = PmtilesCorridorExtractor { activeRegionFile }
+        corridorExtractor = extractor
         val newCoordinator = NavigationSessionCoordinator(
             engine = engine,
             transport = transport,
             scope = serviceScope,
             onThemeChanged = { updatedTheme ->
                 _activeTheme.value = updatedTheme
-                serviceScope.launch { preferencesRepository.setTheme(updatedTheme) }
+                serviceScope.launch { themeStudioRepository.select(updatedTheme.name) }
             },
             onStopRequested = { stopNavigationAndSelf(clearSavedRoute = true) },
+            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.select(key) } },
+            themeKeyValidator = { key ->
+                latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
+            },
+            onHudStyleChanged = { style -> serviceScope.launch { preferencesRepository.setHudStyle(style) } },
+            baseSettings = { container.statePublisher.latestSettings },
+            themeTokens = { container.statePublisher.latestThemeTokens ?: latestStudio?.toWire(System.currentTimeMillis()) },
+            corridorSource = extractor,
         )
-        _activeTheme.value = theme
+        val startTheme = latestStudio?.themeId?.takeIf { it != ThemeId.UNKNOWN } ?: theme
+        _activeTheme.value = startTheme
         coordinator = newCoordinator
         newCoordinator.startCommandListener()
         newCoordinator.startSession(
             route = route,
-            themeId = theme,
+            themeId = startTheme,
             unitSystem = units,
             haptics = haptics,
         )
         val sid = newCoordinator.sessionState.value?.sessionId ?: route.routeId
         activeRouteStore.save(PersistedActiveRoute.from(sid, routeRevision = 1, route = route))
+        _activeRoute.value = route
         _isRunning.value = true
+        rerouteJob?.cancel()
+        rerouteNote = null
+        // Replays follow their own line, so only live rides can leave the route.
+        rerouteJob = if (useLiveGps) watchForReroute(newCoordinator, engine, route, sid) else null
 
         serviceScope.launch {
             newCoordinator.latestTick.collect { tick ->
@@ -160,10 +224,14 @@ class NavigationService : Service() {
                     return@collect
                 }
                 _currentSpeedKmh.value = tick.speedKmh
+                _liveTick.value = tick
+                val lat = tick.latitude
+                val lon = tick.longitude
+                if (lat != null && lon != null) rideRecorder.onFix(GeoPoint(lat, lon))
                 voiceGuidance?.onNavTick(tick)
                 val summary = when (tick.state) {
                     SessionState.NAVIGATING -> "${tick.maneuverType.name} in ${tick.distanceToManeuverMeters ?: 0}m (${tick.roadName ?: "Route"})"
-                    SessionState.OFF_ROUTE -> "Off route - waiting for signal"
+                    SessionState.OFF_ROUTE -> rerouteNote ?: "Off route - waiting for signal"
                     SessionState.ARRIVED -> "Arrived at ${route.destinationLabel}"
                     SessionState.GPS_UNAVAILABLE -> "GPS lost"
                     else -> "Radr navigation active"
@@ -172,8 +240,57 @@ class NavigationService : Service() {
                 updateNotification(summary)
                 if (tick.state == SessionState.ARRIVED) {
                     activeRouteStore.clear()
+                    finishRideRecording()
                 }
             }
+        }
+    }
+
+    private fun watchForReroute(
+        session: NavigationSessionCoordinator,
+        engine: ReplayNavigationEngine,
+        initialRoute: NavigationRoute,
+        sessionId: String,
+    ) = serviceScope.launch {
+        val routing = applicationContext.appContainer.routingProvider
+        var route = initialRoute
+        var offSince = 0L
+        var lastAttempt = 0L
+        engine.progress.collect { progress ->
+            val here = progress.riderLocation
+            if (progress.state != SessionState.OFF_ROUTE || here == null) {
+                offSince = 0L
+                rerouteNote = null
+                return@collect
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (offSince == 0L) {
+                offSince = now
+                rerouteNote = REROUTING
+            }
+            if (now - offSince < REROUTE_AFTER_MS || (lastAttempt != 0L && now - lastAttempt < REROUTE_COOLDOWN_MS)) return@collect
+            lastAttempt = now
+            rerouteNote = REROUTING
+            _statusSummary.value = REROUTING
+            updateNotification(REROUTING)
+            // Below walking pace the course is GPS noise, so the router may then start either way.
+            val heading = progress.headingDegrees?.takeIf { progress.speedKmh >= HEADING_MIN_SPEED_KMH }
+            routing.computeRoute(here, route.geometry.last(), route.destinationLabel, route.riderProfile, heading)
+                .onSuccess { fresh ->
+                    if (coordinator !== session) return@onSuccess
+                    val revision = session.replaceRoute(fresh) ?: return@onSuccess
+                    route = fresh
+                    offSince = 0L
+                    rerouteNote = null
+                    _activeRoute.value = fresh
+                    activeRouteStore.save(PersistedActiveRoute.from(sessionId, revision, fresh))
+                }
+                .onFailure { error ->
+                    val note = "Off route - reroute failed: ${error.message ?: "no route"}"
+                    rerouteNote = note
+                    _statusSummary.value = note
+                    updateNotification(note)
+                }
         }
     }
 
@@ -237,9 +354,23 @@ class NavigationService : Service() {
         manager.createNotificationChannel(channel)
     }
 
+    // Persists on the app scope because serviceScope is cancelled as the service stops.
+    private fun finishRideRecording() {
+        val entry = rideRecorder.finish() ?: return
+        val container = applicationContext.appContainer
+        container.appScope.launch { runCatching { container.rideLog.add(entry) } }
+    }
+
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
+        rerouteJob?.cancel()
+        rerouteJob = null
+        rerouteNote = null
+        _activeRoute.value = null
         coordinator?.shutdown()
         coordinator = null
+        finishRideRecording()
+        corridorExtractor?.close()
+        corridorExtractor = null
         voiceGuidance?.shutdown()
         voiceGuidance = null
         if (clearSavedRoute) {
@@ -247,14 +378,20 @@ class NavigationService : Service() {
         }
         _isRunning.value = false
         _currentSpeedKmh.value = 0
+        _liveTick.value = null
         _statusSummary.value = "Idle"
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        rerouteJob?.cancel()
+        _activeRoute.value = null
         coordinator?.shutdown()
         coordinator = null
+        finishRideRecording()
+        corridorExtractor?.close()
+        corridorExtractor = null
         voiceGuidance?.shutdown()
         voiceGuidance = null
         _isRunning.value = false
@@ -287,6 +424,19 @@ class NavigationService : Service() {
 
         private val _currentSpeedKmh = MutableStateFlow(0)
         val currentSpeedKmh: StateFlow<Int> = _currentSpeedKmh.asStateFlow()
+
+        private val _liveTick = MutableStateFlow<NavTickPayload?>(null)
+        val liveTick: StateFlow<NavTickPayload?> = _liveTick.asStateFlow()
+
+        private val _activeRoute = MutableStateFlow<NavigationRoute?>(null)
+
+        // The line being ridden, including reroutes, so the phone map redraws when the route changes.
+        val activeRoute: StateFlow<NavigationRoute?> = _activeRoute.asStateFlow()
+
+        private const val REROUTE_AFTER_MS = 4_000L
+        private const val REROUTE_COOLDOWN_MS = 12_000L
+        private const val REROUTING = "Off route - rerouting"
+        private const val HEADING_MIN_SPEED_KMH = 8
 
         private val _activeTheme = MutableStateFlow<ThemeId?>(null)
         val activeTheme: StateFlow<ThemeId?> = _activeTheme.asStateFlow()
