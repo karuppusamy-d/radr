@@ -11,11 +11,12 @@ import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Locale
 
-private val Context.radrDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_settings")
+internal val Context.radrDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_settings")
 
 data class RadrSettings(
     val themeId: ThemeId = ThemeId.GREEN_CRT,
@@ -25,6 +26,16 @@ data class RadrSettings(
     val ttsEnabled: Boolean = false,
     val safetyNoticeAccepted: Boolean = false,
     val activeRegionFileName: String? = null,
+    val darkTheme: Boolean = true,
+    val seed: AppSeed = AppSeed.EMERALD,
+    val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
+    val camera3d: Boolean = true,
+    val mapOverlays: Set<MapOverlay> = DEFAULT_MAP_OVERLAYS,
+    val mapBaseStyle: MapBaseStyle = MapBaseStyle.OLED_STEALTH,
+    // Null once the rider hand-tunes overlays, matching the prototype's CUSTOM preset state.
+    val mapPreset: MapLayerPreset? = null,
+    val mirrorHazards: Boolean = true,
+    val motionLockout: Boolean = true,
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
         themeId = themeId,
@@ -32,6 +43,9 @@ data class RadrSettings(
         hapticsEnabled = hapticsEnabled,
         riderProfile = riderProfile,
         timestampMs = timestampMs,
+        hudStyle = hudStyle,
+        mirrorHazards = mirrorHazards && MapOverlay.HAZARDS in mapOverlays,
+        showBuildings = MapOverlay.BUILDINGS in mapOverlays,
     )
 }
 
@@ -58,8 +72,70 @@ class RadrPreferencesRepository(
             ttsEnabled = prefs[KEY_TTS] ?: false,
             safetyNoticeAccepted = prefs[KEY_SAFETY_ACCEPTED] ?: false,
             activeRegionFileName = prefs[KEY_ACTIVE_REGION],
+            darkTheme = prefs[KEY_DARK] ?: true,
+            seed = enumOrNull<AppSeed>(prefs[KEY_SEED]) ?: AppSeed.EMERALD,
+            hudStyle = enumOrNull<WatchHudStyle>(prefs[KEY_HUD])?.takeIf { it != WatchHudStyle.UNKNOWN } ?: WatchHudStyle.CHASE_RADAR_3D,
+            camera3d = prefs[KEY_CAMERA_3D] ?: true,
+            mapOverlays = prefs[KEY_OVERLAYS]?.let { raw -> raw.split(',').mapNotNull { enumOrNull<MapOverlay>(it) }.toSet() }
+                ?: DEFAULT_MAP_OVERLAYS,
+            mapBaseStyle = enumOrNull<MapBaseStyle>(prefs[KEY_BASE_STYLE]) ?: MapBaseStyle.OLED_STEALTH,
+            mapPreset = enumOrNull<MapLayerPreset>(prefs[KEY_PRESET]),
+            mirrorHazards = prefs[KEY_MIRROR_HAZARDS] ?: true,
+            motionLockout = prefs[KEY_MOTION_LOCKOUT] ?: true,
         )
     }
+
+    suspend fun setDarkTheme(dark: Boolean) {
+        dataStore.edit { it[KEY_DARK] = dark }
+    }
+
+    suspend fun setSeed(seed: AppSeed) {
+        dataStore.edit { it[KEY_SEED] = seed.name }
+    }
+
+    suspend fun setHudStyle(style: WatchHudStyle) {
+        if (style == WatchHudStyle.UNKNOWN) return
+        dataStore.edit { it[KEY_HUD] = style.name }
+    }
+
+    suspend fun setCamera3d(enabled: Boolean) {
+        dataStore.edit { it[KEY_CAMERA_3D] = enabled }
+    }
+
+    suspend fun setMirrorHazards(enabled: Boolean) {
+        dataStore.edit { it[KEY_MIRROR_HAZARDS] = enabled }
+    }
+
+    suspend fun setMotionLockout(enabled: Boolean) {
+        dataStore.edit { it[KEY_MOTION_LOCKOUT] = enabled }
+    }
+
+    suspend fun toggleOverlay(overlay: MapOverlay) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_OVERLAYS]?.split(',')?.mapNotNull { enumOrNull<MapOverlay>(it) }?.toSet() ?: DEFAULT_MAP_OVERLAYS
+            val next = if (overlay in current) current - overlay else current + overlay
+            prefs[KEY_OVERLAYS] = next.joinToString(",") { it.name }
+            prefs.remove(KEY_PRESET)
+        }
+    }
+
+    suspend fun setBaseStyle(style: MapBaseStyle) {
+        dataStore.edit { prefs ->
+            prefs[KEY_BASE_STYLE] = style.name
+            prefs.remove(KEY_PRESET)
+        }
+    }
+
+    suspend fun applyPreset(preset: MapLayerPreset) {
+        dataStore.edit { prefs ->
+            prefs[KEY_OVERLAYS] = preset.overlays.joinToString(",") { it.name }
+            prefs[KEY_BASE_STYLE] = preset.baseStyle.name
+            prefs[KEY_PRESET] = preset.name
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
+        name?.let { raw -> enumValues<T>().firstOrNull { it.name == raw } }
 
     suspend fun setTheme(themeId: ThemeId) {
         if (themeId == ThemeId.UNKNOWN) return
@@ -102,5 +178,14 @@ class RadrPreferencesRepository(
         val KEY_TTS = booleanPreferencesKey("tts_enabled")
         val KEY_SAFETY_ACCEPTED = booleanPreferencesKey("safety_notice_accepted")
         val KEY_ACTIVE_REGION = stringPreferencesKey("active_region_file")
+        val KEY_DARK = booleanPreferencesKey("app_dark_theme")
+        val KEY_SEED = stringPreferencesKey("app_seed")
+        val KEY_HUD = stringPreferencesKey("watch_hud_style")
+        val KEY_CAMERA_3D = booleanPreferencesKey("map_camera_3d")
+        val KEY_OVERLAYS = stringPreferencesKey("map_overlays")
+        val KEY_BASE_STYLE = stringPreferencesKey("map_base_style")
+        val KEY_PRESET = stringPreferencesKey("map_preset")
+        val KEY_MIRROR_HAZARDS = booleanPreferencesKey("mirror_hazards")
+        val KEY_MOTION_LOCKOUT = booleanPreferencesKey("motion_lockout")
     }
 }
