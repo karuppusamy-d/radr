@@ -75,6 +75,7 @@ import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.map.MapLibreHudView
 import com.radr.app.map.RiderMarker
+import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.RoutePlanState
 import com.radr.app.ui.SearchState
@@ -107,6 +108,7 @@ data class ExploreUiState(
     val isPlanSaved: Boolean,
     // Live GPS while idle; navigation ticks take over once a ride starts.
     val currentFix: LocationFix? = null,
+    val permissionState: PhonePermissionState = PhonePermissionState(),
 )
 
 data class ExploreActions(
@@ -129,6 +131,8 @@ data class ExploreActions(
     val onEndRide: () -> Unit,
     val onResumeRecovered: () -> Unit,
     val onDiscardRecovered: () -> Unit,
+    val onRequestLocationPermission: () -> Unit = {},
+    val onRequestNotificationPermission: () -> Unit = {},
 )
 
 private val SyncOkDot = Color(0xFF22C55E)
@@ -201,6 +205,11 @@ fun ExploreScreen(
             } else {
                 SearchPill(account = state.account, onSearch = { showSearch = true }, onAvatar = actions.onOpenAccount)
                 QuickChips(state.settings, actions)
+                PermissionBanner(
+                    permissionState = state.permissionState,
+                    onAllowLocation = actions.onRequestLocationPermission,
+                    onAllowNotifications = actions.onRequestNotificationPermission,
+                )
             }
             val recoverable = state.recoverable
             if (recoverable != null && !navigating) {
@@ -226,7 +235,13 @@ fun ExploreScreen(
                     onToggleCamera = actions.onToggleCamera,
                     onLayers = { showLayers = true },
                     onStudio = actions.onOpenStudio,
-                    onRecenter = { recenterRequests += 1 },
+                    onRecenter = {
+                        if (!state.permissionState.fineLocationGranted) {
+                            actions.onRequestLocationPermission()
+                        } else {
+                            recenterRequests += 1
+                        }
+                    },
                     onRide = { showSearch = true },
                 )
             }
@@ -360,6 +375,44 @@ private fun QuickChips(settings: RadrSettings, actions: ExploreActions) {
             onClick = { actions.onToggleOverlay(MapOverlay.POIS) },
             label = { Text("Fuel & EV") },
         )
+    }
+}
+
+@Composable
+private fun PermissionBanner(
+    permissionState: PhonePermissionState,
+    onAllowLocation: () -> Unit,
+    onAllowNotifications: () -> Unit,
+) {
+    val (message, action) = when {
+        !permissionState.fineLocationGranted && permissionState.coarseLocationGranted ->
+            "Approximate location only - enable Precise location" to onAllowLocation
+        !permissionState.fineLocationGranted ->
+            "Location permission needed for GPS & rides" to onAllowLocation
+        !permissionState.notificationsGranted ->
+            "Notifications off - allow for active ride status" to onAllowNotifications
+        else -> return
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = action) { Text("Allow") }
+        }
     }
 }
 

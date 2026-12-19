@@ -1,5 +1,6 @@
 package com.radr.app.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.radr.app.BuildConfig
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.WatchLinkStatus
 import com.radr.app.ui.components.AvatarBadge
@@ -89,6 +91,9 @@ data class SettingsActions(
     val onMirrorHazards: (Boolean) -> Unit,
     val onHudStyle: (WatchHudStyle) -> Unit,
     val onCamera3d: (Boolean) -> Unit,
+    val onRequestLocationPermission: () -> Unit = {},
+    val onRequestNotificationPermission: () -> Unit = {},
+    val onOpenBatterySettings: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,6 +108,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     accountContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    permissionState: PhonePermissionState = PhonePermissionState(),
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -124,7 +130,7 @@ fun SettingsScreen(
                 null -> SettingsRoot(settings, account, watchLink, actions)
                 SettingsSub.ACCOUNT -> accountContent()
                 SettingsSub.NAV -> NavigationSettings(settings, actions)
-                SettingsSub.WATCH -> WatchSettings(settings, watchLink, actions)
+                SettingsSub.WATCH -> WatchSettings(settings, watchLink, permissionState, actions)
                 SettingsSub.EXTRAS -> ExtrasSettings(diagnostics, actions)
                 SettingsSub.ATTRIBUTION -> AttributionScreen()
             }
@@ -273,7 +279,12 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
 }
 
 @Composable
-private fun WatchSettings(settings: RadrSettings, watchLink: WatchLinkStatus, actions: SettingsActions) {
+private fun WatchSettings(
+    settings: RadrSettings,
+    watchLink: WatchLinkStatus,
+    permissionState: PhonePermissionState,
+    actions: SettingsActions,
+) {
     SurfaceGroup {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -330,6 +341,36 @@ private fun WatchSettings(settings: RadrSettings, watchLink: WatchLinkStatus, ac
         SwitchRow("Directional Wrist Haptics", "Speed-aware advance (~8 s) and imminent (~3 s) pulses", settings.hapticsEnabled, actions.onHaptics)
         GroupDivider()
         SwitchRow("Mirror Hazards on Radar", "Project hazard blips onto the watch corridor", settings.mirrorHazards, actions.onMirrorHazards)
+    }
+
+    SectionHeading("Permissions & Background")
+    SurfaceGroup {
+        RadrListItem(
+            title = "Precise Location",
+            subtitle = when {
+                permissionState.fineLocationGranted -> "Granted"
+                permissionState.coarseLocationGranted -> "Approximate only"
+                else -> "Required"
+            },
+            onClick = actions.onRequestLocationPermission,
+            trailing = { SelectionLabel(permissionState.fineLocationGranted, "OK", "Allow") },
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            GroupDivider()
+            RadrListItem(
+                title = "Ride Notifications",
+                subtitle = if (permissionState.notificationsGranted) "Granted" else "Off",
+                onClick = actions.onRequestNotificationPermission,
+                trailing = { SelectionLabel(permissionState.notificationsGranted, "OK", "Allow") },
+            )
+        }
+        GroupDivider()
+        RadrListItem(
+            title = "Battery Optimization",
+            subtitle = if (permissionState.ignoringBatteryOptimizations) "Unrestricted" else "Optimized - tap to allow background sync",
+            onClick = actions.onOpenBatterySettings,
+            trailing = { SelectionLabel(permissionState.ignoringBatteryOptimizations, "OK", "Open") },
+        )
     }
 }
 

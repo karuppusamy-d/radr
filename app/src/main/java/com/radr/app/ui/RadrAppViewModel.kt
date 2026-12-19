@@ -243,6 +243,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun acceptSafetyNotice() = launch { settingsRepo.setSafetyNoticeAccepted(true) }
+    fun markLocationPermissionPrompted() = launch { settingsRepo.setLocationPermissionPrompted(true) }
+    fun markNotificationPermissionPrompted() = launch { settingsRepo.setNotificationPermissionPrompted(true) }
     fun setDarkTheme(dark: Boolean) = launch { settingsRepo.setDarkTheme(dark) }
     fun setSeed(seed: AppSeed) = launch { settingsRepo.setSeed(seed) }
     fun setUnitSystem(units: UnitSystem) = launch { settingsRepo.setUnitSystem(units) }

@@ -1,7 +1,6 @@
 package com.radr.app.ui
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +20,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.data.account.SyncScope
@@ -98,21 +98,50 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PINS) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
+    var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
+    var permissionState by remember { mutableStateOf(readPhonePermissionState(context)) }
+    val activity = remember(context) { findActivity(context) }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsSub) { if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink() }
     LaunchedEffect(tab) { if (tab == RadrTab.SAVED) app.refreshRegions() }
 
+    fun fineLocationRationale(): Boolean =
+        activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION)
+
+    fun notificationRationale(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val pending = pendingStart
         pendingStart = null
-        val fine = results[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        app.onLocationPermission(fine)
+        // Re-read actual grant state so a notification-only prompt never resets fine location to false.
+        val updated = readPhonePermissionState(context)
+        permissionState = updated
+        app.onLocationPermission(updated.fineLocationGranted)
+        val locationRequested = results.containsKey(Manifest.permission.ACCESS_FINE_LOCATION)
         when {
-            fine && pending != null -> app.startRide(pending.first, pending.second)
-            pending != null || !fine -> app.notify("Precise location is required for your position and turn-by-turn navigation.")
+            pending != null && updated.fineLocationGranted -> {
+                app.startRide(pending.first, pending.second)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !updated.notificationsGranted) {
+                    app.notify("Notifications are off; active ride status may be hidden.")
+                }
+            }
+            pending != null -> {
+                if (resolvePermissionAction(false, true, fineLocationRationale()) == PermissionAction.OPEN_SETTINGS) {
+                    showLocationSettingsDialog = true
+                } else {
+                    app.notify("Precise location is required for your position and turn-by-turn navigation.")
+                }
+            }
+            locationRequested && !updated.fineLocationGranted -> {
+                app.notify("Precise location is required for your position and turn-by-turn navigation.")
+            }
         }
     }
     val pmtilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(app::importRegion) }
@@ -121,38 +150,83 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
         uri?.let(library::exportPendingRide)
     }
 
-    // The foreground service is location-typed even for replays, so both modes need the permission first.
+    fun launchPermissions(perms: List<String>, fromRideStart: Boolean = false) {
+        if (perms.isEmpty()) return
+        if (Manifest.permission.ACCESS_FINE_LOCATION in perms) app.markLocationPermissionPrompted()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Manifest.permission.POST_NOTIFICATIONS in perms) {
+            app.markNotificationPermissionPrompted()
+            if (shouldMarkRideNotificationPrompted(Build.VERSION.SDK_INT, fromRideStart, perms)) {
+                rideNotificationPrompted = true
+            }
+        }
+        permissionLauncher.launch(perms.toTypedArray())
+    }
+
+    fun requestLocationPermission() {
+        val latest = readPhonePermissionState(context)
+        permissionState = latest
+        app.onLocationPermission(latest.fineLocationGranted)
+        when (resolvePermissionAction(latest.fineLocationGranted, settings.locationPermissionPrompted, fineLocationRationale())) {
+            PermissionAction.REQUEST_SYSTEM -> launchPermissions(
+                listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+            PermissionAction.OPEN_SETTINGS -> showLocationSettingsDialog = true
+            PermissionAction.NONE -> Unit
+        }
+    }
+
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val latest = readPhonePermissionState(context)
+        permissionState = latest
+        when (resolvePermissionAction(latest.notificationsGranted, settings.notificationPermissionPrompted, notificationRationale())) {
+            PermissionAction.REQUEST_SYSTEM -> launchPermissions(listOf(Manifest.permission.POST_NOTIFICATIONS))
+            PermissionAction.OPEN_SETTINGS -> openAppDetailsSettings(context)
+            PermissionAction.NONE -> Unit
+        }
+    }
+
+    // The foreground service is location-typed even for replays, and notifications keep ride status visible.
     fun startWithPermission(route: NavigationRoute, useLiveGps: Boolean) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
+        val latest = readPhonePermissionState(context)
+        permissionState = latest
+        app.onLocationPermission(latest.fineLocationGranted)
+        val missing = rideStartPermissions(Build.VERSION.SDK_INT, latest, rideNotificationPrompted)
+        if (missing.isEmpty()) {
             app.startRide(route, useLiveGps)
             return
         }
+        if (!latest.fineLocationGranted &&
+            resolvePermissionAction(false, settings.locationPermissionPrompted, fineLocationRationale()) == PermissionAction.OPEN_SETTINGS
+        ) {
+            showLocationSettingsDialog = true
+            return
+        }
         pendingStart = route to useLiveGps
-        permissionLauncher.launch(
-            buildList {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-            }.toTypedArray(),
-        )
+        launchPermissions(missing, fromRideStart = true)
     }
 
     LifecycleResumeEffect(Unit) {
-        app.onLocationPermission(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED,
-        )
+        val latest = readPhonePermissionState(context)
+        permissionState = latest
+        app.onLocationPermission(latest.fineLocationGranted)
         onPauseOrDispose { }
     }
-    // Ask once after the safety notice, so the idle map and route origins can use the rider's real position.
-    var askedLocation by rememberSaveable { mutableStateOf(false) }
+    // Ask once after the safety notice for missing location and notification permissions.
+    var askedStartupPermissions by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(settingsLoaded, settings.safetyNoticeAccepted) {
-        if (!settingsLoaded || !settings.safetyNoticeAccepted || askedLocation) return@LaunchedEffect
-        askedLocation = true
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
+        if (!settingsLoaded || !settings.safetyNoticeAccepted || askedStartupPermissions) return@LaunchedEffect
+        askedStartupPermissions = true
+        val latest = readPhonePermissionState(context)
+        permissionState = latest
+        app.onLocationPermission(latest.fineLocationGranted)
+        val startupMissing = requiredStartupPermissions(
+            sdkInt = Build.VERSION.SDK_INT,
+            state = latest,
+            locationPrompted = settings.locationPermissionPrompted,
+            notificationPrompted = settings.notificationPermissionPrompted,
+        )
+        launchPermissions(startupMissing)
     }
 
     fun openTab(target: RadrTab) {
@@ -218,6 +292,7 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                         search = search,
                         isPlanSaved = library.isSaved(plan.destination),
                         currentFix = currentFix,
+                        permissionState = permissionState,
                     ),
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
@@ -245,6 +320,8 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                         onEndRide = app::stopRide,
                         onResumeRecovered = { app.resumeRecovered()?.let { startWithPermission(it, false) } },
                         onDiscardRecovered = app::discardRecovered,
+                        onRequestLocationPermission = ::requestLocationPermission,
+                        onRequestNotificationPermission = ::requestNotificationPermission,
                     ),
                     contentPadding = innerPadding,
                 )
@@ -335,8 +412,12 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                 onMirrorHazards = app::setMirrorHazards,
                                 onHudStyle = app::setHudStyle,
                                 onCamera3d = app::setCamera3d,
+                                onRequestLocationPermission = ::requestLocationPermission,
+                                onRequestNotificationPermission = ::requestNotificationPermission,
+                                onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
                             ),
                             contentPadding = innerPadding,
+                            permissionState = permissionState,
                             accountContent = {
                                 AccountScreen(
                                     account = account,
@@ -375,6 +456,22 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                     showSafety = false
                     if (!settings.safetyNoticeAccepted) app.acceptSafetyNotice()
                 }) { Text("I Understand") }
+            },
+        )
+    }
+    if (showLocationSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocationSettingsDialog = false },
+            title = { Text("Precise Location Required") },
+            text = { Text("Enable Precise location in App Settings for GPS position and turn-by-turn navigation.") },
+            confirmButton = {
+                Button(onClick = {
+                    showLocationSettingsDialog = false
+                    openAppDetailsSettings(context)
+                }) { Text("Open Settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLocationSettingsDialog = false }) { Text("Cancel") }
             },
         )
     }
