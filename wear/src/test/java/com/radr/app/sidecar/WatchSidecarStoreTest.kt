@@ -1,15 +1,28 @@
 package com.radr.app.sidecar
 
+import com.radr.core.protocol.CorridorLine
+import com.radr.core.protocol.CorridorPayload
+import com.radr.core.protocol.CorridorRoadClass
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.RouteMetadataPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SessionStatePayload
+import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.SidecarConstants
+import com.radr.core.protocol.SidecarGeoPoint
+import com.radr.core.protocol.SidecarGeometry
 import com.radr.core.protocol.SyncSnapshotPayload
+import com.radr.core.protocol.ThemeCatalog
+import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.ThemeTokensPayload
+import com.radr.core.protocol.WatchHudStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -202,5 +215,120 @@ class WatchSidecarStoreTest {
         assertFalse(leftImm.contentEquals(rightImm))
         assertTrue(offRoute.size >= 4)
         assertNull(WatchHapticsController.patternFor(HapticCueStage.NONE, ManeuverType.TURN_LEFT))
+    }
+
+    private fun route(sid: String, rev: Int) = RouteMetadataPayload(
+        sessionId = sid,
+        routeId = "r-$sid",
+        routeRevision = rev,
+        destinationLabel = "Marina Beach",
+        riderProfile = RiderProfile.MOTORCYCLE,
+        totalDistanceMeters = 700,
+        timestampMs = 1L,
+        encodedPolyline = SidecarGeometry.encodeRoute(
+            listOf(SidecarGeoPoint(13.0580, 80.2540), SidecarGeoPoint(13.0604, 80.2540), SidecarGeoPoint(13.0604, 80.2580)),
+        ),
+    )
+
+    private fun corridor(sid: String, seq: Long) = CorridorPayload(
+        sessionId = sid,
+        corridorSequence = seq,
+        originLatitude = 13.0580,
+        originLongitude = 80.2540,
+        roads = listOf(CorridorLine(CorridorRoadClass.MAJOR, SidecarGeometry.encodeMeters(intArrayOf(0, 0), intArrayOf(-300, 300)))),
+        timestampMs = seq,
+    )
+
+    private fun poseTick(sid: String, seq: Long, theme: ThemeId = ThemeId.GREEN_CRT) = NavTickPayload(
+        sessionId = sid,
+        routeRevision = 1,
+        sequenceNumber = seq,
+        timestampMs = seq,
+        state = SessionState.NAVIGATING,
+        maneuverId = "m-1",
+        maneuverType = ManeuverType.TURN_RIGHT,
+        distanceToManeuverMeters = 150,
+        themeId = theme,
+        latitude = 13.0590,
+        longitude = 80.2540,
+        headingDeg = 2,
+        legDistanceMeters = 270,
+    )
+
+    @Test
+    fun nextSessionRouteThatArrivesBeforeItsSessionStateIsKeptForChaseRadar() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 4, state = SessionState.IDLE, timestampMs = 1L))
+
+        // The phone puts /route then /session; the route for s-2 lands while s-1 (rev 4) is still current.
+        store.onRouteMetadata(route("s-2", 1))
+        store.onCorridor(corridor("s-2", 1))
+        assertNull(store.uiState.value.route)
+
+        nowMs = 2_000L
+        store.onSessionState(SessionStatePayload(sessionId = "s-2", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L))
+        val state = store.uiState.value
+        assertEquals("Marina Beach", state.destinationLabel)
+        assertEquals(3, state.route?.size)
+        assertEquals("s-2", state.corridor?.sessionId)
+    }
+
+    @Test
+    fun poseRouteAndCorridorDriveChaseRadarAndIdleClearsThem() {
+        val store = WatchSidecarStore(monotonicClockMs = { 5_000L })
+        store.onRouteMetadata(route("s-1", 1))
+        store.onNavTick(poseTick("s-1", 1), fromLiveMessage = true)
+        assertTrue(store.uiState.value.canDrawRadar)
+        assertEquals(270, store.uiState.value.legDistanceMeters)
+        assertEquals(2, store.uiState.value.riderHeadingDeg)
+
+        assertTrue(store.onCorridor(corridor("s-1", 2)))
+        // Out-of-order corridor sequences and other sessions never replace the newer corridor.
+        assertFalse(store.onCorridor(corridor("s-1", 1)))
+        assertFalse(store.onCorridor(corridor("s-9", 5)))
+        assertEquals(2L, store.uiState.value.corridor?.sequence)
+
+        // A legacy tick without pose keeps the last pose instead of blanking the radar.
+        store.onNavTick(poseTick("s-1", 2).copy(latitude = null, longitude = null, headingDeg = null), fromLiveMessage = true)
+        assertNotNull(store.uiState.value.riderLatitude)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.IDLE, timestampMs = 9L))
+        val idle = store.uiState.value
+        assertNull(idle.route)
+        assertNull(idle.corridor)
+        assertNull(idle.riderLatitude)
+        assertFalse(idle.canDrawRadar)
+    }
+
+    @Test
+    fun themeTokensCustomThemesAndLegacyThemeIdsResolveToOneTokenSet() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+
+        store.onSettings(SettingsPayload(themeId = ThemeId.CITY_GLOW, hudStyle = WatchHudStyle.TURN_ONLY, timestampMs = 1L))
+        assertEquals("City Glow", store.uiState.value.themeTokens.label)
+        assertEquals(WatchHudStyle.TURN_ONLY, store.uiState.value.hudStyle)
+        store.onSettings(SettingsPayload(themeId = ThemeId.CITY_GLOW, hudStyle = WatchHudStyle.UNKNOWN, timestampMs = 2L))
+        assertEquals(WatchHudStyle.TURN_ONLY, store.uiState.value.hudStyle)
+
+        val custom = ThemeCatalog.DEFAULT.copy(id = "CUSTOM_COASTAL", label = "Coastal", hudAccent = "#ff00aa")
+        store.onThemeTokens(ThemeTokensPayload(activeThemeKey = custom.id, activeTokens = custom, themes = ThemeCatalog.BUILT_IN + custom, timestampMs = 3L))
+        assertEquals(ThemeId.CUSTOM, store.uiState.value.themeId)
+        assertEquals("#FF00AA", store.uiState.value.themeTokens.hudAccent)
+        assertEquals(11, store.uiState.value.themeChoices.size)
+
+        // Ticks echo CUSTOM for saved custom themes and must not reset the tokens to a built-in.
+        store.onNavTick(poseTick("s-1", 1, ThemeId.CUSTOM), fromLiveMessage = true)
+        assertEquals("CUSTOM_COASTAL", store.uiState.value.themeKey)
+
+        // NEXT THEME on the watch applies at once and survives ticks queued before the phone handled it.
+        store.selectThemeLocally(ThemeCatalog.forThemeId(ThemeId.SONAR))
+        store.onNavTick(poseTick("s-1", 2, ThemeId.CUSTOM), fromLiveMessage = true)
+        assertEquals(ThemeId.SONAR.name, store.uiState.value.themeKey)
+
+        nowMs += 5_000L
+        store.onNavTick(poseTick("s-1", 3, ThemeId.STREET_MAP), fromLiveMessage = true)
+        assertEquals("Street Map", store.uiState.value.themeTokens.label)
     }
 }

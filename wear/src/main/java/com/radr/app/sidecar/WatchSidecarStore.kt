@@ -1,5 +1,8 @@
 package com.radr.app.sidecar
 
+import com.radr.app.radar.RadarCorridor
+import com.radr.app.radar.RadarRoute
+import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.HapticCueDeduplicator
 import com.radr.core.protocol.HapticCueKey
@@ -7,15 +10,20 @@ import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SessionStatePayload
 import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.SidecarOrderingGuard
 import com.radr.core.protocol.SyncSnapshotPayload
+import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchFreshnessEvaluator
+import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +49,25 @@ data class WatchHudUiState(
     val showReconnectingBanner: Boolean = false,
     val dimGuidance: Boolean = false,
     val clearGuidance: Boolean = false,
-)
+    val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
+    val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
+    val mirrorHazards: Boolean = true,
+    val showBuildings: Boolean = true,
+    val themeKey: String = ThemeCatalog.DEFAULT.id,
+    val themeTokens: ThemeTokens = ThemeCatalog.DEFAULT,
+    val themeChoices: List<ThemeTokens> = ThemeCatalog.BUILT_IN,
+    val riderLatitude: Double? = null,
+    val riderLongitude: Double? = null,
+    val riderHeadingDeg: Int? = null,
+    val legDistanceMeters: Int? = null,
+    val route: RadarRoute? = null,
+    val corridor: RadarCorridor? = null,
+) {
+    val hasRiderPose: Boolean get() = riderLatitude != null && riderLongitude != null
+
+    // Chase Radar needs a pose plus some geometry; otherwise the watch falls back to the Turn-Only HUD.
+    val canDrawRadar: Boolean get() = hasRiderPose && (route != null || corridor != null)
+}
 
 // Authoritative watch-side state reducer enforcing ordering, monotonic freshness, live interpolation, and haptic dedup.
 class WatchSidecarStore(
@@ -51,6 +77,9 @@ class WatchSidecarStore(
     private val hapticDeduplicator = HapticCueDeduplicator()
     private var lastPacketElapsedRealtimeMs: Long? = null
     private var baseDistanceToManeuverMeters: Int? = null
+    private var pendingRoute: RouteMetadataPayload? = null
+    private var pendingCorridor: CorridorPayload? = null
+    private var localThemeHoldUntilMs: Long = Long.MIN_VALUE
 
     private val _uiState = MutableStateFlow(WatchHudUiState())
     val uiState: StateFlow<WatchHudUiState> = _uiState.asStateFlow()
@@ -58,20 +87,96 @@ class WatchSidecarStore(
     @Synchronized
     fun onRouteMetadata(route: RouteMetadataPayload) {
         val currentSid = orderingGuard.currentSessionId()
-        if (currentSid != null && route.sessionId != currentSid) return
-        if (route.routeRevision < orderingGuard.currentRevision()) return
-        _uiState.value = _uiState.value.copy(destinationLabel = route.destinationLabel)
+        if (currentSid != null && route.sessionId != currentSid) {
+            // The phone puts /route before /session, so a new session's route lands while the old sid is still current.
+            pendingRoute = route
+            return
+        }
+        if (currentSid != null && route.routeRevision < orderingGuard.currentRevision()) return
+        val current = _uiState.value
+        val existing = current.route
+        val geometry = when {
+            route.encodedPolyline.isNullOrEmpty() -> existing?.takeIf { it.sessionId == route.sessionId && it.revision == route.routeRevision }
+            existing != null && existing.sessionId == route.sessionId && existing.revision == route.routeRevision -> existing
+            else -> RadarRoute.decode(route.sessionId, route.routeRevision, route.encodedPolyline)
+        }
+        _uiState.value = current.copy(destinationLabel = route.destinationLabel, route = geometry)
+    }
+
+    @Synchronized
+    fun onCorridor(payload: CorridorPayload): Boolean {
+        val current = _uiState.value
+        val activeSid = current.activeSessionId ?: orderingGuard.currentSessionId()
+        if (activeSid != null && payload.sessionId != activeSid) {
+            pendingCorridor = payload
+            return false
+        }
+        val existing = current.corridor
+        if (existing != null && existing.sessionId == payload.sessionId && payload.corridorSequence <= existing.sequence) return false
+        val decoded = runCatching { RadarCorridor.fromPayload(payload) }.getOrNull() ?: return false
+        _uiState.value = current.copy(corridor = decoded)
+        return true
+    }
+
+    @Synchronized
+    fun onThemeTokens(payload: ThemeTokensPayload) {
+        val active = payload.activeTokens.sanitized()
+        val choices = payload.themes.map { it.sanitized() }.distinctBy { it.id }.ifEmpty { ThemeCatalog.BUILT_IN }
+        val key = payload.activeThemeKey.ifBlank { active.id }
+        localThemeHoldUntilMs = Long.MIN_VALUE
+        _uiState.value = _uiState.value.copy(
+            themeKey = key,
+            themeTokens = active,
+            themeChoices = choices,
+            themeId = ThemeCatalog.themeIdFor(key).takeIf { it != ThemeId.UNKNOWN } ?: _uiState.value.themeId,
+        )
+    }
+
+    // Optimistic local switch so NEXT THEME and HUD style respond before the phone echoes the change.
+    @Synchronized
+    fun selectThemeLocally(tokens: ThemeTokens) {
+        localThemeHoldUntilMs = monotonicClockMs() + LOCAL_THEME_HOLD_MS
+        _uiState.value = _uiState.value.copy(
+            themeKey = tokens.id,
+            themeTokens = tokens,
+            themeId = ThemeCatalog.themeIdFor(tokens.id).takeIf { it != ThemeId.UNKNOWN } ?: _uiState.value.themeId,
+        )
+    }
+
+    @Synchronized
+    fun selectHudStyleLocally(style: WatchHudStyle) {
+        if (style == WatchHudStyle.UNKNOWN) return
+        _uiState.value = _uiState.value.copy(hudStyle = style)
     }
 
     @Synchronized
     fun onSettings(settings: SettingsPayload) {
         val resolvedTheme = if (settings.themeId == ThemeId.UNKNOWN) _uiState.value.themeId else settings.themeId
         val resolvedUnits = if (settings.unitSystem == UnitSystem.UNKNOWN) _uiState.value.unitSystem else settings.unitSystem
-        _uiState.value = _uiState.value.copy(
-            themeId = resolvedTheme,
+        val current = _uiState.value
+        _uiState.value = current.copy(
             unitSystem = resolvedUnits,
             hapticsEnabled = settings.hapticsEnabled,
+            riderProfile = settings.riderProfile.takeIf { it != RiderProfile.UNKNOWN } ?: current.riderProfile,
+            hudStyle = settings.hudStyle.takeIf { it != WatchHudStyle.UNKNOWN } ?: current.hudStyle,
+            mirrorHazards = settings.mirrorHazards,
+            showBuildings = settings.showBuildings,
         )
+        applyThemeIdLocked(resolvedTheme)
+    }
+
+    // Legacy phones only send a ThemeId; switch tokens unless the active key already maps to that id.
+    private fun applyThemeIdLocked(themeId: ThemeId) {
+        if (themeId == ThemeId.UNKNOWN) return
+        // Ticks queued before the phone handled our SET_THEME still carry the old id; do not flash back to it.
+        if (monotonicClockMs() < localThemeHoldUntilMs) return
+        val current = _uiState.value
+        if (themeId == ThemeId.CUSTOM || ThemeCatalog.themeIdFor(current.themeKey) == themeId) {
+            _uiState.value = current.copy(themeId = themeId)
+            return
+        }
+        val tokens = ThemeCatalog.forThemeId(themeId)
+        _uiState.value = current.copy(themeId = themeId, themeKey = tokens.id, themeTokens = tokens)
     }
 
     @Synchronized
@@ -94,13 +199,34 @@ class WatchSidecarStore(
                 remainingDistanceMeters = null,
                 etaEpochSeconds = null,
                 destinationLabel = null,
+                riderLatitude = null,
+                riderLongitude = null,
+                riderHeadingDeg = null,
+                legDistanceMeters = null,
+                route = null,
+                corridor = null,
             )
         } else {
-            _uiState.value = _uiState.value.copy(
+            val previous = _uiState.value
+            val sessionChanged = previous.activeSessionId != null && previous.activeSessionId != session.sessionId
+            _uiState.value = previous.copy(
                 activeSessionId = session.sessionId,
                 routeRevision = session.routeRevision,
                 sessionState = session.state,
+                route = previous.route?.takeIf { it.sessionId == session.sessionId },
+                corridor = previous.corridor?.takeIf { it.sessionId == session.sessionId },
+                riderLatitude = previous.riderLatitude.takeUnless { sessionChanged },
+                riderLongitude = previous.riderLongitude.takeUnless { sessionChanged },
+                riderHeadingDeg = previous.riderHeadingDeg.takeUnless { sessionChanged },
             )
+            pendingRoute?.takeIf { it.sessionId == session.sessionId }?.let {
+                pendingRoute = null
+                onRouteMetadata(it)
+            }
+            pendingCorridor?.takeIf { it.sessionId == session.sessionId }?.let {
+                pendingCorridor = null
+                onCorridor(it)
+            }
         }
         recomputeFreshnessLocked(now)
     }
@@ -112,17 +238,26 @@ class WatchSidecarStore(
         lastPacketElapsedRealtimeMs = now
         baseDistanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters
 
-        val resolvedTheme = if (tick.themeId == ThemeId.UNKNOWN) _uiState.value.themeId else tick.themeId
         val resolvedUnits = if (tick.unitSystem == UnitSystem.UNKNOWN) _uiState.value.unitSystem else tick.unitSystem
         val reachable = if (fromLiveMessage) true else _uiState.value.isPhoneReachable
+        applyThemeIdLocked(tick.themeId)
+        val idle = tick.state == SessionState.IDLE
+        val previous = _uiState.value
+        val sameSession = previous.activeSessionId == tick.sessionId
 
-        _uiState.value = _uiState.value.copy(
-            activeSessionId = if (tick.state == SessionState.IDLE) null else tick.sessionId,
+        _uiState.value = previous.copy(
+            activeSessionId = if (idle) null else tick.sessionId,
             routeRevision = tick.routeRevision,
             sessionState = tick.state,
             isPhoneReachable = reachable,
-            themeId = resolvedTheme,
             unitSystem = resolvedUnits,
+            // Keep the last pose when a tick omits it (legacy phone or GPS gap) so the radar does not blink.
+            riderLatitude = if (idle) null else tick.latitude ?: previous.riderLatitude.takeIf { sameSession },
+            riderLongitude = if (idle) null else tick.longitude ?: previous.riderLongitude.takeIf { sameSession },
+            riderHeadingDeg = if (idle) null else tick.headingDeg ?: previous.riderHeadingDeg.takeIf { sameSession },
+            legDistanceMeters = if (idle) null else tick.legDistanceMeters,
+            route = if (idle) null else previous.route?.takeIf { it.sessionId == tick.sessionId && it.revision >= tick.routeRevision },
+            corridor = if (idle) null else previous.corridor?.takeIf { it.sessionId == tick.sessionId },
             maneuverType = if (tick.state == SessionState.IDLE) ManeuverType.UNKNOWN else tick.maneuverType,
             maneuverModifier = if (tick.state == SessionState.IDLE) ManeuverModifier.NONE else tick.maneuverModifier,
             distanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters,
@@ -131,6 +266,17 @@ class WatchSidecarStore(
             remainingDistanceMeters = if (tick.state == SessionState.IDLE) null else tick.remainingDistanceMeters,
             etaEpochSeconds = if (tick.state == SessionState.IDLE) null else tick.etaEpochSeconds,
         )
+
+        if (!idle) {
+            pendingRoute?.takeIf { it.sessionId == tick.sessionId }?.let {
+                pendingRoute = null
+                onRouteMetadata(it)
+            }
+            pendingCorridor?.takeIf { it.sessionId == tick.sessionId }?.let {
+                pendingCorridor = null
+                onCorridor(it)
+            }
+        }
 
         val evaluation = recomputeFreshnessLocked(now)
         if (!_uiState.value.hapticsEnabled || !evaluation.allowHaptics) return null
@@ -148,8 +294,10 @@ class WatchSidecarStore(
     fun onSyncSnapshot(snapshot: SyncSnapshotPayload): HapticCueStage? {
         _uiState.value = _uiState.value.copy(isPhoneReachable = true)
         snapshot.settings?.let { onSettings(it) }
+        snapshot.themeTokens?.let { onThemeTokens(it) }
         onSessionState(snapshot.session)
         snapshot.route?.let { onRouteMetadata(it) }
+        snapshot.corridor?.let { onCorridor(it) }
         // Never let a historical nav snapshot resurrect an IDLE session.
         if (snapshot.session.state == SessionState.IDLE) return null
         return snapshot.nav?.let { onNavTick(it, fromLiveMessage = true) }
@@ -193,4 +341,8 @@ class WatchSidecarStore(
                 clearGuidance = eval.clearGuidance,
             )
         }
+
+    private companion object {
+        const val LOCAL_THEME_HOLD_MS = 4_000L
+    }
 }

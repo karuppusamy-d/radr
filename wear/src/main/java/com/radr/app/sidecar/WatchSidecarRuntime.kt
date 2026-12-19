@@ -7,6 +7,8 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandType
+import com.radr.core.protocol.CorridorPayload
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RouteMetadataPayload
 import com.radr.core.protocol.SessionStatePayload
@@ -15,8 +17,11 @@ import com.radr.core.protocol.SidecarCapabilities
 import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.SidecarPaths
 import com.radr.core.protocol.SyncSnapshotPayload
-import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.ThemeCatalog
+import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchCommandPayload
+import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +43,10 @@ object WatchSidecarRuntime {
         val appContext = context.applicationContext
         runtimeScope.launch {
             runCatching { WatchPreferencesRepository(appContext).load() }
-                .onSuccess { store.onSettings(it) }
+                .onSuccess { persisted ->
+                    store.onSettings(persisted.settings)
+                    persisted.themeTokens?.let { store.onThemeTokens(it) }
+                }
         }
     }
 
@@ -69,6 +77,19 @@ object WatchSidecarRuntime {
                     runCatching { WatchPreferencesRepository(appContext).save(settings) }
                 }
             }.onFailure { Log.w(TAG, "Invalid settings payload", it) }
+
+            SidecarPaths.THEME_TOKENS -> runCatching {
+                val tokens = SidecarJson.decodeFromString<ThemeTokensPayload>(jsonPayload)
+                store.onThemeTokens(tokens)
+                val appContext = context.applicationContext
+                runtimeScope.launch {
+                    runCatching { WatchPreferencesRepository(appContext).saveThemeTokens(tokens) }
+                }
+            }.onFailure { Log.w(TAG, "Invalid theme_tokens payload", it) }
+
+            SidecarPaths.CORRIDOR -> runCatching {
+                store.onCorridor(SidecarJson.decodeFromString<CorridorPayload>(jsonPayload))
+            }.onFailure { Log.w(TAG, "Invalid corridor payload", it) }
         }
     }
 
@@ -84,13 +105,13 @@ object WatchSidecarRuntime {
             SidecarPaths.SYNC -> runCatching {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
                 val cue = store.onSyncSnapshot(snapshot)
-                val maneuverType = snapshot.nav?.maneuverType ?: com.radr.core.protocol.ManeuverType.UNKNOWN
+                val maneuverType = snapshot.nav?.maneuverType ?: ManeuverType.UNKNOWN
                 if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
-                snapshot.settings?.let { settings ->
-                    val appContext = context.applicationContext
-                    runtimeScope.launch {
-                        runCatching { WatchPreferencesRepository(appContext).save(settings) }
-                    }
+                val appContext = context.applicationContext
+                runtimeScope.launch {
+                    val prefs = WatchPreferencesRepository(appContext)
+                    snapshot.settings?.let { runCatching { prefs.save(it) } }
+                    snapshot.themeTokens?.let { runCatching { prefs.saveThemeTokens(it) } }
                 }
                 syncWatchServiceLifecycle(context, snapshot.session.state.isActiveSession())
             }.onFailure { Log.w(TAG, "Invalid sync snapshot", it) }
@@ -101,13 +122,30 @@ object WatchSidecarRuntime {
         store.onPhoneReachabilityChanged(isReachable)
     }
 
-    suspend fun sendThemeCommand(context: Context, themeId: ThemeId) {
+    suspend fun sendThemeCommand(context: Context, tokens: ThemeTokens) {
+        store.selectThemeLocally(tokens)
         sendCommand(
             context = context,
             command = WatchCommandPayload(
                 commandId = UUID.randomUUID().toString(),
                 type = CommandType.SET_THEME,
-                themeId = themeId,
+                // Legacy phones read only the enum; newer phones prefer the key so custom themes round-trip.
+                themeId = ThemeCatalog.themeIdFor(tokens.id),
+                themeKey = tokens.id,
+                timestampMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun sendHudStyleCommand(context: Context, style: WatchHudStyle) {
+        store.selectHudStyleLocally(style)
+        runCatching { WatchPreferencesRepository(context.applicationContext).saveHudStyle(style) }
+        sendCommand(
+            context = context,
+            command = WatchCommandPayload(
+                commandId = UUID.randomUUID().toString(),
+                type = CommandType.SET_HUD_STYLE,
+                hudStyle = style,
                 timestampMs = System.currentTimeMillis(),
             ),
         )

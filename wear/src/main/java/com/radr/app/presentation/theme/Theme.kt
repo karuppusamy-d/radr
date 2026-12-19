@@ -1,104 +1,58 @@
 package com.radr.app.presentation.theme
 
 import androidx.compose.runtime.Composable
-import androidx.wear.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
+import androidx.wear.compose.material3.MaterialTheme
+import com.radr.core.protocol.ThemeTokens
 
-enum class RadrColorTheme {
-    GREEN_CRT,
-    VECTOR,
-    RACE_TRACK
+// Builds the Wear M3 scheme from the synced theme tokens; surfaces stay black for OLED power and burn-in safety.
+fun radrWearColorScheme(tokens: ThemeTokens, ambient: Boolean): ColorScheme {
+    val accent = if (ambient) AmbientInk else tokenColor(tokens.hudAccent)
+    val container = accent.over(Black, 0.28f)
+    val surfaceLow = Color(0xFF0E0F11)
+    val surface = Color(0xFF16181B)
+    val surfaceHigh = Color(0xFF222529)
+    return ColorScheme(
+        primary = accent,
+        primaryDim = accent.over(Black, 0.78f),
+        primaryContainer = container,
+        onPrimary = Black,
+        onPrimaryContainer = White,
+        secondary = accent.over(White, 0.55f),
+        secondaryDim = accent.over(White, 0.40f),
+        secondaryContainer = surfaceHigh,
+        onSecondary = Black,
+        onSecondaryContainer = White,
+        tertiary = WarnAmber,
+        tertiaryDim = WarnAmber.over(Black, 0.78f),
+        tertiaryContainer = WarnAmber.over(Black, 0.26f),
+        onTertiary = Black,
+        onTertiaryContainer = White,
+        surfaceContainerLow = surfaceLow,
+        surfaceContainer = surface,
+        surfaceContainerHigh = surfaceHigh,
+        onSurface = White,
+        onSurfaceVariant = Color(0xFFC4C7CC),
+        outline = accent.over(Black, 0.6f),
+        outlineVariant = Color(0xFF3A3D42),
+        background = Black,
+        onBackground = White,
+        error = DangerRed,
+        errorDim = DangerRed.over(Black, 0.78f),
+        errorContainer = DangerRed.over(Black, 0.3f),
+        onError = Black,
+        onErrorContainer = White,
+    )
 }
 
 @Composable
-fun RadrTheme(
-    themeStyle: RadrColorTheme = RadrColorTheme.GREEN_CRT,
-    content: @Composable () -> Unit
+fun RadrWearTheme(
+    tokens: ThemeTokens,
+    ambient: Boolean,
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when (themeStyle) {
-        RadrColorTheme.GREEN_CRT -> ColorScheme(
-            primary = NeonGreenPrimary,
-            primaryDim = NeonGreenSecondary,
-            primaryContainer = NeonGreenSecondary,
-            onPrimary = Black,
-            onPrimaryContainer = Black,
-            secondary = NeonGreenSecondary,
-            secondaryDim = NeonGreenSecondary,
-            secondaryContainer = NeonGreenSecondary,
-            onSecondary = White,
-            onSecondaryContainer = White,
-            tertiary = NeonGreenPrimary,
-            tertiaryDim = NeonGreenSecondary,
-            tertiaryContainer = NeonGreenSecondary,
-            onTertiary = Black,
-            onTertiaryContainer = Black,
-            surfaceContainer = Black,
-            onSurface = NeonGreenPrimary,
-            onSurfaceVariant = NeonGreenPrimary,
-            background = Black,
-            onBackground = NeonGreenPrimary,
-            error = NeonGreenError,
-            onError = Black,
-            outline = NeonGreenSecondary,
-            outlineVariant = NeonGreenSecondary,
-        )
-        RadrColorTheme.VECTOR -> ColorScheme(
-             primary = NeonBluePrimary,
-            primaryDim = NeonBlueSecondary,
-            primaryContainer = NeonBlueSecondary,
-            onPrimary = Black,
-            onPrimaryContainer = Black,
-            secondary = NeonBlueSecondary,
-            secondaryDim = NeonBlueSecondary,
-            secondaryContainer = NeonBlueSecondary,
-            onSecondary = White,
-            onSecondaryContainer = White,
-            tertiary = NeonBluePrimary,
-            tertiaryDim = NeonBlueSecondary,
-            tertiaryContainer = NeonBlueSecondary,
-            onTertiary = Black,
-            onTertiaryContainer = Black,
-            surfaceContainer = Black,
-            onSurface = NeonBluePrimary,
-            onSurfaceVariant = NeonBluePrimary,
-            background = Black,
-            onBackground = NeonBluePrimary,
-            error = NeonBlueError,
-            onError = Black,
-            outline = NeonBlueSecondary,
-            outlineVariant = NeonBlueSecondary,
-        )
-        RadrColorTheme.RACE_TRACK -> ColorScheme(
-             primary = NeonOrangePrimary,
-            primaryDim = NeonOrangeSecondary,
-            primaryContainer = NeonOrangeSecondary,
-            onPrimary = Black,
-            onPrimaryContainer = Black,
-            secondary = NeonOrangeSecondary,
-            secondaryDim = NeonOrangeSecondary,
-            secondaryContainer = NeonOrangeSecondary,
-            onSecondary = White,
-            onSecondaryContainer = White,
-            tertiary = NeonOrangePrimary,
-            tertiaryDim = NeonOrangeSecondary,
-            tertiaryContainer = NeonOrangeSecondary,
-            onTertiary = Black,
-            onTertiaryContainer = Black,
-            surfaceContainer = Black,
-            onSurface = NeonOrangePrimary,
-            onSurfaceVariant = NeonOrangePrimary,
-            background = Black,
-            onBackground = NeonOrangePrimary,
-            error = NeonOrangeError,
-            onError = Black,
-            outline = NeonOrangeSecondary,
-            outlineVariant = NeonOrangeSecondary,
-        )
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    val scheme = remember(tokens.hudAccent, ambient) { radrWearColorScheme(tokens, ambient) }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
