@@ -1,0 +1,4090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radr - Material Design 3 Phone App &amp; Chase Radar Watch HUD Prototype</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #0d1016);
+    color: var(--foreground, #eef1f6);
+    font-family: 'Plus Jakarta Sans', var(--font-sans, system-ui, -apple-system, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 0 16px;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 12px 14px;
+    background: var(--card, #151922);
+    border: 1px solid var(--border, #252b38);
+    border-radius: var(--radius, 12px);
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .toolbar-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--muted-foreground, #8f98ab);
+    margin-right: 2px;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--border, #2a3140);
+    background: var(--secondary, #1c222e);
+    color: var(--secondary-foreground, #dfe5f0);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--accent, #252c3b);
+    color: var(--accent-foreground, #ffffff);
+  }
+
+  .ctrl-btn.active {
+    background: var(--primary, #2563eb);
+    color: var(--primary-foreground, #ffffff);
+    border-color: transparent;
+  }
+
+  .swatch-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(340px, 392px) minmax(300px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .stage { grid-template-columns: 1fr; }
+  }
+
+  .device-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .device-caption {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground, #9aa3b5);
+    padding: 0 4px;
+  }
+
+  /* =========================================================
+     MATERIAL DESIGN 3 (MATERIAL YOU) TOKEN SYSTEM - PHONE APP
+     ========================================================= */
+  .m3-phone {
+    --m3-surface: #111318;
+    --m3-surface-low: #171a20;
+    --m3-surface-container: #1d2027;
+    --m3-surface-high: #272b33;
+    --m3-surface-highest: #323640;
+    --m3-on-surface: #e3e5ec;
+    --m3-on-surface-variant: #a6adbd;
+    --m3-outline: #747b8c;
+    --m3-outline-variant: #2e3340;
+    --m3-primary: #6ee79c;
+    --m3-on-primary: #00391b;
+    --m3-primary-container: #0c522a;
+    --m3-on-primary-container: #c7f9d7;
+    --m3-secondary-container: #273730;
+    --m3-on-secondary-container: #c5e8d4;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-warn: #ffb77c;
+    --m3-warn-container: #5c2d00;
+    --m3-scrim: rgba(0, 0, 0, 0.56);
+    --m3-elev-1: 0 2px 8px rgba(0, 0, 0, 0.34);
+    --m3-elev-2: 0 6px 18px rgba(0, 0, 0, 0.44);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Material You Seed Variants (Dark) */
+  .m3-phone[data-seed="CYAN"] {
+    --m3-primary: #5ce1f6;
+    --m3-on-primary: #00363e;
+    --m3-primary-container: #004f59;
+    --m3-on-primary-container: #b7f1ff;
+    --m3-secondary-container: #1f353b;
+    --m3-on-secondary-container: #c2e8f2;
+  }
+
+  .m3-phone[data-seed="AMBER"] {
+    --m3-primary: #ffb77c;
+    --m3-on-primary: #4c2700;
+    --m3-primary-container: #6d3a00;
+    --m3-on-primary-container: #ffdcc2;
+    --m3-secondary-container: #3d2f24;
+    --m3-on-secondary-container: #f0d7c4;
+  }
+
+  .m3-phone[data-seed="VIOLET"] {
+    --m3-primary: #d0bcff;
+    --m3-on-primary: #381e72;
+    --m3-primary-container: #4f378b;
+    --m3-on-primary-container: #eaddff;
+    --m3-secondary-container: #332d41;
+    --m3-on-secondary-container: #e8def8;
+  }
+
+  /* Material You Light Theme */
+  .m3-phone[data-m3mode="light"] {
+    --m3-surface: #f7f9fc;
+    --m3-surface-low: #f1f4f9;
+    --m3-surface-container: #eaeef5;
+    --m3-surface-high: #e2e7f0;
+    --m3-surface-highest: #d8dfe9;
+    --m3-on-surface: #181c22;
+    --m3-on-surface-variant: #464d5c;
+    --m3-outline: #747b8c;
+    --m3-outline-variant: #cfd6e3;
+    --m3-primary: #006c38;
+    --m3-on-primary: #ffffff;
+    --m3-primary-container: #b8f3c9;
+    --m3-on-primary-container: #00210e;
+    --m3-secondary-container: #d3ebda;
+    --m3-on-secondary-container: #102b1c;
+    --m3-error: #ba1a1a;
+    --m3-on-error: #ffffff;
+    --m3-error-container: #ffdad6;
+    --m3-on-error-container: #410002;
+    --m3-warn: #9a4700;
+    --m3-warn-container: #ffe0c4;
+    --m3-scrim: rgba(16, 20, 28, 0.42);
+    --m3-elev-1: 0 2px 8px rgba(15, 23, 42, 0.10);
+    --m3-elev-2: 0 6px 20px rgba(15, 23, 42, 0.16);
+  }
+
+  .m3-phone[data-m3mode="light"][data-seed="CYAN"] {
+    --m3-primary: #006876;
+    --m3-primary-container: #a8eeff;
+    --m3-on-primary-container: #001f24;
+    --m3-secondary-container: #cce8ee;
+    --m3-on-secondary-container: #0b2429;
+  }
+
+  .m3-phone[data-m3mode="light"][data-seed="AMBER"] {
+    --m3-primary: #934b00;
+    --m3-primary-container: #ffdcc2;
+    --m3-on-primary-container: #301400;
+    --m3-secondary-container: #f5dfce;
+    --m3-on-secondary-container: #2b1a0e;
+  }
+
+  .m3-phone[data-m3mode="light"][data-seed="VIOLET"] {
+    --m3-primary: #6750a4;
+    --m3-primary-container: #eaddff;
+    --m3-on-primary-container: #21005d;
+    --m3-secondary-container: #e8def8;
+    --m3-on-secondary-container: #1d192b;
+  }
+
+  /* PHONE HARDWARE SHELL */
+  .phone-shell {
+    width: 380px;
+    height: 764px;
+    background: var(--m3-surface);
+    color: var(--m3-on-surface);
+    border-radius: 44px;
+    border: 8px solid #1e232c;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.48);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  .phone-statusbar {
+    height: 36px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--m3-on-surface);
+    background: var(--m3-surface);
+    z-index: 16;
+    flex-shrink: 0;
+  }
+
+  .phone-statusbar.overlay-map {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    background: transparent;
+    color: #f8fafc;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  }
+
+  .phone-status-icons { display: flex; align-items: center; gap: 7px; }
+
+  .status-pill-mini {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+
+  /* NAVHOST CONTENT CONTAINER */
+  .phone-navhost {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .m3-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    background: var(--m3-surface);
+    overflow: hidden;
+  }
+
+  .m3-screen.active { display: flex; }
+
+  /* M3 TOP APP BAR */
+  .m3-topbar {
+    height: 56px;
+    padding: 0 8px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--m3-surface);
+    border-bottom: 1px solid var(--m3-outline-variant);
+    flex-shrink: 0;
+  }
+
+  .m3-topbar.has-back { padding-left: 6px; }
+
+  .m3-topbar-title {
+    flex: 1;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--m3-on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m3-icon-btn {
+    appearance: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 140ms ease;
+  }
+
+  .m3-icon-btn:hover { background: var(--m3-surface-high); }
+
+  .m3-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .m3-scroll > * { flex-shrink: 0; }
+
+  .m3-scroll::-webkit-scrollbar { width: 5px; }
+  .m3-scroll::-webkit-scrollbar-thumb { background: var(--m3-outline-variant); border-radius: 99px; }
+
+  /* M3 NAVIGATION BAR (BOTTOM) */
+  .m3-navbar {
+    height: 70px;
+    padding: 6px 8px 12px;
+    background: var(--m3-surface-container);
+    border-top: 1px solid var(--m3-outline-variant);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    z-index: 15;
+    flex-shrink: 0;
+  }
+
+  .m3-navbar.hidden { display: none; }
+
+  .m3-nav-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+
+  .m3-nav-indicator {
+    width: 56px;
+    height: 30px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 160ms ease, color 160ms ease;
+  }
+
+  .m3-nav-item.active { color: var(--m3-on-surface); }
+  .m3-nav-item.active .m3-nav-indicator {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  /* M3 BUTTONS */
+  .m3-btn {
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    height: 40px;
+    padding: 0 18px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: filter 140ms ease, background 140ms ease;
+  }
+
+  .m3-btn:hover { filter: brightness(1.06); }
+  .m3-btn.filled { background: var(--m3-primary); color: var(--m3-on-primary); }
+  .m3-btn.tonal { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
+  .m3-btn.outlined { background: transparent; color: var(--m3-primary); border: 1px solid var(--m3-outline); }
+  .m3-btn.text { background: transparent; color: var(--m3-primary); padding: 0 12px; height: 34px; }
+  .m3-btn.error { background: var(--m3-error); color: var(--m3-on-error); }
+  .m3-btn.sm { height: 34px; padding: 0 14px; font-size: 12px; }
+  .m3-btn.full { width: 100%; }
+
+  /* M3 CHIPS & TABS */
+  .m3-chip-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0;
+    min-height: 36px;
+    flex-shrink: 0;
+    scrollbar-width: none;
+  }
+  .m3-chip-row::-webkit-scrollbar { display: none; }
+
+  .m3-chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .m3-chip {
+    appearance: none;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .m3-chip.selected {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    border-color: transparent;
+  }
+
+  .m3-chip.elevated {
+    box-shadow: var(--m3-elev-1);
+  }
+
+  .m3-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface);
+    flex-shrink: 0;
+  }
+
+  .m3-tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 12px 4px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .m3-tab.active { color: var(--m3-primary); }
+  .m3-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 20%;
+    right: 20%;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--m3-primary);
+  }
+
+  /* M3 SURFACE SECTIONS & LIST ITEMS (NO NESTED CARDS) */
+  .m3-section-heading {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--m3-primary);
+    margin: 6px 4px 0;
+  }
+
+  .m3-surface-group {
+    background: var(--m3-surface-container);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  .m3-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--m3-outline-variant);
+    color: var(--m3-on-surface);
+    text-align: left;
+    font-family: inherit;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .m3-list-item:last-child { border-bottom: none; }
+  .m3-list-item.clickable { cursor: pointer; transition: background 120ms ease; }
+  .m3-list-item.clickable:hover { background: var(--m3-surface-high); }
+
+  .m3-leading-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--m3-surface-high);
+    color: var(--m3-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .m3-item-text { flex: 1; min-width: 0; }
+  .m3-item-title { font-size: 14px; font-weight: 600; color: var(--m3-on-surface); line-height: 1.25; }
+  .m3-item-sub { font-size: 12px; color: var(--m3-on-surface-variant); margin-top: 2px; line-height: 1.3; }
+
+  /* M3 SWITCH */
+  .m3-switch {
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    border: 2px solid var(--m3-outline);
+    background: var(--m3-surface-highest);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 140ms ease, border-color 140ms ease;
+  }
+
+  .m3-switch::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--m3-outline);
+    transition: transform 140ms ease, width 140ms ease, height 140ms ease, top 140ms ease, background 140ms ease;
+  }
+
+  .m3-switch.on {
+    background: var(--m3-primary);
+    border-color: var(--m3-primary);
+  }
+
+  .m3-switch.on::after {
+    top: 2px;
+    width: 20px;
+    height: 20px;
+    transform: translateX(18px);
+    background: var(--m3-on-primary);
+  }
+
+  /* M3 TEXT FIELD */
+  .m3-field {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--m3-outline);
+    background: var(--m3-surface-low);
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+
+  .m3-field:focus { border-color: var(--m3-primary); border-width: 2px; }
+
+  /* EXPLORE TAB - FULL-BLEED MAP & M3 FLOATING OVERLAYS */
+  .phone-map-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--map-bg, #000000);
+    cursor: crosshair;
+    overflow: hidden;
+    perspective: 980px;
+  }
+
+  .map-svg {
+    position: absolute;
+    left: -28.947%;
+    top: -48.571%;
+    width: 157.895%;
+    height: 165.714%;
+    display: block;
+    transform-origin: 50% 67.241%;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .phone-map-canvas.mode-3d .map-svg {
+    transform: rotateX(34deg) scale(1.14);
+  }
+
+  .map-horizon-3d {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    background: linear-gradient(to bottom, var(--map-bg, #000000) 0%, rgba(0, 0, 0, 0) 100%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    z-index: 2;
+  }
+
+  .phone-map-canvas.mode-3d .map-horizon-3d { opacity: 0.55; }
+
+  .explore-top-area {
+    position: absolute;
+    top: 40px;
+    left: 14px;
+    right: 14px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m3-searchbar {
+    height: 50px;
+    padding: 0 8px 0 14px;
+    border-radius: 999px;
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    box-shadow: var(--m3-elev-2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .m3-searchbar-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    padding: 6px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m3-avatar-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .m3-avatar-btn.guest {
+    background: var(--m3-surface-highest);
+    color: var(--m3-on-surface-variant);
+  }
+
+  .sync-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid var(--m3-surface-container);
+    background: #22c55e;
+  }
+  .sync-dot.queued { background: #f59e0b; }
+  .sync-dot.syncing { background: #38bdf8; }
+  .sync-dot.guest { background: #6b7280; }
+
+  /* M3 Active Turn-by-Turn Top Guidance Card */
+  .m3-nav-banner {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 22px;
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    box-shadow: var(--m3-elev-2);
+  }
+  .m3-nav-banner.visible { display: flex; }
+  .m3-nav-banner.warn { background: var(--m3-warn-container); color: var(--m3-warn); }
+  .m3-nav-banner.danger { background: var(--m3-error-container); color: var(--m3-on-error-container); }
+
+  .m3-nav-dist {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.05;
+  }
+
+  .m3-nav-road {
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.92;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .m3-snackbar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--m3-surface-high);
+    color: var(--m3-on-surface);
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: var(--m3-elev-2);
+  }
+  .m3-snackbar.visible { display: flex; }
+
+  /* M3 Right-Edge FAB Stack */
+  .m3-fab-stack {
+    position: absolute;
+    right: 14px;
+    bottom: 18px;
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .m3-fab-stack.lifted { bottom: 184px; }
+
+  .m3-fab-sm {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    border: none;
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    box-shadow: var(--m3-elev-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .m3-fab-sm:hover { background: var(--m3-surface-high); }
+
+  .m3-fab-lg {
+    height: 52px;
+    padding: 0 18px;
+    border-radius: 16px;
+    border: none;
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: var(--m3-elev-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .fab-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--m3-primary);
+    color: var(--m3-on-primary);
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .map-attrib-pill {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 8;
+    background: rgba(15, 20, 28, 0.72);
+    color: #e2e8f0;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 99px;
+    pointer-events: none;
+  }
+
+  /* Explore Bottom Sheet (Route Preview / Active Nav Telemetry) */
+  .explore-bottom-sheet {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 13;
+    border-radius: 24px;
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    padding: 12px 16px 14px;
+    box-shadow: var(--m3-elev-2);
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .explore-bottom-sheet.visible { display: flex; }
+
+  .sheet-handle {
+    width: 34px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--m3-outline-variant);
+    margin: 0 auto 2px;
+    flex-shrink: 0;
+  }
+
+  .tele-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    text-align: center;
+  }
+
+  .tele-box {
+    background: var(--m3-surface-high);
+    border-radius: 14px;
+    padding: 8px 4px;
+  }
+
+  .tele-val {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--m3-on-surface);
+    line-height: 1.1;
+  }
+
+  .tele-lbl { font-size: 10px; font-weight: 600; color: var(--m3-on-surface-variant); margin-top: 2px; }
+
+  /* M3 MODAL BOTTOM SHEETS & ALERT DIALOGS */
+  .m3-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--m3-scrim);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 10px;
+    z-index: 25;
+  }
+
+  .m3-scrim.open { display: flex; }
+  .m3-scrim.dialog { align-items: center; padding: 20px; }
+
+  .m3-modal-sheet {
+    width: 100%;
+    max-height: 84%;
+    overflow-y: auto;
+    background: var(--m3-surface-low);
+    color: var(--m3-on-surface);
+    border-radius: 28px;
+    padding: 10px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--m3-elev-2);
+  }
+
+  .m3-modal-sheet > * { flex-shrink: 0; }
+
+  .m3-dialog-box {
+    width: 100%;
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    border-radius: 28px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--m3-elev-2);
+  }
+
+  /* Theme Studio Controls */
+  .style-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .style-card {
+    appearance: none;
+    border: 2px solid var(--m3-outline-variant);
+    background: var(--m3-surface-container);
+    border-radius: 14px;
+    padding: 8px 6px;
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .style-card.active {
+    border-color: var(--m3-primary);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .style-thumb {
+    width: 100%;
+    height: 36px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .studio-preview-bar {
+    height: 74px;
+    min-height: 74px;
+    flex-shrink: 0;
+    border-radius: 16px;
+    border: 1px solid var(--m3-outline-variant);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+  }
+
+  .layer-token-item {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--m3-outline-variant);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .layer-token-item:last-child { border-bottom: none; }
+
+  .token-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .color-input {
+    width: 28px;
+    height: 24px;
+    border: 1px solid var(--m3-outline);
+    border-radius: 6px;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .color-hex {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .m3-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .m3-slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--m3-primary);
+  }
+
+  .swatch-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatch-chip {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--m3-outline);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+  }
+
+  .sync-badge.queued { background: var(--m3-warn-container); color: var(--m3-warn); }
+  .sync-badge.guest { background: var(--m3-surface-high); color: var(--m3-on-surface-variant); }
+
+  .storage-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 99px;
+    background: var(--m3-surface-high);
+    overflow: hidden;
+  }
+
+  .storage-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--m3-primary);
+  }
+
+  .phone-gesture-bar {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 114px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--m3-outline);
+    opacity: 0.55;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .lockscreen-overlay {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    color: #ffffff;
+    z-index: 35;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 58px 18px 24px;
+    gap: 18px;
+  }
+  .lockscreen-overlay.open { display: flex; }
+  .lock-clock { font-family: 'Space Grotesk', sans-serif; font-size: 56px; font-weight: 700; line-height: 1; }
+  .lock-noti { width: 100%; background: #181c23; border: 1px solid #2d3442; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* =========================================================
+     CHASE RADAR WEAR OS WATCH SHELL (OLED HUD SCOPE)
+     ========================================================= */
+  .oled-scope {
+    --hud-bg: #000000;
+    --hud-primary: #39FF14;
+    --hud-primary-dim: rgba(57, 255, 20, 0.44);
+    --hud-secondary: #15803d;
+    --hud-minor: #0c2b17;
+    --hud-water: #03150b;
+    --hud-block: #0b120e;
+    --hud-warn: #FF6B00;
+    --hud-danger: #FF2E4C;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .watch-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .watch-outer {
+    position: relative;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .watch-haptic-ring {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  .watch-outer.square .watch-haptic-ring { border-radius: 56px; }
+  .watch-haptic-ring.buzz { border-color: var(--hud-primary); box-shadow: 0 0 24px var(--hud-primary); }
+  .watch-haptic-ring.buzz-warn { border-color: var(--hud-warn); box-shadow: 0 0 24px var(--hud-warn); }
+
+  .watch-bezel {
+    width: 332px;
+    height: 332px;
+    border-radius: 50%;
+    background: #000000;
+    border: 10px solid #232833;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    user-select: none;
+  }
+
+  .watch-outer.square .watch-bezel {
+    width: 300px;
+    height: 300px;
+    border-radius: 44px;
+  }
+
+  .watch-crown {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 11px;
+    height: 46px;
+    border-radius: 5px;
+    background: #384050;
+    border: 1px solid #4c566b;
+    cursor: pointer;
+  }
+  .watch-crown:hover { background: #535e75; }
+
+  .watch-safe-ring {
+    position: absolute;
+    inset: 5.2%;
+    border-radius: 50%;
+    border: 1px dashed rgba(255, 255, 255, 0.28);
+    pointer-events: none;
+    display: none;
+    z-index: 18;
+  }
+  .watch-outer.square .watch-safe-ring { border-radius: 26px; }
+  .watch-safe-ring.visible { display: block; }
+
+  .watch-map-stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    perspective: 560px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .watch-chase-map {
+    position: absolute;
+    left: -40.625%;
+    top: -100%;
+    width: 181.25%;
+    height: 225%;
+    transform-origin: 50% 71.944%;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .watch-map-stage.mode-3d .watch-chase-map {
+    transform: rotateX(40deg) scale(1.12);
+  }
+
+  .watch-horizon-3d {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 76px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 100%);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 2;
+    transition: opacity 240ms ease;
+  }
+
+  .watch-map-stage.mode-3d .watch-horizon-3d { opacity: 0.85; }
+
+  .watch-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(0,0,0,0) 54%, rgba(0,0,0,0.82) 96%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .watch-outer.square .watch-vignette {
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(0,0,0,0.78) 100%);
+  }
+
+  .watch-arc-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .chase-north-pip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border-radius: 50%;
+    background: #000000;
+    border: 1.5px solid #ffffff;
+    color: #ffffff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 9;
+    transition: transform 140ms linear;
+  }
+
+  .watch-hud-overlay {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    padding: 20px 22px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .watch-hud-overlay button { pointer-events: auto; }
+
+  .chase-top-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 13px 6px 9px;
+    background: rgba(0, 0, 0, 0.86);
+    border: 1.5px solid var(--hud-primary);
+    border-radius: 999px;
+    max-width: 224px;
+    margin-top: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  }
+  .chase-top-pill.warn { border-color: var(--hud-warn); }
+  .chase-top-pill.danger { border-color: var(--hud-danger); }
+
+  .chase-dist { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; line-height: 1; color: #ffffff; }
+  .chase-road { font-size: 11px; font-weight: 600; color: var(--hud-primary); max-width: 118px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .chase-telemetry-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.86);
+    border: 1px solid #29313d;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 4px;
+  }
+
+  .watch-action-drawer {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.86);
+    z-index: 14;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+  }
+  .watch-action-drawer.open { display: flex; }
+
+  .watch-pill-btn {
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 15px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--hud-primary);
+    color: #000000;
+    min-height: 36px;
+  }
+  .watch-pill-btn.secondary { background: #1b222c; color: #ffffff; border: 1px solid #323c4c; }
+  .watch-pill-btn.danger { background: var(--hud-danger); color: #000000; }
+
+  .watch-status-pill { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+  .watch-status-pill.warn { color: var(--hud-warn); background: rgba(0, 0, 0, 0.9); border: 1px solid var(--hud-warn); }
+  .watch-status-pill.danger { color: var(--hud-danger); background: rgba(0, 0, 0, 0.9); border: 1px solid var(--hud-danger); }
+
+  .watch-ongoing-chip {
+    margin-top: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #0d1210;
+    border: 1px solid var(--hud-primary);
+    color: var(--hud-primary);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .watch-dimmed { opacity: 0.35; }
+  .watch-ambient-text { color: #a6a6a6; }
+
+  .panel-card {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--card, #151922);
+    border: 1px solid var(--border, #252b38);
+    border-radius: var(--radius, 12px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--foreground, #eef1f6);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .haptic-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted-foreground, #9aa3b5);
+  }
+
+  .wire-log {
+    font-family: 'JetBrains Mono', var(--font-mono, monospace);
+    font-size: 11px;
+    line-height: 1.45;
+    background: #0a0c10;
+    color: #c9d4e4;
+    border: 1px solid var(--border, #252b38);
+    border-radius: 10px;
+    padding: 10px 12px;
+    max-height: 175px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .wire-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .wire-tag.msg { background: #1d4ed8; color: #ffffff; }
+  .wire-tag.data { background: #0f766e; color: #ffffff; }
+  .wire-tag.cmd { background: #b45309; color: #ffffff; }
+  .wire-tag.cloud { background: #6d28d9; color: #ffffff; }
+</style>
+</head>
+<body>
+<div class="workbench">
+
+  <!-- Workbench Quick Controls -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <span class="toolbar-label">Material You</span>
+      <button class="ctrl-btn active" id="btnM3Dark" onclick="setM3Mode('dark')">Dark</button>
+      <button class="ctrl-btn" id="btnM3Light" onclick="setM3Mode('light')">Light</button>
+      <button class="ctrl-btn active" data-seed-btn="EMERALD" onclick="setM3Seed('EMERALD')"><span class="swatch-dot" style="background:#6ee79c"></span>Emerald</button>
+      <button class="ctrl-btn" data-seed-btn="CYAN" onclick="setM3Seed('CYAN')"><span class="swatch-dot" style="background:#5ce1f6"></span>Cyan</button>
+      <button class="ctrl-btn" data-seed-btn="AMBER" onclick="setM3Seed('AMBER')"><span class="swatch-dot" style="background:#ffb77c"></span>Amber</button>
+      <button class="ctrl-btn" data-seed-btn="VIOLET" onclick="setM3Seed('VIOLET')"><span class="swatch-dot" style="background:#d0bcff"></span>Violet</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span class="toolbar-label">Phone Nav</span>
+      <button class="ctrl-btn" onclick="navigateTab('explore')">Explore</button>
+      <button class="ctrl-btn" onclick="navigateTab('saved')">Saved &amp; Maps</button>
+      <button class="ctrl-btn" onclick="navigateTab('studio')">Theme Studio</button>
+      <button class="ctrl-btn" onclick="navigateTab('settings')">Settings</button>
+      <button class="ctrl-btn" onclick="openSettingsSub('account')">Login &amp; Sync</button>
+      <button class="ctrl-btn" onclick="openSettingsSub('extras')">Extras</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span class="toolbar-label">Watch</span>
+      <button class="ctrl-btn active" id="btnStyleChase" onclick="setWatchStyle('chase')">Chase Radar</button>
+      <button class="ctrl-btn" id="btnStyleTurn" onclick="setWatchStyle('turn')">Turn HUD</button>
+      <button class="ctrl-btn" id="btn3dMode" onclick="toggle3dMode()">3D Camera</button>
+      <button class="ctrl-btn active" id="btnFormRound" onclick="setWatchForm('round')">Round</button>
+      <button class="ctrl-btn" id="btnFormSquare" onclick="setWatchForm('square')">Square</button>
+      <button class="ctrl-btn" id="btnSafeRing" onclick="toggleSafeRing()">Safe-Zone</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span class="toolbar-label">Sim State</span>
+      <button class="ctrl-btn active" data-wmode="AUTO" onclick="setWatchOverride('AUTO')">Synced</button>
+      <button class="ctrl-btn" data-wmode="AMBIENT" onclick="setWatchOverride('AMBIENT')">Ambient</button>
+      <button class="ctrl-btn" data-wmode="WATCHFACE" onclick="setWatchOverride('WATCHFACE')">Ongoing Chip</button>
+      <button class="ctrl-btn" data-wmode="DELAYED" onclick="setWatchOverride('DELAYED')">Delayed</button>
+      <button class="ctrl-btn" data-wmode="STALE" onclick="setWatchOverride('STALE')">Reconnecting</button>
+      <button class="ctrl-btn" data-wmode="STALE_CLEAR" onclick="setWatchOverride('STALE_CLEAR')">Cleared &gt;15s</button>
+      <button class="ctrl-btn" data-wmode="GPS_LOST" onclick="setWatchOverride('GPS_LOST')">GPS Lost</button>
+      <button class="ctrl-btn" data-wmode="OFF_ROUTE" onclick="setWatchOverride('OFF_ROUTE')">Off-Route</button>
+      <button class="ctrl-btn" id="btnLockPhone" onclick="togglePhoneLock()">Lock Phone</button>
+      <button class="ctrl-btn" id="btnAirplane" onclick="toggleAirplane()">Airplane</button>
+      <button class="ctrl-btn" onclick="triggerRecoveryBanner()">Cold Restart</button>
+    </div>
+  </div>
+
+  <!-- Paired Phone + Watch Stage -->
+  <div class="stage">
+
+    <!-- MATERIAL DESIGN 3 PHONE COLUMN -->
+    <div class="device-col">
+      <div class="device-caption">
+        <span>Phone App (:app - Material Design 3)</span>
+        <span id="phoneConnLabel">Explore | Synced</span>
+      </div>
+
+      <div class="phone-shell m3-phone" id="phoneScope" data-m3mode="dark" data-seed="EMERALD">
+        <!-- Android System Status Bar -->
+        <div class="phone-statusbar" id="phoneStatusBar">
+          <span>18:42</span>
+          <div class="phone-status-icons">
+            <span id="statusAirplane" class="status-pill-mini" style="display:none;background:var(--m3-warn-container);color:var(--m3-warn)">OFFLINE</span>
+            <span id="statusFgs" class="status-pill-mini" style="display:none;background:var(--m3-primary-container);color:var(--m3-on-primary-container)">NAV</span>
+            <span>5G</span>
+            <span>88%</span>
+          </div>
+        </div>
+
+        <!-- M3 NAVHOST -->
+        <div class="phone-navhost">
+
+          <!-- ==========================================
+               TAB 1: EXPLORE (MAP + NAVIGATION)
+               ========================================== -->
+          <div class="m3-screen active" id="screen-explore">
+            <div class="phone-map-canvas" id="chennaiMapWrap">
+              <svg class="map-svg" id="chennaiMapSvg" viewBox="-110 -340 600 1160" xmlns="http://www.w3.org/2000/svg">
+                <rect x="-260" y="-420" width="900" height="1400" fill="var(--map-bg, #000000)"/>
+                <g id="layerWater" fill="var(--map-water, #03150b)">
+                  <path d="M 308 -420 L 640 -420 L 640 960 L 242 960 Q 290 500 308 290 Q 326 40 308 -420 Z"/>
+                  <path d="M -260 302 Q 105 278 196 304 Q 256 320 306 288 L 304 308 Q 252 340 192 324 Q 105 298 -260 322 Z"/>
+                  <path d="M -260 554 Q 124 538 228 558 L 282 546 L 280 564 L 224 574 Q 124 556 -260 572 Z"/>
+                </g>
+
+                <g id="layerTerrain" stroke="rgba(148, 163, 184, 0.20)" stroke-width="1.2" fill="none" stroke-dasharray="5 5" style="display:none">
+                  <path d="M -120 456 Q 90 408 148 456 T 246 506"/>
+                  <path d="M -100 492 Q 96 446 154 486 T 232 530"/>
+                  <path d="M -120 162 Q 126 124 224 158 T 304 138"/>
+                  <path d="M -120 -60 Q 110 -100 220 -55 T 310 -78"/>
+                </g>
+
+                <g id="layerPmtilesBounds" style="display:none">
+                  <rect x="14" y="102" width="352" height="546" rx="14" fill="none" stroke="var(--map-major, #39FF14)" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.6"/>
+                  <text x="24" y="120" fill="var(--map-major, #39FF14)" font-size="9" font-family="JetBrains Mono, monospace" font-weight="600">PMTILES v3: chennai.pmtiles (5.3 MB)</text>
+                </g>
+
+                <g id="layerMinorRoads" stroke="var(--map-minor, #0c2b17)" stroke-width="1.4" fill="none" stroke-linecap="round">
+                  <path d="M -180 -220 L 310 -220 M -180 -160 L 310 -160 M -180 -100 L 310 -100 M -180 -40 L 310 -40 M -180 20 L 306 20 M -180 68 L 304 68"/>
+                  <path d="M -180 112 L 296 112 M -180 156 L 298 156 M -180 202 L 300 202 M -180 248 L 302 248"/>
+                  <path d="M -180 356 L 294 356 M -180 402 L 290 402 M -180 448 L 284 448 M -180 494 L 278 494 M -180 610 L 270 610 M -180 668 L 264 668"/>
+                  <path d="M -90 -320 L -90 820 M -42 -320 L -42 820 M 6 -320 L 6 820 M 54 -320 L 54 820 M 102 -320 L 102 820 M 152 -320 L 152 820 M 206 -320 L 206 820 M 254 -320 L 254 820"/>
+                </g>
+
+                <g id="layerMedRoads" stroke="var(--map-med, #15803d)" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M -160 -80 L 160 -62 L 312 -92"/>
+                  <path d="M -160 44 L 154 68 L 308 42"/>
+                  <path d="M -160 220 L 148 254 L 296 234"/>
+                  <path d="M -160 378 L 162 370 L 288 386"/>
+                  <path d="M 84 -320 L 84 74 L 92 296 L 76 534 L 62 820"/>
+                  <path d="M 184 -320 L 184 70 L 174 302 L 186 540 L 164 820"/>
+                  <path d="M 136 464 L 278 480"/>
+                </g>
+
+                <g id="layerMajorRoads" stroke="var(--map-major, #39FF14)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M -180 174 Q 124 164 248 184 L 302 196"/>
+                  <path d="M 304 -260 L 282 136 L 216 258 L 152 364 L 94 488 L -18 760"/>
+                  <path d="M 314 -320 L 302 74 L 296 290 L 282 510 L 250 820"/>
+                  <path d="M 94 488 L 198 520 L 282 510"/>
+                  <circle cx="152" cy="364" r="11" fill="var(--map-bg, #000000)"/>
+                </g>
+
+                <g id="layerBikeLanes" stroke="#22d3ee" stroke-width="2.4" stroke-dasharray="6 4" fill="none" stroke-linecap="round" style="display:none">
+                  <path d="M 296 290 L 282 510 L 264 650"/>
+                  <path d="M 94 488 L 198 520 L 282 510"/>
+                  <path d="M 22 378 L 162 370 L 288 386"/>
+                </g>
+
+                <g id="layerTraffic" fill="none" stroke-linecap="round" stroke-width="3.2">
+                  <path d="M 94 488 L 152 364" stroke="#22c55e" opacity="0.85"/>
+                  <path d="M 152 364 L 216 258" stroke="#f59e0b" opacity="0.9"/>
+                  <path d="M 216 258 L 296 290" stroke="#ef4444" opacity="0.9"/>
+                  <path d="M 296 290 L 282 510" stroke="#22c55e" opacity="0.85"/>
+                </g>
+
+                <path id="routeLineSvg" d="" fill="none" stroke="#FFFFFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="routeLineInner" d="" fill="none" stroke="#39FF14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+                <!-- Dynamic 2D footprints / 3D extruded building prisms rendered on top of road plane -->
+                <g id="layerBuildings"></g>
+
+                <g id="layerPois" style="display:none">
+                  <g transform="translate(122,424)">
+                    <circle r="9" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+                    <text x="0" y="3" text-anchor="middle" fill="#38bdf8" font-size="8" font-weight="700">EV</text>
+                  </g>
+                  <g transform="translate(242,278)">
+                    <circle r="9" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+                    <text x="0" y="3" text-anchor="middle" fill="#facc15" font-size="8" font-weight="700">F</text>
+                  </g>
+                  <g transform="translate(198,520)">
+                    <circle r="9" fill="#0f172a" stroke="#34d399" stroke-width="1.6"/>
+                    <text x="0" y="3" text-anchor="middle" fill="#34d399" font-size="8" font-weight="700">W</text>
+                  </g>
+                </g>
+
+                <g id="layerHazards">
+                  <g transform="translate(184,312)">
+                    <polygon points="0,-10 10,8 -10,8" fill="#18120a" stroke="#FF6B00" stroke-width="1.8" stroke-linejoin="round"/>
+                    <text x="0" y="5" text-anchor="middle" fill="#FF6B00" font-size="9" font-weight="700">!</text>
+                  </g>
+                  <g transform="translate(289,400)">
+                    <circle r="9" fill="#1c0b10" stroke="#FF2E4C" stroke-width="1.8"/>
+                    <text x="0" y="3" text-anchor="middle" fill="#FF2E4C" font-size="7.5" font-weight="700">CAM</text>
+                  </g>
+                </g>
+
+                <g id="layerLabels" fill="var(--map-label, #d1fae5)" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600">
+                  <text x="168" y="362">Gemini Circle</text>
+                  <text x="214" y="244">Anna Salai</text>
+                  <text x="288" y="352" text-anchor="end">Marina Beach</text>
+                  <text x="32" y="502">Guindy</text>
+                  <text x="242" y="172" text-anchor="end">Chennai Central</text>
+                </g>
+
+                <circle id="originDotSvg" cx="94" cy="488" r="5" fill="#000000" stroke="#39FF14" stroke-width="2.5"/>
+                <g id="riderPuckGroup" style="display:none">
+                  <circle r="13" fill="var(--map-major, #39FF14)" opacity="0.22"/>
+                  <polygon points="0,-10 8,8 0,3.5 -8,8" fill="var(--map-major, #39FF14)" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+                </g>
+                <g id="destPinSvg" style="display:none">
+                  <circle id="destPinRing" cx="282" cy="510" r="13" fill="none" stroke="var(--map-major, #39FF14)" stroke-width="2" opacity="0.55"/>
+                  <circle id="destPinCore" cx="282" cy="510" r="6.5" fill="var(--map-major, #39FF14)" stroke="#FFFFFF" stroke-width="2.5"/>
+                </g>
+              </svg>
+              <div class="map-horizon-3d"></div>
+            </div>
+
+            <!-- Explore Floating Top Chrome (SearchBar + FilterChips OR Active Nav Banner) -->
+            <div class="explore-top-area">
+              <div id="exploreIdleHeader" style="display:flex;flex-direction:column;gap:8px">
+                <div class="m3-searchbar">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m3-on-surface-variant)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <button class="m3-searchbar-btn" onclick="openExploreSheet('search')">Search Chennai or tap map</button>
+                  <button class="m3-avatar-btn" id="exploreAvatarBtn" onclick="openSettingsSub('account')" title="Account & Cloud Sync">
+                    <span id="exploreAvatarInitials">DR</span>
+                    <span class="sync-dot" id="exploreSyncDot"></span>
+                  </button>
+                </div>
+
+                <div class="m3-chip-row">
+                  <button class="m3-chip elevated selected" id="chipProfileMoto" onclick="setProfile('MOTORCYCLE')">Motorcycle</button>
+                  <button class="m3-chip elevated" id="chipProfileBike" onclick="setProfile('BICYCLE')">Bicycle</button>
+                  <button class="m3-chip elevated" id="chipQuickTraffic" onclick="toggleMapLayer('traffic')">Traffic</button>
+                  <button class="m3-chip elevated" id="chipQuickPois" onclick="toggleMapLayer('pois')">Fuel &amp; EV</button>
+                </div>
+              </div>
+
+              <!-- Active Turn-by-Turn Guidance Card -->
+              <div class="m3-nav-banner" id="phoneManeuverCard">
+                <div id="phoneManeuverIcon" style="width:42px;height:42px;border-radius:14px;background:rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;flex-shrink:0"></div>
+                <div style="flex:1;min-width:0">
+                  <div class="m3-nav-dist" id="phoneManeuverDist">240 m</div>
+                  <div class="m3-nav-road" id="phoneManeuverRoad">Gemini Circle</div>
+                </div>
+                <button class="m3-icon-btn" style="color:inherit" onclick="openExploreSheet('search')" title="Search">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </button>
+              </div>
+
+              <!-- Recovery Snackbar -->
+              <div class="m3-snackbar" id="phoneRecoveryBanner"></div>
+
+              <!-- Helmet TTS Audio-Ducking Snackbar -->
+              <div class="m3-snackbar" id="ttsToast" style="background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  <span id="ttsToastText">Helmet TTS</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right-Edge M3 FAB Stack -->
+            <div class="m3-fab-stack" id="exploreFabStack">
+              <button class="m3-fab-sm" id="fab3dBtn" onclick="toggle3dMode()" title="Toggle 2D / 3D Camera">
+                <span style="font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700" id="fab3dLabel">2D</span>
+              </button>
+              <button class="m3-fab-sm" onclick="openExploreSheet('layers')" title="Map Layers">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                <span class="fab-count" id="layersCountBadge">4</span>
+              </button>
+              <button class="m3-fab-sm" onclick="navigateTab('studio')" title="Per-Layer Theme Studio">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/></svg>
+              </button>
+              <button class="m3-fab-lg" id="exploreStartFab" onclick="startSampleChennaiRide()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                <span>Ride</span>
+              </button>
+            </div>
+
+            <div class="map-attrib-pill" id="mapAttribLabel">chennai.pmtiles | OSM</div>
+
+            <!-- Contextual Route Preview Bottom Sheet -->
+            <div class="explore-bottom-sheet" id="routePreviewCard">
+              <div class="sheet-handle"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <div style="min-width:0">
+                  <div style="font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="previewDestTitle">Marina Beach</div>
+                  <div style="font-size:12px;color:var(--m3-primary);font-weight:600" id="previewMetaText">2.5 km | 6 min | Motorcycle</div>
+                </div>
+                <div style="display:flex;gap:4px">
+                  <button class="m3-icon-btn" id="btnBookmarkPin" onclick="saveCurrentPreviewPin()" title="Save Pin">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                  </button>
+                  <button class="m3-icon-btn" onclick="clearPreview()" title="Close">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="m3-btn filled full" onclick="startNavigation(true)">Start GPS</button>
+                <button class="m3-btn tonal full" onclick="startNavigation(false)">Replay</button>
+              </div>
+            </div>
+
+            <!-- Active Navigation Bottom Sheet -->
+            <div class="explore-bottom-sheet" id="activeNavControls">
+              <div class="sheet-handle"></div>
+              <div class="tele-row">
+                <div class="tele-box">
+                  <div class="tele-val" id="phoneSpeedVal" style="color:var(--m3-primary)">48 km/h</div>
+                  <div class="tele-lbl">Speed</div>
+                </div>
+                <div class="tele-box">
+                  <div class="tele-val" id="phoneRemVal">1.3 km</div>
+                  <div class="tele-lbl">Remaining</div>
+                </div>
+                <div class="tele-box">
+                  <div class="tele-val">18:48</div>
+                  <div class="tele-lbl">ETA</div>
+                </div>
+              </div>
+              <div class="m3-slider-row">
+                <span>Sim</span>
+                <input type="range" id="speedSlider" min="0" max="95" value="48" oninput="onSpeedSlider(this.value)">
+                <button class="m3-btn text" id="btnPauseResume" onclick="toggleSimPause()">Pause</button>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="m3-btn tonal full sm" onclick="jumpNextManeuver()">Next Turn</button>
+                <button class="m3-btn error full sm" onclick="stopNavigation('phone')">End Ride</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==========================================
+               TAB 2: SAVED, OFFLINE MAPS & RIDE HISTORY
+               ========================================== -->
+          <div class="m3-screen" id="screen-saved">
+            <div class="m3-topbar">
+              <div class="m3-topbar-title">Saved &amp; Maps</div>
+              <button class="m3-btn text" onclick="openSettingsSub('account')" id="savedSyncTopBtn">Synced</button>
+            </div>
+            <div class="m3-tabs">
+              <button class="m3-tab active" data-saved-tab="pins" onclick="setSavedSubTab('pins')">Saved Pins</button>
+              <button class="m3-tab" data-saved-tab="maps" onclick="setSavedSubTab('maps')">Offline Maps</button>
+              <button class="m3-tab" data-saved-tab="history" onclick="setSavedSubTab('history')">Ride Log</button>
+            </div>
+            <div class="m3-scroll" id="savedTabContent"></div>
+          </div>
+
+          <!-- ==========================================
+               TAB 3: THEME STUDIO (PER-LAYER CUSTOMIZER)
+               ========================================== -->
+          <div class="m3-screen" id="screen-studio">
+            <div class="m3-topbar">
+              <div class="m3-topbar-title">Theme Studio</div>
+              <button class="m3-btn text" onclick="resetLayerTheme()">Reset</button>
+            </div>
+            <div class="m3-scroll" id="studioTabContent"></div>
+          </div>
+
+          <!-- ==========================================
+               TAB 4: SETTINGS & SUB-SCREENS (PUSH/BACK)
+               ========================================== -->
+          <div class="m3-screen" id="screen-settings">
+            <div class="m3-topbar" id="settingsTopBar">
+              <button class="m3-icon-btn" id="settingsBackBtn" style="display:none" onclick="popSettingsSub()" title="Back">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              </button>
+              <div class="m3-topbar-title" id="settingsTopTitle">Settings</div>
+            </div>
+            <div class="m3-scroll" id="settingsContent"></div>
+          </div>
+
+        </div>
+
+        <!-- M3 BOTTOM NAVIGATION BAR -->
+        <nav class="m3-navbar" id="phoneBottomNav" aria-label="Primary navigation">
+          <button class="m3-nav-item active" data-tab="explore" onclick="navigateTab('explore')">
+            <div class="m3-nav-indicator">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            </div>
+            <span>Explore</span>
+          </button>
+          <button class="m3-nav-item" data-tab="saved" onclick="navigateTab('saved')">
+            <div class="m3-nav-indicator">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <span>Saved</span>
+          </button>
+          <button class="m3-nav-item" data-tab="studio" onclick="navigateTab('studio')">
+            <div class="m3-nav-indicator">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            </div>
+            <span>Studio</span>
+          </button>
+          <button class="m3-nav-item" data-tab="settings" onclick="navigateTab('settings')">
+            <div class="m3-nav-indicator">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="phone-gesture-bar"></div>
+
+        <!-- CONTEXTUAL M3 MODAL BOTTOM SHEET: MAP LAYERS -->
+        <div class="m3-scrim" id="sheetLayers">
+          <div class="m3-modal-sheet">
+            <div class="sheet-handle"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:18px;font-weight:700">Map Layers</span>
+              <button class="m3-btn text" onclick="closeExploreSheets()">Done</button>
+            </div>
+
+            <div class="m3-chip-row">
+              <button class="m3-chip" data-preset="STEALTH" onclick="applyLayerPreset('STEALTH')">Stealth HUD</button>
+              <button class="m3-chip selected" data-preset="MOTO" onclick="applyLayerPreset('MOTO')">Moto Touring</button>
+              <button class="m3-chip" data-preset="BIKE" onclick="applyLayerPreset('BIKE')">Urban Bike</button>
+              <button class="m3-chip" data-preset="DAY" onclick="applyLayerPreset('DAY')">Daylight</button>
+            </div>
+
+            <div class="style-grid">
+              <button class="style-card active" data-mstyle="OLED_STEALTH" onclick="setMapStyle('OLED_STEALTH')">
+                <div class="style-thumb" style="background:#000"><svg width="100%" height="100%" viewBox="0 0 80 36"><path d="M5 30 L42 18 L76 6" stroke="#39FF14" stroke-width="2.5" fill="none"/><path d="M10 8 L70 28" stroke="#15803d" stroke-width="1.5" fill="none"/></svg></div>
+                <span>OLED Stealth</span>
+              </button>
+              <button class="style-card" data-mstyle="SLATE_NIGHT" onclick="setMapStyle('SLATE_NIGHT')">
+                <div class="style-thumb" style="background:#0b1118"><svg width="100%" height="100%" viewBox="0 0 80 36"><path d="M5 30 L42 18 L76 6" stroke="#60a5fa" stroke-width="2.5" fill="none"/><path d="M10 8 L70 28" stroke="#334155" stroke-width="1.5" fill="none"/></svg></div>
+                <span>Slate Night</span>
+              </button>
+              <button class="style-card" data-mstyle="DAY_CONTRAST" onclick="setMapStyle('DAY_CONTRAST')">
+                <div class="style-thumb" style="background:#eef2f6"><svg width="100%" height="100%" viewBox="0 0 80 36"><path d="M5 30 L42 18 L76 6" stroke="#1e293b" stroke-width="2.5" fill="none"/><path d="M10 8 L70 28" stroke="#94a3b8" stroke-width="1.5" fill="none"/></svg></div>
+                <span>Day Contrast</span>
+              </button>
+            </div>
+
+            <div class="m3-surface-group" id="layerToggleList"></div>
+
+            <button class="m3-btn tonal full" onclick="closeExploreSheets();navigateTab('studio')">Customize Layer Colors in Theme Studio</button>
+          </div>
+        </div>
+
+        <!-- CONTEXTUAL M3 MODAL BOTTOM SHEET: SEARCH -->
+        <div class="m3-scrim" id="sheetSearch">
+          <div class="m3-modal-sheet">
+            <div class="sheet-handle"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:18px;font-weight:700">Search Chennai</span>
+              <button class="m3-btn text" onclick="closeExploreSheets()">Close</button>
+            </div>
+            <div id="searchMotionLocked" style="display:none;padding:12px;border-radius:14px;background:var(--m3-error-container);color:var(--m3-on-error-container);font-size:12px;font-weight:600">
+              Motion lockout active (&gt;= 8 km/h). Stop riding before typing an address.
+            </div>
+            <div id="searchInputWrap" style="display:flex;flex-direction:column;gap:10px">
+              <input class="m3-field" id="searchQueryInput" type="text" placeholder="Marina Beach, Anna Salai, Guindy..." oninput="renderSearchResults()">
+              <div class="m3-surface-group" id="searchResultsList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- M3 ALERT DIALOG: SAFETY NOTICE -->
+        <div class="m3-scrim dialog" id="dialogSafety">
+          <div class="m3-dialog-box">
+            <div style="font-size:20px;font-weight:700">Rider Safety Notice</div>
+            <div style="font-size:13px;color:var(--m3-on-surface-variant);line-height:1.5">
+              Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds &gt;= 8 km/h.
+            </div>
+            <div style="display:flex;justify-content:flex-end">
+              <button class="m3-btn filled" onclick="closeExploreSheets()">I Understand</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PHONE LOCK SCREEN (FGS) -->
+        <div class="lockscreen-overlay" id="phoneLockOverlay">
+          <div style="font-size:11px;color:#9ca3af;letter-spacing:0.06em;text-transform:uppercase">Phone Locked - Pocket Mode</div>
+          <div class="lock-clock">18:42</div>
+          <div class="lock-noti">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;font-weight:700;color:#6ee79c">RADR NAVIGATION - FGS LOCATION</span>
+              <span style="font-size:11px;color:#9ca3af">now</span>
+            </div>
+            <div id="lockNotiText" style="font-size:14px;font-weight:600">Gemini Circle in 240 m</div>
+            <div style="font-size:12px;color:#9ca3af">Streaming live pose ticks &amp; vector corridor to Wear OS Chase Radar.</div>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="m3-btn error sm full" onclick="stopNavigation('phone')">End Ride</button>
+              <button class="m3-btn tonal sm full" onclick="togglePhoneLock()">Unlock</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WATCH + INSPECTOR COLUMN -->
+    <div class="device-col">
+      <div class="device-caption">
+        <span>Watch HUD (:wear - Chase Radar)</span>
+        <span id="watchStateBadge">LIVE CHASE RADAR</span>
+      </div>
+
+      <div class="watch-stage">
+        <div class="watch-outer oled-scope" id="watchScope">
+          <div class="watch-haptic-ring" id="watchHapticRing"></div>
+          <div class="watch-bezel" id="watchBezel">
+            <div class="watch-safe-ring" id="watchSafeRing"></div>
+
+            <div class="watch-map-stage" id="watchMapStage" onclick="toggleWatchControls()">
+              <svg class="watch-chase-map" id="watchChaseSvg" viewBox="-130 -320 580 720">
+                <defs>
+                  <filter id="routeGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="3.2" result="blur"/>
+                    <feMerge>
+                      <feMergeNode in="blur"/>
+                      <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                  </filter>
+                  <radialGradient id="radarCone" cx="50%" cy="100%" r="85%">
+                    <stop offset="0%" stop-color="var(--hud-primary)" stop-opacity="0.28"/>
+                    <stop offset="100%" stop-color="var(--hud-primary)" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+
+                <rect x="-260" y="-440" width="900" height="1200" fill="#000000"/>
+
+                <g id="chaseWorldGroup">
+                  <rect x="-420" y="-480" width="1260" height="1660" fill="#05070b"/>
+                  <path id="chaseWater1" d="M 308 -480 L 820 -480 L 820 1160 L 236 1160 Q 290 500 308 290 Q 326 40 308 -480 Z" fill="var(--hud-water)"/>
+                  <path id="chaseWater2" d="M -420 302 Q 105 278 196 304 Q 256 320 306 288 L 304 308 Q 252 340 192 324 Q 105 298 -420 322 Z" fill="var(--hud-water)"/>
+                  <path id="chaseWater3" d="M -420 554 Q 124 538 228 558 L 282 546 L 280 564 L 224 574 Q 124 556 -420 572 Z" fill="var(--hud-water)"/>
+
+                  <g id="chaseMinorRoads" stroke="var(--hud-minor)" stroke-width="5" fill="none" stroke-linecap="round">
+                    <path d="M -320 -220 L 310 -220 M -320 -160 L 310 -160 M -320 -100 L 310 -100 M -320 -40 L 310 -40 M -320 20 L 306 20 M -320 68 L 304 68"/>
+                    <path d="M -320 112 L 296 112 M -320 156 L 298 156 M -320 202 L 300 202 M -320 248 L 302 248"/>
+                    <path d="M -320 356 L 294 356 M -320 402 L 290 402 M -320 448 L 284 448 M -320 494 L 278 494 M -320 610 L 270 610 M -320 668 L 264 668 M -320 730 L 258 730"/>
+                    <path d="M -180 -420 L -180 980 M -116 -420 L -116 980 M -52 -420 L -52 980 M 6 -420 L 6 980 M 54 -420 L 54 980 M 102 -420 L 102 980 M 152 -420 L 152 980 M 206 -420 L 206 980 M 254 -420 L 254 980"/>
+                  </g>
+
+                  <g id="chaseMedRoads" stroke="var(--hud-secondary)" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M -320 -80 L 160 -62 L 312 -92"/>
+                    <path d="M -320 44 L 154 68 L 308 42"/>
+                    <path d="M -320 220 L 148 254 L 296 234"/>
+                    <path d="M -320 378 L 162 370 L 288 386"/>
+                    <path d="M 84 -420 L 84 74 L 92 296 L 76 534 L 58 980"/>
+                    <path d="M 184 -420 L 184 70 L 174 302 L 186 540 L 160 980"/>
+                    <path d="M 136 464 L 278 480"/>
+                  </g>
+
+                  <g id="chaseMajorRoads" stroke="#2a333d" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M -320 174 Q 124 164 248 184 L 302 196"/>
+                    <path d="M 312 -380 L 282 136 L 216 258 L 152 364 L 94 488 L -48 840"/>
+                    <path d="M 318 -420 L 302 74 L 296 290 L 282 510 L 244 980"/>
+                    <path d="M 94 488 L 198 520 L 282 510"/>
+                    <circle cx="152" cy="364" r="14" fill="#05070b"/>
+                  </g>
+                  <g id="chaseMajorCenter" stroke="var(--hud-primary-dim)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-dasharray="7 7">
+                    <path d="M 312 -380 L 282 136 L 216 258 L 152 364 L 94 488 L -48 840"/>
+                    <path d="M 318 -420 L 302 74 L 296 290 L 282 510 L 244 980"/>
+                  </g>
+
+                  <g id="chaseHazardBlips">
+                    <circle cx="184" cy="312" r="7" fill="#18120a" stroke="#FF6B00" stroke-width="2.2"/>
+                    <circle cx="289" cy="400" r="7" fill="#1c0b10" stroke="#FF2E4C" stroke-width="2.2"/>
+                  </g>
+
+                  <path id="chaseRouteGlow" d="" fill="none" stroke="var(--hud-primary)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" filter="url(#routeGlow)"/>
+                  <path id="chaseRouteCore" d="" fill="none" stroke="#FFFFFF" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+                  <g id="chaseDestBlip" style="display:none">
+                    <circle id="chaseDestRing" cx="282" cy="510" r="11" fill="none" stroke="var(--hud-primary)" stroke-width="2.5"/>
+                    <circle id="chaseDestDot" cx="282" cy="510" r="4.8" fill="#FFFFFF"/>
+                  </g>
+                </g>
+
+                <!-- Dynamic 2D/3D Extruded Buildings layer projected in watch screen space -->
+                <g id="chaseBlocksGroup"></g>
+
+                <g id="chasePlayerBlip">
+                  <path d="M 160 198 L 116 122 A 86 86 0 0 1 204 122 Z" fill="url(#radarCone)"/>
+                  <polygon points="160,180 173,208 160,201 147,208" fill="#000000" stroke="#000000" stroke-width="5" stroke-linejoin="round"/>
+                  <polygon points="160,181 172,207 160,200 148,207" fill="#FFFFFF" stroke="var(--hud-primary)" stroke-width="2.2" stroke-linejoin="round"/>
+                </g>
+              </svg>
+              <div class="watch-horizon-3d"></div>
+            </div>
+
+            <div class="watch-vignette" id="watchVignette"></div>
+
+            <!-- Adaptive Round & Rounded-Square Next-Turn Perimeter Progress Track -->
+            <svg class="watch-arc-svg" id="watchArcSvg" viewBox="0 0 320 320">
+              <g id="watchRoundTrack">
+                <circle cx="160" cy="160" r="153" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="4.5"/>
+                <circle id="watchProgressRound" cx="160" cy="160" r="153" pathLength="1000" fill="none" stroke="var(--hud-primary)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1000" stroke-dashoffset="1000" transform="rotate(-90 160 160)"/>
+              </g>
+              <g id="watchSquareTrack" style="display:none">
+                <path d="M 160 7 L 275 7 A 38 38 0 0 1 313 45 L 313 275 A 38 38 0 0 1 275 313 L 45 313 A 38 38 0 0 1 7 275 L 7 45 A 38 38 0 0 1 45 7 Z" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="5"/>
+                <path id="watchProgressSquare" d="M 160 7 L 275 7 A 38 38 0 0 1 313 45 L 313 275 A 38 38 0 0 1 275 313 L 45 313 A 38 38 0 0 1 7 275 L 7 45 A 38 38 0 0 1 45 7 Z" pathLength="1000" fill="none" stroke="var(--hud-primary)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="1000" stroke-dashoffset="1000"/>
+              </g>
+            </svg>
+
+            <div class="chase-north-pip" id="chaseNorthPip">N</div>
+
+            <div class="watch-hud-overlay" id="watchHudOverlay"></div>
+            <div class="watch-action-drawer" id="watchActionDrawer"></div>
+          </div>
+          <button class="watch-crown" title="Click crown to cycle Interactive / Ambient / Watch Face" onclick="cycleWatchCrown()"></button>
+        </div>
+
+        <!-- Haptic & Maneuver Lab -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>Chase Radar Controls &amp; Wrist Haptics</span>
+            <span id="hapticStageLabel" style="font-size:11px;color:var(--muted-foreground,#9aa3b5)">Tap watch face for THEME / STOP</span>
+          </div>
+          <div class="haptic-bar">
+            <span id="hapticPatternDesc">Heading-up vector corridor synced with Studio layer tokens</span>
+            <button class="ctrl-btn" onclick="triggerSampleHaptic()">Test Buzz</button>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-label">Turn</span>
+            <button class="ctrl-btn" onclick="previewManeuver('TURN_RIGHT', 'Anna Salai')">Right</button>
+            <button class="ctrl-btn" onclick="previewManeuver('TURN_LEFT', 'Kamarajar Salai')">Left</button>
+            <button class="ctrl-btn" onclick="previewManeuver('SLIGHT_RIGHT', 'Cathedral Rd')">Slight R</button>
+            <button class="ctrl-btn" onclick="previewManeuver('UTURN', 'Mount Rd U-Turn')">U-Turn</button>
+            <button class="ctrl-btn" onclick="previewManeuver('ROUNDABOUT', 'Gemini Circle')">Roundabout</button>
+            <button class="ctrl-btn" onclick="previewManeuver('ARRIVE', 'Marina Beach')">Arrive</button>
+          </div>
+        </div>
+
+        <!-- Live Sidecar + Cloud Sync Stream Inspector -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>Live Sidecar v1 &amp; Cloud Sync Log</span>
+            <span id="wireStatsLabel" style="font-size:11px;color:var(--muted-foreground,#9aa3b5)">0 RPCs | 0 Data | 0 Cloud</span>
+          </div>
+          <div class="wire-log" id="wireLog">Initializing Sidecar &amp; Sync stream...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const CHENNAI_POIS = [
+  { id: 'marina', title: 'Marina Beach', subtitle: 'Kamarajar Salai, Chennai', x: 282, y: 510, distM: 2450 },
+  { id: 'anna', title: 'Anna Salai (Mount Rd)', subtitle: 'Thousand Lights, Chennai', x: 216, y: 258, distM: 1200 },
+  { id: 'central', title: 'Chennai Central', subtitle: 'Park Town, Chennai', x: 248, y: 184, distM: 3100 },
+  { id: 'guindy', title: 'Guindy National Park', subtitle: 'Sardar Patel Rd, Chennai', x: 94, y: 488, distM: 4600 },
+  { id: 'besant', title: 'Elliot\'s Beach', subtitle: 'Besant Nagar, Chennai', x: 264, y: 604, distM: 5900 },
+  { id: 'tnagar', title: 'T. Nagar', subtitle: 'Usman Road, Chennai', x: 86, y: 378, distM: 1850 }
+];
+
+const DEFAULT_ROUTE_WAYPOINTS = [
+  { x: 94, y: 488, mid: 'm-00', type: 'DEPART', road: 'Anna Salai', segM: 0 },
+  { x: 152, y: 364, mid: 'm-01', type: 'ROUNDABOUT', road: 'Gemini Circle', segM: 320 },
+  { x: 216, y: 258, mid: 'm-02', type: 'TURN_RIGHT', road: 'Cathedral Rd', segM: 340 },
+  { x: 296, y: 290, mid: 'm-03', type: 'TURN_RIGHT', road: 'Kamarajar Salai', segM: 290 },
+  { x: 282, y: 510, mid: 'm-04', type: 'ARRIVE', road: 'Marina Beach', segM: 420 }
+];
+
+// 26 Chennai buildings lining Anna Salai, Gemini Circle, Cathedral Rd, Kamarajar Salai & Guindy
+const CHENNAI_BUILDINGS = [
+  { x: 64, y: 446, w: 22, d: 18, h: 16 },
+  { x: 112, y: 452, w: 24, d: 20, h: 24 },
+  { x: 146, y: 416, w: 26, d: 18, h: 20 },
+  { x: 96, y: 386, w: 24, d: 20, h: 28 },
+  { x: 112, y: 332, w: 22, d: 18, h: 22 },
+  { x: 170, y: 332, w: 26, d: 20, h: 32 },
+  { x: 128, y: 274, w: 22, d: 22, h: 20 },
+  { x: 162, y: 268, w: 26, d: 18, h: 30 },
+  { x: 196, y: 294, w: 24, d: 18, h: 26 },
+  { x: 232, y: 296, w: 24, d: 18, h: 22 },
+  { x: 242, y: 242, w: 24, d: 20, h: 34 },
+  { x: 216, y: 204, w: 26, d: 20, h: 28 },
+  { x: 164, y: 206, w: 28, d: 20, h: 24 },
+  { x: 256, y: 334, w: 24, d: 20, h: 26 },
+  { x: 222, y: 348, w: 24, d: 20, h: 22 },
+  { x: 252, y: 392, w: 24, d: 22, h: 30 },
+  { x: 216, y: 404, w: 26, d: 20, h: 20 },
+  { x: 248, y: 448, w: 24, d: 20, h: 28 },
+  { x: 206, y: 462, w: 24, d: 18, h: 18 },
+  { x: 242, y: 504, w: 22, d: 20, h: 24 },
+  { x: 160, y: 502, w: 26, d: 18, h: 18 },
+  { x: 46, y: 336, w: 24, d: 20, h: 20 },
+  { x: 50, y: 244, w: 26, d: 20, h: 24 },
+  { x: 204, y: 124, w: 28, d: 22, h: 32 },
+  { x: 126, y: 128, w: 26, d: 20, h: 24 },
+  { x: 246, y: 60, w: 24, d: 22, h: 26 }
+];
+
+const LAYER_DEFS = [
+  { key: 'traffic', title: 'Live Traffic Flow', desc: 'Green/amber/red congestion bars' },
+  { key: 'hazards', title: 'Speed Cameras & Hazards', desc: 'Cameras and road alerts' },
+  { key: 'buildings', title: '3D Building Footprints', desc: 'Urban geometry near intersections' },
+  { key: 'labels', title: 'Street & Area Labels', desc: 'Chennai roads and landmarks' },
+  { key: 'bikeLanes', title: 'Bike Lanes & Scenic Loops', desc: 'Cycle tracks and coastal corridors' },
+  { key: 'pois', title: 'Fuel, EV & Water Stops', desc: 'Pit-stop pins along corridors' },
+  { key: 'terrain', title: 'Terrain Contours', desc: 'Elevation contours' },
+  { key: 'pmtilesBounds', title: 'Offline PMTiles Boundary', desc: 'Local tile coverage outline' }
+];
+
+const BUILTIN_LAYER_THEMES = {
+  STREET_MAP: {
+    label: 'Street Map',
+    inspo: 'Classic Street Radar',
+    hudAccent: '#C084FC', bg: '#11151b',
+    water: { color: '#0e2236', opacity: 1.0 },
+    majorRoads: { color: '#cbd5e1', width: 5.0, opacity: 1.0 },
+    medRoads: { color: '#64748b', width: 2.8, opacity: 0.95 },
+    minorRoads: { color: '#293240', width: 1.5, opacity: 0.90 },
+    buildings: { color: '#1c222b', opacity: 1.0 },
+    route: { color: '#F5D0FE', glow: '#A855F7', width: 6.2 },
+    labels: { color: '#f1f5f9', opacity: 0.85 },
+    bikeLanes: { color: '#38bdf8', width: 2.4 },
+    hazards: { color: '#ef4444' }
+  },
+  GREEN_CRT: {
+    label: 'Green CRT',
+    inspo: 'CRT Phosphor Terminal',
+    hudAccent: '#39FF14', bg: '#000000',
+    water: { color: '#03150b', opacity: 1.0 },
+    majorRoads: { color: '#39FF14', width: 4.5, opacity: 1.0 },
+    medRoads: { color: '#15803d', width: 2.6, opacity: 1.0 },
+    minorRoads: { color: '#0c2b17', width: 1.4, opacity: 1.0 },
+    buildings: { color: '#0b120e', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#39FF14', width: 5.6 },
+    labels: { color: '#d1fae5', opacity: 0.80 },
+    bikeLanes: { color: '#22d3ee', width: 2.4 },
+    hazards: { color: '#FF6B00' }
+  },
+  CITY_GLOW: {
+    label: 'City Glow',
+    inspo: 'Electric Neon City',
+    hudAccent: '#FCEE0A', bg: '#05050a',
+    water: { color: '#1a0714', opacity: 1.0 },
+    majorRoads: { color: '#FCEE0A', width: 4.6, opacity: 1.0 },
+    medRoads: { color: '#b91c1c', width: 2.6, opacity: 0.92 },
+    minorRoads: { color: '#2a121b', width: 1.4, opacity: 0.92 },
+    buildings: { color: '#130c18', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#00F0FF', width: 5.8 },
+    labels: { color: '#fef08a', opacity: 0.85 },
+    bikeLanes: { color: '#00F0FF', width: 2.5 },
+    hazards: { color: '#FF2E4C' }
+  },
+  COASTAL: {
+    label: 'Coastal',
+    inspo: '80s Neon Coast',
+    hudAccent: '#FF2EDB', bg: '#080314',
+    water: { color: '#121238', opacity: 1.0 },
+    majorRoads: { color: '#FF2EDB', width: 4.8, opacity: 1.0 },
+    medRoads: { color: '#7c3aed', width: 2.6, opacity: 0.95 },
+    minorRoads: { color: '#281347', width: 1.4, opacity: 0.92 },
+    buildings: { color: '#180c2e', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#00F0FF', width: 5.8 },
+    labels: { color: '#f5d0fe', opacity: 0.85 },
+    bikeLanes: { color: '#00F0FF', width: 2.6 },
+    hazards: { color: '#fb923c' }
+  },
+  VECTOR: {
+    label: 'Vector',
+    inspo: 'Cyan Vector Hologram',
+    hudAccent: '#00F0FF', bg: '#000000',
+    water: { color: '#011319', opacity: 1.0 },
+    majorRoads: { color: '#00F0FF', width: 4.5, opacity: 1.0 },
+    medRoads: { color: '#007A85', width: 2.6, opacity: 1.0 },
+    minorRoads: { color: '#052e34', width: 1.4, opacity: 1.0 },
+    buildings: { color: '#081217', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#00F0FF', width: 5.6 },
+    labels: { color: '#cffafe', opacity: 0.82 },
+    bikeLanes: { color: '#34d399', width: 2.4 },
+    hazards: { color: '#FF6B00' }
+  },
+  RACE_TRACK: {
+    label: 'Race Track',
+    inspo: 'Festival Racing HUD',
+    hudAccent: '#FF6B00', bg: '#08090c',
+    water: { color: '#170b04', opacity: 1.0 },
+    majorRoads: { color: '#FF6B00', width: 4.6, opacity: 1.0 },
+    medRoads: { color: '#9a4308', width: 2.6, opacity: 1.0 },
+    minorRoads: { color: '#2e1a0c', width: 1.4, opacity: 0.95 },
+    buildings: { color: '#16110d', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#FF6B00', width: 5.8 },
+    labels: { color: '#ffedd5', opacity: 0.84 },
+    bikeLanes: { color: '#38bdf8', width: 2.4 },
+    hazards: { color: '#FF2E4C' }
+  },
+  STONE_MAP: {
+    label: 'Stone Map',
+    inspo: 'Ancient Topo Rune',
+    hudAccent: '#38BDF8', bg: '#0c1118',
+    water: { color: '#082032', opacity: 1.0 },
+    majorRoads: { color: '#D4AF37', width: 4.2, opacity: 1.0 },
+    medRoads: { color: '#786327', width: 2.4, opacity: 0.95 },
+    minorRoads: { color: '#242b33', width: 1.3, opacity: 0.90 },
+    buildings: { color: '#161d26', opacity: 1.0 },
+    route: { color: '#E0F2FE', glow: '#38BDF8', width: 5.6 },
+    labels: { color: '#fde68a', opacity: 0.82 },
+    bikeLanes: { color: '#38BDF8', width: 2.4 },
+    hazards: { color: '#f97316' }
+  },
+  SONAR: {
+    label: 'Sonar',
+    inspo: 'Tactical Sonar Sweep',
+    hudAccent: '#10B981', bg: '#000504',
+    water: { color: '#021a14', opacity: 1.0 },
+    majorRoads: { color: '#34D399', width: 4.0, opacity: 1.0 },
+    medRoads: { color: '#047857', width: 2.3, opacity: 0.95 },
+    minorRoads: { color: '#063327', width: 1.2, opacity: 0.95 },
+    buildings: { color: '#071c16', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#10B981', width: 5.4 },
+    labels: { color: '#a7f3d0', opacity: 0.82 },
+    bikeLanes: { color: '#2dd4bf', width: 2.4 },
+    hazards: { color: '#EF4444' }
+  },
+  RAIN_MAP: {
+    label: 'Rain Map',
+    inspo: 'Wet Asphalt Street',
+    hudAccent: '#3B82F6', bg: '#050812',
+    water: { color: '#07122b', opacity: 1.0 },
+    majorRoads: { color: '#60A5FA', width: 4.8, opacity: 1.0 },
+    medRoads: { color: '#1d4ed8', width: 2.7, opacity: 0.95 },
+    minorRoads: { color: '#131d38', width: 1.4, opacity: 0.90 },
+    buildings: { color: '#0d1426', opacity: 1.0 },
+    route: { color: '#FFFFFF', glow: '#22D3EE', width: 6.0 },
+    labels: { color: '#dbeafe', opacity: 0.84 },
+    bikeLanes: { color: '#22D3EE', width: 2.5 },
+    hazards: { color: '#F43F5E' }
+  },
+  NIGHT_VISION: {
+    label: 'Night Vision',
+    inspo: 'Night-Vision Recon',
+    hudAccent: '#A3E635', bg: '#070907',
+    water: { color: '#0e150e', opacity: 1.0 },
+    majorRoads: { color: '#A3E635', width: 4.2, opacity: 0.95 },
+    medRoads: { color: '#4d6b1a', width: 2.4, opacity: 0.92 },
+    minorRoads: { color: '#1b2416', width: 1.3, opacity: 0.90 },
+    buildings: { color: '#121810', opacity: 1.0 },
+    route: { color: '#FEF08A', glow: '#FACC15', width: 5.6 },
+    labels: { color: '#d9f99d', opacity: 0.80 },
+    bikeLanes: { color: '#84cc16', width: 2.4 },
+    hazards: { color: '#EF4444' }
+  }
+};
+
+function cloneObj(o) { return JSON.parse(JSON.stringify(o)); }
+
+const state = {
+  // Material 3 Phone App state
+  m3Mode: 'dark',
+  m3Seed: 'EMERALD',
+  activeTab: 'explore', // explore | saved | studio | settings
+  savedSubTab: 'pins', // pins | maps | history
+  settingsSub: null, // null | account | watch | nav | extras | attribution | about
+
+  // Watch & Layer Theme state
+  theme: 'STREET_MAP',
+  activeThemeProfileId: 'STREET_MAP',
+  customThemes: {},
+  layerTheme: cloneObj(BUILTIN_LAYER_THEMES.STREET_MAP),
+  mapStyle: 'OLED_STEALTH',
+  activePreset: 'MOTO',
+  watchMirrorHazards: true,
+  layers: {
+    traffic: true, hazards: true, buildings: true, labels: true,
+    bikeLanes: false, pois: false, terrain: false, pmtilesBounds: false
+  },
+
+  // Rider Preferences
+  units: 'METRIC',
+  profile: 'MOTORCYCLE',
+  hapticsEnabled: true,
+  ttsEnabled: false,
+  motionLockout: true,
+  airplane: false,
+  phoneLocked: false,
+
+  // Watch UI state
+  watchStyle: 'chase',
+  is3dMode: true,
+  watchForm: 'round',
+  safeRing: false,
+  watchOverride: 'AUTO',
+  watchDrawerOpen: false,
+  confirmingStop: false,
+
+  // Account & Cloud Sync
+  auth: {
+    signedIn: true,
+    provider: 'Passkey',
+    name: 'Demo Rider',
+    email: 'rider@example.com',
+    initials: 'DR',
+    pairedWatch: 'Wear_OS_Large_Round',
+    autoSync: true,
+    syncState: 'SYNCED',
+    lastSyncedAt: '18:42 (E2EE)',
+    pendingChanges: 0,
+    loginStep: 'OPTIONS',
+    emailDraft: 'rider@example.com',
+    scopes: { pins: true, layers: true, hudPrefs: true, rideHistory: false }
+  },
+
+  savedPins: [
+    { id: 'pin-1', title: 'ECR Dawn Moto Loop', subtitle: 'Kamarajar Salai -> Kovalam', x: 282, y: 510, distM: 2450 },
+    { id: 'pin-2', title: 'Thousand Lights Pit Stop', subtitle: 'Anna Salai EV + Coffee', x: 216, y: 258, distM: 1200 },
+    { id: 'pin-3', title: 'Besant Nagar Promenade', subtitle: 'Elliot\'s Beach sunset ride', x: 264, y: 604, distM: 5900 }
+  ],
+
+  rideHistory: [
+    { id: 'ride-1', title: 'Guindy -> Marina Beach', date: 'Today, 07:15', distM: 8400, mins: 19, profile: 'MOTORCYCLE' },
+    { id: 'ride-2', title: 'Adyar Coastal Loop', date: 'Yesterday, 17:40', distM: 14200, mins: 42, profile: 'BICYCLE' }
+  ],
+
+  regions: [
+    { name: 'chennai.pmtiles', sizeMb: 5.3 },
+    { name: 'bengaluru.pmtiles', sizeMb: 4.0 }
+  ],
+  activeRegion: 'chennai.pmtiles',
+  importStatus: '',
+  gpxStatus: '',
+
+  recoverableRoute: null,
+  previewDest: null,
+  navActive: false,
+  simPaused: false,
+  sessionId: null,
+  seq: 0,
+  waypoints: DEFAULT_ROUTE_WAYPOINTS.slice(),
+  legIdx: 0,
+  legProgress: 0,
+  riderX: 94,
+  riderY: 488,
+  headingDeg: 28,
+  speedKmh: 48,
+  firedCues: new Set(),
+  rpcCount: 0,
+  dataCount: 0,
+  cloudCount: 0,
+  wireLines: [],
+  arrived: false
+};
+
+// =========================================================
+// MATERIAL 3 NAVIGATION CONTROLLER
+// =========================================================
+function navigateTab(tab) {
+  state.activeTab = tab;
+  if (tab !== 'settings') state.settingsSub = null;
+  closeExploreSheets();
+  document.querySelectorAll('.m3-screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${tab}`).classList.add('active');
+  document.querySelectorAll('.m3-nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+
+  const sb = document.getElementById('phoneStatusBar');
+  sb.classList.toggle('overlay-map', tab === 'explore');
+
+  if (tab === 'saved') renderSavedTab();
+  if (tab === 'studio') renderStudioTab();
+  if (tab === 'settings') renderSettingsScreen();
+  renderAll();
+}
+
+function openSettingsSub(sub) {
+  state.settingsSub = sub;
+  navigateTab('settings');
+}
+
+function popSettingsSub() {
+  state.settingsSub = null;
+  renderSettingsScreen();
+  renderAll();
+}
+
+function setSavedSubTab(sub) {
+  state.savedSubTab = sub;
+  document.querySelectorAll('[data-saved-tab]').forEach(b => b.classList.toggle('active', b.dataset.savedTab === sub));
+  renderSavedTab();
+}
+
+function setM3Mode(mode) {
+  state.m3Mode = mode;
+  document.getElementById('phoneScope').dataset.m3mode = mode;
+  document.getElementById('btnM3Dark').classList.toggle('active', mode === 'dark');
+  document.getElementById('btnM3Light').classList.toggle('active', mode === 'light');
+  if (state.activeTab === 'settings') renderSettingsScreen();
+}
+
+function setM3Seed(seed) {
+  state.m3Seed = seed;
+  document.getElementById('phoneScope').dataset.seed = seed;
+  document.querySelectorAll('[data-seed-btn]').forEach(b => b.classList.toggle('active', b.dataset.seedBtn === seed));
+  if (state.activeTab === 'settings') renderSettingsScreen();
+}
+
+function openExploreSheet(which) {
+  closeExploreSheets();
+  if (which === 'layers') {
+    renderLayerToggles();
+    document.getElementById('sheetLayers').classList.add('open');
+  } else if (which === 'search') {
+    const locked = state.motionLockout && state.navActive && state.speedKmh >= 8;
+    document.getElementById('searchMotionLocked').style.display = locked ? 'block' : 'none';
+    document.getElementById('searchInputWrap').style.display = locked ? 'none' : 'flex';
+    renderSearchResults();
+    document.getElementById('sheetSearch').classList.add('open');
+  } else if (which === 'safety') {
+    document.getElementById('dialogSafety').classList.add('open');
+  }
+}
+
+function closeExploreSheets() {
+  document.querySelectorAll('.m3-scrim').forEach(s => s.classList.remove('open'));
+}
+
+// =========================================================
+// TAB 2: SAVED PINS, OFFLINE PMTILES & RIDE LOG
+// =========================================================
+function renderSavedTab() {
+  const el = document.getElementById('savedTabContent');
+  document.getElementById('savedSyncTopBtn').textContent = !state.auth.signedIn
+    ? 'Sign In'
+    : (state.auth.syncState === 'QUEUED' ? `Queued (${state.auth.pendingChanges})` : 'Synced');
+
+  if (state.savedSubTab === 'pins') {
+    el.innerHTML = `
+      <div class="m3-surface-group">
+        ${state.savedPins.map(p => `
+          <div class="m3-list-item clickable" onclick="routeToSavedPin('${p.id}')">
+            <div class="m3-leading-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div class="m3-item-text">
+              <div class="m3-item-title">${p.title}</div>
+              <div class="m3-item-sub">${p.subtitle} | ${fmtDist(p.distM)}</div>
+            </div>
+            <button class="m3-icon-btn" onclick="event.stopPropagation();deleteSavedPin('${p.id}')" title="Remove">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--m3-on-surface-variant)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            </button>
+          </div>
+        `).join('') || '<div style="padding:18px;font-size:13px;color:var(--m3-on-surface-variant)">No saved pins yet. Tap anywhere on the Explore map to save a destination.</div>'}
+      </div>
+      <button class="m3-btn tonal full" onclick="navigateTab('explore')">Drop New Pin on Explore Map</button>`;
+    return;
+  }
+
+  if (state.savedSubTab === 'maps') {
+    const totalMb = state.regions.reduce((acc, r) => acc + r.sizeMb, 0);
+    const pct = Math.min(100, Math.round((totalMb / 50) * 100));
+    el.innerHTML = `
+      <div class="m3-surface-group" style="padding:14px;gap:8px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600">
+          <span>Offline Storage</span>
+          <span style="color:var(--m3-primary)">${totalMb.toFixed(1)} MB / 50 MB</span>
+        </div>
+        <div class="storage-track"><div class="storage-fill" style="width:${pct}%"></div></div>
+        <div style="font-size:12px;color:var(--m3-on-surface-variant)">Maps stay local on device for zero-signal riding. Active region loads via MapLibre pmtiles://file://.</div>
+      </div>
+
+      <div class="m3-surface-group">
+        ${state.regions.map(r => {
+          const active = r.name === state.activeRegion;
+          return `
+            <div class="m3-list-item clickable" onclick="selectRegion('${r.name}')">
+              <div class="m3-leading-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg>
+              </div>
+              <div class="m3-item-text">
+                <div class="m3-item-title">${r.name} ${active ? '(Active)' : ''}</div>
+                <div class="m3-item-sub">${r.sizeMb.toFixed(1)} MB | PMTiles v3 verified</div>
+              </div>
+              <button class="m3-icon-btn" onclick="event.stopPropagation();deleteRegion('${r.name}')" title="Delete">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--m3-error)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>`;
+        }).join('')}
+      </div>
+      ${state.importStatus ? `<div style="font-size:12px;color:var(--m3-primary);padding:0 4px">${state.importStatus}</div>` : ''}
+      <button class="m3-btn filled full" onclick="simulateSafImport()">Import .pmtiles Region (SAF)</button>`;
+    return;
+  }
+
+  // Ride History Log
+  el.innerHTML = `
+    <div class="m3-surface-group">
+      ${state.rideHistory.map(r => `
+        <div class="m3-list-item">
+          <div class="m3-leading-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="m3-item-text">
+            <div class="m3-item-title">${r.title}</div>
+            <div class="m3-item-sub">${r.date} | ${fmtDist(r.distM)} | ${r.mins} min | ${r.profile === 'BICYCLE' ? 'Bike' : 'Moto'}</div>
+          </div>
+          <button class="m3-btn text" onclick="exportRideGpx('${r.id}')">GPX</button>
+        </div>
+      `).join('')}
+    </div>
+    ${state.gpxStatus ? `<div style="font-size:12px;color:var(--m3-primary);padding:0 4px">${state.gpxStatus}</div>` : ''}`;
+}
+
+function routeToSavedPin(pinId) {
+  const pin = state.savedPins.find(p => p.id === pinId);
+  if (!pin) return;
+  if (state.navActive) stopNavigation('phone');
+  buildRouteToPoint(pin.x, pin.y, pin.title, pin.distM);
+  navigateTab('explore');
+}
+
+function deleteSavedPin(pinId) {
+  state.savedPins = state.savedPins.filter(p => p.id !== pinId);
+  queueOrSyncCloud('pins', 'delete_pin');
+  renderSavedTab();
+}
+
+function exportRideGpx(rideId) {
+  const r = state.rideHistory.find(x => x.id === rideId);
+  state.gpxStatus = `Exported "${r ? r.title : rideId}.gpx" to Downloads (local only).`;
+  renderSavedTab();
+}
+
+// =========================================================
+// TAB 3: FULL-SCREEN PER-LAYER THEME STUDIO
+// =========================================================
+function renderStudioTab() {
+  const el = document.getElementById('studioTabContent');
+  const lt = state.layerTheme;
+  const allProfiles = [...Object.entries(BUILTIN_LAYER_THEMES), ...Object.entries(state.customThemes)];
+  const quickSwatches = ['#39FF14', '#00F0FF', '#FF6B00', '#FF2EDB', '#FACC15', '#FFFFFF', '#000000'];
+
+  const rows = [
+    { key: 'hudAccent', label: 'HUD Accent & Watch Chevron', prop: 'self', color: lt.hudAccent, slider: null },
+    { key: 'bg', label: 'Map Canvas Background', prop: 'self', color: lt.bg, slider: null },
+    { key: 'majorRoads', label: 'Major Highways', prop: 'color', color: lt.majorRoads.color, slider: { prop: 'width', label: 'Width', min: 2, max: 7.5, step: 0.5, val: lt.majorRoads.width } },
+    { key: 'medRoads', label: 'Medium Arteries', prop: 'color', color: lt.medRoads.color, slider: { prop: 'width', label: 'Width', min: 1, max: 5, step: 0.4, val: lt.medRoads.width } },
+    { key: 'minorRoads', label: 'Minor Street Grid', prop: 'color', color: lt.minorRoads.color, slider: { prop: 'opacity', label: 'Opacity', min: 0.1, max: 1, step: 0.1, val: lt.minorRoads.opacity } },
+    { key: 'route', label: 'Active Route Glow', prop: 'glow', color: lt.route.glow, slider: { prop: 'width', label: 'Width', min: 3.5, max: 8.5, step: 0.5, val: lt.route.width } },
+    { key: 'route', label: 'Active Route Core Line', prop: 'color', color: lt.route.color, slider: null },
+    { key: 'water', label: 'Water & Coastline', prop: 'color', color: lt.water.color, slider: { prop: 'opacity', label: 'Opacity', min: 0.2, max: 1, step: 0.1, val: lt.water.opacity } },
+    { key: 'buildings', label: '3D Building Footprints', prop: 'color', color: lt.buildings.color, slider: { prop: 'opacity', label: 'Opacity', min: 0.1, max: 1, step: 0.1, val: lt.buildings.opacity } },
+    { key: 'labels', label: 'Street & Area Labels', prop: 'color', color: lt.labels.color, slider: { prop: 'opacity', label: 'Opacity', min: 0.2, max: 1, step: 0.1, val: lt.labels.opacity } },
+    { key: 'bikeLanes', label: 'Bike & Scenic Corridors', prop: 'color', color: lt.bikeLanes.color, slider: { prop: 'width', label: 'Width', min: 1.5, max: 5, step: 0.5, val: lt.bikeLanes.width } },
+    { key: 'hazards', label: 'Cameras & Hazard Blips', prop: 'color', color: lt.hazards.color, slider: null }
+  ];
+
+  el.innerHTML = `
+    <div class="studio-preview-bar">
+      <div style="background:${lt.bg};position:relative;padding:6px">
+        <svg width="100%" height="100%" viewBox="0 0 180 50">
+          <rect x="128" y="0" width="52" height="50" fill="${lt.water.color}" opacity="${lt.water.opacity}"/>
+          <path d="M10 42 L85 24 L156 12" stroke="${lt.majorRoads.color}" stroke-width="${lt.majorRoads.width}" fill="none" stroke-linecap="round"/>
+          <path d="M18 14 L120 38" stroke="${lt.medRoads.color}" stroke-width="${lt.medRoads.width}" fill="none" stroke-linecap="round"/>
+          <path d="M26 42 L85 24 L132 28" stroke="${lt.route.glow}" stroke-width="${lt.route.width}" fill="none" stroke-linecap="round" opacity="0.6"/>
+          <path d="M26 42 L85 24 L132 28" stroke="${lt.route.color}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div style="background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-left:1px solid var(--m3-outline-variant);padding:6px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="width:10px;height:10px;border-radius:50%;background:${lt.hudAccent}"></span>
+          <span style="font-size:11px;font-weight:700;color:#fff">${lt.label || 'Custom'}</span>
+        </div>
+        <span style="font-size:10px;color:#9ca3af">${lt.inspo || 'Custom Layer Theme'}</span>
+      </div>
+    </div>
+
+    <div class="m3-section-heading">Built-in HUD Themes</div>
+    <div class="m3-chip-wrap">
+      ${allProfiles.map(([id, t]) => `
+        <button class="m3-chip ${state.activeThemeProfileId === id ? 'selected' : ''}" onclick="selectThemeProfile('${id}')" title="${t.inspo || 'Custom theme'}">
+          <span class="swatch-dot" style="background:${t.hudAccent}"></span>${t.label}
+        </button>
+      `).join('')}
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <input class="m3-field" id="customThemeNameInput" type="text" placeholder="Save as custom theme..." style="height:38px">
+      <button class="m3-btn filled sm" onclick="saveCustomTheme()">Save</button>
+    </div>
+
+    <div class="m3-section-heading">Per-Layer Style Tokens</div>
+    <div class="m3-surface-group">
+      ${rows.map(r => `
+        <div class="layer-token-item">
+          <div class="token-top">
+            <span style="font-size:13px;font-weight:600">${r.label}</span>
+            <div style="display:inline-flex;align-items:center;gap:8px">
+              <span class="color-hex">${r.color.toUpperCase()}</span>
+              <input class="color-input" type="color" value="${r.color}" oninput="updateLayerToken('${r.key}', '${r.prop}', this.value)">
+            </div>
+          </div>
+          ${r.slider ? `
+            <div class="m3-slider-row">
+              <span style="min-width:46px">${r.slider.label}</span>
+              <input type="range" min="${r.slider.min}" max="${r.slider.max}" step="${r.slider.step}" value="${r.slider.val}" oninput="updateLayerToken('${r.key}', '${r.slider.prop}', this.value)">
+              <span style="min-width:26px;text-align:right;font-weight:600">${r.slider.val}</span>
+            </div>` : ''}
+          ${r.key === 'hudAccent' || r.key === 'majorRoads' || (r.key === 'route' && r.prop === 'glow') ? `
+            <div class="swatch-strip">
+              ${quickSwatches.map(hex => `<button class="swatch-chip" style="background:${hex}" onclick="updateLayerToken('${r.key}', '${r.prop}', '${hex}')" title="${hex}"></button>`).join('')}
+            </div>` : ''}
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+// =========================================================
+// TAB 4: MATERIAL 3 SETTINGS + SUB-SCREENS
+// =========================================================
+function chevronSvg() {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m3-on-surface-variant)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+}
+
+function renderSettingsScreen() {
+  const titleEl = document.getElementById('settingsTopTitle');
+  const backBtn = document.getElementById('settingsBackBtn');
+  const body = document.getElementById('settingsContent');
+  const sub = state.settingsSub;
+
+  backBtn.style.display = sub ? 'inline-flex' : 'none';
+
+  if (sub === 'account') {
+    titleEl.textContent = 'Account & Cloud Sync';
+    renderAccountSubScreen(body);
+    return;
+  }
+
+  if (sub === 'watch') {
+    titleEl.textContent = 'Watch Sidecar & Haptics';
+    body.innerHTML = `
+      <div class="m3-surface-group" style="padding:14px;gap:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:15px;font-weight:700">${state.auth.pairedWatch}</div>
+            <div style="font-size:12px;color:var(--m3-primary)">Connected via Wearable Data Layer v1 | 84% battery</div>
+          </div>
+          <button class="m3-btn tonal sm" onclick="triggerSampleHaptic()">Test Buzz</button>
+        </div>
+      </div>
+
+      <div class="m3-section-heading">Watch HUD Layout</div>
+      <div class="m3-surface-group">
+        <button class="m3-list-item clickable" onclick="setWatchStyle('chase');renderSettingsScreen()">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Chase Radar</div>
+            <div class="m3-item-sub">Heading-up vector roads, glowing route ribbon, north pip</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:${state.watchStyle === 'chase' ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${state.watchStyle === 'chase' ? 'Selected' : 'Use'}</span>
+        </button>
+        <button class="m3-list-item clickable" onclick="setWatchStyle('turn');renderSettingsScreen()">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Minimal Turn-Only HUD</div>
+            <div class="m3-item-sub">Oversized maneuver arrow and distance for maximum battery</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:${state.watchStyle === 'turn' ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${state.watchStyle === 'turn' ? 'Selected' : 'Use'}</span>
+        </button>
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">3D Chase Camera Pitch</div>
+            <div class="m3-item-sub">Angled horizon perspective with 3D buildings on phone &amp; watch</div>
+          </div>
+          <button class="m3-switch ${state.is3dMode ? 'on' : ''}" onclick="toggle3dMode();renderSettingsScreen()"></button>
+        </div>
+      </div>
+
+      <div class="m3-section-heading">Wrist Guidance &amp; Safety</div>
+      <div class="m3-surface-group">
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Directional Wrist Haptics</div>
+            <div class="m3-item-sub">Speed-aware advance (~8s) and imminent (~3s) pulses</div>
+          </div>
+          <button class="m3-switch ${state.hapticsEnabled ? 'on' : ''}" onclick="toggleHaptics();renderSettingsScreen()"></button>
+        </div>
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Mirror Hazards on Radar</div>
+            <div class="m3-item-sub">Project speed cameras and alerts onto watch corridor</div>
+          </div>
+          <button class="m3-switch ${state.watchMirrorHazards ? 'on' : ''}" onclick="toggleWatchHazards();renderSettingsScreen()"></button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (sub === 'nav') {
+    titleEl.textContent = 'Navigation & Rider';
+    body.innerHTML = `
+      <div class="m3-section-heading">Routing Profile</div>
+      <div class="m3-surface-group">
+        <button class="m3-list-item clickable" onclick="setProfile('MOTORCYCLE');renderSettingsScreen()">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Motorcycle</div>
+            <div class="m3-item-sub">Valhalla motorcycle costing, higher-speed haptic lead times</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:${state.profile === 'MOTORCYCLE' ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${state.profile === 'MOTORCYCLE' ? 'Active' : ''}</span>
+        </button>
+        <button class="m3-list-item clickable" onclick="setProfile('BICYCLE');renderSettingsScreen()">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Bicycle / E-Bike</div>
+            <div class="m3-item-sub">Prefers bike lanes, avoids expressways, shorter haptic windows</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:${state.profile === 'BICYCLE' ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${state.profile === 'BICYCLE' ? 'Active' : ''}</span>
+        </button>
+      </div>
+
+      <div class="m3-section-heading">Units, Audio &amp; Safety</div>
+      <div class="m3-surface-group">
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Distance Units</div>
+            <div class="m3-item-sub">Synced live to Watch via /radr/v1/settings</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="m3-chip ${state.units === 'METRIC' ? 'selected' : ''}" onclick="setUnits('METRIC');renderSettingsScreen()">km</button>
+            <button class="m3-chip ${state.units === 'IMPERIAL' ? 'selected' : ''}" onclick="setUnits('IMPERIAL');renderSettingsScreen()">mi</button>
+          </div>
+        </div>
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Helmet Voice TTS</div>
+            <div class="m3-item-sub">Transient audio ducking for Bluetooth helmet intercoms</div>
+          </div>
+          <button class="m3-switch ${state.ttsEnabled ? 'on' : ''}" onclick="toggleTts();renderSettingsScreen()"></button>
+        </div>
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">Motion Search Lockout</div>
+            <div class="m3-item-sub">Disable keyboard address entry at speeds &gt;= 8 km/h</div>
+          </div>
+          <button class="m3-switch ${state.motionLockout ? 'on' : ''}" onclick="state.motionLockout=!state.motionLockout;renderSettingsScreen()"></button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (sub === 'extras') {
+    titleEl.textContent = 'Extras & Diagnostics';
+    body.innerHTML = `
+      <div class="m3-section-heading">Routes &amp; Data Tools</div>
+      <div class="m3-surface-group">
+        <button class="m3-list-item clickable" onclick="importSampleGpx()">
+          <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div class="m3-item-text">
+            <div class="m3-item-title">Import GPX Route File</div>
+            <div class="m3-item-sub">Add a coastal .gpx track into Saved Pins</div>
+          </div>
+          ${chevronSvg()}
+        </button>
+        <button class="m3-list-item clickable" onclick="navigateTab('saved');setSavedSubTab('maps')">
+          <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+          <div class="m3-item-text">
+            <div class="m3-item-title">Offline PMTiles Storage</div>
+            <div class="m3-item-sub">${state.regions.length} regions installed (${state.activeRegion || 'none'})</div>
+          </div>
+          ${chevronSvg()}
+        </button>
+      </div>
+      ${state.gpxStatus ? `<div style="font-size:12px;color:var(--m3-primary);padding:0 4px">${state.gpxStatus}</div>` : ''}
+
+      <div class="m3-section-heading">Sidecar Link Diagnostics</div>
+      <div class="m3-surface-group" style="padding:14px;gap:8px">
+        <div style="display:flex;justify-content:space-between;font-size:12px">
+          <span style="color:var(--m3-on-surface-variant)">Live Ticks Sent</span><strong>${state.rpcCount} RPCs</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px">
+          <span style="color:var(--m3-on-surface-variant)">Durable Snapshots</span><strong>${state.dataCount} DataItems</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px">
+          <span style="color:var(--m3-on-surface-variant)">Cloud Sync Events</span><strong>${state.cloudCount} E2EE</strong>
+        </div>
+        <button class="m3-btn tonal sm full" style="margin-top:4px" onclick="forceSidecarResync()">Force Full Watch Resync</button>
+      </div>
+
+      <div class="m3-section-heading">Legal &amp; Safety</div>
+      <div class="m3-surface-group">
+        <button class="m3-list-item clickable" onclick="openExploreSheet('safety')">
+          <div class="m3-item-text"><div class="m3-item-title">Rider Safety Notice</div><div class="m3-item-sub">Review hands-free operating terms</div></div>
+          ${chevronSvg()}
+        </button>
+        <button class="m3-list-item clickable" onclick="openSettingsSub('attribution')">
+          <div class="m3-item-text"><div class="m3-item-title">Map Attribution &amp; Open Source</div><div class="m3-item-sub">OSM, Protomaps, MapLibre, Ferrostar, Privacy</div></div>
+          ${chevronSvg()}
+        </button>
+      </div>`;
+    return;
+  }
+
+  if (sub === 'attribution') {
+    titleEl.textContent = 'Attribution & Privacy';
+    body.innerHTML = `
+      <div class="m3-surface-group" style="padding:14px;gap:8px;font-size:13px">
+        <div><strong>Map Data:</strong> OpenStreetMap contributors (ODbL)</div>
+        <div><strong>Basemap:</strong> Protomaps PMTiles (20261218)</div>
+        <div><strong>Map Renderer:</strong> MapLibre Native 13.8.0 (BSD-2-Clause)</div>
+        <div><strong>Navigation Core:</strong> Ferrostar 0.61.0 (BSD-3-Clause)</div>
+        <div><strong>Routing &amp; Search:</strong> Stadia Maps (Valhalla / Pelias)</div>
+      </div>
+      <div class="m3-surface-group" style="padding:14px;gap:6px;font-size:13px">
+        <div style="font-weight:700;color:var(--m3-primary)">Privacy Commitment</div>
+        <div style="color:var(--m3-on-surface-variant)">Zero third-party analytics or crash-reporting SDKs. Cloud sync is opt-in and end-to-end encrypted; offline navigation and Watch Sidecar run 100% locally without an account.</div>
+      </div>`;
+    return;
+  }
+
+  // Root Settings Screen
+  titleEl.textContent = 'Settings';
+  const a = state.auth;
+  const syncCls = !a.signedIn ? 'guest' : (a.syncState === 'QUEUED' ? 'queued' : '');
+  const syncTxt = !a.signedIn ? 'Local Only' : (a.syncState === 'QUEUED' ? `${a.pendingChanges} queued` : 'Synced');
+
+  body.innerHTML = `
+    <div class="m3-surface-group">
+      <button class="m3-list-item clickable" onclick="openSettingsSub('account')">
+        <div class="m3-avatar-btn ${a.signedIn ? '' : 'guest'}" style="width:44px;height:44px;font-size:15px">${a.signedIn ? a.initials : '?'}</div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">${a.signedIn ? a.name : 'Sign in to Radr Cloud'}</div>
+          <div class="m3-item-sub">${a.signedIn ? a.email : 'Sync saved pins, custom themes & watch prefs'}</div>
+        </div>
+        <span class="sync-badge ${syncCls}">${syncTxt}</span>
+      </button>
+    </div>
+
+    <div class="m3-section-heading">Riding &amp; Hardware</div>
+    <div class="m3-surface-group">
+      <button class="m3-list-item clickable" onclick="openSettingsSub('nav')">
+        <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Navigation &amp; Rider</div>
+          <div class="m3-item-sub">${state.profile === 'BICYCLE' ? 'Bicycle' : 'Motorcycle'} | ${state.units === 'IMPERIAL' ? 'Imperial (mi)' : 'Metric (km)'} | TTS ${state.ttsEnabled ? 'On' : 'Off'}</div>
+        </div>
+        ${chevronSvg()}
+      </button>
+      <button class="m3-list-item clickable" onclick="openSettingsSub('watch')">
+        <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><polyline points="12 9 12 12 13.5 13.5"/><path d="M16.51 17.35l-.35 3.83a2 2 0 0 1-2 1.82H9.83a2 2 0 0 1-2-1.82l-.35-3.83m.01-10.7l.35-3.83A2 2 0 0 1 9.83 1h4.35a2 2 0 0 1 2 1.82l.35 3.83"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Watch Sidecar &amp; Haptics</div>
+          <div class="m3-item-sub">${state.watchStyle === 'chase' ? (state.is3dMode ? 'Chase Radar 3D' : 'Chase Radar 2D') : 'Turn HUD'} | ${a.pairedWatch}</div>
+        </div>
+        ${chevronSvg()}
+      </button>
+      <button class="m3-list-item clickable" onclick="navigateTab('studio')">
+        <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Map Layers &amp; Theme Studio</div>
+          <div class="m3-item-sub">Deep per-layer colors, widths &amp; custom presets</div>
+        </div>
+        ${chevronSvg()}
+      </button>
+    </div>
+
+    <div class="m3-section-heading">Material You Appearance</div>
+    <div class="m3-surface-group">
+      <div class="m3-list-item">
+        <div class="m3-item-text">
+          <div class="m3-item-title">App Theme</div>
+          <div class="m3-item-sub">Material Design 3 tonal surfaces</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="m3-chip ${state.m3Mode === 'dark' ? 'selected' : ''}" onclick="setM3Mode('dark')">Dark</button>
+          <button class="m3-chip ${state.m3Mode === 'light' ? 'selected' : ''}" onclick="setM3Mode('light')">Light</button>
+        </div>
+      </div>
+      <div class="m3-list-item">
+        <div class="m3-item-text">
+          <div class="m3-item-title">Dynamic Seed Color</div>
+          <div class="m3-item-sub">Adapts buttons, chips &amp; navigation bar</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="swatch-chip" style="background:#6ee79c" onclick="setM3Seed('EMERALD')" title="Emerald"></button>
+          <button class="swatch-chip" style="background:#5ce1f6" onclick="setM3Seed('CYAN')" title="Cyan"></button>
+          <button class="swatch-chip" style="background:#ffb77c" onclick="setM3Seed('AMBER')" title="Amber"></button>
+          <button class="swatch-chip" style="background:#d0bcff" onclick="setM3Seed('VIOLET')" title="Violet"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-section-heading">Extras</div>
+    <div class="m3-surface-group">
+      <button class="m3-list-item clickable" onclick="openSettingsSub('extras')">
+        <div class="m3-leading-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Extras, GPX &amp; Diagnostics</div>
+          <div class="m3-item-sub">GPX tools, Sidecar health, licenses &amp; safety</div>
+        </div>
+        ${chevronSvg()}
+      </button>
+    </div>
+
+    <div style="text-align:center;font-size:11px;color:var(--m3-on-surface-variant);margin-top:4px">Radr v0.3.0-beta | Sidecar Protocol v1</div>`;
+}
+
+function renderAccountSubScreen(body) {
+  const a = state.auth;
+  if (!a.signedIn) {
+    if (a.loginStep === 'AUTHING') {
+      body.innerHTML = `
+        <div class="m3-surface-group" style="padding:24px 16px;text-align:center;gap:8px">
+          <div style="font-size:15px;font-weight:700;color:var(--m3-primary)">Verifying credential &amp; unlocking E2EE key...</div>
+          <div style="font-size:12px;color:var(--m3-on-surface-variant)">Linking ${a.pairedWatch} profile</div>
+        </div>`;
+      return;
+    }
+
+    if (a.loginStep === 'EMAIL_CODE') {
+      body.innerHTML = `
+        <div class="m3-surface-group" style="padding:16px;gap:12px">
+          <div style="font-size:13px;color:var(--m3-on-surface-variant)">Enter your email to receive a passwordless magic link or 6-digit code.</div>
+          <input class="m3-field" type="email" value="${a.emailDraft}" oninput="state.auth.emailDraft=this.value" placeholder="rider@example.com">
+          <div style="display:flex;gap:8px">
+            <button class="m3-btn filled full" onclick="completeSignIn('Email Magic Link')">Verify &amp; Sign In</button>
+            <button class="m3-btn outlined" onclick="state.auth.loginStep='OPTIONS';renderSettingsScreen()">Back</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="m3-surface-group" style="padding:16px;gap:8px">
+        <div style="font-size:16px;font-weight:700">Local-First Mode Active</div>
+        <div style="font-size:13px;color:var(--m3-on-surface-variant)">Offline maps and Watch Sidecar work without an account. Sign in to end-to-end encrypt and sync saved pins, custom layer themes, and watch preferences.</div>
+      </div>
+      <button class="m3-btn filled full" onclick="completeSignIn('Passkey')">Continue with Passkey</button>
+      <button class="m3-btn tonal full" onclick="completeSignIn('Google')">Continue with Google</button>
+      <button class="m3-btn outlined full" onclick="state.auth.loginStep='EMAIL_CODE';renderSettingsScreen()">Sign in with Email</button>`;
+    return;
+  }
+
+  const syncCls = a.syncState === 'QUEUED' ? 'queued' : '';
+  const syncTxt = a.syncState === 'QUEUED' ? `Offline - ${a.pendingChanges || 1} queued` : (a.syncState === 'SYNCING' ? 'Syncing E2EE...' : `Synced: ${a.lastSyncedAt}`);
+
+  const scopes = [
+    { key: 'pins', title: 'Saved Pins & Routes', sub: `${state.savedPins.length} Chennai places encrypted` },
+    { key: 'layers', title: 'Custom Themes & Map Layers', sub: `${state.mapStyle.replace('_', ' ')} + per-layer tokens` },
+    { key: 'hudPrefs', title: 'Rider & Watch HUD Prefs', sub: `${state.watchStyle === 'chase' ? (state.is3dMode ? 'Chase Radar 3D' : 'Chase Radar 2D') : 'Turn HUD'}, ${state.units}` },
+    { key: 'rideHistory', title: 'Ride History Log', sub: 'Optional private trip archive' }
+  ];
+
+  body.innerHTML = `
+    <div class="m3-surface-group" style="padding:16px;gap:12px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="m3-avatar-btn" style="width:48px;height:48px;font-size:16px">${a.initials}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:16px;font-weight:700">${a.name}</div>
+          <div style="font-size:12px;color:var(--m3-on-surface-variant)">${a.email} | ${a.provider}</div>
+          <div style="margin-top:6px"><span class="sync-badge ${syncCls}">${syncTxt}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="m3-btn filled sm full" onclick="runCloudSync('manual_tap')">${a.syncState === 'QUEUED' ? 'Retry Sync' : 'Sync Now'}</button>
+        <button class="m3-btn outlined sm full" onclick="signOutAccount()">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="m3-section-heading">Sync Controls</div>
+    <div class="m3-surface-group">
+      <div class="m3-list-item">
+        <div class="m3-item-text">
+          <div class="m3-item-title">Auto-Sync on Wi-Fi / 5G</div>
+          <div class="m3-item-sub">Queues changes automatically while offline</div>
+        </div>
+        <button class="m3-switch ${a.autoSync ? 'on' : ''}" onclick="toggleAutoSync()"></button>
+      </div>
+      ${scopes.map(s => `
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">${s.title}</div>
+            <div class="m3-item-sub">${s.sub}</div>
+          </div>
+          <button class="m3-switch ${a.scopes[s.key] ? 'on' : ''}" onclick="toggleSyncScope('${s.key}')"></button>
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+function importSampleGpx() {
+  if (!state.savedPins.some(p => p.id === 'pin-gpx')) {
+    state.savedPins.unshift({ id: 'pin-gpx', title: 'Mahabalipuram Coastal GPX', subtitle: 'Imported GPX | 42 km ECR track', x: 282, y: 630, distM: 4200 });
+  }
+  state.gpxStatus = 'Imported Mahabalipuram Coastal GPX into Saved Pins.';
+  queueOrSyncCloud('pins', 'import_gpx');
+  renderSettingsScreen();
+}
+
+function forceSidecarResync() {
+  logWire('data', '/radr/v1/settings', { v: 1, theme: state.theme, units: state.units, watchStyle: state.watchStyle, watchHazards: state.watchMirrorHazards });
+  logWire('data', '/radr/v1/theme_tokens', { v: 1, id: state.activeThemeProfileId, hud: state.layerTheme.hudAccent, major: state.layerTheme.majorRoads.color });
+  renderSettingsScreen();
+}
+
+// =========================================================
+// CORE LOGIC: LAYERS, THEME TOKENS, AUTH, SIDECAR & SIM
+// =========================================================
+function maneuverSvg(type, color, size, strokeW) {
+  let body = '';
+  switch (type) {
+    case 'TURN_RIGHT': body = `<path d="M14 34V16h18"/><path d="M25 9l7 7-7 7"/>`; break;
+    case 'TURN_LEFT': body = `<path d="M26 34V16H8"/><path d="M15 9l-7 7 7 7"/>`; break;
+    case 'SLIGHT_RIGHT': body = `<path d="M15 34V21l14-13"/><path d="M20 8h9v9"/>`; break;
+    case 'SHARP_LEFT': body = `<path d="M28 34V11L10 26"/><path d="M10 17v9h9"/>`; break;
+    case 'UTURN': body = `<path d="M27 34V14a7 7 0 0 0-14 0v14"/><path d="M7 22l6 6 6-6"/>`; break;
+    case 'ROUNDABOUT': body = `<circle cx="20" cy="21" r="8"/><path d="M20 35v-6M20 13V6"/><path d="M14 11l6-5 6 5"/>`; break;
+    case 'ARRIVE': body = `<circle cx="20" cy="17" r="9"/><path d="M20 26v9"/>`; break;
+    default: body = `<path d="M20 34V7"/><path d="M12 15l8-8 8 8"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}
+
+function fmtDist(meters) {
+  const m = Math.max(0, Math.round(meters));
+  if (state.units === 'IMPERIAL') {
+    const ft = Math.round(m * 3.28084);
+    return ft >= 1000 ? `${(m / 1609.34).toFixed(1)} mi` : `${ft} ft`;
+  }
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`;
+}
+
+function fmtSpeed(kmh) {
+  return state.units === 'IMPERIAL' ? `${Math.round(kmh * 0.621371)} mph` : `${Math.round(kmh)} km/h`;
+}
+
+function bearingDeg(ax, ay, bx, by) { return ((Math.atan2(bx - ax, ay - by) * 180 / Math.PI) + 360) % 360; }
+function lerpAngle(a, b, t) { return (a + (((b - a + 540) % 360) - 180) * t + 360) % 360; }
+
+function hexToRgba(hex, alpha) {
+  const clean = (hex || '#39FF14').replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+  const n = parseInt(full, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function logWire(kind, path, obj) {
+  const raw = JSON.stringify(obj);
+  if (kind === 'data') state.dataCount += 1;
+  else if (kind === 'cloud') state.cloudCount += 1;
+  else state.rpcCount += 1;
+  const tagClass = kind === 'data' ? 'data' : (kind === 'cmd' ? 'cmd' : (kind === 'cloud' ? 'cloud' : 'msg'));
+  const tagLabel = kind === 'data' ? 'DataClient' : (kind === 'cmd' ? 'CMD' : (kind === 'cloud' ? 'CloudSync' : 'MessageClient'));
+  state.wireLines.unshift(`<span class="wire-tag ${tagClass}">${tagLabel}</span><strong>${path}</strong> (${raw.length} B)\n${raw}`);
+  if (state.wireLines.length > 6) state.wireLines.pop();
+  document.getElementById('wireLog').innerHTML = state.wireLines.join('\n\n');
+  document.getElementById('wireStatsLabel').textContent = `${state.rpcCount} RPCs | ${state.dataCount} Data | ${state.cloudCount} Cloud`;
+}
+
+function queueOrSyncCloud(scopeKey, reason) {
+  if (!state.auth.signedIn) return;
+  if (scopeKey && !state.auth.scopes[scopeKey]) return;
+  if (state.airplane || !state.auth.autoSync) {
+    state.auth.pendingChanges += 1;
+    state.auth.syncState = 'QUEUED';
+    if (state.activeTab === 'settings') renderSettingsScreen();
+    renderAll();
+    return;
+  }
+  runCloudSync(reason);
+}
+
+function runCloudSync(reason) {
+  if (!state.auth.signedIn) return;
+  if (state.airplane) { state.auth.syncState = 'QUEUED'; renderSettingsScreen(); renderAll(); return; }
+  state.auth.syncState = 'SYNCING';
+  if (state.activeTab === 'settings') renderSettingsScreen();
+  renderAll();
+  setTimeout(() => {
+    const flushed = Math.max(1, state.auth.pendingChanges);
+    state.auth.pendingChanges = 0;
+    state.auth.syncState = 'SYNCED';
+    state.auth.lastSyncedAt = '18:42 (E2EE)';
+    logWire('cloud', '/cloud/v1/sync', { user: state.auth.email, reason: reason || 'sync', items: flushed, theme: state.activeThemeProfileId, e2ee: true });
+    if (state.activeTab === 'settings') renderSettingsScreen();
+    if (state.activeTab === 'saved') renderSavedTab();
+    renderAll();
+  }, 400);
+}
+
+function completeSignIn(provider) {
+  state.auth.loginStep = 'AUTHING';
+  renderSettingsScreen();
+  setTimeout(() => {
+    const email = (state.auth.emailDraft || 'rider@example.com').trim();
+    state.auth.signedIn = true;
+    state.auth.provider = provider;
+    state.auth.email = email;
+    state.auth.name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    state.auth.initials = state.auth.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RD';
+    state.auth.loginStep = 'OPTIONS';
+    state.auth.syncState = state.airplane ? 'QUEUED' : 'SYNCED';
+    logWire('cloud', '/cloud/v1/auth', { action: 'SIGN_IN', provider, user: email, e2ee: true });
+    if (!state.airplane) runCloudSync('initial_restore');
+    renderSettingsScreen();
+    renderAll();
+  }, 420);
+}
+
+function signOutAccount() {
+  logWire('cloud', '/cloud/v1/auth', { action: 'SIGN_OUT', keepLocalMaps: true });
+  state.auth.signedIn = false;
+  state.auth.syncState = 'GUEST';
+  state.auth.pendingChanges = 0;
+  state.auth.loginStep = 'OPTIONS';
+  renderSettingsScreen();
+  renderAll();
+}
+
+function toggleAutoSync() {
+  state.auth.autoSync = !state.auth.autoSync;
+  renderSettingsScreen();
+  if (state.auth.autoSync && state.auth.pendingChanges > 0 && !state.airplane) runCloudSync('auto_flush');
+}
+
+function toggleSyncScope(key) {
+  state.auth.scopes[key] = !state.auth.scopes[key];
+  renderSettingsScreen();
+  queueOrSyncCloud(null, `scope_${key}`);
+}
+
+function renderLayerToggles() {
+  document.getElementById('layerToggleList').innerHTML = LAYER_DEFS.map(def => `
+    <div class="m3-list-item">
+      <div class="m3-item-text">
+        <div class="m3-item-title">${def.title}</div>
+        <div class="m3-item-sub">${def.desc}</div>
+      </div>
+      <button class="m3-switch ${state.layers[def.key] ? 'on' : ''}" onclick="toggleMapLayer('${def.key}')"></button>
+    </div>
+  `).join('');
+}
+
+function toggleMapLayer(key) {
+  state.layers[key] = !state.layers[key];
+  state.activePreset = 'CUSTOM';
+  applyMapLayersToSvg();
+  renderLayerToggles();
+  queueOrSyncCloud('layers', `layer_${key}`);
+  renderAll();
+}
+
+function setMapStyle(styleId) {
+  state.mapStyle = styleId;
+  if (styleId === 'DAY_CONTRAST') {
+    state.layerTheme.bg = '#eef2f6';
+    state.layerTheme.water.color = '#cbe2f5';
+    state.layerTheme.buildings.color = '#dde4ec';
+    state.layerTheme.minorRoads.color = '#cbd5e1';
+    state.layerTheme.medRoads.color = '#94a3b8';
+    state.layerTheme.majorRoads.color = '#1e293b';
+    state.layerTheme.labels.color = '#0f172a';
+  } else if (styleId === 'SLATE_NIGHT') {
+    state.layerTheme.bg = '#0b1118';
+    state.layerTheme.water.color = '#071b2d';
+    state.layerTheme.buildings.color = '#121b26';
+    state.layerTheme.minorRoads.color = '#1d2b3b';
+    state.layerTheme.medRoads.color = '#334a63';
+    state.layerTheme.majorRoads.color = '#60a5fa';
+    state.layerTheme.labels.color = '#cbd5e1';
+  } else {
+    const base = BUILTIN_LAYER_THEMES[state.activeThemeProfileId] || state.customThemes[state.activeThemeProfileId] || BUILTIN_LAYER_THEMES.GREEN_CRT;
+    state.layerTheme = cloneObj(base);
+  }
+  document.querySelectorAll('[data-mstyle]').forEach(el => el.classList.toggle('active', el.dataset.mstyle === styleId));
+  applyLayerThemeToDom();
+  if (state.activeTab === 'studio') renderStudioTab();
+  queueOrSyncCloud('layers', `base_${styleId}`);
+  renderAll();
+}
+
+function applyLayerPreset(preset) {
+  state.activePreset = preset;
+  if (preset === 'STEALTH') {
+    state.layers = { traffic: false, hazards: true, buildings: false, labels: false, bikeLanes: false, pois: false, terrain: false, pmtilesBounds: false };
+    setMapStyle('OLED_STEALTH');
+  } else if (preset === 'MOTO') {
+    state.layers = { traffic: true, hazards: true, buildings: true, labels: true, bikeLanes: false, pois: true, terrain: false, pmtilesBounds: false };
+    setMapStyle('OLED_STEALTH');
+  } else if (preset === 'BIKE') {
+    state.layers = { traffic: false, hazards: false, buildings: true, labels: true, bikeLanes: true, pois: true, terrain: true, pmtilesBounds: false };
+    setMapStyle('SLATE_NIGHT');
+  } else if (preset === 'DAY') {
+    state.layers = { traffic: true, hazards: true, buildings: true, labels: true, bikeLanes: false, pois: false, terrain: false, pmtilesBounds: false };
+    setMapStyle('DAY_CONTRAST');
+  }
+  document.querySelectorAll('[data-preset]').forEach(el => el.classList.toggle('selected', el.dataset.preset === preset));
+  applyMapLayersToSvg();
+  renderLayerToggles();
+  renderAll();
+}
+
+function applyLayerThemeToDom() {
+  const lt = state.layerTheme;
+  const watch = document.getElementById('watchScope');
+  const mapWrap = document.getElementById('chennaiMapWrap');
+
+  watch.style.setProperty('--hud-primary', lt.hudAccent);
+  watch.style.setProperty('--hud-primary-dim', hexToRgba(lt.hudAccent, 0.44));
+  watch.style.setProperty('--hud-water', lt.water.color);
+  watch.style.setProperty('--hud-block', lt.buildings.color);
+  watch.style.setProperty('--hud-minor', lt.minorRoads.color);
+  watch.style.setProperty('--hud-secondary', lt.medRoads.color);
+
+  mapWrap.style.setProperty('--map-bg', lt.bg);
+  mapWrap.style.setProperty('--map-water', lt.water.color);
+  mapWrap.style.setProperty('--map-block', lt.buildings.color);
+  mapWrap.style.setProperty('--map-minor', lt.minorRoads.color);
+  mapWrap.style.setProperty('--map-med', lt.medRoads.color);
+  mapWrap.style.setProperty('--map-major', lt.majorRoads.color);
+  mapWrap.style.setProperty('--map-label', lt.labels.color);
+
+  const setAttr = (id, k, v) => { const el = document.getElementById(id); if (el) el.setAttribute(k, String(v)); };
+  const setOp = (id, v) => { const el = document.getElementById(id); if (el) el.style.opacity = String(v); };
+
+  setOp('layerWater', lt.water.opacity);
+  setAttr('layerMajorRoads', 'stroke-width', lt.majorRoads.width);
+  setOp('layerMajorRoads', lt.majorRoads.opacity);
+  setAttr('layerMedRoads', 'stroke-width', lt.medRoads.width);
+  setOp('layerMedRoads', lt.medRoads.opacity);
+  setAttr('layerMinorRoads', 'stroke-width', lt.minorRoads.width);
+  setOp('layerMinorRoads', lt.minorRoads.opacity);
+  setOp('layerBuildings', lt.buildings.opacity);
+  setAttr('routeLineSvg', 'stroke', lt.route.color);
+  setAttr('routeLineSvg', 'stroke-width', lt.route.width);
+  setAttr('routeLineInner', 'stroke', lt.route.glow);
+  setOp('layerLabels', lt.labels.opacity);
+  setAttr('layerBikeLanes', 'stroke', lt.bikeLanes.color);
+  setAttr('layerBikeLanes', 'stroke-width', lt.bikeLanes.width);
+  setAttr('originDotSvg', 'stroke', lt.hudAccent);
+
+  document.querySelectorAll('#layerHazards polygon, #layerHazards circle').forEach(el => el.setAttribute('stroke', lt.hazards.color));
+  document.querySelectorAll('#layerHazards text').forEach(el => el.setAttribute('fill', lt.hazards.color));
+
+  setAttr('chaseMajorRoads', 'stroke-width', Math.round(lt.majorRoads.width * 2.8));
+  setAttr('chaseMedRoads', 'stroke-width', Math.round(lt.medRoads.width * 2.8));
+  setAttr('chaseMinorRoads', 'stroke-width', Math.max(2, Math.round(lt.minorRoads.width * 3.0)));
+  setAttr('chaseRouteGlow', 'stroke', lt.route.glow);
+  setAttr('chaseRouteGlow', 'stroke-width', Math.round(lt.route.width * 2.1));
+  setAttr('chaseRouteCore', 'stroke', lt.route.color);
+  document.querySelectorAll('#chaseHazardBlips circle').forEach(el => el.setAttribute('stroke', lt.hazards.color));
+  renderPhoneBuildings();
+}
+
+function applyMapLayersToSvg() {
+  const show = (id, vis) => { const el = document.getElementById(id); if (el) el.style.display = vis ? 'block' : 'none'; };
+  show('layerTraffic', state.layers.traffic);
+  show('layerHazards', state.layers.hazards);
+  show('layerBuildings', state.layers.buildings);
+  renderPhoneBuildings();
+  show('layerLabels', state.layers.labels);
+  show('layerBikeLanes', state.layers.bikeLanes);
+  show('layerPois', state.layers.pois);
+  show('layerTerrain', state.layers.terrain);
+  show('layerPmtilesBounds', state.layers.pmtilesBounds);
+
+  document.getElementById('layersCountBadge').textContent = String(Object.values(state.layers).filter(Boolean).length);
+  document.getElementById('chipQuickTraffic').classList.toggle('selected', state.layers.traffic);
+  document.getElementById('chipQuickPois').classList.toggle('selected', state.layers.pois);
+
+  const chaseHaz = document.getElementById('chaseHazardBlips');
+  if (chaseHaz) chaseHaz.style.display = (state.layers.hazards && state.watchMirrorHazards) ? 'block' : 'none';
+}
+
+function selectThemeProfile(profileId) {
+  const src = BUILTIN_LAYER_THEMES[profileId] || state.customThemes[profileId];
+  if (!src) return;
+  state.activeThemeProfileId = profileId;
+  state.layerTheme = cloneObj(src);
+  if (BUILTIN_LAYER_THEMES[profileId]) state.theme = profileId;
+  applyLayerThemeToDom();
+  if (state.activeTab === 'studio') renderStudioTab();
+  logWire('data', '/radr/v1/theme_tokens', { v: 1, id: profileId, hud: state.layerTheme.hudAccent, major: state.layerTheme.majorRoads.color, route: state.layerTheme.route.glow });
+  queueOrSyncCloud('layers', `theme_${profileId}`);
+  renderAll();
+}
+
+function updateLayerToken(layerKey, prop, value) {
+  const lt = state.layerTheme;
+  if (layerKey === 'hudAccent' || layerKey === 'bg') lt[layerKey] = value;
+  else if (lt[layerKey]) lt[layerKey][prop] = (prop === 'width' || prop === 'opacity') ? Number(value) : value;
+  state.activeThemeProfileId = 'CUSTOM';
+  applyLayerThemeToDom();
+  if (state.activeTab === 'studio') renderStudioTab();
+  clearTimeout(updateLayerToken._t);
+  updateLayerToken._t = setTimeout(() => {
+    logWire('data', '/radr/v1/theme_tokens', { v: 1, id: 'custom', key: `${layerKey}.${prop}`, val: value });
+    queueOrSyncCloud('layers', `token_${layerKey}`);
+  }, 260);
+  renderAll();
+}
+
+function saveCustomTheme() {
+  const input = document.getElementById('customThemeNameInput');
+  const rawName = (input && input.value.trim()) || `Rider Theme ${Object.keys(state.customThemes).length + 1}`;
+  const id = 'CUSTOM_' + rawName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 14);
+  const copy = cloneObj(state.layerTheme);
+  copy.label = rawName;
+  copy.inspo = 'Custom User Theme';
+  state.customThemes[id] = copy;
+  state.activeThemeProfileId = id;
+  if (input) input.value = '';
+  renderStudioTab();
+  queueOrSyncCloud('layers', `save_theme_${id}`);
+}
+
+function resetLayerTheme() { selectThemeProfile(state.theme || 'STREET_MAP'); }
+
+function toggleWatchHazards() {
+  state.watchMirrorHazards = !state.watchMirrorHazards;
+  applyMapLayersToSvg();
+  logWire('data', '/radr/v1/settings', { v: 1, watchHazards: state.watchMirrorHazards });
+  queueOrSyncCloud('hudPrefs', 'watch_hazards');
+}
+
+function setThemeFromWatch(themeId) {
+  state.theme = themeId;
+  state.watchDrawerOpen = false;
+  logWire('cmd', '/radr/v1/cmd', { v: 1, cid: 'cmd-' + (++state.seq), type: 'SET_THEME', theme: themeId });
+  logWire('msg', '/radr/v1/ack', { v: 1, cid: 'cmd-' + state.seq, accepted: true });
+  selectThemeProfile(themeId);
+}
+
+function setWatchStyle(style) {
+  state.watchStyle = style;
+  document.getElementById('btnStyleChase').classList.toggle('active', style === 'chase');
+  document.getElementById('btnStyleTurn').classList.toggle('active', style === 'turn');
+  renderAll();
+}
+
+function setWatchForm(form) {
+  state.watchForm = form;
+  document.getElementById('watchScope').classList.toggle('square', form === 'square');
+  document.getElementById('btnFormRound').classList.toggle('active', form === 'round');
+  document.getElementById('btnFormSquare').classList.toggle('active', form === 'square');
+  document.getElementById('watchRoundTrack').style.display = form === 'round' ? 'block' : 'none';
+  document.getElementById('watchSquareTrack').style.display = form === 'square' ? 'block' : 'none';
+  renderAll();
+}
+
+function adjustHex(hex, delta) {
+  const clean = (hex || '#1c222b').replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+  const n = parseInt(full, 16);
+  const clamp = v => Math.max(0, Math.min(255, v));
+  const r = clamp(((n >> 16) & 255) + delta);
+  const g = clamp(((n >> 8) & 255) + delta);
+  const b = clamp((n & 255) + delta);
+  return `rgb(${r},${g},${b})`;
+}
+
+// Render solid 3D extruded building prisms (painter-sorted back-to-front) or clean 2D footprints
+function buildBuildingsSvgMarkup(opts) {
+  const { is3d, baseColor, accentColor, opacity, transformPt, vanishX, hScale, bounds } = opts;
+  const wallLight = adjustHex(baseColor, 26);
+  const wallDark = adjustHex(baseColor, 10);
+  const roofFill = adjustHex(baseColor, 46);
+  const roofStroke = hexToRgba(accentColor, is3d ? 0.55 : 0.22);
+
+  const projected = [];
+  for (let i = 0; i < CHENNAI_BUILDINGS.length; i++) {
+    const b = CHENNAI_BUILDINGS[i];
+    const pts = [
+      transformPt(b.x, b.y),
+      transformPt(b.x + b.w, b.y),
+      transformPt(b.x + b.w, b.y + b.d),
+      transformPt(b.x, b.y + b.d)
+    ];
+    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25;
+    const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25;
+    if (cx < bounds.minX || cx > bounds.maxX || cy < bounds.minY || cy > bounds.maxY) continue;
+    projected.push({ pts, cx, cy, h: b.h * hScale });
+  }
+
+  projected.sort((a, b) => a.cy - b.cy);
+
+  const out = [];
+  for (let i = 0; i < projected.length; i++) {
+    const { pts, h } = projected[i];
+    if (!is3d) {
+      const pStr = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      out.push(`<polygon points="${pStr}" fill="${baseColor}" stroke="${roofStroke}" stroke-width="0.9" fill-opacity="${opacity}"/>`);
+      continue;
+    }
+
+    const tops = pts.map(p => ({
+      x: p.x + (p.x - vanishX) * h * 0.0028,
+      y: p.y - h
+    }));
+
+    // Sort 4 vertical walls back-to-front by edge midpoint Y so front walls always occlude back walls
+    const walls = [];
+    for (let e = 0; e < 4; e++) {
+      const n = (e + 1) % 4;
+      const p1 = pts[e], p2 = pts[n], t1 = tops[e], t2 = tops[n];
+      const midY = (p1.y + p2.y) * 0.5;
+      const nx = -(p2.y - p1.y);
+      const fill = nx >= 0 ? wallLight : wallDark;
+      walls.push({ midY, p1, p2, t1, t2, fill });
+    }
+    walls.sort((a, b) => a.midY - b.midY);
+
+    for (let w = 0; w < 4; w++) {
+      const wl = walls[w];
+      out.push(`<polygon points="${wl.p1.x.toFixed(1)},${wl.p1.y.toFixed(1)} ${wl.p2.x.toFixed(1)},${wl.p2.y.toFixed(1)} ${wl.t2.x.toFixed(1)},${wl.t2.y.toFixed(1)} ${wl.t1.x.toFixed(1)},${wl.t1.y.toFixed(1)}" fill="${wl.fill}" stroke="rgba(0,0,0,0.45)" stroke-width="0.7" fill-opacity="${opacity}"/>`);
+    }
+
+    const roofStr = tops.map(t => `${t.x.toFixed(1)},${t.y.toFixed(1)}`).join(' ');
+    out.push(`<polygon points="${roofStr}" fill="${roofFill}" stroke="${roofStroke}" stroke-width="1.0" fill-opacity="${opacity}"/>`);
+  }
+  return out.join('');
+}
+
+function renderPhoneBuildings() {
+  const el = document.getElementById('layerBuildings');
+  if (!el) return;
+  if (!state.layers.buildings) { el.innerHTML = ''; return; }
+  const lt = state.layerTheme;
+  el.innerHTML = buildBuildingsSvgMarkup({
+    is3d: state.is3dMode,
+    baseColor: lt.buildings.color,
+    accentColor: lt.hudAccent,
+    opacity: lt.buildings.opacity,
+    transformPt: (x, y) => ({ x, y }),
+    vanishX: 190,
+    hScale: 1.05,
+    bounds: { minX: -140, maxX: 520, minY: -360, maxY: 840 }
+  });
+}
+
+function renderWatchBuildings(rotDeg, isAmbient) {
+  const el = document.getElementById('chaseBlocksGroup');
+  if (!el) return;
+  if (!state.layers.buildings || isAmbient || !state.navActive) { el.innerHTML = ''; return; }
+  const lt = state.layerTheme;
+  const rad = (rotDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const zoom = 1.65;
+  el.innerHTML = buildBuildingsSvgMarkup({
+    is3d: state.is3dMode,
+    baseColor: lt.buildings.color,
+    accentColor: lt.hudAccent,
+    opacity: lt.buildings.opacity,
+    transformPt: (wx, wy) => {
+      const dx = (wx - state.riderX) * zoom;
+      const dy = (wy - state.riderY) * zoom;
+      return {
+        x: 160 + (dx * cos - dy * sin),
+        y: 198 + (dx * sin + dy * cos)
+      };
+    },
+    vanishX: 160,
+    hScale: 1.55,
+    bounds: { minX: -180, maxX: 500, minY: -340, maxY: 440 }
+  });
+}
+
+function toggle3dMode() {
+  state.is3dMode = !state.is3dMode;
+  apply3dModeDom();
+  logWire('data', '/radr/v1/settings', { v: 1, camera3d: state.is3dMode, watchStyle: state.watchStyle });
+  queueOrSyncCloud('hudPrefs', state.is3dMode ? 'camera_3d' : 'camera_2d');
+  renderAll();
+}
+
+function apply3dModeDom() {
+  document.getElementById('chennaiMapWrap').classList.toggle('mode-3d', state.is3dMode);
+  document.getElementById('watchMapStage').classList.toggle('mode-3d', state.is3dMode);
+  document.getElementById('btn3dMode').classList.toggle('active', state.is3dMode);
+  document.getElementById('fab3dLabel').textContent = state.is3dMode ? '3D' : '2D';
+  const fab = document.getElementById('fab3dBtn');
+  fab.style.background = state.is3dMode ? 'var(--m3-primary-container)' : '';
+  fab.style.color = state.is3dMode ? 'var(--m3-on-primary-container)' : '';
+  renderPhoneBuildings();
+}
+
+function positionWatchNorthPip(rotDeg) {
+  const pip = document.getElementById('chaseNorthPip');
+  const rad = (rotDeg * Math.PI) / 180;
+  const dx = Math.sin(rad);
+  const dy = -Math.cos(rad);
+  if (state.watchForm === 'round') {
+    const cx = 156, cy = 156, r = 142;
+    pip.style.transform = `translate(${(cx + dx * r).toFixed(1)}px, ${(cy + dy * r).toFixed(1)}px)`;
+  } else {
+    // Project ray onto rounded-square inner perimeter (280x280 inside 10px bezel)
+    const cx = 140, cy = 140, half = 126, corner = 30;
+    const scale = half / Math.max(Math.abs(dx), Math.abs(dy), 1e-4);
+    let px = dx * scale;
+    let py = dy * scale;
+    const inner = half - corner;
+    if (Math.abs(px) > inner && Math.abs(py) > inner) {
+      const sx = Math.sign(px) * inner;
+      const sy = Math.sign(py) * inner;
+      const vx = px - sx, vy = py - sy;
+      const len = Math.hypot(vx, vy) || 1;
+      px = sx + (vx / len) * corner;
+      py = sy + (vy / len) * corner;
+    }
+    pip.style.transform = `translate(${(cx + px).toFixed(1)}px, ${(cy + py).toFixed(1)}px)`;
+  }
+}
+
+function toggleSafeRing() {
+  state.safeRing = !state.safeRing;
+  document.getElementById('watchSafeRing').classList.toggle('visible', state.safeRing);
+  document.getElementById('btnSafeRing').classList.toggle('active', state.safeRing);
+}
+
+function setWatchOverride(mode) {
+  state.watchOverride = mode;
+  state.watchDrawerOpen = false;
+  document.querySelectorAll('[data-wmode]').forEach(b => b.classList.toggle('active', b.dataset.wmode === mode));
+  if (mode === 'OFF_ROUTE' && state.navActive) {
+    fireHapticVisual('OFF_ROUTE', 'STRAIGHT');
+    showTtsToast('Off route. Waiting for signal.');
+  }
+  renderAll();
+}
+
+function cycleWatchCrown() {
+  const order = ['AUTO', 'AMBIENT', 'WATCHFACE'];
+  setWatchOverride(order[(order.indexOf(state.watchOverride) + 1) % order.length]);
+}
+
+function toggleWatchControls() {
+  if (!state.navActive || state.watchOverride === 'AMBIENT' || state.watchOverride === 'WATCHFACE') return;
+  state.watchDrawerOpen = !state.watchDrawerOpen;
+  state.confirmingStop = false;
+  renderAll();
+}
+
+function togglePhoneLock() {
+  state.phoneLocked = !state.phoneLocked;
+  document.getElementById('phoneLockOverlay').classList.toggle('open', state.phoneLocked);
+  document.getElementById('btnLockPhone').classList.toggle('active', state.phoneLocked);
+}
+
+function toggleAirplane() {
+  state.airplane = !state.airplane;
+  document.getElementById('statusAirplane').style.display = state.airplane ? 'inline' : 'none';
+  document.getElementById('btnAirplane').classList.toggle('active', state.airplane);
+  if (!state.airplane && state.auth.signedIn && state.auth.pendingChanges > 0) runCloudSync('reconnect_flush');
+  else { if (state.activeTab === 'settings') renderSettingsScreen(); renderAll(); }
+}
+
+function triggerRecoveryBanner() {
+  if (state.navActive) stopNavigation('phone');
+  state.recoverableRoute = { title: 'Marina Beach', distM: 1370 };
+  navigateTab('explore');
+  renderAll();
+}
+
+function setProfile(profile) {
+  state.profile = profile;
+  state.speedKmh = profile === 'BICYCLE' ? 22 : 48;
+  document.getElementById('speedSlider').value = state.speedKmh;
+  document.getElementById('chipProfileMoto').classList.toggle('selected', profile === 'MOTORCYCLE');
+  document.getElementById('chipProfileBike').classList.toggle('selected', profile === 'BICYCLE');
+  logWire('data', '/radr/v1/settings', { v: 1, theme: state.theme, units: state.units, haptics: state.hapticsEnabled, profile });
+  queueOrSyncCloud('hudPrefs', `profile_${profile}`);
+  renderAll();
+}
+
+function setUnits(units) {
+  state.units = units;
+  logWire('data', '/radr/v1/settings', { v: 1, theme: state.theme, units, haptics: state.hapticsEnabled, profile: state.profile });
+  queueOrSyncCloud('hudPrefs', `units_${units}`);
+  renderAll();
+}
+
+function toggleHaptics() {
+  state.hapticsEnabled = !state.hapticsEnabled;
+  logWire('data', '/radr/v1/settings', { v: 1, haptics: state.hapticsEnabled });
+  queueOrSyncCloud('hudPrefs', 'haptics');
+}
+
+function toggleTts() {
+  state.ttsEnabled = !state.ttsEnabled;
+  if (state.ttsEnabled) showTtsToast('Helmet voice guidance enabled.');
+  queueOrSyncCloud('hudPrefs', 'tts');
+}
+
+function selectRegion(name) { state.activeRegion = name; renderSavedTab(); renderAll(); }
+function deleteRegion(name) {
+  state.regions = state.regions.filter(r => r.name !== name);
+  if (state.activeRegion === name) state.activeRegion = state.regions[0] ? state.regions[0].name : null;
+  renderSavedTab();
+  renderAll();
+}
+
+function simulateSafImport() {
+  state.importStatus = 'Copying coimbatore.pmtiles.part -> verifying PMTiles v3 header...';
+  renderSavedTab();
+  setTimeout(() => {
+    if (!state.regions.some(r => r.name === 'coimbatore.pmtiles')) state.regions.push({ name: 'coimbatore.pmtiles', sizeMb: 3.8 });
+    state.activeRegion = 'coimbatore.pmtiles';
+    state.importStatus = 'Atomic rename complete: coimbatore.pmtiles active.';
+    renderSavedTab();
+    renderAll();
+  }, 550);
+}
+
+function renderSearchResults() {
+  const q = (document.getElementById('searchQueryInput').value || '').trim().toLowerCase();
+  const matches = CHENNAI_POIS.filter(p => !q || p.title.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q));
+  document.getElementById('searchResultsList').innerHTML = matches.map(p => `
+    <button class="m3-list-item clickable" onclick="selectDestination('${p.id}')">
+      <div class="m3-item-text">
+        <div class="m3-item-title">${p.title}</div>
+        <div class="m3-item-sub">${p.subtitle}</div>
+      </div>
+      <span style="font-size:12px;font-weight:600;color:var(--m3-primary)">${fmtDist(p.distM)}</span>
+    </button>
+  `).join('');
+}
+
+function selectDestination(poiId) {
+  const poi = CHENNAI_POIS.find(p => p.id === poiId);
+  if (!poi) return;
+  closeExploreSheets();
+  if (state.navActive) stopNavigation('phone');
+  buildRouteToPoint(poi.x, poi.y, poi.title, poi.distM);
+}
+
+function buildRouteToPoint(dx, dy, title, totalM) {
+  state.previewDest = { title, x: dx, y: dy, distM: totalM };
+  state.waypoints = [
+    { x: 94, y: 488, mid: 'm-00', type: 'DEPART', road: 'Anna Salai', segM: 0 },
+    { x: 152, y: 364, mid: 'm-01', type: 'ROUNDABOUT', road: 'Gemini Circle', segM: Math.round(totalM * 0.30) },
+    { x: 216, y: 258, mid: 'm-02', type: dx >= 216 ? 'TURN_RIGHT' : 'TURN_LEFT', road: 'Anna Salai', segM: Math.round(totalM * 0.35) },
+    { x: dx, y: dy, mid: 'm-03', type: 'ARRIVE', road: title, segM: Math.round(totalM * 0.35) }
+  ];
+  drawRoutePaths();
+  renderAll();
+}
+
+function saveCurrentPreviewPin() {
+  if (!state.previewDest) return;
+  if (!state.savedPins.some(p => p.title === state.previewDest.title)) {
+    state.savedPins.unshift({
+      id: 'pin-' + Date.now(),
+      title: state.previewDest.title,
+      subtitle: 'Saved Pin | Chennai',
+      x: state.previewDest.x, y: state.previewDest.y, distM: state.previewDest.distM
+    });
+  }
+  queueOrSyncCloud('pins', `save_pin_${state.previewDest.title}`);
+  document.getElementById('btnBookmarkPin').style.color = 'var(--m3-primary)';
+}
+
+function drawRoutePaths() {
+  const d = state.waypoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const last = state.waypoints[state.waypoints.length - 1];
+  document.getElementById('routeLineSvg').setAttribute('d', d);
+  document.getElementById('routeLineInner').setAttribute('d', d);
+  document.getElementById('destPinRing').setAttribute('cx', last.x);
+  document.getElementById('destPinRing').setAttribute('cy', last.y);
+  document.getElementById('destPinCore').setAttribute('cx', last.x);
+  document.getElementById('destPinCore').setAttribute('cy', last.y);
+  document.getElementById('destPinSvg').style.display = 'block';
+  document.getElementById('chaseDestRing').setAttribute('cx', last.x);
+  document.getElementById('chaseDestRing').setAttribute('cy', last.y);
+  document.getElementById('chaseDestDot').setAttribute('cx', last.x);
+  document.getElementById('chaseDestDot').setAttribute('cy', last.y);
+  document.getElementById('chaseDestBlip').style.display = 'block';
+}
+
+function updateRemainingChaseRoute() {
+  if (!state.navActive) {
+    document.getElementById('chaseRouteGlow').setAttribute('d', '');
+    document.getElementById('chaseRouteCore').setAttribute('d', '');
+    return;
+  }
+  const rem = [`M ${state.riderX.toFixed(1)} ${state.riderY.toFixed(1)}`];
+  for (let i = state.legIdx + 1; i < state.waypoints.length; i++) rem.push(`L ${state.waypoints[i].x} ${state.waypoints[i].y}`);
+  const d = rem.join(' ');
+  document.getElementById('chaseRouteGlow').setAttribute('d', d);
+  document.getElementById('chaseRouteCore').setAttribute('d', d);
+}
+
+function clearPreview() {
+  state.previewDest = null;
+  document.getElementById('routeLineSvg').setAttribute('d', '');
+  document.getElementById('routeLineInner').setAttribute('d', '');
+  document.getElementById('destPinSvg').style.display = 'none';
+  document.getElementById('chaseDestBlip').style.display = 'none';
+  renderAll();
+}
+
+function startSampleChennaiRide() {
+  state.previewDest = CHENNAI_POIS[0];
+  state.waypoints = DEFAULT_ROUTE_WAYPOINTS.slice();
+  drawRoutePaths();
+  navigateTab('explore');
+  startNavigation(false);
+}
+
+function startNavigation() {
+  state.recoverableRoute = null;
+  state.navActive = true;
+  state.arrived = false;
+  state.simPaused = false;
+  state.watchDrawerOpen = false;
+  state.confirmingStop = false;
+  state.sessionId = 'sid-' + Math.floor(1000 + Math.random() * 9000);
+  state.legIdx = 0;
+  state.legProgress = 0.08;
+  const a = state.waypoints[0], b = state.waypoints[1];
+  state.riderX = a.x + (b.x - a.x) * state.legProgress;
+  state.riderY = a.y + (b.y - a.y) * state.legProgress;
+  state.headingDeg = bearingDeg(a.x, a.y, b.x, b.y);
+  state.firedCues.clear();
+  document.getElementById('statusFgs').style.display = 'inline';
+  document.getElementById('riderPuckGroup').style.display = 'block';
+  logWire('data', '/radr/v1/route', { v: 1, sid: state.sessionId, rev: 1, dest: state.previewDest ? state.previewDest.title : 'Marina Beach', profile: state.profile, pts: state.waypoints.length });
+  logWire('data', '/radr/v1/session', { v: 1, sid: state.sessionId, rev: 1, state: 'NAVIGATING', profile: state.profile });
+  publishTick(true);
+  renderAll();
+}
+
+function stopNavigation(source) {
+  if (source === 'watch') {
+    logWire('cmd', '/radr/v1/cmd', { v: 1, cid: 'cmd-' + (++state.seq), type: 'STOP_NAV', sid: state.sessionId });
+    logWire('msg', '/radr/v1/ack', { v: 1, cid: 'cmd-' + state.seq, accepted: true });
+  }
+  state.navActive = false;
+  state.arrived = false;
+  state.watchDrawerOpen = false;
+  state.confirmingStop = false;
+  state.simPaused = false;
+  state.previewDest = null;
+  document.getElementById('statusFgs').style.display = 'none';
+  document.getElementById('riderPuckGroup').style.display = 'none';
+  logWire('data', '/radr/v1/session', { v: 1, sid: state.sessionId || 'idle', rev: 1, state: 'IDLE' });
+  state.sessionId = null;
+  renderAll();
+}
+
+function toggleSimPause() {
+  state.simPaused = !state.simPaused;
+  document.getElementById('btnPauseResume').textContent = state.simPaused ? 'Resume' : 'Pause';
+}
+
+function onSpeedSlider(val) { state.speedKmh = Number(val); renderAll(); }
+function currentTargetWaypoint() { return state.waypoints[Math.min(state.legIdx + 1, state.waypoints.length - 1)]; }
+function currentDistToManeuverM() { return state.arrived ? 0 : Math.max(0, Math.round(currentTargetWaypoint().segM * (1 - state.legProgress))); }
+function totalRemainingM() {
+  if (state.arrived) return 0;
+  let rem = currentDistToManeuverM();
+  for (let i = state.legIdx + 2; i < state.waypoints.length; i++) rem += state.waypoints[i].segM;
+  return rem;
+}
+
+function computeHapticCue(distM, speedKmh, profile) {
+  const mps = Math.max(0, speedKmh) / 3.6;
+  const [minAdv, maxAdv, minImm, maxImm] = profile === 'BICYCLE' ? [30, 120, 12, 45] : [60, 260, 20, 90];
+  const imm = Math.min(maxImm, Math.max(minImm, Math.round(mps * 3)));
+  const adv = Math.min(maxAdv, Math.max(minAdv, Math.round(mps * 8)));
+  return distM <= imm ? 'IMMINENT' : (distM <= adv ? 'ADVANCE' : 'NONE');
+}
+
+function fireHapticVisual(stage, maneuverType) {
+  if (!state.hapticsEnabled || ['STALE', 'STALE_CLEAR', 'GPS_LOST'].includes(state.watchOverride)) return;
+  const ring = document.getElementById('watchHapticRing');
+  const isLeft = ['TURN_LEFT', 'SHARP_LEFT', 'SLIGHT_LEFT'].includes(maneuverType);
+  document.getElementById('hapticStageLabel').textContent = `${stage} FIRED`;
+  document.getElementById('hapticPatternDesc').textContent = stage === 'OFF_ROUTE'
+    ? 'Off-route: triple warning buzz [80-60-80-60-80ms]'
+    : stage === 'ARRIVED'
+      ? 'Arrived: single 300ms confirmation pulse'
+      : isLeft ? `${stage} LEFT wrist cue` : `${stage} RIGHT wrist cue`;
+  ring.classList.remove('buzz', 'buzz-warn');
+  void ring.offsetWidth;
+  ring.classList.add(stage === 'OFF_ROUTE' ? 'buzz-warn' : 'buzz');
+  setTimeout(() => ring.classList.remove('buzz', 'buzz-warn'), 650);
+}
+
+function showTtsToast(text) {
+  if (!state.ttsEnabled) return;
+  const el = document.getElementById('ttsToast');
+  document.getElementById('ttsToastText').textContent = `TTS: "${text}"`;
+  el.classList.add('visible');
+  clearTimeout(showTtsToast._t);
+  showTtsToast._t = setTimeout(() => el.classList.remove('visible'), 3000);
+}
+
+function jumpNextManeuver() {
+  if (!state.navActive) return;
+  if (state.legIdx < state.waypoints.length - 2) {
+    state.legIdx += 1;
+    state.legProgress = 0.05;
+    const a = state.waypoints[state.legIdx], b = state.waypoints[state.legIdx + 1];
+    state.riderX = a.x + (b.x - a.x) * state.legProgress;
+    state.riderY = a.y + (b.y - a.y) * state.legProgress;
+    state.headingDeg = bearingDeg(a.x, a.y, b.x, b.y);
+    publishTick(true);
+  } else {
+    state.arrived = true;
+    const last = state.waypoints[state.waypoints.length - 1];
+    state.riderX = last.x; state.riderY = last.y;
+    fireHapticVisual('ARRIVED', 'ARRIVE');
+    showTtsToast('You have arrived at your destination.');
+    logWire('data', '/radr/v1/session', { v: 1, sid: state.sessionId, rev: 1, state: 'ARRIVED' });
+  }
+  renderAll();
+}
+
+function previewManeuver(type, road) {
+  if (!state.navActive) startSampleChennaiRide();
+  const target = currentTargetWaypoint();
+  target.type = type; target.road = road; state.arrived = false;
+  publishTick(true); renderAll();
+}
+
+function triggerSampleHaptic() { fireHapticVisual('IMMINENT', currentTargetWaypoint().type); }
+
+function publishTick(snapshot) {
+  const m = currentTargetWaypoint();
+  const distM = currentDistToManeuverM();
+  state.seq += 1;
+  const cue = state.arrived ? 'ARRIVED' : computeHapticCue(distM, state.speedKmh, state.profile);
+  const tick = {
+    v: 1, sid: state.sessionId, rev: 1, seq: state.seq,
+    state: state.arrived ? 'ARRIVED' : (state.watchOverride === 'OFF_ROUTE' ? 'OFF_ROUTE' : 'NAVIGATING'),
+    mid: m.mid, mtype: m.type, distM, road: m.road, hdg: Math.round(state.headingDeg), spdKmh: state.speedKmh, cue
+  };
+  logWire('msg', '/radr/v1/nav', tick);
+  if (snapshot) logWire('data', '/radr/v1/nav_snapshot', tick);
+
+  const key = `${state.sessionId}:${m.mid}:${cue}`;
+  if (cue !== 'NONE' && !state.firedCues.has(key)) {
+    state.firedCues.add(key);
+    fireHapticVisual(cue, m.type);
+    showTtsToast(cue === 'IMMINENT' ? `Now, ${m.type.toLowerCase().replace('_', ' ')} onto ${m.road}.` : `In ${fmtDist(distM)}, ${m.type.toLowerCase().replace('_', ' ')}.`);
+  }
+}
+
+function renderAll() {
+  const target = currentTargetWaypoint();
+  const distM = currentDistToManeuverM();
+  const hudAccent = state.layerTheme.hudAccent;
+
+  // Phone caption & Explore avatar sync indicator
+  const tabLabel = state.activeTab.charAt(0).toUpperCase() + state.activeTab.slice(1);
+  const syncWord = !state.auth.signedIn ? 'Guest' : (state.auth.syncState === 'QUEUED' ? `Queued (${state.auth.pendingChanges})` : 'Synced');
+  document.getElementById('phoneConnLabel').textContent = `${tabLabel} | ${syncWord}`;
+
+  document.getElementById('exploreAvatarInitials').textContent = state.auth.signedIn ? state.auth.initials : '?';
+  document.getElementById('exploreAvatarBtn').classList.toggle('guest', !state.auth.signedIn);
+  document.getElementById('exploreSyncDot').className = 'sync-dot ' + (!state.auth.signedIn ? 'guest' : (state.auth.syncState === 'QUEUED' ? 'queued' : (state.auth.syncState === 'SYNCING' ? 'syncing' : '')));
+
+  // Hide M3 bottom NavigationBar only during active turn-by-turn ride on Explore tab
+  const hideBottomBar = state.navActive && state.activeTab === 'explore';
+  document.getElementById('phoneBottomNav').classList.toggle('hidden', hideBottomBar);
+
+  // Explore overlays
+  document.getElementById('exploreIdleHeader').style.display = state.navActive ? 'none' : 'flex';
+  document.getElementById('exploreStartFab').style.display = (state.navActive || state.previewDest) ? 'none' : 'inline-flex';
+  document.getElementById('exploreFabStack').classList.toggle('lifted', state.navActive || !!state.previewDest);
+
+  const mCard = document.getElementById('phoneManeuverCard');
+  mCard.className = 'm3-nav-banner' + (state.navActive ? ' visible' : '');
+  if (state.navActive) {
+    let mDist = state.arrived ? 'ARRIVED' : fmtDist(distM);
+    let mRoad = target.road;
+    if (state.watchOverride === 'OFF_ROUTE') { mCard.classList.add('warn'); mRoad = 'Off route - waiting for signal'; }
+    if (state.watchOverride === 'GPS_LOST') { mCard.classList.add('danger'); mRoad = 'GPS lost - waiting for fix'; }
+    document.getElementById('phoneManeuverIcon').innerHTML = maneuverSvg(state.arrived ? 'ARRIVE' : target.type, 'currentColor', 26, 4.0);
+    document.getElementById('phoneManeuverDist').textContent = mDist;
+    document.getElementById('phoneManeuverRoad').textContent = mRoad;
+    document.getElementById('lockNotiText').textContent = `${mRoad} in ${mDist}`;
+  }
+
+  const rec = document.getElementById('phoneRecoveryBanner');
+  if (!state.navActive && state.recoverableRoute) {
+    rec.className = 'm3-snackbar visible';
+    rec.innerHTML = `<span>Resume route to <strong>${state.recoverableRoute.title}</strong>?</span><span style="display:flex;gap:4px"><button class="m3-btn text" onclick="startSampleChennaiRide()">Resume</button><button class="m3-btn text" onclick="state.recoverableRoute=null;renderAll()">Dismiss</button></span>`;
+  } else {
+    rec.className = 'm3-snackbar';
+  }
+
+  const previewCard = document.getElementById('routePreviewCard');
+  if (state.previewDest && !state.navActive) {
+    const mins = Math.max(1, Math.round((state.previewDest.distM / 1000) / (state.profile === 'BICYCLE' ? 18 : 42) * 60));
+    document.getElementById('previewDestTitle').textContent = state.previewDest.title;
+    document.getElementById('previewMetaText').textContent = `${fmtDist(state.previewDest.distM)} | ${mins} min | ${state.profile === 'BICYCLE' ? 'Bicycle' : 'Motorcycle'}`;
+    previewCard.classList.add('visible');
+  } else {
+    previewCard.classList.remove('visible');
+  }
+
+  document.getElementById('activeNavControls').classList.toggle('visible', state.navActive);
+  document.getElementById('phoneSpeedVal').textContent = fmtSpeed(state.speedKmh);
+  document.getElementById('phoneRemVal').textContent = fmtDist(totalRemainingM());
+  document.getElementById('riderPuckGroup').setAttribute('transform', `translate(${state.riderX.toFixed(1)}, ${state.riderY.toFixed(1)}) rotate(${state.headingDeg.toFixed(1)})`);
+  document.getElementById('mapAttribLabel').textContent = state.activeRegion ? `${state.activeRegion} | OSM` : 'No PMTiles | OSM';
+
+  // Chase Radar Watch Minimap Rendering
+  const mapStage = document.getElementById('watchMapStage');
+  const vignette = document.getElementById('watchVignette');
+  const northPip = document.getElementById('chaseNorthPip');
+  const arcRound = document.getElementById('watchProgressRound');
+  const arcSquare = document.getElementById('watchProgressSquare');
+  const overlay = document.getElementById('watchHudOverlay');
+  const drawer = document.getElementById('watchActionDrawer');
+  const badge = document.getElementById('watchStateBadge');
+
+  const isAmbient = state.watchOverride === 'AMBIENT';
+  const isWatchFace = state.watchOverride === 'WATCHFACE';
+  const isCleared = state.watchOverride === 'STALE_CLEAR';
+  const showChaseMap = state.watchStyle === 'chase' && state.navActive && !isWatchFace && !isCleared && !state.arrived;
+
+  mapStage.style.display = showChaseMap ? 'block' : 'none';
+  vignette.style.display = showChaseMap && !isAmbient ? 'block' : 'none';
+  northPip.style.display = showChaseMap && !isAmbient ? 'flex' : 'none';
+
+  const rot = -state.headingDeg;
+  document.getElementById('chaseWorldGroup').setAttribute('transform', `translate(160, 198) scale(1.65) rotate(${rot.toFixed(1)}) translate(${(-state.riderX).toFixed(1)}, ${(-state.riderY).toFixed(1)})`);
+  positionWatchNorthPip(rot);
+  updateRemainingChaseRoute();
+  renderWatchBuildings(rot, isAmbient);
+
+  ['chaseWater1', 'chaseWater2', 'chaseWater3', 'chaseBlocksGroup', 'chaseMinorRoads', 'chaseMedRoads', 'chaseMajorRoads', 'chaseMajorCenter', 'chaseHazardBlips'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.opacity = isAmbient ? '0' : '1';
+  });
+  document.getElementById('chaseRouteGlow').style.opacity = isAmbient ? '0' : (['STALE', 'GPS_LOST', 'OFF_ROUTE'].includes(state.watchOverride) ? '0.28' : '1');
+  document.getElementById('chaseRouteCore').setAttribute('stroke', isAmbient ? '#808080' : state.layerTheme.route.color);
+  document.getElementById('chaseRouteCore').setAttribute('stroke-width', isAmbient ? '2.2' : String(Math.max(3, state.layerTheme.route.width * 0.78)));
+  document.getElementById('chasePlayerBlip').style.opacity = isAmbient ? '0.6' : '1';
+
+  const ratio = state.navActive && target.segM > 0 ? Math.max(0, Math.min(1, state.legProgress)) : 0;
+  const dashOffset = (state.navActive && state.watchOverride === 'AUTO' && !state.arrived)
+    ? String(Math.round(1000 * (1 - ratio)))
+    : '1000';
+  arcRound.style.strokeDashoffset = dashOffset;
+  arcSquare.style.strokeDashoffset = dashOffset;
+
+  const themeKeys = Object.keys(BUILTIN_LAYER_THEMES);
+  const curIdx = Math.max(0, themeKeys.indexOf(state.activeThemeProfileId));
+  const nextTheme = themeKeys[(curIdx + 1) % themeKeys.length];
+  if (state.watchDrawerOpen && state.navActive) {
+    drawer.classList.add('open');
+    drawer.innerHTML = state.confirmingStop
+      ? `<div style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700">End Navigation?</div>
+         <div style="display:flex;gap:10px"><button class="watch-pill-btn danger" onclick="stopNavigation('watch')">END RIDE</button><button class="watch-pill-btn secondary" onclick="state.confirmingStop=false;renderAll()">KEEP</button></div>`
+      : `<div style="font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:700;color:var(--hud-primary)">${(state.layerTheme.label || 'CUSTOM').toUpperCase()}</div>
+         <div style="display:flex;gap:10px"><button class="watch-pill-btn" onclick="setThemeFromWatch('${nextTheme}')">NEXT THEME</button><button class="watch-pill-btn danger" onclick="state.confirmingStop=true;renderAll()">STOP</button></div>
+         <button class="watch-pill-btn secondary" onclick="state.watchDrawerOpen=false;renderAll()">BACK TO MAP</button>`;
+  } else {
+    drawer.classList.remove('open');
+  }
+
+  if (isWatchFace) {
+    badge.textContent = 'WATCH FACE (ONGOING CHIP)';
+    overlay.style.justifyContent = 'center';
+    overlay.innerHTML = `<div style="text-align:center"><div style="font-family:'Space Grotesk',sans-serif;font-size:48px;font-weight:700;line-height:1">18:42</div><div style="font-size:12px;color:#9ca3af;margin-top:4px">SAT 19 DEC</div>${state.navActive ? `<button class="watch-ongoing-chip" onclick="setWatchOverride('AUTO')">NAV ${fmtDist(distM)} -&gt;</button>` : '<div style="font-size:11px;color:#6b7280;margin-top:16px">No ongoing ride</div>'}</div>`;
+    return;
+  }
+
+  if (!state.navActive) {
+    badge.textContent = 'IDLE';
+    overlay.style.justifyContent = 'center';
+    overlay.innerHTML = `<div style="text-align:center"><div style="font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;color:var(--hud-primary)">RADR READY</div><div style="font-size:12px;color:#d1d5db;margin-top:4px">Start route on phone</div><div style="font-size:11px;color:#6b7280;margin-top:6px">${state.watchStyle === 'chase' ? (state.is3dMode ? 'Chase Radar 3D' : 'Chase Radar 2D') : 'Turn HUD'} | ${state.profile === 'BICYCLE' ? 'Bike' : 'Moto'}</div></div>`;
+    return;
+  }
+
+  if (state.arrived) {
+    badge.textContent = 'ARRIVED';
+    overlay.style.justifyContent = 'center';
+    overlay.innerHTML = `<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px">${maneuverSvg('ARRIVE', hudAccent, 46, 4.4)}<div style="font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;color:var(--hud-primary)">ARRIVED</div><div style="font-size:13px">${target.road}</div><button class="watch-pill-btn" style="margin-top:6px" onclick="stopNavigation('watch')">DONE</button></div>`;
+    return;
+  }
+
+  if (isCleared) {
+    badge.textContent = 'STALE >15s (CLEARED)';
+    overlay.style.justifyContent = 'center';
+    overlay.innerHTML = `<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px"><div class="watch-status-pill warn">Reconnecting...</div><div style="font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:#d1d5db;margin-top:6px">SIGNAL LOST</div><div style="font-size:11px;color:#9ca3af;max-width:195px">Obsolete turn cleared. Haptics suppressed.</div></div>`;
+    return;
+  }
+
+  if (isAmbient) {
+    badge.textContent = state.watchStyle === 'chase' ? 'AMBIENT (WIREFRAME)' : 'AMBIENT (LOW-BIT)';
+    overlay.style.justifyContent = 'space-between';
+    overlay.innerHTML = `<div style="display:flex;align-items:center;gap:6px;margin-top:8px">${maneuverSvg(target.type, '#a6a6a6', 24, 2.4)}<span class="watch-ambient-text" style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:600">${fmtDist(distM)}</span></div><div class="watch-ambient-text" style="font-size:11px;margin-bottom:6px">${target.road}</div>`;
+    return;
+  }
+
+  let statusPill = '', pillCls = '', dimmed = false;
+  if (state.watchOverride === 'DELAYED') { badge.textContent = 'DELAYED (FROZEN)'; statusPill = `<div class="watch-status-pill warn">Delayed 5s</div>`; pillCls = 'warn'; }
+  else if (state.watchOverride === 'STALE') { badge.textContent = 'STALE / RECONNECTING'; statusPill = `<div class="watch-status-pill warn">Reconnecting...</div>`; pillCls = 'warn'; dimmed = true; }
+  else if (state.watchOverride === 'GPS_LOST') { badge.textContent = 'GPS LOST'; statusPill = `<div class="watch-status-pill danger">GPS lost</div>`; pillCls = 'danger'; dimmed = true; }
+  else if (state.watchOverride === 'OFF_ROUTE') { badge.textContent = 'OFF ROUTE'; statusPill = `<div class="watch-status-pill warn">Off route - waiting for signal</div>`; pillCls = 'warn'; dimmed = true; }
+  else { badge.textContent = state.watchStyle === 'chase' ? (state.is3dMode ? 'CHASE RADAR 3D' : 'CHASE RADAR 2D') : 'LIVE TURN HUD'; }
+
+  if (state.watchStyle === 'chase') {
+    overlay.style.justifyContent = 'space-between';
+    overlay.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div class="chase-top-pill ${pillCls} ${dimmed ? 'watch-dimmed' : ''}">
+          ${maneuverSvg(target.type, hudAccent, 26, 4.4)}
+          <div style="text-align:left"><div class="chase-dist">${fmtDist(distM)}</div><div class="chase-road">${target.road}</div></div>
+        </div>
+        ${statusPill}
+      </div>
+      <div class="chase-telemetry-pill ${dimmed ? 'watch-dimmed' : ''}"><span style="color:var(--hud-primary)">${fmtSpeed(state.speedKmh)}</span><span style="color:#6b7280">|</span><span>18:48</span></div>`;
+  } else {
+    overlay.style.justifyContent = 'center';
+    overlay.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:5px">
+        ${statusPill}
+        <div style="display:flex;align-items:center;gap:10px" class="${dimmed ? 'watch-dimmed' : ''}">${maneuverSvg(target.type, hudAccent, 42, 4.6)}<div style="font-family:'Space Grotesk',sans-serif;font-size:34px;font-weight:700;line-height:1">${fmtDist(distM)}</div></div>
+        <div style="font-size:13px;font-weight:600;color:var(--hud-primary)" class="${dimmed ? 'watch-dimmed' : ''}">${target.road}</div>
+        <div style="font-size:12px;color:#d1d5db" class="${dimmed ? 'watch-dimmed' : ''}">${fmtSpeed(state.speedKmh)} | 18:48</div>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="watch-pill-btn" onclick="setThemeFromWatch('${nextTheme}')">THEME</button><button class="watch-pill-btn secondary" onclick="state.watchDrawerOpen=true;state.confirmingStop=true;renderAll()">STOP</button></div>
+      </div>`;
+  }
+}
+
+document.getElementById('chennaiMapWrap').addEventListener('click', (e) => {
+  if (state.navActive) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const x = Math.round(((e.clientX - rect.left) / rect.width) * 380);
+  const y = Math.round(((e.clientY - rect.top) / rect.height) * 700);
+  const distM = Math.max(500, Math.round(Math.hypot(x - 94, y - 488) * 14));
+  const lat = (13.095 - (y / 700) * 0.085).toFixed(4);
+  const lon = (80.215 + (x / 380) * 0.075).toFixed(4);
+  buildRouteToPoint(x, y, `${lat}, ${lon}`, distM);
+});
+
+let tickAccumMs = 0;
+setInterval(() => {
+  if (!state.navActive || state.simPaused || state.arrived) return;
+  if (['DELAYED', 'STALE', 'STALE_CLEAR', 'GPS_LOST'].includes(state.watchOverride)) return;
+
+  const a = state.waypoints[state.legIdx], b = state.waypoints[state.legIdx + 1];
+  state.legProgress += ((state.speedKmh / 3.6) * 0.12) / Math.max(50, b.segM);
+  state.headingDeg = lerpAngle(state.headingDeg, bearingDeg(a.x, a.y, b.x, b.y), 0.22);
+
+  if (state.legProgress >= 0.98) {
+    if (state.legIdx < state.waypoints.length - 2) { state.legIdx += 1; state.legProgress = 0.02; publishTick(true); }
+    else { state.arrived = true; state.legProgress = 1; publishTick(true); }
+  }
+
+  const ca = state.waypoints[state.legIdx], cb = state.waypoints[Math.min(state.legIdx + 1, state.waypoints.length - 1)];
+  state.riderX = ca.x + (cb.x - ca.x) * Math.min(1, state.legProgress);
+  state.riderY = ca.y + (cb.y - ca.y) * Math.min(1, state.legProgress);
+
+  tickAccumMs += 120;
+  if (tickAccumMs >= 1000) { publishTick(false); tickAccumMs = 0; }
+  renderAll();
+}, 120);
+
+// Initialize in Explore tab with 3D Chase Camera active so extruded 3D buildings are immediately visible
+applyLayerThemeToDom();
+applyMapLayersToSvg();
+apply3dModeDom();
+navigateTab('explore');
+drawRoutePaths();
+state.previewDest = null;
+document.getElementById('routeLineSvg').setAttribute('d', '');
+document.getElementById('routeLineInner').setAttribute('d', '');
+document.getElementById('destPinSvg').style.display = 'none';
+renderAll();
+</script>
+</body>
+</html>
