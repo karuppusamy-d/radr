@@ -45,7 +45,7 @@ Phones download only their own ABI from an app bundle, so the store download is 
 
 MapLibre and PMTiles only draw the map. Routing, rerouting and turn instructions, which the Mapbox Navigation SDK would have covered, come from separate pieces:
 
-- **Ferrostar** (`com.stadiamaps.ferrostar`, 0.61.0 at the time of writing) tracks route progress, the current maneuver, distance to it and off-route state. Those values map directly onto the Sidecar watch payload. It is pre-1.0. It is built with Kotlin 2.3.20, newer than this project's Kotlin Compose plugin (2.0.21), so align Kotlin versions before adding it. Its `maplibre-compose` 0.13.0 pins MapLibre 13.0.2, which Gradle resolves to this project's 13.8.0 within the same major version.
+- **Ferrostar** (`com.stadiamaps.ferrostar`, 0.61.0 at the time of writing) tracks route progress, the current maneuver, distance to it and off-route state. Those values map directly onto the Sidecar watch payload. It is pre-1.0. It is built with Kotlin 2.3.20, which this project's Kotlin 2.5.0 can consume (see [build-toolchain.md](build-toolchain.md)). Its `maplibre-compose` 0.13.0 pins MapLibre 13.0.2, which Gradle resolves to this project's 13.8.0 within the same major version.
 - **Valhalla** computes routes for Ferrostar, either hosted (for example Stadia Maps) or self-hosted. Routing with no signal at all would need Valhalla on the phone, which is not planned yet.
 - **Compared with Mapbox, Radr gives up** live traffic in routing, Mapbox Search (another geocoding provider is needed) and the ready-made Mapbox navigation UI.
 
