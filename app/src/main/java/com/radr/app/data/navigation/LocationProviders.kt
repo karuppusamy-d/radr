@@ -21,6 +21,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
+// Disables batching and accuracy stalls so screen-off navigation keeps streaming live GPS fixes.
+internal fun buildLocationRequest(intervalMs: Long): LocationRequest =
+    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
+        .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(500L))
+        .setMaxUpdateDelayMillis(0L)
+        .setWaitForAccurateLocation(false)
+        .setMinUpdateDistanceMeters(0f)
+        .build()
+
 class FusedLocationProviderAdapter(
     context: Context,
     private val client: FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context),
@@ -47,9 +56,7 @@ class FusedLocationProviderAdapter(
 
     @SuppressLint("MissingPermission")
     override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = callbackFlow {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-            .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(500L))
-            .build()
+        val request = buildLocationRequest(intervalMs)
 
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {

@@ -61,6 +61,7 @@ class NavigationSessionCoordinator(
     private val themeTokens: () -> ThemeTokensPayload? = { null },
     private val corridorSource: CorridorSource? = null,
     private val corridorContext: CoroutineContext = Dispatchers.IO,
+    private val onTickDispatched: () -> Unit = {},
 ) {
     private val _sessionState = MutableStateFlow<SessionStatePayload?>(null)
     val sessionState: StateFlow<SessionStatePayload?> = _sessionState.asStateFlow()
@@ -83,6 +84,8 @@ class NavigationSessionCoordinator(
     private var corridorJob: Job? = null
 
     private val processedCommandIds = LinkedHashSet<String>()
+    private val tickStateLock = Any()
+    private var sessionGeneration: Long = 0L
     private var progressJob: Job? = null
     private var heartbeatJob: Job? = null
     private var commandJob: Job? = null
@@ -105,18 +108,24 @@ class NavigationSessionCoordinator(
         stopSessionInternal(publishIdle = false)
 
         val sid = sessionIdGenerator()
+        val gen: Long
         val now = nowEpochMs()
-        activeSessionId = sid
-        activeProfile = route.riderProfile
-        currentTheme = themeId
-        currentUnits = unitSystem
-        hapticsEnabled = haptics
-        routeRevision = 1
-        sequenceNumber = 0L
-        lastSnapshotManeuverId = null
-        lastSnapshotState = null
-        corridorSequence = 0L
-        lastCorridor = null
+        synchronized(tickStateLock) {
+            sessionGeneration += 1
+            gen = sessionGeneration
+            activeSessionId = sid
+            activeProfile = route.riderProfile
+            currentTheme = themeId
+            currentUnits = unitSystem
+            hapticsEnabled = haptics
+            routeRevision = 1
+            sequenceNumber = 0L
+            lastSnapshotManeuverId = null
+            lastSnapshotState = null
+            corridorSequence = 0L
+            lastCorridor = null
+            _latestTick.value = null
+        }
 
         val routeMeta = RouteMetadataPayload(
             sessionId = sid,
@@ -151,24 +160,48 @@ class NavigationSessionCoordinator(
             engine.progress.collect { progress ->
                 if (activeSessionId != sid) return@collect
                 if (progress.state == SessionState.IDLE) return@collect
-                publishProgress(sid, progress)
+                publishProgress(sid, gen, progress)
             }
         }
 
         heartbeatJob = scope.launch {
             while (isActive && activeSessionId == sid) {
                 delay(SidecarConstants.HEARTBEAT_INTERVAL_MS)
-                val last = _latestTick.value ?: continue
-                if (last.sessionId == sid && last.state.isActiveSession()) {
-                    sequenceNumber += 1
-                    val heartbeatTick = last.copy(
-                        sequenceNumber = sequenceNumber,
-                        timestampMs = nowEpochMs(),
-                        hapticCue = HapticCueStage.NONE,
-                    )
-                    _latestTick.value = heartbeatTick
-                    transport.sendNavTick(heartbeatTick)
+                val heartbeatTick = synchronized(tickStateLock) {
+                    if (sessionGeneration != gen || activeSessionId != sid) return@synchronized null
+                    val last = _latestTick.value?.takeIf { it.sessionId == sid }
+                    if (last != null) {
+                        if (!last.state.isActiveSession()) return@synchronized null
+                        sequenceNumber += 1
+                        last.copy(
+                            sequenceNumber = sequenceNumber,
+                            timestampMs = nowEpochMs(),
+                            hapticCue = HapticCueStage.NONE,
+                        ).also { _latestTick.value = it }
+                    } else {
+                        // Emit a pre-fix heartbeat without overwriting _latestTick so phone UI still shows Starting... while the watch stays live.
+                        sequenceNumber += 1
+                        NavTickPayload(
+                            sessionId = sid,
+                            routeRevision = routeRevision,
+                            sequenceNumber = sequenceNumber,
+                            timestampMs = nowEpochMs(),
+                            state = SessionState.NAVIGATING,
+                            themeId = currentTheme,
+                            unitSystem = currentUnits,
+                            hapticCue = HapticCueStage.NONE,
+                        )
+                    }
+                } ?: continue
+                // Send outside tickStateLock so slow Bluetooth IPC never stalls progress ticks or UI state.
+                transport.sendNavTick(heartbeatTick)
+                val stillActive = synchronized(tickStateLock) {
+                    sessionGeneration == gen &&
+                        activeSessionId == sid &&
+                        heartbeatTick.state.isActiveSession() &&
+                        (_latestTick.value?.takeIf { it.sessionId == sid }?.state?.isActiveSession() != false)
                 }
+                if (stillActive) onTickDispatched()
             }
         }
     }
@@ -230,29 +263,40 @@ class NavigationSessionCoordinator(
         corridorJob = null
         engine.stopNavigation()
 
-        val previousSid = activeSessionId
-        activeSessionId = null
+        val previousSid: String?
+        val idleSession: SessionStatePayload?
+        val idleTick: NavTickPayload?
+        synchronized(tickStateLock) {
+            sessionGeneration += 1
+            previousSid = activeSessionId
+            activeSessionId = null
+            if (publishIdle && previousSid != null) {
+                idleSession = SessionStatePayload(
+                    sessionId = previousSid,
+                    routeRevision = routeRevision,
+                    state = SessionState.IDLE,
+                    riderProfile = activeProfile,
+                    timestampMs = nowEpochMs(),
+                )
+                sequenceNumber += 1
+                idleTick = NavTickPayload(
+                    sessionId = previousSid,
+                    routeRevision = routeRevision,
+                    sequenceNumber = sequenceNumber,
+                    timestampMs = nowEpochMs(),
+                    state = SessionState.IDLE,
+                    themeId = currentTheme,
+                    unitSystem = currentUnits,
+                )
+                _sessionState.value = idleSession
+                _latestTick.value = idleTick
+            } else {
+                idleSession = null
+                idleTick = null
+            }
+        }
 
-        if (publishIdle && previousSid != null) {
-            val idleSession = SessionStatePayload(
-                sessionId = previousSid,
-                routeRevision = routeRevision,
-                state = SessionState.IDLE,
-                riderProfile = activeProfile,
-                timestampMs = nowEpochMs(),
-            )
-            _sessionState.value = idleSession
-            sequenceNumber += 1
-            val idleTick = NavTickPayload(
-                sessionId = previousSid,
-                routeRevision = routeRevision,
-                sequenceNumber = sequenceNumber,
-                timestampMs = nowEpochMs(),
-                state = SessionState.IDLE,
-                themeId = currentTheme,
-                unitSystem = currentUnits,
-            )
-            _latestTick.value = idleTick
+        if (idleSession != null && idleTick != null) {
             scope.launch {
                 transport.putSession(idleSession)
                 transport.putNavSnapshot(idleTick)
@@ -261,9 +305,8 @@ class NavigationSessionCoordinator(
         }
     }
 
-    private suspend fun publishProgress(sessionId: String, progress: NavigationProgress) {
+    private suspend fun publishProgress(sessionId: String, generation: Long, progress: NavigationProgress) {
         val now = nowEpochMs()
-        sequenceNumber += 1
         val cue = when (progress.state) {
             SessionState.NAVIGATING -> progress.distanceToManeuverMeters?.let { dist ->
                 SpeedAwareHapticPolicy.computeCueStage(dist, progress.speedKmh, activeProfile)
@@ -273,30 +316,41 @@ class NavigationSessionCoordinator(
             else -> HapticCueStage.NONE
         }
 
-        val tick = NavTickPayload(
-            sessionId = sessionId,
-            routeRevision = routeRevision,
-            sequenceNumber = sequenceNumber,
-            timestampMs = now,
-            state = progress.state,
-            maneuverId = progress.maneuverId,
-            maneuverType = progress.maneuverType,
-            maneuverModifier = progress.maneuverModifier,
-            distanceToManeuverMeters = progress.distanceToManeuverMeters,
-            roadName = SidecarJson.truncateRoadName(progress.roadName),
-            speedKmh = progress.speedKmh,
-            remainingDistanceMeters = progress.remainingDistanceMeters,
-            etaEpochSeconds = progress.etaEpochSeconds,
-            hapticCue = cue,
-            themeId = currentTheme,
-            unitSystem = currentUnits,
-            latitude = progress.riderLocation?.latitude?.let { SidecarGeometry.quantize(it) },
-            longitude = progress.riderLocation?.longitude?.let { SidecarGeometry.quantize(it) },
-            headingDeg = progress.headingDegrees?.let { SidecarGeometry.normalizeHeading(it).roundToInt() % 360 },
-            legDistanceMeters = progress.legDistanceMeters,
-        )
-        _latestTick.value = tick
+        val tick = synchronized(tickStateLock) {
+            if (sessionGeneration != generation || activeSessionId != sessionId) return@synchronized null
+            sequenceNumber += 1
+            NavTickPayload(
+                sessionId = sessionId,
+                routeRevision = routeRevision,
+                sequenceNumber = sequenceNumber,
+                timestampMs = now,
+                state = progress.state,
+                maneuverId = progress.maneuverId,
+                maneuverType = progress.maneuverType,
+                maneuverModifier = progress.maneuverModifier,
+                distanceToManeuverMeters = progress.distanceToManeuverMeters,
+                roadName = SidecarJson.truncateRoadName(progress.roadName),
+                speedKmh = progress.speedKmh,
+                remainingDistanceMeters = progress.remainingDistanceMeters,
+                etaEpochSeconds = progress.etaEpochSeconds,
+                hapticCue = cue,
+                themeId = currentTheme,
+                unitSystem = currentUnits,
+                latitude = progress.riderLocation?.latitude?.let { SidecarGeometry.quantize(it) },
+                longitude = progress.riderLocation?.longitude?.let { SidecarGeometry.quantize(it) },
+                headingDeg = progress.headingDegrees?.let { SidecarGeometry.normalizeHeading(it).roundToInt() % 360 },
+                legDistanceMeters = progress.legDistanceMeters,
+            ).also { _latestTick.value = it }
+        } ?: return
+
         transport.sendNavTick(tick)
+        val stillActive = synchronized(tickStateLock) {
+            sessionGeneration == generation &&
+                activeSessionId == sessionId &&
+                tick.state.isActiveSession() &&
+                (_latestTick.value?.state?.isActiveSession() != false)
+        }
+        if (stillActive) onTickDispatched()
         progress.riderLocation?.let { maybeRefreshCorridor(sessionId, it) }
 
         val stateChanged = lastSnapshotState != progress.state
