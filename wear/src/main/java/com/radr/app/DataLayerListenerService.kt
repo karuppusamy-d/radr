@@ -1,39 +1,45 @@
 package com.radr.app
 
-import android.content.Intent
-import android.util.Log
+import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
-import com.radr.app.presentation.MainActivity
+import com.radr.app.sidecar.WatchSidecarRuntime
+import com.radr.core.protocol.SidecarCapabilities
+import com.radr.core.protocol.SidecarConstants
+import com.radr.core.protocol.SidecarPaths
 
 class DataLayerListenerService : WearableListenerService() {
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        if (messageEvent.path == "/start_activity") {
-            // Start the main activity
-            val intent = Intent(this, MainActivity::class.java)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent)
-        }
+        if (!messageEvent.path.startsWith(SidecarPaths.PREFIX)) return
+        WatchSidecarRuntime.handleMessage(applicationContext, messageEvent.path, messageEvent.data.copyOf())
     }
 
     override fun onDataChanged(dataEvents: DataEventBuffer) {
-        super.onDataChanged(dataEvents)
-
-        dataEvents.forEach { event ->
+        // Freeze and extract strings before DataEventBuffer is closed at callback return.
+        val payloads = mutableListOf<Pair<String, String>>()
+        for (event in dataEvents) {
             if (event.type == DataEvent.TYPE_CHANGED) {
-                val path = event.dataItem.uri.path
-                if (path == "/my_path/user_info") {
-                    val dataMapItem = DataMapItem.fromDataItem(event.dataItem)
-                    val name = dataMapItem.dataMap.getString("user_name")
-
-                    // TODO: Update UI or save to database
-                    Log.d("WatchApp", "Received name: $name")
-                }
+                val path = event.dataItem.uri.path ?: continue
+                if (!path.startsWith(SidecarPaths.PREFIX)) continue
+                val json = DataMapItem.fromDataItem(event.dataItem)
+                    .dataMap
+                    .getString(SidecarConstants.DATA_KEY_PAYLOAD)
+                    ?: continue
+                payloads.add(path to json)
             }
+        }
+        payloads.forEach { (path, json) ->
+            WatchSidecarRuntime.handleDataPayload(applicationContext, path, json)
+        }
+    }
+
+    override fun onCapabilityChanged(capabilityInfo: CapabilityInfo) {
+        if (capabilityInfo.name == SidecarCapabilities.PHONE) {
+            WatchSidecarRuntime.onPhoneCapabilityUpdated(capabilityInfo.nodes.isNotEmpty())
         }
     }
 }
