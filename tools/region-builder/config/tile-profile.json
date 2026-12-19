@@ -1,0 +1,39 @@
+{
+  "_comment": "Layers without kinds retain all features. Overlay keys map OSM tag values to HUD kinds and also extend the pois allowlist.",
+  "maxzoom": 14,
+  "layers": {
+    "boundaries": {"attributes": ["kind", "kind_detail"]},
+    "buildings": {"attributes": ["height", "min_height"]},
+    "earth": {"attributes": []},
+    "landuse": {
+      "attributes": ["kind"],
+      "kinds": [
+        "park", "garden", "grass", "forest", "wood", "nature_reserve", "national_park", "protected_area",
+        "golf_course", "cemetery", "pitch", "playground", "recreation_ground", "village_green", "meadow",
+        "grassland", "scrub", "wetland", "beach"
+      ]
+    },
+    "places": {"attributes": ["kind", "kind_detail", "name", "name:en", "min_zoom"]},
+    "pois": {
+      "attributes": ["kind", "kind_detail", "name", "name:en", "min_zoom"],
+      "kinds": ["station", "bus_station", "aerodrome", "hospital", "university", "stadium", "peak", "attraction"]
+    },
+    "roads": {"attributes": ["kind", "kind_detail", "name", "name:en", "ref", "oneway", "access", "is_bridge", "is_tunnel"]},
+    "water": {"attributes": ["kind"]}
+  },
+  "overlay": {
+    "amenity": {
+      "fuel": "fuel",
+      "charging_station": "charging_station",
+      "drinking_water": "drinking_water",
+      "bicycle_repair_station": "bicycle_repair_station",
+      "parking": "parking",
+      "motorcycle_parking": "motorcycle_parking",
+      "bicycle_parking": "bicycle_parking"
+    },
+    "shop": {"motorcycle_repair": "motorcycle_repair", "bicycle": "bicycle"},
+    "craft": {"motorcycle_repair": "motorcycle_repair"},
+    "highway": {"speed_camera": "speed_camera", "traffic_signals": "traffic_signals"},
+    "railway": {"level_crossing": "level_crossing", "crossing": "railway_crossing"}
+  }
+}
