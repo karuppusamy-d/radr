@@ -1,0 +1,114 @@
+package com.radr.core.protocol
+
+import kotlinx.serialization.Serializable
+
+@Serializable(with = ThemeIdSerializer::class)
+enum class ThemeId {
+    GREEN_CRT,
+    VECTOR,
+    RACE_TRACK,
+    UNKNOWN,
+}
+
+internal object ThemeIdSerializer :
+    SafeEnumSerializer<ThemeId>("ThemeId", ThemeId.entries.toTypedArray(), ThemeId.UNKNOWN)
+
+@Serializable(with = RiderProfileSerializer::class)
+enum class RiderProfile {
+    MOTORCYCLE,
+    BICYCLE,
+    UNKNOWN,
+}
+
+internal object RiderProfileSerializer :
+    SafeEnumSerializer<RiderProfile>("RiderProfile", RiderProfile.entries.toTypedArray(), RiderProfile.UNKNOWN)
+
+@Serializable(with = UnitSystemSerializer::class)
+enum class UnitSystem {
+    METRIC,
+    IMPERIAL,
+    UNKNOWN,
+}
+
+internal object UnitSystemSerializer :
+    SafeEnumSerializer<UnitSystem>("UnitSystem", UnitSystem.entries.toTypedArray(), UnitSystem.UNKNOWN)
+
+@Serializable(with = SessionStateSerializer::class)
+enum class SessionState {
+    IDLE,
+    NAVIGATING,
+    OFF_ROUTE,
+    REROUTING,
+    ARRIVED,
+    GPS_UNAVAILABLE,
+    UNKNOWN;
+
+    fun isActiveSession(): Boolean =
+        this == NAVIGATING || this == OFF_ROUTE || this == REROUTING || this == GPS_UNAVAILABLE
+}
+
+internal object SessionStateSerializer :
+    SafeEnumSerializer<SessionState>("SessionState", SessionState.entries.toTypedArray(), SessionState.UNKNOWN)
+
+@Serializable(with = ManeuverTypeSerializer::class)
+enum class ManeuverType {
+    DEPART,
+    TURN_LEFT,
+    TURN_RIGHT,
+    SLIGHT_LEFT,
+    SLIGHT_RIGHT,
+    SHARP_LEFT,
+    SHARP_RIGHT,
+    STRAIGHT,
+    UTURN,
+    MERGE,
+    FORK,
+    ROUNDABOUT,
+    EXIT_ROUNDABOUT,
+    ARRIVE,
+    UNKNOWN,
+}
+
+internal object ManeuverTypeSerializer :
+    SafeEnumSerializer<ManeuverType>("ManeuverType", ManeuverType.entries.toTypedArray(), ManeuverType.UNKNOWN)
+
+@Serializable(with = ManeuverModifierSerializer::class)
+enum class ManeuverModifier {
+    NONE,
+    STRAIGHT,
+    SLIGHT_LEFT,
+    LEFT,
+    SHARP_LEFT,
+    SLIGHT_RIGHT,
+    RIGHT,
+    SHARP_RIGHT,
+    UTURN,
+    UNKNOWN,
+}
+
+internal object ManeuverModifierSerializer :
+    SafeEnumSerializer<ManeuverModifier>("ManeuverModifier", ManeuverModifier.entries.toTypedArray(), ManeuverModifier.UNKNOWN)
+
+@Serializable(with = HapticCueStageSerializer::class)
+enum class HapticCueStage {
+    NONE,
+    ADVANCE,
+    IMMINENT,
+    OFF_ROUTE,
+    ARRIVED,
+    UNKNOWN,
+}
+
+internal object HapticCueStageSerializer :
+    SafeEnumSerializer<HapticCueStage>("HapticCueStage", HapticCueStage.entries.toTypedArray(), HapticCueStage.UNKNOWN)
+
+@Serializable(with = CommandTypeSerializer::class)
+enum class CommandType {
+    SET_THEME,
+    STOP_NAV,
+    REQUEST_SYNC,
+    UNKNOWN,
+}
+
+internal object CommandTypeSerializer :
+    SafeEnumSerializer<CommandType>("CommandType", CommandType.entries.toTypedArray(), CommandType.UNKNOWN)
