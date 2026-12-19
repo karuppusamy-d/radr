@@ -1,20 +1,22 @@
 # theme
 
 ## Overview
-Defines the Wear OS Compose Material 3 color palettes, selectable neon theme styles, typography scale, and `RadrTheme` wrapper for the watch presentation layer.
+Defines the Wear OS Compose Material 3 theme for the watch HUD. The color scheme is built at runtime from the phone-synced `ThemeTokens`, with greyscale colors in ambient mode and fixed black surfaces for OLED power and burn-in safety. Typography is the Wear Material 3 default.
 
 ## Interface
-- `[Color.kt:Black]`, `[Color.kt:White]`, `[Color.kt:DarkGray]` - Base neutral `Color` constants (`0xFF000000`, `0xFFFFFFFF`, `0xFF121212`).
-- `[Color.kt:NeonGreenPrimary]`, `[Color.kt:NeonGreenSecondary]`, `[Color.kt:NeonGreenError]` - Neon green palette `Color` constants.
-- `[Color.kt:NeonBluePrimary]`, `[Color.kt:NeonBlueSecondary]`, `[Color.kt:NeonBlueError]` - Neon blue palette `Color` constants.
-- `[Color.kt:NeonOrangePrimary]`, `[Color.kt:NeonOrangeSecondary]`, `[Color.kt:NeonOrangeError]` - Neon orange palette `Color` constants.
-- `[Theme.kt:RadrColorTheme]` - Public enum selecting active palette (`GREEN_CRT`, `VECTOR`, `RACE_TRACK`).
-- `[Theme.kt:RadrTheme]` - Public `@Composable` theme wrapper accepting `themeStyle: RadrColorTheme = RadrColorTheme.GREEN_CRT` and `content: @Composable () -> Unit`.
-- `[Type.kt:Typography]` - Public Wear Compose Material 3 `Typography` instance defining `bodyLarge`, `titleLarge`, and `labelSmall` text styles.
+- `[Color.kt:Black]`, `[Color.kt:White]` - Base neutral `Color` constants (`0xFF000000`, `0xFFFFFFFF`).
+- `[Color.kt:AmbientInk]`, `[Color.kt:AmbientRoute]` - Greyscale ambient ink (`0xFFA6A6A6`) and route (`0xFF808080`) colors.
+- `[Color.kt:WarnAmber]`, `[Color.kt:DangerRed]` - Warning (`0xFFFFB77C`) and danger (`0xFFFF5A4F`) tones.
+- `[Color.kt:tokenColor]` - Converts a theme token hex string and optional alpha to `Color` via `SidecarColors.toArgb`.
+- `[Color.kt:shifted]` - `Color.shifted(step)` lightens (positive) or darkens (negative) RGB by a fixed 0..255 step, matching the prototype's `adjustHex`.
+- `[Color.kt:over]` - `Color.over(background, alpha)` composites the color at `alpha` over `background`.
+- `[Theme.kt:radrWearColorScheme]` - Public function returning a Wear Compose Material 3 `ColorScheme` for `tokens: ThemeTokens` and `ambient: Boolean`.
+- `[Theme.kt:RadrWearTheme]` - Public `@Composable` taking `tokens`, `ambient`, and `content: @Composable () -> Unit`; applies `radrWearColorScheme` to `MaterialTheme`.
 
 ## Invariants
-- `[Theme.kt:RadrTheme]` defaults `themeStyle` to `RadrColorTheme.GREEN_CRT` and maps every `RadrColorTheme` enum entry exhaustively to a Wear Compose Material 3 `ColorScheme`.
-- `[Theme.kt:RadrTheme]` sets `background` and `surfaceContainer` to `Black` (`[Color.kt:Black]`) across all three `RadrColorTheme` variants and applies `[Type.kt:Typography]` to `MaterialTheme`.
+- `[Theme.kt:radrWearColorScheme]` uses `tokens.hudAccent` as `primary` (or `AmbientInk` when `ambient`) and derives containers and outlines by compositing the accent over `Black` or `White`; `background` is `Black`, surface containers are fixed near-black greys, tertiary is `WarnAmber`, and error is `DangerRed`.
+- `[Theme.kt:RadrWearTheme]` remembers the scheme by `tokens.hudAccent` and `ambient` only, so edits to other token fields do not rebuild it.
+- `[Color.kt:AmbientInk]` and `[Color.kt:AmbientRoute]` are greyscale so low-bit and burn-in protected displays never hold saturated pixels.
 
 ## Side Effects
 - None

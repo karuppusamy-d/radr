@@ -27,13 +27,40 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Complete the OSM/Protomaps/MapLibre/Ferrostar/Stadia Maps attribution and licensing checklist (`docs/attribution-and-licensing.md` + in-app `AttributionDialog`).
 - [ ] Benchmark HUD map style on a mid-range physical phone (frame time, cold start, memory) during closed-beta field rides.
 
+### M3 - HUD Prototype Implementation
+- [x] Extend Sidecar v1 additively with rider pose and leg length, route polyline, corridor geometry, theme tokens and HUD style, with golden tests (`docs/specs/sidecar-protocol.md`).
+- [x] Rebuild the phone UI as Material 3 (Explore, Saved, Studio, Settings; Dark/Light and four seeds) with Theme Studio, layer presets, saved pins, ride log and GPX, and local-first Account & Cloud Sync (`docs/m3-hud-prototype-implementation.md`).
+- [x] Build the watch Chase Radar (2D/3D canvas, perimeter progress, N pip, tap controls, Turn-Only, ambient wireframe) on Wear Compose M3 1.7.2.
+- [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`; sign-in currently reports "not configured" (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
+- [ ] Find offline data sources for the Live Traffic Flow and Terrain Contours overlays, or hide those toggles (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
+- [ ] Add a `TEST_HAPTIC` sidecar command for the prototype's Test Buzz button on the Watch Sidecar screen (`core/protocol`, `ui/settings/SettingsScreens.kt`).
+- [ ] Persist whether a recovered ride used live GPS so Resume restarts it the same way; today Resume always replays, as in M2 (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
+- [ ] Pause the follow camera when the rider pans the map during a ride; `MapLibreHudView` has no pan callback yet, so follow mode re-centres on every fix.
+- [ ] Format the navigation notification with `RadrFormat.instruction` and the rider's units instead of the raw `TURN_RIGHT in 1026m` text (`navigation/NavigationService.kt`).
+- [ ] Decide the release `versionName` (the prototype footer shows `v0.3.0-beta`; `app/build.gradle.kts` still says `1.0`).
+- [ ] Validate on real hardware: Chase Radar 3D frame time and battery on a physical watch, corridor refresh on real rides, and `radr_watch_v1` capability replication on paired devices.
+
+### Offline routing, search and rerouting
+- [x] On-device router over the PMTiles `roads` layer (graph build, A* per profile, turn instructions), offline place search, online-then-offline fallbacks, distance-along-route progress, live-GPS rerouting with route revisions, and real-location planning with no default origin (`docs/offline-routing-and-search.md`).
+- [ ] Turn restrictions and roundabout direction: Protomaps tiles carry no restriction relations, so a route can use a banned turn (`data/map/routing/OfflineRouter.kt`).
+- [ ] Make turn costs depend on the driving side (cheaper left turns in India) so loops and left slips are preferred over crossing turns (`data/map/routing/OfflineRouter.kt`).
+- [ ] Measure graph build time and memory for long trips (60-350 km at zoom 14) on a mid-range phone, and add a hierarchical or highway-only pass if it is too slow (`data/map/routing/PmtilesRoutingProvider.kt`).
+- [ ] Prefer local street names over `ref` codes such as "SHU88" in instructions when a nearby segment carries a name.
+- [ ] Show a distinct rerouting state on the watch; today it sees `OFF_ROUTE` until the new route revision arrives.
+- [ ] Add a unit test for `NavigationService.watchForReroute` timing (4 s wait, 12 s cooldown); it is only covered on the emulator today.
+- [x] On the first fix, `RouteTracker` could match either leg of a route that goes out and back along the same line and then report arrival at the start; matches are now measured from the start of the route, the same rule that keeps cloverleaf loops on route (`data/navigation/RouteTracker.kt`).
+- [ ] Pass the rider's course when planning from Explore while moving, as rerouting already does (`ui/RadrAppViewModel.kt`).
+
 ### Deferred (v2+)
-- [ ] Full on-device offline route calculation and offline rerouting (Valhalla routing tiles on phone).
+- [ ] Full on-device offline route calculation and offline rerouting (Valhalla routing tiles on phone). A basic PMTiles router now covers regional trips; see the section above.
 - [ ] Hosted regional PMTiles catalog (`pmtiles extract`, R2/S3 hosting, resumable downloads) if moving beyond personal/closed-beta MVP.
-- [ ] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass.
+- [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).
 
 ## Done
 
+- [x] Fixed false off-route and reroute on loops that cross their own route (Kathipara cloverleaf) and on round trips whose first fix is nearer the way back, found on an emulator ride to a pinned end point (`data/navigation/RouteTracker.kt`, `docs/offline-routing-and-search.md`) (2026-12-20).
+- [x] Added offline routing, place search and rerouting from the installed `.pmtiles`, planning from real GPS, and a South India test map; checked on emulators against recorded Vandalur and Guindy routes (`docs/offline-routing-and-search.md`) (2026-12-19).
+- [x] Implemented the M3 HUD prototype across `:core:protocol`, `:app` and `:wear` (additive Sidecar pose, route, corridor, theme-token and HUD-style extensions; Material 3 phone UI with Theme Studio, saved pins, ride log, GPX and local-first account; Wear Compose M3 Chase Radar 2D/3D with ambient wireframe) and verified it on paired emulators (`docs/m3-hud-prototype-implementation.md`) (2026-12-19).
 - [x] Implemented M2 Closed-Beta MVP (Stadia Pelias geocoder, motion-lockout guard, first-run rider safety notice, opt-in phone TTS with audio ducking, edge-to-edge `Theme.kt` cleanup, and attribution/licensing checklist) (`docs/m2-closed-beta-mvp.md`) (2026-12-19).
 - [x] Installed vetted Android/Wear OS and UI design skills (`wear-compose-m3`, `edge-to-edge`, `adaptive`, `jetpack-compose-performance`, `mobile-android-design`) (2026-12-19).
 - [x] Implemented M1 Riding Prototype across `:app` and `:wear` (SAF atomic `.pmtiles` region manager, Stadia Maps Valhalla routing + pin-drop preview, `ActiveRouteStore` persistence, `DataStore` settings sync, Wear OS maneuver-arrow HUD + live interpolation + directional haptics) (`docs/m1-riding-prototype.md`) (2026-12-19).

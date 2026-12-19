@@ -1,6 +1,6 @@
 # Sidecar Phone-to-Watch Protocol Specification (v1)
 
-Status: Approved baseline (2026-12-19, validated via multi-model council review).
+Status: Approved baseline (2026-12-19, validated via multi-model council review). Extended 2026-12-19 with the Chase Radar HUD additions (rider pose, route polyline, corridor geometry, theme tokens, HUD style); every addition is optional on the wire, so v1 peers built before it keep working.
 
 All wire DTOs, path constants, capability names, and serialization codecs defined here live in the pure Kotlin/JVM `:core:protocol` Gradle module shared by `:app` and `:wear`.
 
@@ -10,14 +10,16 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 
 | Path | Transport | Direction | Trigger / Cadence | Notes |
 |---|---|---|---|---|
-| `/radr/v1/route` | `DataClient` (`setUrgent()`) | Phone -> Watch | Route start or reroute only | Route metadata (`routeId`, `routeRevision`, `destinationLabel`, `riderProfile`, `totalDistanceMeters`); keep well under 100 KB limit |
+| `/radr/v1/route` | `DataClient` (`setUrgent()`) | Phone -> Watch | Route start or reroute only | Route metadata (`routeId`, `routeRevision`, `destinationLabel`, `riderProfile`, `totalDistanceMeters`) plus the optional simplified `poly` route line (section 4.3); keep well under 100 KB limit |
 | `/radr/v1/session` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session lifecycle transition | Authoritative state (`IDLE`, `NAVIGATING`, `OFF_ROUTE`, `REROUTING`, `ARRIVED`) and active `sessionId` |
 | `/radr/v1/nav_snapshot` | `DataClient` (`setUrgent()`) | Phone -> Watch | Maneuver change or state change only | Low-rate recovery snapshot so a reconnecting or restarted watch immediately renders current turn without waiting |
-| `/radr/v1/settings` | `DataClient` | Phone -> Watch | User changes theme, units, or haptic prefs | Durable preferences (`themeId`, `unitSystem`, `hapticsEnabled`) |
+| `/radr/v1/settings` | `DataClient` | Phone -> Watch | User changes theme, units, haptic or HUD prefs (debounced 260 ms) | Durable preferences (`themeId`, `unitSystem`, `hapticsEnabled`, `riderProfile`, `hudStyle`, `mirrorHazards`, `showBuildings`) |
+| `/radr/v1/corridor` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session start, then each time the rider moves 250 m from the last corridor origin | Nearby roads, water, buildings and hazards in origin-relative meters (section 4.4) so `:wear` never decodes map tiles |
+| `/radr/v1/theme_tokens` | `DataClient` (`setUrgent()`) | Phone -> Watch | Theme Studio change (debounced 260 ms) or forced resync | Active theme key, its 12 per-layer tokens, and every built-in plus saved custom theme (section 4.5) |
 | `/radr/v1/nav` | `MessageClient` | Phone -> Watch | Adaptive during `NAVIGATING`: up to 1 Hz on change, plus mandatory 2-3s heartbeat when unchanged | Ephemeral, self-contained live maneuver + progress tick sent to the watch node discovered via `CapabilityClient` |
-| `/radr/v1/cmd` | `MessageClient` | Watch -> Phone | User tap on watch | Idempotent commands (`SET_THEME`, `STOP_NAV`, `REQUEST_SYNC`) |
+| `/radr/v1/cmd` | `MessageClient` | Watch -> Phone | User tap on watch | Idempotent commands (`SET_THEME`, `STOP_NAV`, `REQUEST_SYNC`, `SET_HUD_STYLE`) |
 | `/radr/v1/ack` | `MessageClient` | Phone -> Watch | Immediately after handling `/radr/v1/cmd` | Acknowledges `commandId` with `accepted` / `reason` |
-| `/radr/v1/sync` | `MessageClient` | Phone -> Watch | Response to `REQUEST_SYNC` | Full current session + maneuver snapshot |
+| `/radr/v1/sync` | `MessageClient` | Phone -> Watch | Response to `REQUEST_SYNC` | Full current session + maneuver snapshot, plus the latest `tokens` and `corridor` when known |
 
 ## 2. Capabilities and Manifest Configuration
 
@@ -25,6 +27,7 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
   - `:app` advertises `radr_phone_v1`.
   - `:wear` advertises `radr_watch_v1`.
   - Both sides discover peers via `CapabilityClient.getCapability(..., FILTER_REACHABLE)` and observe `CAPABILITY_CHANGED`. Never assume only one node is connected; prefer the nearby (`isNearby`) reachable node advertising the matching versioned capability.
+  - GMS capability replication can lag on emulators and right after install, so the phone falls back to `NodeClient.connectedNodes` (nearby first) for `/radr/v1/nav` messages. The Settings watch card shows such a node as "Paired" rather than "Connected" until the `radr_watch_v1` capability is visible.
 - **Watch manifest (`wear/src/main/AndroidManifest.xml`)**:
   - Set `com.google.android.wearable.standalone` to `false`.
   - Bind `DataLayerListenerService` with `DATA_CHANGED`, `MESSAGE_RECEIVED`, and `CAPABILITY_CHANGED` intent filters using `android:scheme="wear"`, `android:host="*"`, and `android:pathPrefix="/radr/v1/"` (do not use glob wildcards like `/radr/*`).
@@ -34,7 +37,8 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 
 - **Format**: `kotlinx.serialization` compact JSON (`Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }`) for v1 simplicity, small payload footprint (~200-300 bytes per tick), and readable `adb logcat` diagnostics. Revisit Protobuf/CBOR only if hardware profiling shows serialization or BLE payload bottlenecks.
 - **Version safety**: Every envelope carries `protocolVersion: Int = 1`. Unknown enum values (such as a future maneuver type) must deserialize safely to an `UNKNOWN` fallback rather than throwing. Maintain golden JSON fixture tests in `:core:protocol`.
-- **Module purity**: `:core:protocol` uses `ThemeId` (`GREEN_CRT`, `VECTOR`, `RACE_TRACK`) and `RiderProfile` (`MOTORCYCLE`, `BICYCLE`) enums only -- never Android `Color`, Compose types, or GMS Wearable types.
+- **Module purity**: `:core:protocol` uses plain enums (`ThemeId`, `RiderProfile`, `WatchHudStyle`, `CorridorRoadClass`, ...), `#RRGGBB` hex strings for colors, and integer or encoded-string geometry only -- never Android `Color`, Compose types, or GMS Wearable types.
+- **Additive rule**: New fields are always optional with a safe default, new enum values always have an `UNKNOWN` fallback, and nothing already on the wire is renamed or removed. A watch that predates a field simply ignores it; a phone that predates a field leaves it absent and the watch falls back (for example to the Turn-Only HUD when no pose or route arrives).
 
 ## 4. Wire Payloads
 
@@ -60,23 +64,100 @@ Every tick is self-contained so the watch can render without depending on earlie
   "etaSec": 1797672620,
   "cue": "ADVANCE",
   "theme": "GREEN_CRT",
-  "units": "METRIC"
+  "units": "METRIC",
+  "lat": 13.058012,
+  "lon": 80.254031,
+  "hdg": 0,
+  "legM": 1145
 }
 ```
 
 - `sid` (`sessionId`), `rev` (`routeRevision`), `seq` (`sequenceNumber`): Monotonically increasing ordering keys per session. The watch **must reject** messages with an older `sid` (once superseded by a newer `session`), lower `rev`, or `seq <= lastAppliedSeq` within the same `(sid, rev)` so a delayed `DataItem` can never resurrect an obsolete turn.
 - `road`: Truncated on the phone (max 48 UTF-8 characters) to keep payloads bounded and legible on small watch screens.
 - `cue`: Optional haptic cue stage computed on the phone (`NONE`, `ADVANCE`, `IMMINENT`, `OFF_ROUTE`, `ARRIVED`), deduplicated on the watch by `(sid, rev, mid, cue)`.
+- `lat`, `lon` (optional): Rider pose quantized to 6 decimals (about 0.1 m) so identical fixes serialize identically. The watch keeps the previous pose of the same session when a tick omits it, so a GPS gap does not blank the radar.
+- `hdg` (optional): Course over ground in whole degrees, normalized to `0..359` (359.7 rounds to 0). The Chase Radar is heading-up, so the map rotates by `-hdg`.
+- `legM` (optional): Length in meters of the leg that ends at the current maneuver. The watch draws the next-turn perimeter bar as `1 - distM / legM`, clamped to `0..1`, and hides it when `legM` is absent or not positive.
+- `mtype` values: `DEPART`, `TURN_LEFT`, `TURN_RIGHT`, `SLIGHT_LEFT`, `SLIGHT_RIGHT`, `SHARP_LEFT`, `SHARP_RIGHT`, `STRAIGHT`, `UTURN`, `MERGE`, `FORK`, `ROUNDABOUT`, `EXIT_ROUNDABOUT`, `ARRIVE`, with `UNKNOWN` as the decode fallback.
 
 ### 4.2 Watch Commands (`/radr/v1/cmd`)
 
 All commands are idempotent and carry `commandId` (UUID):
 
-- `SET_THEME(commandId, themeId)`: Absolute theme selection (never relative `CYCLE_THEME`, which double-advances on retry).
+- `SET_THEME(commandId, themeId, tid?)`: Absolute theme selection (never relative `CYCLE_THEME`, which double-advances on retry). When `tid` (a theme key from `/radr/v1/theme_tokens`, built-in or `CUSTOM_*`) is present and known to the phone it wins; otherwise the phone falls back to `themeId`. Unknown keys and `themeId` values of `UNKNOWN` or `CUSTOM` without a valid `tid` are rejected with `invalid_theme`.
 - `STOP_NAV(commandId, sessionId)`: Stops only the specified `sessionId`; ignored if `sessionId` does not match the active phone session. Confirmation-guarded on the watch UI to prevent accidental gloved taps.
 - `REQUEST_SYNC(commandId, knownSessionId, knownRevision)`: Requests `/radr/v1/sync` snapshot from the phone.
+- `SET_HUD_STYLE(commandId, hud)`: Absolute HUD style (`CHASE_RADAR_2D`, `CHASE_RADAR_3D`, `TURN_ONLY`). The phone persists it and republishes `/radr/v1/settings`; a missing or `UNKNOWN` value is rejected with `invalid_hud_style`.
+
+```json
+{ "v": 1, "cid": "cmd-uuid", "type": "SET_THEME", "theme": "CUSTOM", "tid": "CUSTOM_DUSK_RUN", "ts": 1797672000000 }
+```
 
 The phone remains authoritative: the watch displays a subtle pending indicator until `/radr/v1/ack` or updated state arrives, and the phone deduplicates recently processed `commandId` values.
+
+### 4.3 Route Polyline (`poly` on `/radr/v1/route`)
+
+- Encoding: Google encoded-polyline algorithm, `lat,lon` order, precision 5 (about 1.1 m), implemented by `SidecarPolyline` in `:core:protocol`.
+- Simplification: Douglas-Peucker in local meters starting at a 2 m tolerance, raised until the line fits `MAX_ROUTE_POLYLINE_POINTS` (1,500), which keeps the DataItem well under the 100 KB limit.
+- The watch decodes it once per `(sid, rev)` into a local metric plane and draws the remaining route ribbon ahead of the rider. A route that arrives before its `session` is held as pending and applied when the matching session lands.
+
+### 4.4 Corridor Geometry (`/radr/v1/corridor`)
+
+The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips features to a 700 m radius around the rider, and sends compact geometry so the watch never parses MVT or MapLibre tiles:
+
+```json
+{
+  "v": 1,
+  "sid": "session-uuid",
+  "seq": 3,
+  "lat": 13.0580,
+  "lon": 80.2540,
+  "r": 700,
+  "roads": [{ "c": "MAJOR", "p": "<encoded meter pairs>" }],
+  "water": ["<encoded meter ring>"],
+  "bldg": [{ "p": "<encoded meter ring>", "h": 12 }],
+  "haz": "<encoded meter points>",
+  "ts": 1797672000000
+}
+```
+
+- Coordinates: Every `p`, `water` ring and `haz` string is an encoded-polyline stream of integer `(east, north)` meter pairs relative to the corridor origin `lat,lon`, delta-encoded per component. Malformed strings decode to an empty array instead of throwing on the watch render path.
+- Road classes (`c`): `MAJOR` (highway, major_road), `MEDIUM` (major_road whose `kind_detail` is secondary or tertiary, including `_link`, because Protomaps v4 emits no medium_road kind; a legacy medium_road kind also maps here), `MINOR` (minor_road, other), `PATH` (path), with `UNKNOWN` as the decode fallback. Roads are listed minor-first so a painter's-order renderer draws major roads on top.
+- Buildings: Footprint ring plus height `h` in meters (default 8, clamped to 3..250), capped at 260 buildings nearest the rider. The watch extrudes them in the 3D chase camera and sorts them far-to-near (painter's algorithm).
+- Hazards: Point features of kind `speed_camera`, `traffic_signals`, `level_crossing` or `railway_crossing`. The watch draws them only when `settings.hazards` is true.
+- Budget: Until the JSON fits `MAX_CORRIDOR_PAYLOAD_BYTES` (48,000) the phone drops, farthest or smallest first, buildings, then paths, minor roads, water, medium roads, major roads, and finally hazards. If it still cannot fit, no corridor is sent and the watch keeps drawing the route ribbon alone.
+- Refresh: A new corridor (`seq` + 1) is sent once the rider is 250 m from the last origin. The watch accepts a corridor only for the active `sid` and holds an early one as pending, like the route.
+
+### 4.5 Theme Tokens (`/radr/v1/theme_tokens`)
+
+```json
+{
+  "v": 1,
+  "active": "GREEN_CRT",
+  "tokens": {
+    "id": "GREEN_CRT", "label": "Green CRT", "inspo": "CRT Phosphor Terminal",
+    "hud": "#39FF14", "bg": "#000000",
+    "major": { "c": "#39FF14", "w": 4.5, "o": 1.0 },
+    "med": { "c": "#15803D", "w": 2.6, "o": 1.0 },
+    "minor": { "c": "#0C2B17", "w": 1.4, "o": 1.0 },
+    "glow": { "c": "#39FF14", "w": 5.6, "o": 1.0 },
+    "route": { "c": "#FFFFFF", "w": 5.6, "o": 1.0 },
+    "water": { "c": "#03150B", "w": 1.0, "o": 1.0 },
+    "bldg": { "c": "#0B120E", "w": 1.0, "o": 1.0 },
+    "labels": { "c": "#D1FAE5", "w": 1.0, "o": 0.8 },
+    "bike": { "c": "#22D3EE", "w": 2.4, "o": 1.0 },
+    "haz": { "c": "#FF6B00", "w": 1.0, "o": 1.0 }
+  },
+  "themes": [ "...every built-in theme, then saved CUSTOM_* themes..." ],
+  "ts": 1797672000000
+}
+```
+
+- Layer tokens: Each of the 10 layers (`major`, `med`, `minor`, `glow`, `route`, `water`, `bldg`, `labels`, `bike`, `haz`) carries color `c` (`#RRGGBB`), width `w` and opacity `o`; together with `hud` (HUD accent) and `bg` (background) they are the 12 per-layer tokens edited in the phone Theme Studio. The exact built-in values live in `ThemeCatalog` and the JSON above is illustrative.
+- Sanitizing: Receivers call `ThemeTokens.sanitized()`, which replaces invalid hex colors with the fallback theme's color, clamps `w` to `0.1..12` and `o` to `0..1`, and trims `id` to 40 and `label` / `inspo` to 32 characters.
+- Built-in keys: `STREET_MAP` (Street Map), `GREEN_CRT` (Green CRT, the default), `CITY_GLOW` (City Glow), `COASTAL` (Coastal), `VECTOR` (Vector), `RACE_TRACK` (Race Track), `STONE_MAP` (Stone Map), `SONAR` (Sonar), `RAIN_MAP` (Rain Map), `NIGHT_VISION` (Night Vision). Keys equal the `ThemeId` enum names, so older peers that only understand `theme` on ticks and settings still render a matching built-in.
+- Custom keys: Saved custom themes use `CUSTOM_<SLUG>` (rider name upper-cased, non-alphanumerics folded to `_`, at most 24 characters, for example `CUSTOM_DUSK_RUN`); unsaved Studio edits use the key `CUSTOM`. Both map to `ThemeId.CUSTOM` on ticks and settings, so a peer without theme tokens keeps its current colors.
+- The watch cycles through `themes` with "Next theme" and sends `SET_THEME` with `tid`; the phone applies it and republishes this path.
 
 ## 5. Heartbeat, Freshness, and Failure State Machine
 
@@ -93,3 +174,4 @@ Never subtract `ts` generated on the phone from the watch's wall clock (device c
     4. On node reconnect, send `REQUEST_SYNC` and converge strictly to the phone's authoritative `/radr/v1/session` + `/radr/v1/nav_snapshot`.
   - `GPS_UNAVAILABLE`: Reported explicitly by the phone when location accuracy degrades or GPS fix is lost; watch displays `GPS lost` without firing haptics.
   - `OFF_ROUTE` / `REROUTING`: Reported by the phone; if offline, displays `Off route - waiting for signal` and suspends obsolete maneuver instructions.
+- **Chase Radar under degraded freshness**: The next-turn perimeter bar is drawn only while `LIVE`. The radar map dims when guidance is dimmed (stale or disconnected), when GPS is lost, or when the rider is off route, and once the 15 s grace window passes the radar is replaced by a signal-lost screen so a stale map never guides a moving rider.

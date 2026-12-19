@@ -1,7 +1,37 @@
 # ui
 
 ## Overview
-Intermediate package grouping UI presentation packages for the Radr Android phone application.
+Material 3 phone UI for Radr: a single `Scaffold` with a four-tab `NavigationBar` (Explore, Saved, Studio, Settings), backed by two `AndroidViewModel`s that read the shared `AppContainer`. Screens keep only local UI state (open sheets, drafts) and receive app state plus an actions holder from `RadrApp`.
+
+## Interface
+- `[RadrApp.kt:RadrTab]`: Enum of the bottom tabs `EXPLORE`, `SAVED`, `STUDIO`, and `SETTINGS`, each with a title and `RadrIcons` icon.
+- `[RadrApp.kt:RadrApp]`: Root `@Composable` taking `app: RadrAppViewModel` and `library: LibraryViewModel`; owns tab, Settings subpage, and Saved subtab selection, one `SnackbarHost` fed by both view models' `messages`, the location permission request, the PMTiles and GPX file pickers, and the Rider Safety Notice dialog.
+- `[RadrAppViewModel.kt:RadrAppViewModel]`: Exposes settings, Theme Studio state, offline regions and the active region, `MapRenderSpec`, route plan, search, ride state mirrored from `NavigationService`, the recoverable route, the idle GPS fix (`currentFix`, every 2 s while location is granted), and watch link status as `StateFlow`s; actions plan routes, start and stop rides, persist settings, edit themes, import and select regions, and resync the watch.
+- `[RadrAppViewModel.kt:RoutePlanState]`, `[RadrAppViewModel.kt:SearchState]`, `[RadrAppViewModel.kt:WatchLinkStatus]`: Immutable UI state for the route preview, the search sheet, and the watch connection row.
+- `[LibraryViewModel.kt:LibraryViewModel]`: Saved pins, ride log, GPX import and ride export, and the local-first account (`signIn`, `syncNow`, `signOut`, `setAutoSync`, `setScope`), split from `RadrAppViewModel` to keep each screen's state small.
+- `[Formatters.kt:RadrFormat]`: Pure formatting for distance, speed, preview minutes, clock and ride dates, profile and HUD style names, file sizes, and maneuver instructions.
 
 ## Subdirectories & Boundaries
-- theme: [./theme/README.md](./theme/README.md) - Jetpack Compose Material 3 dark neon color palettes, `RadrColorTheme`, `RadrTheme`, and `Typography`.
+- theme: [./theme/README.md](./theme/README.md) - `RadrAppTheme` Material 3 light and dark schemes per `AppSeed`, extended warn colors, and `Typography`.
+- explore (no README) - `ExploreScreen`: full-screen `MapLibreHudView` with search pill, quick chips, FAB stack, navigation banner, route preview and active ride sheets; `ExploreSheets.kt` holds `LayersSheet`, `SearchSheet`, and `PinUi`.
+- saved (no README) - `SavedScreen` with Saved Pins, Offline Maps, and Ride Log tabs (`SavedTab`).
+- studio (no README) - `StudioScreen` Theme Studio: built-in and custom HUD themes, per-layer token editor, and `ColorPickerDialog`.
+- settings (no README) - `SettingsScreen` root plus Account & Cloud Sync, Navigation & Rider, Watch Sidecar & Haptics, Extras/GPX/Diagnostics, and Attribution & Privacy subpages (`SettingsSub`); `AccountScreen`.
+- components (no README) - Shared M3 blocks (`SurfaceGroup`, `RadrListItem`, `SyncBadge`, `AvatarBadge`, `SwatchDot`, `StatRow`, ...) and `RadrIcons` stroke icons that avoid an icon library dependency.
+
+## Invariants
+- `[RadrApp.kt:RadrApp]`: `ExploreScreen` stays composed (with semantics cleared) under the other tabs so the MapLibre view and its camera survive tab switches; the bottom bar is hidden on Explore while navigating.
+- `[RadrApp.kt:RadrApp]`: A ride, live GPS or replay, starts only after `ACCESS_FINE_LOCATION` is granted because `NavigationService` is a location-typed foreground service; the request also asks for coarse location and, on API 33+, `POST_NOTIFICATIONS`.
+- `[RadrApp.kt:RadrApp]`: The safety notice appears once settings have loaded and `safetyNoticeAccepted` is false, and cannot be dismissed until accepted.
+- `[RadrAppViewModel.kt:RadrAppViewModel.search]`: Returns `MOTION_LOCK_MESSAGE` without a network call while motion lockout is on and speed is at or above `RiderSafetyPolicy.MOTION_LOCKOUT_SPEED_KMH` (8 km/h); ignores queries under 2 characters and debounces by `SEARCH_DEBOUNCE_MS` (350 ms).
+- `[RadrAppViewModel.kt:RadrAppViewModel.planRouteTo]`: Routes from a live fix under 30 s old, else a fresh fused fix, else the last known location; with none it reports that location is unavailable instead of guessing an origin. `setRiderProfile` re-plans the current destination with the new profile.
+- `[RadrAppViewModel.kt:RadrAppViewModel.setCamera3d]`: One switch drives the phone 3D camera and the watch HUD style (`CHASE_RADAR_3D` or `CHASE_RADAR_2D`), unless the HUD style is `TURN_ONLY`.
+- `[LibraryViewModel.kt:LibraryViewModel.savePin]`: Skips points within `0.00005` degrees of an existing pin; GPX files with no waypoints import a single pin at the track end.
+
+## Side Effects
+- `[RadrApp.kt:RadrApp]`: Launches activity result contracts for permissions, `OpenDocument` (PMTiles and GPX import), and `CreateDocument("application/gpx+xml")` (ride export).
+- `[RadrAppViewModel.kt:RadrAppViewModel]`: `startRide` and `stopRide` start and stop `NavigationService`; routing and search call Stadia Maps with `BuildConfig.STADIA_MAPS_API_KEY` when set, then fall back to the on-device PMTiles router and place search; `refreshWatchLink` queries the Wearable `CapabilityClient` for `SidecarCapabilities.WATCH`, falling back to `NodeClient.connectedNodes`; `forceWatchResync` calls `SidecarStatePublisher.republish()`.
+- `[LibraryViewModel.kt:LibraryViewModel]`: Reads and writes user-picked documents through `ContentResolver`; `IOException`s become snackbar messages instead of crashing.
+
+## Verification
+- Run: `./gradlew :app:testDebugUnitTest`

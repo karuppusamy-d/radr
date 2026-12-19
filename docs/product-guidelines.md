@@ -15,7 +15,7 @@ This document preserves Radr's core product architecture, HUD visual design rule
 
 - **Safety and glanceability**: The HUD must stay readable at a glance while riding.
 - **High contrast on OLED**: Absolute Black (`#000000`) background for OLED power saving, paired with high-contrast neon accents.
-- **Primary accent**: Neon Green (`#39FF14`), with dynamic theme switching (Neon Green, Neon Blue, Neon Orange) that applies immediately across the active screen.
+- **Primary accent**: The HUD accent comes from the active theme (default Green CRT, Neon Green `#39FF14` on black), chosen from 10 built-in themes or a custom Theme Studio theme, and applies immediately on phone and watch. The phone app chrome itself uses Material 3 with a Dark or Light scheme and one of four seed colors.
 - **Error / disconnected state**: Neon Red/Orange for "Reconnecting..." and critical alerts.
 - **Stateless UI components**: Drive views from immutable state objects and keep widgets/composables small, reusable, and preview-friendly (mobile and both round and square watch shapes).
 

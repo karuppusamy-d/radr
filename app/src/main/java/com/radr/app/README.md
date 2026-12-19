@@ -1,23 +1,27 @@
 # app
 
 ## Overview
-Implements the Android phone application launcher activity (`MainActivity`) and initial Jetpack Compose theme-selector screen scaffolding using the `com.radr.app.ui.theme` package.
+Root package of the Android phone app: `RadrApplication` owns the process-wide `AppContainer`, and `MainActivity` hosts the Material 3 `RadrApp` UI from `ui`. Data, map rendering, the navigation foreground service, and watch Sidecar publishing live in the subpackages listed below.
 
 ## Interface
-- `[MainActivity.kt:MainActivity]`: `ComponentActivity` entry point overriding `onCreate(savedInstanceState: Bundle?)` to host `RadrTheme` and `ThemeSelectorScreen`.
-- `[MainActivity.kt:ThemeSelectorScreen]`: Public `@Composable` rendering the title, active theme label, and theme selection buttons for `currentTheme: RadrColorTheme` and `onThemeSelected: (RadrColorTheme) -> Unit`.
-- `[MainActivity.kt:ThemeButton]`: Public `@Composable` button accepting `text: String`, `onClick: () -> Unit`, and `color: Color`.
-- `[MainActivity.kt:ThemeSelectorPreview]`: Public `@Preview` `@Composable` previewing `ThemeSelectorScreen` with `RadrColorTheme.GREEN_CRT`.
-- ui: [./ui/README.md](./ui/README.md) - UI presentation package containing Material 3 neon theme definitions.
+- `[RadrApplication.kt:RadrApplication]`: `Application` subclass (manifest `android:name=".RadrApplication"`) exposing a lazily built `container: AppContainer`.
+- `[RadrApplication.kt:appContainer]`: `Context.appContainer` extension returning the shared `AppContainer` from `applicationContext as RadrApplication`.
+- `[MainActivity.kt:MainActivity]`: `ComponentActivity` entry point that obtains `RadrAppViewModel` and `LibraryViewModel` via `viewModels()` and renders `RadrAppTheme(dark = settings.darkTheme, seed = settings.seed) { RadrApp(...) }`.
+- ui: [./ui/README.md](./ui/README.md) - Material 3 phone UI: `RadrApp` scaffold and tabs, view models, formatters, screens, and `RadrAppTheme`.
+- data (no README) - Repositories and codecs: `account` (local-first account and sync scopes), `gpx` (GPX parse and ride export), `map` (installed `.pmtiles` regions), `map/corridor` (watch radar corridor extraction from PMTiles), `map/pmtiles` (PMTiles v3 reader and MVT decoder), `map/routing` (on-device road graph, A* router and turn instructions from PMTiles), `map/search` (offline place search over PMTiles), `navigation` (Ferrostar and replay engines, route progress tracking, Stadia Valhalla routing, Pelias search, online-then-offline fallbacks, active route persistence), `pins` (saved pins), `ridelog` (ride log and recorder), `settings` (DataStore settings, map layer models, Theme Studio).
+- di (no README) - `AppContainer`, the manual DI root shared by the activity, view models, and `NavigationService`.
+- domain (no README) - Platform-free navigation models, `RoutingProvider`, `Geocoder`, `NavigationEngine`, and `LocationProvider` contracts, and `RiderSafetyPolicy`.
+- map (no README) - `MapLibreHudView` composable, offline style JSON builder, token-to-paint mapping, and live style updates for Theme Studio edits.
+- navigation (no README) - `NavigationService` location foreground service with off-route rerouting, `NavigationSessionCoordinator`, and opt-in voice guidance.
+- sidecar (no README) - Phone side of the watch link: `PhoneSidecarTransport`, `WearablePhoneSidecarTransport` (Wearable Data Layer), and `SidecarStatePublisher`.
 
 ## Invariants
-- `[MainActivity.kt:MainActivity]`: Initializes theme state to `RadrColorTheme.GREEN_CRT` via `remember { mutableStateOf(RadrColorTheme.GREEN_CRT) }`, keeping selection strictly in composition memory without persistence across configuration changes or process death.
-- `[MainActivity.kt:ThemeSelectorScreen]`: Exposes exactly three theme buttons mapping `GREEN` to `RadrColorTheme.GREEN_CRT`, `BLUE` to `RadrColorTheme.VECTOR`, and `ORANGE` to `RadrColorTheme.RACE_TRACK`.
-- `[MainActivity.kt:ThemeButton]`: Fixes button `contentColor` to `com.radr.app.ui.theme.Black` regardless of the passed `color` container color.
+- `[RadrApplication.kt:appContainer]`: Assumes the application class is `RadrApplication`; there is exactly one `AppContainer` per process, shared by the UI and the foreground service.
+- `[MainActivity.kt:MainActivity]`: System bars are transparent, and their icon style follows the in-app `settings.darkTheme` choice rather than the system dark mode.
 
 ## Side Effects
-- `[MainActivity.kt:MainActivity]`: Calls `enableEdgeToEdge()` and `setContent { ... }` in `onCreate` to configure edge-to-edge display and mount the Compose UI hierarchy.
-- `[MainActivity.kt:MainActivity]`: Composes `RadrTheme`, which mutates the host `Activity` window `statusBarColor` and sets `isAppearanceLightStatusBars = false` outside edit mode (`[ui/theme/Theme.kt:RadrTheme]`).
+- `[RadrApplication.kt:RadrApplication]`: `onCreate` calls `container.statePublisher.start()`, so settings and Theme Studio tokens are mirrored to the watch from process start, ride or no ride.
+- `[MainActivity.kt:MainActivity]`: Calls `enableEdgeToEdge` with transparent `SystemBarStyle.dark` bars in `onCreate`, then re-applies `SystemBarStyle.dark` or `SystemBarStyle.light` from a `DisposableEffect` keyed on `settings.darkTheme`.
 
 ## Verification
 - Run: `./gradlew :app:testDebugUnitTest`
