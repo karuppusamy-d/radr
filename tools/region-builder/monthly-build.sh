@@ -324,7 +324,7 @@ cleanup() {
   fi
   if [[ "${KEEP_SERVER}" -eq 1 && "${VM_CREATED}" -eq 1 ]]; then
     # The state dir holds the per-run SSH key (hetzner), so it must outlive the run for ssh and vm-delete to work.
-    local prov="RADR_VM_STATE_DIR='${STATE_DIR}' sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh${PROVIDER_GLOBAL_FLAGS[@]+ ${PROVIDER_GLOBAL_FLAGS[*]}}"
+    local prov="RADR_VM_STATE_DIR='${STATE_DIR}' sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh${PROVIDER_GLOBAL_FLAGS[*]+ ${PROVIDER_GLOBAL_FLAGS[*]}}"
     log "--keep-server set; leaving VM ${SERVER_NAME} running on ${PROVIDER} (billed until deleted)."
     log "Log in:            ${prov} ssh ${SERVER_NAME}"
     log "Delete when done:  ${prov} vm-delete ${SERVER_NAME} && rm -rf '${STATE_DIR}'"
@@ -332,12 +332,15 @@ cleanup() {
   fi
   if [[ "${VM_CREATED}" -eq 1 ]]; then
     log "Trap cleanup: deleting ${PROVIDER} VM ${SERVER_NAME}"
-    provider_call vm-delete "${SERVER_NAME}" || true
+    if ! provider_call vm-delete "${SERVER_NAME}"; then
+      warn "vm-delete failed for ${SERVER_NAME} on ${PROVIDER}. Check provider status and cleanup for billable resources."
+      status=1
+    fi
   fi
   if [[ -n "${STATE_DIR}" && -d "${STATE_DIR}" ]]; then
     rm -rf "${STATE_DIR}"
   fi
-  return "${status}"
+  exit "${status}"
 }
 
 print_dry_run_plan() {
@@ -434,7 +437,7 @@ EOF
 Step 6: Stream R2 secrets over stdin to tmpfs mode 600 env file, fetch published catalog, and build merged catalog.json
   $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "umask 077 && cat > ${REMOTE_R2_ENV} && chmod 600 ${REMOTE_R2_ENV}" <<< "R2_ACCOUNT_ID=<REDACTED>, R2_ACCESS_KEY_ID=<REDACTED>, R2_SECRET_ACCESS_KEY=<REDACTED>, R2_BUCKET=${R2_BUCKET}, R2_PREFIX=${R2_PREFIX}"
   $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm --env-file ${REMOTE_R2_ENV} -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} fetch-catalog --output /data/out/published-catalog.json"
-  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} catalog --out /data/out --output /data/out/catalog.json --merge /data/out/published-catalog.json"
+  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} catalog --out /data/out --output /data/out/catalog.json --merge /data/out/published-catalog.json [--pack <successful_pack_dir> ...]"
 
 Step 7: Publish successful packs and merged catalog to Cloudflare R2, then delete tmpfs env file
 EOF
@@ -459,7 +462,7 @@ EOF
     cat <<EOF
 
 Step 6: Generate plain catalog.json (--skip-publish)
-  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} catalog --out /data/out --output /data/out/catalog.json"
+  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} catalog --out /data/out --output /data/out/catalog.json [--pack <successful_pack_dir> ...]"
 
 Step 7: Publish skipped (--skip-publish)
 EOF
@@ -530,10 +533,11 @@ main() {
 
   local -a target_regions=()
   if [[ "${ALL_ENABLED}" -eq 1 ]]; then
-    local rid_line
+    local rid_line enabled
+    enabled="$(remote_exec "docker run --rm '${DOCKER_IMAGE}' list-regions --enabled-only --format ids")"
     while IFS= read -r rid_line; do
       [[ -n "${rid_line}" ]] && target_regions+=("${rid_line}")
-    done < <(remote_exec "docker run --rm '${DOCKER_IMAGE}' list-regions --enabled-only --format ids")
+    done <<< "${enabled}"
   else
     IFS=',' read -r -a target_regions <<< "${REGIONS_CSV}"
   fi
@@ -547,8 +551,9 @@ main() {
   local -a built_packs=()
   local -a succeeded_regions=()
   local -a failed_regions=()
-  local rid pack_dir
+  local rid pack_dir catalog_packs=""
   for rid in ${target_regions[@]+"${target_regions[@]}"}; do
+    [[ "${rid}" =~ ^[a-z]{2}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "invalid region_id: ${rid}"
     log "Building region ${rid}"
     pack_dir=""
     if pack_dir="$(
@@ -559,7 +564,9 @@ main() {
         -v '${REMOTE_WORK_ROOT}/data:/data' \
         '${DOCKER_IMAGE}' build --region '${rid}' --out /data/out --cache /data/cache --work /data/work \
         2> >(tee '${REMOTE_WORK_ROOT}/data/out/logs/${rid}.log' >&2)" | tail -n 1
-    )" && [[ -n "${pack_dir}" ]]; then
+    )" && [[ "${pack_dir}" =~ ^/data/out/${rid}/[0-9]{8}T[0-9]{6}Z$ ]]; then
+      # A lost SSH response can leave a finished pack on disk that we will never upload.
+      catalog_packs+=" --pack '${pack_dir}'"
       built_packs+=("${pack_dir}")
       succeeded_regions+=("${rid}")
       log "Built ${rid} -> ${pack_dir}"
@@ -574,7 +581,7 @@ main() {
       log "Fetching published catalog from R2 and generating merged catalog.json"
       write_remote_r2_env
       remote_exec "docker run --rm --env-file '${REMOTE_R2_ENV}' -v '${REMOTE_WORK_ROOT}/data:/data' '${DOCKER_IMAGE}' fetch-catalog --output /data/out/published-catalog.json"
-      remote_exec "docker run --rm -v '${REMOTE_WORK_ROOT}/data:/data' '${DOCKER_IMAGE}' catalog --out /data/out --output /data/out/catalog.json --merge /data/out/published-catalog.json"
+      remote_exec "docker run --rm -v '${REMOTE_WORK_ROOT}/data:/data' '${DOCKER_IMAGE}' catalog --out /data/out --output /data/out/catalog.json --merge /data/out/published-catalog.json${catalog_packs}"
 
       log "Publishing ${#built_packs[@]} successful pack(s) and merged catalog to R2 bucket ${R2_BUCKET}"
       for pack_dir in ${built_packs[@]+"${built_packs[@]}"}; do
@@ -584,7 +591,7 @@ main() {
       remote_exec "rm -f '${REMOTE_R2_ENV}'"
     else
       log "Generating plain catalog.json (--skip-publish)"
-      remote_exec "docker run --rm -v '${REMOTE_WORK_ROOT}/data:/data' '${DOCKER_IMAGE}' catalog --out /data/out --output /data/out/catalog.json"
+      remote_exec "docker run --rm -v '${REMOTE_WORK_ROOT}/data:/data' '${DOCKER_IMAGE}' catalog --out /data/out --output /data/out/catalog.json${catalog_packs}"
       log "Skipping R2 publish (--skip-publish)"
     fi
   else

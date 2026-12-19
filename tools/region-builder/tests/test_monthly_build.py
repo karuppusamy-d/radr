@@ -89,7 +89,7 @@ case "$cmd" in
         exit 0
         ;;
     vm-delete)
-        exit 0
+        exit "${FAKE_DELETE_RC:-0}"
         ;;
     billing-note)
         echo "billing: ccx43 in fsn1: see URL; https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/"
@@ -122,12 +122,21 @@ case "$cmd" in
                 fi
                 exit 0
                 ;;
+            *"list-regions"*)
+                echo "in-goa"
+                echo "mc-monaco"
+                exit "${FAKE_LIST_RC:-0}"
+                ;;
             *"build --region "*)
                 rid="$(printf '%s' "$remote_cmd" | sed -n "s/.*build --region '\\([^']*\\)'.*/\\1/p")"
                 printf 'build log for %s\n' "$rid" >"$FAKE_REMOTE_FS/data/out/logs/${rid}.log"
                 if [ "$rid" = "${FAKE_FAIL_REGION:-}" ]; then
                     printf 'FAILED %s\n' "$rid" >>"$FAKE_REMOTE_FS/data/out/logs/${rid}.log"
                     exit 1
+                fi
+                if [ "${FAKE_BAD_PACK:-0}" = "1" ]; then
+                    echo "unexpected output"
+                    exit 0
                 fi
                 pack_dir="/data/out/${rid}/20261220T031500Z"
                 mkdir -p "$FAKE_REMOTE_FS/data/out/${rid}/20261220T031500Z"
@@ -462,3 +471,47 @@ def test_exit_trap_rescues_logs_and_deletes_vm_on_early_failure(tmp_path: Path) 
     calls = prov_log.read_text(encoding="ascii")
     assert "CALL vm-delete " in calls
     assert (out_dir / "logs" / "docker-build.log").is_file()
+
+
+def test_partial_list_failure_aborts_before_any_build(tmp_path):
+    env, log, _, _ = _setup_full_run_sandbox(tmp_path)
+    env["FAKE_LIST_RC"] = "1"
+    res = _run_driver(["--provider", "hetzner", "--all-enabled"], env)
+    assert res.returncode != 0
+    calls = log.read_text()
+    assert "build --region" not in calls and "publish-catalog" not in calls
+    assert "CALL vm-delete" in calls
+
+
+def test_driver_catalog_includes_only_successful_packs(tmp_path):
+    env, log, _, _ = _setup_full_run_sandbox(tmp_path)
+    env["FAKE_FAIL_REGION"] = "mc-monaco"
+    res = _run_driver(["--provider", "hetzner", "--regions", "in-goa,mc-monaco"], env)
+    assert res.returncode == 1
+    catalog = next(line for line in log.read_text().splitlines() if " catalog --out " in line)
+    assert "--pack '/data/out/in-goa/20261220T031500Z'" in catalog and "mc-monaco" not in catalog
+
+
+def test_driver_reports_failed_deletion(tmp_path):
+    env, log, _, _ = _setup_full_run_sandbox(tmp_path)
+    env["FAKE_DELETE_RC"] = "1"
+    res = _run_driver(["--provider", "hetzner", "--regions", "in-goa"], env)
+    assert "CALL vm-delete" in log.read_text()
+    assert res.returncode != 0 and "vm-delete" in res.stderr and "radr-builder-" in res.stderr
+
+
+def test_driver_rejects_invalid_pack_output(tmp_path):
+    env, log, _, _ = _setup_full_run_sandbox(tmp_path)
+    env["FAKE_BAD_PACK"] = "1"
+    res = _run_driver(["--provider", "hetzner", "--all-enabled"], env)
+    assert res.returncode != 0
+    assert "publish --pack" not in log.read_text()
+
+
+def test_all_enabled_builds_every_listed_region(tmp_path):
+    env, log, _, _ = _setup_full_run_sandbox(tmp_path)
+    res = _run_driver(["--provider", "hetzner", "--all-enabled", "--skip-publish"], env)
+    assert res.returncode == 0, res.stderr
+    calls = log.read_text()
+    assert "build --region 'in-goa'" in calls and "build --region 'mc-monaco'" in calls
+    assert "--pack '/data/out/mc-monaco/20261220T031500Z'" in calls
