@@ -59,6 +59,6 @@ dependencies {
     // Standard Wearable Data Layer API
     implementation(libs.play.services.wearable)
 
-    implementation(libs.mapbox.maps.ndk)
-    implementation(libs.mapbox.extension.compose.ndk)
+    // maplibre-compose arrives with Ferrostar's UI module (pre-1.0, so let it pick the version); host MapView in AndroidView until then.
+    implementation(libs.maplibre.android.sdk)
 }
