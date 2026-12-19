@@ -7,6 +7,14 @@ enum class ThemeId {
     GREEN_CRT,
     VECTOR,
     RACE_TRACK,
+    STREET_MAP,
+    CITY_GLOW,
+    COASTAL,
+    STONE_MAP,
+    SONAR,
+    RAIN_MAP,
+    NIGHT_VISION,
+    CUSTOM,
     UNKNOWN,
 }
 
@@ -107,8 +115,32 @@ enum class CommandType {
     SET_THEME,
     STOP_NAV,
     REQUEST_SYNC,
+    SET_HUD_STYLE,
     UNKNOWN,
 }
 
 internal object CommandTypeSerializer :
     SafeEnumSerializer<CommandType>("CommandType", CommandType.entries.toTypedArray(), CommandType.UNKNOWN)
+
+@Serializable(with = WatchHudStyleSerializer::class)
+enum class WatchHudStyle {
+    CHASE_RADAR_2D,
+    CHASE_RADAR_3D,
+    TURN_ONLY,
+    UNKNOWN,
+}
+
+internal object WatchHudStyleSerializer :
+    SafeEnumSerializer<WatchHudStyle>("WatchHudStyle", WatchHudStyle.entries.toTypedArray(), WatchHudStyle.UNKNOWN)
+
+@Serializable(with = CorridorRoadClassSerializer::class)
+enum class CorridorRoadClass {
+    MAJOR,
+    MEDIUM,
+    MINOR,
+    PATH,
+    UNKNOWN,
+}
+
+internal object CorridorRoadClassSerializer :
+    SafeEnumSerializer<CorridorRoadClass>("CorridorRoadClass", CorridorRoadClass.entries.toTypedArray(), CorridorRoadClass.UNKNOWN)

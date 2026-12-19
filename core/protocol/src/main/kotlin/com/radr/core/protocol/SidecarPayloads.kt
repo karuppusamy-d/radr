@@ -22,6 +22,11 @@ data class NavTickPayload(
     @SerialName("cue") val hapticCue: HapticCueStage = HapticCueStage.NONE,
     @SerialName("theme") val themeId: ThemeId = ThemeId.GREEN_CRT,
     @SerialName("units") val unitSystem: UnitSystem = UnitSystem.METRIC,
+    // Rider pose and current step length drive the watch Chase Radar; absent on v1.0 phones.
+    @SerialName("lat") val latitude: Double? = null,
+    @SerialName("lon") val longitude: Double? = null,
+    @SerialName("hdg") val headingDeg: Int? = null,
+    @SerialName("legM") val legDistanceMeters: Int? = null,
 )
 
 @Serializable
@@ -34,6 +39,8 @@ data class RouteMetadataPayload(
     @SerialName("profile") val riderProfile: RiderProfile,
     @SerialName("totalM") val totalDistanceMeters: Int,
     @SerialName("ts") val timestampMs: Long,
+    // Google encoded polyline (precision 5) of the simplified route; see SidecarPolyline.
+    @SerialName("poly") val encodedPolyline: String? = null,
 )
 
 @Serializable
@@ -54,6 +61,9 @@ data class SettingsPayload(
     @SerialName("haptics") val hapticsEnabled: Boolean = true,
     @SerialName("profile") val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
     @SerialName("ts") val timestampMs: Long,
+    @SerialName("hud") val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
+    @SerialName("hazards") val mirrorHazards: Boolean = true,
+    @SerialName("bldg") val showBuildings: Boolean = true,
 )
 
 @Serializable
@@ -65,6 +75,9 @@ data class WatchCommandPayload(
     @SerialName("rev") val knownRevision: Int? = null,
     @SerialName("theme") val themeId: ThemeId? = null,
     @SerialName("ts") val timestampMs: Long,
+    // Theme profile key (built-in name or CUSTOM_*) so watches can select saved custom themes.
+    @SerialName("tid") val themeKey: String? = null,
+    @SerialName("hud") val hudStyle: WatchHudStyle? = null,
 )
 
 @Serializable
@@ -83,5 +96,49 @@ data class SyncSnapshotPayload(
     @SerialName("route") val route: RouteMetadataPayload? = null,
     @SerialName("nav") val nav: NavTickPayload? = null,
     @SerialName("settings") val settings: SettingsPayload? = null,
+    @SerialName("ts") val timestampMs: Long,
+    @SerialName("tokens") val themeTokens: ThemeTokensPayload? = null,
+    @SerialName("corridor") val corridor: CorridorPayload? = null,
+)
+
+// Nearby road, water, building, and hazard geometry around the rider, in integer meters east/north of the origin.
+@Serializable
+data class CorridorPayload(
+    @SerialName("v") val protocolVersion: Int = SidecarConstants.PROTOCOL_VERSION,
+    @SerialName("sid") val sessionId: String,
+    @SerialName("seq") val corridorSequence: Long,
+    @SerialName("lat") val originLatitude: Double,
+    @SerialName("lon") val originLongitude: Double,
+    @SerialName("r") val radiusMeters: Int = SidecarConstants.CORRIDOR_RADIUS_M,
+    @SerialName("roads") val roads: List<CorridorLine> = emptyList(),
+    @SerialName("water") val water: List<String> = emptyList(),
+    @SerialName("bldg") val buildings: List<CorridorBuilding> = emptyList(),
+    @SerialName("haz") val hazards: String? = null,
+    @SerialName("ts") val timestampMs: Long,
+)
+
+@Serializable
+data class CorridorLine(
+    @SerialName("c") val roadClass: CorridorRoadClass,
+    @SerialName("p") val points: String,
+)
+
+@Serializable
+data class CorridorBuilding(
+    @SerialName("p") val ring: String,
+    @SerialName("h") val heightMeters: Int = CorridorDefaults.BUILDING_HEIGHT_M,
+)
+
+object CorridorDefaults {
+    const val BUILDING_HEIGHT_M: Int = 8
+}
+
+@Serializable
+data class ThemeTokensPayload(
+    @SerialName("v") val protocolVersion: Int = SidecarConstants.PROTOCOL_VERSION,
+    @SerialName("active") val activeThemeKey: String,
+    @SerialName("tokens") val activeTokens: ThemeTokens,
+    // Full selectable catalog (10 built-ins then saved custom themes) in watch cycle order.
+    @SerialName("themes") val themes: List<ThemeTokens> = emptyList(),
     @SerialName("ts") val timestampMs: Long,
 )

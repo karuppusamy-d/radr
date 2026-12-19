@@ -9,6 +9,13 @@ object SidecarConstants {
     const val LIVE_THRESHOLD_MS: Long = 4_000L
     const val DELAYED_THRESHOLD_MS: Long = 7_000L
     const val CLEAR_GUIDANCE_THRESHOLD_MS: Long = 15_000L
+
+    // Corridor geometry is refreshed after the rider moves this far from the last corridor origin.
+    const val CORRIDOR_RADIUS_M: Int = 700
+    const val CORRIDOR_REFRESH_DISTANCE_M: Int = 250
+    // Keeps durable DataItems well under the 100 KB Data Layer limit.
+    const val MAX_ROUTE_POLYLINE_POINTS: Int = 1_500
+    const val MAX_CORRIDOR_PAYLOAD_BYTES: Int = 48_000
 }
 
 object SidecarPaths {
@@ -19,6 +26,8 @@ object SidecarPaths {
     const val SESSION: String = "/radr/v1/session"
     const val NAV_SNAPSHOT: String = "/radr/v1/nav_snapshot"
     const val SETTINGS: String = "/radr/v1/settings"
+    const val CORRIDOR: String = "/radr/v1/corridor"
+    const val THEME_TOKENS: String = "/radr/v1/theme_tokens"
 
     // Ephemeral live ticks and commands sent over MessageClient.
     const val NAV: String = "/radr/v1/nav"
