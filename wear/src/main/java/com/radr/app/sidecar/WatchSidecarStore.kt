@@ -19,6 +19,7 @@ import com.radr.core.protocol.WatchFreshnessEvaluator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 data class WatchHudUiState(
     val activeSessionId: String? = null,
@@ -42,13 +43,14 @@ data class WatchHudUiState(
     val clearGuidance: Boolean = false,
 )
 
-// Authoritative watch-side state reducer enforcing monotonic packet ordering, monotonic-clock freshness, and haptic deduplication.
+// Authoritative watch-side state reducer enforcing ordering, monotonic freshness, live interpolation, and haptic dedup.
 class WatchSidecarStore(
     private val monotonicClockMs: () -> Long,
 ) {
     private val orderingGuard = SidecarOrderingGuard()
     private val hapticDeduplicator = HapticCueDeduplicator()
     private var lastPacketElapsedRealtimeMs: Long? = null
+    private var baseDistanceToManeuverMeters: Int? = null
 
     private val _uiState = MutableStateFlow(WatchHudUiState())
     val uiState: StateFlow<WatchHudUiState> = _uiState.asStateFlow()
@@ -79,6 +81,7 @@ class WatchSidecarStore(
         lastPacketElapsedRealtimeMs = now
         if (session.state == SessionState.IDLE) {
             hapticDeduplicator.clear()
+            baseDistanceToManeuverMeters = null
             _uiState.value = _uiState.value.copy(
                 activeSessionId = null,
                 routeRevision = session.routeRevision,
@@ -103,18 +106,21 @@ class WatchSidecarStore(
     }
 
     @Synchronized
-    fun onNavTick(tick: NavTickPayload): HapticCueStage? {
+    fun onNavTick(tick: NavTickPayload, fromLiveMessage: Boolean = false): HapticCueStage? {
         if (!orderingGuard.acceptNavTick(tick)) return null
         val now = monotonicClockMs()
         lastPacketElapsedRealtimeMs = now
+        baseDistanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters
 
         val resolvedTheme = if (tick.themeId == ThemeId.UNKNOWN) _uiState.value.themeId else tick.themeId
         val resolvedUnits = if (tick.unitSystem == UnitSystem.UNKNOWN) _uiState.value.unitSystem else tick.unitSystem
+        val reachable = if (fromLiveMessage) true else _uiState.value.isPhoneReachable
 
         _uiState.value = _uiState.value.copy(
             activeSessionId = if (tick.state == SessionState.IDLE) null else tick.sessionId,
             routeRevision = tick.routeRevision,
             sessionState = tick.state,
+            isPhoneReachable = reachable,
             themeId = resolvedTheme,
             unitSystem = resolvedUnits,
             maneuverType = if (tick.state == SessionState.IDLE) ManeuverType.UNKNOWN else tick.maneuverType,
@@ -140,12 +146,13 @@ class WatchSidecarStore(
 
     @Synchronized
     fun onSyncSnapshot(snapshot: SyncSnapshotPayload): HapticCueStage? {
+        _uiState.value = _uiState.value.copy(isPhoneReachable = true)
         snapshot.settings?.let { onSettings(it) }
         onSessionState(snapshot.session)
         snapshot.route?.let { onRouteMetadata(it) }
         // Never let a historical nav snapshot resurrect an IDLE session.
         if (snapshot.session.state == SessionState.IDLE) return null
-        return snapshot.nav?.let { onNavTick(it) }
+        return snapshot.nav?.let { onNavTick(it, fromLiveMessage = true) }
     }
 
     @Synchronized
@@ -166,8 +173,21 @@ class WatchSidecarStore(
             lastPacketElapsedRealtimeMs = lastPacketElapsedRealtimeMs,
             nowElapsedRealtimeMs = nowElapsedRealtimeMs,
         ).also { eval ->
-            _uiState.value = _uiState.value.copy(
+            val current = _uiState.value
+            val ageMs = eval.ageMs
+            val baseDist = baseDistanceToManeuverMeters
+            val interpolatedDistance = if (eval.allowDistanceInterpolation && baseDist != null && ageMs != null) {
+                val speedMps = current.speedKmh.coerceAtLeast(0) / 3.6
+                val traveledMeters = (speedMps * (ageMs / 1000.0)).roundToInt()
+                (baseDist - traveledMeters).coerceAtLeast(0)
+            } else {
+                // Freeze countdown on DELAYED/STALE/DISCONNECTED rather than advancing blindly.
+                current.distanceToManeuverMeters
+            }
+
+            _uiState.value = current.copy(
                 freshness = eval.freshness,
+                distanceToManeuverMeters = interpolatedDistance,
                 showReconnectingBanner = eval.showReconnectingBanner,
                 dimGuidance = eval.dimGuidance,
                 clearGuidance = eval.clearGuidance,

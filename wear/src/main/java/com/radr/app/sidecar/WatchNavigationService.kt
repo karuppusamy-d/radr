@@ -38,6 +38,7 @@ class WatchNavigationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var watchdogJob: Job? = null
     private var listenersRegistered = false
+    private var sessionInitialized = false
 
     private val messageListener = MessageClient.OnMessageReceivedListener { event ->
         if (event.path.startsWith(SidecarPaths.PREFIX)) {
@@ -76,6 +77,7 @@ class WatchNavigationService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureChannel()
+        WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -83,6 +85,12 @@ class WatchNavigationService : Service() {
             stopServiceCleanly()
             return START_NOT_STICKY
         }
+
+        if (sessionInitialized) {
+            return START_NOT_STICKY
+        }
+        sessionInitialized = true
+        isRunning = true
 
         promoteToOngoingForeground("Radr HUD active")
         registerWearableListeners()
@@ -169,6 +177,8 @@ class WatchNavigationService : Service() {
     }
 
     private fun stopServiceCleanly() {
+        sessionInitialized = false
+        isRunning = false
         watchdogJob?.cancel()
         watchdogJob = null
         unregisterWearableListeners()
@@ -177,6 +187,8 @@ class WatchNavigationService : Service() {
     }
 
     override fun onDestroy() {
+        sessionInitialized = false
+        isRunning = false
         watchdogJob?.cancel()
         unregisterWearableListeners()
         serviceScope.cancel()
@@ -191,7 +203,12 @@ class WatchNavigationService : Service() {
         private const val CHANNEL_ID = "radr_wear_hud"
         private const val NOTIFICATION_ID = 2001
 
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         fun start(context: Context) {
+            if (isRunning) return
             val intent = Intent(context, WatchNavigationService::class.java).apply {
                 action = ACTION_START
             }
@@ -199,6 +216,7 @@ class WatchNavigationService : Service() {
         }
 
         fun stop(context: Context) {
+            if (!isRunning) return
             val intent = Intent(context, WatchNavigationService::class.java).apply {
                 action = ACTION_STOP
             }

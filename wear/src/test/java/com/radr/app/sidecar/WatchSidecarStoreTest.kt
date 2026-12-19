@@ -116,7 +116,7 @@ class WatchSidecarStoreTest {
         store.evaluateFreshness()
         assertTrue(store.uiState.value.clearGuidance)
 
-        // When disconnected, even a newly received tick cannot trigger haptics.
+        // When disconnected, a cached non-live DataItem cannot trigger haptics or clear Reconnecting.
         store.onPhoneReachabilityChanged(false)
         val suppressed = store.onNavTick(
             NavTickPayload(
@@ -129,8 +129,78 @@ class WatchSidecarStoreTest {
                 maneuverType = ManeuverType.TURN_LEFT,
                 distanceToManeuverMeters = 30,
                 hapticCue = HapticCueStage.IMMINENT,
-            )
+            ),
+            fromLiveMessage = false,
         )
         assertNull(suppressed)
+        assertTrue(store.uiState.value.showReconnectingBanner)
+
+        // A live MessageClient tick proves reachability and restores LIVE freshness immediately.
+        val recoveredCue = store.onNavTick(
+            NavTickPayload(
+                sessionId = "s-1",
+                routeRevision = 1,
+                sequenceNumber = 3,
+                timestampMs = 31_000L,
+                state = SessionState.NAVIGATING,
+                maneuverId = "m-2",
+                maneuverType = ManeuverType.TURN_LEFT,
+                distanceToManeuverMeters = 25,
+                hapticCue = HapticCueStage.IMMINENT,
+            ),
+            fromLiveMessage = true,
+        )
+        assertEquals(HapticCueStage.IMMINENT, recoveredCue)
+        assertEquals(FreshnessState.LIVE, store.uiState.value.freshness)
+        assertFalse(store.uiState.value.showReconnectingBanner)
+    }
+
+    @Test
+    fun interpolatesDistanceWhileLiveAndFreezesWhenDelayed() {
+        var nowMs = 10_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+
+        // 72 km/h = 20 m/s; starting at 200 m.
+        store.onNavTick(
+            NavTickPayload(
+                sessionId = "s-interp",
+                routeRevision = 1,
+                sequenceNumber = 1,
+                timestampMs = 10_000L,
+                state = SessionState.NAVIGATING,
+                maneuverId = "m-1",
+                maneuverType = ManeuverType.TURN_RIGHT,
+                distanceToManeuverMeters = 200,
+                speedKmh = 72,
+            ),
+            fromLiveMessage = true,
+        )
+        assertEquals(200, store.uiState.value.distanceToManeuverMeters)
+
+        // After 2 seconds while LIVE -> 200 - 40 = 160 m.
+        nowMs = 12_000L
+        store.evaluateFreshness()
+        assertEquals(FreshnessState.LIVE, store.uiState.value.freshness)
+        assertEquals(160, store.uiState.value.distanceToManeuverMeters)
+
+        // After 5 seconds -> DELAYED, distance must freeze at last live interpolated value (160 m).
+        nowMs = 15_000L
+        store.evaluateFreshness()
+        assertEquals(FreshnessState.DELAYED, store.uiState.value.freshness)
+        assertEquals(160, store.uiState.value.distanceToManeuverMeters)
+    }
+
+    @Test
+    fun directionalHapticPatternsDifferentiateLeftRightAndOffRoute() {
+        val leftAdv = WatchHapticsController.patternFor(HapticCueStage.ADVANCE, ManeuverType.TURN_LEFT)!!
+        val rightAdv = WatchHapticsController.patternFor(HapticCueStage.ADVANCE, ManeuverType.TURN_RIGHT)!!
+        val leftImm = WatchHapticsController.patternFor(HapticCueStage.IMMINENT, ManeuverType.TURN_LEFT)!!
+        val rightImm = WatchHapticsController.patternFor(HapticCueStage.IMMINENT, ManeuverType.TURN_RIGHT)!!
+        val offRoute = WatchHapticsController.patternFor(HapticCueStage.OFF_ROUTE, ManeuverType.STRAIGHT)!!
+
+        assertFalse(leftAdv.contentEquals(rightAdv))
+        assertFalse(leftImm.contentEquals(rightImm))
+        assertTrue(offRoute.size >= 4)
+        assertNull(WatchHapticsController.patternFor(HapticCueStage.NONE, ManeuverType.TURN_LEFT))
     }
 }

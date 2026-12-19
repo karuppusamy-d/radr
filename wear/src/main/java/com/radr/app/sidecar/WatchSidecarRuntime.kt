@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.NavTickPayload
@@ -16,6 +17,10 @@ import com.radr.core.protocol.SidecarPaths
 import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.WatchCommandPayload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
@@ -23,6 +28,19 @@ import java.util.UUID
 object WatchSidecarRuntime {
 
     val store: WatchSidecarStore = WatchSidecarStore(monotonicClockMs = { SystemClock.elapsedRealtime() })
+    private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var settingsLoaded = false
+
+    fun loadPersistedSettings(context: Context) {
+        if (settingsLoaded) return
+        settingsLoaded = true
+        val appContext = context.applicationContext
+        runtimeScope.launch {
+            runCatching { WatchPreferencesRepository(appContext).load() }
+                .onSuccess { store.onSettings(it) }
+        }
+    }
 
     fun handleDataPayload(context: Context, path: String, jsonPayload: String) {
         when (path) {
@@ -39,12 +57,17 @@ object WatchSidecarRuntime {
             SidecarPaths.NAV_SNAPSHOT -> runCatching {
                 val tick = SidecarJson.decodeFromString<NavTickPayload>(jsonPayload)
                 val cue = store.onNavTick(tick)
-                if (cue != null) WatchHapticsController(context).play(cue)
+                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
                 syncWatchServiceLifecycle(context, tick.state.isActiveSession())
             }.onFailure { Log.w(TAG, "Invalid nav_snapshot payload", it) }
 
             SidecarPaths.SETTINGS -> runCatching {
-                store.onSettings(SidecarJson.decodeFromString<SettingsPayload>(jsonPayload))
+                val settings = SidecarJson.decodeFromString<SettingsPayload>(jsonPayload)
+                store.onSettings(settings)
+                val appContext = context.applicationContext
+                runtimeScope.launch {
+                    runCatching { WatchPreferencesRepository(appContext).save(settings) }
+                }
             }.onFailure { Log.w(TAG, "Invalid settings payload", it) }
         }
     }
@@ -53,15 +76,22 @@ object WatchSidecarRuntime {
         when (path) {
             SidecarPaths.NAV -> runCatching {
                 val tick = SidecarJson.decodeFromBytes<NavTickPayload>(data)
-                val cue = store.onNavTick(tick)
-                if (cue != null) WatchHapticsController(context).play(cue)
+                val cue = store.onNavTick(tick, fromLiveMessage = true)
+                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
                 syncWatchServiceLifecycle(context, tick.state.isActiveSession())
             }.onFailure { Log.w(TAG, "Invalid nav tick", it) }
 
             SidecarPaths.SYNC -> runCatching {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
                 val cue = store.onSyncSnapshot(snapshot)
-                if (cue != null) WatchHapticsController(context).play(cue)
+                val maneuverType = snapshot.nav?.maneuverType ?: com.radr.core.protocol.ManeuverType.UNKNOWN
+                if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
+                snapshot.settings?.let { settings ->
+                    val appContext = context.applicationContext
+                    runtimeScope.launch {
+                        runCatching { WatchPreferencesRepository(appContext).save(settings) }
+                    }
+                }
                 syncWatchServiceLifecycle(context, snapshot.session.state.isActiveSession())
             }.onFailure { Log.w(TAG, "Invalid sync snapshot", it) }
         }
@@ -117,15 +147,29 @@ object WatchSidecarRuntime {
         }.onFailure { Log.w(TAG, "Failed to send command ${command.type}", it) }
     }
 
+    fun advertiseWatchCapability(context: Context) {
+        Wearable.getCapabilityClient(context).addLocalCapability(SidecarCapabilities.WATCH)
+    }
+
     suspend fun resolvePreferredPhoneNodeId(context: Context): String? {
-        val info = runCatching {
+        val capNodes = runCatching {
             Wearable.getCapabilityClient(context)
                 .getCapability(SidecarCapabilities.PHONE, CapabilityClient.FILTER_REACHABLE)
                 .await()
-        }.getOrNull() ?: return null
-        val nodes = info.nodes
+                .nodes
+        }.getOrDefault(emptySet())
+        pickPreferredNode(capNodes)?.let { return it.id }
+
+        // Fall back to connectedNodes when GMS static capability replication lags on fresh installs or emulators.
+        val connected = runCatching {
+            Wearable.getNodeClient(context).connectedNodes.await()
+        }.getOrDefault(emptyList())
+        return pickPreferredNode(connected)?.id
+    }
+
+    private fun pickPreferredNode(nodes: Collection<Node>): Node? {
         if (nodes.isEmpty()) return null
-        return nodes.firstOrNull { it.isNearby }?.id ?: nodes.first().id
+        return nodes.firstOrNull { it.isNearby } ?: nodes.first()
     }
 
     private fun syncWatchServiceLifecycle(context: Context, active: Boolean) {

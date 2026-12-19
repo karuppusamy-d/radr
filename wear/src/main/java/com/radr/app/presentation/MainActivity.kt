@@ -7,11 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,7 +47,10 @@ import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -70,6 +75,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambientObserver)
+        WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
+        WatchSidecarRuntime.loadPersistedSettings(applicationContext)
 
         setContent {
             val state by WatchSidecarRuntime.store.uiState.collectAsState()
@@ -117,38 +124,53 @@ fun WatchHudScreen(
 
 @Composable
 private fun AmbientHudContent(state: WatchHudUiState) {
-    // Burn-in-safe low-bit text layout with no large filled shapes.
+    // Burn-in-safe low-bit wireframe layout with no large filled neon surfaces.
     val dimColor = Color(0xFFB0B0B0)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Black)
-            .padding(16.dp),
+            .padding(18.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            if (state.showReconnectingBanner) {
-                Text(text = "Reconnecting...", color = dimColor, fontSize = 14.sp)
-            } else if (state.sessionState == SessionState.IDLE) {
-                Text(text = "RADR IDLE", color = dimColor, fontSize = 14.sp)
-            } else if (state.clearGuidance) {
-                Text(text = "SIGNAL LOST", color = dimColor, fontSize = 14.sp)
-            } else {
-                Text(
-                    text = formatManeuverLabel(state.maneuverType),
-                    color = dimColor,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Normal,
-                )
-                state.distanceToManeuverMeters?.let { dist ->
-                    Text(
-                        text = formatDistance(dist, state.unitSystem),
+            when {
+                state.showReconnectingBanner -> {
+                    Text(text = "Reconnecting...", color = dimColor, fontSize = 14.sp)
+                }
+                state.sessionState == SessionState.IDLE -> {
+                    Text(text = "RADR IDLE", color = dimColor, fontSize = 14.sp)
+                }
+                state.clearGuidance -> {
+                    Text(text = "SIGNAL LOST", color = dimColor, fontSize = 14.sp)
+                }
+                else -> {
+                    ManeuverArrowIcon(
+                        maneuverType = state.maneuverType,
                         color = dimColor,
-                        fontSize = 22.sp,
+                        isAmbient = true,
+                        modifier = Modifier.size(34.dp),
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    state.distanceToManeuverMeters?.let { dist ->
+                        Text(
+                            text = formatDistance(dist, state.unitSystem),
+                            color = dimColor,
+                            fontSize = 22.sp,
+                        )
+                    }
+                    state.roadName?.let { road ->
+                        Text(
+                            text = road,
+                            color = dimColor,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -167,7 +189,7 @@ private fun InteractiveHudContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Black)
-            .padding(14.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -179,28 +201,28 @@ private fun InteractiveHudContent(
                     Text(
                         text = "Reconnecting...",
                         color = NeonOrangePrimary,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
                 state.freshness == FreshnessState.GPS_UNAVAILABLE -> {
                     Text(
                         text = "GPS lost",
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
                 state.sessionState == SessionState.OFF_ROUTE || state.sessionState == SessionState.REROUTING -> {
                     Text(
                         text = "Off route - waiting for signal",
                         color = NeonOrangePrimary,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
             }
 
@@ -219,35 +241,41 @@ private fun InteractiveHudContent(
                 )
             } else if (!state.clearGuidance) {
                 val contentAlpha = if (state.dimGuidance) 0.45f else 1.0f
-                Text(
-                    text = formatManeuverLabel(state.maneuverType),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                state.distanceToManeuverMeters?.let { dist ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ManeuverArrowIcon(
+                        maneuverType = state.maneuverType,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                        isAmbient = false,
+                        modifier = Modifier.size(34.dp),
+                    )
                     Text(
-                        text = formatDistance(dist, state.unitSystem),
+                        text = state.distanceToManeuverMeters?.let { formatDistance(it, state.unitSystem) }
+                            ?: formatManeuverLabel(state.maneuverType, state.sessionState),
                         color = Color.White.copy(alpha = contentAlpha),
-                        fontSize = 26.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
                 state.roadName?.let { road ->
                     Text(
                         text = road,
-                        color = MaterialTheme.colorScheme.secondary.copy(alpha = contentAlpha),
-                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
+                val speedText = formatSpeed(state.speedKmh, state.unitSystem)
+                val etaText = state.etaEpochSeconds?.let { " | ${formatEta(it)}" } ?: ""
                 Text(
-                    text = "${state.speedKmh} km/h",
+                    text = "$speedText$etaText",
                     color = MaterialTheme.colorScheme.onSecondary.copy(alpha = contentAlpha),
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                 )
             }
 
@@ -255,6 +283,7 @@ private fun InteractiveHudContent(
 
             val sid = state.activeSessionId
             if (sid != null && state.sessionState.isActiveSession()) {
+                val compactPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 if (confirmingStop) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -262,15 +291,21 @@ private fun InteractiveHudContent(
                                 confirmingStop = false
                                 onConfirmStop(sid)
                             },
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = compactPadding,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = Black,
                             ),
                         ) {
-                            Text("END")
+                            Text("END", fontSize = 12.sp)
                         }
-                        Button(onClick = { confirmingStop = false }) {
-                            Text("KEEP")
+                        Button(
+                            onClick = { confirmingStop = false },
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = compactPadding,
+                        ) {
+                            Text("KEEP", fontSize = 12.sp)
                         }
                     }
                 } else {
@@ -284,11 +319,17 @@ private fun InteractiveHudContent(
                                 }
                                 onSelectTheme(next)
                             },
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = compactPadding,
                         ) {
-                            Text("THEME")
+                            Text("THEME", fontSize = 12.sp)
                         }
-                        Button(onClick = { confirmingStop = true }) {
-                            Text("STOP")
+                        Button(
+                            onClick = { confirmingStop = true },
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = compactPadding,
+                        ) {
+                            Text("STOP", fontSize = 12.sp)
                         }
                     }
                 }
@@ -297,13 +338,13 @@ private fun InteractiveHudContent(
     }
 }
 
-private fun formatManeuverLabel(type: ManeuverType): String = when (type) {
+private fun formatManeuverLabel(type: ManeuverType, sessionState: SessionState): String = when (type) {
     ManeuverType.TURN_LEFT -> "LEFT"
     ManeuverType.TURN_RIGHT -> "RIGHT"
-    ManeuverType.SLIGHT_LEFT -> "SLIGHT LEFT"
-    ManeuverType.SLIGHT_RIGHT -> "SLIGHT RIGHT"
-    ManeuverType.SHARP_LEFT -> "SHARP LEFT"
-    ManeuverType.SHARP_RIGHT -> "SHARP RIGHT"
+    ManeuverType.SLIGHT_LEFT -> "SLIGHT L"
+    ManeuverType.SLIGHT_RIGHT -> "SLIGHT R"
+    ManeuverType.SHARP_LEFT -> "SHARP L"
+    ManeuverType.SHARP_RIGHT -> "SHARP R"
     ManeuverType.STRAIGHT -> "STRAIGHT"
     ManeuverType.UTURN -> "U-TURN"
     ManeuverType.ROUNDABOUT -> "ROUNDABOUT"
@@ -311,8 +352,8 @@ private fun formatManeuverLabel(type: ManeuverType): String = when (type) {
     ManeuverType.MERGE -> "MERGE"
     ManeuverType.FORK -> "FORK"
     ManeuverType.DEPART -> "DEPART"
-    ManeuverType.ARRIVE -> "ARRIVED"
-    ManeuverType.UNKNOWN -> "FOLLOW ROUTE"
+    ManeuverType.ARRIVE -> if (sessionState == SessionState.ARRIVED) "ARRIVED" else "DEST"
+    ManeuverType.UNKNOWN -> "ROUTE"
 }
 
 private fun formatDistance(meters: Int, unitSystem: UnitSystem): String = when (unitSystem) {
@@ -325,9 +366,19 @@ private fun formatDistance(meters: Int, unitSystem: UnitSystem): String = when (
     }
 }
 
+private fun formatSpeed(speedKmh: Int, unitSystem: UnitSystem): String = when (unitSystem) {
+    UnitSystem.IMPERIAL -> "${(speedKmh * 0.621371).roundToInt()} mph"
+    UnitSystem.METRIC, UnitSystem.UNKNOWN -> "$speedKmh km/h"
+}
+
+private fun formatEta(etaEpochSeconds: Long): String {
+    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+    return formatter.format(Date(etaEpochSeconds * 1_000L))
+}
+
 @WearPreviewDevices
 @Composable
-fun DefaultPreview() {
+fun InteractiveHudPreview() {
     WatchHudScreen(
         state = WatchHudUiState(
             activeSessionId = "preview-sid",
@@ -336,10 +387,31 @@ fun DefaultPreview() {
             themeId = ThemeId.GREEN_CRT,
             maneuverType = ManeuverType.TURN_RIGHT,
             distanceToManeuverMeters = 185,
-            roadName = "MG Road",
-            speedKmh = 46,
+            roadName = "Anna Salai",
+            speedKmh = 48,
+            etaEpochSeconds = 1_797_672_620L,
         ),
         isAmbient = false,
+        onSelectTheme = {},
+        onConfirmStop = {},
+    )
+}
+
+@WearPreviewDevices
+@Composable
+fun AmbientHudPreview() {
+    WatchHudScreen(
+        state = WatchHudUiState(
+            activeSessionId = "preview-sid",
+            sessionState = SessionState.NAVIGATING,
+            freshness = FreshnessState.LIVE,
+            themeId = ThemeId.VECTOR,
+            maneuverType = ManeuverType.TURN_LEFT,
+            distanceToManeuverMeters = 120,
+            roadName = "Marina Beach",
+            speedKmh = 36,
+        ),
+        isAmbient = true,
         onSelectTheme = {},
         onConfirmStop = {},
     )
