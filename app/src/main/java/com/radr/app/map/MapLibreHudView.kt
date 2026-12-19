@@ -2,6 +2,7 @@ package com.radr.app.map
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -18,72 +20,95 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
+import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.SidecarColors
+import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory.circleColor
-import org.maplibre.android.style.layers.PropertyFactory.circleRadius
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
-import org.maplibre.android.style.layers.PropertyFactory.lineCap
-import org.maplibre.android.style.layers.PropertyFactory.lineColor
-import org.maplibre.android.style.layers.PropertyFactory.lineJoin
-import org.maplibre.android.style.layers.PropertyFactory.lineWidth
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.LineString
-import org.maplibre.geojson.Point
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
-private const val ROUTE_SOURCE_ID = "radr-route-source"
-private const val ROUTE_LAYER_ID = "radr-route-layer"
-private const val PIN_SOURCE_ID = "radr-pin-source"
-private const val PIN_LAYER_ID = "radr-pin-layer"
+data class RiderMarker(val point: GeoPoint, val headingDegrees: Double?)
+
+private const val FOLLOW_ZOOM = 16.5
+private const val TILT_3D_DEGREES = 58.0
+private const val TILT_FIT_ZOOM_OUT = 0.8
+private const val CAMERA_EASE_MS = 650
+private const val FOLLOW_EASE_MS = 900
+private const val FIT_MARGIN_DP = 48f
+private const val DEFAULT_ZOOM = 13.0
+private val DEFAULT_TARGET = LatLng(13.0604, 80.2580)
+
+private data class CameraInsets(val left: Double, val top: Double, val right: Double, val bottom: Double) {
+    fun toArray(): DoubleArray = doubleArrayOf(left, top, right, bottom)
+}
+
+// Camera bookkeeping that must survive recomposition without causing one.
+private class CameraMemory(var handledRecenter: Int) {
+    var styleGeneration = 0
+    var lastFittedRoute: List<GeoPoint>? = null
+    var cameraPlaced = false
+    // A region-wide fit is only a placeholder until the first GPS fix arrives.
+    var placedOnRegionOnly = false
+}
 
 @Composable
 fun MapLibreHudView(
-    themeId: ThemeId,
     pmtilesFile: File?,
+    spec: MapRenderSpec,
+    routeGeometry: List<GeoPoint>,
+    destinationPin: GeoPoint?,
+    savedPins: List<GeoPoint>,
+    rider: RiderMarker?,
+    followRider: Boolean,
+    cameraPadding: PaddingValues,
+    onMapLongClick: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
-    routeGeometry: List<GeoPoint> = emptyList(),
-    destinationPin: GeoPoint? = null,
-    onMapLongClick: (GeoPoint) -> Unit = {},
-    initialLatitude: Double = 13.0604,
-    initialLongitude: Double = 80.2580,
-    initialZoom: Double = 13.5,
+    recenterRequests: Int = 0,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val latestLongClick by rememberUpdatedState(onMapLongClick)
+    val latestSpec by rememberUpdatedState(spec)
+    val tokens = spec.effectiveTokens
+    val backgroundArgb = SidecarColors.toArgb(tokens.background)
 
     remember(context) { MapLibre.getInstance(context) }
 
     val mapView = remember {
-        MapView(context).apply {
-            onCreate(null)
-        }
+        // The Explore screen shows a persistent "<region> | (c) OpenStreetMap" pill, so the MapLibre logo and attribution button stay off.
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .logoEnabled(false)
+            .attributionEnabled(false)
+            .foregroundLoadColor(backgroundArgb)
+        MapView(context, options).apply { onCreate(null) }
     }
-
-    var mapRef by remember { mutableStateOf<MapLibreMap?>(null) }
-    var cameraInitialized by remember { mutableStateOf(false) }
-
-    val styleJson = remember(pmtilesFile?.absolutePath, themeId) {
-        OfflineMapStyleBuilder.buildStyleJson(pmtilesFile = pmtilesFile, themeId = themeId)
-    }
+    val memory = remember { CameraMemory(handledRecenter = recenterRequests) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var loadedStyle by remember { mutableStateOf<Style?>(null) }
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -104,109 +129,224 @@ fun MapLibreHudView(
         }
     }
 
-    LaunchedEffect(styleJson) {
-        mapView.getMapAsync { map ->
-            mapRef = map
-            map.uiSettings.isAttributionEnabled = false
-            map.uiSettings.isLogoEnabled = false
-            if (!cameraInitialized) {
-                map.cameraPosition = CameraPosition.Builder()
-                    .target(LatLng(initialLatitude, initialLongitude))
-                    .zoom(initialZoom)
-                    .build()
-                cameraInitialized = true
-            }
-            map.addOnMapLongClickListener { latLng ->
+    DisposableEffect(mapView) {
+        var disposed = false
+        mapView.getMapAsync { readyMap ->
+            if (disposed) return@getMapAsync
+            readyMap.uiSettings.isLogoEnabled = false
+            readyMap.uiSettings.isAttributionEnabled = false
+            readyMap.cameraPosition = CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
+            readyMap.addOnMapLongClickListener { latLng ->
                 latestLongClick(GeoPoint(latLng.latitude, latLng.longitude))
                 true
             }
-            map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
-                applyRouteAndPinOverlay(style, routeGeometry, destinationPin, themeId)
+            readyMap.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    memory.cameraPlaced = true
+                    memory.placedOnRegionOnly = false
+                }
+            }
+            map = readyMap
+        }
+        onDispose { disposed = true }
+    }
+
+    // Token edits and overlay toggles are applied live below; only the tile file or the flat/extruded building switch restyles.
+    val extrudeBuildings = spec.camera3d && pmtilesFile != null
+    LaunchedEffect(map, pmtilesFile?.absolutePath, extrudeBuildings) {
+        val readyMap = map ?: return@LaunchedEffect
+        val generation = ++memory.styleGeneration
+        loadedStyle = null
+        val current = latestSpec
+        val accent = current.effectiveTokens.hudAccent
+        val builder = Style.Builder()
+            .fromJson(OfflineMapStyleBuilder.buildStyleJson(pmtilesFile, current))
+            .withImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accent, density.density))
+            .withImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accent, density.density))
+        readyMap.setStyle(builder) { style ->
+            if (generation == memory.styleGeneration) loadedStyle = style
+        }
+    }
+
+    val style = loadedStyle
+    val region by produceState<PmtilesRegion?>(initialValue = null, pmtilesFile?.absolutePath) {
+        value = pmtilesFile?.let { file -> withContext(Dispatchers.IO) { PmtilesRegionCache.regionFor(file) } }
+    }
+    LaunchedEffect(style, tokens) { style?.let { MapStyleRuntime.applyTokens(it, tokens) } }
+    LaunchedEffect(style, tokens.hudAccent) {
+        style?.let { MapStyleRuntime.updateRiderImages(it, tokens.hudAccent, density.density) }
+    }
+    LaunchedEffect(style, spec.overlays) { style?.let { MapStyleRuntime.applyOverlays(it, spec.overlays) } }
+    LaunchedEffect(style, routeGeometry) { style?.let { MapStyleRuntime.setRoute(it, routeGeometry) } }
+    LaunchedEffect(style, destinationPin) {
+        style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_DESTINATION, listOfNotNull(destinationPin)) }
+    }
+    LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SAVED_PINS, savedPins) } }
+    LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
+    LaunchedEffect(style, region) { style?.let { MapStyleRuntime.setRegionOutline(it, region) } }
+
+    val insets = with(density) {
+        CameraInsets(
+            left = cameraPadding.calculateLeftPadding(layoutDirection).toPx().toDouble(),
+            top = cameraPadding.calculateTopPadding().toPx().toDouble(),
+            right = cameraPadding.calculateRightPadding(layoutDirection).toPx().toDouble(),
+            bottom = cameraPadding.calculateBottomPadding().toPx().toDouble(),
+        )
+    }
+    val fitMarginPx = with(density) { FIT_MARGIN_DP.dp.toPx().toDouble() }
+    val tilt = if (spec.camera3d) TILT_3D_DEGREES else 0.0
+    val following = followRider && rider != null
+
+    LaunchedEffect(map, following, rider, insets, tilt) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (!followRider || rider == null) return@LaunchedEffect
+        memory.cameraPlaced = true
+        val camera = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true)
+        // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
+        readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(camera), FOLLOW_EASE_MS, false)
+    }
+
+    LaunchedEffect(map, tilt) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (following || abs(readyMap.cameraPosition.tilt - tilt) < 0.5) return@LaunchedEffect
+        readyMap.animateCamera(CameraUpdateFactory.tiltTo(tilt), CAMERA_EASE_MS)
+    }
+
+    LaunchedEffect(map, routeGeometry, following) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (routeGeometry.size < 2) {
+            memory.lastFittedRoute = null
+            return@LaunchedEffect
+        }
+        if (following || memory.lastFittedRoute == routeGeometry) return@LaunchedEffect
+        memory.lastFittedRoute = routeGeometry
+        memory.cameraPlaced = true
+        fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
+    }
+
+    // First placement only: jump to the rider or into the region unless the rider already moved the map.
+    LaunchedEffect(map, rider != null, region) {
+        val readyMap = map ?: return@LaunchedEffect
+        val upgradeToRider = memory.placedOnRegionOnly && rider != null
+        if ((memory.cameraPlaced && !upgradeToRider) || following || routeGeometry.size >= 2) return@LaunchedEffect
+        val currentRider = rider
+        val currentRegion = region
+        val target = readyMap.cameraPosition.target
+        when {
+            currentRider != null -> {
+                readyMap.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = false)),
+                )
+                memory.cameraPlaced = true
+                memory.placedOnRegionOnly = false
+            }
+            currentRegion != null && (target == null || !currentRegion.contains(GeoPoint(target.latitude, target.longitude))) -> {
+                fitPoints(readyMap, currentRegion.outline, tilt, insets, 0.0, animate = false)
+                memory.cameraPlaced = true
+                memory.placedOnRegionOnly = true
             }
         }
     }
 
-    LaunchedEffect(mapRef, routeGeometry, destinationPin, themeId) {
-        val style = mapRef?.style ?: return@LaunchedEffect
-        if (style.isFullyLoaded) {
-            applyRouteAndPinOverlay(style, routeGeometry, destinationPin, themeId)
+    LaunchedEffect(map, recenterRequests) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (recenterRequests == memory.handledRecenter) return@LaunchedEffect
+        memory.handledRecenter = recenterRequests
+        memory.cameraPlaced = true
+        memory.placedOnRegionOnly = false
+        val currentRider = rider
+        val currentRegion = region
+        when {
+            currentRider != null -> readyMap.easeCamera(
+                CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = followRider)),
+                CAMERA_EASE_MS,
+            )
+            routeGeometry.size >= 2 -> fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
+            currentRegion != null -> fitPoints(readyMap, currentRegion.outline, tilt, insets, 0.0, animate = true)
+            else -> readyMap.easeCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder()
+                        .target(DEFAULT_TARGET)
+                        .zoom(DEFAULT_ZOOM)
+                        .bearing(0.0)
+                        .tilt(tilt)
+                        .padding(insets.toArray())
+                        .build(),
+                ),
+                CAMERA_EASE_MS,
+            )
         }
     }
 
-    Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            factory = { mapView },
-            modifier = Modifier.fillMaxSize(),
-        )
-        Text(
-            text = if (pmtilesFile != null) {
-                "${pmtilesFile.name} | ${OfflineMapStyleBuilder.OSM_ATTRIBUTION} | Long-press to route"
-            } else {
-                "Import .pmtiles via MAPS | ${OfflineMapStyleBuilder.OSM_ATTRIBUTION}"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(8.dp),
-        )
+    Box(modifier = modifier.background(Color(backgroundArgb))) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
     }
 }
 
-private fun applyRouteAndPinOverlay(
-    style: Style,
-    routeGeometry: List<GeoPoint>,
-    destinationPin: GeoPoint?,
-    themeId: ThemeId,
+
+private fun riderCamera(
+    map: MapLibreMap,
+    rider: RiderMarker,
+    tilt: Double,
+    insets: CameraInsets,
+    alignToHeading: Boolean,
+): CameraPosition {
+    val heading = rider.headingDegrees?.takeIf { alignToHeading && it.isFinite() }
+    return CameraPosition.Builder()
+        .target(LatLng(rider.point.latitude, rider.point.longitude))
+        .zoom(FOLLOW_ZOOM)
+        .bearing(heading ?: map.cameraPosition.bearing)
+        .tilt(tilt)
+        .padding(insets.toArray())
+        .build()
+}
+
+private fun fitPoints(
+    map: MapLibreMap,
+    points: List<GeoPoint>,
+    tilt: Double,
+    insets: CameraInsets,
+    marginPx: Double,
+    animate: Boolean,
 ) {
-    val accentHex = when (themeId) {
-        ThemeId.VECTOR -> "#00F0FF"
-        ThemeId.RACE_TRACK -> "#FF6B00"
-        ThemeId.GREEN_CRT, ThemeId.UNKNOWN -> "#00FF41"
-    }
-
-    val routeFeatures = if (routeGeometry.size >= 2) {
-        val points = routeGeometry.map { Point.fromLngLat(it.longitude, it.latitude) }
-        FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(points)))
+    if (points.isEmpty()) return
+    val north = points.maxOf { it.latitude }
+    val south = points.minOf { it.latitude }
+    val east = points.maxOf { it.longitude }
+    val west = points.minOf { it.longitude }
+    // A zero-area box has no fitting zoom, so a single point gets the riding zoom instead.
+    val update = if (north - south < 1e-6 && east - west < 1e-6) {
+        CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder()
+                .target(LatLng(north, east))
+                .zoom(FOLLOW_ZOOM)
+                .tilt(tilt)
+                .padding(insets.toArray())
+                .build(),
+        )
     } else {
-        FeatureCollection.fromFeatures(emptyList())
-    }
-
-    val existingRouteSource = style.getSourceAs<GeoJsonSource>(ROUTE_SOURCE_ID)
-    if (existingRouteSource != null) {
-        existingRouteSource.setGeoJson(routeFeatures)
-    } else {
-        style.addSource(GeoJsonSource(ROUTE_SOURCE_ID, routeFeatures))
-        style.addLayer(
-            LineLayer(ROUTE_LAYER_ID, ROUTE_SOURCE_ID).withProperties(
-                lineColor("#FFFFFF"),
-                lineWidth(5.5f),
-                lineCap(Property.LINE_CAP_ROUND),
-                lineJoin(Property.LINE_JOIN_ROUND),
+        val bounds = LatLngBounds.Builder().include(LatLng(north, east)).include(LatLng(south, west)).build()
+        val padding = intArrayOf(
+            (insets.left + marginPx).roundToInt(),
+            (insets.top + marginPx).roundToInt(),
+            (insets.right + marginPx).roundToInt(),
+            (insets.bottom + marginPx).roundToInt(),
+        )
+        // MapLibre sizes tilted fits as if flat, which crops the near end of long routes; fit flat, then back off for the tilt.
+        val flat = if (tilt > 0.0) map.getCameraForLatLngBounds(bounds, padding, 0.0, 0.0) else null
+        if (flat != null) {
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder()
+                    .target(LatLng((north + south) / 2, (east + west) / 2))
+                    .zoom(flat.zoom - TILT_FIT_ZOOM_OUT)
+                    .bearing(0.0)
+                    .tilt(tilt)
+                    .padding(insets.toArray())
+                    .build(),
             )
-        )
+        } else {
+            CameraUpdateFactory.newLatLngBounds(bounds, 0.0, tilt, padding[0], padding[1], padding[2], padding[3])
+        }
     }
-
-    val pinFeatures = if (destinationPin != null) {
-        FeatureCollection.fromFeature(
-            Feature.fromGeometry(Point.fromLngLat(destinationPin.longitude, destinationPin.latitude))
-        )
-    } else {
-        FeatureCollection.fromFeatures(emptyList())
-    }
-
-    val existingPinSource = style.getSourceAs<GeoJsonSource>(PIN_SOURCE_ID)
-    if (existingPinSource != null) {
-        existingPinSource.setGeoJson(pinFeatures)
-    } else {
-        style.addSource(GeoJsonSource(PIN_SOURCE_ID, pinFeatures))
-        style.addLayer(
-            CircleLayer(PIN_LAYER_ID, PIN_SOURCE_ID).withProperties(
-                circleRadius(8.5f),
-                circleColor(accentHex),
-                circleStrokeColor("#FFFFFF"),
-                circleStrokeWidth(2.5f),
-            )
-        )
-    }
+    if (animate) map.easeCamera(update, CAMERA_EASE_MS) else map.moveCamera(update)
 }

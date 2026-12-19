@@ -1,0 +1,125 @@
+package com.radr.app.map
+
+import com.radr.app.map.RadrMapLayers.BACKGROUND
+import com.radr.app.map.RadrMapLayers.BIKE_LANES
+import com.radr.app.map.RadrMapLayers.BUILDINGS_3D
+import com.radr.app.map.RadrMapLayers.BUILDINGS_FLAT
+import com.radr.app.map.RadrMapLayers.DESTINATION_PIN
+import com.radr.app.map.RadrMapLayers.EARTH
+import com.radr.app.map.RadrMapLayers.HAZARDS
+import com.radr.app.map.RadrMapLayers.LABELS_PLACES
+import com.radr.app.map.RadrMapLayers.LABELS_ROADS
+import com.radr.app.map.RadrMapLayers.LANDUSE
+import com.radr.app.map.RadrMapLayers.PMTILES_BOUNDS
+import com.radr.app.map.RadrMapLayers.RIDER
+import com.radr.app.map.RadrMapLayers.RIDER_HALO
+import com.radr.app.map.RadrMapLayers.ROADS_MAJOR
+import com.radr.app.map.RadrMapLayers.ROADS_MEDIUM
+import com.radr.app.map.RadrMapLayers.ROADS_MINOR
+import com.radr.app.map.RadrMapLayers.ROUTE_CORE
+import com.radr.app.map.RadrMapLayers.ROUTE_GLOW
+import com.radr.app.map.RadrMapLayers.SAVED_PINS
+import com.radr.app.map.RadrMapLayers.WATER
+import com.radr.core.protocol.LayerStyleToken
+import com.radr.core.protocol.SidecarColors
+import com.radr.core.protocol.ThemeTokens
+import kotlin.math.roundToInt
+
+// strokeColor is the text halo, fill outline or circle stroke depending on the layer type; width is null where unused.
+data class LayerPaint(
+    val color: String,
+    val width: Float? = null,
+    val opacity: Float = 1f,
+    val blur: Float? = null,
+    val strokeColor: String? = null,
+)
+
+// Pure token-to-paint mapping shared by the style JSON and the runtime setters, so both always agree.
+object MapTokenPaint {
+    // The glow is a wide, faint, blurred line under the core, like the watch HUD route glow.
+    const val ROUTE_GLOW_WIDTH_FACTOR = 2.2f
+    const val ROUTE_GLOW_OPACITY_FACTOR = 0.45f
+    const val ROUTE_GLOW_BLUR_FACTOR = 0.9f
+    const val LANDUSE_OPACITY_FACTOR = 0.55f
+    const val BUILDING_OUTLINE_ALPHA = 0.22f
+    const val EXTRUSION_LIGHTEN = 26
+    const val BOUNDS_WIDTH = 1.5f
+    const val BOUNDS_OPACITY = 0.6f
+    const val RIDER_HALO_OPACITY = 0.22f
+    const val MARKER_STROKE = "#05070A"
+    const val POI_FILL = "#0F172A"
+    const val POI_DEFAULT_COLOR = "#94A3B8"
+
+    // Token widths are design widths at zoom 14; the multipliers keep lines legible from city to street zoom.
+    val WIDTH_ZOOM_STOPS: List<Pair<Float, Float>> = listOf(10f to 0.45f, 14f to 1f, 17f to 1.8f, 20f to 3f)
+
+    val ZOOM_SCALED_LAYERS: Set<String> = setOf(ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, ROUTE_GLOW, ROUTE_CORE)
+
+    // Fixed per-kind stroke colours from the approved prototype (fuel amber, EV cyan, water green), not theme tokens.
+    val POI_KIND_COLORS: Map<String, String> = linkedMapOf(
+        "fuel" to "#FACC15",
+        "charging_station" to "#38BDF8",
+        "drinking_water" to "#34D399",
+        "motorcycle_repair" to "#C084FC",
+        "bicycle" to "#C084FC",
+        "bicycle_repair_station" to "#C084FC",
+        "parking" to POI_DEFAULT_COLOR,
+        "motorcycle_parking" to POI_DEFAULT_COLOR,
+        "bicycle_parking" to POI_DEFAULT_COLOR,
+    )
+
+    fun paintFor(layerId: String, tokens: ThemeTokens): LayerPaint? = when (layerId) {
+        BACKGROUND, EARTH -> LayerPaint(tokens.background)
+        LANDUSE -> LayerPaint(tokens.buildings.color, opacity = round2(tokens.buildings.opacity * LANDUSE_OPACITY_FACTOR))
+        WATER -> LayerPaint(tokens.water.color, opacity = tokens.water.opacity)
+        ROADS_MINOR -> tokens.minorRoads.asLine()
+        ROADS_MEDIUM -> tokens.mediumRoads.asLine()
+        ROADS_MAJOR -> tokens.majorRoads.asLine()
+        BIKE_LANES -> tokens.bikeLanes.asLine()
+        PMTILES_BOUNDS -> LayerPaint(tokens.majorRoads.color, BOUNDS_WIDTH, BOUNDS_OPACITY)
+        ROUTE_GLOW -> with(tokens.routeGlow) {
+            LayerPaint(
+                color = color,
+                width = round2(width * ROUTE_GLOW_WIDTH_FACTOR),
+                opacity = round2(opacity * ROUTE_GLOW_OPACITY_FACTOR),
+                blur = round2(width * ROUTE_GLOW_BLUR_FACTOR),
+            )
+        }
+        ROUTE_CORE -> tokens.routeCore.asLine()
+        BUILDINGS_FLAT -> LayerPaint(
+            color = tokens.buildings.color,
+            opacity = tokens.buildings.opacity,
+            strokeColor = rgba(tokens.hudAccent, BUILDING_OUTLINE_ALPHA),
+        )
+        // Theme building colours sit a few steps above black, so walls are lifted to stay visible when tilted.
+        BUILDINGS_3D -> LayerPaint(lighten(tokens.buildings.color, EXTRUSION_LIGHTEN), opacity = tokens.buildings.opacity)
+        HAZARDS -> LayerPaint(tokens.hazards.color, opacity = tokens.hazards.opacity, strokeColor = MARKER_STROKE)
+        LABELS_ROADS, LABELS_PLACES -> LayerPaint(tokens.labels.color, opacity = tokens.labels.opacity, strokeColor = tokens.background)
+        SAVED_PINS, DESTINATION_PIN -> LayerPaint(tokens.hudAccent, strokeColor = MARKER_STROKE)
+        RIDER_HALO -> LayerPaint(tokens.hudAccent, opacity = RIDER_HALO_OPACITY)
+        RIDER -> LayerPaint(tokens.hudAccent)
+        else -> null
+    }
+
+    fun scaledWidthStops(width: Float): List<Pair<Float, Float>> =
+        WIDTH_ZOOM_STOPS.map { (zoom, factor) -> zoom to round2(width * factor) }
+
+    fun rgba(hex: String, alpha: Float): String {
+        val rgb = channels(hex)
+        return "rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${round2(alpha.coerceIn(0f, 1f))})"
+    }
+
+    fun lighten(hex: String, amount: Int): String =
+        channels(hex).joinToString(separator = "", prefix = "#") {
+            (it + amount).coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
+        }
+
+    private fun channels(hex: String): IntArray {
+        val rgb = SidecarColors.normalize(hex, "#FFFFFF").substring(1).toInt(16)
+        return intArrayOf((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF)
+    }
+
+    private fun LayerStyleToken.asLine(): LayerPaint = LayerPaint(color, width, opacity)
+
+    private fun round2(value: Float): Float = (value * 100f).roundToInt() / 100f
+}

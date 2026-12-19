@@ -1,0 +1,192 @@
+package com.radr.app.map
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.core.graphics.createBitmap
+import com.radr.app.data.settings.MapOverlay
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.SidecarColors
+import com.radr.core.protocol.ThemeTokens
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.BackgroundLayer
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+// Live updates on an already loaded style, so Theme Studio edits and toggles never trigger a full restyle.
+internal object MapStyleRuntime {
+
+    fun applyTokens(style: Style, tokens: ThemeTokens) {
+        if (!style.isFullyLoaded) return
+        for (id in RadrMapLayers.TOKEN_LAYERS) {
+            val layer = style.getLayer(id) ?: continue
+            val paint = MapTokenPaint.paintFor(id, tokens) ?: continue
+            when (layer) {
+                is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(paint.color))
+                is FillLayer -> layer.setProperties(
+                    *listOfNotNull(
+                        PropertyFactory.fillColor(paint.color),
+                        PropertyFactory.fillOpacity(paint.opacity),
+                        paint.strokeColor?.let { PropertyFactory.fillOutlineColor(it) },
+                    ).toTypedArray(),
+                )
+                is LineLayer -> layer.setProperties(
+                    *listOfNotNull(
+                        PropertyFactory.lineColor(paint.color),
+                        PropertyFactory.lineOpacity(paint.opacity),
+                        paint.width?.let { PropertyFactory.lineWidth(widthValue(id, it)) },
+                        paint.blur?.let { PropertyFactory.lineBlur(widthValue(id, it)) },
+                    ).toTypedArray(),
+                )
+                is FillExtrusionLayer -> layer.setProperties(
+                    PropertyFactory.fillExtrusionColor(paint.color),
+                    PropertyFactory.fillExtrusionOpacity(paint.opacity),
+                )
+                is CircleLayer -> layer.setProperties(
+                    *listOfNotNull(
+                        PropertyFactory.circleColor(paint.color),
+                        PropertyFactory.circleOpacity(paint.opacity),
+                        paint.strokeColor?.let { PropertyFactory.circleStrokeColor(it) },
+                    ).toTypedArray(),
+                )
+                is SymbolLayer -> layer.setProperties(
+                    *listOfNotNull(
+                        PropertyFactory.textColor(paint.color),
+                        PropertyFactory.textOpacity(paint.opacity),
+                        paint.strokeColor?.let { PropertyFactory.textHaloColor(it) },
+                    ).toTypedArray(),
+                )
+            }
+        }
+    }
+
+    fun applyOverlays(style: Style, overlays: Set<MapOverlay>) {
+        if (!style.isFullyLoaded) return
+        for (overlay in MapOverlay.entries) {
+            val visibility = if (overlay in overlays) Property.VISIBLE else Property.NONE
+            for (id in RadrMapLayers.layersFor(overlay)) {
+                style.getLayer(id)?.setProperties(PropertyFactory.visibility(visibility))
+            }
+        }
+    }
+
+    fun updateRiderImages(style: Style, accentHex: String, density: Float) {
+        if (!style.isFullyLoaded) return
+        style.addImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accentHex, density))
+        style.addImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accentHex, density))
+    }
+
+    fun setRoute(style: Style, points: List<GeoPoint>) {
+        val features = if (points.size >= 2) {
+            FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(points.map { it.toPoint() })))
+        } else {
+            FeatureCollection.fromFeatures(emptyList())
+        }
+        setSource(style, RadrMapLayers.SOURCE_ROUTE, features)
+    }
+
+    fun setPoints(style: Style, sourceId: String, points: List<GeoPoint>) {
+        setSource(style, sourceId, FeatureCollection.fromFeatures(points.map { Feature.fromGeometry(it.toPoint()) }))
+    }
+
+    fun setRider(style: Style, rider: RiderMarker?) {
+        val features = if (rider == null) {
+            FeatureCollection.fromFeatures(emptyList())
+        } else {
+            val feature = Feature.fromGeometry(rider.point.toPoint())
+            val heading = rider.headingDegrees?.takeIf { it.isFinite() }
+            feature.addBooleanProperty(RadrMapLayers.PROP_HAS_HEADING, heading != null)
+            feature.addNumberProperty(RadrMapLayers.PROP_HEADING, heading ?: 0.0)
+            FeatureCollection.fromFeature(feature)
+        }
+        setSource(style, RadrMapLayers.SOURCE_RIDER, features)
+    }
+
+    fun setRegionOutline(style: Style, region: PmtilesRegion?) {
+        val features = if (region == null) {
+            FeatureCollection.fromFeatures(emptyList())
+        } else {
+            FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(region.outline.map { it.toPoint() })))
+        }
+        setSource(style, RadrMapLayers.SOURCE_PMTILES_BOUNDS, features)
+    }
+
+    private fun setSource(style: Style, sourceId: String, features: FeatureCollection) {
+        if (!style.isFullyLoaded) return
+        style.getSourceAs<GeoJsonSource>(sourceId)?.setGeoJson(features)
+    }
+
+    private fun widthValue(id: String, value: Float): Expression =
+        if (id in MapTokenPaint.ZOOM_SCALED_LAYERS) {
+            Expression.interpolate(
+                Expression.linear(),
+                Expression.zoom(),
+                *MapTokenPaint.scaledWidthStops(value).map { (zoom, width) -> Expression.stop(zoom, width) }.toTypedArray(),
+            )
+        } else {
+            Expression.literal(value)
+        }
+
+    private fun GeoPoint.toPoint(): Point = Point.fromLngLat(longitude, latitude)
+}
+
+// Rider puck from the prototype: an accent arrow with a white rim, or a dot when heading is unknown.
+internal object RiderMarkerBitmaps {
+    private const val ARROW_SIZE_DP = 34f
+    private const val DOT_SIZE_DP = 22f
+
+    fun arrow(accentHex: String, density: Float): Bitmap {
+        val size = (ARROW_SIZE_DP * density).toInt().coerceAtLeast(8)
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val unit = density * 1.3f
+        val cx = size / 2f
+        val cy = size / 2f
+        // Prototype polygon 0,-10 8,8 0,3.5 -8,8, tip pointing north so icon-rotate equals the heading.
+        val path = Path().apply {
+            moveTo(cx, cy - 10f * unit)
+            lineTo(cx + 8f * unit, cy + 8f * unit)
+            lineTo(cx, cy + 3.5f * unit)
+            lineTo(cx - 8f * unit, cy + 8f * unit)
+            close()
+        }
+        canvas.drawPath(path, fillPaint(accentHex))
+        canvas.drawPath(path, rimPaint(1.8f * density))
+        return bitmap
+    }
+
+    fun dot(accentHex: String, density: Float): Bitmap {
+        val size = (DOT_SIZE_DP * density).toInt().coerceAtLeast(8)
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val radius = 7f * density
+        canvas.drawCircle(size / 2f, size / 2f, radius, fillPaint(accentHex))
+        canvas.drawCircle(size / 2f, size / 2f, radius, rimPaint(2.5f * density))
+        return bitmap
+    }
+
+    private fun fillPaint(hex: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = SidecarColors.toArgb(hex)
+    }
+
+    private fun rimPaint(strokeWidth: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        this.strokeWidth = strokeWidth
+        strokeJoin = Paint.Join.ROUND
+        color = android.graphics.Color.WHITE
+    }
+}
+

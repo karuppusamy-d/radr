@@ -1,0 +1,127 @@
+package com.radr.app.map
+
+import com.radr.app.data.map.pmtiles.PmtilesHeader
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.ThemeCatalog
+import com.radr.core.protocol.ThemeId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MapTokenPaintTest {
+
+    private val wireframe = ThemeCatalog.forThemeId(ThemeId.VECTOR)
+
+    @Test
+    fun roadAndBikeLayersReturnTheirTokenValuesUnchanged() {
+        val cases = mapOf(
+            RadrMapLayers.ROADS_MAJOR to wireframe.majorRoads,
+            RadrMapLayers.ROADS_MEDIUM to wireframe.mediumRoads,
+            RadrMapLayers.ROADS_MINOR to wireframe.minorRoads,
+            RadrMapLayers.BIKE_LANES to wireframe.bikeLanes,
+            RadrMapLayers.ROUTE_CORE to wireframe.routeCore,
+        )
+        cases.forEach { (layerId, token) ->
+            assertEquals(layerId, LayerPaint(token.color, token.width, token.opacity), MapTokenPaint.paintFor(layerId, wireframe))
+        }
+    }
+
+    @Test
+    fun surfaceLayersUseBackgroundWaterAndBuildingTokens() {
+        assertEquals(wireframe.background, MapTokenPaint.paintFor(RadrMapLayers.BACKGROUND, wireframe)?.color)
+        assertEquals(wireframe.background, MapTokenPaint.paintFor(RadrMapLayers.EARTH, wireframe)?.color)
+        assertEquals(wireframe.water.color, MapTokenPaint.paintFor(RadrMapLayers.WATER, wireframe)?.color)
+        assertEquals(wireframe.water.opacity, MapTokenPaint.paintFor(RadrMapLayers.WATER, wireframe)?.opacity)
+        val flat = MapTokenPaint.paintFor(RadrMapLayers.BUILDINGS_FLAT, wireframe)
+        assertEquals(wireframe.buildings.color, flat?.color)
+        assertEquals(MapTokenPaint.rgba(wireframe.hudAccent, MapTokenPaint.BUILDING_OUTLINE_ALPHA), flat?.strokeColor)
+    }
+
+    @Test
+    fun routeGlowIsAWiderFainterBlurredRouteGlowToken() {
+        val glow = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_GLOW, wireframe)!!
+        val token = wireframe.routeGlow
+
+        assertEquals(token.color, glow.color)
+        assertEquals(token.width * MapTokenPaint.ROUTE_GLOW_WIDTH_FACTOR, glow.width!!, 0.01f)
+        assertEquals(token.opacity * MapTokenPaint.ROUTE_GLOW_OPACITY_FACTOR, glow.opacity, 0.01f)
+        assertTrue(glow.blur!! > 0f)
+    }
+
+    @Test
+    fun labelsAndMarkersFollowLabelAndAccentTokens() {
+        val labels = MapTokenPaint.paintFor(RadrMapLayers.LABELS_ROADS, wireframe)!!
+        assertEquals(wireframe.labels.color, labels.color)
+        assertEquals(wireframe.labels.opacity, labels.opacity)
+        assertEquals(wireframe.background, labels.strokeColor)
+
+        listOf(RadrMapLayers.DESTINATION_PIN, RadrMapLayers.SAVED_PINS, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER).forEach {
+            assertEquals(it, wireframe.hudAccent, MapTokenPaint.paintFor(it, wireframe)?.color)
+        }
+        assertEquals(wireframe.hazards.color, MapTokenPaint.paintFor(RadrMapLayers.HAZARDS, wireframe)?.color)
+    }
+
+    @Test
+    fun everyTokenLayerHasPaintAndUntokenedLayersHaveNone() {
+        RadrMapLayers.TOKEN_LAYERS.forEach { assertTrue(it, MapTokenPaint.paintFor(it, wireframe) != null) }
+        assertNull(MapTokenPaint.paintFor(RadrMapLayers.POIS, wireframe))
+        assertNull(MapTokenPaint.paintFor("traffic", wireframe))
+    }
+
+    @Test
+    fun scaledWidthStopsKeepTheTokenWidthAtZoom14() {
+        val stops = MapTokenPaint.scaledWidthStops(4.5f)
+
+        assertEquals(4.5f, stops.first { it.first == 14f }.second)
+        assertTrue(stops.zipWithNext().all { (a, b) -> a.first < b.first && a.second <= b.second })
+    }
+
+    @Test
+    fun colourHelpersProduceMapLibreColourStrings() {
+        assertEquals("#1A2939", MapTokenPaint.lighten("#000F1F", 26))
+        assertEquals("#FFFFFF", MapTokenPaint.lighten("#F0F0F0", 26))
+        assertEquals("rgba(0, 240, 255, 0.22)", MapTokenPaint.rgba("#00F0FF", 0.22f))
+    }
+
+    @Test
+    fun regionOutlineIsAClosedRingAroundHeaderBounds() {
+        val region = PmtilesRegion.fromHeader(header(80.2, 13.02, 80.3, 13.11))!!
+
+        assertEquals(5, region.outline.size)
+        assertEquals(region.outline.first(), region.outline.last())
+        assertTrue(region.contains(GeoPoint(13.0604, 80.2580)))
+        assertFalse(region.contains(GeoPoint(12.97, 77.59)))
+        assertEquals(13.065, region.center.latitude, 1e-9)
+        assertNull(PmtilesRegion.fromHeader(header(0.0, 0.0, 0.0, 0.0)))
+    }
+
+    private fun header(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) = PmtilesHeader(
+        specVersion = 3,
+        rootDirectoryOffset = 127,
+        rootDirectoryLength = 0,
+        metadataOffset = 0,
+        metadataLength = 0,
+        leafDirectoryOffset = 0,
+        leafDirectoryLength = 0,
+        tileDataOffset = 0,
+        tileDataLength = 0,
+        addressedTilesCount = 0,
+        tileEntriesCount = 0,
+        tileContentsCount = 0,
+        clustered = true,
+        internalCompression = PmtilesHeader.COMPRESSION_GZIP,
+        tileCompression = PmtilesHeader.COMPRESSION_GZIP,
+        tileType = PmtilesHeader.TILE_TYPE_MVT,
+        minZoom = 0,
+        maxZoom = 15,
+        minLongitude = minLon,
+        minLatitude = minLat,
+        maxLongitude = maxLon,
+        maxLatitude = maxLat,
+        centerZoom = 0,
+        centerLongitude = (minLon + maxLon) / 2,
+        centerLatitude = (minLat + maxLat) / 2,
+    )
+}
