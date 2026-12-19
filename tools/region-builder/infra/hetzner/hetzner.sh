@@ -139,6 +139,28 @@ do_vm_exec() {
         "bash -c \"\$(printf '%s' '$b64' | base64 -d)\""
 }
 
+builder_servers() {
+    hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name
+}
+
+builder_keys() {
+    all_keys="$(hcloud ssh-key list -o noheader -o columns=name)" || return 1
+    printf '%s\n' "$all_keys" | awk '/^radr-builder-key-[a-z0-9-]+[[:space:]]*$/ { print $1 }'
+}
+
+delete_resources() {
+    failed=${1:-0}
+    for s in $servers; do
+        echo "deleting server $s" >&2
+        hcloud server delete "$s" >&2 || failed=1
+    done
+    for k in $keys; do
+        echo "deleting ssh-key $k" >&2
+        hcloud ssh-key delete "$k" >&2 || failed=1
+    done
+    [ "$failed" = 0 ] || fail "could not delete all builder resources"
+}
+
 case "$cmd" in
     check)
         say "tools and credentials"
@@ -188,8 +210,8 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         done
         require_tool hcloud
         require_token
-        servers="$(hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name || true)"
-        keys="$(hcloud ssh-key list -o noheader -o columns=name | grep '^radr-builder-key-' || true)"
+        servers="$(builder_servers)"
+        keys="$(builder_keys)"
         if [ -z "$servers" ] && [ -z "$keys" ]; then
             echo "hetzner: no labelled builder servers or radr-builder-key-* keys found"
             exit 0
@@ -213,14 +235,7 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
                     ;;
             esac
         fi
-        for s in $servers; do
-            echo "deleting server $s"
-            hcloud server delete "$s" || true
-        done
-        for k in $keys; do
-            echo "deleting ssh-key $k"
-            hcloud ssh-key delete "$k" || true
-        done
+        delete_resources
         ;;
 
     vm-create)
@@ -318,15 +333,24 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
             esac
         done
         check_number --timeout-s "$timeout_s"
-        sleep_s="${RADR_VM_WAIT_SLEEP:-5}"
-        elapsed=0
-        while [ "$elapsed" -lt "$timeout_s" ]; do
-            if do_vm_exec "$name" "docker info >/dev/null" >/dev/null 2>&1; then
-                exit 0
-            fi
-            sleep "$sleep_s"
-            elapsed=$((elapsed + sleep_s))
-        done
+        require_tool python3
+        # SSH connection and Docker startup both count against the same deadline.
+        if python3 -c 'import os, signal, subprocess, sys, time
+deadline = time.monotonic() + int(sys.argv[1])
+interval = int(os.getenv("RADR_VM_WAIT_SLEEP", "5"))
+while time.monotonic() < deadline:
+    with subprocess.Popen(sys.argv[2:], start_new_session=True, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as p:
+        try:
+            if p.wait(timeout=deadline - time.monotonic()) == 0:
+                sys.exit(0)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            break
+    time.sleep(max(0, min(interval, deadline - time.monotonic())))
+sys.exit(1)' "$timeout_s" sh "$0" vm-exec "$name" -- "docker info >/dev/null"; then
+            exit 0
+        fi
         fail "timed out after ${timeout_s}s waiting for SSH and Docker on $name"
         ;;
 
@@ -336,12 +360,13 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         check_name "$name"
         require_tool hcloud
         require_token
-        key_name="$(key_name_of "$name")"
-        if [ -n "${RADR_VM_STATE_DIR:-}" ] && [ -s "$RADR_VM_STATE_DIR/$name.key_name" ]; then
-            key_name="$(cat "$RADR_VM_STATE_DIR/$name.key_name")"
-        fi
-        hcloud server delete "$name" >&2 || true
-        hcloud ssh-key delete "$key_name" >&2 || true
+        # A failed create can mean the requested name already belongs to another server.
+        servers="$(builder_servers)"
+        key_error=0
+        keys="$(builder_keys)" || key_error=1
+        servers="$(printf '%s\n' "$servers" | awk -v name="$name" '$1 == name { print $1 }')"
+        keys="$(printf '%s\n' "$keys" | awk -v name="$(key_name_of "$name")" '$1 == name { print $1 }')"
+        delete_resources "$key_error"
         if [ -n "${RADR_VM_STATE_DIR:-}" ] && [ -d "$RADR_VM_STATE_DIR" ]; then
             rm -f "$RADR_VM_STATE_DIR/$name.ip" "$RADR_VM_STATE_DIR/$name.key_name"
         fi
@@ -388,6 +413,9 @@ provider: hetzner (location=$location, server_type=$server_type, image=$image, H
   vm-exec (example):
     $ ssh -T -i "<RADR_VM_STATE_DIR>/id_ed25519" -o StrictHostKeyChecking=accept-new -o BatchMode=yes root@<SERVER_IP> "bash -c \"\$(printf '%s' '<BASE64_COMMAND>' | base64 -d)\""
   vm-delete:
+    $ hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name
+    $ hcloud ssh-key list -o noheader -o columns=name
+    Only for matching names:
     $ hcloud server delete "$name"
     $ hcloud ssh-key delete "$key_name"
 EOF

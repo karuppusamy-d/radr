@@ -39,7 +39,7 @@ case "$1 $2" in
         ;;
     "ssh-key list")
         printf '%s' "${FAKE_KEYS_LIST:-}"
-        exit 0
+        exit "${FAKE_KEYS_RC:-0}"
         ;;
     "server create")
         exit "${FAKE_SERVER_CREATE_RC:-0}"
@@ -53,7 +53,7 @@ case "$1 $2" in
         ;;
     "server list")
         printf '%s' "${FAKE_SERVERS_LIST:-}"
-        exit 0
+        exit "${FAKE_LIST_RC:-0}"
         ;;
 esac
 exit 0
@@ -215,8 +215,8 @@ def test_vm_delete_is_idempotent_and_cleans_state(tmp_path: Path) -> None:
     res = _run(["vm-delete", "radr-builder-del1"], env)
     assert res.returncode == 0
     calls = log_file.read_text(encoding="ascii")
-    assert "hcloud server delete radr-builder-del1" in calls
-    assert "hcloud ssh-key delete radr-builder-key-del1" in calls
+    assert "server delete" not in calls
+    assert "ssh-key delete" not in calls
     assert not (state_dir / "radr-builder-del1.ip").exists()
     assert not (state_dir / "radr-builder-del1.key_name").exists()
 
@@ -298,3 +298,45 @@ def test_check_status_and_cleanup(tmp_path: Path) -> None:
     assert noop.returncode == 0
     assert "no labelled builder servers" in noop.stdout
     assert "delete" not in log_empty.read_text(encoding="ascii")
+
+
+def test_vm_delete_checks_builder_labels_and_name(tmp_path):
+    env, log, _ = _make_fake_env(tmp_path, FAKE_SERVERS_LIST="radr-builder-other\n",
+                                  FAKE_KEYS_LIST="radr-builder-key-mine\n")
+    assert _run(["vm-delete", "radr-builder-mine"], env).returncode == 0
+    calls = log.read_text()
+    assert "server list -l app=radr,role=region-builder" in calls
+    assert "server delete" not in calls
+    assert "ssh-key delete radr-builder-key-mine" in calls
+
+
+@pytest.mark.parametrize("command", [["vm-delete", "radr-builder-one"], ["cleanup", "--yes"]])
+def test_hetzner_cleanup_propagates_deletion_errors(tmp_path, command):
+    env, log, _ = _make_fake_env(tmp_path, FAKE_SERVERS_LIST="radr-builder-one\n",
+                                  FAKE_KEYS_LIST="radr-builder-key-one\n", FAKE_SERVER_DELETE_RC="1")
+    assert _run(command, env).returncode != 0
+    calls = log.read_text()
+    assert "server delete radr-builder-one" in calls
+    assert "ssh-key delete radr-builder-key-one" in calls
+
+
+@pytest.mark.parametrize("command", [["vm-delete", "radr-builder-one"], ["cleanup", "--yes"]])
+def test_hetzner_cleanup_propagates_listing_errors(tmp_path, command):
+    env, log, _ = _make_fake_env(tmp_path, FAKE_LIST_RC="1")
+    assert _run(command, env).returncode != 0
+    assert "server delete" not in log.read_text()
+
+
+def test_vm_wait_limits_a_stalled_ssh_attempt(tmp_path):
+    env, _, state = _make_fake_env(tmp_path)
+    (state / "id_ed25519").touch()
+    (state / "radr-builder-one.ip").write_text("203.0.113.42")
+    (tmp_path / "bin" / "ssh").write_text("#!/bin/sh\nexec sleep 2\n")
+    res = _run(["vm-wait", "radr-builder-one", "--timeout-s", "1"], env)
+    assert res.returncode != 0 and "timed out" in res.stderr
+
+
+def test_failed_key_listing_still_deletes_billable_vm(tmp_path):
+    env, log, _ = _make_fake_env(tmp_path, FAKE_SERVERS_LIST="radr-builder-one\n", FAKE_KEYS_RC="1")
+    assert _run(["vm-delete", "radr-builder-one"], env).returncode != 0
+    assert "server delete radr-builder-one" in log.read_text()
