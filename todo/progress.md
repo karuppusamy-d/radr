@@ -51,9 +51,15 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] On the first fix, `RouteTracker` could match either leg of a route that goes out and back along the same line and then report arrival at the start; matches are now measured from the start of the route, the same rule that keeps cloverleaf loops on route (`data/navigation/RouteTracker.kt`).
 - [ ] Pass the rider's course when planning from Explore while moving, as rerouting already does (`ui/RadrAppViewModel.kt`).
 
+### v1 architecture
+- [x] Milestone 1: Lock in v1 open-core architecture (`docs/v1-open-core-architecture.md`), add `LICENSE` (GPLv3), `CLA.md`, `TRADEMARK.md`, split `:app` into `foss` and `play` Gradle flavors, strip `STADIA_MAPS_API_KEY` from release APKs, and introduce the `EntitlementRepository` boundary.
+- [ ] Milestone 2: Build Dockerized region pack pipeline under `tools/region-builder/` (stripped `maxzoom=14` `.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`, and ephemeral Hetzner -> Cloudflare R2 automation). (In progress in worktree `m2-region-builder-pipeline`.)
+- [ ] Milestone 3: Build standalone FLOSS `:offline-valhalla` Android NDK module (C++ Valhalla + Boost + Protobuf, 16 KB ELF page-aligned across `arm64-v8a`/`armeabi-v7a`/`x86_64`, JNI `ValhallaNativeRoutingProvider`, and `SqlitePlaceSearch` over FTS5). (In progress in worktree `m3-offline-valhalla-ndk`.)
+- [ ] Milestone 4: Implement in-app state/region catalog browser, resumable `WorkManager` downloader, SHA-256 verification, Zstd extraction, and Free (1-2 regions / quarterly) vs. Pro (unlimited / monthly) update enforcement.
+- [ ] Milestone 5: Implement backend proxy (Cloudflare Worker / Firebase Functions) protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification plus Free onboarding trial quota (10-15 req/mo).
+- [ ] Connect Play Billing to the Play flavor entitlement repository.
+
 ### Deferred (v2+)
-- [ ] Full on-device offline route calculation and offline rerouting (Valhalla routing tiles on phone). A basic PMTiles router now covers regional trips; see the section above.
-- [ ] Hosted regional PMTiles catalog (`pmtiles extract`, R2/S3 hosting, resumable downloads) if moving beyond personal/closed-beta MVP.
 - [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).
 
 ## Done

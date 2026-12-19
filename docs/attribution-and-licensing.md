@@ -1,6 +1,13 @@
-# Attribution, Licensing, and Closed-Beta Compliance Checklist
+# Attribution, Licensing, and Release Compliance Checklist
 
-Last updated: 2026-12-19.
+Last updated: 2026-12-20.
+
+## Project Licensing and Governance
+
+- **Source License**: GNU General Public License v3.0 (`LICENSE`).
+- **Contributor License Agreement**: `CLA.md` (enables official Google Play releases linking proprietary Play Billing and Play Services SDKs alongside GPLv3 source releases).
+- **Trademark Policy**: `TRADEMARK.md` (reserves the Radr name, icons, logos, and `com.radr.app` application ID outside the GPL grant).
+- **Build Flavors**: `:app` splits `foss` (pure open-source, no Play Billing) from `play` (Google Play Billing and Play Integrity/App Check). Release builds never embed `STADIA_MAPS_API_KEY`; production online routing and search go through the backend proxy. See `docs/v1-open-core-architecture.md`.
 
 ## Required Notices (In-App and Distribution)
 
