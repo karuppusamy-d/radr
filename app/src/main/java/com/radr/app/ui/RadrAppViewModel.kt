@@ -1,0 +1,340 @@
+package com.radr.app.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.Wearable
+import com.radr.app.appContainer
+import com.radr.app.data.map.InstalledRegion
+import com.radr.app.data.navigation.ActiveRouteStore
+import com.radr.app.data.navigation.FusedLocationProviderAdapter
+import com.radr.app.data.navigation.PersistedActiveRoute
+import com.radr.app.data.settings.AppSeed
+import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.settings.MapLayerPreset
+import com.radr.app.data.settings.MapOverlay
+import com.radr.app.data.settings.MapRenderSpec
+import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.settings.ThemeStudioState
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.navigation.NavigationService
+import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.SidecarCapabilities
+import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+data class RoutePlanState(
+    val destination: GeoPoint? = null,
+    val label: String? = null,
+    val route: NavigationRoute? = null,
+    val isRouting: Boolean = false,
+    val error: String? = null,
+)
+
+data class SearchState(
+    val query: String = "",
+    val results: List<SearchResult> = emptyList(),
+    val isSearching: Boolean = false,
+    val error: String? = null,
+)
+
+data class WatchLinkStatus(
+    val checked: Boolean = false,
+    val connected: Boolean = false,
+    val nodeName: String? = null,
+    // False when only a paired node was found and the Radr capability has not replicated yet.
+    val radrConfirmed: Boolean = false,
+)
+
+class RadrAppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val container = application.appContainer
+    private val settingsRepo = container.settingsRepository
+    private val studioRepo = container.themeStudioRepository
+    private val regionStore = container.offlineRegionStore
+    private val activeRouteStore = ActiveRouteStore(application)
+    private val routingProvider = container.routingProvider
+    private val geocoder = container.geocoder
+    private val locationProvider by lazy { FusedLocationProviderAdapter(application) }
+
+    private val locationGranted = MutableStateFlow(false)
+
+    // Live GPS while the Explore map is on screen, so the idle map and route origins use where the rider really is.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val currentFix: StateFlow<LocationFix?> = locationGranted
+        .flatMapLatest { granted ->
+            if (granted) locationProvider.locationUpdates(IDLE_FIX_INTERVAL_MS).map<LocationFix, LocationFix?> { it }.catch { emit(null) } else flowOf(null)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val settings: StateFlow<RadrSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, RadrSettings())
+    // False until DataStore has emitted once, so first-run UI (safety notice) never flashes for returning riders.
+    val settingsLoaded: StateFlow<Boolean> = settingsRepo.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val studio: StateFlow<ThemeStudioState> = studioRepo.state.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeStudioState())
+
+    private val _regions = MutableStateFlow(regionStore.listRegions())
+    val regions: StateFlow<List<InstalledRegion>> = _regions.asStateFlow()
+    val activeRegion: StateFlow<InstalledRegion?> = combine(_regions, settings) { _, s -> regionStore.resolveActiveRegion(s.activeRegionFileName) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, regionStore.resolveActiveRegion(null))
+
+    val mapSpec: StateFlow<MapRenderSpec> = combine(settings, studio) { s, t ->
+        MapRenderSpec(tokens = t.activeTokens, overlays = s.mapOverlays, baseStyle = s.mapBaseStyle, camera3d = s.camera3d)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MapRenderSpec(ThemeStudioState().activeTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true))
+
+    val isNavigating: StateFlow<Boolean> = NavigationService.isRunning
+    val liveTick: StateFlow<NavTickPayload?> = NavigationService.liveTick
+    val statusSummary: StateFlow<String> = NavigationService.statusSummary
+    val isMotionLocked: StateFlow<Boolean> = combine(settings, NavigationService.currentSpeedKmh) { s, speed ->
+        s.motionLockout && RiderSafetyPolicy.isTextEntryLockedOut(speed)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _plan = MutableStateFlow(RoutePlanState())
+    val plan: StateFlow<RoutePlanState> = _plan.asStateFlow()
+
+    private val _search = MutableStateFlow(SearchState())
+    val search: StateFlow<SearchState> = _search.asStateFlow()
+
+    private val _recoverable = MutableStateFlow(if (!NavigationService.isRunning.value) activeRouteStore.load() else null)
+    val recoverableRoute: StateFlow<PersistedActiveRoute?> = _recoverable.asStateFlow()
+
+    private val _watchLink = MutableStateFlow(WatchLinkStatus())
+    val watchLink: StateFlow<WatchLinkStatus> = _watchLink.asStateFlow()
+
+    private val _rideRoute = MutableStateFlow<NavigationRoute?>(null)
+
+    // The route being ridden; reloaded from the service's snapshot when the activity is recreated mid-ride.
+    val rideRoute: StateFlow<NavigationRoute?> = combine(NavigationService.activeRoute, _rideRoute, isNavigating) { live, cached, running ->
+        if (!running) null else live ?: cached ?: activeRouteStore.load()?.toNavigationRoute()
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private var routeJob: Job? = null
+    private var searchJob: Job? = null
+
+    fun notify(message: String) {
+        _messages.tryEmit(message)
+    }
+
+    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) {
+        val resolvedLabel = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
+        _plan.value = RoutePlanState(destination = point, label = resolvedLabel, isRouting = true)
+        routeJob?.cancel()
+        routeJob = viewModelScope.launch {
+            val origin = freshOrigin()
+            if (origin == null) {
+                _plan.value = _plan.value.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
+                return@launch
+            }
+            routingProvider.computeRoute(origin = origin, destination = point, destinationLabel = resolvedLabel, profile = profile)
+                .onSuccess { route -> _plan.value = _plan.value.copy(route = route, isRouting = false, error = null) }
+                .onFailure { err ->
+                    _plan.value = _plan.value.copy(isRouting = false, error = "Route error: ${err.message ?: "offline"}")
+                }
+        }
+    }
+
+    fun onLocationPermission(granted: Boolean) {
+        locationGranted.value = granted
+    }
+
+    private suspend fun freshOrigin(): GeoPoint? {
+        val live = currentFix.value
+        if (live != null && System.currentTimeMillis() - live.timestampEpochMs <= FRESH_FIX_MAX_AGE_MS) return live.point
+        if (!locationGranted.value) return null
+        return runCatching { locationProvider.currentLocation()?.point }.getOrNull()
+    }
+
+    fun clearPlan() {
+        routeJob?.cancel()
+        _plan.value = RoutePlanState()
+    }
+
+    fun setRiderProfile(profile: RiderProfile) {
+        launch { settingsRepo.setRiderProfile(profile) }
+        // Re-route with the new costing profile so the preview never shows the wrong vehicle's path.
+        val destination = _plan.value.destination ?: return
+        planRouteTo(destination, _plan.value.label, profile)
+    }
+
+    fun search(query: String) {
+        val trimmed = query.trim()
+        if (isMotionLocked.value) {
+            _search.value = SearchState(query = trimmed, error = MOTION_LOCK_MESSAGE)
+            return
+        }
+        if (trimmed.length < 2) {
+            _search.value = SearchState(query = trimmed)
+            return
+        }
+        _search.value = _search.value.copy(query = trimmed, isSearching = true, error = null)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            // Debounce keystrokes so Pelias sees one request per pause, not per character.
+            delay(SEARCH_DEBOUNCE_MS)
+            val focus = currentFix.value?.point ?: runCatching { locationProvider.lastKnownLocation()?.point }.getOrNull()
+            geocoder.search(trimmed, focus)
+                .onSuccess { results -> _search.value = SearchState(query = trimmed, results = results) }
+                .onFailure { err -> _search.value = SearchState(query = trimmed, error = "Search failed: ${err.message ?: "offline"}") }
+        }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        _search.value = SearchState()
+    }
+
+    fun startRide(route: NavigationRoute, useLiveGps: Boolean) {
+        val s = settings.value
+        _recoverable.value = null
+        _rideRoute.value = route
+        _plan.value = RoutePlanState()
+        NavigationService.startNavigation(
+            context = getApplication(),
+            route = route,
+            themeId = studio.value.themeId,
+            unitSystem = s.unitSystem,
+            hapticsEnabled = s.hapticsEnabled,
+            ttsEnabled = s.ttsEnabled,
+            useLiveGps = useLiveGps,
+        )
+    }
+
+    fun stopRide() {
+        NavigationService.stop(getApplication())
+    }
+
+    fun resumeRecovered(): NavigationRoute? = _recoverable.value?.toNavigationRoute()
+
+    fun discardRecovered() {
+        activeRouteStore.clear()
+        _recoverable.value = null
+    }
+
+    fun acceptSafetyNotice() = launch { settingsRepo.setSafetyNoticeAccepted(true) }
+    fun setDarkTheme(dark: Boolean) = launch { settingsRepo.setDarkTheme(dark) }
+    fun setSeed(seed: AppSeed) = launch { settingsRepo.setSeed(seed) }
+    fun setUnitSystem(units: UnitSystem) = launch { settingsRepo.setUnitSystem(units) }
+    fun setHaptics(enabled: Boolean) = launch { settingsRepo.setHapticsEnabled(enabled) }
+    fun setTts(enabled: Boolean) = launch { settingsRepo.setTtsEnabled(enabled) }
+    fun setHudStyle(style: WatchHudStyle) = launch { settingsRepo.setHudStyle(style) }
+    // One 3D switch drives both the phone camera and the watch chase camera, as in the prototype.
+    fun setCamera3d(enabled: Boolean) = launch {
+        settingsRepo.setCamera3d(enabled)
+        if (settings.value.hudStyle != WatchHudStyle.TURN_ONLY) {
+            settingsRepo.setHudStyle(if (enabled) WatchHudStyle.CHASE_RADAR_3D else WatchHudStyle.CHASE_RADAR_2D)
+        }
+    }
+    fun toggleOverlay(overlay: MapOverlay) = launch { settingsRepo.toggleOverlay(overlay) }
+    fun setBaseStyle(style: MapBaseStyle) = launch { settingsRepo.setBaseStyle(style) }
+    fun applyPreset(preset: MapLayerPreset) = launch { settingsRepo.applyPreset(preset) }
+    fun setMirrorHazards(enabled: Boolean) = launch { settingsRepo.setMirrorHazards(enabled) }
+    fun setMotionLockout(enabled: Boolean) = launch { settingsRepo.setMotionLockout(enabled) }
+
+    fun selectTheme(key: String) = launch { studioRepo.select(key) }
+    fun editTheme(tokens: ThemeTokens) = launch { studioRepo.edit(tokens) }
+    fun resetTheme() = launch { studioRepo.reset() }
+    fun deleteCustomTheme(key: String) = launch { studioRepo.deleteCustom(key) }
+
+    fun saveCustomTheme(name: String) = launch {
+        if (studioRepo.saveCustom(name)) notify("Saved \"${name.trim()}\" and synced it to the watch") else notify("Enter a theme name first")
+    }
+
+    fun refreshRegions() {
+        _regions.value = regionStore.listRegions()
+    }
+
+    fun importRegion(uri: Uri) {
+        notify("Importing PMTiles...")
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
+            result.onSuccess { imported ->
+                refreshRegions()
+                settingsRepo.setActiveRegion(imported.fileName)
+                notify("Imported ${imported.fileName}")
+            }.onFailure { err -> notify("Import failed: ${err.message ?: "invalid file"}") }
+        }
+    }
+
+    fun selectRegion(fileName: String) = launch { settingsRepo.setActiveRegion(fileName) }
+
+    fun deleteRegion(fileName: String) {
+        regionStore.deleteRegion(fileName)
+        refreshRegions()
+        if (settings.value.activeRegionFileName == fileName) {
+            launch { settingsRepo.setActiveRegion(_regions.value.firstOrNull()?.fileName) }
+        }
+    }
+
+    fun refreshWatchLink() {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val radrNodes = runCatching {
+                Wearable.getCapabilityClient(app)
+                    .getCapability(SidecarCapabilities.WATCH, CapabilityClient.FILTER_REACHABLE)
+                    .await()
+                    .nodes
+            }.getOrDefault(emptySet())
+            // Mirrors the transport fallback: GMS capability replication can lag on emulators and fresh installs.
+            val nodes = radrNodes.ifEmpty { runCatching { Wearable.getNodeClient(app).connectedNodes.await() }.getOrDefault(emptyList()) }
+            val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
+            _watchLink.value = WatchLinkStatus(
+                checked = true,
+                connected = node != null,
+                nodeName = node?.displayName,
+                radrConfirmed = node != null && radrNodes.isNotEmpty(),
+            )
+        }
+    }
+
+    fun forceWatchResync() {
+        viewModelScope.launch {
+            container.statePublisher.republish()
+            notify("Settings and theme tokens re-sent to the watch")
+        }
+    }
+
+    fun publishCount(): Int = container.statePublisher.publishCount
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    companion object {
+        const val SEARCH_DEBOUNCE_MS = 350L
+        private const val IDLE_FIX_INTERVAL_MS = 2_000L
+        private const val FRESH_FIX_MAX_AGE_MS = 30_000L
+        const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
+    }
+}

@@ -1,0 +1,381 @@
+package com.radr.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.radr.app.data.account.SyncScope
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.ui.components.RadrIcons
+import com.radr.app.ui.explore.ExploreActions
+import com.radr.app.ui.explore.ExploreScreen
+import com.radr.app.ui.explore.ExploreUiState
+import com.radr.app.ui.explore.PinUi
+import com.radr.app.ui.saved.SavedActions
+import com.radr.app.ui.saved.SavedScreen
+import com.radr.app.ui.saved.SavedTab
+import com.radr.app.ui.settings.AccountActions
+import com.radr.app.ui.settings.AccountScreen
+import com.radr.app.ui.settings.SettingsActions
+import com.radr.app.ui.settings.SettingsDiagnostics
+import com.radr.app.ui.settings.SettingsScreen
+import com.radr.app.ui.settings.SettingsSub
+import com.radr.app.ui.studio.StudioActions
+import com.radr.app.ui.studio.StudioScreen
+import com.radr.core.protocol.UnitSystem
+import kotlinx.coroutines.flow.merge
+import java.util.Locale
+
+enum class RadrTab(val title: String, val icon: ImageVector) {
+    EXPLORE("Explore", RadrIcons.Map),
+    SAVED("Saved", RadrIcons.Bookmark),
+    STUDIO("Studio", RadrIcons.Layers),
+    SETTINGS("Settings", RadrIcons.Settings),
+}
+
+private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
+
+@Composable
+fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
+    val context = LocalContext.current
+    val settings by app.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by app.settingsLoaded.collectAsStateWithLifecycle()
+    val studio by app.studio.collectAsStateWithLifecycle()
+    val regions by app.regions.collectAsStateWithLifecycle()
+    val activeRegion by app.activeRegion.collectAsStateWithLifecycle()
+    val mapSpec by app.mapSpec.collectAsStateWithLifecycle()
+    val isNavigating by app.isNavigating.collectAsStateWithLifecycle()
+    val tick by app.liveTick.collectAsStateWithLifecycle()
+    val status by app.statusSummary.collectAsStateWithLifecycle()
+    val plan by app.plan.collectAsStateWithLifecycle()
+    val search by app.search.collectAsStateWithLifecycle()
+    val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
+    val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
+    val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
+    val currentFix by app.currentFix.collectAsStateWithLifecycle()
+    val watchLink by app.watchLink.collectAsStateWithLifecycle()
+    val pins by library.pins.collectAsStateWithLifecycle()
+    val rides by library.rides.collectAsStateWithLifecycle()
+    val account by library.account.collectAsStateWithLifecycle()
+    val accountSummary by library.accountSummary.collectAsStateWithLifecycle()
+    val accountStatus by library.accountStatus.collectAsStateWithLifecycle()
+    val accountBusy by library.busy.collectAsStateWithLifecycle()
+
+    var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
+    var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
+    var savedTab by rememberSaveable { mutableStateOf(SavedTab.PINS) }
+    var showSafety by rememberSaveable { mutableStateOf(false) }
+    var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(settingsSub) { if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink() }
+    LaunchedEffect(tab) { if (tab == RadrTab.SAVED) app.refreshRegions() }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        val pending = pendingStart
+        pendingStart = null
+        val fine = results[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        app.onLocationPermission(fine)
+        when {
+            fine && pending != null -> app.startRide(pending.first, pending.second)
+            pending != null || !fine -> app.notify("Precise location is required for your position and turn-by-turn navigation.")
+        }
+    }
+    val pmtilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(app::importRegion) }
+    val gpxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(library::importGpx) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        uri?.let(library::exportPendingRide)
+    }
+
+    // The foreground service is location-typed even for replays, so both modes need the permission first.
+    fun startWithPermission(route: NavigationRoute, useLiveGps: Boolean) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            app.startRide(route, useLiveGps)
+            return
+        }
+        pendingStart = route to useLiveGps
+        permissionLauncher.launch(
+            buildList {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+            }.toTypedArray(),
+        )
+    }
+
+    LifecycleResumeEffect(Unit) {
+        app.onLocationPermission(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+        )
+        onPauseOrDispose { }
+    }
+    // Ask once after the safety notice, so the idle map and route origins can use the rider's real position.
+    var askedLocation by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(settingsLoaded, settings.safetyNoticeAccepted) {
+        if (!settingsLoaded || !settings.safetyNoticeAccepted || askedLocation) return@LaunchedEffect
+        askedLocation = true
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
+    fun openTab(target: RadrTab) {
+        tab = target
+        if (target != RadrTab.SETTINGS) settingsSub = null
+    }
+
+    fun openSettings(sub: SettingsSub?) {
+        tab = RadrTab.SETTINGS
+        settingsSub = sub
+    }
+
+    fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
+
+    BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
+        if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
+    }
+
+    val pinUis = pins.map { pin ->
+        PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point)
+    }
+    val hideBottomBar = tab == RadrTab.EXPLORE && isNavigating
+
+    Scaffold(
+        // On Explore the snackbar moves to the top so it never covers the route or ride sheet buttons.
+        snackbarHost = { if (tab != RadrTab.EXPLORE) SnackbarHost(snackbar) },
+        bottomBar = {
+            if (!hideBottomBar) {
+                NavigationBar {
+                    RadrTab.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = {
+                                // Re-tapping Settings pops back to its root, like a standard M3 tab.
+                                if (item == RadrTab.SETTINGS && tab == RadrTab.SETTINGS) settingsSub = null
+                                openTab(item)
+                            },
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            label = { Text(item.title) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Explore stays composed under the other tabs so the MapLibre view and its camera survive tab switches.
+            Box(modifier = if (tab == RadrTab.EXPLORE) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                ExploreScreen(
+                    state = ExploreUiState(
+                        settings = settings,
+                        spec = mapSpec,
+                        region = activeRegion,
+                        plan = plan,
+                        isNavigating = isNavigating,
+                        rideRoute = rideRoute,
+                        tick = tick,
+                        status = status,
+                        pins = pinUis,
+                        account = accountSummary,
+                        recoverable = recoverable,
+                        isMotionLocked = motionLocked,
+                        search = search,
+                        isPlanSaved = library.isSaved(plan.destination),
+                        currentFix = currentFix,
+                    ),
+                    actions = ExploreActions(
+                        onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
+                        onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                        onProfile = app::setRiderProfile,
+                        onToggleOverlay = app::toggleOverlay,
+                        onToggleCamera = { app.setCamera3d(!settings.camera3d) },
+                        onOpenStudio = { openTab(RadrTab.STUDIO) },
+                        onApplyPreset = app::applyPreset,
+                        onBaseStyle = app::setBaseStyle,
+                        onMirrorHazards = app::setMirrorHazards,
+                        onSearchQuery = app::search,
+                        onSearchResult = { result ->
+                            if (isNavigating) app.stopRide()
+                            app.planRouteTo(result.point, result.title)
+                        },
+                        onClearSearch = app::clearSearch,
+                        onPin = { pin ->
+                            if (isNavigating) app.stopRide()
+                            app.planRouteTo(pin.point, pin.label)
+                        },
+                        onClearPlan = app::clearPlan,
+                        onSavePin = { plan.destination?.let { library.savePin(plan.label ?: "Dropped pin", it) } },
+                        onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
+                        onEndRide = app::stopRide,
+                        onResumeRecovered = { app.resumeRecovered()?.let { startWithPermission(it, false) } },
+                        onDiscardRecovered = app::discardRecovered,
+                    ),
+                    contentPadding = innerPadding,
+                )
+            }
+
+            if (tab == RadrTab.EXPLORE) {
+                SnackbarHost(
+                    hostState = snackbar,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 120.dp),
+                )
+            }
+
+            if (tab != RadrTab.EXPLORE) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    when (tab) {
+                        RadrTab.SAVED -> SavedScreen(
+                            tab = savedTab,
+                            pins = pins,
+                            regions = regions,
+                            activeRegionName = activeRegion?.fileName,
+                            rides = rides,
+                            units = settings.unitSystem,
+                            syncLabel = if (account.isSignedIn) account.syncBadge else "Local Only",
+                            actions = SavedActions(
+                                onTab = { savedTab = it },
+                                onRouteToPin = { pin ->
+                                    if (isNavigating) app.stopRide()
+                                    app.planRouteTo(pin.point, pin.label)
+                                    openTab(RadrTab.EXPLORE)
+                                },
+                                onRemovePin = library::removePin,
+                                onDropPin = { openTab(RadrTab.EXPLORE) },
+                                onImportGpx = ::importGpx,
+                                onSelectRegion = app::selectRegion,
+                                onDeleteRegion = app::deleteRegion,
+                                onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
+                                onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
+                                onRemoveRide = library::removeRide,
+                                onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                            ),
+                            contentPadding = innerPadding,
+                        )
+                        RadrTab.STUDIO -> StudioScreen(
+                            studio = studio,
+                            actions = StudioActions(
+                                onSelect = app::selectTheme,
+                                onEdit = app::editTheme,
+                                onSave = app::saveCustomTheme,
+                                onDelete = app::deleteCustomTheme,
+                                onReset = app::resetTheme,
+                            ),
+                            contentPadding = innerPadding,
+                        )
+                        RadrTab.SETTINGS -> SettingsScreen(
+                            sub = settingsSub,
+                            settings = settings,
+                            account = accountSummary,
+                            watchLink = watchLink,
+                            diagnostics = SettingsDiagnostics(
+                                liveTicks = tick?.sequenceNumber ?: 0L,
+                                durableSnapshots = app.publishCount(),
+                                cloudEvents = account.lastSyncEpochMs?.let { "Last ${RadrFormat.clock(it)}" } ?: "None (local only)",
+                                regionCount = regions.size,
+                                activeRegionName = activeRegion?.fileName,
+                            ),
+                            actions = SettingsActions(
+                                onOpenSub = { settingsSub = it },
+                                onBack = { settingsSub = null },
+                                onOpenStudio = { openTab(RadrTab.STUDIO) },
+                                onOpenOfflineMaps = {
+                                    savedTab = SavedTab.MAPS
+                                    openTab(RadrTab.SAVED)
+                                },
+                                onImportGpx = ::importGpx,
+                                onShowSafetyNotice = { showSafety = true },
+                                onForceResync = app::forceWatchResync,
+                                onRefreshWatch = app::refreshWatchLink,
+                                onDarkTheme = app::setDarkTheme,
+                                onSeed = app::setSeed,
+                                onProfile = app::setRiderProfile,
+                                onUnits = app::setUnitSystem,
+                                onTts = app::setTts,
+                                onMotionLockout = app::setMotionLockout,
+                                onHaptics = app::setHaptics,
+                                onMirrorHazards = app::setMirrorHazards,
+                                onHudStyle = app::setHudStyle,
+                                onCamera3d = app::setCamera3d,
+                            ),
+                            contentPadding = innerPadding,
+                            accountContent = {
+                                AccountScreen(
+                                    account = account,
+                                    scopeDetails = mapOf(
+                                        SyncScope.SAVED_PINS_ROUTES to "${pins.size} saved places",
+                                        SyncScope.THEMES_LAYERS to "${settings.mapBaseStyle.title} + per-layer tokens",
+                                        SyncScope.RIDER_WATCH_PREFS to "${RadrFormat.hudStyle(settings.hudStyle)}, ${if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial" else "Metric"}",
+                                        SyncScope.RIDE_HISTORY to "Optional private trip archive",
+                                    ),
+                                    status = accountStatus,
+                                    busy = accountBusy,
+                                    actions = AccountActions(
+                                        onSignIn = library::signIn,
+                                        onSignOut = library::signOut,
+                                        onSyncNow = library::syncNow,
+                                        onAutoSync = library::setAutoSync,
+                                        onScope = library::setScope,
+                                    ),
+                                )
+                            },
+                        )
+                        RadrTab.EXPLORE -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    if ((settingsLoaded && !settings.safetyNoticeAccepted) || showSafety) {
+        AlertDialog(
+            onDismissRequest = { if (settings.safetyNoticeAccepted) showSafety = false },
+            title = { Text("Rider Safety Notice") },
+            text = { Text(SAFETY_TEXT) },
+            confirmButton = {
+                Button(onClick = {
+                    showSafety = false
+                    if (!settings.safetyNoticeAccepted) app.acceptSafetyNotice()
+                }) { Text("I Understand") }
+            },
+        )
+    }
+}
