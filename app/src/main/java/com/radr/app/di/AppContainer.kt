@@ -4,6 +4,8 @@ import android.content.Context
 import com.radr.app.BuildConfig
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.LocalFirstAccountRepository
+import com.radr.app.data.entitlement.EntitlementRepository
+import com.radr.app.data.entitlement.EntitlementRepositoryFactory
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
 import com.radr.app.data.map.search.PmtilesPlaceSearch
@@ -39,6 +41,7 @@ class AppContainer(context: Context) {
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
     val account: AccountRepository = LocalFirstAccountRepository(appContext)
+    val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
     val sidecarTransport: PhoneSidecarTransport by lazy { WearablePhoneSidecarTransport(appContext) }
 
     @Volatile

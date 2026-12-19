@@ -28,17 +28,35 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "STADIA_MAPS_API_KEY", "\"${stadiaApiKey.replace("\"", "\\\"")}\"")
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"foss\"")
+            buildConfigField("boolean", "PLAY_BILLING_ENABLED", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"play\"")
+            buildConfigField("boolean", "PLAY_BILLING_ENABLED", "true")
+        }
+    }
+
     buildTypes {
+        debug {
+            // Keep local dev Stadia keys confined to debug builds; release builds route through the backend proxy.
+            buildConfigField("String", "STADIA_MAPS_API_KEY", "\"${stadiaApiKey.replace("\"", "\\\"")}\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            buildConfigField("String", "STADIA_MAPS_API_KEY", "\"\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
