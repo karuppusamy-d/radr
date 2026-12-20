@@ -46,7 +46,7 @@ The first build on a machine also downloads Planetiler's global sources (land an
 
 `build --region <id>` runs these stages in order and stops at the first failure. Each stage's seconds are written to `build-report.json` next to the pack.
 
-1. **source**: download the extract(s), read the OSM snapshot time, clip to the region and write the admin fallback.
+1. **source**: download the extract(s), read the OSM snapshot time, clip to the region and write the admin fallback. A cached extract is refetched only when Geofabrik has a newer one (`curl -z`), and curl retries every HTTP error, because Geofabrik briefly answers 404 while it swaps in a new daily extract. If that check still fails and the cached copy's data is under two days old (curl `-R` sets its mtime to the server's Last-Modified), the stage logs a warning and builds from the cache; with no cache, or an older one, the region fails.
 2. **map**: Planetiler with the patched Protomaps profile, rider overlay, attribute stripping, PMTiles conversion.
 3. **routing**: Valhalla admins, tiles and an indexed tile extract, compressed with zstd.
 4. **search**: SQLite places database with FTS5 and R-Tree indexes, compressed with zstd.
@@ -404,7 +404,7 @@ Verification evidence from the Tamil Nadu pack (in `build-report.json`): all eig
 
 ## Known limits and follow-ups
 
-- Only Goa has been built live (GCP, `--skip-publish`). A full run with R2 publishing, and any Hetzner run, have not happened yet; see [`todo/progress.md`](../todo/progress.md).
+- The first full GCP run published five of the seven launch states; Telangana and Puducherry still need a rerun (`--regions in-telangana,in-puducherry`), and Hetzner has not run live; see [`todo/progress.md`](../todo/progress.md).
 - The rider overlay reads nodes and closed ways; a fuel station or parking mapped only as a multipolygon relation is missed.
 - `monthly-build.sh` ships `git archive HEAD`, so `tools/region-builder` must be committed before the first real run.
 - Search ranking was tuned on Monaco, Andorra, Goa, the fixture and Tamil Nadu spot checks; tune it with real rider queries, including Tamil input. Same-named streets of the same kind in different towns collapse to the best-scoring one per result page, and one-letter prefixes take 20-36 ms on the dev VM.
