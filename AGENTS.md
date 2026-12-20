@@ -44,4 +44,4 @@ Radr is a rider navigation HUD app designed around the Sidecar pattern (phone as
 Common verification commands:
 
 - Flutter / Dart (once a Flutter project is present): `flutter analyze`, `dart format --output=none --set-exit-if-changed .`, `flutter test`
-- Android / Wear OS: `./gradlew testDebugUnitTest`, `./gradlew assembleDebug`
+- Android / Wear OS: `./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test`, `./gradlew assembleDebug`. A bare `testDebugUnitTest` skips the flavored `:app` and the JVM-only `:core:protocol`.

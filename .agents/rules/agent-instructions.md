@@ -100,7 +100,7 @@ Before delivering:
 
 - **Run tests before and after making changes** to ensure no regressions.
 - For **Flutter / Dart** code, run `flutter test` (or `dart test` for pure Dart packages) and use widget tests (`flutter-add-widget-test`) and unit tests (`dart-add-unit-test`) to cover behaviour and regressions.
-- For **Android / Wear OS** Gradle modules, run `./gradlew testDebugUnitTest` (or module-specific `:app:testDebugUnitTest` / `:wear:testDebugUnitTest`).
+- For **Android / Wear OS** Gradle modules, run `./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test` (or module-specific `:app:testFossDebugUnitTest` / `:app:testPlayDebugUnitTest` / `:wear:testDebugUnitTest` / `:core:protocol:test`). A bare `testDebugUnitTest` skips the flavored `:app` and the JVM-only `:core:protocol`.
 - Keep tests isolated, deterministic, and independent of external network calls or live device state.
 
 ---

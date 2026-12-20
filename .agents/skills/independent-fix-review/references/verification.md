@@ -12,8 +12,8 @@ flutter analyze
 dart format --output=none --set-exit-if-changed .
 flutter test
 
-# Fast checks for Android / Wear OS (when Gradle modules change)
-./gradlew testDebugUnitTest
+# Fast checks for Android / Wear OS (when Gradle modules change); bare testDebugUnitTest skips flavored :app and JVM-only :core:protocol
+./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test
 
 # Heavy pre-push gate (run ONCE after review fixes settle)
 flutter test integration_test
