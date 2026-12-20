@@ -2,7 +2,7 @@
 
 These are MapLibre glyph protobufs (SDF font ranges) for Noto Sans Regular and Noto Sans Medium, downloaded once from the Protomaps basemaps-assets repository (`https://github.com/protomaps/basemaps-assets`, folder `fonts/Noto Sans Regular` and `fonts/Noto Sans Medium`) on 2026-12-19.
 
-Noto Sans is licensed under the SIL Open Font License, Version 1.1 (`https://openfontlicense.org`). The glyph PBFs are a format conversion of the font and stay under that license. The license notice must appear in the app's attribution screen before release.
+Noto Sans is licensed under the SIL Open Font License, [Version 1.1](OFL.txt). The glyph PBFs are a format conversion of the font and stay under that license. The license notice must appear in the app's attribution screen before release.
 
 Ranges bundled: `0-255` (Basic Latin and Latin-1), `256-511` (Latin Extended), `2816-3071` (includes Tamil, U+0B80 to U+0BFF) and `8192-8447` (General Punctuation). Other scripts fall back to missing glyphs, which is why labels prefer `name:en`.
 

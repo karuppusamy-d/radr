@@ -19,8 +19,6 @@
 | Image | `docker-ce` | - | Hetzner's Ubuntu 24.04 app image with Docker CE preinstalled; avoids 60-90 s of cloud-init `apt` downloads and mirror flakes on boot |
 | Spot / preemptible | Unsupported | - | Hetzner Cloud does not offer spot instances; passing `--spot` fails immediately |
 
-
-
 ## One-time setup
 
 Install `hcloud` (`brew install hcloud` on macOS, or download from `https://github.com/hetznercloud/cli/releases`) and ensure `ssh`, `ssh-keygen`, and `python3` are on `PATH`.

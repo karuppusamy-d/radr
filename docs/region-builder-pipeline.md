@@ -376,9 +376,9 @@ What a run does:
 
 If the driver is killed with `SIGKILL`, loses its laptop, or ran with `--keep-server`, the provider's `status` lists what is left and `cleanup` deletes it after a prompt. A GCP spot VM can be preempted mid-build; the regions it had not finished fail, and their logs are lost with the VM.
 
+Regions in the same run reuse source downloads. Allow disk space for the image, source extracts, one region working directory and all finished packs. Monitor R2 storage separately because each run adds immutable builds.
 
-
-The driver reads the R2 keys only from the environment and never writes them anywhere. To avoid exporting them in every shell, keep them in the macOS Keychain and read them in a wrapper, as shown in [`infra/README.md`](../tools/region-builder/infra/README.md#keeping-the-r2-keys-out-of-files).
+The driver reads R2 keys from the local environment and transfers them to the temporary file described above. See [Keychain setup](../tools/region-builder/infra/README.md#keeping-the-r2-keys-out-of-files) for a macOS wrapper.
 
 ## Measured sizes
 

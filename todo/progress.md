@@ -69,7 +69,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Milestone 3: Build standalone FLOSS `:offline-valhalla` Android NDK module (C++ Valhalla + Boost + Protobuf, 16 KB ELF page-aligned across `arm64-v8a`/`armeabi-v7a`/`x86_64`, JNI `ValhallaNativeRoutingProvider`, and `SqlitePlaceSearch` over FTS5) (`docs/offline-valhalla-ndk.md`).
 - [x] Milestone 4: Implement in-app state/region catalog browser, resumable `WorkManager` downloader, SHA-256 and `uncompressed_sha256` verification, Zstd decompression via `:offline-valhalla` to `valhalla_tiles.tar` and `places.sqlite`, Free (1-2 regions / quarterly) vs. Pro (unlimited / monthly) update enforcement, and `AppContainer` offline Valhalla/SQLite -> PMTiles fallback wiring (`docs/region-catalog-downloader.md`).
 - [x] Milestone 5: Implement backend proxy (`backend/worker/` Cloudflare Worker protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification, KV tier caching, Free 2-region/quarterly and 15 req/mo onboarding trial quotas, `ENABLE_STADIA_TRAFFIC` flag, plus Android client proxy seam in `StadiaValhallaRoutingProvider`/`StadiaPeliasGeocoder`). See `docs/backend-proxy.md`.
-- [ ] Connect Play Billing to the Play flavor entitlement repository.
+- [ ] Milestone 6: Connect Play Billing to `PlayEntitlementRepository` in the `play` flavor. Implement scenic routing presets and opt-in encrypted sync.
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
 - [ ] Confirm M5 grant build selection and signed header requirements against `RegionPackDownloadEngine.kt` and `ResumableFileDownloader.kt` with a real publication between pause and resume.
 
@@ -81,14 +81,20 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
 
 ### v1 open-core M2 - Region Builder Pipeline
-- [x] Dockerized region builder producing `map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst` and `manifest.json` per region, with catalog, R2 publish, a monthly build on an ephemeral GCP or Hetzner VM, and R2 and VM init scripts (`tools/region-builder/`, `tools/region-builder/infra/`, `docs/region-builder-pipeline.md`).
 - [ ] `check-r2` leaves its probe behind when the write reports a failure that still stored the object (R2's 501 did); delete `_radr-probe/` leftovers in the probe itself, or always try the delete and accept "not found" (`tools/region-builder/radr_region_builder/publish.py` `check_bucket`).
 - [ ] Consider replacing Ubuntu's rclone 1.60.1 (late 2022) in the builder image with a pinned, checksummed upstream release, as `pmtiles` is; test it with `tests/test_r2_rclone.py` first (`tools/region-builder/Dockerfile`).
+- [ ] Rerun `monthly-build.sh --provider gcp --regions in-telangana,in-puducherry` to publish the two missing states. Measure disk usage and validate the Hetzner provider.
 - [ ] Rerun `monthly-build.sh --provider gcp --regions in-telangana,in-puducherry` to publish the two missing states, then replace the 35-60 minute estimate in `tools/region-builder/infra/gcp/README.md` and `tools/region-builder/infra/README.md` with the measured run. Consider printing `df` in the driver summary. Hetzner (`--provider hetzner`) stays untested until there is an account.
 - [ ] Add Kerala, Karnataka, Andhra Pradesh and Telangana to the measured sizes table in `docs/region-builder-pipeline.md` (built on GCP on 2026-12-20).
 - [ ] R2 retention: nothing deletes old immutable builds under `packs/<region_id>/<build_id>/`. An age-based lifecycle rule could delete a region's current pack after a few failed months, so write a pruning step that keeps every build `latest.json` or `catalog.json` still references (`tools/region-builder/radr_region_builder/publish.py`).
 - [ ] Rider overlay skips POIs mapped only as multipolygon relations (tags on the relation, not on a node or closed way) (`tools/region-builder/radr_region_builder/rider_overlay.py`).
 - [x] App side: download packs from the catalog through the presigned-URL Worker and check `sha256` and `uncompressed_sha256` on install (`ZstdDecompressor`, catalog downloader, and `AppContainer` Valhalla/SQLite wiring complete in M4; live Worker URL/auth headers plug in with M5).
+
+### Repository maintenance
+- [ ] Have the CLA and trademark terms reviewed before accepting outside contributions.
+- [ ] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main`.
+- [ ] Add CI running unit tests, lint and `gitleaks git` on pull requests.
+- [ ] Publish signed `foss` builds and evaluate alternatives to Play Services for F-Droid distribution (`app/build.gradle.kts`).
 
 ### Deferred (v2+)
 - [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).

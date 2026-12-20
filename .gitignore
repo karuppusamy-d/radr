@@ -24,6 +24,7 @@ CLAUDE.local.md
 .claude/commands
 
 # Third-party agent skills are installed locally, not redistributed (docs/agents/README.md)
+/skills-lock.json
 /.agents/skills/adaptive/
 /.agents/skills/edge-to-edge/
 /.agents/skills/jetpack-compose-performance/
@@ -32,5 +33,4 @@ CLAUDE.local.md
 /.agents/skills/impeccable/
 /.agents/skills/dart-*/
 /.agents/skills/flutter-*/
-/skills-lock.json
 /.idea/studiobot.xml

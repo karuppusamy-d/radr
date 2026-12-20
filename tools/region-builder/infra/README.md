@@ -15,13 +15,11 @@ Use GCP unless you already have a Hetzner Cloud account: the driver treats both 
 | | GCP (`--provider gcp`) | Hetzner (`--provider hetzner`) |
 |---|---|---|
 | Default VM | `c4a-highmem-8`: 8 Axion arm64 vCPU, 64 GB, in `us-central1-b`; 200 GB Hyperdisk Balanced | `ccx43`: 16 dedicated AMD vCPU, 64 GB, 360 GB NVMe, in `fsn1` |
-
 | Image | Ubuntu 24.04; a startup script installs `docker.io` and `docker-buildx` | Hetzner's `docker-ce` app image |
 | How you reach it | `gcloud compute ssh` through IAP; your gcloud login is the only credential | A throwaway SSH key made for the run, plus `HCLOUD_TOKEN` on your machine |
 | Spot | `--spot` is cheaper ([Spot pricing](https://cloud.google.com/spot-vms/pricing) varies), but a preempted VM loses its unfinished regions | Not offered |
 
-
-
+Use a dedicated GCP project to isolate firewall rules, SSH metadata and cleanup from other workloads.
 
 ## Set it up, in this order
 
@@ -76,7 +74,7 @@ mb --regions in-goa --skip-publish         # a real VM and a real build, nothing
 mb --all-enabled                           # the monthly run: builds, publishes, deletes the VM
 ```
 
-
+Use `--skip-publish` to check VM setup, the image build and log retrieval before uploading to R2. Logs, manifests, build reports and `catalog.json` land in `tools/region-builder/out/<run_id>/`.
 
 ### Keeping the R2 keys out of files
 

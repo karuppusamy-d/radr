@@ -18,7 +18,7 @@ Last updated: 2026-12-20.
 | MapLibre Native Android (`13.8.0`) | BSD-2-Clause | Retain license notice in app attribution screen | Present in Settings > Attribution & Privacy |
 | Ferrostar Core (`0.61.0`) | BSD-3-Clause | Retain license notice in app attribution screen | Present in Settings > Attribution & Privacy |
 | Stadia Maps (Valhalla routing & Pelias search) | Stadia Maps Terms of Service | Retain Stadia Maps attribution; do not redistribute cached responses; dev API keys stay in git-ignored `local.properties` | Verified (`BuildConfig.STADIA_MAPS_API_KEY`, zero keys in git) |
-| Bundled offline glyphs (Noto Sans Regular and Medium PBF ranges, `app/src/main/assets/glyphs/`) | SIL Open Font License 1.1 | Font license notice in the app attribution screen | Present in Settings > Attribution & Privacy ("Noto Sans glyphs (SIL Open Font License 1.1)"); no sprite is bundled |
+| Bundled offline glyphs (Noto Sans Regular and Medium PBF ranges, `app/src/main/assets/glyphs/`) | [SIL Open Font License 1.1](../app/src/main/assets/glyphs/OFL.txt) | Font license notice in the app attribution screen | Present in Settings > Attribution & Privacy ("Noto Sans glyphs (SIL Open Font License 1.1)"); no sprite is bundled |
 
 ## Privacy & Release Hygiene Checklist
 

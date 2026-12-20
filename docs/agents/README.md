@@ -17,7 +17,6 @@ The repository supports several coding agents from one set of files. Rules, skil
 | [opencode.json](../../opencode.json) | OpenCode: loads the rules file through `instructions`. |
 | [.gemini/settings.json](../../.gemini/settings.json) | Gemini CLI: reads `AGENTS.md` as its context file instead of `GEMINI.md`. |
 
-
 ## What each agent loads
 
 | | Claude Code | Codex | Antigravity (`agy`) | OpenCode | Others (Cursor, Copilot, Gemini CLI, ...) |
@@ -48,7 +47,7 @@ Third-party skills are not committed: they would need their upstream license fil
 | `mobile-android-design` | [wshobson/agents](https://github.com/wshobson/agents) | `npx skills add wshobson/agents --project --agent universal --yes --skill mobile-android-design` |
 | `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0, 4.11.1) | Copy its skill folder to `.agents/skills/impeccable/`. Its `scripts/impeccable` launcher downloads the platform engine on first use and checks it against `scripts/engine-checksums.txt`. |
 
-The skills CLI maintains a local lockfile.
+The local, git-ignored `skills-lock.json` tracks installs made with `npx skills`. Run `npx skills update` to refresh them. Add each new third-party skill folder to `.gitignore`. List manually copied skills in `COPIED_SKILLS` in [check-prose.mjs](../../.agents/hooks/check-prose.mjs) so the prose check skips upstream text.
 
 There is no separate commands or workflows folder. Antigravity has deprecated `.agent/workflows` in favour of `.agents/skills`, Codex and OpenCode never read workflows, and Claude Code lists every skill as a slash command.
 

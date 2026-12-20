@@ -76,6 +76,8 @@ r2 keys      # tools/region-builder/build.sh --no-build check-r2
 
 `keys` runs the builder's `check-r2` subcommand. It writes a probe object `_radr-probe/<UTC stamp>.txt` (under `R2_PREFIX` when set) with rclone, checks its size, reads it back, deletes it, lists the prefix, and prints each step as JSON; it exits 1 if any step failed. `check-r2 --dry-run` prints the rclone commands, with the keys redacted, and calls nothing. The probe is deleted even when the size or read-back check fails. It is not deleted when the write step reports a failure, and such a write can still have stored it (the 501 in Troubleshooting did); remove leftovers with `rclone delete r2:radr-packs/_radr-probe` in the builder image.
 
+Packs are immutable. Monitor storage growth and keep every build referenced by a live catalog or region pointer.
+
 ## Security
 
 - `CLOUDFLARE_API_TOKEN` reaches curl only on stdin, as a `header = ...` line read by `curl --config -`. `printf` is a shell builtin, so no process list shows it. `r2.sh` refuses a token with a quote, backslash or newline, which could otherwise add curl options. The tests check every curl call's argv and stdin.
@@ -111,9 +113,6 @@ Checked on 2026-12-20; the date in brackets is each page's own last-updated date
 - [R2 authentication](https://developers.cloudflare.com/r2/api/tokens/) (2026-10-01), [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) (2026-12-18), [account API tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) (2026-12-18), [create API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) (2026-12-18), [token formats](https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/) (2026-10-23).
 - [Data location](https://developers.cloudflare.com/r2/reference/data-location/) (2026-12-08), [object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) (2026-12-08), [public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/) (2026-12-19), [CORS](https://developers.cloudflare.com/r2/buckets/cors/), [presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) (2026-11-12).
 
+## Tests
 
-## Status
-
-Written and unit-tested on 2026-12-20: `r2.sh` against a fake curl that answers with canned Cloudflare envelopes, errors included, and a fake docker (`tests/test_r2_sh.py`); `check_bucket` and `check-r2` against a fake rclone that keeps objects in a directory (`tests/test_publish_probe.py`). The real rclone in the builder image accepts every probe command (checked offline).
-
-- Keep rclone debug logging and request dumps disabled when using real credentials. They can expose secrets from the environment.
+`tests/test_r2_sh.py` and `tests/test_publish_probe.py` exercise setup and the bucket probe with local fakes. `tests/test_r2_rclone.py` runs rclone against a local R2 substitute that rejects versioned HEAD requests for probe, single-part and multipart uploads.
