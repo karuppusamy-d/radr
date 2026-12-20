@@ -4,6 +4,7 @@ import com.radr.app.data.map.InstalledRegionPack
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.ChecksumMismatchException
 import com.radr.app.data.map.catalog.RegionCatalogClient
+import com.radr.app.data.map.catalog.RegionDownloadGrant
 import com.radr.app.data.map.catalog.RegionPackCrypto
 import com.radr.app.data.map.catalog.RegionPackManifest
 import com.radr.app.data.map.catalog.UpdateCadence
@@ -58,16 +59,22 @@ class RegionPackDownloadEngine(
         }
 
         if (pendingSpecs.isNotEmpty()) {
-            val grant = catalogClient.requestDownloadGrant(
-                regionId = manifest.regionId,
-                fileNames = pendingSpecs.map { it.filename },
-                channel = channel,
-            ).getOrThrow()
+            suspend fun requestGrant(start: Int): RegionDownloadGrant {
+                val grant = catalogClient.requestDownloadGrant(
+                    regionId = manifest.regionId,
+                    fileNames = pendingSpecs.drop(start).map { it.filename },
+                    channel = channel,
+                ).getOrThrow()
+                require(grant.regionId == manifest.regionId) { "Grant does not match ${manifest.regionId}" }
+                require(grant.buildId == null || manifest.buildId == null || grant.buildId == manifest.buildId) {
+                    "Region build changed. Retry to fetch the current manifest."
+                }
+                return grant
+            }
 
-            for (spec in pendingSpecs) {
+            var grant = requestGrant(0)
+            for ((index, spec) in pendingSpecs.withIndex()) {
                 currentCoroutineContext().ensureActive()
-                val presigned = grant.urlFor(spec.filename)
-                    ?: throw IOException("Download grant missing URL for ${spec.filename}")
                 val partFile = File(stagingDir, "${spec.filename}.part")
                 val verifiedFile = File(stagingDir, spec.filename)
 
@@ -85,27 +92,43 @@ class RegionPackDownloadEngine(
                     ),
                 )
 
-                fileDownloader.downloadFile(
-                    url = presigned.url,
-                    partFile = partFile,
-                    expectedBytes = spec.compressedBytes,
-                    extraHeaders = presigned.headers,
-                ) { fileDownloaded, _ ->
-                    val aggregate = (baseBytes + fileDownloaded).coerceAtMost(totalBytes)
-                    if (lastReportedBytes < 0L || aggregate - lastReportedBytes >= PROGRESS_REPORT_STEP_BYTES || aggregate == totalBytes) {
-                        lastReportedBytes = aggregate
-                        onProgress(
-                            RegionDownloadProgress(
-                                regionId = manifest.regionId,
-                                displayName = manifest.displayName,
-                                status = RegionDownloadStatus.DOWNLOADING,
-                                downloadedBytes = aggregate,
-                                totalBytes = totalBytes,
-                                currentFile = spec.filename,
-                                requiresWifi = requiresWifi,
-                            ),
-                        )
+                suspend fun transfer() {
+                    val presigned = grant.urlFor(spec.filename)
+                        ?: throw IOException("Download grant missing URL for ${spec.filename}")
+                    require(presigned.sha256 == null || presigned.sha256.equals(spec.sha256, ignoreCase = true)) {
+                        "Region file changed. Retry to fetch the current manifest."
                     }
+                    fileDownloader.downloadFile(
+                        url = presigned.url,
+                        partFile = partFile,
+                        expectedBytes = spec.compressedBytes,
+                        extraHeaders = presigned.headers,
+                    ) { fileDownloaded, _ ->
+                        val aggregate = (baseBytes + fileDownloaded).coerceAtMost(totalBytes)
+                        if (lastReportedBytes < 0L || aggregate - lastReportedBytes >= PROGRESS_REPORT_STEP_BYTES || aggregate == totalBytes) {
+                            lastReportedBytes = aggregate
+                            onProgress(
+                                RegionDownloadProgress(
+                                    regionId = manifest.regionId,
+                                    displayName = manifest.displayName,
+                                    status = RegionDownloadStatus.DOWNLOADING,
+                                    downloadedBytes = aggregate,
+                                    totalBytes = totalBytes,
+                                    currentFile = spec.filename,
+                                    requiresWifi = requiresWifi,
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                try {
+                    transfer()
+                } catch (e: HttpDownloadException) {
+                    // A previous large file can outlive the signed URLs for the rest of the pack.
+                    if (e.statusCode != 403) throw e
+                    grant = requestGrant(index)
+                    transfer()
                 }
 
                 onProgress(
@@ -127,6 +150,7 @@ class RegionPackDownloadEngine(
                     throw e
                 }
 
+                currentCoroutineContext().ensureActive()
                 if (verifiedFile.exists() && !verifiedFile.delete()) {
                     throw IOException("Failed to replace staged file ${spec.filename}")
                 }

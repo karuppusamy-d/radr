@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -65,8 +66,11 @@ class ResumableFileDownloader(
         extraHeaders: Map<String, String>,
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): Long? {
-        val requestBuilder = Request.Builder().url(url).get()
+        val target = url.toHttpUrl()
+        require(target.isHttps || target.host in LOOPBACK_HOSTS) { "Pack downloads require HTTPS" }
+        val requestBuilder = Request.Builder().url(target).get()
         extraHeaders.forEach { (key, value) ->
+            require(!key.equals("Host", true) && !key.equals("Range", true)) { "Invalid grant header: $key" }
             if (key.isNotBlank() && value.isNotBlank()) {
                 requestBuilder.header(key, value)
             }
@@ -77,6 +81,7 @@ class ResumableFileDownloader(
 
         val call = httpClient.newCall(requestBuilder.build())
         call.execute().use { response ->
+            currentCoroutineContext().ensureActive()
             val code = response.code
             if (code == 416 && resumeFrom > 0L) {
                 val completeTotal = parseUnsatisfiedTotal(response.header("Content-Range"))
@@ -95,7 +100,10 @@ class ResumableFileDownloader(
                 )
             }
 
-            val append = code == 206 && resumeFrom > 0L && matchesContentRangeStart(response.header("Content-Range"), resumeFrom)
+            if (code == 206 && !matchesContentRangeStart(response.header("Content-Range"), resumeFrom)) {
+                throw IOException("Invalid Content-Range for offset $resumeFrom")
+            }
+            val append = code == 206 && resumeFrom > 0L
             val startOffset = if (append) resumeFrom else 0L
             val contentLength = response.body.contentLength()
             val resolvedTotal = when {
@@ -115,6 +123,7 @@ class ResumableFileDownloader(
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
+                    currentCoroutineContext().ensureActive()
                     if (read <= 0) break
                     out.write(buffer, 0, read)
                     written += read
@@ -128,7 +137,7 @@ class ResumableFileDownloader(
     }
 
     internal fun matchesContentRangeStart(contentRange: String?, expectedStart: Long): Boolean {
-        if (contentRange.isNullOrBlank()) return true
+        if (contentRange.isNullOrBlank()) return false
         val match = CONTENT_RANGE_REGEX.matchEntire(contentRange.trim()) ?: return false
         return match.groupValues[1].toLongOrNull() == expectedStart
     }
@@ -141,6 +150,7 @@ class ResumableFileDownloader(
 
     companion object {
         private const val DEFAULT_BUFFER_BYTES = 64 * 1024
+        private val LOOPBACK_HOSTS = setOf("127.0.0.1", "::1", "localhost")
         private val RETRYABLE_HTTP_CODES = setOf(408, 429, 500, 502, 503, 504)
         private val CONTENT_RANGE_REGEX = Regex("^bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)$", RegexOption.IGNORE_CASE)
         private val CONTENT_RANGE_UNSATISFIED_REGEX = Regex("^bytes\\s+\\*/(\\d+)$", RegexOption.IGNORE_CASE)
