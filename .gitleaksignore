@@ -1,0 +1,7 @@
+# Test fixtures only (dummy R2 keys, fake JWT in the log-redaction test); reviewed 2026-12-20.
+52747e77f476aa411e4926ff6ddad3d988190aa3:backend/worker/test/privacy.test.ts:generic-api-key:14
+52747e77f476aa411e4926ff6ddad3d988190aa3:backend/worker/test/privacy.test.ts:jwt:14
+defb9720b61427fdea52fb97610020e43fcc85d7:tools/region-builder/tests/test_monthly_build.py:generic-api-key:24
+262161b47ff738d0f86c75de79491492f9193efc:tools/region-builder/tests/test_gcp_sh.py:generic-api-key:12
+7f699001c145f55139466ad5b2feaaad4f91998e:tools/region-builder/tests/test_r2_sh.py:generic-api-key:18
+0c185b02974c443976d920452fad7f42f4a0bcf9:tools/region-builder/tests/test_publish_probe.py:generic-api-key:17

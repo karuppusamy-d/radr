@@ -1,19 +1,46 @@
-# Radr Blueprint
+# Radr
 
-## System Overview
-Radr is a multi-module Android phone (`:app`) and Wear OS watch (`:wear`) rider navigation HUD workspace configured in `settings.gradle.kts` (`[settings.gradle.kts:include]`) with Gradle 9.9.4, AGP 9.5.3, and Kotlin 2.5.0. Both modules currently provide Jetpack Compose / Wear Compose Material 3 OLED neon-on-black theme scaffolding, MapLibre Native Android SDK integration on the phone (`[app/build.gradle.kts:dependencies]`), and a Wearable Data Layer listener stub on the watch (`[wear/src/main/java/com/radr/app/DataLayerListenerService.kt:DataLayerListenerService]`).
+Radr is an offline-first navigation HUD for motorcycle and bicycle riders on Android and Wear OS. It follows a Sidecar pattern: the phone does the routing and map work, and the watch shows a glanceable, high-contrast turn display on a pure black OLED screen.
 
-## Subdirectories & System Boundaries
-- `app`: [./app/README.md](./app/README.md) - Android phone application module (`com.radr.app`, `minSdk 24`, `targetSdk 36`, Compose Material 3, Play Services Wearable, MapLibre Native SDK) with launcher `MainActivity` and neon theme selector scaffolding.
-- `wear`: [./wear/README.md](./wear/README.md) - Wear OS watch companion module (`com.radr.app`, `minSdk 30`, `targetSdk 36`, Wear Compose Material 3, Play Services Wearable) with `DataLayerListenerService`, launcher `MainActivity`, and neon themes.
+## Features
 
-## Global Invariants
-- `[app/build.gradle.kts:android]` and `[wear/build.gradle.kts:android]` share `applicationId = "com.radr.app"`, `compileSdk` release 37 (`minorApiLevel = 2`), `targetSdk = 36`, and `play-services-wearable:19.0.0` so Wearable Data Layer sync targets the same package identity across phone and watch.
-- `[app/src/main/java/com/radr/app/ui/theme/Theme.kt:RadrTheme]` and `[wear/src/main/java/com/radr/app/presentation/theme/Theme.kt:RadrTheme]` define matching `RadrColorTheme` variants (`GREEN_CRT`, `VECTOR`, `RACE_TRACK`) with pure `#000000` (`Black`) OLED backgrounds.
+- Offline vector maps from regional `.pmtiles` files rendered with MapLibre Native.
+- On-device turn-by-turn routing with Valhalla compiled through the Android NDK, plus SQLite FTS5 place search, so a ride keeps working with no signal.
+- Ferrostar-based navigation with live GPS rerouting and route recovery after a restart.
+- A Wear OS companion that shows maneuver arrows, a Chase Radar view and directional haptics, and keeps working through Bluetooth drops and always-on display.
+- Theme Studio for HUD themes that apply to phone and watch at once.
 
-## Global Side Effects
-- `[app/src/main/java/com/radr/app/ui/theme/Theme.kt:RadrTheme]` mutates the phone `Activity` window status bar color and light-status-bar appearance outside edit mode.
-- `[wear/src/main/java/com/radr/app/DataLayerListenerService.kt:DataLayerListenerService]` starts the watch `MainActivity` on `"/start_activity"` messages and logs received `"/my_path/user_info"` data items via `Log.d`.
+## Repository layout
 
-## System Verification
-- Run: `./gradlew testDebugUnitTest`
+| Path | What it holds |
+|---|---|
+| [`app/`](app/) | Android phone app (Jetpack Compose, MapLibre, Ferrostar) |
+| [`wear/`](wear/) | Wear OS watch app (Compose for Wear OS Material 3) |
+| [`core/protocol/`](core/protocol/) | Phone-to-watch Sidecar v1 protocol, pure Kotlin/JVM ([spec](docs/specs/sidecar-protocol.md)) |
+| [`offline-valhalla/`](offline-valhalla/) | Android library with native Valhalla routing and SQLite place search ([docs](docs/offline-valhalla-ndk.md)) |
+| [`tools/region-builder/`](tools/region-builder/) | Dockerized pipeline that builds regional map, routing and search packs ([docs](docs/region-builder-pipeline.md)) |
+| [`docs/`](docs/) | Architecture, product guidelines and feature documentation |
+
+## Building
+
+You need JDK 17 or newer and the Android SDK (set `ANDROID_HOME`, or `sdk.dir` in `local.properties`). Gradle, AGP and Kotlin versions are pinned; [docs/build-toolchain.md](docs/build-toolchain.md) explains them. The native Valhalla libraries need the Android NDK version pinned in [`offline-valhalla/native/versions.properties`](offline-valhalla/native/versions.properties); see [docs/offline-valhalla-ndk.md](docs/offline-valhalla-ndk.md).
+
+```bash
+./gradlew :app:assembleFossDebug     # phone app, open-source flavor
+./gradlew :wear:assembleDebug        # watch app
+./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test   # unit tests for every module
+```
+
+The phone app has two distribution flavors. `foss` leaves out Google Play Billing and Pro entitlement checks. `play` is the official Google Play build. Both flavors currently use Google Play Services for location and for the Wear OS Data Layer link to the watch. Online search and routing in debug builds use a Stadia Maps key from `STADIA_MAPS_API_KEY` in your git-ignored `local.properties`; release builds never embed a key. Offline maps, routing and search need no key.
+
+To try the app without online services, import a `.pmtiles` region from the app's offline region screen.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; contributions are accepted under the [Contributor License Agreement](CLA.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## License and trademark
+
+The source code is licensed under the [GNU General Public License v3.0](LICENSE). The Radr name, logos, launcher icons and the `com.radr.app` application ID are not covered by that license; forks that distribute builds must rebrand as described in [TRADEMARK.md](TRADEMARK.md).
+
+Map data comes from OpenStreetMap contributors under the ODbL. Third-party notices and attribution requirements are listed in [docs/attribution-and-licensing.md](docs/attribution-and-licensing.md).
