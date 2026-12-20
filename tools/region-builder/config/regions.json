@@ -1,0 +1,448 @@
+{
+  "schema_version": 1,
+  "regions": [
+    {
+      "region_id": "in-tamil-nadu",
+      "display_name": "Tamil Nadu",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-TN"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-TN"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            80.2707,
+            13.0827
+          ],
+          "to": [
+            79.8083,
+            11.9416
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Chennai",
+          "Madurai",
+          "Coimbatore"
+        ]
+      }
+    },
+    {
+      "region_id": "in-kerala",
+      "display_name": "Kerala",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-KL"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-KL"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            76.2673,
+            9.9312
+          ],
+          "to": [
+            76.9366,
+            8.5241
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Kochi",
+          "Thiruvananthapuram",
+          "Kozhikode"
+        ]
+      }
+    },
+    {
+      "region_id": "in-karnataka",
+      "display_name": "Karnataka",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-KA"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-KA"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            77.5946,
+            12.9716
+          ],
+          "to": [
+            76.6394,
+            12.2958
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Bengaluru",
+          "Mysuru",
+          "Mangaluru"
+        ]
+      }
+    },
+    {
+      "region_id": "in-andhra-pradesh",
+      "display_name": "Andhra Pradesh",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-AP"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-AP"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            80.648,
+            16.5062
+          ],
+          "to": [
+            83.2185,
+            17.6868
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Vijayawada",
+          "Visakhapatnam",
+          "Tirupati"
+        ]
+      }
+    },
+    {
+      "region_id": "in-telangana",
+      "display_name": "Telangana",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-TS"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-TS"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            78.4867,
+            17.385
+          ],
+          "to": [
+            79.5941,
+            17.9689
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Hyderabad",
+          "Warangal",
+          "Nizamabad"
+        ]
+      }
+    },
+    {
+      "region_id": "in-goa",
+      "display_name": "Goa",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-GA"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/western-zone/western-zone-latest.osm.pbf",
+        "extra_urls": [
+          "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+        ]
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-GA"
+        ],
+        "buffer_km": 10,
+        "fill_holes": true
+      },
+      "verify": {
+        "route": {
+          "from": [
+            73.8278,
+            15.4909
+          ],
+          "to": [
+            73.9581,
+            15.2736
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Panaji",
+          "Margao",
+          "Mapusa"
+        ]
+      }
+    },
+    {
+      "region_id": "in-puducherry",
+      "display_name": "Puducherry",
+      "country_code": "IN",
+      "subdivision_codes": [
+        "IN-PY"
+      ],
+      "tier": "free",
+      "enabled": true,
+      "source": {
+        "url": "https://download.geofabrik.de/asia/india/southern-zone/southern-zone-latest.osm.pbf"
+      },
+      "clip": {
+        "iso3166_2": [
+          "IN-PY"
+        ],
+        "buffer_km": 3,
+        "fill_holes": false
+      },
+      "verify": {
+        "route": {
+          "from": [
+            79.833,
+            11.934
+          ],
+          "to": [
+            79.7567,
+            11.9125
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "Puducherry",
+          "Karaikal",
+          "Villianur"
+        ]
+      }
+    },
+    {
+      "region_id": "mc-monaco",
+      "display_name": "Monaco",
+      "country_code": "MC",
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/europe/monaco/monaco-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            7.4266,
+            43.7403
+          ],
+          "to": [
+            7.4183,
+            43.7278
+          ],
+          "expect_drive_on_right": true
+        },
+        "search": [
+          "Monaco",
+          "Monte-Carlo",
+          "Fontvieille"
+        ]
+      }
+    },
+    {
+      "region_id": "ad-andorra",
+      "display_name": "Andorra",
+      "country_code": "AD",
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/europe/andorra/andorra-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            1.5212,
+            42.5069
+          ],
+          "to": [
+            1.5978,
+            42.5668
+          ],
+          "expect_drive_on_right": true
+        },
+        "search": [
+          "Andorra la Vella",
+          "Canillo",
+          "Ordino"
+        ]
+      }
+    },
+    {
+      "region_id": "lu-luxembourg",
+      "display_name": "Luxembourg",
+      "country_code": "LU",
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/europe/luxembourg/luxembourg-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            6.1319,
+            49.6116
+          ],
+          "to": [
+            5.9806,
+            49.4958
+          ],
+          "expect_drive_on_right": true
+        },
+        "search": [
+          "Luxembourg",
+          "Esch-sur-Alzette",
+          "Differdange"
+        ]
+      }
+    },
+    {
+      "region_id": "de-berlin",
+      "display_name": "Berlin",
+      "country_code": "DE",
+      "subdivision_codes": [
+        "DE-BE"
+      ],
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/europe/germany/berlin/berlin-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            13.4132,
+            52.5219
+          ],
+          "to": [
+            13.3326,
+            52.5074
+          ],
+          "expect_drive_on_right": true
+        },
+        "search": [
+          "Berlin",
+          "Charlottenburg",
+          "Kreuzberg"
+        ]
+      }
+    },
+    {
+      "region_id": "gb-greater-london",
+      "display_name": "Greater London",
+      "country_code": "GB",
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/europe/united-kingdom/england/greater-london/greater-london-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            -0.1276,
+            51.5072
+          ],
+          "to": [
+            -0.0098,
+            51.4826
+          ],
+          "expect_drive_on_right": false
+        },
+        "search": [
+          "London",
+          "Westminster",
+          "Greenwich"
+        ]
+      }
+    },
+    {
+      "region_id": "us-delaware",
+      "display_name": "Delaware",
+      "country_code": "US",
+      "subdivision_codes": [
+        "US-DE"
+      ],
+      "tier": "free",
+      "enabled": false,
+      "source": {
+        "url": "https://download.geofabrik.de/north-america/us/delaware/delaware-latest.osm.pbf"
+      },
+      "verify": {
+        "route": {
+          "from": [
+            -75.5484,
+            39.7447
+          ],
+          "to": [
+            -75.5244,
+            39.1582
+          ],
+          "expect_drive_on_right": true
+        },
+        "search": [
+          "Wilmington",
+          "Dover",
+          "Newark"
+        ]
+      }
+    }
+  ]
+}

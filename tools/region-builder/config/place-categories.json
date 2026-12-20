@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "settlements": {
+    "city":          {"importance": 0.80, "level": "major", "radius_km": 12.0, "ref_population": 1000000},
+    "town":          {"importance": 0.62, "level": "major", "radius_km": 4.0, "ref_population": 50000},
+    "borough":       {"importance": 0.50, "level": "local", "radius_km": 3.0},
+    "suburb":        {"importance": 0.48, "level": "local", "radius_km": 2.5},
+    "village":       {"importance": 0.42, "level": "local", "radius_km": 2.0},
+    "quarter":       {"importance": 0.38, "level": "local", "radius_km": 1.5},
+    "island":        {"importance": 0.36, "level": "none", "radius_km": 2.0},
+    "neighbourhood": {"importance": 0.32, "level": "local", "radius_km": 1.0},
+    "hamlet":        {"importance": 0.26, "level": "local", "radius_km": 1.0},
+    "islet":         {"importance": 0.22, "level": "none", "radius_km": 0.5},
+    "locality":      {"importance": 0.20, "level": "local", "radius_km": 0.8}
+  },
+  "context": {"major_fallback_km": 30.0},
+  "bonus": {"wikidata": 0.06, "capital": 0.04, "population_max": 0.15, "street_length_max": 0.08, "street_length_km": 10.0},
+  "local_name_languages": {"min_rows": 3, "min_share": 0.05, "by_country": {"in": ["ta", "hi", "te", "kn", "ml", "mr", "gu", "bn", "pa", "or", "ur", "kok", "as"]}},
+  "alt_name_keys": ["name:en", "alt_name", "old_name", "short_name", "official_name", "loc_name", "int_name", "reg_name", "nat_name"],
+  "streets": {
+    "label": "Street",
+    "keywords": ["street", "road", "salai", "highway"],
+    "classes": {
+      "motorway": 0.42,
+      "trunk": 0.40,
+      "primary": 0.36,
+      "secondary": 0.32,
+      "tertiary": 0.28,
+      "unclassified": 0.22,
+      "residential": 0.20,
+      "road": 0.18,
+      "living_street": 0.18,
+      "pedestrian": 0.18,
+      "service": 0.12
+    },
+    "ref_only_classes": ["motorway", "trunk", "primary", "secondary"],
+    "merge_distance_m": 200,
+    "max_extent_km": 8.0
+  },
+  "pois": {
+    "fuel": {
+      "label": "Fuel station",
+      "keywords": ["fuel", "petrol", "diesel", "gas", "bunk", "pump", "cng", "filling"],
+      "rules": [
+        {"tag": "amenity=fuel", "kind": "fuel", "importance": 0.30, "unnamed": true}
+      ]
+    },
+    "charging": {
+      "label": "EV charging",
+      "keywords": ["charging", "charger", "ev", "electric"],
+      "rules": [
+        {"tag": "amenity=charging_station", "kind": "charging_station", "importance": 0.28, "unnamed": true}
+      ]
+    },
+    "parking": {
+      "label": "Parking",
+      "keywords": ["parking", "park"],
+      "rules": [
+        {"tag": "amenity=motorcycle_parking", "kind": "motorcycle_parking", "importance": 0.18, "unnamed": true},
+        {"tag": "amenity=parking", "kind": "parking", "importance": 0.16, "unnamed": false},
+        {"tag": "amenity=bicycle_parking", "kind": "bicycle_parking", "importance": 0.10, "unnamed": false}
+      ]
+    },
+    "vehicle_service": {
+      "label": "Vehicle service",
+      "keywords": ["mechanic", "repair", "service", "workshop", "puncture", "tyre", "tire", "motorcycle", "bike", "cycle", "two", "wheeler"],
+      "rules": [
+        {"tag": "shop=motorcycle_repair", "kind": "motorcycle_repair", "importance": 0.22, "unnamed": true},
+        {"tag": "shop=motorcycle", "kind": "motorcycle_shop", "importance": 0.22, "unnamed": false},
+        {"tag": "shop=tyres", "kind": "tyres", "importance": 0.16, "unnamed": false},
+        {"tag": "shop=bicycle", "kind": "bicycle", "importance": 0.18, "unnamed": false},
+        {"tag": "amenity=bicycle_repair_station", "kind": "bicycle_repair_station", "importance": 0.14, "unnamed": true}
+      ]
+    },
+    "health": {
+      "label": "Health",
+      "keywords": ["hospital", "clinic", "doctor", "medical", "pharmacy", "chemist", "emergency"],
+      "rules": [
+        {"tag": "amenity=hospital", "kind": "hospital", "importance": 0.38, "unnamed": true},
+        {"tag": "amenity=clinic", "kind": "clinic", "importance": 0.20, "unnamed": false},
+        {"tag": "amenity=pharmacy", "kind": "pharmacy", "importance": 0.16, "unnamed": false}
+      ]
+    },
+    "emergency": {
+      "label": "Police and fire",
+      "keywords": ["police", "station", "fire", "emergency"],
+      "rules": [
+        {"tag": "amenity=police", "kind": "police", "importance": 0.28, "unnamed": true},
+        {"tag": "amenity=fire_station", "kind": "fire_station", "importance": 0.20, "unnamed": false}
+      ]
+    },
+    "toilets": {
+      "label": "Toilets",
+      "keywords": ["toilet", "toilets", "restroom", "wc"],
+      "rules": [
+        {"tag": "amenity=toilets", "kind": "toilets", "importance": 0.12, "unnamed": true}
+      ]
+    },
+    "drinking_water": {
+      "label": "Drinking water",
+      "keywords": ["water", "drinking", "tap"],
+      "rules": [
+        {"tag": "amenity=drinking_water", "kind": "drinking_water", "importance": 0.12, "unnamed": true}
+      ]
+    },
+    "food": {
+      "label": "Food",
+      "keywords": ["food", "restaurant", "cafe", "coffee", "tea", "hotel", "eat", "dhaba", "mess"],
+      "rules": [
+        {"tag": "amenity=restaurant", "kind": "restaurant", "importance": 0.18, "unnamed": false},
+        {"tag": "amenity=fast_food", "kind": "fast_food", "importance": 0.16, "unnamed": false},
+        {"tag": "amenity=cafe", "kind": "cafe", "importance": 0.16, "unnamed": false},
+        {"tag": "amenity=food_court", "kind": "food_court", "importance": 0.16, "unnamed": false}
+      ]
+    },
+    "lodging": {
+      "label": "Lodging",
+      "keywords": ["hotel", "lodge", "motel", "stay", "hostel", "guest", "camp", "camping", "resort"],
+      "rules": [
+        {"tag": "tourism=hotel", "kind": "hotel", "importance": 0.22, "unnamed": false},
+        {"tag": "tourism=motel", "kind": "motel", "importance": 0.20, "unnamed": false},
+        {"tag": "tourism=guest_house", "kind": "guest_house", "importance": 0.18, "unnamed": false},
+        {"tag": "tourism=hostel", "kind": "hostel", "importance": 0.18, "unnamed": false},
+        {"tag": "tourism=camp_site", "kind": "camp_site", "importance": 0.18, "unnamed": false}
+      ]
+    },
+    "viewpoint": {
+      "label": "Viewpoint",
+      "keywords": ["viewpoint", "view", "point", "scenic"],
+      "rules": [
+        {"tag": "tourism=viewpoint", "kind": "viewpoint", "importance": 0.24, "unnamed": true},
+        {"tag": "mountain_pass=yes", "kind": "mountain_pass", "importance": 0.34, "unnamed": false},
+        {"tag": "natural=peak", "kind": "peak", "importance": 0.22, "unnamed": false}
+      ]
+    },
+    "transport": {
+      "label": "Transport",
+      "keywords": ["station", "railway", "train", "bus", "airport", "terminal", "ferry", "stand"],
+      "rules": [
+        {"tag": "aeroway=aerodrome", "kind": "aerodrome", "importance": 0.55, "unnamed": false},
+        {"tag": "railway=station", "kind": "station", "importance": 0.45, "unnamed": false},
+        {"tag": "amenity=bus_station", "kind": "bus_station", "importance": 0.36, "unnamed": false},
+        {"tag": "amenity=ferry_terminal", "kind": "ferry_terminal", "importance": 0.30, "unnamed": false},
+        {"tag": "railway=halt", "kind": "halt", "importance": 0.26, "unnamed": false}
+      ]
+    },
+    "landmark": {
+      "label": "Landmark",
+      "keywords": ["temple", "church", "mosque", "kovil", "museum", "park", "mall", "college", "university", "stadium", "fort", "monument", "beach"],
+      "rules": [
+        {"tag": "tourism=attraction", "kind": "attraction", "importance": 0.32, "unnamed": false},
+        {"tag": "natural=beach", "kind": "beach", "importance": 0.30, "unnamed": false},
+        {"tag": "tourism=museum", "kind": "museum", "importance": 0.30, "unnamed": false},
+        {"tag": "tourism=theme_park", "kind": "theme_park", "importance": 0.30, "unnamed": false},
+        {"tag": "tourism=zoo", "kind": "zoo", "importance": 0.30, "unnamed": false},
+        {"tag": "historic=castle", "kind": "castle", "importance": 0.30, "unnamed": false},
+        {"tag": "historic=fort", "kind": "fort", "importance": 0.30, "unnamed": false},
+        {"tag": "historic=monument", "kind": "monument", "importance": 0.26, "unnamed": false},
+        {"tag": "leisure=stadium", "kind": "stadium", "importance": 0.32, "unnamed": false},
+        {"tag": "shop=mall", "kind": "mall", "importance": 0.34, "unnamed": false},
+        {"tag": "amenity=university", "kind": "university", "importance": 0.34, "unnamed": false},
+        {"tag": "amenity=college", "kind": "college", "importance": 0.26, "unnamed": false},
+        {"tag": "leisure=park", "kind": "park", "importance": 0.22, "unnamed": false},
+        {"tag": "amenity=place_of_worship", "kind": "place_of_worship", "importance": 0.22, "unnamed": false}
+      ]
+    }
+  }
+}

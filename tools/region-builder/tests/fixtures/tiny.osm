@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written Radr fixture: a small town near 80.20E 13.00N with a grid, a roundabout and rider POIs. ASCII only: non-Latin names are numeric character references. -->
+<osm version="0.6" generator="radr hand-written fixture">
+  <bounds minlat="12.9900" minlon="80.1800" maxlat="13.0900" maxlon="80.2900"/>
+  <!-- Gandhi Road (west to east) -->
+  <node id="1001" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.1970"/>
+  <node id="1002" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2000"/>
+  <node id="1003" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2030"/>
+  <node id="1004" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2060"/>
+  <!-- Market Street (oneway westbound) -->
+  <node id="1011" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0060" lon="80.2000"/>
+  <node id="1012" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0060" lon="80.2030"/>
+  <node id="1013" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0060" lon="80.2060"/>
+  <!-- Roundabout centred on 80.2100 13.0030 -->
+  <node id="1021" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2096"/>
+  <node id="1022" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.00328" lon="80.20972"/>
+  <node id="1023" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0034" lon="80.2100"/>
+  <node id="1024" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.00328" lon="80.21028"/>
+  <node id="1025" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2104"/>
+  <node id="1026" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.00272" lon="80.21028"/>
+  <node id="1027" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0026" lon="80.2100"/>
+  <node id="1028" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.00272" lon="80.20972"/>
+  <!-- Roundabout arms -->
+  <node id="1031" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.2140"/>
+  <node id="1032" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0080" lon="80.2100"/>
+  <node id="1033" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0000" lon="80.2100"/>
+  <!-- Temple Walk footway -->
+  <node id="1041" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2015"/>
+  <!-- Far Gandhi Road near Perungudi, and Perungudi Road joining it -->
+  <node id="1051" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0290" lon="80.2380"/>
+  <node id="1052" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0290" lon="80.2400"/>
+  <node id="1053" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0290" lon="80.2420"/>
+  <node id="1061" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0150" lon="80.2250"/>
+  <!-- Roads named after Udhagamandalam's alt name Ooty, and a second NH 32 piece far from the first -->
+  <node id="1071" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0350" lon="80.2450"/>
+  <node id="1072" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0400" lon="80.2470"/>
+  <node id="1073" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0600" lon="80.2490"/>
+  <!-- Rider POIs -->
+  <node id="1101" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0028" lon="80.2032">
+    <tag k="amenity" v="fuel"/>
+    <tag k="name" v="Indian Oil Gandhi Road"/>
+    <tag k="brand" v="Indian Oil"/>
+  </node>
+  <node id="1102" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0050" lon="80.2105">
+    <tag k="amenity" v="fuel"/>
+    <tag k="brand" v="Bharat Petroleum"/>
+  </node>
+  <node id="1103" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0027" lon="80.2062">
+    <tag k="amenity" v="charging_station"/>
+  </node>
+  <node id="1104" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0040" lon="80.2025">
+    <tag k="amenity" v="police"/>
+    <tag k="name" v="Thirumalai Police Station"/>
+  </node>
+  <node id="1105" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0032" lon="80.2045">
+    <tag k="amenity" v="cafe"/>
+    <tag k="name" v="Caf&#xE9; Ren&#xE9;"/>
+  </node>
+  <node id="1106" version="1" timestamp="2026-12-01T00:00:00Z" lat="12.9998" lon="80.2102">
+    <tag k="railway" v="station"/>
+    <tag k="public_transport" v="station"/>
+    <tag k="name" v="Thirumalai Junction"/>
+    <tag k="wikidata" v="Q99999902"/>
+  </node>
+  <node id="1107" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0032" lon="80.2000">
+    <tag k="amenity" v="drinking_water"/>
+  </node>
+  <node id="1108" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0058" lon="80.2058">
+    <tag k="shop" v="motorcycle_repair"/>
+    <tag k="name" v="Murugan Two Wheeler Works"/>
+  </node>
+  <node id="1109" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0075" lon="80.2110">
+    <tag k="tourism" v="viewpoint"/>
+    <tag k="name" v="Lake View Point"/>
+  </node>
+  <node id="1110" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0065" lon="80.2040">
+    <tag k="tourism" v="hotel"/>
+    <tag k="name" v="Hotel Thirumalai Residency"/>
+  </node>
+  <node id="1111" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0002" lon="80.2098">
+    <tag k="amenity" v="toilets"/>
+  </node>
+  <node id="1112" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0033" lon="80.2050">
+    <tag k="amenity" v="bench"/>
+    <tag k="name" v="Ignored Bench"/>
+  </node>
+  <!-- Settlements -->
+  <node id="1201" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2040">
+    <tag k="place" v="town"/>
+    <tag k="name" v="Thirumalai"/>
+    <tag k="name:en" v="Thirumalai"/>
+    <tag k="name:ta" v="&#x0BA4;&#x0BBF;&#x0BB0;&#x0BC1;&#x0BAE;&#x0BB2;&#x0BC8;"/>
+    <tag k="alt_name" v="Tirumalai"/>
+    <tag k="population" v="25000"/>
+    <tag k="wikidata" v="Q99999901"/>
+  </node>
+  <node id="1202" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0015" lon="80.2010">
+    <tag k="place" v="suburb"/>
+    <tag k="name" v="Anna Nagar"/>
+    <tag k="name:ta" v="&#x0B85;&#x0BA3;&#x0BCD;&#x0BA3;&#x0BBE; &#x0BA8;&#x0B95;&#x0BB0;&#x0BCD;"/>
+    <tag k="alt_name" v="Annanagar"/>
+  </node>
+  <node id="1203" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0300" lon="80.2400">
+    <tag k="place" v="village"/>
+    <tag k="name" v="&#x0BAA;&#x0BC6;&#x0BB0;&#x0BC1;&#x0B99;&#x0BCD;&#x0B95;&#x0BC1;&#x0B9F;&#x0BBF;"/>
+    <tag k="name:en" v="Perungudi"/>
+    <tag k="population" v="4000"/>
+  </node>
+  <node id="1204" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0100" lon="80.2200">
+    <tag k="place" v="hamlet"/>
+    <tag k="name" v="Chinna Kovil"/>
+    <tag k="name:ta" v="&#x0B9A;&#x0BBF;&#x0BA9;&#x0BCD;&#x0BA9; &#x0B95;&#x0BC7;&#x0BBE;&#x0BB5;&#x0BBF;&#x0BB2;&#x0BCD;"/>
+  </node>
+  <node id="1205" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0800" lon="80.2700">
+    <tag k="place" v="city"/>
+    <tag k="name" v="Chennai"/>
+    <tag k="name:ta" v="&#x0B9A;&#x0BC6;&#x0BA9;&#x0BCD;&#x0BA9;&#x0BC8;"/>
+    <tag k="old_name" v="Madras"/>
+    <tag k="capital" v="4"/>
+    <tag k="population" v="7000000"/>
+    <tag k="wikidata" v="Q1352"/>
+  </node>
+  <!-- Town known by its alt name: long multi-script alt_names, as on the real Ooty node -->
+  <node id="1206" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0850" lon="80.2400">
+    <tag k="place" v="town"/>
+    <tag k="name" v="Udhagamandalam"/>
+    <tag k="name:en" v="Udhagamandalam"/>
+    <tag k="alt_name" v="Ooty"/>
+    <tag k="alt_name:ta" v="&#x0B8A;&#x0B9F;&#x0BCD;&#x0B9F;&#x0BBF;"/>
+    <tag k="old_name" v="Ootacamund"/>
+    <tag k="name:hi" v="&#x0909;&#x0926;&#x0917;&#x092E;&#x0902;&#x0926;&#x0932;&#x092E;"/>
+    <tag k="name:kn" v="&#x0C89;&#x0CA6;&#x0C97;&#x0CAE;&#x0C82;&#x0CA1;&#x0CB2;&#x0C82;"/>
+    <tag k="name:ml" v="&#x0D09;&#x0D26;&#x0D17;&#x0D2E;&#x0D23;&#x0D4D;&#x0D21;&#x0D32;&#x0D02;"/>
+    <tag k="name:ta" v="&#x0B89;&#x0BA4;&#x0B95;&#x0BAE;&#x0BA3;&#x0BCD;&#x0B9F;&#x0BB2;&#x0BAE;&#x0BCD;"/>
+    <tag k="name:te" v="&#x0C09;&#x0C26;&#x0C17;&#x0C2E;&#x0C02;&#x0C21;&#x0C32;&#x0C02;"/>
+    <tag k="population" v="88430"/>
+    <tag k="wikidata" v="Q9888"/>
+  </node>
+  <!-- Country and state boundary ring -->
+  <node id="1301" version="1" timestamp="2026-12-01T00:00:00Z" lat="12.9900" lon="80.1800"/>
+  <node id="1302" version="1" timestamp="2026-12-01T00:00:00Z" lat="12.9900" lon="80.2900"/>
+  <node id="1303" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0900" lon="80.2900"/>
+  <node id="1304" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0900" lon="80.1800"/>
+  <!-- Named parking area -->
+  <node id="1401" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0050" lon="80.2034"/>
+  <node id="1402" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0050" lon="80.2040"/>
+  <node id="1403" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0054" lon="80.2040"/>
+  <node id="1404" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0054" lon="80.2034"/>
+  <!-- Unnamed parking area -->
+  <node id="1411" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0020" lon="80.2064"/>
+  <node id="1412" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0020" lon="80.2068"/>
+  <node id="1413" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0023" lon="80.2068"/>
+  <node id="1414" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0023" lon="80.2064"/>
+  <!-- Hospital building -->
+  <node id="1421" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0010" lon="80.2045"/>
+  <node id="1422" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0010" lon="80.2052"/>
+  <node id="1423" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0016" lon="80.2052"/>
+  <node id="1424" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0016" lon="80.2045"/>
+  <!-- Island in the temple tank -->
+  <node id="1431" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2080"/>
+  <node id="1432" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2084"/>
+  <node id="1433" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0049" lon="80.2084"/>
+  <node id="1434" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0049" lon="80.2080"/>
+  <node id="1441" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0000" lon="80.2700"/>
+  <node id="1442" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0000" lon="80.2720"/>
+  <node id="1443" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0020" lon="80.2720"/>
+  <node id="1444" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0020" lon="80.2700"/>
+  <way id="2001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1301"/>
+    <nd ref="1302"/>
+    <nd ref="1303"/>
+    <nd ref="1304"/>
+    <nd ref="1301"/>
+  </way>
+  <way id="2011" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1001"/>
+    <nd ref="1002"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="Gandhi Road"/>
+  </way>
+  <way id="2012" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1002"/>
+    <nd ref="1003"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="Gandhi Road"/>
+    <tag k="name:ta" v="&#x0B95;&#x0BBE;&#x0BA8;&#x0BCD;&#x0BA4;&#x0BBF; &#x0B9A;&#x0BBE;&#x0BB2;&#x0BC8;"/>
+  </way>
+  <way id="2013" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1003"/>
+    <nd ref="1004"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="Gandhi Road"/>
+  </way>
+  <way id="2014" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1004"/>
+    <nd ref="1021"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="Gandhi Road"/>
+  </way>
+  <way id="2021" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1013"/>
+    <nd ref="1012"/>
+    <nd ref="1011"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Market Street"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="2022" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1003"/>
+    <nd ref="1012"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Temple Street"/>
+  </way>
+  <way id="2023" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1004"/>
+    <nd ref="1013"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Kovil Lane"/>
+  </way>
+  <way id="2024" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1002"/>
+    <nd ref="1011"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="School Road"/>
+  </way>
+  <way id="2031" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1023"/>
+    <nd ref="1024"/>
+    <nd ref="1025"/>
+    <nd ref="1026"/>
+    <nd ref="1027"/>
+    <nd ref="1028"/>
+    <nd ref="1021"/>
+    <nd ref="1022"/>
+    <nd ref="1023"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="junction" v="roundabout"/>
+  </way>
+  <way id="2032" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1025"/>
+    <nd ref="1031"/>
+    <tag k="highway" v="primary"/>
+    <tag k="name" v="Beach Road"/>
+    <tag k="ref" v="SH 49"/>
+  </way>
+  <way id="2033" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1023"/>
+    <nd ref="1032"/>
+    <tag k="highway" v="trunk"/>
+    <tag k="ref" v="NH 32"/>
+  </way>
+  <way id="2034" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1027"/>
+    <nd ref="1033"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Station Road"/>
+  </way>
+  <way id="2035" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1031"/>
+    <nd ref="1061"/>
+    <nd ref="1051"/>
+    <tag k="highway" v="unclassified"/>
+    <tag k="name" v="Perungudi Road"/>
+  </way>
+  <way id="2036" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1051"/>
+    <nd ref="1052"/>
+    <nd ref="1053"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Gandhi Road"/>
+  </way>
+  <way id="2037" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1053"/>
+    <nd ref="1071"/>
+    <tag k="highway" v="trunk"/>
+    <tag k="name" v="Ooty-Coonoor Road"/>
+  </way>
+  <way id="2038" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1071"/>
+    <nd ref="1072"/>
+    <tag k="highway" v="trunk"/>
+    <tag k="name" v="Gudalur-Ooty Road"/>
+  </way>
+  <way id="2039" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1072"/>
+    <nd ref="1073"/>
+    <tag k="highway" v="trunk"/>
+    <tag k="ref" v="NH 32"/>
+  </way>
+  <way id="2041" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1002"/>
+    <nd ref="1041"/>
+    <nd ref="1012"/>
+    <tag k="highway" v="footway"/>
+    <tag k="name" v="Temple Walk"/>
+  </way>
+  <way id="2051" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1401"/>
+    <nd ref="1402"/>
+    <nd ref="1403"/>
+    <nd ref="1404"/>
+    <nd ref="1401"/>
+    <tag k="amenity" v="parking"/>
+    <tag k="name" v="Temple Car Park"/>
+  </way>
+  <way id="2052" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1411"/>
+    <nd ref="1412"/>
+    <nd ref="1413"/>
+    <nd ref="1414"/>
+    <nd ref="1411"/>
+    <tag k="amenity" v="parking"/>
+  </way>
+  <way id="2053" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1421"/>
+    <nd ref="1422"/>
+    <nd ref="1423"/>
+    <nd ref="1424"/>
+    <nd ref="1421"/>
+    <tag k="amenity" v="hospital"/>
+    <tag k="building" v="yes"/>
+    <tag k="name" v="Government Hospital"/>
+  </way>
+  <way id="2054" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1431"/>
+    <nd ref="1432"/>
+    <nd ref="1433"/>
+    <nd ref="1434"/>
+    <nd ref="1431"/>
+    <tag k="place" v="island"/>
+    <tag k="name" v="Temple Tank Island"/>
+  </way>
+  <way id="2055" version="1" timestamp="2026-12-01T00:00:00Z">
+    <nd ref="1441"/>
+    <nd ref="1442"/>
+    <nd ref="1443"/>
+    <nd ref="1444"/>
+    <nd ref="1441"/>
+    <tag k="natural" v="beach"/>
+    <tag k="name" v="Elliot Beach"/>
+  </way>
+  <relation id="3001" version="1" timestamp="2026-12-01T00:00:00Z">
+    <member type="way" ref="2001" role="outer"/>
+    <tag k="type" v="boundary"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="2"/>
+    <tag k="name" v="India"/>
+    <tag k="ISO3166-1" v="IN"/>
+    <tag k="ISO3166-1:alpha2" v="IN"/>
+    <tag k="driving_side" v="left"/>
+  </relation>
+  <relation id="3002" version="1" timestamp="2026-12-01T00:00:00Z">
+    <member type="way" ref="2001" role="outer"/>
+    <tag k="type" v="boundary"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="4"/>
+    <tag k="name" v="Tamil Nadu"/>
+    <tag k="ISO3166-2" v="IN-TN"/>
+  </relation>
+  <relation id="3011" version="1" timestamp="2026-12-01T00:00:00Z">
+    <member type="way" ref="2012" role="from"/>
+    <member type="node" ref="1003" role="via"/>
+    <member type="way" ref="2022" role="to"/>
+    <tag k="type" v="restriction"/>
+    <tag k="restriction" v="no_left_turn"/>
+  </relation>
+</osm>
