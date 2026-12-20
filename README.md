@@ -41,6 +41,6 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; contri
 
 ## License and trademark
 
-The source code is licensed under the [GNU General Public License v3.0](LICENSE). The Radr name, logos, launcher icons and the `com.radr.app` application ID are not covered by that license; forks that distribute builds must rebrand as described in [TRADEMARK.md](TRADEMARK.md).
+The source code is licensed under the [GNU General Public License v3.0](LICENSE), except the backend proxy in `backend/worker/`, which is licensed under the [GNU Affero General Public License v3.0](backend/worker/LICENSE) so that anyone who runs a modified copy as a service must share its source. The Radr name, logos, launcher icons and the `com.radr.app` application ID are not covered by that license; forks that distribute builds must rebrand as described in [TRADEMARK.md](TRADEMARK.md).
 
 Map data comes from OpenStreetMap contributors under the ODbL. Third-party notices and attribution requirements are listed in [docs/attribution-and-licensing.md](docs/attribution-and-licensing.md).
