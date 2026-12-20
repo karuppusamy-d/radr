@@ -38,6 +38,7 @@ data class RadrSettings(
     val motionLockout: Boolean = true,
     val locationPermissionPrompted: Boolean = false,
     val notificationPermissionPrompted: Boolean = false,
+    val wifiOnlyDownloads: Boolean = true,
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
         themeId = themeId,
@@ -86,6 +87,7 @@ class RadrPreferencesRepository(
             motionLockout = prefs[KEY_MOTION_LOCKOUT] ?: true,
             locationPermissionPrompted = prefs[KEY_LOCATION_PROMPTED] ?: false,
             notificationPermissionPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
+            wifiOnlyDownloads = prefs[KEY_WIFI_ONLY_DOWNLOADS] ?: true,
         )
     }
 
@@ -120,6 +122,10 @@ class RadrPreferencesRepository(
 
     suspend fun setNotificationPermissionPrompted(prompted: Boolean) {
         dataStore.edit { it[KEY_NOTIFICATION_PROMPTED] = prompted }
+    }
+
+    suspend fun setWifiOnlyDownloads(enabled: Boolean) {
+        dataStore.edit { it[KEY_WIFI_ONLY_DOWNLOADS] = enabled }
     }
 
     suspend fun toggleOverlay(overlay: MapOverlay) {
@@ -201,5 +207,6 @@ class RadrPreferencesRepository(
         val KEY_MOTION_LOCKOUT = booleanPreferencesKey("motion_lockout")
         val KEY_LOCATION_PROMPTED = booleanPreferencesKey("location_permission_prompted")
         val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_permission_prompted")
+        val KEY_WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
     }
 }

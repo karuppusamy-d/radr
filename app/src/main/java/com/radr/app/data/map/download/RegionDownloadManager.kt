@@ -1,0 +1,384 @@
+package com.radr.app.data.map.download
+
+import android.content.Context
+import android.os.Build
+import android.os.StatFs
+import android.os.storage.StorageManager
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.radr.app.data.entitlement.EntitlementRepository
+import com.radr.app.data.map.OfflineRegionStore
+import com.radr.app.data.map.catalog.RegionCatalogClient
+import com.radr.app.data.map.catalog.RegionCatalogEntry
+import com.radr.app.data.map.catalog.RegionCatalogJson
+import com.radr.app.data.map.catalog.RegionDownloadGate
+import com.radr.app.data.map.catalog.RegionEntitlementPolicy
+import com.radr.app.data.map.catalog.RegionPackManifest
+import com.radr.app.data.settings.RadrPreferencesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+// Seam around WorkManager so scheduling and cancellation logic can be tested without an Android process.
+interface RegionWorkScheduler {
+    fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean)
+    fun cancel(regionId: String)
+}
+
+class AndroidRegionWorkScheduler(private val context: Context) : RegionWorkScheduler {
+    private val workManager: WorkManager get() = WorkManager.getInstance(context.applicationContext)
+
+    override fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            .setRequiresStorageNotLow(true)
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<RegionDownloadWorker>()
+            .setConstraints(constraints)
+            .setInputData(
+                workDataOf(
+                    RegionDownloadWorker.KEY_REGION_ID to manifest.regionId,
+                    RegionDownloadWorker.KEY_MANIFEST_JSON to RegionCatalogJson.encodeManifest(manifest),
+                    RegionDownloadWorker.KEY_REQUIRES_WIFI to wifiOnly,
+                ),
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)
+            .addTag(RegionDownloadWorker.WORK_TAG)
+            .addTag(regionTag(manifest.regionId))
+            .build()
+
+        workManager.enqueueUniqueWork(
+            RegionDownloadWorker.uniqueWorkName(manifest.regionId),
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    override fun cancel(regionId: String) {
+        workManager.cancelUniqueWork(RegionDownloadWorker.uniqueWorkName(regionId))
+    }
+
+    companion object {
+        fun regionTag(regionId: String): String = "radr_region:$regionId"
+    }
+}
+
+// Coordinates entitlement gating, storage checks, WorkManager background jobs, and live progress state.
+class RegionDownloadManager(
+    private val store: OfflineRegionStore,
+    private val catalogClient: RegionCatalogClient,
+    private val entitlements: EntitlementRepository,
+    private val settingsRepository: RadrPreferencesRepository,
+    private val scheduler: RegionWorkScheduler,
+    private val scope: CoroutineScope,
+    private val availableBytesProvider: () -> Long,
+    private val httpClient: OkHttpClient = OkHttpClient(),
+) {
+    constructor(
+        context: Context,
+        store: OfflineRegionStore,
+        catalogClient: RegionCatalogClient,
+        entitlements: EntitlementRepository,
+        settingsRepository: RadrPreferencesRepository,
+        scope: CoroutineScope,
+        httpClient: OkHttpClient = OkHttpClient(),
+    ) : this(
+        store = store,
+        catalogClient = catalogClient,
+        entitlements = entitlements,
+        settingsRepository = settingsRepository,
+        scheduler = AndroidRegionWorkScheduler(context.applicationContext),
+        scope = scope,
+        availableBytesProvider = { queryAllocatableBytes(context.applicationContext) },
+        httpClient = httpClient,
+    ) {
+        observeWorkManager(context.applicationContext)
+    }
+
+    val wifiOnlyDownloads: StateFlow<Boolean> = settingsRepository.settings
+        .map { it.wifiOnlyDownloads }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    private val _downloads = MutableStateFlow<Map<String, RegionDownloadProgress>>(restorePausedStaging())
+    val downloads: StateFlow<Map<String, RegionDownloadProgress>> = _downloads.asStateFlow()
+
+    private val _completedRegionIds = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val completedRegionIds: SharedFlow<String> = _completedRegionIds.asSharedFlow()
+
+    fun createEngine(): RegionPackDownloadEngine = RegionPackDownloadEngine(
+        store = store,
+        catalogClient = catalogClient,
+        fileDownloader = ResumableFileDownloader(httpClient = httpClient),
+        availableBytesProvider = availableBytesProvider,
+    )
+
+    suspend fun enqueueCatalogEntry(entry: RegionCatalogEntry): Result<Unit> {
+        val manifest = entry.toInlineManifestOrNull()
+            ?: catalogClient.fetchManifest(entry.regionId).getOrElse { return Result.failure(it) }
+        return enqueueDownload(manifest)
+    }
+
+    suspend fun resumeOrRetry(regionId: String, fallbackEntry: RegionCatalogEntry? = null): Result<Unit> {
+        val staged = store.loadStagingManifest(regionId)
+        if (staged != null) return enqueueDownload(staged)
+        if (fallbackEntry != null) return enqueueCatalogEntry(fallbackEntry)
+        val fetched = catalogClient.fetchManifest(regionId).getOrElse { return Result.failure(it) }
+        return enqueueDownload(fetched)
+    }
+
+    fun enqueueDownload(manifest: RegionPackManifest): Result<Unit> = runCatching {
+        manifest.validate().getOrThrow()
+
+        val installedBuildDates = store.listInstalledPacks().associate { it.manifest.regionId to it.manifest.buildDate }
+        val activeNewIds = _downloads.value.values
+            .filter { (it.isActive || it.status == RegionDownloadStatus.PAUSED) && it.regionId !in installedBuildDates }
+            .map { it.regionId }
+            .toSet()
+
+        val gate = RegionEntitlementPolicy.evaluateDownload(
+            regionId = manifest.regionId,
+            availableBuildDate = manifest.buildDate,
+            installedPackBuildDates = installedBuildDates,
+            activeNewDownloadIds = activeNewIds,
+            entitlement = entitlements.state.value,
+        )
+        when (gate) {
+            RegionDownloadGate.Allowed -> Unit
+            is RegionDownloadGate.QuotaReached -> throw RegionDownloadGateException(
+                gate = gate,
+                message = "Free plan includes up to ${gate.freeRegionQuota} regional packs. Delete a pack or upgrade to Radr Pro for unlimited regions.",
+            )
+
+            is RegionDownloadGate.UpdateLockedUntilQuarter -> throw RegionDownloadGateException(
+                gate = gate,
+                message = "Monthly map updates require Radr Pro. Your next Free quarterly update unlocks on ${gate.nextFreeEligibleDate}.",
+            )
+        }
+
+        val stagedBytes = store.stagedBytesFor(manifest)
+        val budget = store.checkStorageBudget(manifest, availableBytesProvider(), stagedBytes)
+        if (!budget.hasSufficientSpace) {
+            val needMb = String.format(Locale.US, "%.0f MB", budget.requiredBytes / 1_048_576.0)
+            val freeMb = String.format(Locale.US, "%.0f MB", budget.availableBytes / 1_048_576.0)
+            throw InsufficientStorageException(
+                requiredBytes = budget.requiredBytes,
+                availableBytes = budget.availableBytes,
+                message = "Not enough free storage for ${manifest.displayName} (needs $needMb, $freeMb free).",
+            )
+        }
+
+        store.saveStagingManifest(manifest)
+        val wifiOnly = wifiOnlyDownloads.value
+        _downloads.update { current ->
+            current + (
+                manifest.regionId to RegionDownloadProgress(
+                    regionId = manifest.regionId,
+                    displayName = manifest.displayName,
+                    status = RegionDownloadStatus.QUEUED,
+                    downloadedBytes = stagedBytes,
+                    totalBytes = manifest.totalCompressedBytes,
+                    requiresWifi = wifiOnly,
+                )
+            )
+        }
+        scheduler.enqueue(manifest, wifiOnly)
+    }
+
+    fun pauseDownload(regionId: String) {
+        val current = _downloads.value[regionId] ?: return
+        _downloads.update { map ->
+            map + (
+                regionId to current.copy(
+                    status = RegionDownloadStatus.PAUSED,
+                    errorMessage = null,
+                )
+            )
+        }
+        scheduler.cancel(regionId)
+    }
+
+    fun resumeDownload(manifest: RegionPackManifest): Result<Unit> = enqueueDownload(manifest)
+
+    fun retryDownload(manifest: RegionPackManifest): Result<Unit> = enqueueDownload(manifest)
+
+    fun cancelDownload(regionId: String) {
+        scheduler.cancel(regionId)
+        store.clearStaging(regionId)
+        _downloads.update { it - regionId }
+    }
+
+    fun setWifiOnly(enabled: Boolean) {
+        scope.launch {
+            settingsRepository.setWifiOnlyDownloads(enabled)
+        }
+    }
+
+    internal fun onWorkerProgress(progress: RegionDownloadProgress) {
+        _downloads.update { map ->
+            val existing = map[progress.regionId]
+            // Avoid overwriting an explicit user pause/cancel with a late worker callback.
+            if (existing?.status == RegionDownloadStatus.PAUSED || existing?.status == RegionDownloadStatus.CANCELLED) {
+                map
+            } else {
+                map + (progress.regionId to progress)
+            }
+        }
+    }
+
+    internal fun onWorkerCompleted(regionId: String) {
+        _downloads.update { it - regionId }
+        _completedRegionIds.tryEmit(regionId)
+    }
+
+    internal fun onWorkerFailed(
+        regionId: String,
+        displayName: String,
+        downloadedBytes: Long,
+        totalBytes: Long,
+        errorMessage: String,
+        requiresWifi: Boolean,
+    ) {
+        _downloads.update { map ->
+            val existing = map[regionId]
+            if (existing?.status == RegionDownloadStatus.PAUSED) {
+                map
+            } else {
+                map + (
+                    regionId to RegionDownloadProgress(
+                        regionId = regionId,
+                        displayName = displayName,
+                        status = RegionDownloadStatus.FAILED,
+                        downloadedBytes = downloadedBytes,
+                        totalBytes = totalBytes,
+                        errorMessage = errorMessage,
+                        requiresWifi = requiresWifi,
+                    )
+                )
+            }
+        }
+    }
+
+    private fun restorePausedStaging(): Map<String, RegionDownloadProgress> =
+        store.listPendingStagingManifests().associate { manifest ->
+            manifest.regionId to RegionDownloadProgress(
+                regionId = manifest.regionId,
+                displayName = manifest.displayName,
+                status = RegionDownloadStatus.PAUSED,
+                downloadedBytes = store.stagedBytesFor(manifest),
+                totalBytes = manifest.totalCompressedBytes,
+                requiresWifi = true,
+            )
+        }
+
+    private fun observeWorkManager(context: Context) {
+        scope.launch {
+            WorkManager.getInstance(context)
+                .getWorkInfosByTagFlow(RegionDownloadWorker.WORK_TAG)
+                .collect { infos ->
+                    reconcileWorkInfos(infos)
+                }
+        }
+    }
+
+    private fun reconcileWorkInfos(infos: List<WorkInfo>) {
+        for (info in infos) {
+            val regionId = info.tags
+                .firstOrNull { it.startsWith("radr_region:") }
+                ?.removePrefix("radr_region:")
+                ?: info.progress.getString(RegionDownloadWorker.KEY_REGION_ID)
+                ?: info.outputData.getString(RegionDownloadWorker.KEY_REGION_ID)
+                ?: continue
+
+            when (info.state) {
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+                    _downloads.update { map ->
+                        val existing = map[regionId] ?: return@update map
+                        if (existing.status == RegionDownloadStatus.PAUSED) map
+                        else map + (regionId to existing.copy(status = RegionDownloadStatus.QUEUED))
+                    }
+                }
+
+                WorkInfo.State.RUNNING -> {
+                    val statusName = info.progress.getString(RegionDownloadWorker.KEY_STATUS)
+                    val parsedStatus = statusName?.let { runCatching { RegionDownloadStatus.valueOf(it) }.getOrNull() }
+                        ?: RegionDownloadStatus.DOWNLOADING
+                    val downloaded = info.progress.getLong(RegionDownloadWorker.KEY_DOWNLOADED_BYTES, -1L)
+                    val total = info.progress.getLong(RegionDownloadWorker.KEY_TOTAL_BYTES, -1L)
+                    val currentFile = info.progress.getString(RegionDownloadWorker.KEY_CURRENT_FILE)
+                    _downloads.update { map ->
+                        val existing = map[regionId] ?: return@update map
+                        if (existing.status == RegionDownloadStatus.PAUSED) return@update map
+                        map + (
+                            regionId to existing.copy(
+                                status = parsedStatus,
+                                downloadedBytes = if (downloaded >= 0L) downloaded else existing.downloadedBytes,
+                                totalBytes = if (total > 0L) total else existing.totalBytes,
+                                currentFile = currentFile ?: existing.currentFile,
+                                errorMessage = null,
+                            )
+                        )
+                    }
+                }
+
+                WorkInfo.State.SUCCEEDED -> {
+                    if (regionId in _downloads.value) {
+                        onWorkerCompleted(regionId)
+                    }
+                }
+
+                WorkInfo.State.FAILED -> {
+                    val error = info.outputData.getString(RegionDownloadWorker.KEY_ERROR)
+                    _downloads.update { map ->
+                        val existing = map[regionId] ?: return@update map
+                        if (existing.status == RegionDownloadStatus.FAILED && existing.errorMessage != null) {
+                            map
+                        } else {
+                            map + (
+                                regionId to existing.copy(
+                                    status = RegionDownloadStatus.FAILED,
+                                    errorMessage = error ?: existing.errorMessage ?: "Download failed",
+                                )
+                            )
+                        }
+                    }
+                }
+
+                WorkInfo.State.CANCELLED -> Unit
+            }
+        }
+    }
+
+    companion object {
+        fun queryAllocatableBytes(context: Context): Long = runCatching {
+            val filesDir: File = context.filesDir
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val storage = context.getSystemService(StorageManager::class.java)
+                storage.getAllocatableBytes(storage.getUuidForPath(filesDir))
+            } else {
+                StatFs(filesDir.path).availableBytes
+            }
+        }.getOrDefault(0L)
+    }
+}
