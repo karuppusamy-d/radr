@@ -89,4 +89,31 @@ class AppPermissionsTest {
         assertFalse(shouldMarkRideNotificationPrompted(sdkInt = 33, fromRideStart = true, requestedPermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION)))
         assertTrue(shouldMarkRideNotificationPrompted(sdkInt = 33, fromRideStart = true, requestedPermissions = listOf(Manifest.permission.POST_NOTIFICATIONS)))
     }
+
+    @Test
+    fun approximateOnlyLocationStillRequestsPreciseLocationAndRoutesPermanentDenialToSettings() {
+        val coarseOnly = PhonePermissionState(
+            fineLocationGranted = false,
+            coarseLocationGranted = true,
+            notificationsGranted = true,
+        )
+        assertEquals(
+            listOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
+            requiredStartupPermissions(sdkInt = 33, state = coarseOnly, locationPrompted = false, notificationPrompted = true),
+        )
+        assertEquals(
+            listOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
+            rideStartPermissions(sdkInt = 33, state = coarseOnly, notificationPromptedThisSession = false),
+        )
+        assertEquals(
+            PermissionAction.OPEN_SETTINGS,
+            resolvePermissionAction(granted = false, alreadyPrompted = true, shouldShowRationale = false),
+        )
+    }
 }
