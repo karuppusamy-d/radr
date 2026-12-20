@@ -21,14 +21,34 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal data class LocationRequestConfig(
+    val priority: Int,
+    val intervalMs: Long,
+    val minUpdateIntervalMs: Long,
+    val maxUpdateDelayMs: Long,
+    val waitForAccurateLocation: Boolean,
+    val minUpdateDistanceMeters: Float,
+)
+
 // Disables batching and accuracy stalls so screen-off navigation keeps streaming live GPS fixes.
-internal fun buildLocationRequest(intervalMs: Long): LocationRequest =
-    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-        .setMinUpdateIntervalMillis((intervalMs / 2).coerceAtLeast(500L))
-        .setMaxUpdateDelayMillis(0L)
-        .setWaitForAccurateLocation(false)
-        .setMinUpdateDistanceMeters(0f)
+internal fun locationRequestConfig(intervalMs: Long): LocationRequestConfig = LocationRequestConfig(
+    priority = Priority.PRIORITY_HIGH_ACCURACY,
+    intervalMs = intervalMs,
+    minUpdateIntervalMs = (intervalMs / 2).coerceAtLeast(500L),
+    maxUpdateDelayMs = 0L,
+    waitForAccurateLocation = false,
+    minUpdateDistanceMeters = 0f,
+)
+
+internal fun buildLocationRequest(intervalMs: Long): LocationRequest {
+    val config = locationRequestConfig(intervalMs)
+    return LocationRequest.Builder(config.priority, config.intervalMs)
+        .setMinUpdateIntervalMillis(config.minUpdateIntervalMs)
+        .setMaxUpdateDelayMillis(config.maxUpdateDelayMs)
+        .setWaitForAccurateLocation(config.waitForAccurateLocation)
+        .setMinUpdateDistanceMeters(config.minUpdateDistanceMeters)
         .build()
+}
 
 class FusedLocationProviderAdapter(
     context: Context,

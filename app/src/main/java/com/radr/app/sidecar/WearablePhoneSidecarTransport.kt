@@ -22,9 +22,15 @@ import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchCommandPayload
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeoutException
@@ -99,6 +105,132 @@ internal suspend fun sendWithSingleRetry(
     return retryResult
 }
 
+// Handle for an underlying async send (such as a GMS Task) that can outlive a coroutine timeout.
+internal interface InFlightSend {
+    suspend fun awaitCompletion(): Result<Unit>
+}
+
+// Single-flight latest-only dispatcher that resolves the watch node before consuming the newest pose and waits for underlying task settlement.
+internal class LatestNavTickDispatcher<T>(
+    private val scope: CoroutineScope,
+    private val resolveNode: suspend () -> String?,
+    private val invalidateNode: (String) -> Unit,
+    private val submitSend: (String, T) -> InFlightSend,
+    private val ipcTimeoutMs: Long = WearablePhoneSidecarTransport.NAV_TICK_IPC_TIMEOUT_MS,
+    private val abandonTimeoutMs: Long = WearablePhoneSidecarTransport.NAV_TASK_ABANDON_TIMEOUT_MS,
+    private val onError: (Throwable) -> Unit = {},
+) {
+    private val lock = Any()
+    private var latestPending: T? = null
+    private var pendingGeneration: Long = 0L
+    private var activeToken: Long = 0L
+    private var nextToken: Long = 0L
+
+    fun enqueue(item: T) {
+        val launchToken = synchronized(lock) {
+            latestPending = item
+            pendingGeneration += 1
+            if (activeToken != 0L) {
+                0L
+            } else {
+                nextToken += 1
+                activeToken = nextToken
+                activeToken
+            }
+        }
+        if (launchToken != 0L) {
+            try {
+                scope.launch { drainLoop(launchToken) }
+            } catch (t: Throwable) {
+                synchronized(lock) {
+                    if (activeToken == launchToken) activeToken = 0L
+                }
+                throw t
+            }
+        }
+    }
+
+    private suspend fun drainLoop(token: Long) {
+        try {
+            while (true) {
+                val peekedGeneration = synchronized(lock) {
+                    if (latestPending == null) {
+                        if (activeToken == token) activeToken = 0L
+                        return
+                    }
+                    pendingGeneration
+                }
+                val nodeId = try {
+                    resolveNode()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    onError(t)
+                    null
+                }
+                if (nodeId == null) {
+                    synchronized(lock) {
+                        if (pendingGeneration == peekedGeneration) {
+                            latestPending = null
+                        }
+                    }
+                    continue
+                }
+                val next = synchronized(lock) {
+                    val item = latestPending
+                    if (item == null) {
+                        if (activeToken == token) activeToken = 0L
+                        return
+                    }
+                    latestPending = null
+                    item
+                }
+                val inFlight = try {
+                    submitSend(nodeId, next)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    invalidateNode(nodeId)
+                    onError(t)
+                    continue
+                }
+                val timedResult = try {
+                    withTimeoutOrNull(ipcTimeoutMs) { inFlight.awaitCompletion() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Result.failure(t)
+                }
+                if (timedResult == null) {
+                    // Invalidate cache at ipcTimeoutMs, then hold single-flight until the underlying GMS Task settles or hits the orphan cap.
+                    invalidateNode(nodeId)
+                    onError(TimeoutException("NAV IPC timed out after ${ipcTimeoutMs}ms"))
+                    val remainingWaitMs = (abandonTimeoutMs - ipcTimeoutMs).coerceAtLeast(0L)
+                    if (remainingWaitMs > 0L) {
+                        val settled = try {
+                            withTimeoutOrNull(remainingWaitMs) { inFlight.awaitCompletion() }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            Result.failure(t)
+                        }
+                        if (settled == null) {
+                            onError(TimeoutException("Abandoned orphaned NAV task after ${abandonTimeoutMs}ms"))
+                        }
+                    }
+                } else if (timedResult.isFailure) {
+                    invalidateNode(nodeId)
+                    timedResult.exceptionOrNull()?.let(onError)
+                }
+            }
+        } finally {
+            synchronized(lock) {
+                if (activeToken == token) activeToken = 0L
+            }
+        }
+    }
+}
+
 // Bridges phone navigation state to the watch over Wearable Data Layer using the v1 DataClient/MessageClient split.
 class WearablePhoneSidecarTransport(
     context: Context,
@@ -109,9 +241,26 @@ class WearablePhoneSidecarTransport(
     private val capabilityClient = Wearable.getCapabilityClient(context)
     private val nodeClient = Wearable.getNodeClient(context)
     private val nodeCache = WatchNodeCache()
+    private val transportScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            Log.w(TAG, "Unhandled transport scope error", t)
+        },
+    )
+    private val navTickDispatcher = LatestNavTickDispatcher<NavTickPayload>(
+        scope = transportScope,
+        resolveNode = { nodeCache.getIfFresh() ?: resolvePreferredWatchNodeId(NAV_DISCOVERY_TIMEOUT_MS) },
+        invalidateNode = { nodeCache.invalidate(it) },
+        submitSend = ::submitNavMessage,
+        onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.NAV}", it) },
+    )
+    private val watchCapabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
+        if (info.name != SidecarCapabilities.WATCH) return@OnCapabilityChangedListener
+        pickPreferredNode(info.nodes)?.let { nodeCache.put(it.id) } ?: nodeCache.invalidate()
+    }
 
     init {
         capabilityClient.addLocalCapability(SidecarCapabilities.PHONE)
+        runCatching { capabilityClient.addListener(watchCapabilityListener, SidecarCapabilities.WATCH) }
     }
 
     override val incomingCommands: Flow<WatchCommandPayload> = callbackFlow {
@@ -154,7 +303,24 @@ class WearablePhoneSidecarTransport(
     }
 
     override suspend fun sendNavTick(payload: NavTickPayload) {
-        sendToPreferredWatchNode(SidecarPaths.NAV, SidecarJson.encodeToBytes(payload))
+        navTickDispatcher.enqueue(payload)
+    }
+
+    private fun submitNavMessage(nodeId: String, payload: NavTickPayload): InFlightSend {
+        val bytes = SidecarJson.encodeToBytes(payload)
+        val completion = CompletableDeferred<Result<Unit>>()
+        messageClient.sendMessage(nodeId, SidecarPaths.NAV, bytes).addOnCompleteListener { task ->
+            completion.complete(
+                if (task.isSuccessful) {
+                    Result.success(Unit)
+                } else {
+                    Result.failure(task.exception ?: IllegalStateException("Wearable sendMessage failed"))
+                },
+            )
+        }
+        return object : InFlightSend {
+            override suspend fun awaitCompletion(): Result<Unit> = completion.await()
+        }
     }
 
     override suspend fun sendCommandAck(payload: CommandAckPayload) {
@@ -176,7 +342,7 @@ class WearablePhoneSidecarTransport(
     private suspend fun sendToPreferredWatchNode(path: String, bytes: ByteArray) {
         val result = sendWithSingleRetry(
             cache = nodeCache,
-            resolveNode = ::resolvePreferredWatchNodeId,
+            resolveNode = { resolvePreferredWatchNodeId() },
             send = { nodeId ->
                 runWithIpcTimeout {
                     messageClient.sendMessage(nodeId, path, bytes).await()
@@ -187,8 +353,8 @@ class WearablePhoneSidecarTransport(
         result.onFailure { Log.w(TAG, "Failed to send message $path", it) }
     }
 
-    private suspend fun resolvePreferredWatchNodeId(): String? {
-        val capabilityNodes = runWithIpcTimeout {
+    private suspend fun resolvePreferredWatchNodeId(timeoutMs: Long = IPC_TIMEOUT_MS): String? {
+        val capabilityNodes = runWithIpcTimeout(timeoutMs) {
             capabilityClient.getCapability(
                 SidecarCapabilities.WATCH,
                 CapabilityClient.FILTER_REACHABLE,
@@ -200,7 +366,7 @@ class WearablePhoneSidecarTransport(
         }
 
         // Fall back to connectedNodes when GMS static capability replication lags on fresh installs or emulators.
-        val connected = runWithIpcTimeout { nodeClient.connectedNodes.await() }.getOrDefault(emptyList())
+        val connected = runWithIpcTimeout(timeoutMs) { nodeClient.connectedNodes.await() }.getOrDefault(emptyList())
         return pickPreferredNode(connected)?.id?.also(nodeCache::put)
     }
 
@@ -212,5 +378,8 @@ class WearablePhoneSidecarTransport(
     internal companion object {
         const val TAG = "PhoneSidecar"
         const val IPC_TIMEOUT_MS = 2_500L
+        const val NAV_TICK_IPC_TIMEOUT_MS = 1_500L
+        const val NAV_DISCOVERY_TIMEOUT_MS = 1_000L
+        const val NAV_TASK_ABANDON_TIMEOUT_MS = 15_000L
     }
 }
