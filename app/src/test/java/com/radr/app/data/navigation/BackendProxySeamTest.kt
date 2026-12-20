@@ -16,6 +16,15 @@ import org.junit.Test
 
 class BackendProxySeamTest {
 
+    @Test
+    fun regionEndpointsPreserveBasePathAndNormalizeTrailingSlashes() {
+        val config = BackendProxyConfig(" https://proxy.radr.example/api/// ")
+        val regions = "https://proxy.radr.example/api/v1/regions"
+        assertEquals("$regions/catalog", config.catalogEndpoint())
+        assertEquals("$regions/in-tamil-nadu/manifest", config.regionManifestEndpoint("in-tamil-nadu"))
+        assertEquals("$regions/in-tamil-nadu/download-urls", config.regionDownloadUrlsEndpoint("in-tamil-nadu"))
+    }
+
     private fun stubClient(
         responseJson: String,
         onRequest: (Request) -> Unit,

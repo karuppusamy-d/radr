@@ -40,6 +40,8 @@ data class BackendProxyConfig(
 
     fun catalogEndpoint(): String = "$normalizedBaseUrl/v1/regions/catalog"
 
+    fun regionManifestEndpoint(regionId: String): String = "$normalizedBaseUrl/v1/regions/$regionId/manifest"
+
     fun regionDownloadUrlsEndpoint(regionId: String): String =
         "$normalizedBaseUrl/v1/regions/$regionId/download-urls"
 }
