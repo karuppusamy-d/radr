@@ -217,3 +217,39 @@ def test_download_not_modified_ignores_interrupted_part(tmp_path, monkeypatch):
     monkeypatch.setattr(source, "run", lambda cmd: None)
     assert source.download_pbf("https://example.org/zone.osm.pbf", tmp_path).read_bytes() == b"complete"
     assert not part.exists()
+
+
+def failing_curl(cmd):
+    raise PipelineError("command failed (22) after 3s: curl ... 404")
+
+
+def test_download_falls_back_to_a_recent_cache_when_the_check_fails(tmp_path, monkeypatch):
+    # Geofabrik 404ed the -z freshness check mid-run and two regions failed despite a good extract in the cache.
+    cached = tmp_path / "zone.osm.pbf"
+    cached.write_bytes(b"complete")
+    (tmp_path / "zone.osm.pbf.part").write_bytes(b"partial")
+    monkeypatch.setattr(source, "run", failing_curl)
+    assert source.download_pbf("https://example.org/zone.osm.pbf", tmp_path).read_bytes() == b"complete"
+    assert not (tmp_path / "zone.osm.pbf.part").exists()
+
+
+def test_download_failure_still_raises_without_a_recent_cache(tmp_path, monkeypatch):
+    import os
+    import time
+    monkeypatch.setattr(source, "run", failing_curl)
+    with pytest.raises(PipelineError, match="404"):
+        source.download_pbf("https://example.org/zone.osm.pbf", tmp_path)
+    stale = tmp_path / "zone.osm.pbf"
+    stale.write_bytes(b"old")
+    old = time.time() - source.CACHED_EXTRACT_MAX_AGE_S - 60
+    os.utime(stale, (old, old))
+    with pytest.raises(PipelineError, match="404"):
+        source.download_pbf("https://example.org/zone.osm.pbf", tmp_path)
+
+
+def test_download_retries_transient_http_errors(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(source, "run", lambda cmd: calls.append(cmd))
+    (tmp_path / "zone.osm.pbf").write_bytes(b"complete")
+    source.download_pbf("https://example.org/zone.osm.pbf", tmp_path)
+    assert "--retry-all-errors" in calls[0]

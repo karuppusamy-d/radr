@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import time
 import urllib.parse
 from xml.sax.saxutils import quoteattr
 from dataclasses import dataclass, field
@@ -18,6 +19,8 @@ SIMPLIFY_M = 100.0
 MAX_BUFFER_KM = 50.0
 # Synthetic admin objects use ids far above real OSM ids so they never collide with the region's data.
 SYNTHETIC_ID_BASE = 8_000_000_000_000
+# A failed freshness check may reuse an extract this young; older ones could publish weeks-old data unnoticed.
+CACHED_EXTRACT_MAX_AGE_S = 2 * 24 * 3600
 
 
 @dataclass
@@ -121,10 +124,18 @@ def download_pbf(url: str, dest_dir: Path) -> Path:
     # A 304 leaves the output untouched, including any partial file from a failed attempt.
     part.unlink(missing_ok=True)
     # -z refetches only when the server copy is newer, so regions sharing a zone extract download it once.
-    cmd = ["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "-R", "-o", str(part)]
+    # Geofabrik briefly 404s while it swaps in a new daily extract, and plain --retry skips 4xx responses.
+    cmd = ["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "--retry-all-errors", "-R", "-o", str(part)]
     if dest.exists():
         cmd += ["-z", str(dest)]
-    run(cmd + [url])
+    try:
+        run(cmd + [url])
+    except PipelineError as exc:
+        if not cached_extract_is_recent(dest):
+            raise
+        part.unlink(missing_ok=True)
+        log(f"warning: could not check {url} for a newer extract, using the cached {dest.name}: {exc}")
+        return dest
     if part.exists() and part.stat().st_size > 0:
         verify_geofabrik_md5(url, part)
         part.replace(dest)
@@ -132,6 +143,11 @@ def download_pbf(url: str, dest_dir: Path) -> Path:
         raise PipelineError(f"download produced no file: {url}")
     part.unlink(missing_ok=True)
     return dest
+
+
+def cached_extract_is_recent(path: Path) -> bool:
+    # curl -R sets mtime to the server's Last-Modified, so this bounds the age of the data, not of the download.
+    return path.is_file() and time.time() - path.stat().st_mtime < CACHED_EXTRACT_MAX_AGE_S
 
 
 def verify_geofabrik_md5(url: str, path: Path) -> None:
