@@ -93,7 +93,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.
 - [x] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main` and `development` (force-pushes and deletion blocked for admins too; no required reviews or checks yet).
 - [x] Add CI running unit tests, lint and `gitleaks git` on pull requests, plus PR checks and the release flow (`.github/workflows/`, `docs/release-process.md`).
-- [ ] After CI has run once on GitHub, require its jobs (Android, Backend worker, Region builder, Repository checks, PR title, Commit messages, Release note, CLA) in branch protection for `main` and `development`.
+- [x] Require the CI and PR-check jobs (Android, Backend worker, Region builder, Repository checks, PR title, Commit messages, Release note, CLA) in branch protection for `main` and `development`, bound to the GitHub Actions app, with strict mode off.
 - [ ] Attach signed `foss` phone and watch APKs to GitHub Releases once a signing key is set up: build them in `.github/workflows/release.yml` and pass them to `tools/release/release.py` with `--asset`.
 - [x] Make `development` the default branch, so contributor and Dependabot security pull requests target it without being retargeted.
 - [ ] Turn on GitHub immutable releases once the first release has published its SBOM through `.github/workflows/release.yml`.
