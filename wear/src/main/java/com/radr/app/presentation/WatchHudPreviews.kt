@@ -114,7 +114,7 @@ fun ChaseRadar2dPreview() {
 @WearPreviewDevices
 @Composable
 fun ChaseRadarSquarePreview() {
-    WatchHudApp(PreviewFixtures.navigating(WatchHudStyle.CHASE_RADAR_3D, "STREET_MAP"), isAmbient = false, isRound = false, actions = WatchHudActions())
+    WatchHudApp(PreviewFixtures.navigating(WatchHudStyle.CHASE_RADAR_3D, "DUSK_SLATE"), isAmbient = false, isRound = false, actions = WatchHudActions())
 }
 
 @WearPreviewDevices

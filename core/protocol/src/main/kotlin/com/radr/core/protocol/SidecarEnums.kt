@@ -7,7 +7,7 @@ enum class ThemeId {
     PHOSPHOR,
     WIREFRAME,
     PIT_LANE,
-    STREET_MAP,
+    DUSK_SLATE,
     VOLTAGE,
     SYNTHWAVE,
     LAPIS,

@@ -120,7 +120,7 @@ object ThemeCatalog {
     // Order matches the approved prototype and is the watch NEXT THEME cycle order.
     val BUILT_IN: List<ThemeTokens> = listOf(
         theme(
-            ThemeId.STREET_MAP, "Street Map", "Classic City Street Map", "#C084FC", "#11151B",
+            ThemeId.DUSK_SLATE, "Dusk Slate", "Classic City Street Map", "#C084FC", "#11151B",
             water = token("#0E2236"), major = token("#CBD5E1", 5.0f), med = token("#64748B", 2.8f, 0.95f),
             minor = token("#293240", 1.5f, 0.90f), buildings = token("#1C222B"),
             routeCore = "#F5D0FE", routeGlow = "#A855F7", routeWidth = 6.2f,

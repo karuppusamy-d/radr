@@ -13,14 +13,14 @@ class SidecarHudExtensionsTest {
         val golden = """
             {"v":1,"sid":"s-9","rev":1,"seq":12,"ts":1797672000000,"state":"NAVIGATING","mid":"m-02",
              "mtype":"TURN_RIGHT","distM":240,"road":"Cathedral Rd","spdKmh":48,"cue":"NONE",
-             "theme":"STREET_MAP","units":"METRIC","lat":13.058012,"lon":80.254103,"hdg":28,"legM":340}
+             "theme":"DUSK_SLATE","units":"METRIC","lat":13.058012,"lon":80.254103,"hdg":28,"legM":340}
         """.trimIndent()
         val tick = SidecarJson.decodeFromString<NavTickPayload>(golden)
         assertEquals(13.058012, tick.latitude!!, 1e-9)
         assertEquals(80.254103, tick.longitude!!, 1e-9)
         assertEquals(28, tick.headingDeg)
         assertEquals(340, tick.legDistanceMeters)
-        assertEquals(ThemeId.STREET_MAP, tick.themeId)
+        assertEquals(ThemeId.DUSK_SLATE, tick.themeId)
         val bytes = SidecarJson.encodeToBytes(tick)
         assertTrue("Pose tick must stay compact, got ${bytes.size}", bytes.size <= 400)
         assertEquals(tick, SidecarJson.decodeFromBytes<NavTickPayload>(bytes))
@@ -145,7 +145,7 @@ class SidecarHudExtensionsTest {
         val labels = ThemeCatalog.BUILT_IN.map { it.label }
         assertEquals(
             listOf(
-                "Street Map", "Phosphor", "Voltage", "Synthwave", "Wireframe",
+                "Dusk Slate", "Phosphor", "Voltage", "Synthwave", "Wireframe",
                 "Pit Lane", "Lapis", "Deep Sweep", "Rain Map", "Moonless",
             ),
             labels,

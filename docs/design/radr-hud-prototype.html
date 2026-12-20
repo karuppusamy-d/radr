@@ -2128,8 +2128,8 @@ const LAYER_DEFS = [
 ];
 
 const BUILTIN_LAYER_THEMES = {
-  STREET_MAP: {
-    label: 'Street Map',
+  DUSK_SLATE: {
+    label: 'Dusk Slate',
     inspo: 'Classic City Street Map',
     hudAccent: '#C084FC', bg: '#11151b',
     water: { color: '#0e2236', opacity: 1.0 },
@@ -2281,10 +2281,10 @@ const state = {
   settingsSub: null, // null | account | watch | nav | extras | attribution | about
 
   // Watch & Layer Theme state
-  theme: 'STREET_MAP',
-  activeThemeProfileId: 'STREET_MAP',
+  theme: 'DUSK_SLATE',
+  activeThemeProfileId: 'DUSK_SLATE',
   customThemes: {},
-  layerTheme: cloneObj(BUILTIN_LAYER_THEMES.STREET_MAP),
+  layerTheme: cloneObj(BUILTIN_LAYER_THEMES.DUSK_SLATE),
   mapStyle: 'OLED_STEALTH',
   activePreset: 'MOTO',
   watchMirrorHazards: true,
@@ -3325,7 +3325,7 @@ function saveCustomTheme() {
   queueOrSyncCloud('layers', `save_theme_${id}`);
 }
 
-function resetLayerTheme() { selectThemeProfile(state.theme || 'STREET_MAP'); }
+function resetLayerTheme() { selectThemeProfile(state.theme || 'DUSK_SLATE'); }
 
 function toggleWatchHazards() {
   state.watchMirrorHazards = !state.watchMirrorHazards;

@@ -333,8 +333,8 @@ class WatchSidecarStoreTest {
         assertEquals(ThemeId.DEEP_SWEEP.name, store.uiState.value.themeKey)
 
         nowMs += 5_000L
-        store.onNavTick(poseTick("s-1", 3, ThemeId.STREET_MAP), fromLiveMessage = true)
-        assertEquals("Street Map", store.uiState.value.themeTokens.label)
+        store.onNavTick(poseTick("s-1", 3, ThemeId.DUSK_SLATE), fromLiveMessage = true)
+        assertEquals("Dusk Slate", store.uiState.value.themeTokens.label)
     }
 
     @Test
