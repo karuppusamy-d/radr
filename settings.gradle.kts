@@ -26,3 +26,4 @@ rootProject.name = "Radr"
 include(":core:protocol")
 include(":app")
 include(":wear")
+include(":offline-valhalla")
