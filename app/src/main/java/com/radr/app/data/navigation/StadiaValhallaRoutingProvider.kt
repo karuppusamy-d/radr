@@ -16,9 +16,15 @@ import java.io.IOException
 class StadiaValhallaRoutingProvider(
     private val apiKey: String,
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = OkHttpClient(),
     private val proxyConfig: BackendProxyConfig? = null,
 ) : RoutingProvider {
+
+    private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
+        httpClient.newBuilder().followRedirects(false).build()
+    } else {
+        httpClient
+    }
 
     override suspend fun computeRoute(
         origin: GeoPoint,

@@ -77,6 +77,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Align the Worker with the M2 pack schemas and M4 HTTP contract, including manifest reads, signed file selection, atomic claims and the 90-day Free fallback. See `docs/backend-proxy.md`.
 - [x] Connect `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` in `AppContainer` and align catalog and storage HTTP retry handling.
 - [ ] In M6, supply live attestation and purchase tokens and bind quotas to a stable verified installation or user identity in `backend/worker/src/attestation.ts`.
+- [ ] Before production, bind verified Play purchases to the rider in `backend/worker/src/billing.ts`. Test receipt ownership, separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
 
 ### v1 open-core M2 - Region Builder Pipeline

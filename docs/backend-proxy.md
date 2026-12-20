@@ -51,7 +51,7 @@ Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md)
 | `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:<subjectHash>:<receiptDigest>`), Firebase App Check JWKS, and Google OAuth2 service account tokens. |
 | `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
 
-Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs.
+Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs. Before release, also bind each purchase to its verified owner. The receipt cache key alone does not enforce ownership.
 
 ### Non-Secret Environment Variables (`[vars]` in `wrangler.toml`)
 
@@ -97,6 +97,8 @@ All `/v1/*` endpoints require a valid client attestation header and accept optio
 | `X-Play-Purchase-Token` | Optional | Google Play Billing purchase token verified via Play Developer API to resolve `PRO_SUBSCRIPTION` or `PRO_LIFETIME`. |
 | `X-Play-Product-Id` | Optional | Play Store product ID associated with `X-Play-Purchase-Token` (required for `inapp` lifetime unlocks). |
 | `X-Play-Purchase-Type` | Optional | `"subscription"` or `"inapp"`. |
+
+A canceled subscription keeps its Pro benefits until the paid period expires. Subscriptions require a matching product and a future expiry, even when the KV entry must be stored longer. Temporary Play verification failures return HTTP 503 (`BILLING_UNAVAILABLE`) without caching a Free decision. Unknown App Check key IDs can trigger a JWKS refresh once the cached key set is at least one minute old.
 
 ## HTTP API Contract
 
@@ -193,7 +195,7 @@ Proxies validated Valhalla JSON routing requests to `${STADIA_API_BASE_URL}/rout
 - Requires `Content-Type: application/json` and body size `<= 16 KB`.
 - Validates `locations` (`2..4` waypoints for `FREE`/`PRO_LIFETIME`, `2..20` for `PRO_SUBSCRIPTION`, finite `lat` in `[-90, 90]`, `lon` in `[-180, 180]`, optional `heading` in `[0, 360]`), allowlisted `costing` (`motorcycle`, `bicycle`, `motor_scooter`, `auto`, `pedestrian`), `directions_options`, and numeric/boolean `costing_options`.
 - Traffic gating: when `ENABLE_STADIA_TRAFFIC` is `"false"` (default) or the caller is not `PRO_SUBSCRIPTION`, any client-supplied `date_time` and `speed_types` fields are stripped (`X-Radr-Traffic-Enabled: false`). When `ENABLE_STADIA_TRAFFIC` is `"true"` and the caller is `PRO_SUBSCRIPTION`, live traffic options are applied (`X-Radr-Traffic-Enabled: true`).
-- Response headers: `X-Radr-Tier`, `X-Radr-Traffic-Enabled`, `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`. Upstream 5xx or network failures automatically refund the reserved trial slot.
+- Response headers: `X-Radr-Tier`, `X-Radr-Traffic-Enabled`, `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`. For both route and search, Stadia 401, 403, 429, 5xx and network failures (including an interrupted response body) refund the reserved trial slot and return HTTP 502. Other upstream client errors such as 400 and 422 retain their status and consume a trial request. The Worker still returns its own authentication and quota errors directly.
 
 ### `GET /v1/search`
 
@@ -217,5 +219,5 @@ The Android `:app` module integrates with the backend proxy without breaking loc
 - `BackendProxyConfig` (`app/src/main/java/com/radr/app/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/manifest`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
 - `StadiaValhallaRoutingProvider` and `StadiaPeliasGeocoder` select direct Stadia requests when `apiKey` is non-blank (local debug), switch to `BackendProxyConfig` with auth headers when `apiKey` is blank and `proxyConfig` is configured (release builds), and preserve offline/local fallback behavior when neither is configured.
 - `StadiaPeliasGeocoder.parsePeliasGeoJson` accepts both Pelias v1 (`id`, `label`) and Stadia Geocoding v2 (`gid`, `formatted_address_line`, `coarse_location`) feature properties.
-- `AppContainer` shares the same `BackendProxyConfig` with the region client. Its `RegionAuthHeadersProvider` reads fresh headers for each catalog, manifest and grant request. The region client rejects redirects. The separate R2 downloader receives only the signed URL and grant headers. Worker grants sign the host and require no extra headers, so the downloader can set its own Range header.
+- `AppContainer` shares the same `BackendProxyConfig` with the region client. Its `RegionAuthHeadersProvider` reads fresh headers for each catalog, manifest and grant request. Region, route and search proxy clients reject redirects to keep attestation and purchase headers on the configured origin. The separate R2 downloader receives only the signed URL and grant headers. Worker grants sign the host and require no extra headers, so the downloader can set its own Range header.
 - Milestone 6 wires the `play` flavor's live Firebase App Check / Play Integrity token provider and Google Play Billing receipt tokens into `BackendProxyAuthProvider` inside `AppContainer`.

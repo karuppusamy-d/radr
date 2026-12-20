@@ -52,6 +52,26 @@ function buildQuotaHeaders(
   return headers;
 }
 
+async function fetchStadia(
+  fetcher: typeof fetch,
+  url: string,
+  init: RequestInit,
+  refund: () => Promise<void>,
+  errorCode: string
+) {
+  try {
+    const response = await fetcher(url, init);
+    if (response.status < 500 && ![401, 403, 429].includes(response.status)) {
+      // A disconnect can happen after the headers arrive.
+      return { response, body: await response.text() };
+    }
+  } catch {
+    // Network and body failures use the same refund path as service outages.
+  }
+  await refund();
+  throw new HttpError(502, errorCode, "Upstream Stadia service unavailable");
+}
+
 export async function handlePostRoute(
   request: Request,
   ctx: AuthContext,
@@ -79,34 +99,17 @@ export async function handlePostRoute(
   const apiKey = requireStadiaKey(env);
   const { status: quotaStatus, refund } = await reserveStadiaTrialQuota(ctx, env, nowMs);
 
-  let upstreamResponse: Response;
-  try {
-    // Authenticate via Stadia-Auth header so the API key never appears in upstream URLs or logs.
-    upstreamResponse = await fetcher(`${getStadiaBaseUrl(env)}/route/v1`, {
-      method: "POST",
-      headers: {
-        Authorization: `Stadia-Auth ${apiKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    await refund();
-    throw new HttpError(502, "UPSTREAM_ROUTING_ERROR", "Upstream routing service unreachable");
-  }
+  const { response: upstreamResponse, body } = await fetchStadia(fetcher, `${getStadiaBaseUrl(env)}/route/v1`, {
+    method: "POST",
+    headers: {
+      Authorization: `Stadia-Auth ${apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+  }, refund, "UPSTREAM_ROUTING_ERROR");
 
-  if (upstreamResponse.status >= 500) {
-    await refund();
-    throw new HttpError(
-      502,
-      "UPSTREAM_ROUTING_ERROR",
-      `Upstream routing service returned HTTP ${upstreamResponse.status}`
-    );
-  }
-
-  const bodyText = await upstreamResponse.text();
-  return new Response(bodyText, {
+  return new Response(body, {
     status: upstreamResponse.status,
     headers: {
       "Content-Type": upstreamResponse.headers.get("Content-Type") ?? "application/json; charset=utf-8",
@@ -146,31 +149,15 @@ export async function handleGetSearch(
     upstreamUrl.searchParams.set("boundary.country", validated.boundaryCountry);
   }
 
-  let upstreamResponse: Response;
-  try {
-    upstreamResponse = await fetcher(upstreamUrl.toString(), {
-      method: "GET",
-      headers: {
-        Authorization: `Stadia-Auth ${apiKey}`,
-        Accept: "application/json",
-      },
-    });
-  } catch {
-    await refund();
-    throw new HttpError(502, "UPSTREAM_SEARCH_ERROR", "Upstream search service unreachable");
-  }
+  const { response: upstreamResponse, body } = await fetchStadia(fetcher, upstreamUrl.toString(), {
+    method: "GET",
+    headers: {
+      Authorization: `Stadia-Auth ${apiKey}`,
+      Accept: "application/json",
+    },
+  }, refund, "UPSTREAM_SEARCH_ERROR");
 
-  if (upstreamResponse.status >= 500) {
-    await refund();
-    throw new HttpError(
-      502,
-      "UPSTREAM_SEARCH_ERROR",
-      `Upstream search service returned HTTP ${upstreamResponse.status}`
-    );
-  }
-
-  const bodyText = await upstreamResponse.text();
-  return new Response(bodyText, {
+  return new Response(body, {
     status: upstreamResponse.status,
     headers: {
       "Content-Type": upstreamResponse.headers.get("Content-Type") ?? "application/json; charset=utf-8",

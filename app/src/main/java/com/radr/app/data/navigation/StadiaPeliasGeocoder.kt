@@ -17,9 +17,15 @@ import java.io.IOException
 class StadiaPeliasGeocoder(
     private val apiKey: String,
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = OkHttpClient(),
     private val proxyConfig: BackendProxyConfig? = null,
 ) : Geocoder {
+
+    private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
+        httpClient.newBuilder().followRedirects(false).build()
+    } else {
+        httpClient
+    }
 
     override suspend fun search(
         query: String,

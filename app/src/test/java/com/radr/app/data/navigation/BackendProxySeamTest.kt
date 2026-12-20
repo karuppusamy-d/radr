@@ -2,6 +2,9 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.RiderProfile
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -23,6 +26,41 @@ class BackendProxySeamTest {
         assertEquals("$regions/catalog", config.catalogEndpoint())
         assertEquals("$regions/in-tamil-nadu/manifest", config.regionManifestEndpoint("in-tamil-nadu"))
         assertEquals("$regions/in-tamil-nadu/download-urls", config.regionDownloadUrlsEndpoint("in-tamil-nadu"))
+    }
+
+    @Test
+    fun proxySearchAndRoutingRejectRedirectsBeforeForwardingCredentials() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val redirects = AtomicInteger()
+        val forwarded = AtomicInteger()
+        server.createContext("/v1/") { exchange ->
+            exchange.requestBody.close()
+            redirects.incrementAndGet()
+            exchange.responseHeaders.add("Location", "http://localhost:${server.address.port}/other")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.createContext("/other") { exchange ->
+            if (exchange.requestHeaders.getFirst("X-Play-Purchase-Token") != null) forwarded.incrementAndGet()
+            exchange.sendResponseHeaders(401, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val proxy = BackendProxyConfig("http://127.0.0.1:${server.address.port}") {
+                BackendProxyAuthHeaders(appCheckToken = "token", playPurchaseToken = "receipt")
+            }
+            val search = StadiaPeliasGeocoder("", proxyConfig = proxy).search("Marina", null)
+            val route = StadiaValhallaRoutingProvider("", proxyConfig = proxy).computeRoute(
+                GeoPoint(13.058, 80.254), GeoPoint(13.06, 80.258), "Marina", RiderProfile.BICYCLE,
+            )
+            assertEquals(2, redirects.get())
+            assertEquals(0, forwarded.get())
+            assertTrue(search.exceptionOrNull()?.message.orEmpty().contains("302"))
+            assertTrue(route.exceptionOrNull()?.message.orEmpty().contains("302"))
+        } finally {
+            server.stop(0)
+        }
     }
 
     private fun stubClient(

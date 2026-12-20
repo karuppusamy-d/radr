@@ -48,6 +48,15 @@ describe("Radr backend proxy Worker integration", () => {
     expect(body.error.code).toBe("ATTESTATION_FAILED");
   });
 
+  it("returns 401 for malformed App Check encoding", async () => {
+    const { env } = createTestEnv(() => 0);
+    const worker = createWorkerHandler({ logger: new MemoryLogger() });
+    const result = await worker.fetch(new Request("https://proxy.radr.test/v1/regions/catalog", {
+      headers: { "X-Firebase-AppCheck": "bad!.payload.signature" },
+    }), env);
+    expect(result.status).toBe(401);
+  });
+
   it("verifies real RS256 Firebase App Check JWTs against JWKS", async () => {
     const nowMs = Date.UTC(2026, 11, 20, 9, 0, 0);
     const nowSec = Math.floor(nowMs / 1000);
@@ -76,19 +85,23 @@ describe("Radr backend proxy Worker integration", () => {
       iat: nowSec - 10,
       exp: nowSec + 600,
     };
-    const signingInput = `${base64UrlEncodeJson(header)}.${base64UrlEncodeJson(payload)}`;
-    const sigBuffer = await crypto.subtle.sign(
-      { name: "RSASSA-PKCS1-v1_5" },
-      keyPair.privateKey,
-      new TextEncoder().encode(signingInput)
-    );
-    const jwt = `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sigBuffer))}`;
+    async function signToken(typ: string) {
+      const signingInput = `${base64UrlEncodeJson({ ...header, typ })}.${base64UrlEncodeJson(payload)}`;
+      const sigBuffer = await crypto.subtle.sign(
+        { name: "RSASSA-PKCS1-v1_5" },
+        keyPair.privateKey,
+        new TextEncoder().encode(signingInput)
+      );
+      return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sigBuffer))}`;
+    }
+    const jwt = await signToken("JWT");
 
     let jwksFetches = 0;
     const verifier = new ProductionAttestationVerifier(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("/jwks")) {
         jwksFetches++;
+        if (jwksFetches === 2) return new Response(null, { status: 503 });
         return Response.json({ keys: [publicJwk] });
       }
       return new Response("Not found", { status: 404 });
@@ -107,6 +120,22 @@ describe("Radr backend proxy Worker integration", () => {
     const second = await verifier.verify(req, env, nowMs + 10_000);
     expect(second.valid).toBe(true);
     expect(jwksFetches).toBe(1);
+
+    const unknownKey = new Request(req.url, {
+      headers: { "X-Firebase-AppCheck": [base64UrlEncodeJson({ ...header, kid: "unknown" }), ...jwt.split(".").slice(1)].join(".") },
+    });
+    expect((await verifier.verify(unknownKey, env, nowMs + 10_000)).valid).toBe(false);
+    expect(jwksFetches).toBe(1);
+    expect((await verifier.verify(unknownKey, env, nowMs + 61_000)).valid).toBe(false);
+    expect(jwksFetches).toBe(2);
+    expect((await verifier.verify(unknownKey, env, nowMs + 62_000)).valid).toBe(false);
+    expect((await verifier.verify(req, env, nowMs + 62_000)).valid).toBe(true);
+    expect.soft(jwksFetches).toBe(2);
+    expect((await verifier.verify(unknownKey, env, nowMs + 121_000)).valid).toBe(false);
+    expect(jwksFetches).toBe(3);
+
+    const wrongType = new Request(req.url, { headers: { "X-Firebase-AppCheck": await signToken("other") } });
+    expect((await verifier.verify(wrongType, env, nowMs)).valid).toBe(false);
 
     // Expired token is rejected.
     const expired = await verifier.verify(req, env, nowMs + 700_000);

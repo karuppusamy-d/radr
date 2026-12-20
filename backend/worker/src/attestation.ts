@@ -5,6 +5,7 @@ import type { AttestationResult, AttestationVerifier, Env } from "./types.js";
 const DEFAULT_APP_CHECK_JWKS_URL = "https://firebaseappcheck.googleapis.com/v1/jwks";
 const JWKS_CACHE_KEY = "firebase-app-check:jwks";
 const JWKS_CACHE_TTL_SECONDS = 3600;
+const JWKS_REFRESH_INTERVAL_MS = 60_000;
 const CLOCK_SKEW_SECONDS = 60;
 const PLAY_INTEGRITY_MAX_AGE_MS = 5 * 60 * 1000;
 
@@ -14,6 +15,7 @@ interface JwkKey extends JsonWebKey {
 
 interface JwksPayload {
   keys: JwkKey[];
+  fetchedAtMs?: number;
 }
 
 interface AppCheckJwtHeader {
@@ -68,6 +70,7 @@ function parseJsonSafe<T>(raw: string): T | null {
 // Production verifier supporting Firebase App Check RS256 JWTs and Google Play Integrity tokens.
 export class ProductionAttestationVerifier implements AttestationVerifier {
   private readonly fetcher: typeof fetch;
+  private nextRefreshMs = 0;
 
   constructor(fetcher: typeof fetch = fetch) {
     this.fetcher = fetcher;
@@ -106,7 +109,7 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     }
 
     const parts = token.split(".");
-    if (parts.length !== 3) {
+    if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part) || part.length % 4 === 1)) {
       return { valid: false, reason: "Malformed App Check JWT" };
     }
 
@@ -115,6 +118,7 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     if (!header || !payload) {
       return { valid: false, reason: "Unreadable App Check JWT" };
     }
+    if (header.typ !== "JWT") return { valid: false, reason: "Invalid App Check token type" };
     if (header.alg !== "RS256" || !header.kid) {
       return { valid: false, reason: "Unsupported App Check JWT algorithm or missing kid" };
     }
@@ -144,7 +148,7 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
       return { valid: false, reason: "App Check token missing subject" };
     }
 
-    const jwk = await this.lookupJwk(header.kid, env);
+    const jwk = await this.lookupJwk(header.kid, env, nowMs);
     if (!jwk) {
       return { valid: false, reason: "App Check signing key not found" };
     }
@@ -163,10 +167,16 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     };
   }
 
-  private async lookupJwk(kid: string, env: Env): Promise<JwkKey | null> {
+  private async lookupJwk(kid: string, env: Env, nowMs: number): Promise<JwkKey | null> {
     const cached = await env.ENTITLEMENT_KV.get<JwksPayload>(JWKS_CACHE_KEY, "json");
     const hit = cached?.keys?.find((k) => k.kid === kid);
     if (hit) return hit;
+    if (cached) {
+      // Limit retries per isolate even if the refresh fails, without extending the cached keys' lifetime.
+      const refreshAfter = (cached.fetchedAtMs ?? 0) + JWKS_REFRESH_INTERVAL_MS;
+      if (nowMs < Math.max(refreshAfter, this.nextRefreshMs)) return null;
+      this.nextRefreshMs = nowMs + JWKS_REFRESH_INTERVAL_MS;
+    }
 
     const jwksUrl = env.FIREBASE_APP_CHECK_JWKS_URL?.trim() || DEFAULT_APP_CHECK_JWKS_URL;
     const response = await this.fetcher(jwksUrl, { method: "GET" });
@@ -175,7 +185,7 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     const payload = (await response.json()) as JwksPayload;
     if (!Array.isArray(payload.keys)) return null;
 
-    await env.ENTITLEMENT_KV.put(JWKS_CACHE_KEY, JSON.stringify(payload), {
+    await env.ENTITLEMENT_KV.put(JWKS_CACHE_KEY, JSON.stringify({ keys: payload.keys, fetchedAtMs: nowMs }), {
       expirationTtl: JWKS_CACHE_TTL_SECONDS,
     });
     return payload.keys.find((k) => k.kid === kid) ?? null;
