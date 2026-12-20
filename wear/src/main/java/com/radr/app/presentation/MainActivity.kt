@@ -8,12 +8,15 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,7 +27,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
@@ -53,7 +55,18 @@ class MainActivity : ComponentActivity() {
 
     private var legacyAmbientManager: LegacyAmbientModeManager? = null
     private var notificationsGranted by mutableStateOf(true)
+    private var isActivityResumed by mutableStateOf(false)
+    private var resumeGeneration by mutableIntStateOf(0)
     private var startCount by mutableIntStateOf(0)
+    private val keepScreenOnController by lazy {
+        WatchKeepScreenOnController(
+            addFlag = { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) },
+            clearFlag = {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window.decorView.keepScreenOn = false
+            },
+        )
+    }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -91,7 +104,11 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalAmbientModeManager provides ambientManager) {
                 RadrWearRoot(
                     notificationsGranted = notificationsGranted,
+                    isActivityResumed = isActivityResumed,
+                    resumeGeneration = resumeGeneration,
                     startCount = startCount,
+                    onUpdateKeepScreenOn = keepScreenOnController::update,
+                    onClearKeepScreenOn = keepScreenOnController::clear,
                     onRequestNotifications = ::requestNotificationPermission,
                     onEnableNotifications = ::enableNotifications,
                     onResumeService = { WatchNavigationService.ensureStarted(applicationContext) },
@@ -103,12 +120,25 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         startCount += 1
-        lifecycleScope.launch { WatchSidecarRuntime.sendRequestSync(applicationContext) }
+        WatchSidecarRuntime.requestStartupSync(applicationContext)
     }
 
     override fun onResume() {
         super.onResume()
+        resumeGeneration += 1
+        isActivityResumed = true
         notificationsGranted = hasNotificationPermission()
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        keepScreenOnController.clear()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        keepScreenOnController.clear()
+        super.onDestroy()
     }
 
     private fun hasNotificationPermission(): Boolean =
@@ -146,7 +176,11 @@ private const val AUTO_PROMPT_SYNC_GRACE_MS = 2_000L
 @Composable
 private fun RadrWearRoot(
     notificationsGranted: Boolean,
+    isActivityResumed: Boolean,
+    resumeGeneration: Int,
     startCount: Int,
+    onUpdateKeepScreenOn: (Boolean) -> Unit,
+    onClearKeepScreenOn: () -> Unit,
     onRequestNotifications: () -> Unit,
     onEnableNotifications: () -> Unit,
     onResumeService: () -> Unit,
@@ -157,6 +191,16 @@ private fun RadrWearRoot(
     val ambientManager = LocalAmbientModeManager.current
     val isAmbient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
     val isActiveSession = state.sessionState.isActiveSession()
+    val keepScreenOnActive = shouldKeepScreenOn(state = state, isAmbient = isAmbient, isResumed = isActivityResumed)
+
+    DisposableEffect(Unit) {
+        onDispose { onClearKeepScreenOn() }
+    }
+    val keepScreenOnSync = keepScreenOnSyncKey(keepScreenOnActive, resumeGeneration)
+    // SideEffect reconciles synchronously on commit; reading resumeGeneration restores the flag after rapid pause/resume coalescing.
+    SideEffect {
+        onUpdateKeepScreenOn(keepScreenOnSync.active)
+    }
 
     // Single service start/refresh path keyed on session activity and foreground returns.
     LaunchedEffect(isActiveSession, startCount) {

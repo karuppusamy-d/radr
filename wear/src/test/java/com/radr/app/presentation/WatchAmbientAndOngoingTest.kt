@@ -2,6 +2,7 @@ package com.radr.app.presentation
 
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
+import com.radr.app.presentation.radar.RadarPose
 import com.radr.app.sidecar.OngoingStatusSnapshot
 import com.radr.app.sidecar.OngoingStatusThrottler
 import com.radr.app.sidecar.StartCommandDecision
@@ -43,6 +44,124 @@ class WatchAmbientAndOngoingTest {
         assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, keepScreenOn = true), isAmbient = false))
         assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = true))
         assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = false), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = false, isResumed = false))
+    }
+
+    @Test
+    fun keepScreenOnControllerClearsOnIdleArrivedToggleOffAndAmbient() {
+        var added = 0
+        var cleared = 0
+        var windowFlagOn = false
+        val controller = WatchKeepScreenOnController(
+            addFlag = {
+                added += 1
+                windowFlagOn = true
+            },
+            clearFlag = {
+                cleared += 1
+                windowFlagOn = false
+            },
+        )
+
+        // 3.2: cold start IDLE clears immediately without adding FLAG_KEEP_SCREEN_ON.
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+        assertEquals(0, added)
+        assertEquals(1, cleared)
+
+        // 3.1: entering NAVIGATING adds the flag once across repeated active updates.
+        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true)
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
+        assertTrue(windowFlagOn)
+        assertEquals(1, added)
+        assertEquals(1, cleared)
+
+        // 3.2: transitioning NAVIGATING -> IDLE clears the flag immediately.
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+        assertEquals(2, cleared)
+
+        // 3.2: transitioning NAVIGATING -> ARRIVED clears the flag immediately.
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
+        assertTrue(windowFlagOn)
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, keepScreenOn = true), isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+        assertEquals(3, cleared)
+
+        // 3.3: toggling keepScreenOn OFF clears immediately; toggling back ON re-adds.
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
+        assertTrue(windowFlagOn)
+        val toggleOffState = activeState.copy(keepScreenOn = false)
+        controller.update(shouldKeepScreenOn(toggleOffState, isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+        assertEquals(4, cleared)
+        controller.update(shouldKeepScreenOn(toggleOffState.copy(keepScreenOn = true), isAmbient = false, isResumed = true))
+        assertTrue(windowFlagOn)
+
+        // 3.4: ambient mode and pause clear immediately; exit ambient restores only when active and enabled.
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = true, isResumed = true))
+        assertFalse(windowFlagOn)
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
+        assertTrue(windowFlagOn)
+        controller.clear()
+        assertFalse(windowFlagOn)
+        controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = false))
+        assertFalse(windowFlagOn)
+        controller.update(shouldKeepScreenOn(toggleOffState, isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        assertFalse(windowFlagOn)
+    }
+
+    @Test
+    fun shouldSnapPoseSnapsOnAmbientAndLargeReconnectJumps() {
+        val origin = RadarPose(x = 0f, y = 0f, headingDeg = 0f)
+        assertFalse(shouldSnapPose(origin, RadarPose(x = 30f, y = 40f, headingDeg = 10f), isAmbient = false))
+        assertFalse(shouldSnapPose(origin, RadarPose(x = 79f, y = 0f, headingDeg = 10f), isAmbient = false))
+        assertTrue(shouldSnapPose(origin, RadarPose(x = POSE_SNAP_DISTANCE_M, y = 0f, headingDeg = 10f), isAmbient = false))
+        assertTrue(shouldSnapPose(origin, RadarPose(x = 60f, y = 80f, headingDeg = 10f), isAmbient = false))
+        assertTrue(shouldSnapPose(origin, RadarPose(x = 1f, y = 1f, headingDeg = 10f), isAmbient = true))
+    }
+
+    @Test
+    fun pauseResumeWithoutIntermediateCompositionRestoresWindowFlag() {
+        var added = 0
+        var cleared = 0
+        var windowFlagOn = false
+        val controller = WatchKeepScreenOnController(
+            addFlag = {
+                added += 1
+                windowFlagOn = true
+            },
+            clearFlag = {
+                cleared += 1
+                windowFlagOn = false
+            },
+        )
+        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true)
+        val initialKey = keepScreenOnSyncKey(
+            active = shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true),
+            resumeGeneration = 1,
+        )
+        controller.update(initialKey.active)
+        assertTrue(windowFlagOn)
+        assertEquals(1, added)
+
+        // Rapid onPause + onResume clears the flag synchronously while the next composed active flag stays true.
+        controller.clear()
+        assertFalse(windowFlagOn)
+        assertEquals(1, cleared)
+
+        val resumedKey = keepScreenOnSyncKey(
+            active = shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true),
+            resumeGeneration = 2,
+        )
+        assertTrue(resumedKey != initialKey)
+        // Reconciling via SideEffect re-applies the flag even with no intermediate update(false).
+        controller.update(resumedKey.active)
+        assertTrue(windowFlagOn)
+        assertEquals(2, added)
     }
 
     @Test

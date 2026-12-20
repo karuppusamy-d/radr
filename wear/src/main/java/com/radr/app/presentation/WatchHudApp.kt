@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,9 +70,13 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.WatchHudStyle
 import kotlin.math.atan2
+import kotlin.math.hypot
 
-internal fun shouldKeepScreenOn(state: WatchHudUiState, isAmbient: Boolean): Boolean =
-    state.keepScreenOn && state.sessionState.isActiveSession() && !isAmbient
+internal const val POSE_SNAP_DISTANCE_M = 80f
+
+// Snaps large reconnect jumps immediately instead of animating the map across blocks.
+internal fun shouldSnapPose(from: RadarPose, to: RadarPose, isAmbient: Boolean): Boolean =
+    isAmbient || hypot(to.x - from.x, to.y - from.y) >= POSE_SNAP_DISTANCE_M
 
 class WatchHudActions(
     val onNextTheme: () -> Unit = {},
@@ -93,8 +96,7 @@ fun WatchHudApp(
     notificationsGranted: Boolean = true,
 ) {
     RadrWearTheme(tokens = state.themeTokens, ambient = isAmbient) {
-        // Hold KEEP_SCREEN_ON only during active interactive rides so idle screens sleep and ambient is not fought.
-        AppScaffold(modifier = if (shouldKeepScreenOn(state, isAmbient)) Modifier.keepScreenOn() else Modifier) {
+        AppScaffold {
             var controlsOpen by rememberSaveable { mutableStateOf(false) }
             var confirmStop by remember { mutableStateOf(false) }
             val sid = state.activeSessionId
@@ -244,7 +246,9 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
     }
     val target = RadarPose(riderX, riderY, heading)
     val animator = remember(scene) { PoseAnimator(target) }
-    LaunchedEffect(animator, target, isAmbient) { animator.animateTo(target, if (isAmbient) 0 else 450) }
+    LaunchedEffect(animator, target, isAmbient) {
+        animator.animateTo(target, if (shouldSnapPose(animator.current, target, isAmbient)) 0 else 450)
+    }
 
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     val status = statusFor(state)
