@@ -1,0 +1,41 @@
+# Release notes for the phone and watch apps. One file per pull request in changelog.d/; tools/release/release.py folds them into CHANGELOG.md.
+[tool.towncrier]
+name = "Radr"
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## {version} - {project_date}"
+issue_format = "[#{issue}](https://github.com/karuppusamy-d/radr/pull/{issue})"
+template = "tools/release/changelog.md.jinja"
+underlines = ["", "", ""]
+wrap = false
+all_bullets = true
+orphan_prefix = "+"
+create_add_extension = true
+ignore = ["README.md"]
+
+[[tool.towncrier.type]]
+directory = "breaking"
+name = "Breaking changes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "feature"
+name = "New features"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fix"
+name = "Fixes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true
+
+# Chores, CI and refactors: required on the PR like any note, but never shown in the changelog and never moves the version.
+[[tool.towncrier.type]]
+directory = "internal"
+name = "Internal"
+showcontent = false
