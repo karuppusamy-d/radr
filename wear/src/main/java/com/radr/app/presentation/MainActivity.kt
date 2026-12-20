@@ -1,47 +1,180 @@
 package com.radr.app.presentation
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
+import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchSidecarRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun shouldAutoPromptNotifications(
+    sdkInt: Int,
+    granted: Boolean,
+    alreadyPrompted: Boolean,
+    isActiveSession: Boolean,
+): Boolean = sdkInt >= Build.VERSION_CODES.TIRAMISU && !granted && !alreadyPrompted && !isActiveSession
+
+internal fun shouldOpenNotificationSettings(
+    sdkInt: Int,
+    granted: Boolean,
+    alreadyPrompted: Boolean,
+    shouldShowRationale: Boolean,
+): Boolean = sdkInt >= Build.VERSION_CODES.TIRAMISU && !granted && alreadyPrompted && !shouldShowRationale
+
 class MainActivity : ComponentActivity() {
 
+    private var legacyAmbientManager: LegacyAmbientModeManager? = null
+    private var notificationsGranted by mutableStateOf(true)
+    private var startCount by mutableIntStateOf(0)
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            notificationsGranted = granted || hasNotificationPermission()
+            if (notificationsGranted && WatchSidecarRuntime.store.uiState.value.sessionState.isActiveSession()) {
+                WatchNavigationService.ensureStarted(applicationContext)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        // Register before setContent so AmbientLifecycleObserver enables ambient takeover when the platform manager is unavailable.
+        val usePlatform = usePlatformAmbientModeManager(
+            hasPlatformAmbientManager = isPlatformAmbientManagerAvailable(this),
+        )
+        if (!usePlatform) {
+            val manager = LegacyAmbientModeManager()
+            legacyAmbientManager = manager
+            runCatching {
+                lifecycle.addObserver(
+                    AmbientLifecycleObserver(this, ContextCompat.getMainExecutor(this), manager.callback),
+                )
+            }.onFailure { Log.w(TAG, "Failed to attach AmbientLifecycleObserver", it) }
+        }
+
+        notificationsGranted = hasNotificationPermission()
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
         WatchSidecarRuntime.loadPersistedSettings(applicationContext)
 
         setContent {
             // Provided exactly once at the root; screens read LocalAmbientModeManager.current.
-            CompositionLocalProvider(LocalAmbientModeManager provides rememberAmbientModeManager()) {
-                RadrWearRoot()
+            val ambientManager = legacyAmbientManager ?: rememberAmbientModeManager()
+            CompositionLocalProvider(LocalAmbientModeManager provides ambientManager) {
+                RadrWearRoot(
+                    notificationsGranted = notificationsGranted,
+                    startCount = startCount,
+                    onRequestNotifications = ::requestNotificationPermission,
+                    onEnableNotifications = ::enableNotifications,
+                    onResumeService = { WatchNavigationService.ensureStarted(applicationContext) },
+                )
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        startCount += 1
+        lifecycleScope.launch { WatchSidecarRuntime.sendRequestSync(applicationContext) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        notificationsGranted = hasNotificationPermission()
+    }
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission()) return
+        WatchSidecarRuntime.markNotificationPrompted(applicationContext)
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun enableNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission()) return
+        val alreadyPrompted = WatchSidecarRuntime.store.uiState.value.notificationPrompted
+        val shouldShowRationale = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        if (shouldOpenNotificationSettings(Build.VERSION.SDK_INT, false, alreadyPrompted, shouldShowRationale)) {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            )
+            runCatching { startActivity(intent) }.onFailure { Log.w(TAG, "Failed to open app settings", it) }
+        } else {
+            requestNotificationPermission()
+        }
+    }
+
+    private companion object {
+        const val TAG = "RadrWearMain"
+    }
 }
 
+private const val AUTO_PROMPT_SYNC_GRACE_MS = 2_000L
+
 @Composable
-private fun RadrWearRoot() {
+private fun RadrWearRoot(
+    notificationsGranted: Boolean,
+    startCount: Int,
+    onRequestNotifications: () -> Unit,
+    onEnableNotifications: () -> Unit,
+    onResumeService: () -> Unit,
+) {
     val context = LocalContext.current.applicationContext
     val state by WatchSidecarRuntime.store.uiState.collectAsState()
     val scope = rememberCoroutineScope()
     val ambientManager = LocalAmbientModeManager.current
     val isAmbient = ambientManager?.currentAmbientMode is AmbientMode.Ambient
+    val isActiveSession = state.sessionState.isActiveSession()
+
+    // Single service start/refresh path keyed on session activity and foreground returns.
+    LaunchedEffect(isActiveSession, startCount) {
+        if (isActiveSession) WatchNavigationService.ensureStarted(context)
+    }
+
+    LaunchedEffect(state.settingsLoaded, state.notificationPrompted, notificationsGranted, isActiveSession) {
+        if (!state.settingsLoaded || isActiveSession) return@LaunchedEffect
+        if (!shouldAutoPromptNotifications(Build.VERSION.SDK_INT, notificationsGranted, state.notificationPrompted, isActiveSession)) {
+            return@LaunchedEffect
+        }
+        // Give cold-start REQUEST_SYNC a short window so an already-active phone ride is not interrupted.
+        delay(AUTO_PROMPT_SYNC_GRACE_MS)
+        val latest = WatchSidecarRuntime.store.uiState.value
+        if (shouldAutoPromptNotifications(Build.VERSION.SDK_INT, notificationsGranted, latest.notificationPrompted, latest.sessionState.isActiveSession())) {
+            onRequestNotifications()
+        }
+    }
 
     // Ambient ticks (about once a minute) and a 1 s interactive loop both re-run the monotonic watchdog.
     ambientManager?.AmbientTickEffect { WatchSidecarRuntime.store.evaluateFreshness() }
@@ -56,6 +189,7 @@ private fun RadrWearRoot() {
         state = state,
         isAmbient = isAmbient,
         isRound = LocalConfiguration.current.isScreenRound,
+        notificationsGranted = notificationsGranted,
         actions = WatchHudActions(
             onNextTheme = {
                 val index = nextThemeIndex(WatchSidecarRuntime.store.uiState.value)
@@ -68,9 +202,14 @@ private fun RadrWearRoot() {
                 val next = HudFormatters.nextHudStyle(WatchSidecarRuntime.store.uiState.value.hudStyle)
                 scope.launch { WatchSidecarRuntime.sendHudStyleCommand(context, next) }
             },
+            onToggleKeepScreenOn = { enabled ->
+                scope.launch { WatchSidecarRuntime.setKeepScreenOn(context, enabled) }
+            },
             onConfirmStop = { sid ->
                 scope.launch { WatchSidecarRuntime.sendStopNavCommand(context, sid) }
             },
+            onEnableNotifications = onEnableNotifications,
+            onResumeService = onResumeService,
         ),
     )
 }

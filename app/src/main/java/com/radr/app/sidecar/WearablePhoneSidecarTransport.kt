@@ -1,6 +1,7 @@
 package com.radr.app.sidecar
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
@@ -20,10 +21,83 @@ import com.radr.core.protocol.SidecarPaths
 import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchCommandPayload
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeoutException
+
+internal class WatchNodeCache(
+    private val ttlMs: Long = NODE_CACHE_TTL_MS,
+    private val monotonicClockMs: () -> Long = { SystemClock.elapsedRealtime() },
+) {
+    private var cachedNodeId: String? = null
+    private var cachedAtMs: Long = Long.MIN_VALUE
+
+    @Synchronized
+    fun getIfFresh(): String? {
+        val nodeId = cachedNodeId ?: return null
+        if (cachedAtMs == Long.MIN_VALUE || monotonicClockMs() - cachedAtMs >= ttlMs) {
+            cachedNodeId = null
+            cachedAtMs = Long.MIN_VALUE
+            return null
+        }
+        return nodeId
+    }
+
+    @Synchronized
+    fun put(nodeId: String) {
+        cachedNodeId = nodeId
+        cachedAtMs = monotonicClockMs()
+    }
+
+    @Synchronized
+    fun invalidate(nodeId: String? = null) {
+        if (nodeId == null || cachedNodeId == nodeId) {
+            cachedNodeId = null
+            cachedAtMs = Long.MIN_VALUE
+        }
+    }
+
+    companion object {
+        const val NODE_CACHE_TTL_MS = 30_000L
+    }
+}
+
+// Converts only the helper's own timeout to failure so enclosing coroutine timeouts and cancellation propagate.
+internal suspend inline fun <T> runWithIpcTimeout(
+    timeoutMs: Long = WearablePhoneSidecarTransport.IPC_TIMEOUT_MS,
+    crossinline block: suspend () -> T,
+): Result<T> = try {
+    withTimeoutOrNull(timeoutMs) {
+        Result.success(block())
+    } ?: Result.failure(TimeoutException("IPC timed out after ${timeoutMs}ms"))
+} catch (e: CancellationException) {
+    throw e
+} catch (t: Throwable) {
+    Result.failure(t)
+}
+
+internal suspend fun sendWithSingleRetry(
+    cache: WatchNodeCache,
+    resolveNode: suspend () -> String?,
+    send: suspend (String) -> Result<Unit>,
+): Result<Unit> {
+    val nodeId = cache.getIfFresh() ?: resolveNode() ?: return Result.failure(IllegalStateException("No watch node available"))
+    val firstResult = send(nodeId)
+    if (firstResult.isSuccess) return firstResult
+
+    // Invalidate even a freshly resolved node so the single retry can re-query or recover from a transient drop.
+    cache.invalidate(nodeId)
+    val refreshedNodeId = resolveNode() ?: return firstResult
+    val retryResult = send(refreshedNodeId)
+    if (retryResult.isFailure) {
+        cache.invalidate(refreshedNodeId)
+    }
+    return retryResult
+}
 
 // Bridges phone navigation state to the watch over Wearable Data Layer using the v1 DataClient/MessageClient split.
 class WearablePhoneSidecarTransport(
@@ -34,6 +108,7 @@ class WearablePhoneSidecarTransport(
     private val messageClient = Wearable.getMessageClient(context)
     private val capabilityClient = Wearable.getCapabilityClient(context)
     private val nodeClient = Wearable.getNodeClient(context)
+    private val nodeCache = WatchNodeCache()
 
     init {
         capabilityClient.addLocalCapability(SidecarCapabilities.PHONE)
@@ -74,7 +149,7 @@ class WearablePhoneSidecarTransport(
         val request = PutDataMapRequest.create(SidecarPaths.SETTINGS).apply {
             dataMap.putString(SidecarConstants.DATA_KEY_PAYLOAD, SidecarJson.encodeToString(payload))
         }.asPutDataRequest()
-        runCatching { dataClient.putDataItem(request).await() }
+        runWithIpcTimeout { dataClient.putDataItem(request).await() }
             .onFailure { Log.w(TAG, "Failed to sync settings DataItem", it) }
     }
 
@@ -94,28 +169,39 @@ class WearablePhoneSidecarTransport(
         val request = PutDataMapRequest.create(path).apply {
             dataMap.putString(SidecarConstants.DATA_KEY_PAYLOAD, json)
         }.asPutDataRequest().setUrgent()
-        runCatching { dataClient.putDataItem(request).await() }
+        runWithIpcTimeout { dataClient.putDataItem(request).await() }
             .onFailure { Log.w(TAG, "Failed to put DataItem at $path", it) }
     }
 
     private suspend fun sendToPreferredWatchNode(path: String, bytes: ByteArray) {
-        val nodeId = resolvePreferredWatchNodeId() ?: return
-        runCatching { messageClient.sendMessage(nodeId, path, bytes).await() }
-            .onFailure { Log.w(TAG, "Failed to send message $path to $nodeId", it) }
+        val result = sendWithSingleRetry(
+            cache = nodeCache,
+            resolveNode = ::resolvePreferredWatchNodeId,
+            send = { nodeId ->
+                runWithIpcTimeout {
+                    messageClient.sendMessage(nodeId, path, bytes).await()
+                    Unit
+                }
+            },
+        )
+        result.onFailure { Log.w(TAG, "Failed to send message $path", it) }
     }
 
     private suspend fun resolvePreferredWatchNodeId(): String? {
-        val capabilityNodes = runCatching {
+        val capabilityNodes = runWithIpcTimeout {
             capabilityClient.getCapability(
                 SidecarCapabilities.WATCH,
                 CapabilityClient.FILTER_REACHABLE,
             ).await().nodes
         }.getOrDefault(emptySet())
-        pickPreferredNode(capabilityNodes)?.let { return it.id }
+        pickPreferredNode(capabilityNodes)?.let {
+            nodeCache.put(it.id)
+            return it.id
+        }
 
         // Fall back to connectedNodes when GMS static capability replication lags on fresh installs or emulators.
-        val connected = runCatching { nodeClient.connectedNodes.await() }.getOrDefault(emptyList())
-        return pickPreferredNode(connected)?.id
+        val connected = runWithIpcTimeout { nodeClient.connectedNodes.await() }.getOrDefault(emptyList())
+        return pickPreferredNode(connected)?.id?.also(nodeCache::put)
     }
 
     private fun pickPreferredNode(nodes: Collection<Node>): Node? {
@@ -123,7 +209,8 @@ class WearablePhoneSidecarTransport(
         return nodes.firstOrNull { it.isNearby } ?: nodes.first()
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "PhoneSidecar"
+        const val IPC_TIMEOUT_MS = 2_500L
     }
 }

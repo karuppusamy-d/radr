@@ -1,0 +1,305 @@
+package com.radr.app.presentation
+
+import androidx.wear.ambient.AmbientLifecycleObserver
+import androidx.wear.compose.foundation.AmbientMode
+import com.radr.app.sidecar.OngoingStatusSnapshot
+import com.radr.app.sidecar.OngoingStatusThrottler
+import com.radr.app.sidecar.StartCommandDecision
+import com.radr.app.sidecar.WatchHudUiState
+import com.radr.app.sidecar.WatchNavigationService
+import com.radr.app.sidecar.WatchServiceDegradedReason
+import com.radr.core.protocol.FreshnessState
+import com.radr.core.protocol.ManeuverType
+import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.UnitSystem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WatchAmbientAndOngoingTest {
+
+    @Test
+    fun platformAmbientModeManagerRequiresApi36AndWearSdkAmbientManager() {
+        assertFalse(usePlatformAmbientModeManager(30, hasPlatformAmbientManager = true))
+        assertFalse(usePlatformAmbientModeManager(33, hasPlatformAmbientManager = true))
+        assertFalse(usePlatformAmbientModeManager(34, hasPlatformAmbientManager = true))
+        assertFalse(usePlatformAmbientModeManager(35, hasPlatformAmbientManager = true))
+        assertTrue(usePlatformAmbientModeManager(36, hasPlatformAmbientManager = true))
+        assertFalse(usePlatformAmbientModeManager(36, hasPlatformAmbientManager = false))
+        assertTrue(usePlatformAmbientModeManager(37, hasPlatformAmbientManager = true))
+    }
+
+    @Test
+    fun keepScreenOnAppliesOnlyDuringActiveInteractiveRides() {
+        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = false))
+        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.OFF_ROUTE, keepScreenOn = true), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, keepScreenOn = true), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = true))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = false), isAmbient = false))
+    }
+
+    @Test
+    fun notificationPromptAndSettingsRoutingRespectApiGrantSessionAndRationale() {
+        assertFalse(shouldAutoPromptNotifications(sdkInt = 32, granted = false, alreadyPrompted = false, isActiveSession = false))
+        assertFalse(shouldAutoPromptNotifications(sdkInt = 33, granted = true, alreadyPrompted = false, isActiveSession = false))
+        assertFalse(shouldAutoPromptNotifications(sdkInt = 33, granted = false, alreadyPrompted = true, isActiveSession = false))
+        assertFalse(shouldAutoPromptNotifications(sdkInt = 33, granted = false, alreadyPrompted = false, isActiveSession = true))
+        assertTrue(shouldAutoPromptNotifications(sdkInt = 33, granted = false, alreadyPrompted = false, isActiveSession = false))
+
+        assertFalse(shouldOpenNotificationSettings(sdkInt = 32, granted = false, alreadyPrompted = true, shouldShowRationale = false))
+        assertFalse(shouldOpenNotificationSettings(sdkInt = 33, granted = true, alreadyPrompted = true, shouldShowRationale = false))
+        assertFalse(shouldOpenNotificationSettings(sdkInt = 33, granted = false, alreadyPrompted = false, shouldShowRationale = false))
+        assertFalse(shouldOpenNotificationSettings(sdkInt = 33, granted = false, alreadyPrompted = true, shouldShowRationale = true))
+        assertTrue(shouldOpenNotificationSettings(sdkInt = 33, granted = false, alreadyPrompted = true, shouldShowRationale = false))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun legacyAmbientModeManagerTracksModeAndOneShotTicks() = runTest {
+        val manager = LegacyAmbientModeManager()
+        assertEquals(AmbientMode.Interactive, manager.currentAmbientMode)
+
+        manager.callback.onEnterAmbient(
+            AmbientLifecycleObserver.AmbientDetails(
+                burnInProtectionRequired = true,
+                deviceHasLowBitAmbient = true,
+            ),
+        )
+        assertEquals(AmbientMode.Ambient(isBurnInProtectionRequired = true, isLowBitAmbientSupported = true), manager.currentAmbientMode)
+
+        var tickCount = 0
+        val waitingTick = async { manager.withAmbientTick { tickCount++ } }
+        var cancelledTickCalled = false
+        val cancelledTick = launch { manager.withAmbientTick { cancelledTickCalled = true } }
+        runCurrent()
+
+        assertFalse(waitingTick.isCompleted)
+        cancelledTick.cancel()
+        runCurrent()
+
+        manager.callback.onUpdateAmbient()
+        waitingTick.await()
+        assertEquals(1, tickCount)
+        assertFalse(cancelledTickCalled)
+
+        // One-shot callbacks are cleared on delivery, so a second tick must not re-fire the first.
+        manager.callback.onUpdateAmbient()
+        assertEquals(1, tickCount)
+
+        manager.callback.onExitAmbient()
+        assertEquals(AmbientMode.Interactive, manager.currentAmbientMode)
+    }
+
+    @Test
+    fun ongoingStatusTextReflectsManeuverUnitsAndAlerts() {
+        assertEquals("Radr HUD active", WatchNavigationService.ongoingStatusText(WatchHudUiState()))
+        assertEquals(
+            "RIGHT 150 m",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    maneuverType = ManeuverType.TURN_RIGHT,
+                    distanceToManeuverMeters = 150,
+                    unitSystem = UnitSystem.METRIC,
+                ),
+            ),
+        )
+        assertEquals(
+            "LEFT 328 ft",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    maneuverType = ManeuverType.TURN_LEFT,
+                    distanceToManeuverMeters = 100,
+                    unitSystem = UnitSystem.IMPERIAL,
+                ),
+            ),
+        )
+        assertEquals(
+            "Off route",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(sessionState = SessionState.OFF_ROUTE, distanceToManeuverMeters = 150),
+            ),
+        )
+        assertEquals(
+            "Rerouting",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(sessionState = SessionState.REROUTING, distanceToManeuverMeters = 150),
+            ),
+        )
+        assertEquals(
+            "GPS lost",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    freshness = FreshnessState.GPS_UNAVAILABLE,
+                    distanceToManeuverMeters = 150,
+                ),
+            ),
+        )
+        assertEquals(
+            "Reconnecting...",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    clearGuidance = true,
+                    distanceToManeuverMeters = 150,
+                ),
+            ),
+        )
+        assertEquals(
+            "Reconnecting...",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    showReconnectingBanner = true,
+                    distanceToManeuverMeters = 150,
+                ),
+            ),
+        )
+        assertEquals(
+            "Reconnecting...",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    freshness = FreshnessState.DISCONNECTED,
+                    distanceToManeuverMeters = 150,
+                ),
+            ),
+        )
+        assertEquals(
+            "Reconnecting...",
+            WatchNavigationService.ongoingStatusText(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    freshness = FreshnessState.STALE,
+                    distanceToManeuverMeters = 150,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun startCommandDecisionStopsUninitializedRefreshAndStop() {
+        assertEquals(
+            StartCommandDecision.STOP_UNINITIALIZED,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_REFRESH, sessionInitialized = false),
+        )
+        assertEquals(
+            StartCommandDecision.STOP_UNINITIALIZED,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_STOP, sessionInitialized = false),
+        )
+        assertEquals(
+            StartCommandDecision.REFRESH_ONGOING,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_REFRESH, sessionInitialized = true),
+        )
+        assertEquals(
+            StartCommandDecision.STOP_CLEANLY,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_STOP, sessionInitialized = true),
+        )
+        assertEquals(
+            StartCommandDecision.INITIALIZE,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_START, sessionInitialized = false),
+        )
+        assertEquals(
+            StartCommandDecision.NO_OP,
+            WatchNavigationService.resolveStartCommandAction(WatchNavigationService.ACTION_START, sessionInitialized = true),
+        )
+    }
+
+    @Test
+    fun ongoingStatusThrottlerThrottlesRoutineTicksAndFlushesStructuralChanges() {
+        val throttler = OngoingStatusThrottler(minRoutineIntervalMs = 5_000L)
+        val start = OngoingStatusSnapshot(text = "RIGHT 200 m", structuralKey = "NAVIGATING|LIVE|false|false|TURN_RIGHT")
+        throttler.recordPublished(start, nowElapsedMs = 1_000L)
+
+        // Identical text is suppressed even after the interval expires.
+        assertFalse(throttler.shouldPublish(start, nowElapsedMs = 10_000L))
+
+        // Routine distance changes within 5 s are throttled.
+        val routine1s = OngoingStatusSnapshot(text = "RIGHT 180 m", structuralKey = start.structuralKey)
+        assertFalse(throttler.shouldPublish(routine1s, nowElapsedMs = 2_000L))
+        assertFalse(throttler.shouldPublish(routine1s, nowElapsedMs = 5_999L))
+
+        // After 5 s the routine distance update publishes.
+        assertTrue(throttler.shouldPublish(routine1s, nowElapsedMs = 6_000L))
+
+        // Maneuver or alert transitions publish immediately regardless of interval.
+        val newManeuver = OngoingStatusSnapshot(text = "LEFT 150 m", structuralKey = "NAVIGATING|LIVE|false|false|TURN_LEFT")
+        assertTrue(throttler.shouldPublish(newManeuver, nowElapsedMs = 6_500L))
+        val reconnecting = OngoingStatusSnapshot(text = "Reconnecting...", structuralKey = "NAVIGATING|DISCONNECTED|true|true|TURN_LEFT")
+        assertTrue(throttler.shouldPublish(reconnecting, nowElapsedMs = 6_600L))
+
+        // Remaining delay tracks when a suppressed routine update should flush.
+        val routineA = OngoingStatusSnapshot(text = "LEFT 140 m", structuralKey = "NAVIGATING|LIVE|false|false|TURN_LEFT|m-1")
+        throttler.recordPublished(routineA, nowElapsedMs = 10_000L)
+        val routineB = OngoingStatusSnapshot(text = "LEFT 120 m", structuralKey = routineA.structuralKey)
+        assertFalse(throttler.shouldPublish(routineB, nowElapsedMs = 12_000L))
+        assertEquals(3_000L, throttler.remainingDelayMs(routineB, nowElapsedMs = 12_000L))
+        assertEquals(0L, throttler.remainingDelayMs(routineA, nowElapsedMs = 12_000L))
+        assertEquals(0L, throttler.remainingDelayMs(routineB, nowElapsedMs = 15_000L))
+    }
+
+    @Test
+    fun consecutiveSameDirectionManeuversWithDistinctIdsFlushImmediately() {
+        val throttler = OngoingStatusThrottler(minRoutineIntervalMs = 5_000L)
+        val firstTurn = WatchNavigationService.ongoingStatusSnapshot(
+            WatchHudUiState(
+                sessionState = SessionState.NAVIGATING,
+                freshness = FreshnessState.LIVE,
+                maneuverType = ManeuverType.TURN_RIGHT,
+                maneuverId = "m-1",
+                distanceToManeuverMeters = 20,
+            ),
+        )
+        throttler.recordPublished(firstTurn, nowElapsedMs = 1_000L)
+
+        val secondTurn = WatchNavigationService.ongoingStatusSnapshot(
+            WatchHudUiState(
+                sessionState = SessionState.NAVIGATING,
+                freshness = FreshnessState.LIVE,
+                maneuverType = ManeuverType.TURN_RIGHT,
+                maneuverId = "m-2",
+                distanceToManeuverMeters = 150,
+            ),
+        )
+        assertTrue(throttler.shouldPublish(secondTurn, nowElapsedMs = 1_500L))
+    }
+
+    @Test
+    fun backgroundAutoStartStopsWhileDegradedOrBlocked() {
+        assertTrue(WatchNavigationService.shouldAutoStartFromBackground(isRunning = false, degradedReason = null, backgroundStartBlocked = false))
+        assertFalse(WatchNavigationService.shouldAutoStartFromBackground(isRunning = true, degradedReason = null, backgroundStartBlocked = false))
+        assertFalse(WatchNavigationService.shouldAutoStartFromBackground(isRunning = false, degradedReason = WatchServiceDegradedReason.FGS_TIMEOUT, backgroundStartBlocked = false))
+        assertFalse(WatchNavigationService.shouldAutoStartFromBackground(isRunning = false, degradedReason = WatchServiceDegradedReason.BACKGROUND_START_BLOCKED, backgroundStartBlocked = false))
+        assertFalse(WatchNavigationService.shouldAutoStartFromBackground(isRunning = false, degradedReason = null, backgroundStartBlocked = true))
+    }
+
+    @Test
+    fun statusForShowsPausedBannerAfterFgsTimeoutAndBlockedStart() {
+        val timeoutStatus = statusFor(
+            WatchHudUiState(
+                sessionState = SessionState.NAVIGATING,
+                freshness = FreshnessState.LIVE,
+                serviceDegradedReason = WatchServiceDegradedReason.FGS_TIMEOUT,
+            ),
+        )
+        assertEquals("HUD paused - tap to resume", timeoutStatus?.first)
+
+        val blockedStatus = statusFor(
+            WatchHudUiState(
+                sessionState = SessionState.NAVIGATING,
+                freshness = FreshnessState.LIVE,
+                serviceDegradedReason = WatchServiceDegradedReason.BACKGROUND_START_BLOCKED,
+            ),
+        )
+        assertEquals("HUD paused - tap to resume", blockedStatus?.first)
+    }
+}

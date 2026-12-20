@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -32,7 +33,6 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
-import com.radr.app.sidecar.WearablePhoneSidecarTransport
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -59,6 +59,9 @@ class NavigationService : Service() {
     private lateinit var activeRouteStore: ActiveRouteStore
     private lateinit var preferencesRepository: RadrPreferencesRepository
     private lateinit var themeStudioRepository: ThemeStudioRepository
+    private lateinit var wakeLock: NavigationWakeLockController
+    private val wakeLockGuard = Any()
+    private var wakeLockOwner: NavigationSessionCoordinator? = null
     private var coordinator: NavigationSessionCoordinator? = null
     private var voiceGuidance: VoiceGuidanceController? = null
     private var corridorExtractor: PmtilesCorridorExtractor? = null
@@ -81,6 +84,7 @@ class NavigationService : Service() {
         activeRouteStore = ActiveRouteStore(applicationContext)
         preferencesRepository = container.settingsRepository
         themeStudioRepository = container.themeStudioRepository
+        wakeLock = NavigationWakeLockController.forContext(applicationContext)
         ensureNotificationChannel()
         serviceScope.launch {
             preferencesRepository.settings
@@ -174,11 +178,12 @@ class NavigationService : Service() {
             scope = serviceScope,
         )
         val container = applicationContext.appContainer
-        val transport = WearablePhoneSidecarTransport(applicationContext)
+        val transport = container.sidecarTransport
         corridorExtractor?.close()
         val extractor = PmtilesCorridorExtractor { activeRegionFile }
         corridorExtractor = extractor
-        val newCoordinator = NavigationSessionCoordinator(
+        lateinit var newCoordinator: NavigationSessionCoordinator
+        newCoordinator = NavigationSessionCoordinator(
             engine = engine,
             transport = transport,
             scope = serviceScope,
@@ -195,7 +200,16 @@ class NavigationService : Service() {
             baseSettings = { container.statePublisher.latestSettings },
             themeTokens = { container.statePublisher.latestThemeTokens ?: latestStudio?.toWire(System.currentTimeMillis()) },
             corridorSource = extractor,
+            onTickDispatched = {
+                synchronized(wakeLockGuard) {
+                    if (wakeLockOwner === newCoordinator) wakeLock.onSessionActive()
+                }
+            },
         )
+        synchronized(wakeLockGuard) {
+            wakeLockOwner = newCoordinator
+            wakeLock.onSessionActive()
+        }
         val startTheme = latestStudio?.themeId?.takeIf { it != ThemeId.UNKNOWN } ?: theme
         _activeTheme.value = startTheme
         coordinator = newCoordinator
@@ -230,7 +244,11 @@ class NavigationService : Service() {
                 if (lat != null && lon != null) rideRecorder.onFix(GeoPoint(lat, lon))
                 voiceGuidance?.onNavTick(tick)
                 val summary = when (tick.state) {
-                    SessionState.NAVIGATING -> "${tick.maneuverType.name} in ${tick.distanceToManeuverMeters ?: 0}m (${tick.roadName ?: "Route"})"
+                    SessionState.NAVIGATING -> if (tick.distanceToManeuverMeters != null) {
+                        "${tick.maneuverType.name} in ${tick.distanceToManeuverMeters}m (${tick.roadName ?: "Route"})"
+                    } else {
+                        "Waiting for GPS fix (${route.destinationLabel})"
+                    }
                     SessionState.OFF_ROUTE -> rerouteNote ?: "Off route - waiting for signal"
                     SessionState.ARRIVED -> "Arrived at ${route.destinationLabel}"
                     SessionState.GPS_UNAVAILABLE -> "GPS lost"
@@ -241,6 +259,12 @@ class NavigationService : Service() {
                 if (tick.state == SessionState.ARRIVED) {
                     activeRouteStore.clear()
                     finishRideRecording()
+                    synchronized(wakeLockGuard) {
+                        if (wakeLockOwner === newCoordinator) {
+                            wakeLockOwner = null
+                            wakeLock.onSessionInactive()
+                        }
+                    }
                 }
             }
         }
@@ -333,11 +357,14 @@ class NavigationService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_radr_nav)
             .setContentTitle("Radr Navigation")
             .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openIntent)
             .addAction(0, "Stop", stopIntent)
             .build()
@@ -380,6 +407,10 @@ class NavigationService : Service() {
         _currentSpeedKmh.value = 0
         _liveTick.value = null
         _statusSummary.value = "Idle"
+        synchronized(wakeLockGuard) {
+            wakeLockOwner = null
+            wakeLock.onSessionInactive()
+        }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -394,6 +425,10 @@ class NavigationService : Service() {
         corridorExtractor = null
         voiceGuidance?.shutdown()
         voiceGuidance = null
+        synchronized(wakeLockGuard) {
+            wakeLockOwner = null
+            wakeLock.onSessionInactive()
+        }
         _isRunning.value = false
         _currentSpeedKmh.value = 0
         serviceScope.cancel()
@@ -415,6 +450,7 @@ class NavigationService : Service() {
 
         private const val CHANNEL_ID = "radr_navigation"
         private const val NOTIFICATION_ID = 1001
+        private const val TAG = "NavigationService"
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -459,10 +495,15 @@ class NavigationService : Service() {
                 putExtra(EXTRA_HAPTICS_ENABLED, hapticsEnabled)
                 putExtra(EXTRA_TTS_ENABLED, ttsEnabled)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Unable to start NavigationService from current state", e)
+                _statusSummary.value = "Open Radr to start navigation"
             }
         }
 

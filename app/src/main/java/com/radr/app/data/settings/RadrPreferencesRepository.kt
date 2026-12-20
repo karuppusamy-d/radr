@@ -36,6 +36,8 @@ data class RadrSettings(
     val mapPreset: MapLayerPreset? = null,
     val mirrorHazards: Boolean = true,
     val motionLockout: Boolean = true,
+    val locationPermissionPrompted: Boolean = false,
+    val notificationPermissionPrompted: Boolean = false,
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
         themeId = themeId,
@@ -82,6 +84,8 @@ class RadrPreferencesRepository(
             mapPreset = enumOrNull<MapLayerPreset>(prefs[KEY_PRESET]),
             mirrorHazards = prefs[KEY_MIRROR_HAZARDS] ?: true,
             motionLockout = prefs[KEY_MOTION_LOCKOUT] ?: true,
+            locationPermissionPrompted = prefs[KEY_LOCATION_PROMPTED] ?: false,
+            notificationPermissionPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
         )
     }
 
@@ -108,6 +112,14 @@ class RadrPreferencesRepository(
 
     suspend fun setMotionLockout(enabled: Boolean) {
         dataStore.edit { it[KEY_MOTION_LOCKOUT] = enabled }
+    }
+
+    suspend fun setLocationPermissionPrompted(prompted: Boolean) {
+        dataStore.edit { it[KEY_LOCATION_PROMPTED] = prompted }
+    }
+
+    suspend fun setNotificationPermissionPrompted(prompted: Boolean) {
+        dataStore.edit { it[KEY_NOTIFICATION_PROMPTED] = prompted }
     }
 
     suspend fun toggleOverlay(overlay: MapOverlay) {
@@ -187,5 +199,7 @@ class RadrPreferencesRepository(
         val KEY_PRESET = stringPreferencesKey("map_preset")
         val KEY_MIRROR_HAZARDS = booleanPreferencesKey("mirror_hazards")
         val KEY_MOTION_LOCKOUT = booleanPreferencesKey("motion_lockout")
+        val KEY_LOCATION_PROMPTED = booleanPreferencesKey("location_permission_prompted")
+        val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_permission_prompted")
     }
 }

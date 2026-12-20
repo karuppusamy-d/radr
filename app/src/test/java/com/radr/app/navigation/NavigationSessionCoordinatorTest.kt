@@ -17,9 +17,11 @@ import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.WatchCommandPayload
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -186,5 +188,268 @@ class NavigationSessionCoordinatorTest {
         assertTrue(json.contains(OfflineMapStyleBuilder.OSM_ATTRIBUTION))
         assertFalse(json.contains("http://"))
         assertFalse(json.contains("https://"))
+    }
+
+    @Test
+    fun emitsPreFixHeartbeatWithoutOverwritingLatestTickAndNotifiesDispatcher() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val noFixProvider = object : com.radr.app.domain.navigation.LocationProvider {
+            override suspend fun lastKnownLocation() = null
+            override fun locationUpdates(intervalMs: Long) = emptyFlow<com.radr.app.domain.navigation.LocationFix>()
+        }
+        val engine = ReplayNavigationEngine(locationProvider = noFixProvider, scope = this)
+        val transport = FakePhoneSidecarTransport()
+        var dispatchedCount = 0
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 70_000L },
+            sessionIdGenerator = { "sid-wait" },
+            onTickDispatched = { dispatchedCount += 1 },
+        )
+
+        coordinator.startSession(route)
+        runCurrent()
+        assertEquals(0, transport.ticks.size)
+        assertEquals(null, coordinator.latestTick.value)
+
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        runCurrent()
+
+        assertEquals(1, transport.ticks.size)
+        assertEquals(SessionState.NAVIGATING, transport.ticks.single().state)
+        assertEquals(HapticCueStage.NONE, transport.ticks.single().hapticCue)
+        assertEquals(null, coordinator.latestTick.value)
+        assertEquals(1, dispatchedCount)
+
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun keepsSequenceNumbersStrictlyMonotonicAcrossProgressAndHeartbeats() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val provider = ReplayLocationProvider(
+            fixes = ReplayNavigationEngine.sampleFixes(RiderProfile.MOTORCYCLE).take(4),
+            emitDelayMs = SidecarConstants.HEARTBEAT_INTERVAL_MS,
+        )
+        val engine = ReplayNavigationEngine(locationProvider = provider, scope = this)
+        val transport = FakePhoneSidecarTransport()
+        var dispatchedCount = 0
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 80_000L },
+            sessionIdGenerator = { "sid-mono" },
+            onTickDispatched = { dispatchedCount += 1 },
+        )
+
+        coordinator.startSession(route)
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS * 4 + 200L)
+        runCurrent()
+
+        val seqs = transport.ticks.map { it.sequenceNumber }
+        assertTrue("Expected at least 4 ticks, got ${seqs.size}", seqs.size >= 4)
+        assertEquals(seqs.sorted(), seqs)
+        assertEquals(seqs.size, seqs.distinct().size)
+        assertEquals(seqs.size, dispatchedCount)
+
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun suspendedArrivalOrPreArrivalSendNeverDispatchesActiveWakeLockCallback() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val fixes = MutableSharedFlow<com.radr.app.domain.navigation.LocationFix>(extraBufferCapacity = 4)
+        val provider = object : com.radr.app.domain.navigation.LocationProvider {
+            override suspend fun lastKnownLocation() = null
+            override fun locationUpdates(intervalMs: Long) = fixes
+        }
+        val engine = ReplayNavigationEngine(locationProvider = provider, scope = this)
+        val firstGate = CompletableDeferred<Unit>()
+        val arrivedGate = CompletableDeferred<Unit>()
+        val transport = object : PhoneSidecarTransport {
+            override val incomingCommands: Flow<WatchCommandPayload> = emptyFlow()
+            override suspend fun putRoute(payload: RouteMetadataPayload) {}
+            override suspend fun putSession(payload: SessionStatePayload) {}
+            override suspend fun putNavSnapshot(payload: NavTickPayload) {}
+            override suspend fun putSettings(payload: SettingsPayload) {}
+            override suspend fun sendCommandAck(payload: CommandAckPayload) {}
+            override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) {}
+            override suspend fun sendNavTick(payload: NavTickPayload) {
+                if (payload.state == SessionState.ARRIVED) arrivedGate.await() else firstGate.await()
+            }
+        }
+        var dispatched = 0
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 90_000L },
+            sessionIdGenerator = { "sid-arrive" },
+            onTickDispatched = { dispatched += 1 },
+        )
+        coordinator.startSession(route)
+        runCurrent()
+
+        val allFixes = ReplayNavigationEngine.sampleFixes(RiderProfile.MOTORCYCLE)
+        // Suspended ARRIVED send: service sees ARRIVED immediately, and completing send must not re-fire active callback.
+        fixes.emit(allFixes.last())
+        runCurrent()
+        assertEquals(SessionState.ARRIVED, coordinator.latestTick.value?.state)
+        arrivedGate.complete(Unit)
+        runCurrent()
+        assertEquals(0, dispatched)
+
+        // Pre-stop navigating send suspended when stopSession() runs: completing send must not fire active callback.
+        coordinator.startSession(route)
+        runCurrent()
+        fixes.emit(allFixes.first())
+        runCurrent()
+        assertEquals(SessionState.NAVIGATING, coordinator.latestTick.value?.state)
+        coordinator.stopSession()
+        assertEquals(SessionState.IDLE, coordinator.latestTick.value?.state)
+        firstGate.complete(Unit)
+        runCurrent()
+        assertEquals(0, dispatched)
+
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun stopUpdatesLatestTickSynchronouslyAndDoesNotClobberImmediateRestart() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val provider = ReplayLocationProvider(
+            fixes = listOf(ReplayNavigationEngine.sampleFixes(RiderProfile.MOTORCYCLE).first()),
+            emitDelayMs = 0L,
+        )
+        val engine = ReplayNavigationEngine(locationProvider = provider, scope = this)
+        val transport = FakePhoneSidecarTransport()
+        var counter = 0
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 95_000L },
+            sessionIdGenerator = { "sid-${++counter}" },
+        )
+
+        coordinator.startSession(route)
+        runCurrent()
+        assertEquals("sid-1", coordinator.latestTick.value?.sessionId)
+
+        // Immediately after stopSession(), latestTick is already IDLE before launched IPC runs.
+        coordinator.stopSession()
+        assertEquals(SessionState.IDLE, coordinator.latestTick.value?.state)
+        assertEquals("sid-1", coordinator.latestTick.value?.sessionId)
+
+        // Immediate restart keeps sid-2 sequence numbering intact.
+        coordinator.startSession(route)
+        runCurrent()
+        val sid2Ticks = transport.ticks.filter { it.sessionId == "sid-2" }
+        assertTrue(sid2Ticks.isNotEmpty())
+        assertEquals(1L, sid2Ticks.first().sequenceNumber)
+        assertEquals("sid-2", coordinator.latestTick.value?.sessionId)
+
+        // Restarting onto a no-fix provider after stop clears the prior IDLE tick and emits a pre-fix heartbeat.
+        val noFixProvider = object : com.radr.app.domain.navigation.LocationProvider {
+            override suspend fun lastKnownLocation() = null
+            override fun locationUpdates(intervalMs: Long) = emptyFlow<com.radr.app.domain.navigation.LocationFix>()
+        }
+        val noFixCoordinator = NavigationSessionCoordinator(
+            engine = ReplayNavigationEngine(locationProvider = noFixProvider, scope = this),
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 96_000L },
+            sessionIdGenerator = { "sid-${++counter}" },
+        )
+        noFixCoordinator.startSession(route)
+        runCurrent()
+        assertEquals(null, noFixCoordinator.latestTick.value)
+        noFixCoordinator.stopSession()
+        assertEquals(SessionState.IDLE, noFixCoordinator.latestTick.value?.state)
+        noFixCoordinator.startSession(route)
+        assertEquals(null, noFixCoordinator.latestTick.value)
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        runCurrent()
+        val restartedTicks = transport.ticks.filter { it.sessionId == "sid-4" }
+        assertEquals(1, restartedTicks.size)
+        assertEquals(SessionState.NAVIGATING, restartedTicks.single().state)
+        assertEquals(null, noFixCoordinator.latestTick.value)
+
+        noFixCoordinator.shutdown()
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun suspendedHeartbeatCompletingAfterArrivalNeverDispatchesActiveWakeLockCallback() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val fixes = MutableSharedFlow<com.radr.app.domain.navigation.LocationFix>(extraBufferCapacity = 4)
+        val provider = object : com.radr.app.domain.navigation.LocationProvider {
+            override suspend fun lastKnownLocation() = null
+            override fun locationUpdates(intervalMs: Long) = fixes
+        }
+        val engine = ReplayNavigationEngine(locationProvider = provider, scope = this)
+        val heartbeatGate = CompletableDeferred<Unit>()
+        var heartbeatSuspended = false
+        var heartbeatCompleted = false
+        val sentTicks = mutableListOf<NavTickPayload>()
+        val transport = object : PhoneSidecarTransport {
+            override val incomingCommands: Flow<WatchCommandPayload> = emptyFlow()
+            override suspend fun putRoute(payload: RouteMetadataPayload) {}
+            override suspend fun putSession(payload: SessionStatePayload) {}
+            override suspend fun putNavSnapshot(payload: NavTickPayload) {}
+            override suspend fun putSettings(payload: SettingsPayload) {}
+            override suspend fun sendCommandAck(payload: CommandAckPayload) {}
+            override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) {}
+            override suspend fun sendNavTick(payload: NavTickPayload) {
+                sentTicks.add(payload)
+                if (payload.state == SessionState.NAVIGATING && payload.hapticCue == HapticCueStage.NONE && sentTicks.size == 2) {
+                    heartbeatSuspended = true
+                    heartbeatGate.await()
+                    heartbeatCompleted = true
+                }
+            }
+        }
+        var dispatched = 0
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 97_000L },
+            sessionIdGenerator = { "sid-hb-race" },
+            onTickDispatched = { dispatched += 1 },
+        )
+        val allFixes = ReplayNavigationEngine.sampleFixes(RiderProfile.MOTORCYCLE)
+        coordinator.startSession(route)
+        runCurrent()
+
+        fixes.emit(allFixes.first())
+        runCurrent()
+        assertEquals(1, dispatched)
+
+        // Advance to trigger the heartbeat and suspend it in transit.
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        runCurrent()
+        assertTrue(heartbeatSuspended)
+
+        // Arrival completes while the older navigating heartbeat is still in flight.
+        fixes.emit(allFixes.last())
+        runCurrent()
+        assertEquals(SessionState.ARRIVED, coordinator.latestTick.value?.state)
+
+        // Completing the older heartbeat must not re-fire the active wake-lock callback.
+        heartbeatGate.complete(Unit)
+        runCurrent()
+        assertTrue(heartbeatCompleted)
+        assertEquals(1, dispatched)
+
+        coordinator.shutdown()
+        runCurrent()
     }
 }
