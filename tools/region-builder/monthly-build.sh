@@ -253,7 +253,12 @@ validate_env() {
     [[ -n "${R2_BUCKET:-}" ]] || missing+=("R2_BUCKET")
   fi
   if [[ ${#missing[@]} -gt 0 ]]; then
-    die "missing required environment variables: ${missing[*]}"
+    local hint=""
+    # Publishing is the default, so a first run before R2 is set up lands here; name both ways out.
+    if [[ "${SKIP_PUBLISH}" -eq 0 && "${missing[*]}" == *R2_* ]]; then
+      hint=" (set up R2 as in tools/region-builder/infra/r2/README.md and export them, or pass --skip-publish to build without uploading)"
+    fi
+    die "missing required environment variables: ${missing[*]}${hint}"
   fi
 }
 

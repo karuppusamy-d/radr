@@ -232,12 +232,15 @@ def test_help_and_missing_env_vars() -> None:
     r1 = _run_driver(["--provider", "hetzner", "--dry-run", "--regions", "mc-monaco"], _clean_env(no_hcloud))
     assert r1.returncode != 0
     assert "HCLOUD_TOKEN" in r1.stderr
+    assert "--skip-publish" not in r1.stderr
 
-    # Missing R2 secret when publishing on gcp.
+    # Missing R2 secret when publishing on gcp; the error names the way out.
     no_r2 = {k: v for k, v in DUMMY_SECRETS.items() if k != "R2_SECRET_ACCESS_KEY"}
     r2 = _run_driver(["--provider", "gcp", "--dry-run", "--regions", "mc-monaco"], _clean_env(no_r2))
     assert r2.returncode != 0
     assert "R2_SECRET_ACCESS_KEY" in r2.stderr
+    assert "--skip-publish" in r2.stderr
+    assert "infra/r2/README.md" in r2.stderr
 
 
 def test_dry_run_hetzner_provider_order_and_redaction() -> None:
