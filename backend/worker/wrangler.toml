@@ -1,0 +1,33 @@
+name = "radr-backend-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+workers_dev = false
+
+# Non-secret runtime configuration. Put real secrets in Wrangler secrets or git-ignored .dev.vars.
+[vars]
+STADIA_API_BASE_URL = "https://api.stadiamaps.com"
+ENABLE_STADIA_TRAFFIC = "false"
+R2_BUCKET_NAME = "radr-regions-private"
+R2_CATALOG_KEY = "catalog.json"
+R2_PRESIGN_TTL_SECONDS = "900"
+ENTITLEMENT_CACHE_TTL_SECONDS = "300"
+FREE_REGION_QUOTA = "2"
+FREE_MONTHLY_TRIAL_QUOTA = "15"
+FREE_RATE_LIMIT_PER_MIN = "12"
+PRO_RATE_LIMIT_PER_MIN = "60"
+ANDROID_PACKAGE_NAME = "com.radr.app"
+
+# Private Cloudflare R2 bucket storing catalog.json and regional packs.
+[[r2_buckets]]
+binding = "REGION_BUCKET"
+bucket_name = "radr-regions-private"
+
+# KV namespace caching verified App Check / Play Billing tiers with a short TTL.
+[[kv_namespaces]]
+binding = "ENTITLEMENT_KV"
+id = "REPLACE_WITH_ENTITLEMENT_KV_ID"
+
+# KV namespace tracking Free monthly Stadia trial counts, Free claimed regions, and rate-limit windows.
+[[kv_namespaces]]
+binding = "QUOTA_KV"
+id = "REPLACE_WITH_QUOTA_KV_ID"

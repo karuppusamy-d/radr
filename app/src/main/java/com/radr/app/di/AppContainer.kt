@@ -14,6 +14,7 @@ import com.radr.app.data.map.catalog.RegionCatalogClient
 import com.radr.app.data.map.download.RegionDownloadManager
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
 import com.radr.app.data.map.search.PmtilesPlaceSearch
+import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
 import com.radr.app.data.navigation.OfflineFirstGeocoder
@@ -95,12 +96,19 @@ class AppContainer(context: Context) {
     val sqlitePlaceSearch = SqlitePlaceSearch(databaseFile = ::activePlacesDbFile)
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
+    private val backendProxyConfig = BuildConfig.BACKEND_PROXY_URL
+        .takeIf { it.isNotBlank() }
+        ?.let { BackendProxyConfig(baseUrl = it) }
     private val offlineRoutingProvider: RoutingProvider = FallbackRoutingProvider(
         online = ValhallaNativeRoutingProvider(offlineValhallaRouter),
         offline = PmtilesRoutingProvider(::regionFilesByPreference),
     )
     val routingProvider: RoutingProvider = FallbackRoutingProvider(
-        online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaValhallaRoutingProvider(it) },
+        online = when {
+            stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
+            backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
+            else -> null
+        },
         offline = offlineRoutingProvider,
     )
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
@@ -108,7 +116,11 @@ class AppContainer(context: Context) {
         fallback = PmtilesPlaceSearch(::regionFilesByPreference),
     )
     val geocoder: Geocoder = OfflineFirstGeocoder(
-        online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaPeliasGeocoder(it) },
+        online = when {
+            stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
+            backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
+            else -> null
+        },
         offline = offlineGeocoder,
         bundled = StadiaPeliasGeocoder(apiKey = ""),
     )
