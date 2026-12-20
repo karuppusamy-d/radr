@@ -29,6 +29,8 @@ Uploads to R2 and downloads back to your machine can incur [Google network data 
 
 Use a machine with the Google Cloud CLI, OpenSSH, Python 3.8+, Git, tar, base64 and Bash. Run the following from the repository root. Replace `my-radr-project` with the project ID. The setup operator needs permission to enable APIs and manage the network and firewall. The build operator needs VM administration and [IAP tunnel access](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding), typically `roles/compute.instanceAdmin.v1` and `roles/iap.tunnelResourceAccessor`. If the project uses [OS Login](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin), grant `roles/compute.osAdminLogin` so noninteractive sudo works.
 
+`gcloud compute ssh` logs in with `~/.ssh/google_compute_engine`, and gcloud creates it without a passphrase on first use. The build runs ssh without a terminal, so if your existing key has a passphrase, load it into ssh-agent before building: `ssh-add --apple-use-keychain ~/.ssh/google_compute_engine` on macOS (the keychain keeps the passphrase across reboots), `ssh-add ~/.ssh/google_compute_engine` elsewhere. `gcp check` and `vm-create` stop with that advice before any VM exists.
+
 ```sh
 gcloud auth login
 export RADR_GCP_PROJECT=my-radr-project
@@ -84,6 +86,7 @@ gcp status
 
 | Symptom | What to check |
 |---|---|
+| `Permission denied (publickey)`, or Docker not ready after 600 s | The gcloud SSH key has a passphrase and is not in ssh-agent. Run `ssh-add` as in Set it up. `vm-wait` prints the last SSH error when it gives up. |
 | No project or inactive account | Run `gcloud auth login`, set `RADR_GCP_PROJECT` and run `gcp check`. Confirm billing is enabled. |
 | Quota failure | Check the regional C4A and Hyperdisk rows. Free capacity or choose a smaller machine and reduce `RADR_JAVA_HEAP` accordingly. |
 | Machine unavailable or `ZONE_RESOURCE_POOL_EXHAUSTED` | Try another C4A zone in Iowa. Export the zone for every command and rerun `gcp check`. |

@@ -32,6 +32,7 @@ elif args[:2] == ["auth", "list"]:
 elif args[1:3] == ["compute", "ssh"]:
     if "--command" in " ".join(args):
         if env.get("FAIL_SSH"):
+            print("\nradr@compute.1: Permission denied (publickey).\n", file=sys.stderr)
             sys.exit(255)
         if env.get("HANG"):
             import time
@@ -85,6 +86,9 @@ def provider(tmp_path):
         "sudo": FAKE,
         "docker": '#!/bin/sh\n[ "$1" = info ]\n',
         "sleep": "#!/bin/sh\nexit 0\n",
+        # Stand-ins for the operator's key: LOCKED means it has a passphrase, AGENT lists what ssh-agent holds.
+        "ssh-keygen": '#!/bin/sh\n[ -z "${LOCKED:-}" ]\n',
+        "ssh-add": '#!/bin/sh\n[ "$1" = -L ] && printf "%s\\n" "${AGENT:-}"\n',
     }.items():
         f = tmp_path / name
         f.write_text(code)
@@ -201,6 +205,22 @@ def test_wait_retries_and_times_out(provider):
     assert provider.calls[-1][-1] == "docker info >/dev/null"
     r = provider("vm-wait", NAME, "--timeout-s", "1", HANG="1")
     assert r.returncode == 1 and b"Docker" in r.stderr and NAME.encode() in r.stderr
+    r = provider("vm-wait", NAME, "--timeout-s", "1", FAIL_SSH="1")
+    assert r.returncode == 1 and b"Permission denied (publickey)" in r.stderr and b"ssh-add" in r.stderr
+
+
+def test_locked_ssh_key_stops_before_a_vm_is_billed(provider, tmp_path):
+    ssh = tmp_path / "home/.ssh"
+    ssh.mkdir(parents=True)
+    (ssh / "google_compute_engine").write_text("private\n")
+    (ssh / "google_compute_engine.pub").write_text("ssh-rsa AAAAkeyblob user@host\n")
+    home = {"HOME": str(tmp_path / "home")}
+    for args in (["vm-create", NAME], ["check"]):
+        r = provider(*args, LOCKED="1", **home)
+        assert r.returncode != 0 and b"ssh-add" in r.stderr
+        assert not any("create" in c for c in provider.calls)
+    assert provider("vm-create", NAME, LOCKED="1", AGENT="ssh-rsa AAAAkeyblob agent", **home).returncode == 0
+    assert provider("vm-create", NAME, **home).returncode == 0
 
 
 def test_plan_is_the_real_argv_without_calling_gcloud(provider):

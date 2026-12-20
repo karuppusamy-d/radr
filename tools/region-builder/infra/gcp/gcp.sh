@@ -166,6 +166,16 @@ create_vm() {
     g "$@"
 }
 
+check_ssh_key() {
+    # Builds run ssh without a terminal, so a key passphrase can never be asked for; catch it before a VM is billed.
+    key=${HOME:-}/.ssh/google_compute_engine
+    [ -f "$key" ] || return 0
+    ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1 && return 0
+    blob=$(cut -d ' ' -f 2 "$key.pub" 2>/dev/null) || blob=
+    [ -n "$blob" ] && ssh-add -L 2>/dev/null | grep -qF "$blob" && return 0
+    fail "$key has a passphrase and is not in ssh-agent, so the VM would refuse SSH. Run: ssh-add $key (macOS: ssh-add --apple-use-keychain $key)"
+}
+
 remote() {
     encoded=$(printf '%s' "$1" | base64) || fail "cannot encode command"
     encoded=$(printf '%s' "$encoded" | tr -d '\r\n')
@@ -210,6 +220,8 @@ case "$cmd" in
         account=$(gcloud auth list --filter=status:ACTIVE '--format=value(account)') || fail "install gcloud and run gcloud auth login"
         [ -n "$account" ] || fail "run gcloud auth login"
         printf 'gcloud: %s\n' "$account"
+        check_ssh_key
+        printf 'ssh key: usable without a prompt\n'
         g projects describe "$project" '--format=value(projectId,lifecycleState)' || fail "cannot access project $project"
         say "APIs"
         g services enable compute.googleapis.com iap.googleapis.com
@@ -238,16 +250,25 @@ for q in json.load(sys.stdin)["quotas"]:
         check_ingress
         ;;
     vm-create)
+        check_ssh_key
         create_vm >&2
         printf 'created %s\n' "$name" ;;
     vm-exec) remote "$2" ;;
     ssh) g compute ssh "$name" --zone="$zone" --tunnel-through-iap ;;
     vm-wait)
         deadline=$(($(date +%s) + timeout_s))
+        last=
         while :; do
             left=$((deadline - $(date +%s)))
-            [ "$left" -gt 0 ] || fail "Docker on $name was not ready after ${timeout_s}s"
-            if remote 'docker info >/dev/null' </dev/null >/dev/null 2>&1; then exit 0; fi
+            if [ "$left" -le 0 ]; then
+                # Retries hide each failure, so show the last one or a refused key looks like a slow boot.
+                printf '%s\n' "$last" | grep -v '^[[:space:]]*$' | tail -n 12 >&2 || true
+                case "$last" in
+                    *'Permission denied (publickey)'*) printf 'gcp: the VM refused the gcloud SSH key; if it has a passphrase, load it with ssh-add\n' >&2 ;;
+                esac
+                fail "Docker on $name was not ready after ${timeout_s}s"
+            fi
+            if last=$(remote 'docker info >/dev/null' </dev/null 2>&1 >/dev/null); then exit 0; fi
             left=$((deadline - $(date +%s)))
             [ "$left" -gt 0 ] || continue
             [ "$left" -le 5 ] || left=5

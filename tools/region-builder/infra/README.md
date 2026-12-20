@@ -55,7 +55,8 @@ GCP:
 
 ```sh
 gcp() { sh tools/region-builder/infra/gcp/gcp.sh --project my-radr-project "$@"; }
-gcp check     # signed in, project exists, compute and IAP APIs on, machine type offered, CPU quota
+ssh-add --apple-use-keychain ~/.ssh/google_compute_engine   # only if that key has a passphrase (macOS; plain ssh-add elsewhere)
+gcp check     # signed in, SSH key usable without a prompt, project exists, compute and IAP APIs on, machine type offered, CPU quota
 gcp network   # radr-builder-vpc, radr-builder-subnet, SSH from IAP only
 ```
 
