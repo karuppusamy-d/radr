@@ -50,6 +50,32 @@ class ResumableDownloadTest {
     val tempFolder = TemporaryFolder()
 
     @Test
+    fun storageRetriesOnlyTimeoutsRateLimitsAndServerErrors() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            ex.sendResponseHeaders(ex.requestURI.path.removePrefix("/").toInt(), -1)
+            ex.close()
+        }
+        server.start()
+        try {
+            val downloader = ResumableFileDownloader()
+            for (code in listOf(401, 403, 404, 408, 409, 416, 429, 500, 501, 503, 507, 599)) {
+                val error = runCatching {
+                    downloader.downloadFile(
+                        url = "http://127.0.0.1:${server.address.port}/$code",
+                        partFile = File(tempFolder.root, "map.part"),
+                        expectedBytes = 10,
+                    )
+                }.exceptionOrNull()
+                assertTrue(error is HttpDownloadException)
+                assertEquals("HTTP $code", code == 408 || code == 429 || code in 500..599, RegionDownloadWorker.isRetryableFailure(error!!))
+            }
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun resumesPartialFileWithHttpRange206() = runTest {
         val payload = ByteArray(128 * 1024) { (it * 31 and 0xFF).toByte() }
         val seenRanges = mutableListOf<String?>()

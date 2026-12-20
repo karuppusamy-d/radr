@@ -1,6 +1,9 @@
 package com.radr.app.data.map.catalog
 
 import com.radr.app.data.map.download.RegionDownloadWorker
+import com.radr.app.data.navigation.BackendProxyAuthHeaders
+import com.radr.app.data.navigation.BackendProxyConfig
+import com.radr.app.di.createRegionCatalogClient
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -86,6 +89,9 @@ class RegionCatalogModelsTest {
         {
           "schema_version": 1,
           "generated_at": "2026-12-20T02:00:00Z",
+          "tier": "FREE",
+          "update_cadence": "quarterly",
+          "quota": { "unlimited": false, "max_regions": 2 },
           "regions": [
             {
               "region_id": "in-tamil-nadu",
@@ -96,7 +102,6 @@ class RegionCatalogModelsTest {
               "build_id": "20261220T010203Z",
               "build_date": "2026-12-20T01:02:03Z",
               "osm_timestamp": "2026-12-20T00:00:00Z",
-              "manifest_key": "packs/in-tamil-nadu/20261220T010203Z/manifest.json",
               "download_bytes": 277872640,
               "install_bytes": 389441126,
               "tier": "free",
@@ -215,9 +220,87 @@ class RegionCatalogModelsTest {
     }
 
     @Test
+    fun regionProxyDoesNotRedirectCredentials() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/regions/catalog") { ex ->
+            ex.responseHeaders.add("Location", "/other")
+            ex.sendResponseHeaders(302, -1)
+            ex.close()
+        }
+        server.createContext("/other") { ex ->
+            ex.sendResponseHeaders(401, -1)
+            ex.close()
+        }
+        server.start()
+        try {
+            val client = BackendProxyConfig("http://127.0.0.1:${server.address.port}") {
+                BackendProxyAuthHeaders(appCheckToken = "token")
+            }.createRegionCatalogClient()
+            val error = client.fetchCatalog().exceptionOrNull()
+            assertEquals(302, (error as? RegionCatalogHttpException)?.statusCode)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun interruptedErrorBodyKeepsTerminalHttpStatus() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            ex.responseHeaders.add("Connection", "close")
+            ex.sendResponseHeaders(403, 100)
+            ex.responseBody.write('{'.code)
+            ex.close()
+        }
+        server.start()
+        try {
+            val client = HttpRegionCatalogClient("http://127.0.0.1:${server.address.port}")
+            val denial = client.requestDownloadGrant("in-kerala", listOf("map.pmtiles")).exceptionOrNull()
+            assertFalse(RegionDownloadWorker.isRetryableFailure(requireNotNull(denial)))
+            assertEquals(403, (denial as RegionCatalogHttpException).statusCode)
+            val error = client.fetchManifest("in-kerala").exceptionOrNull()
+            assertEquals(403, (error as? RegionCatalogHttpException)?.statusCode)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun grantRateLimitRemainsRetryable() = runTest {
+        assertGrantRetry(429, true)
+    }
+
+    @Test
+    fun grantRetriesOnlyTimeoutsRateLimitsAndServerErrors() = runTest {
+        for (code in listOf(400, 401, 403, 404, 409, 422, 499)) assertGrantRetry(code, false)
+        for (code in listOf(408, 500, 503, 599)) assertGrantRetry(code, true)
+    }
+
+    private suspend fun assertGrantRetry(code: Int, retryable: Boolean) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            ex.sendResponseHeaders(code, -1)
+            ex.close()
+        }
+        server.start()
+        try {
+            val client = HttpRegionCatalogClient("http://127.0.0.1:${server.address.port}")
+            val error = client.requestDownloadGrant("in-kerala", listOf("map.pmtiles")).exceptionOrNull()
+            assertEquals("HTTP $code", retryable, RegionDownloadWorker.isRetryableFailure(requireNotNull(error)))
+            assertEquals(code, (error as RegionCatalogHttpException).statusCode)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun httpCatalogClientUsesM5RoutesForwardsAuthMapsErrorsAndCachesOffline() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        var capturedAuthHeader: String? = null
+        var tokenVersion = 0
+        val capturedHeaders = mutableListOf<Pair<String?, String?>>()
+        fun capture(headers: com.sun.net.httpserver.Headers) {
+            capturedHeaders += headers.getFirst("X-Firebase-AppCheck") to headers.getFirst("X-Play-Purchase-Token")
+        }
         var capturedDownloadUrlsBody: String? = null
 
         val grantJson = """
@@ -226,7 +309,8 @@ class RegionCatalogModelsTest {
           "build_id": "20261220T010203Z",
           "build_date": "2026-12-20T01:02:03Z",
           "channel": "quarterly",
-          "tier": "free",
+          "tier": "FREE",
+          "quota": { "unlimited": false, "remaining_regions": 1 },
           "expires_in_seconds": 900,
           "expires_at": "2026-12-20T02:15:00Z",
           "files": [
@@ -244,29 +328,31 @@ class RegionCatalogModelsTest {
         """.trimIndent()
 
         server.createContext("/v1/regions/catalog") { ex ->
-            capturedAuthHeader = ex.requestHeaders.getFirst("X-Firebase-AppCheck")
+            capture(ex.requestHeaders)
             val body = sampleM2SummaryCatalogJson().toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
         server.createContext("/v1/regions/in-tamil-nadu/manifest") { ex ->
+            capture(ex.requestHeaders)
             val body = sampleM2ManifestJson().toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
         server.createContext("/v1/regions/in-tamil-nadu/download-urls") { ex ->
+            capture(ex.requestHeaders)
             capturedDownloadUrlsBody = ex.requestBody.readBytes().toString(Charsets.UTF_8)
             val body = grantJson.toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
         server.createContext("/v1/regions/quota-hit/download-urls") { ex ->
-            val body = """{"error":"REGION_QUOTA_EXCEEDED"}""".toByteArray(Charsets.UTF_8)
+            val body = """{"error":{"code":"REGION_QUOTA_EXCEEDED"}}""".toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(403, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
         server.createContext("/v1/regions/monthly-locked/download-urls") { ex ->
-            val body = """{"error":"PRO_REQUIRED_FOR_MONTHLY_UPDATES"}""".toByteArray(Charsets.UTF_8)
+            val body = """{"error":{"code":"PRO_REQUIRED_FOR_MONTHLY_UPDATES"}}""".toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(403, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
@@ -274,15 +360,14 @@ class RegionCatalogModelsTest {
 
         try {
             val baseUrl = "http://127.0.0.1:${server.address.port}"
-            val remote = HttpRegionCatalogClient(
-                baseUrl = baseUrl,
-                authHeaders = RegionAuthHeadersProvider { mapOf("X-Firebase-AppCheck" to "token-123") },
-            )
+            val remote = BackendProxyConfig(baseUrl = "$baseUrl/") {
+                tokenVersion++
+                BackendProxyAuthHeaders(appCheckToken = "token-$tokenVersion", playPurchaseToken = "receipt-$tokenVersion")
+            }.createRegionCatalogClient()
             val cacheFile = File(tempFolder.root, "catalog_cache.json")
             val caching = CachingRegionCatalogClient(remote = remote, cacheFile = cacheFile)
 
             val fetched = caching.fetchCatalog().getOrThrow()
-            assertEquals("token-123", capturedAuthHeader)
             assertEquals(1, fetched.regions.size)
             assertEquals("in-tamil-nadu", fetched.regions.first().regionId)
             assertTrue(cacheFile.isFile)
@@ -295,6 +380,12 @@ class RegionCatalogModelsTest {
                 fileNames = listOf("map.pmtiles"),
                 channel = UpdateCadence.QUARTERLY,
             ).getOrThrow()
+            assertEquals((1..3).map { "token-$it" to "receipt-$it" }, capturedHeaders)
+            assertEquals(manifest.regionId, grant.regionId)
+            assertEquals(manifest.buildId, grant.buildId)
+            assertEquals(manifest.buildDate, grant.buildDate)
+            assertEquals(manifest.mapFile?.sha256, grant.urlFor("map.pmtiles")?.sha256)
+            assertTrue(grant.urlFor("map.pmtiles")!!.headers.isEmpty())
             assertEquals("https://r2.example/map.pmtiles?sig=1", grant.urlFor("map.pmtiles")?.url)
             assertEquals("2026-12-20T02:15:00Z", grant.expiresAt)
             assertEquals(900L, grant.expiresInSeconds)
