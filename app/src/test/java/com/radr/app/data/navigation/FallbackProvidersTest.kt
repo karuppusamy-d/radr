@@ -62,4 +62,49 @@ class FallbackProvidersTest {
         assertEquals("Vandalur", failingOnline.search("van", here).getOrThrow().single().title)
         assertTrue(failingOnline.search("van", here).isSuccess)
     }
+
+    @Test
+    fun offlineRoutingChainPrefersValhallaAndFallsBackToPmtiles() = runBlocking {
+        val valhallaRoute = online.copy(routeId = "offline-valhalla")
+        val pmtilesRoute = online.copy(routeId = "offline-pmtiles")
+
+        val valhallaFirst = FallbackRoutingProvider(
+            online = null,
+            offline = FallbackRoutingProvider(
+                online = FixedRouting(Result.success(valhallaRoute)),
+                offline = FixedRouting(Result.success(pmtilesRoute)),
+            ),
+        )
+        assertEquals("offline-valhalla", valhallaFirst.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
+
+        val valhallaMissing = FallbackRoutingProvider(
+            online = null,
+            offline = FallbackRoutingProvider(
+                online = FixedRouting(Result.failure(IOException("tiles not installed"))),
+                offline = FixedRouting(Result.success(pmtilesRoute)),
+            ),
+        )
+        assertEquals("offline-pmtiles", valhallaMissing.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
+    }
+
+    @Test
+    fun chainedOfflineGeocoderPrefersSqliteAndFallsBackToPmtiles() = runBlocking {
+        val sqliteHits = ChainedOfflineGeocoder(
+            primary = FixedGeocoder(Result.success(listOf(hit("Marina Beach (FTS5)")))),
+            fallback = FixedGeocoder(Result.success(listOf(hit("Marina Beach (PMTiles)")))),
+        )
+        assertEquals(listOf("Marina Beach (FTS5)"), sqliteHits.search("marina", here).getOrThrow().map { it.title })
+
+        val sqliteUnavailable = ChainedOfflineGeocoder(
+            primary = FixedGeocoder(Result.failure(IOException("places.sqlite missing"))),
+            fallback = FixedGeocoder(Result.success(listOf(hit("Guindy (PMTiles)")))),
+        )
+        assertEquals(listOf("Guindy (PMTiles)"), sqliteUnavailable.search("guindy", here).getOrThrow().map { it.title })
+
+        val sqliteEmpty = ChainedOfflineGeocoder(
+            primary = FixedGeocoder(Result.success(emptyList())),
+            fallback = FixedGeocoder(Result.success(listOf(hit("Adyar (PMTiles)")))),
+        )
+        assertEquals(listOf("Adyar (PMTiles)"), sqliteEmpty.search("adyar", here).getOrThrow().map { it.title })
+    }
 }
