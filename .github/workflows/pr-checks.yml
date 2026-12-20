@@ -127,18 +127,28 @@ jobs:
     name: CLA
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Check the CLA acknowledgement
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Run the base branch's CLA script and CLA.md so a pull request cannot alter its own CLA check.
+      - name: Check CLA signatures
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
-          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$AUTHOR_ASSOCIATION" = "OWNER" ] || [ "$AUTHOR_TYPE" = "Bot" ]; then
-            echo "The repository owner and bots do not sign the CLA."
-          elif grep -qiE '^[[:space:]]*[-*] \[x\] I agree to the Radr CLA' <<< "$PR_BODY"; then
-            echo "CLA acknowledged."
+          if git cat-file -e "$BASE_SHA:tools/cla/cla.py" 2>/dev/null; then
+            git show "$BASE_SHA:tools/cla/cla.py" > "$RUNNER_TEMP/cla.py"
+            git show "$BASE_SHA:CLA.md" > "$RUNNER_TEMP/CLA.md"
+            python3 "$RUNNER_TEMP/cla.py" check --repo "$REPO" --pr "$PR_NUMBER" --cla-file "$RUNNER_TEMP/CLA.md"
           else
-            echo "::error::Tick 'I agree to the Radr CLA in CLA.md' in the pull request description. See CONTRIBUTING.md."
-            exit 1
+            python3 tools/cla/cla.py check --repo "$REPO" --pr "$PR_NUMBER" --cla-file CLA.md
           fi
