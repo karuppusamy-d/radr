@@ -16,8 +16,8 @@ android {
         applicationId = "com.radr.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10 + 1
+        versionName = rootProject.extra["radrVersionName"] as String
 
     }
 
