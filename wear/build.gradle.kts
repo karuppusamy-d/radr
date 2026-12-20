@@ -4,6 +4,7 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
     namespace = "com.radr.app"
     compileSdk {
         version = release(37) {
@@ -37,10 +38,6 @@ android {
     useLibrary("wear-sdk")
     buildFeatures {
         compose = true
-    }
-    lint {
-        // Work around AGP 9.5.3 ActivityIconColorDetector NPE on Wear mipmap webp resources.
-        disable += "ActivityIconColor"
     }
 }
 

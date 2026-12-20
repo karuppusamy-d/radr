@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="@color/apex_ice"
+        android:pathData="@string/apex_arrow_path" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="@string/apex_trail_path" />
+</vector>

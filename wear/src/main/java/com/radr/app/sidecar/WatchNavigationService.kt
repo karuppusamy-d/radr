@@ -265,7 +265,7 @@ class WatchNavigationService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_radr_ongoing)
+            .setSmallIcon(R.drawable.ic_radr_status)
             .setContentTitle("Radr HUD")
             .setContentText(snapshot.text)
             .setOngoing(true)
@@ -280,8 +280,8 @@ class WatchNavigationService : Service() {
             .build()
 
         val ongoingActivity = OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
-            .setAnimatedIcon(R.drawable.ic_radr_ongoing)
-            .setStaticIcon(R.drawable.ic_radr_ongoing)
+            .setAnimatedIcon(R.drawable.ic_radr_status)
+            .setStaticIcon(R.drawable.ic_radr_status)
             .setTouchIntent(touchIntent)
             .setStatus(ongoingStatus)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -472,7 +472,7 @@ class WatchNavigationService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_radr_ongoing)
+                .setSmallIcon(R.drawable.ic_radr_status)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)

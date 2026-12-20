@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 72 72">
+  <title>Radr - Apex</title>
+  <defs>
+    <linearGradient id="ice" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#78FFED"/>
+      <stop offset=".5" stop-color="#42BFFF"/>
+      <stop offset="1" stop-color="#5960FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="72" height="72" fill="#050B1B"/>
+  <path fill="url(#ice)" d="M36 7L62 56L39 45L39 23L27 48L10 56Z"/>
+  <path fill="#FFFFFF" d="M34 42V55L24 60Z"/>
+</svg>

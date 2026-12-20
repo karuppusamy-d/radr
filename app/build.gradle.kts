@@ -17,6 +17,7 @@ val backendProxyUrl: String = (
     ).trim()
 
 android {
+    sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
     namespace = "com.radr.app"
     compileSdk {
         version = release(37) {
@@ -84,6 +85,7 @@ dependencies {
     implementation(project(":core:protocol"))
     implementation(project(":offline-valhalla"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)

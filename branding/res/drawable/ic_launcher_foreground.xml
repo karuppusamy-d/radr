@@ -1,0 +1,4 @@
+<!-- Reserve the outer 18dp of each edge of Android's 108dp adaptive canvas. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_radr_apex"
+    android:inset="16.66667%" />

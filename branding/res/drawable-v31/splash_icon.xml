@@ -1,0 +1,46 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <!-- A 72-unit mark on a 120-unit canvas keeps the entire glide inside the system mask. -->
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="120"
+            android:viewportHeight="120">
+            <group
+                android:name="apex"
+                android:translateX="24"
+                android:translateY="24">
+                <path
+                    android:fillColor="@color/apex_ice"
+                    android:pathData="@string/apex_arrow_path" />
+                <path
+                    android:name="trail"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="@string/apex_trail_path" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="apex">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="@integer/apex_motion_duration"
+                android:interpolator="@android:interpolator/linear_out_slow_in"
+                android:propertyName="translateY"
+                android:valueFrom="28"
+                android:valueTo="24"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="trail">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="@integer/apex_motion_duration"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0.2"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="apex_arrow_path" translatable="false">M36 7L62 56L39 45L39 23L27 48L10 56Z</string>
+    <string name="apex_trail_path" translatable="false">M34 42V55L24 60Z</string>
+    <integer name="apex_motion_duration">320</integer>
+</resources>

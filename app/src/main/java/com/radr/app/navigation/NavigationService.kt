@@ -357,7 +357,7 @@ class NavigationService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_radr_nav)
+            .setSmallIcon(R.drawable.ic_radr_status)
             .setContentTitle("Radr Navigation")
             .setContentText(contentText)
             .setOngoing(true)
