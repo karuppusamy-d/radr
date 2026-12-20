@@ -3,6 +3,7 @@ import {
   parsePositiveInt,
   type AuthContext,
   type Env,
+  type CatalogRegion,
   type RadrTier,
 } from "./types.js";
 
@@ -26,15 +27,7 @@ export interface TrialQuotaStatus {
   resetAt: string;
 }
 
-export interface ClaimedRegionRecord {
-  firstClaimedAt: string;
-  lastReleaseId: string;
-  lastUpdatedAt: string;
-}
-
-export interface ClaimedRegionsState {
-  claimedRegions: Record<string, ClaimedRegionRecord>;
-}
+export type RegionClaims = Record<string, CatalogRegion>;
 
 export function isR2ProTier(tier: RadrTier): boolean {
   return tier === "PRO_SUBSCRIPTION" || tier === "PRO_LIFETIME";
@@ -57,11 +50,8 @@ export async function enforceRateLimit(
   const windowMinute = Math.floor(nowMs / 60_000);
   const secondsIntoWindow = Math.floor((nowMs % 60_000) / 1000);
   const retryAfterSeconds = Math.max(1, 60 - secondsIntoWindow);
-  const key = `rl:${windowMinute}:${ctx.subjectHash}`;
-
-  const currentRaw = await env.QUOTA_KV.get(key);
-  const current = currentRaw ? Number.parseInt(currentRaw, 10) || 0 : 0;
-  if (current >= limit) {
+  const next = await env.SUBJECT_QUOTA.getByName(ctx.subjectHash).reserve("minute", windowMinute, limit);
+  if (next === null) {
     throw new HttpError(
       429,
       "RATE_LIMIT_EXCEEDED",
@@ -75,9 +65,6 @@ export async function enforceRateLimit(
     );
   }
 
-  const next = current + 1;
-  await env.QUOTA_KV.put(key, String(next), { expirationTtl: 120 });
-
   return {
     allowed: true,
     limit,
@@ -86,27 +73,14 @@ export async function enforceRateLimit(
   };
 }
 
-function currentMonthWindow(nowMs: number): {
-  monthKey: string;
-  resetAt: string;
-  ttlSeconds: number;
-} {
-  const now = new Date(nowMs);
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
-  const nextMonthMs = Date.UTC(year, month + 1, 1, 0, 0, 0);
-  const resetAt = new Date(nextMonthMs).toISOString();
-  const ttlSeconds = Math.max(3600, Math.ceil((nextMonthMs - nowMs) / 1000) + 86400);
-  return { monthKey, resetAt, ttlSeconds };
-}
-
 export async function reserveStadiaTrialQuota(
   ctx: AuthContext,
   env: Env,
   nowMs: number
 ): Promise<{ status: TrialQuotaStatus; refund: () => Promise<void> }> {
-  const { monthKey, resetAt, ttlSeconds } = currentMonthWindow(nowMs);
+  const now = new Date(nowMs);
+  const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const resetAt = new Date(nextMonth).toISOString();
 
   if (isStadiaProTier(ctx.tier)) {
     return {
@@ -127,16 +101,14 @@ export async function reserveStadiaTrialQuota(
     1,
     100
   );
-  const key = `trial:${monthKey}:${ctx.subjectHash}`;
-  const currentRaw = await env.QUOTA_KV.get(key);
-  const current = currentRaw ? Number.parseInt(currentRaw, 10) || 0 : 0;
-
-  if (current >= limit) {
+  const subject = env.SUBJECT_QUOTA.getByName(ctx.subjectHash);
+  const next = await subject.reserve("month", nextMonth, limit);
+  if (next === null) {
     throw new HttpError(
       429,
       "TRIAL_QUOTA_EXCEEDED",
       "Monthly free online trial quota reached. Use downloaded offline regions or upgrade to Radr Pro.",
-      { limit, used: current, remaining: 0, resetAt },
+      { limit, used: limit, remaining: 0, resetAt },
       {
         "X-Radr-Quota-Limit": String(limit),
         "X-Radr-Quota-Remaining": "0",
@@ -144,17 +116,6 @@ export async function reserveStadiaTrialQuota(
       }
     );
   }
-
-  const next = current + 1;
-  await env.QUOTA_KV.put(key, String(next), { expirationTtl: ttlSeconds });
-
-  const refund = async () => {
-    const latestRaw = await env.QUOTA_KV.get(key);
-    const latest = latestRaw ? Number.parseInt(latestRaw, 10) || 0 : 0;
-    if (latest > 0) {
-      await env.QUOTA_KV.put(key, String(latest - 1), { expirationTtl: ttlSeconds });
-    }
-  };
 
   return {
     status: {
@@ -164,60 +125,61 @@ export async function reserveStadiaTrialQuota(
       remaining: Math.max(0, limit - next),
       resetAt,
     },
-    refund,
+    refund: () => subject.refund(nextMonth),
   };
-}
-
-export async function getClaimedRegionsState(
-  ctx: AuthContext,
-  env: Env
-): Promise<ClaimedRegionsState> {
-  const key = `r2-regions:${ctx.subjectHash}`;
-  const stored = await env.QUOTA_KV.get<ClaimedRegionsState>(key, "json");
-  return stored && stored.claimedRegions ? stored : { claimedRegions: {} };
 }
 
 export function getFreeRegionLimit(env: Env): number {
-  return parsePositiveInt(env.FREE_REGION_QUOTA, DEFAULT_FREE_REGION_QUOTA, 1, 20);
+  return parsePositiveInt(env.FREE_REGION_QUOTA, DEFAULT_FREE_REGION_QUOTA, 1, 2);
 }
 
-export async function claimRegionSlotIfNeeded(
+export async function getClaims(ctx: AuthContext, env: Env): Promise<RegionClaims> {
+  if (isR2ProTier(ctx.tier)) return {};
+  return env.SUBJECT_QUOTA.getByName(ctx.subjectHash).claims();
+}
+
+export function entitledBuild(
+  latest: CatalogRegion,
+  claimed: CatalogRegion | undefined,
+  nowMs: number
+): CatalogRegion {
+  if (!claimed) return latest;
+  // Pin the whole catalog entry so a newer build cannot change the displayed sizes or OSM date.
+  const eligibleAt = Date.parse(claimed.build_date) + 90 * 86_400_000;
+  if (nowMs < eligibleAt || latest.build_id <= claimed.build_id) return claimed;
+  return latest;
+}
+
+export function regionQuota(ctx: AuthContext, env: Env, claims: RegionClaims) {
+  if (isR2ProTier(ctx.tier)) {
+    return { unlimited: true, max_regions: null, update_cadence: "monthly" } as const;
+  }
+  const limit = getFreeRegionLimit(env);
+  const ids = Object.keys(claims).sort();
+  return {
+    unlimited: false,
+    max_regions: limit,
+    used_regions: ids.length,
+    remaining_regions: Math.max(0, limit - ids.length),
+    claimed_region_ids: ids,
+    update_cadence: "quarterly",
+  } as const;
+}
+
+export async function claimRegion(
   ctx: AuthContext,
   env: Env,
-  regionId: string,
-  releaseId: string,
-  nowMs: number
-): Promise<ClaimedRegionsState> {
-  if (isR2ProTier(ctx.tier)) {
-    return { claimedRegions: {} };
+  region: CatalogRegion,
+  expectedBuild?: string
+) {
+  if (isR2ProTier(ctx.tier)) return regionQuota(ctx, env, {});
+  const claims = await env.SUBJECT_QUOTA.getByName(ctx.subjectHash)
+    .claim(region, getFreeRegionLimit(env), expectedBuild);
+  if (claims === "full") {
+    throw new HttpError(403, "REGION_QUOTA_EXCEEDED", "Free region limit reached");
   }
-
-  const limit = getFreeRegionLimit(env);
-  const state = await getClaimedRegionsState(ctx, env);
-  const existing = state.claimedRegions[regionId];
-  const claimedIds = Object.keys(state.claimedRegions);
-
-  if (!existing && claimedIds.length >= limit) {
-    throw new HttpError(
-      403,
-      "REGION_QUOTA_EXCEEDED",
-      `Free tier is limited to ${limit} regional packs. Upgrade to Radr Pro for unlimited global downloads.`,
-      {
-        limit,
-        used: claimedIds.length,
-        claimedRegions: claimedIds,
-      }
-    );
+  if (claims === "changed") {
+    throw new HttpError(409, "REGION_BUILD_CHANGED", "Refresh the region manifest and retry");
   }
-
-  const nowIso = new Date(nowMs).toISOString();
-  state.claimedRegions[regionId] = {
-    firstClaimedAt: existing?.firstClaimedAt ?? nowIso,
-    lastReleaseId: releaseId,
-    lastUpdatedAt: nowIso,
-  };
-
-  const key = `r2-regions:${ctx.subjectHash}`;
-  await env.QUOTA_KV.put(key, JSON.stringify(state));
-  return state;
+  return regionQuota(ctx, env, claims);
 }

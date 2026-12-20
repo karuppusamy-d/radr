@@ -93,7 +93,7 @@ describe("Privacy redaction and zero-PII logging", () => {
     expect(routeRes.status).toBe(200);
 
     const downloadRes = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/regions/in-tn/download-urls", {
+      new Request("https://proxy.radr.test/v1/regions/in-tamil-nadu/download-urls", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

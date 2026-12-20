@@ -3,9 +3,9 @@ import {
   authenticateAndResolveEntitlement,
   GooglePlayBillingVerifier,
 } from "./billing.js";
-import { handleGetCatalog, handlePostDownloadUrls } from "./handlers/regions.js";
+import { handleGetCatalog, handleGetManifest, handlePostDownloadUrls } from "./handlers/regions.js";
 import { handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
-import { createConsoleLogger, redactSensitiveText } from "./privacy.js";
+import { createConsoleLogger } from "./privacy.js";
 import { enforceRateLimit } from "./quota.js";
 import {
   HttpError,
@@ -14,6 +14,7 @@ import {
   type WorkerDependencies,
 } from "./types.js";
 
+const MANIFEST_ROUTE = /^\/v1\/regions\/([^/]+)\/manifest$/;
 const DOWNLOAD_URLS_ROUTE = /^\/v1\/regions\/([^/]+)\/download-urls$/;
 
 function resolveDependencies(
@@ -34,6 +35,7 @@ function resolveDependencies(
 function classifyRoutePattern(pathname: string): string {
   if (pathname === "/health") return "/health";
   if (pathname === "/v1/regions/catalog") return "/v1/regions/catalog";
+  if (MANIFEST_ROUTE.test(pathname)) return "/v1/regions/:regionId/manifest";
   if (DOWNLOAD_URLS_ROUTE.test(pathname)) return "/v1/regions/:regionId/download-urls";
   if (pathname === "/v1/route") return "/v1/route";
   if (pathname === "/v1/search") return "/v1/search";
@@ -105,7 +107,8 @@ export function createWorkerHandler(
 
         // Validate HTTP method before running attestation or billing lookups.
         if (
-          (routePattern === "/v1/regions/catalog" || routePattern === "/v1/search") &&
+          (routePattern === "/v1/regions/catalog" || routePattern === "/v1/search" ||
+            routePattern === "/v1/regions/:regionId/manifest") &&
           request.method !== "GET"
         ) {
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
@@ -130,10 +133,12 @@ export function createWorkerHandler(
 
         let response: Response;
         if (routePattern === "/v1/regions/catalog") {
-          response = await handleGetCatalog(authCtx, env);
+          response = await handleGetCatalog(authCtx, env, startMs);
+        } else if (routePattern === "/v1/regions/:regionId/manifest") {
+          response = await handleGetManifest(MANIFEST_ROUTE.exec(pathname)![1]!, authCtx, env, startMs);
         } else if (routePattern === "/v1/regions/:regionId/download-urls") {
           const match = DOWNLOAD_URLS_ROUTE.exec(pathname);
-          const rawRegionId = decodeURIComponent(match?.[1] ?? "");
+          const rawRegionId = match![1]!;
           response = await handlePostDownloadUrls(
             request,
             rawRegionId,
@@ -207,8 +212,6 @@ export function createWorkerHandler(
           return errorResponse;
         }
 
-        const safeNote =
-          err instanceof Error ? redactSensitiveText(err.message) : "Unexpected error";
         deps.logger.log({
           level: "error",
           requestId,
@@ -219,7 +222,6 @@ export function createWorkerHandler(
           tier: authCtx?.tier,
           subjectHashPrefix: authCtx?.subjectHash.slice(0, 8),
           errorCode: "INTERNAL_ERROR",
-          note: safeNote,
         });
 
         return withSecurityHeaders(

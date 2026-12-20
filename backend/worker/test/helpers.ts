@@ -1,3 +1,12 @@
+import { vi } from "vitest";
+import { SubjectQuota } from "../src/subject-quota.js";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    constructor(protected ctx: DurableObjectState) {}
+  },
+}));
+
 import type {
   AttestationResult,
   AttestationVerifier,
@@ -136,138 +145,58 @@ export class MemoryLogger implements PrivacySafeLogger {
   }
 }
 
-export const SAMPLE_CATALOG: CatalogDocument = {
-  schemaVersion: 1,
-  generatedAt: "2026-12-01T00:00:00Z",
-  regions: [
-    {
-      id: "in-tn",
-      name: "Tamil Nadu",
-      countryCode: "IN",
-      bbox: [76.2, 8.0, 80.4, 13.6],
-      quarterlyRelease: {
-        releaseId: "2026-Q4",
-        publishedAt: "2026-10-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-tn/2026-Q4/map.pmtiles",
-            fileName: "in-tn-2026-Q4.pmtiles",
-            sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            sizeBytes: 210_000_000,
-          },
-          valhalla: {
-            objectKey: "regions/in-tn/2026-Q4/valhalla_tiles.tar.zst",
-            fileName: "in-tn-2026-Q4-valhalla.tar.zst",
-            sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            sizeBytes: 85_000_000,
-          },
-          places: {
-            objectKey: "regions/in-tn/2026-Q4/places.sqlite.zst",
-            fileName: "in-tn-2026-Q4-places.sqlite.zst",
-            sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-            sizeBytes: 18_000_000,
-          },
-          manifest: {
-            objectKey: "regions/in-tn/2026-Q4/manifest.json",
-            fileName: "manifest.json",
-            sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            sizeBytes: 1_200,
-          },
+export const BUILD_DATE = "2026-12-01T00:00:00Z";
+export const LATEST = "catalog/v1/catalog.json";
+export const QUARTERLY = "catalog/v1/quarterly.json";
+
+const launchRegions = [
+  ["in-karnataka", "Karnataka", "IN-KA", [74.0, 11.5, 78.6, 18.5]],
+  ["in-kerala", "Kerala", "IN-KL", [74.8, 8.2, 77.5, 12.8]],
+  ["in-tamil-nadu", "Tamil Nadu", "IN-TN", [76.2, 8.0, 80.4, 13.6]],
+] as const;
+
+export function publish(
+  bucket: InMemoryR2Bucket,
+  buildDate = BUILD_DATE,
+  catalogKey = LATEST,
+  prefix = ""
+) {
+  const buildId = buildDate.replace(/[-:]/g, "");
+  const catalog: CatalogDocument = {
+    schema_version: 1,
+    generated_at: buildDate,
+    regions: launchRegions.map(([region_id, display_name, code, bbox]) => ({
+      region_id, display_name, country_code: "IN", subdivision_codes: [code], bbox: [...bbox],
+      build_id: buildId, build_date: buildDate, osm_timestamp: buildDate,
+      manifest_key: `packs/${region_id}/${buildId}/manifest.json`,
+      download_bytes: 313_000_000, install_bytes: 450_000_000, tier: "free",
+    })),
+  };
+  bucket.seedJson(prefix + catalogKey, catalog);
+  for (const { manifest_key, download_bytes, install_bytes, tier, ...metadata } of catalog.regions) {
+    bucket.seedJson(prefix + manifest_key, {
+      schema_version: 1,
+      ...metadata,
+      attribution: "OpenStreetMap contributors",
+      builder: { pipeline_version: "1" },
+      files: [
+        {
+          filename: "map.pmtiles", role: "map", sha256: "a".repeat(64), compression: "none",
+          compressed_bytes: 210_000_000, uncompressed_bytes: 210_000_000, content: { maxzoom: 14 },
         },
-      },
-      monthlyRelease: {
-        releaseId: "2026-12",
-        publishedAt: "2026-12-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-tn/2026-12/map.pmtiles",
-            fileName: "in-tn-2026-12.pmtiles",
-            sha256: "1111111111111111111111111111111111111111111111111111111111111111",
-            sizeBytes: 215_000_000,
-          },
-          valhalla: {
-            objectKey: "regions/in-tn/2026-12/valhalla_tiles.tar.zst",
-            fileName: "in-tn-2026-12-valhalla.tar.zst",
-            sha256: "2222222222222222222222222222222222222222222222222222222222222222",
-            sizeBytes: 87_000_000,
-          },
-          places: {
-            objectKey: "regions/in-tn/2026-12/places.sqlite.zst",
-            fileName: "in-tn-2026-12-places.sqlite.zst",
-            sha256: "3333333333333333333333333333333333333333333333333333333333333333",
-            sizeBytes: 19_000_000,
-          },
-          manifest: {
-            objectKey: "regions/in-tn/2026-12/manifest.json",
-            fileName: "manifest.json",
-            sha256: "4444444444444444444444444444444444444444444444444444444444444444",
-            sizeBytes: 1_240,
-          },
+        {
+          filename: "valhalla_tiles.tar.zst", role: "routing", sha256: "b".repeat(64), compression: "zstd",
+          compressed_bytes: 85_000_000, uncompressed_bytes: 190_000_000, uncompressed_sha256: "c".repeat(64),
         },
-      },
-    },
-    {
-      id: "in-ka",
-      name: "Karnataka",
-      countryCode: "IN",
-      bbox: [74.0, 11.5, 78.6, 18.5],
-      quarterlyRelease: {
-        releaseId: "2026-Q4",
-        publishedAt: "2026-10-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-ka/2026-Q4/map.pmtiles",
-            fileName: "in-ka-2026-Q4.pmtiles",
-            sha256: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-            sizeBytes: 240_000_000,
-          },
+        {
+          filename: "places.sqlite.zst", role: "search", sha256: "d".repeat(64), compression: "zstd",
+          compressed_bytes: 18_000_000, uncompressed_bytes: 50_000_000, uncompressed_sha256: "e".repeat(64),
         },
-      },
-      monthlyRelease: {
-        releaseId: "2026-12",
-        publishedAt: "2026-12-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-ka/2026-12/map.pmtiles",
-            fileName: "in-ka-2026-12.pmtiles",
-            sha256: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-            sizeBytes: 245_000_000,
-          },
-        },
-      },
-    },
-    {
-      id: "in-kl",
-      name: "Kerala",
-      countryCode: "IN",
-      bbox: [74.8, 8.2, 77.5, 12.8],
-      quarterlyRelease: {
-        releaseId: "2026-Q4",
-        publishedAt: "2026-10-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-kl/2026-Q4/map.pmtiles",
-            fileName: "in-kl-2026-Q4.pmtiles",
-            sha256: "9999999999999999999999999999999999999999999999999999999999999999",
-            sizeBytes: 165_000_000,
-          },
-        },
-      },
-      monthlyRelease: {
-        releaseId: "2026-12",
-        publishedAt: "2026-12-01T00:00:00Z",
-        artifacts: {
-          pmtiles: {
-            objectKey: "regions/in-kl/2026-12/map.pmtiles",
-            fileName: "in-kl-2026-12.pmtiles",
-            sha256: "8888888888888888888888888888888888888888888888888888888888888888",
-            sizeBytes: 170_000_000,
-          },
-        },
-      },
-    },
-  ],
-};
+      ],
+    });
+  }
+  return catalog;
+}
 
 export function createTestEnv(
   now: () => number,
@@ -275,26 +204,36 @@ export function createTestEnv(
 ): {
   env: Env;
   entitlementKv: InMemoryKVNamespace;
-  quotaKv: InMemoryKVNamespace;
   bucket: InMemoryR2Bucket;
 } {
   const entitlementKv = new InMemoryKVNamespace(now);
-  const quotaKv = new InMemoryKVNamespace(now);
+  const subjects = new Map<string, SubjectQuota>();
+  const quotas = {
+    getByName(id: string) {
+      if (!subjects.has(id)) {
+        const data = new Map<string, unknown>();
+        const kv = {
+          get: (key: string) => structuredClone(data.get(key)),
+          put: (key: string, value: unknown) => data.set(key, structuredClone(value)),
+        };
+        subjects.set(id, new SubjectQuota({ storage: { kv } } as unknown as DurableObjectState, {}));
+      }
+      return subjects.get(id)!;
+    },
+  };
   const bucket = new InMemoryR2Bucket();
-  bucket.seedJson("catalog.json", SAMPLE_CATALOG);
+  publish(bucket);
 
   const env: Env = {
     REGION_BUCKET: bucket as unknown as R2Bucket,
     ENTITLEMENT_KV: entitlementKv as unknown as KVNamespace,
-    QUOTA_KV: quotaKv as unknown as KVNamespace,
+    SUBJECT_QUOTA: quotas as unknown as Env["SUBJECT_QUOTA"],
     STADIA_MAPS_API_KEY: "test-stadia-secret-key-999",
     STADIA_API_BASE_URL: "https://api.stadiamaps.com",
     ENABLE_STADIA_TRAFFIC: "false",
     R2_ACCOUNT_ID: "acct1234567890",
     R2_ACCESS_KEY_ID: "AKIAEXAMPLEKEYID",
     R2_SECRET_ACCESS_KEY: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-    R2_BUCKET_NAME: "radr-regions-private",
-    R2_CATALOG_KEY: "catalog.json",
     R2_PRESIGN_TTL_SECONDS: "900",
     ENTITLEMENT_CACHE_TTL_SECONDS: "300",
     FREE_REGION_QUOTA: "2",
@@ -306,5 +245,5 @@ export function createTestEnv(
     ...overrides,
   };
 
-  return { env, entitlementKv, quotaKv, bucket };
+  return { env, entitlementKv, bucket };
 }

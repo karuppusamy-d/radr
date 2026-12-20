@@ -1,3 +1,5 @@
+import type { SubjectQuota } from "./subject-quota.js";
+
 export type RadrTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
 export type UpdateCadence = "quarterly" | "monthly";
 export type ArtifactKind = "pmtiles" | "valhalla" | "places" | "manifest";
@@ -5,7 +7,7 @@ export type ArtifactKind = "pmtiles" | "valhalla" | "places" | "manifest";
 export interface Env {
   REGION_BUCKET: R2Bucket;
   ENTITLEMENT_KV: KVNamespace;
-  QUOTA_KV: KVNamespace;
+  SUBJECT_QUOTA: DurableObjectNamespace<SubjectQuota>;
 
   STADIA_MAPS_API_KEY: string;
   STADIA_API_BASE_URL?: string;
@@ -16,6 +18,8 @@ export interface Env {
   R2_SECRET_ACCESS_KEY: string;
   R2_BUCKET_NAME?: string;
   R2_CATALOG_KEY?: string;
+  R2_QUARTERLY_CATALOG_KEY?: string;
+  R2_PREFIX?: string;
   R2_PRESIGN_TTL_SECONDS?: string;
 
   FIREBASE_PROJECT_NUMBER?: string;
@@ -77,30 +81,42 @@ export interface AuthContext {
 }
 
 export interface RegionArtifact {
-  objectKey: string;
-  fileName: string;
+  filename: string;
+  role: "map" | "routing" | "search";
   sha256: string;
-  sizeBytes: number;
+  uncompressed_sha256?: string;
+  compressed_bytes: number;
+  uncompressed_bytes: number;
+  compression: "none" | "zstd";
+  content?: Record<string, unknown>;
 }
 
-export interface RegionRelease {
-  releaseId: string;
-  publishedAt: string;
-  artifacts: Partial<Record<ArtifactKind, RegionArtifact>>;
+interface PackMetadata {
+  region_id: string;
+  display_name: string;
+  country_code: string;
+  subdivision_codes?: string[];
+  bbox: number[];
+  build_id: string;
+  build_date: string;
+  osm_timestamp: string;
 }
 
-export interface CatalogRegion {
-  id: string;
-  name: string;
-  countryCode: string;
-  bbox: [number, number, number, number];
-  quarterlyRelease?: RegionRelease;
-  monthlyRelease: RegionRelease;
+export interface PackManifest extends PackMetadata {
+  schema_version: 1;
+  files: RegionArtifact[];
+}
+
+export interface CatalogRegion extends PackMetadata {
+  manifest_key: string;
+  download_bytes: number;
+  install_bytes: number;
+  tier: "free" | "pro";
 }
 
 export interface CatalogDocument {
-  schemaVersion: number;
-  generatedAt: string;
+  schema_version: 1;
+  generated_at: string;
   regions: CatalogRegion[];
 }
 

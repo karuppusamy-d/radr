@@ -4,7 +4,7 @@ import {
   type UpdateCadence,
 } from "./types.js";
 
-const REGION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
+const REGION_ID_PATTERN = /^[a-z]{2}-[a-z0-9]+(-[a-z0-9]+)*$/;
 const ALLOWED_ARTIFACTS = new Set<ArtifactKind>([
   "pmtiles",
   "valhalla",
@@ -55,6 +55,7 @@ export const MAX_ROUTE_BODY_BYTES = 16 * 1024;
 export const MAX_DOWNLOAD_BODY_BYTES = 4 * 1024;
 
 export interface DownloadUrlsRequestPayload {
+  files?: string[];
   artifacts?: ArtifactKind[];
   channel?: UpdateCadence;
 }
@@ -87,11 +88,10 @@ export interface SanitizedValhallaRequest {
 }
 
 export function validateRegionId(raw: string): string {
-  const trimmed = raw.trim();
-  if (!REGION_ID_PATTERN.test(trimmed)) {
+  if (!REGION_ID_PATTERN.test(raw)) {
     throw new HttpError(400, "INVALID_REGION_ID", "Region ID must be a valid lowercase slug");
   }
-  return trimmed;
+  return raw;
 }
 
 export async function parseJsonBodyLimited(
@@ -123,6 +123,12 @@ export async function parseJsonBodyLimited(
   }
 }
 
+export function isPackFilename(value: unknown): value is string {
+  return typeof value === "string" && value !== "" && value === value.trim() &&
+    ![".", "..", "manifest.json"].includes(value) &&
+    !value.includes("/") && !value.includes("\\") && !CONTROL_CHAR_PATTERN.test(value);
+}
+
 export function validateDownloadUrlsRequest(
   body: unknown
 ): DownloadUrlsRequestPayload {
@@ -131,6 +137,18 @@ export function validateDownloadUrlsRequest(
   }
   const obj = body as Record<string, unknown>;
   const result: DownloadUrlsRequestPayload = {};
+
+  if (Object.keys(obj).some((key) => !["channel", "files", "artifacts"].includes(key)) ||
+      (obj.files !== undefined && obj.artifacts !== undefined)) {
+    throw new HttpError(400, "INVALID_REQUEST", "Use either files or artifacts and an optional channel");
+  }
+  if (obj.files !== undefined) {
+    if (!Array.isArray(obj.files) || obj.files.length < 1 || obj.files.length > 3 ||
+        !obj.files.every(isPackFilename)) {
+      throw new HttpError(400, "INVALID_FILES", "Expected one to three pack filenames");
+    }
+    result.files = [...new Set(obj.files)];
+  }
 
   if (obj.artifacts !== undefined) {
     if (!Array.isArray(obj.artifacts) || obj.artifacts.length === 0 || obj.artifacts.length > 4) {
