@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
+import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
@@ -23,11 +24,15 @@ import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 internal fun applySessionAndShouldRunService(
@@ -38,13 +43,181 @@ internal fun applySessionAndShouldRunService(
     return store.uiState.value.sessionState.isActiveSession()
 }
 
+internal data class NavTickApplyResult(
+    val cue: HapticCueStage?,
+    val shouldRunService: Boolean,
+    val shouldRequestSync: Boolean,
+)
+
+// Coordinates startup and reconnect REQUEST_SYNC admission with bounded trailing retries until a /radr/v1/sync snapshot arrives or the session ends.
+internal class WatchSyncRecoveryCoordinator(
+    private val scope: CoroutineScope,
+    private val sendSync: suspend () -> Boolean,
+    private val monotonicClockMs: () -> Long,
+    private val cooldownMs: Long = WatchSidecarRuntime.SYNC_REQUEST_COOLDOWN_MS,
+    private val retryDelayMs: Long = WatchSidecarRuntime.SYNC_RETRY_DELAY_MS,
+    private val maxRetries: Int = WatchSidecarRuntime.MAX_SYNC_RETRIES,
+) {
+    private val lock = Any()
+    private var recoveryPending: Boolean = false
+    private var retryAttempt: Int = 0
+    private var inFlight: Boolean = false
+    private var lastAttemptElapsedMs: Long = Long.MIN_VALUE
+    private var retryGeneration: Long = 0L
+    private var retryJob: Job? = null
+
+    fun requestStartupSync() {
+        val shouldLaunch = synchronized(lock) {
+            val now = monotonicClockMs()
+            if (inFlight) return@synchronized false
+            if (lastAttemptElapsedMs != Long.MIN_VALUE && now - lastAttemptElapsedMs < cooldownMs) {
+                return@synchronized false
+            }
+            inFlight = true
+            lastAttemptElapsedMs = now
+            true
+        }
+        if (shouldLaunch) launchSend()
+    }
+
+    fun markRecoveryNeededAndRequest() {
+        val action = synchronized(lock) {
+            if (!recoveryPending) {
+                recoveryPending = true
+                retryAttempt = 0
+            }
+            decideRecoveryActionLocked()
+        }
+        executeAction(action)
+    }
+
+    fun onSyncSnapshotReceived() {
+        val jobToCancel = synchronized(lock) {
+            recoveryPending = false
+            retryAttempt = 0
+            retryGeneration += 1
+            val prev = retryJob
+            retryJob = null
+            prev
+        }
+        jobToCancel?.cancel()
+    }
+
+    fun onSessionEnded() = onSyncSnapshotReceived()
+
+    private sealed interface RecoveryAction {
+        data object None : RecoveryAction
+        data class SendNow(val previousJob: Job? = null) : RecoveryAction
+        data class ScheduleRetry(val delayMs: Long, val generation: Long, val previousJob: Job?) : RecoveryAction
+    }
+
+    private fun decideRecoveryActionLocked(): RecoveryAction {
+        if (!recoveryPending || inFlight) return RecoveryAction.None
+        val now = monotonicClockMs()
+        val elapsed = if (lastAttemptElapsedMs == Long.MIN_VALUE) Long.MAX_VALUE else now - lastAttemptElapsedMs
+        if (elapsed >= cooldownMs) {
+            retryGeneration += 1
+            val prev = retryJob
+            retryJob = null
+            inFlight = true
+            lastAttemptElapsedMs = now
+            return RecoveryAction.SendNow(prev)
+        }
+        if (retryJob?.isActive == true) return RecoveryAction.None
+        val waitMs = (cooldownMs - elapsed).coerceAtLeast(1L)
+        retryGeneration += 1
+        val prev = retryJob
+        retryJob = null
+        return RecoveryAction.ScheduleRetry(waitMs, retryGeneration, prev)
+    }
+
+    private fun executeAction(action: RecoveryAction) {
+        when (action) {
+            RecoveryAction.None -> Unit
+            is RecoveryAction.SendNow -> {
+                action.previousJob?.cancel()
+                launchSend()
+            }
+            is RecoveryAction.ScheduleRetry -> {
+                action.previousJob?.cancel()
+                val job = scope.launch {
+                    delay(action.delayMs)
+                    val next = synchronized(lock) {
+                        if (retryGeneration != action.generation || !recoveryPending || inFlight) {
+                            RecoveryAction.None
+                        } else {
+                            retryJob = null
+                            inFlight = true
+                            lastAttemptElapsedMs = monotonicClockMs()
+                            RecoveryAction.SendNow()
+                        }
+                    }
+                    executeAction(next)
+                }
+                synchronized(lock) {
+                    if (retryGeneration == action.generation) {
+                        retryJob = job
+                    } else {
+                        job.cancel()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun launchSend() {
+        scope.launch {
+            val delivered = try {
+                sendSync()
+            } catch (e: CancellationException) {
+                synchronized(lock) { inFlight = false }
+                throw e
+            } catch (_: Throwable) {
+                false
+            }
+            val followUp = synchronized(lock) {
+                inFlight = false
+                if (!recoveryPending) {
+                    RecoveryAction.None
+                } else if (retryAttempt >= maxRetries) {
+                    recoveryPending = false
+                    RecoveryAction.None
+                } else {
+                    retryAttempt += 1
+                    val delayMs = if (delivered) cooldownMs else retryDelayMs
+                    retryGeneration += 1
+                    val prev = retryJob
+                    retryJob = null
+                    RecoveryAction.ScheduleRetry(delayMs, retryGeneration, prev)
+                }
+            }
+            executeAction(followUp)
+        }
+    }
+}
+
+internal fun shouldRequestIdleSyncOnPhoneReachable(before: WatchHudUiState, isReachable: Boolean): Boolean =
+    isReachable && !before.sessionState.isActiveSession()
+
+internal fun shouldRequestSyncOnPhoneReachable(before: WatchHudUiState, isReachable: Boolean): Boolean =
+    isReachable && (
+        !before.isPhoneReachable ||
+            before.freshness == FreshnessState.STALE ||
+            before.freshness == FreshnessState.DISCONNECTED ||
+            before.clearGuidance
+        ) && before.sessionState.isActiveSession()
+
 internal fun applyNavTickAndShouldRunService(
     store: WatchSidecarStore,
     tick: NavTickPayload,
     fromLiveMessage: Boolean = false,
-): Pair<HapticCueStage?, Boolean> {
-    val cue = store.onNavTick(tick, fromLiveMessage = fromLiveMessage)
-    return cue to store.uiState.value.sessionState.isActiveSession()
+): NavTickApplyResult {
+    val update = store.onNavTickDetailed(tick, fromLiveMessage = fromLiveMessage)
+    return NavTickApplyResult(
+        cue = update.hapticCue,
+        shouldRunService = store.uiState.value.sessionState.isActiveSession(),
+        shouldRequestSync = update.recoveredFromSignalLoss,
+    )
 }
 
 internal fun applySyncSnapshotAndShouldRunService(
@@ -60,6 +233,13 @@ object WatchSidecarRuntime {
 
     val store: WatchSidecarStore = WatchSidecarStore(monotonicClockMs = { SystemClock.elapsedRealtime() })
     private val runtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var appContext: Context? = null
+    private val syncRecoveryCoordinator = WatchSyncRecoveryCoordinator(
+        scope = runtimeScope,
+        sendSync = { appContext?.let { sendRequestSync(it) } ?: false },
+        monotonicClockMs = { SystemClock.elapsedRealtime() },
+    )
     @Volatile
     private var settingsLoaded = false
 
@@ -98,8 +278,9 @@ object WatchSidecarRuntime {
 
             SidecarPaths.NAV_SNAPSHOT -> runCatching {
                 val tick = SidecarJson.decodeFromString<NavTickPayload>(jsonPayload)
-                val (cue, shouldRun) = applyNavTickAndShouldRunService(store, tick)
+                val (cue, shouldRun, shouldRequestSync) = applyNavTickAndShouldRunService(store, tick)
                 if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
+                if (shouldRequestSync) requestRecoverySync(context)
                 syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav_snapshot payload", it) }
 
@@ -131,14 +312,16 @@ object WatchSidecarRuntime {
         when (path) {
             SidecarPaths.NAV -> runCatching {
                 val tick = SidecarJson.decodeFromBytes<NavTickPayload>(data)
-                val (cue, shouldRun) = applyNavTickAndShouldRunService(store, tick, fromLiveMessage = true)
+                val (cue, shouldRun, shouldRequestSync) = applyNavTickAndShouldRunService(store, tick, fromLiveMessage = true)
                 if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
+                if (shouldRequestSync) requestRecoverySync(context)
                 syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav tick", it) }
 
             SidecarPaths.SYNC -> runCatching {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
                 val (cue, shouldRun) = applySyncSnapshotAndShouldRunService(store, snapshot)
+                syncRecoveryCoordinator.onSyncSnapshotReceived()
                 val maneuverType = snapshot.nav?.maneuverType ?: ManeuverType.UNKNOWN
                 if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
                 val appContext = context.applicationContext
@@ -152,8 +335,25 @@ object WatchSidecarRuntime {
         }
     }
 
-    fun onPhoneCapabilityUpdated(isReachable: Boolean) {
+    fun onPhoneCapabilityUpdated(context: Context, isReachable: Boolean) {
+        val before = store.uiState.value
         store.onPhoneReachabilityChanged(isReachable)
+        if (shouldRequestSyncOnPhoneReachable(before, isReachable)) {
+            requestRecoverySync(context)
+        } else if (shouldRequestIdleSyncOnPhoneReachable(before, isReachable)) {
+            // Idle watches take one cooldown-limited sync; retries would repeat on every reconnect with no ride.
+            requestStartupSync(context)
+        }
+    }
+
+    fun requestStartupSync(context: Context) {
+        appContext = context.applicationContext
+        syncRecoveryCoordinator.requestStartupSync()
+    }
+
+    private fun requestRecoverySync(context: Context) {
+        appContext = context.applicationContext
+        syncRecoveryCoordinator.markRecoveryNeededAndRequest()
     }
 
     suspend fun sendThemeCommand(context: Context, tokens: ThemeTokens) {
@@ -216,9 +416,9 @@ object WatchSidecarRuntime {
         )
     }
 
-    suspend fun sendRequestSync(context: Context) {
+    suspend fun sendRequestSync(context: Context): Boolean {
         val current = store.uiState.value
-        sendCommand(
+        return sendCommand(
             context = context,
             command = WatchCommandPayload(
                 commandId = UUID.randomUUID().toString(),
@@ -230,12 +430,19 @@ object WatchSidecarRuntime {
         )
     }
 
-    private suspend fun sendCommand(context: Context, command: WatchCommandPayload) {
-        val nodeId = resolvePreferredPhoneNodeId(context) ?: return
+    private suspend fun sendCommand(context: Context, command: WatchCommandPayload): Boolean {
+        val nodeId = withTimeoutOrNull(COMMAND_SEND_TIMEOUT_MS) { resolvePreferredPhoneNodeId(context) } ?: return false
         val bytes = SidecarJson.encodeToBytes(command)
-        runCatching {
-            Wearable.getMessageClient(context).sendMessage(nodeId, SidecarPaths.CMD, bytes).await()
-        }.onFailure { Log.w(TAG, "Failed to send command ${command.type}", it) }
+        val sent = withTimeoutOrNull(COMMAND_SEND_TIMEOUT_MS) {
+            runCatching {
+                Wearable.getMessageClient(context).sendMessage(nodeId, SidecarPaths.CMD, bytes).await()
+            }.onFailure { Log.w(TAG, "Failed to send command ${command.type}", it) }.isSuccess
+        }
+        if (sent == null) {
+            Log.w(TAG, "Timed out sending command ${command.type}")
+            return false
+        }
+        return sent
     }
 
     fun advertiseWatchCapability(context: Context) {
@@ -267,9 +474,14 @@ object WatchSidecarRuntime {
         if (active) {
             WatchNavigationService.start(context, fromBackground = true)
         } else {
+            syncRecoveryCoordinator.onSessionEnded()
             WatchNavigationService.stop(context)
         }
     }
 
+    internal const val SYNC_REQUEST_COOLDOWN_MS = 3_000L
+    internal const val SYNC_RETRY_DELAY_MS = 1_500L
+    internal const val MAX_SYNC_RETRIES = 3
+    private const val COMMAND_SEND_TIMEOUT_MS = 2_500L
     private const val TAG = "WatchSidecar"
 }

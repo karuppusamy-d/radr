@@ -39,7 +39,7 @@ class DataLayerListenerService : WearableListenerService() {
 
     override fun onCapabilityChanged(capabilityInfo: CapabilityInfo) {
         if (capabilityInfo.name == SidecarCapabilities.PHONE) {
-            WatchSidecarRuntime.onPhoneCapabilityUpdated(capabilityInfo.nodes.isNotEmpty())
+            WatchSidecarRuntime.onPhoneCapabilityUpdated(applicationContext, capabilityInfo.nodes.isNotEmpty())
         }
     }
 }

@@ -4,6 +4,7 @@ import com.radr.app.radar.RadarCorridor
 import com.radr.app.radar.RadarRoute
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.FreshnessState
+import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.HapticCueDeduplicator
 import com.radr.core.protocol.HapticCueKey
 import com.radr.core.protocol.HapticCueStage
@@ -33,6 +34,12 @@ enum class WatchServiceDegradedReason {
     FGS_TIMEOUT,
     BACKGROUND_START_BLOCKED,
 }
+
+data class NavTickUpdate(
+    val hapticCue: HapticCueStage? = null,
+    val accepted: Boolean = false,
+    val recoveredFromSignalLoss: Boolean = false,
+)
 
 data class WatchHudUiState(
     val activeSessionId: String? = null,
@@ -90,6 +97,9 @@ class WatchSidecarStore(
     private var pendingRoute: RouteMetadataPayload? = null
     private var pendingCorridor: CorridorPayload? = null
     private var localThemeHoldUntilMs: Long = Long.MIN_VALUE
+    private var keepScreenOnEditedLocally: Boolean = false
+    private var lastNavTickElapsedMs: Long? = null
+    private var lastNavTickSessionId: String? = null
 
     private val _uiState = MutableStateFlow(WatchHudUiState())
     val uiState: StateFlow<WatchHudUiState> = _uiState.asStateFlow()
@@ -105,6 +115,8 @@ class WatchSidecarStore(
         if (currentSid != null && route.routeRevision < orderingGuard.currentRevision()) return
         val current = _uiState.value
         val existing = current.route
+        // Reroute geometry can land before its session state, so the guard revision alone can lag the installed route.
+        if (existing != null && existing.sessionId == route.sessionId && route.routeRevision < existing.revision) return
         val geometry = when {
             route.encodedPolyline.isNullOrEmpty() -> existing?.takeIf { it.sessionId == route.sessionId && it.revision == route.routeRevision }
             existing != null && existing.sessionId == route.sessionId && existing.revision == route.routeRevision -> existing
@@ -161,6 +173,7 @@ class WatchSidecarStore(
 
     @Synchronized
     fun setKeepScreenOn(enabled: Boolean) {
+        keepScreenOnEditedLocally = true
         _uiState.value = _uiState.value.copy(keepScreenOn = enabled)
     }
 
@@ -174,7 +187,7 @@ class WatchSidecarStore(
         onSettings(settings)
         themeTokens?.let { onThemeTokens(it) }
         _uiState.value = _uiState.value.copy(
-            keepScreenOn = keepScreenOn,
+            keepScreenOn = if (keepScreenOnEditedLocally) _uiState.value.keepScreenOn else keepScreenOn,
             notificationPrompted = notificationPrompted,
             settingsLoaded = true,
         )
@@ -227,6 +240,8 @@ class WatchSidecarStore(
 
     @Synchronized
     fun onSessionState(session: SessionStatePayload) {
+        // Same-revision unsequenced active session payloads must never resurrect terminal ARRIVED or IDLE states.
+        if (session.state.isActiveSession() && isTerminalLocked(session.sessionId, session.routeRevision)) return
         if (!orderingGuard.acceptAuthoritativeSession(session)) return
         val now = monotonicClockMs()
         lastPacketElapsedRealtimeMs = now
@@ -281,10 +296,29 @@ class WatchSidecarStore(
     }
 
     @Synchronized
-    fun onNavTick(tick: NavTickPayload, fromLiveMessage: Boolean = false): HapticCueStage? {
-        if (!orderingGuard.acceptNavTick(tick)) return null
+    fun onNavTick(tick: NavTickPayload, fromLiveMessage: Boolean = false): HapticCueStage? =
+        onNavTickDetailed(tick, fromLiveMessage).hapticCue
+
+    @Synchronized
+    fun onNavTickDetailed(tick: NavTickPayload, fromLiveMessage: Boolean = false): NavTickUpdate {
+        // Terminal ARRIVED/IDLE is final for a session revision, however late an older active tick arrives.
+        if (tick.state.isActiveSession() && isTerminalLocked(tick.sessionId, tick.routeRevision)) return NavTickUpdate()
         val now = monotonicClockMs()
+        val before = _uiState.value
+        // NAV age catches gaps that session DataItems hid by refreshing the packet timestamp without a pose.
+        val navGap = lastNavTickSessionId == tick.sessionId &&
+            lastNavTickElapsedMs?.let { now - it > SidecarConstants.DELAYED_THRESHOLD_MS } == true
+        val wasDegraded = before.sessionState.isActiveSession() && (
+            navGap ||
+                !before.isPhoneReachable ||
+                before.freshness == FreshnessState.STALE ||
+                before.freshness == FreshnessState.DISCONNECTED ||
+                before.clearGuidance
+            )
+        if (!orderingGuard.acceptNavTick(tick)) return NavTickUpdate()
         lastPacketElapsedRealtimeMs = now
+        lastNavTickElapsedMs = now
+        lastNavTickSessionId = tick.sessionId
         baseDistanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters
 
         val resolvedUnits = if (tick.unitSystem == UnitSystem.UNKNOWN) _uiState.value.unitSystem else tick.unitSystem
@@ -311,7 +345,7 @@ class WatchSidecarStore(
             maneuverModifier = if (tick.state == SessionState.IDLE) ManeuverModifier.NONE else tick.maneuverModifier,
             maneuverId = if (idle) null else tick.maneuverId,
             distanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters,
-            roadName = if (tick.state == SessionState.IDLE) null else tick.roadName,
+            roadName = if (idle) null else tick.roadName,
             speedKmh = if (tick.state == SessionState.IDLE) 0 else tick.speedKmh,
             remainingDistanceMeters = if (tick.state == SessionState.IDLE) null else tick.remainingDistanceMeters,
             etaEpochSeconds = if (tick.state == SessionState.IDLE) null else tick.etaEpochSeconds,
@@ -330,15 +364,23 @@ class WatchSidecarStore(
         }
 
         val evaluation = recomputeFreshnessLocked(now)
-        if (!_uiState.value.hapticsEnabled || !evaluation.allowHaptics) return null
-        val maneuverId = tick.maneuverId ?: return null
-        val key = HapticCueKey(
-            sessionId = tick.sessionId,
-            routeRevision = tick.routeRevision,
-            maneuverId = maneuverId,
-            cueStage = tick.hapticCue,
+        val maneuverId = tick.maneuverId
+        val cue = if (!_uiState.value.hapticsEnabled || !evaluation.allowHaptics || maneuverId == null) {
+            null
+        } else {
+            val key = HapticCueKey(
+                sessionId = tick.sessionId,
+                routeRevision = tick.routeRevision,
+                maneuverId = maneuverId,
+                cueStage = tick.hapticCue,
+            )
+            if (hapticDeduplicator.shouldFire(key)) tick.hapticCue else null
+        }
+        return NavTickUpdate(
+            hapticCue = cue,
+            accepted = true,
+            recoveredFromSignalLoss = wasDegraded && tick.state.isActiveSession(),
         )
-        return if (hapticDeduplicator.shouldFire(key)) tick.hapticCue else null
     }
 
     @Synchronized
@@ -346,13 +388,36 @@ class WatchSidecarStore(
         _uiState.value = _uiState.value.copy(isPhoneReachable = true)
         snapshot.settings?.let { onSettings(it) }
         snapshot.themeTokens?.let { onThemeTokens(it) }
+        val sameSessionAndRevision =
+            orderingGuard.currentSessionId() == snapshot.session.sessionId &&
+                orderingGuard.currentRevision() == snapshot.session.routeRevision
+        val nav = snapshot.nav
+        val navOlderThanApplied = sameSessionAndRevision &&
+            nav != null &&
+            nav.sessionId == snapshot.session.sessionId &&
+            nav.routeRevision == snapshot.session.routeRevision &&
+            nav.sequenceNumber < orderingGuard.lastAppliedSequence()
+        if (snapshot.session.state.isActiveSession() && isTerminalLocked(snapshot.session.sessionId, snapshot.session.routeRevision)) {
+            return null
+        }
+        if (navOlderThanApplied && snapshot.session.state != SessionState.IDLE) {
+            // A newer live tick overtook this reply: keep its pose and state, but still take the geometry.
+            snapshot.route?.let { onRouteMetadata(it) }
+            snapshot.corridor?.let { onCorridor(it) }
+            return null
+        }
         onSessionState(snapshot.session)
         snapshot.route?.let { onRouteMetadata(it) }
         snapshot.corridor?.let { onCorridor(it) }
         // Never let a historical nav snapshot resurrect an IDLE session.
         if (snapshot.session.state == SessionState.IDLE) return null
-        return snapshot.nav?.let { onNavTick(it, fromLiveMessage = true) }
+        return nav?.let { onNavTick(it, fromLiveMessage = true) }
     }
+
+    private fun isTerminalLocked(sessionId: String, routeRevision: Int): Boolean =
+        orderingGuard.currentSessionId() == sessionId &&
+            orderingGuard.currentRevision() == routeRevision &&
+            !_uiState.value.sessionState.isActiveSession()
 
     @Synchronized
     fun onPhoneReachabilityChanged(isReachable: Boolean) {

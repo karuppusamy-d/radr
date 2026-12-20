@@ -126,10 +126,7 @@ class WatchNavigationService : Service() {
     private val capabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
         if (info.name != SidecarCapabilities.PHONE) return@OnCapabilityChangedListener
         val reachable = info.nodes.isNotEmpty()
-        WatchSidecarRuntime.onPhoneCapabilityUpdated(reachable)
-        if (reachable) {
-            serviceScope.launch { WatchSidecarRuntime.sendRequestSync(applicationContext) }
-        }
+        WatchSidecarRuntime.onPhoneCapabilityUpdated(applicationContext, reachable)
     }
 
     override fun onCreate() {
@@ -172,9 +169,9 @@ class WatchNavigationService : Service() {
                 startOngoingStatusUpdates()
                 serviceScope.launch {
                     val reachable = WatchSidecarRuntime.resolvePreferredPhoneNodeId(applicationContext) != null
-                    WatchSidecarRuntime.onPhoneCapabilityUpdated(reachable)
+                    WatchSidecarRuntime.onPhoneCapabilityUpdated(applicationContext, reachable)
                     if (reachable) {
-                        WatchSidecarRuntime.sendRequestSync(applicationContext)
+                        WatchSidecarRuntime.requestStartupSync(applicationContext)
                     }
                 }
                 return START_NOT_STICKY

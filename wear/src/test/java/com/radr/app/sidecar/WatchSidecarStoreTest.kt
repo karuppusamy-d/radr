@@ -1,5 +1,6 @@
 package com.radr.app.sidecar
 
+import com.radr.app.presentation.shouldKeepScreenOn
 import com.radr.core.protocol.CorridorLine
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.CorridorRoadClass
@@ -20,6 +21,10 @@ import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -394,14 +399,15 @@ class WatchSidecarStoreTest {
         val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
 
         val arrived = poseTick("s-10", 10).copy(state = SessionState.ARRIVED, routeRevision = 2)
-        val (_, runOnArrival) = applyNavTickAndShouldRunService(store, arrived, fromLiveMessage = true)
+        val (_, runOnArrival, _) = applyNavTickAndShouldRunService(store, arrived, fromLiveMessage = true)
         assertFalse(runOnArrival)
 
         // Delayed older navigating heartbeat must be rejected and keep service stopped.
         val lateHeartbeat = poseTick("s-10", 9).copy(state = SessionState.NAVIGATING, routeRevision = 2)
-        val (lateCue, runOnLateHeartbeat) = applyNavTickAndShouldRunService(store, lateHeartbeat, fromLiveMessage = true)
+        val (lateCue, runOnLateHeartbeat, shouldRequestSync) = applyNavTickAndShouldRunService(store, lateHeartbeat, fromLiveMessage = true)
         assertNull(lateCue)
         assertFalse(runOnLateHeartbeat)
+        assertFalse(shouldRequestSync)
         assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
 
         // Delayed older session payload with lower revision must also keep service stopped.
@@ -425,5 +431,401 @@ class WatchSidecarStoreTest {
         assertNull(syncCue)
         assertFalse(runOnOldSync)
         assertEquals(SessionState.IDLE, store.uiState.value.sessionState)
+    }
+
+    @Test
+    fun localKeepScreenOnToggleSurvivesDelayedPersistedLoadAndIncomingPackets() {
+        val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+        store.setKeepScreenOn(false)
+
+        // A delayed initial DataStore load carrying true must not revert the user's toggle.
+        store.applyPersistedSettings(
+            settings = SettingsPayload(themeId = ThemeId.CITY_GLOW, timestampMs = 1L),
+            themeTokens = null,
+            keepScreenOn = true,
+            notificationPrompted = false,
+        )
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.onSettings(SettingsPayload(themeId = ThemeId.GREEN_CRT, timestampMs = 2L))
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.onNavTick(poseTick("s-keep", 1), fromLiveMessage = true)
+        assertFalse(store.uiState.value.keepScreenOn)
+
+        store.onSyncSnapshot(
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-keep", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 3L),
+                nav = poseTick("s-keep", 2),
+                timestampMs = 3L,
+            ),
+        )
+        assertFalse(store.uiState.value.keepScreenOn)
+    }
+
+    @Test
+    fun recoveryFromStaleOrDisconnectedTriggersSyncAndJumpsToLiveLocation() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        val firstResult = applyNavTickAndShouldRunService(store, poseTick("s-bt", 5), fromLiveMessage = true)
+        assertFalse(firstResult.shouldRequestSync)
+        assertEquals(13.0590, store.uiState.value.riderLatitude!!, 1e-6)
+
+        // Simulate BT off > 15 s so the watch enters STALE with clearGuidance=true and DISCONNECTED.
+        nowMs += SidecarConstants.CLEAR_GUIDANCE_THRESHOLD_MS + 1_000L
+        store.evaluateFreshness()
+        assertEquals(FreshnessState.STALE, store.uiState.value.freshness)
+        assertTrue(store.uiState.value.clearGuidance)
+        store.onPhoneReachabilityChanged(false)
+        assertEquals(FreshnessState.DISCONNECTED, store.uiState.value.freshness)
+
+        // First backlogged live tick after reconnect requests an authoritative SyncSnapshot.
+        val backlogged = poseTick("s-bt", 6).copy(latitude = 13.0591, longitude = 80.2541)
+        val recoverResult = applyNavTickAndShouldRunService(store, backlogged, fromLiveMessage = true)
+        assertTrue(recoverResult.shouldRequestSync)
+        assertEquals(FreshnessState.LIVE, store.uiState.value.freshness)
+
+        // Authoritative SyncSnapshot jumps to live position and higher sequence number.
+        val liveTick = poseTick("s-bt", 20).copy(latitude = 13.0604, longitude = 80.2575)
+        store.onSyncSnapshot(
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-bt", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = nowMs),
+                nav = liveTick,
+                corridor = corridor("s-bt", 3),
+                timestampMs = nowMs,
+            ),
+        )
+        assertEquals(13.0604, store.uiState.value.riderLatitude!!, 1e-6)
+        assertEquals(3L, store.uiState.value.corridor?.sequence)
+
+        // Remaining older backlogged ticks in the queue are dropped.
+        for (staleSeq in 7L..19L) {
+            val dropped = store.onNavTickDetailed(
+                poseTick("s-bt", staleSeq).copy(latitude = 13.0592, longitude = 80.2542),
+                fromLiveMessage = true,
+            )
+            assertFalse(dropped.accepted)
+            assertFalse(dropped.recoveredFromSignalLoss)
+        }
+        assertEquals(13.0604, store.uiState.value.riderLatitude!!, 1e-6)
+
+        // Routine LIVE -> LIVE updates do not trigger REQUEST_SYNC.
+        val nextLive = applyNavTickAndShouldRunService(
+            store,
+            poseTick("s-bt", 21).copy(latitude = 13.0605, longitude = 80.2576),
+            fromLiveMessage = true,
+        )
+        assertFalse(nextLive.shouldRequestSync)
+    }
+
+    @Test
+    fun dataSnapshotAfterSignalLossRequestsAuthoritativeSync() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        store.onNavTick(poseTick("s-snap", 1), fromLiveMessage = true)
+
+        nowMs += SidecarConstants.CLEAR_GUIDANCE_THRESHOLD_MS + 500L
+        store.evaluateFreshness()
+        assertEquals(FreshnessState.STALE, store.uiState.value.freshness)
+
+        val result = applyNavTickAndShouldRunService(
+            store,
+            poseTick("s-snap", 2).copy(latitude = 13.0595, longitude = 80.2545),
+            fromLiveMessage = false,
+        )
+        assertTrue(result.shouldRequestSync)
+    }
+
+    @Test
+    fun sameRevisionStaleSyncCannotResurrectArrivedSession() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+        applyNavTickAndShouldRunService(
+            store,
+            poseTick("s-arr", 100).copy(routeRevision = 2, state = SessionState.NAVIGATING),
+            fromLiveMessage = true,
+        )
+        val (_, runOnArrival, _) = applyNavTickAndShouldRunService(
+            store,
+            poseTick("s-arr", 101).copy(routeRevision = 2, state = SessionState.ARRIVED),
+            fromLiveMessage = true,
+        )
+        assertFalse(runOnArrival)
+
+        // Delayed sync created before arrival carries same revision and older sequence number.
+        val (_, runAfterStaleSync) = applySyncSnapshotAndShouldRunService(
+            store,
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-arr", routeRevision = 2, state = SessionState.NAVIGATING, timestampMs = 9L),
+                nav = poseTick("s-arr", 100).copy(routeRevision = 2, state = SessionState.NAVIGATING),
+                timestampMs = 9L,
+            ),
+        )
+        assertFalse(runAfterStaleSync)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+        assertFalse(shouldKeepScreenOn(store.uiState.value, isAmbient = false))
+
+        // Unsequenced same-revision active session or sync without nav cannot resurrect ARRIVED either.
+        val (_, runAfterNavlessSync) = applySyncSnapshotAndShouldRunService(
+            store,
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-arr", routeRevision = 2, state = SessionState.NAVIGATING, timestampMs = 11L),
+                nav = null,
+                timestampMs = 11L,
+            ),
+        )
+        assertFalse(runAfterNavlessSync)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+        assertFalse(
+            applySessionAndShouldRunService(
+                store,
+                SessionStatePayload(sessionId = "s-arr", routeRevision = 2, state = SessionState.NAVIGATING, timestampMs = 12L),
+            ),
+        )
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+
+        // Same-revision transition to IDLE and higher-revision reroute still work.
+        store.onSessionState(SessionStatePayload(sessionId = "s-arr", routeRevision = 2, state = SessionState.IDLE, timestampMs = 13L))
+        assertEquals(SessionState.IDLE, store.uiState.value.sessionState)
+        store.onSessionState(SessionStatePayload(sessionId = "s-arr", routeRevision = 3, state = SessionState.NAVIGATING, timestampMs = 14L))
+        assertEquals(SessionState.NAVIGATING, store.uiState.value.sessionState)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun failedReconnectSyncRetriesWithoutAnotherDegradedTransition() = runTest {
+        var nowMs = 10_000L
+        var sendCount = 0
+        val results = ArrayDeque(listOf(false, true, true, true))
+        val coordinator = WatchSyncRecoveryCoordinator(
+            scope = this,
+            sendSync = {
+                sendCount += 1
+                results.removeFirstOrNull() ?: false
+            },
+            monotonicClockMs = { nowMs },
+            cooldownMs = 3_000L,
+            retryDelayMs = 1_500L,
+            maxRetries = 2,
+        )
+
+        // Initial reconnect request fails, then a delayed tick arrives inside cooldown with no new degraded edge later.
+        coordinator.markRecoveryNeededAndRequest()
+        runCurrent()
+        assertEquals(1, sendCount)
+
+        nowMs += 500L
+        coordinator.markRecoveryNeededAndRequest()
+        runCurrent()
+        assertEquals(1, sendCount)
+
+        // Trailing retry fires automatically after retryDelayMs without another degraded transition.
+        advanceTimeBy(1_499L)
+        runCurrent()
+        assertEquals(1, sendCount)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(2, sendCount)
+
+        // Once snapshot arrives, pending retries are cancelled.
+        coordinator.onSyncSnapshotReceived()
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(2, sendCount)
+
+        // Unanswered recovery stops at maxRetries.
+        var failCount = 0
+        val bounded = WatchSyncRecoveryCoordinator(
+            scope = this,
+            sendSync = {
+                failCount += 1
+                false
+            },
+            monotonicClockMs = { nowMs },
+            cooldownMs = 3_000L,
+            retryDelayMs = 1_500L,
+            maxRetries = 2,
+        )
+        bounded.markRecoveryNeededAndRequest()
+        runCurrent()
+        assertEquals(1, failCount)
+        advanceTimeBy(20_000L)
+        runCurrent()
+        assertEquals(3, failCount)
+
+        // Session termination cancels scheduled retries.
+        var cancelCount = 0
+        val cancelling = WatchSyncRecoveryCoordinator(
+            scope = this,
+            sendSync = {
+                cancelCount += 1
+                false
+            },
+            monotonicClockMs = { nowMs },
+            cooldownMs = 3_000L,
+            retryDelayMs = 1_500L,
+            maxRetries = 3,
+        )
+        cancelling.markRecoveryNeededAndRequest()
+        runCurrent()
+        assertEquals(1, cancelCount)
+        cancelling.onSessionEnded()
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(1, cancelCount)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun serviceStartupAndCapabilityRecoveryIssueOnlyOneSync() = runTest {
+        var nowMs = 10_000L
+        var sendCount = 0
+        val coordinator = WatchSyncRecoveryCoordinator(
+            scope = this,
+            sendSync = {
+                sendCount += 1
+                true
+            },
+            monotonicClockMs = { nowMs },
+            cooldownMs = 3_000L,
+            retryDelayMs = 1_500L,
+            maxRetries = 3,
+        )
+
+        coordinator.markRecoveryNeededAndRequest()
+        coordinator.requestStartupSync()
+        coordinator.requestStartupSync()
+        runCurrent()
+        assertEquals(1, sendCount)
+        coordinator.onSyncSnapshotReceived()
+
+        // After cooldown expires and no send is in flight, a subsequent startup sync is allowed.
+        nowMs += 3_000L
+        coordinator.requestStartupSync()
+        runCurrent()
+        assertEquals(2, sendCount)
+
+        assertFalse(shouldRequestSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING, isPhoneReachable = false), isReachable = false))
+        assertTrue(shouldRequestSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING, isPhoneReachable = false), isReachable = true))
+        assertTrue(shouldRequestSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING, isPhoneReachable = true, freshness = FreshnessState.STALE), isReachable = true))
+        assertTrue(shouldRequestSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING, isPhoneReachable = true, clearGuidance = true), isReachable = true))
+        assertFalse(shouldRequestSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING, isPhoneReachable = true, freshness = FreshnessState.LIVE), isReachable = true))
+    }
+
+    @Test
+    fun idlePhoneReachableRequestsSingleSyncInsteadOfRecoveryRetries() {
+        val idle = WatchHudUiState(sessionState = SessionState.IDLE, isPhoneReachable = false)
+        assertFalse(shouldRequestSyncOnPhoneReachable(idle, isReachable = true))
+        assertTrue(shouldRequestIdleSyncOnPhoneReachable(idle, isReachable = true))
+        assertFalse(shouldRequestIdleSyncOnPhoneReachable(idle, isReachable = false))
+        assertFalse(shouldRequestIdleSyncOnPhoneReachable(WatchHudUiState(sessionState = SessionState.NAVIGATING), isReachable = true))
+    }
+
+    @Test
+    fun terminalSessionDataItemBeforeTerminalTickBlocksDelayedActiveNav() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+        applyNavTickAndShouldRunService(store, poseTick("s-term", 100), fromLiveMessage = true)
+        // Unsequenced ARRIVED session DataItem lands before the terminal NAV tick.
+        assertFalse(
+            applySessionAndShouldRunService(
+                store,
+                SessionStatePayload(sessionId = "s-term", routeRevision = 1, state = SessionState.ARRIVED, timestampMs = 11L),
+            ),
+        )
+
+        val (_, runAfterSync) = applySyncSnapshotAndShouldRunService(
+            store,
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-term", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 10L),
+                nav = poseTick("s-term", 101),
+                corridor = corridor("s-term", 5),
+                timestampMs = 10L,
+            ),
+        )
+        assertFalse(runAfterSync)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+        assertNull(store.uiState.value.corridor)
+
+        val delayedLive = applyNavTickAndShouldRunService(store, poseTick("s-term", 102), fromLiveMessage = true)
+        assertFalse(delayedLive.shouldRunService)
+        assertEquals(SessionState.ARRIVED, store.uiState.value.sessionState)
+
+        // A reroute on a higher revision still starts guidance again.
+        val reroute = applyNavTickAndShouldRunService(store, poseTick("s-term", 103).copy(routeRevision = 2), fromLiveMessage = true)
+        assertTrue(reroute.shouldRunService)
+        assertEquals(SessionState.NAVIGATING, store.uiState.value.sessionState)
+    }
+
+    @Test
+    fun overtakenSyncSnapshotStillAppliesRouteAndCorridor() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+        store.onSessionState(SessionStatePayload(sessionId = "s-ov", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 1L))
+        store.onNavTick(poseTick("s-ov", 6).copy(latitude = 13.0600), fromLiveMessage = true)
+
+        store.onSyncSnapshot(
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-ov", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L),
+                route = route("s-ov", 1),
+                nav = poseTick("s-ov", 5),
+                corridor = corridor("s-ov", 2),
+                timestampMs = 2L,
+            ),
+        )
+        assertNotNull(store.uiState.value.route)
+        assertEquals(2L, store.uiState.value.corridor?.sequence)
+        assertEquals(13.0600, store.uiState.value.riderLatitude!!, 1e-6)
+        assertEquals(SessionState.NAVIGATING, store.uiState.value.sessionState)
+    }
+
+    @Test
+    fun overtakenSyncCannotReplaceNewerRerouteGeometry() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+        store.onSessionState(SessionStatePayload(sessionId = "s-rr", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 1L))
+        store.onNavTick(poseTick("s-rr", 6), fromLiveMessage = true)
+        // Reroute geometry lands ahead of its session state and first NAV tick.
+        store.onRouteMetadata(route("s-rr", 2))
+        assertEquals(2, store.uiState.value.route?.revision)
+
+        store.onSyncSnapshot(
+            SyncSnapshotPayload(
+                session = SessionStatePayload(sessionId = "s-rr", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L),
+                route = route("s-rr", 1),
+                nav = poseTick("s-rr", 5),
+                timestampMs = 2L,
+            ),
+        )
+        assertEquals(2, store.uiState.value.route?.revision)
+    }
+
+    @Test
+    fun navGapFromPreviousRideDoesNotTriggerRecoveryOnNewSession() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        store.onNavTick(poseTick("s-a", 1), fromLiveMessage = true)
+        store.onSessionState(SessionStatePayload(sessionId = "s-a", routeRevision = 1, state = SessionState.IDLE, timestampMs = 2L))
+
+        nowMs += SidecarConstants.DELAYED_THRESHOLD_MS + 5_000L
+        store.onSessionState(SessionStatePayload(sessionId = "s-b", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 3L))
+        assertFalse(applyNavTickAndShouldRunService(store, poseTick("s-b", 1), fromLiveMessage = true).shouldRequestSync)
+    }
+
+    @Test
+    fun sessionDataItemDuringSignalLossStillTriggersRecoverySync() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        store.onNavTick(poseTick("s-gap", 1), fromLiveMessage = true)
+
+        nowMs += SidecarConstants.CLEAR_GUIDANCE_THRESHOLD_MS + 500L
+        store.evaluateFreshness()
+        assertTrue(store.uiState.value.clearGuidance)
+        // A session DataItem refreshes packet age without carrying a pose.
+        store.onSessionState(SessionStatePayload(sessionId = "s-gap", routeRevision = 1, state = SessionState.OFF_ROUTE, timestampMs = 2L))
+        assertFalse(store.uiState.value.clearGuidance)
+        assertTrue(applyNavTickAndShouldRunService(store, poseTick("s-gap", 2), fromLiveMessage = true).shouldRequestSync)
+
+        // Same gap without any freshness evaluation in between.
+        nowMs += SidecarConstants.DELAYED_THRESHOLD_MS + 500L
+        assertTrue(applyNavTickAndShouldRunService(store, poseTick("s-gap", 3), fromLiveMessage = true).shouldRequestSync)
+        nowMs += 1_000L
+        assertFalse(applyNavTickAndShouldRunService(store, poseTick("s-gap", 4), fromLiveMessage = true).shouldRequestSync)
     }
 }
