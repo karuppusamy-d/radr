@@ -84,14 +84,11 @@ class AppContainer(context: Context) {
             ?.takeIf { it.isFile && it.length() > 0L }
 
     private fun preferredInstalledPack(): InstalledRegionPack? {
-        val packs = offlineRegionStore.listInstalledPacks()
-        if (packs.isEmpty()) return null
-        val preferred = preferredRegion
-        if (preferred != null) {
-            val preferredId = OfflineRegionStore.extractPackRegionId(preferred) ?: preferred
-            packs.firstOrNull { it.manifest.regionId == preferredId }?.let { return it }
+        preferredRegion?.let { preferred ->
+            val id = OfflineRegionStore.extractPackRegionId(preferred) ?: preferred
+            offlineRegionStore.getInstalledPack(id)?.let { return it }
         }
-        return packs.first()
+        return offlineRegionStore.listInstalledPacks().firstOrNull()
     }
 
     val offlineValhallaRouter = OfflineValhallaRouter(tileSource = ::activeValhallaTileSource)
