@@ -13,6 +13,7 @@ All additions are optional on the wire and documented in [specs/sidecar-protocol
 - **HUD style**: `WatchHudStyle` (`CHASE_RADAR_2D`, `CHASE_RADAR_3D`, `TURN_ONLY`) in settings, plus the `SET_HUD_STYLE` command and a `tid` theme key on `SET_THEME`.
 - **Tests**: `SidecarHudExtensionsTest` covers golden JSON for the new payloads, legacy decoding without the new fields, unknown enum fallback, polyline round-trips, simplification budgets and token sanitizing.
 
+The 10 built-in themes are Dusk Slate, Phosphor (default), Voltage, Synthwave, Wireframe, Pit Lane, Lapis, Deep Sweep, Wet Asphalt and Moonless. Their wire keys reuse the `ThemeId` enum names so an older peer still resolves a matching built-in.
 
 ## Phone app (`:app`)
 

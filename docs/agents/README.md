@@ -9,15 +9,12 @@ The repository supports several coding agents from one set of files. Rules, skil
 | [AGENTS.md](../../AGENTS.md) | Shared project context: formatting rules, skills, how to check prose, repository orientation. Every agent except Claude Code reads it natively. |
 | [CLAUDE.md](../../CLAUDE.md) | Two imports: `AGENTS.md` and the rules. Claude Code does not read `AGENTS.md` on its own, so keep it. |
 | [.agents/rules/agent-instructions.md](../../.agents/rules/agent-instructions.md) | The always-on operating rules (Rules 1 to 13). Its `trigger: always_on` frontmatter is what Antigravity needs to load it. |
-| [.agents/skills/](../../.agents/skills/) | One folder per skill, each with a `SKILL.md`. Includes official Flutter/Dart skills, design (`impeccable`), and workflow skills (`commit-message-generator`, `split-commits`, `council`, `independent-fix-review`). |
+| [.agents/skills/](../../.agents/skills/) | One folder per skill, each with a `SKILL.md`. The repository ships the workflow skills (`commit-message-generator`, `split-commits`, `council`, `independent-fix-review`); third-party skills are installed locally and git-ignored (see [Third-party skills](#third-party-skills)). |
 | [.agents/hooks/check-prose.mjs](../../.agents/hooks/check-prose.mjs) | The Rule 10 (comments of one or two lines), Rule 11 (no hard-wrapped prose or comments) and ASCII check across Markdown, Dart, Kotlin, and JS/TS files. |
 | [.claude/skills](../../.claude/skills) | Committed relative symlink to `../.agents/skills`. |
 | [.claude/settings.json](../../.claude/settings.json) | Claude Code hooks (runs the prose check after every edit). |
 | [.githooks/commit-msg](../../.githooks/commit-msg) | Rejects AI attribution in commit messages (Rule 13). Enable once per clone with `git config core.hooksPath .githooks`. |
-| [.mcp.json](../../.mcp.json) | MCP servers for Claude Code (`dart mcp-server`). |
-| [.vscode/mcp.json](../../.vscode/mcp.json) | The same MCP servers for VS Code (GitHub Copilot). |
-| [opencode.json](../../opencode.json) | OpenCode: loads the rules file through `instructions` and lists the MCP servers. |
-| [.codex/config.toml](../../.codex/config.toml) | Codex: the MCP servers. Codex loads it only after you trust the project. |
+| [opencode.json](../../opencode.json) | OpenCode: loads the rules file through `instructions`. |
 | [.gemini/settings.json](../../.gemini/settings.json) | Gemini CLI: reads `AGENTS.md` as its context file instead of `GEMINI.md`. |
 
 
@@ -29,7 +26,6 @@ The repository supports several coding agents from one set of files. Rules, skil
 | Always-on rules | imported by `CLAUDE.md` | `AGENTS.md` tells it to read the file | `.agents/rules/` | `instructions` in `opencode.json` | `AGENTS.md` tells the agent to read the file |
 | Skills | `.claude/skills` symlink | `.agents/skills` | `.agents/skills` | `.agents/skills` | varies; most read `.agents/skills` or `.claude/skills` |
 | Invoking a skill | `/<name>` or automatic | `$<name>` or automatic | `/<name>` or automatic | `@<name>` or automatic | varies |
-| MCP servers | `.mcp.json` | `.codex/config.toml` (trusted projects) | your global config (`agy mcp add`) | `opencode.json` | Copilot: `.vscode/mcp.json`; others: the agent's own config |
 | Prose check | automatic, after every edit | run it by hand | run it by hand | run it by hand | run it by hand |
 
 OpenCode finds every skill twice, through `.claude/skills` and `.agents/skills`. Both paths lead to the same folder, and OpenCode keeps one copy, so nothing needs changing.
@@ -42,24 +38,23 @@ OpenCode finds every skill twice, through `.claude/skills` and `.agents/skills`.
 4. If the skill needs a tool only one agent has, add a `compatibility` line to the frontmatter naming that agent.
 5. Keep `SKILL.md` under 24 KB, the most Antigravity reads.
 
+### Third-party skills
+
+Third-party skills are not committed: they would need their upstream license files, and their text is not ours to edit. Each one is git-ignored in [.gitignore](../../.gitignore), so install the ones you want locally:
+
+| Skill | Source | Install |
+| --- | --- | --- |
+| `adaptive`, `edge-to-edge`, `jetpack-compose-performance`, `wear-compose-m3` | [android/skills](https://github.com/android/skills) (Apache 2.0) | `npx skills add android/skills --project --agent universal --yes --skill <skill-name>` |
+| `mobile-android-design` | [wshobson/agents](https://github.com/wshobson/agents) | `npx skills add wshobson/agents --project --agent universal --yes --skill mobile-android-design` |
+| `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0, 4.11.1) | Copy its skill folder to `.agents/skills/impeccable/`. Its `scripts/impeccable` launcher downloads the platform engine on first use and checks it against `scripts/engine-checksums.txt`. |
+
 The skills CLI maintains a local lockfile.
-
-```bash
-npx skills update
-npx skills add flutter/agent-plugins --project --agent universal --yes --skill <skill-name>
-```
-
-Remove a third-party skill by deleting its folder and its `skills-lock.json` entry together.
-
-`impeccable` (4.11.1, Apache 2.0, from [pbakaus/impeccable](https://github.com/pbakaus/impeccable)) is copied in directly rather than tracked in `skills-lock.json`. Its `scripts/impeccable` launcher downloads the platform engine on first use and checks it against `scripts/engine-checksums.txt`; no binary is committed. It is listed in `COPIED_SKILLS` in [check-prose.mjs](../../.agents/hooks/check-prose.mjs) so the prose check leaves its upstream text alone.
 
 There is no separate commands or workflows folder. Antigravity has deprecated `.agent/workflows` in favour of `.agents/skills`, Codex and OpenCode never read workflows, and Claude Code lists every skill as a slash command.
 
 ## MCP servers
 
-The Dart and Flutter MCP server (`dart mcp-server`, bundled with Dart 3.9+ / Flutter 3.35+) is configured in four files, each in its own tool's format: [.mcp.json](../../.mcp.json) (Claude Code), [.vscode/mcp.json](../../.vscode/mcp.json) (VS Code), [opencode.json](../../opencode.json) and [.codex/config.toml](../../.codex/config.toml). When you add, remove or rename a server, change all four. Codex reads its file only for a trusted project; it asks the first time you start it in the repo, or add `[projects."<repo path>"]` with `trust_level = "trusted"` to `~/.codex/config.toml`. Antigravity has no project-level MCP file, so add it once with `agy mcp add dart -- dart mcp-server`.
-
-Make sure the Flutter/Dart SDK `bin` directory is on `PATH` so agents can launch `dart mcp-server`.
+The repository configures no MCP servers. Add any you want in your own agent config.
 
 ## Git hooks
 

@@ -28,3 +28,4 @@ Last updated: 2026-12-20.
 - [x] First-run rider-distraction notice (safety dialog in `ui/RadrApp.kt`, re-openable from Settings > Extras) and motion-lockout search guard (`RiderSafetyPolicy`) enabled.
 - [x] `ACCESS_BACKGROUND_LOCATION` is not requested; `NavigationService` starts only from foreground phone UI after fine location grant.
 - [x] Account & Cloud Sync is local-first with no backend or third-party auth SDK configured; saved pins, the ride log and custom themes stay in app storage until an opt-in, end-to-end encrypted backend exists.
+- [x] All 10 built-in theme names are original (Dusk Slate, Phosphor, Voltage, Synthwave, Wireframe, Pit Lane, Lapis, Deep Sweep, Wet Asphalt, Moonless), 2026-12-20.

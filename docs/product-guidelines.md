@@ -24,7 +24,6 @@ This document preserves Radr's core product architecture, HUD visual design rule
 - `app/` holds the initial Kotlin / Jetpack Compose phone scaffolding and the MapLibre Native dependency. Maps come from offline PMTiles files and turn-by-turn navigation is planned on Ferrostar; see [map-stack.md](map-stack.md).
 - `wear/` holds the initial Kotlin / Compose for Wear OS companion scaffolding and Wearable Data Layer listener stub.
 - Gradle, AGP, Kotlin and SDK levels for both modules, and why `targetSdk` trails `compileSdk`, are in [build-toolchain.md](build-toolchain.md).
-- For Flutter development, follow the installed `flutter-*` and `dart-*` skills under `.agents/skills/` (layered UI/Logic/Data architecture, widget/integration tests, declarative routing, responsive layouts, and Dart static analysis).
 
 ## Feature and Debugging Checklists
 

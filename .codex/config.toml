@@ -1,5 +1,0 @@
-# Project config for Codex; it loads only once this folder is a trusted project. Keep the servers in step with .mcp.json (docs/agents/README.md).
-
-[mcp_servers.dart]
-command = "dart"
-args = ["mcp-server"]

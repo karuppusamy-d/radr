@@ -26,7 +26,7 @@ Fix what it names in the same pass, and never reflow text your change did not to
 
 Skills live in [`.agents/skills/<name>/SKILL.md`](.agents/skills/), with `name` (matching the folder) and `description` frontmatter. Claude Code reads them through the committed [`.claude/skills`](.claude/skills) symlink; Codex, OpenCode and Antigravity read `.agents/skills` directly. Claude Code and `agy` offer each skill as `/<name>`; in Codex, mention it as `$<name>`; in OpenCode, as `@<name>`. A skill whose frontmatter has a `compatibility` line runs only in the agent it names.
 
-Official Flutter and Dart skills from `flutter/agent-plugins` are pinned i.
+Third-party skills (Android Compose and Wear OS from `android/skills`, `mobile-android-design`, `impeccable`) are git-ignored and installed locally; [docs/agents/README.md](docs/agents/README.md#third-party-skills) lists their sources and install commands.
 
 After fixing confirmed findings from a code or security review, load [`independent-fix-review`](.agents/skills/independent-fix-review/SKILL.md) to prove each regression test fails without its fix and to check the patch with two fresh reviewers. See [docs/agents/independent-fix-review.md](docs/agents/independent-fix-review.md).
 
