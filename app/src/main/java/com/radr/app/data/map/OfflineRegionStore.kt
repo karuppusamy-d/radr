@@ -144,15 +144,28 @@ class OfflineRegionStore(
     fun stagingDirFor(regionId: String): File =
         File(File(regionsDir, STAGING_DIR_NAME), sanitizeRegionId(regionId))
 
+    // Budget only the files that saving this manifest will actually reclaim.
+    private fun obsoleteStagingFiles(manifest: RegionPackManifest): List<File> {
+        val previous = loadStagingManifest(manifest.regionId) ?: return emptyList()
+        val staging = stagingDirFor(manifest.regionId)
+        return previous.files.filterNot { old ->
+            manifest.files.any { it.filename == old.filename && it.sha256.equals(old.sha256, ignoreCase = true) }
+        }.flatMap { old ->
+            listOf(File(staging, old.filename), File(staging, "${old.filename}.part"))
+        }
+    }
+
     fun saveStagingManifest(manifest: RegionPackManifest) {
         val staging = stagingDirFor(manifest.regionId)
         if (!staging.exists() && !staging.mkdirs()) {
             throw IOException("Failed to create staging directory for ${manifest.regionId}")
         }
+        for (obsolete in obsoleteStagingFiles(manifest)) {
+            if (obsolete.exists() && !obsolete.delete()) throw IOException("Cannot discard stale ${obsolete.name}")
+        }
         val part = File(staging, "$MANIFEST_FILE_NAME.part")
         val target = File(staging, MANIFEST_FILE_NAME)
         part.writeText(RegionCatalogJson.encodeManifest(manifest), Charsets.UTF_8)
-        if (target.exists()) target.delete()
         if (!part.renameTo(target)) {
             part.delete()
             throw IOException("Failed to write staging manifest for ${manifest.regionId}")
@@ -180,10 +193,25 @@ class OfflineRegionStore(
             ?: emptyList()
     }
 
-    fun stagedBytesFor(manifest: RegionPackManifest): Long {
+    internal fun retainedStagingBytes(regionId: String): Long {
+        // An unreadable manifest after a storage failure must not stop the WorkManager observer.
+        val staged = try {
+            loadStagingManifest(regionId)
+        } catch (_: IOException) {
+            null
+        }
+        return staged?.let { countStagedBytes(it) } ?: 0L
+    }
+
+    fun stagedBytesFor(manifest: RegionPackManifest): Long =
+        countStagedBytes(manifest, loadStagingManifest(manifest.regionId))
+
+    private fun countStagedBytes(manifest: RegionPackManifest, previous: RegionPackManifest? = null): Long {
         val staging = stagingDirFor(manifest.regionId)
         if (!staging.isDirectory) return 0L
         return manifest.files.sumOf { spec ->
+            val old = previous?.files?.find { it.filename == spec.filename }
+            if (old != null && !old.sha256.equals(spec.sha256, ignoreCase = true)) return@sumOf 0L
             val verified = File(staging, spec.filename)
             val partial = File(staging, "${spec.filename}.part")
             when {
@@ -214,7 +242,8 @@ class OfflineRegionStore(
         availableBytes: Long,
         existingStagedBytes: Long = stagedBytesFor(manifest),
     ): StorageBudgetCheck {
-        val required = estimateRequiredBytes(manifest, existingStagedBytes)
+        val reclaimable = obsoleteStagingFiles(manifest).filter { it.isFile }.sumOf { it.length() }
+        val required = (estimateRequiredBytes(manifest, existingStagedBytes) - reclaimable).coerceAtLeast(0L)
         val sufficient = availableBytes >= required
         return StorageBudgetCheck(
             requiredBytes = required,
@@ -270,9 +299,6 @@ class OfflineRegionStore(
         }
 
         try {
-            val targetMap = File(unpackDir, RegionPackManifest.FILE_MAP_PMTILES)
-            moveOrCopyFile(stagedMap, targetMap)
-
             val targetValhallaTar = File(unpackDir, VALHALLA_TILES_FILE_NAME)
             ZstdDecompressor.decompressFile(
                 source = stagedValhalla,
@@ -295,7 +321,15 @@ class OfflineRegionStore(
             manifestTarget.writeText(RegionCatalogJson.encodeManifest(manifest), Charsets.UTF_8)
 
             val finalDir = File(regionsDir, safeId)
-            atomicSwapDirectory(unpackDir, finalDir)
+            // Retain the largest verified artifact in staging until both extractions succeed.
+            val targetMap = File(unpackDir, RegionPackManifest.FILE_MAP_PMTILES)
+            moveOrCopyFile(stagedMap, targetMap)
+            try {
+                atomicSwapDirectory(unpackDir, finalDir)
+            } catch (e: IOException) {
+                if (!stagedMap.exists()) targetMap.renameTo(stagedMap)
+                throw e
+            }
             stagingDir.deleteRecursively()
 
             loadInstalledPack(finalDir)

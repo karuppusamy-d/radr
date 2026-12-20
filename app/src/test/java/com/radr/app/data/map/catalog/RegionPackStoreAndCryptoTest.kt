@@ -114,6 +114,7 @@ class RegionPackStoreAndCryptoTest {
             },
         )
         assertTrue(store.installPackFromStaging(corruptUncompressedV3).isFailure)
+        assertEquals(stagedV3.totalCompressedBytes, store.stagedBytesFor(stagedV3))
         assertEquals("2026-04-15T00:00:00Z", store.getInstalledPack("in-tamil-nadu")?.manifest?.buildDate)
         assertTrue(installedV2.placesDbFile.readBytes().toString(Charsets.ISO_8859_1).contains("v2-places"))
 
