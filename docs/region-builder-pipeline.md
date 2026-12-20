@@ -377,7 +377,8 @@ What a run does:
 If the driver is killed with `SIGKILL`, loses its laptop, or ran with `--keep-server`, the provider's `status` lists what is left and `cleanup` deletes it after a prompt. A GCP spot VM can be preempted mid-build; the regions it had not finished fail, and their logs are lost with the VM.
 
 
-Not yet exercised against live GCP, Hetzner and R2 accounts: the driver, both providers and `r2.sh` were run against fake `gcloud`, `hcloud`, `ssh`, `curl` and `rclone` binaries, the dry runs against the real scripts, and every builder step locally; the first real run is a follow-up in [`todo/progress.md`](../todo/progress.md).
+
+The driver reads the R2 keys only from the environment and never writes them anywhere. To avoid exporting them in every shell, keep them in the macOS Keychain and read them in a wrapper, as shown in [`infra/README.md`](../tools/region-builder/infra/README.md#keeping-the-r2-keys-out-of-files).
 
 ## Measured sizes
 
@@ -391,7 +392,7 @@ Full `build` runs on 2026-12-20 from Geofabrik extracts with OSM snapshot 2026-1
 | Goa (`in-goa`, two zone extracts) | 8,855,047 | 6,508,800 | 4,969,884 (14,510,080) | 654,640 (2,068,480) | 11.6 MiB | 22.0 MiB | 107 s |
 | Tamil Nadu (`in-tamil-nadu`) | 127,177,211 | 96,785,885 | 147,549,328 (448,307,200) | 6,186,362 (21,536,768) | 238.9 MiB | 540.4 MiB | 292 s |
 
-Small packs take 80-110 s because Planetiler spends about 70 s reading the global sources whatever the region size. Tamil Nadu is the largest launch state and lands at 239 MiB, inside the 150-350 MB budget. Routing is 59% of the download, the map 39% and search 2%. Its stage times were source 12 s, map 159 s, routing 86 s, search 32 s, verify and hash 4 s, and it ran in the 8 GB VM without running out of memory. On the default build VMs (8 vCPU `c4a-highmem-8` on GCP, 16 vCPU `ccx43` on Hetzner, both 64 GB) each state should take a few minutes, so all seven enabled states should fit in one to two hours of VM time including the image build and downloads; the first live run will measure it.
+Small packs take 80-110 s because Planetiler spends about 70 s reading the global sources whatever the region size. Tamil Nadu is the largest launch state and lands at 239 MiB, inside the 150-350 MB budget. Routing is 59% of the download, the map 39% and search 2%. Its stage times were source 12 s, map 159 s, routing 86 s, search 32 s, verify and hash 4 s, and it ran in the 8 GB VM without running out of memory. On GCP's 8 vCPU `c4a-highmem-8` with a 24g heap, Goa took 396 s, most of it first-time downloads that later regions reuse, and came out at the same 11.6 MiB.
 
 What the stripping saves, measured on the Tamil Nadu z14 tiles (uncompressed MVT bytes): landuse 5.6 MB to 2.5 MB, POIs 1.7 MB to 0.9 MB (before the rider overlay adds 8,553 points), places 3.7 MB to 2.5 MB, roads 37.0 MB to 34.2 MB. Capping at zoom 14 removes the zoom 15 building and POI detail altogether. In Valhalla, turning pedestrian ways off cut the tile extract by 17-58% (Andorra, Monaco).
 
@@ -403,7 +404,7 @@ Verification evidence from the Tamil Nadu pack (in `build-report.json`): all eig
 
 ## Known limits and follow-ups
 
-- The first live monthly run (GCP or Hetzner, and R2) has not happened yet; see [`todo/progress.md`](../todo/progress.md).
+- Only Goa has been built live (GCP, `--skip-publish`). A full run with R2 publishing, and any Hetzner run, have not happened yet; see [`todo/progress.md`](../todo/progress.md).
 - The rider overlay reads nodes and closed ways; a fuel station or parking mapped only as a multipolygon relation is missed.
 - `monthly-build.sh` ships `git archive HEAD`, so `tools/region-builder` must be committed before the first real run.
 - Search ranking was tuned on Monaco, Andorra, Goa, the fixture and Tamil Nadu spot checks; tune it with real rider queries, including Tamil input. Same-named streets of the same kind in different towns collapse to the best-scoring one per result page, and one-letter prefixes take 20-36 ms on the dev VM.

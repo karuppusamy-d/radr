@@ -78,6 +78,27 @@ mb --all-enabled                           # the monthly run: builds, publishes,
 
 
 
+### Keeping the R2 keys out of files
+
+A publishing run needs `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` in its environment, every time; the driver never stores them. On macOS, keep the two keys in the login Keychain and read them in the wrapper, so they exist only for each run and never in a file or your shell's exported environment:
+
+```sh
+# Once; each command asks for the value
+security add-generic-password -a "$USER" -s radr-r2-access-key-id -w
+security add-generic-password -a "$USER" -s radr-r2-secret-access-key -w
+```
+
+```sh
+# In ~/.zshrc; the account ID and bucket name are not secret
+export RADR_GCP_PROJECT=my-radr-project
+mb() {
+  R2_ACCOUNT_ID=<cloudflare account id> R2_BUCKET=radr-packs \
+  R2_ACCESS_KEY_ID="$(security find-generic-password -a "$USER" -s radr-r2-access-key-id -w)" \
+  R2_SECRET_ACCESS_KEY="$(security find-generic-password -a "$USER" -s radr-r2-secret-access-key -w)" \
+  tools/region-builder/monthly-build.sh --provider gcp "$@"
+}
+```
+
 ## When something is left behind
 
 The driver calls `vm-delete` from an `EXIT` trap unless you pass `--keep-server`. A failed deletion makes the run fail. Check for orphans after a cleanup failure, a lost laptop or a `SIGKILL`. Each provider lists and removes its builder VMs by label:
