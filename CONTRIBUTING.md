@@ -10,10 +10,10 @@ Thanks for helping build Radr. This page covers how to propose a change and what
 
 ## Contributor License Agreement
 
-All contributions are accepted under the [Contributor License Agreement](CLA.md). It lets the maintainer ship the official Google Play build, which links proprietary Play libraries, alongside the GPLv3 source, and covers the AGPLv3 backend in `backend/worker/`. You keep the copyright in your work. Add this line to your pull request description:
+All contributions are accepted under the [Contributor License Agreement](CLA.md). It lets the maintainer ship the official Google Play build, which links proprietary Play libraries, alongside the GPLv3 source, and covers the AGPLv3 backend in `backend/worker/`. You keep the copyright in your work. Tick the CLA box in the pull request template, or add this line to the description exactly as written; the CLA check looks for it:
 
 ```
-I agree to the Radr CLA in CLA.md
+- [x] I agree to the Radr CLA in CLA.md
 ```
 
 ## Setting up
@@ -24,10 +24,11 @@ I agree to the Radr CLA in CLA.md
 
 ## Making a change
 
-- Keep each pull request to one concern, and branch from `main`.
+- Keep each pull request to one concern. Branch from `development` and open the pull request against `development`; `main` only receives releases (see [docs/release-process.md](docs/release-process.md)).
 - Use [Conventional Commits](https://www.conventionalcommits.org/) with a scope, for example `fix(wear): keep the HUD awake during a ride`. Run `git log --oneline` to see the scopes in use.
 - Add or update tests for behavior changes. Unit tests must not depend on the network or a live device.
 - Document a new feature under [`docs/`](docs/) and keep existing docs accurate.
+- Add a release note: after opening the pull request, add `changelog.d/<PR number>.<type>.md` as described in [changelog.d/README.md](changelog.d/README.md). Use the `internal` type for a change riders will not notice.
 - Write comments that explain why, not what, in one or two lines. Write each Markdown paragraph on a single line, without hard wrapping.
 
 ## Checks before opening a pull request
@@ -38,7 +39,7 @@ I agree to the Radr CLA in CLA.md
 ./gradlew :app:assembleFossDebug :wear:assembleDebug
 ```
 
-For changes under `tools/region-builder/`, also run its test suite inside the builder image with `tools/region-builder/build.sh --no-build --dev test` (see [docs/region-builder-pipeline.md](docs/region-builder-pipeline.md)).
+CI runs these and the PR checks (title, commit messages, release note and CLA) on every pull request; [docs/release-process.md](docs/release-process.md#checks-on-every-pull-request) lists them. For changes under `tools/region-builder/`, also run its test suite inside the builder image with `tools/region-builder/build.sh --no-build --dev test` (see [docs/region-builder-pipeline.md](docs/region-builder-pipeline.md)).
 
 ## Safety
 

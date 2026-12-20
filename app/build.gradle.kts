@@ -29,8 +29,8 @@ android {
         applicationId = "com.radr.app"
         minSdk = 25
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10
+        versionName = rootProject.extra["radrVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")

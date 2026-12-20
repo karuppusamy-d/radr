@@ -10,10 +10,13 @@
 /.idea/deploymentTargetSelector.xml
 .DS_Store
 /build
+# The CycloneDX plugin writes an SBOM for the :core container project too.
+/core/build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+__pycache__/
 
 # Temporary and agent-local files
 tmp

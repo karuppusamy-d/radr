@@ -37,7 +37,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Persist whether a recovered ride used live GPS so Resume restarts it the same way; today Resume always replays, as in M2 (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
 - [ ] Pause the follow camera when the rider pans the map during a ride; `MapLibreHudView` has no pan callback yet, so follow mode re-centres on every fix.
 - [ ] Format the navigation notification with `RadrFormat.instruction` and the rider's units instead of the raw `TURN_RIGHT in 1026m` text (`navigation/NavigationService.kt`).
-- [ ] Decide the release `versionName` (the prototype footer shows `v0.3.0-beta`; `app/build.gradle.kts` still says `1.0`).
+- [x] Decide the release `versionName`: both apps read `version.properties` (baseline 0.1.0, pre-1.0 until GA), and the release flow derives each version from the release notes (`docs/release-process.md`). The prototype footer still shows `v0.3.0-beta`.
 - [ ] Validate on real hardware: Chase Radar 3D frame time and battery on a physical watch, corridor refresh on real rides, and `radr_watch_v1` capability replication on paired devices.
 - [ ] Validate Wear OS 6 keep-awake and AOD fixes on hardware: active-ride `KEEP_SCREEN_ON`, idle and arrived screen sleep, AOD > 25 s with `POST_NOTIFICATIONS` granted vs denied plus Settings recovery, `onTimeout()` / background-start resume notification, and verifying `vis only` / `doLaunchHomeActivity` is cleared when granted (`wear/src/main/java/com/radr/app/presentation/MainActivity.kt`, `WatchHudApp.kt`, `WatchNavigationService.kt`). Hardware run 2026-12-20 on the review build: active-ride keep-awake, toggle, idle/arrived sleep, AOD in and out with notifications granted, Bluetooth drop recovery (also in AOD) and arrival under Bluetooth flaps all passed; with notifications denied, AOD sends the watch to the watch face as expected. Still to check: Settings recovery after re-granting notifications, and the `onTimeout()` / background-start resume notification.
 - [ ] Validate phone permission prompts and sleep-resilience fixes on hardware: startup + ride-start Location and `POST_NOTIFICATIONS` prompts, permanent-denial Settings fallback, and locked/sleeping phone continuous Sidecar sync without watch `DELAYED` / `Reconnecting...` (`app/src/main/java/com/radr/app/ui/RadrApp.kt`, `navigation/NavigationService.kt`, `navigation/NavigationWakeLock.kt`). Locked, pocketed phone for 5 min or more (device test C3) was not run on 2026-12-20.
@@ -83,7 +83,6 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 ### v1 open-core M2 - Region Builder Pipeline
 - [ ] `check-r2` leaves its probe behind when the write reports a failure that still stored the object (R2's 501 did); delete `_radr-probe/` leftovers in the probe itself, or always try the delete and accept "not found" (`tools/region-builder/radr_region_builder/publish.py` `check_bucket`).
 - [ ] Consider replacing Ubuntu's rclone 1.60.1 (late 2022) in the builder image with a pinned, checksummed upstream release, as `pmtiles` is; test it with `tests/test_r2_rclone.py` first (`tools/region-builder/Dockerfile`).
-- [ ] Rerun `monthly-build.sh --provider gcp --regions in-telangana,in-puducherry` to publish the two missing states. Measure disk usage and validate the Hetzner provider.
 - [ ] Rerun `monthly-build.sh --provider gcp --regions in-telangana,in-puducherry` to publish the two missing states, then replace the 35-60 minute estimate in `tools/region-builder/infra/gcp/README.md` and `tools/region-builder/infra/README.md` with the measured run. Consider printing `df` in the driver summary. Hetzner (`--provider hetzner`) stays untested until there is an account.
 - [ ] Add Kerala, Karnataka, Andhra Pradesh and Telangana to the measured sizes table in `docs/region-builder-pipeline.md` (built on GCP on 2026-12-20).
 - [ ] R2 retention: nothing deletes old immutable builds under `packs/<region_id>/<build_id>/`. An age-based lifecycle rule could delete a region's current pack after a few failed months, so write a pruning step that keeps every build `latest.json` or `catalog.json` still references (`tools/region-builder/radr_region_builder/publish.py`).
@@ -91,9 +90,16 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] App side: download packs from the catalog through the presigned-URL Worker and check `sha256` and `uncompressed_sha256` on install (`ZstdDecompressor`, catalog downloader, and `AppContainer` Valhalla/SQLite wiring complete in M4; live Worker URL/auth headers plug in with M5).
 
 ### Repository maintenance
-- [ ] Have the CLA and trademark terms reviewed before accepting outside contributions.
-- [ ] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main`.
-- [ ] Add CI running unit tests, lint and `gitleaks git` on pull requests.
+- [ ] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.
+- [x] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main` and `development` (force-pushes and deletion blocked for admins too; no required reviews or checks yet).
+- [x] Add CI running unit tests, lint and `gitleaks git` on pull requests, plus PR checks and the release flow (`.github/workflows/`, `docs/release-process.md`).
+- [x] Require the CI and PR-check jobs (Android, Backend worker, Region builder, Repository checks, PR title, Commit messages, Release note, CLA) in branch protection for `main` and `development`, bound to the GitHub Actions app, with strict mode off.
+- [ ] Attach signed `foss` phone and watch APKs to GitHub Releases once a signing key is set up: build them in `.github/workflows/release.yml` and pass them to `tools/release/release.py` with `--asset`.
+- [x] Make `development` the default branch, so contributor and Dependabot security pull requests target it without being retargeted.
+- [ ] Turn on GitHub immutable releases once the first release has published its SBOM through `.github/workflows/release.yml`.
+- [ ] Add `java-kotlin` back to CodeQL default setup once CodeQL supports Kotlin 2.5 (CodeQL 2.27.7 stops below 2.4.30, so its first run failed and default setup dropped the language): `gh api -X PATCH repos/karuppusamy-d/radr/code-scanning/default-setup`.
+- [ ] After the workflows reach `main`, check that CodeQL default setup analyses `actions` (the workflow files) and add it with the same API call if not.
+- [ ] Cut local release candidates in a temporary git worktree (`tools/release/release.py candidate`), so a run that fails before its commit cannot discard tracked edits made while it ran.
 - [ ] Publish signed `foss` builds and evaluate alternatives to Play Services for F-Droid distribution (`app/build.gradle.kts`).
 
 ### Deferred (v2+)

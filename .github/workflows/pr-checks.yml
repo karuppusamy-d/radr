@@ -1,0 +1,144 @@
+# Pull request standards from CONTRIBUTING.md and docs/release-process.md: Conventional Commits, no AI attribution (Rule 13), a release note, and the CLA acknowledgement.
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CC_PATTERN: '^((feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._/-]+\))?!?: .+|Revert ".+")'
+
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the title follows Conventional Commits
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if grep -qE "$CC_PATTERN" <<< "$PR_TITLE"; then
+            echo "PR title OK."
+          else
+            echo "::error::Title the pull request <type>(<scope>): <subject>, for example fix(wear): keep the HUD awake during a ride."
+            exit 1
+          fi
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Runs on edits too: an edit cancels the in-progress run, and a skipped job would count as passing.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The attribution hook comes from the base branch, so a pull request cannot loosen the check it is judged by.
+      - name: Check every commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          git show "$BASE_SHA:.githooks/commit-msg" > "$RUNNER_TEMP/commit-msg"
+          status=0
+          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            short=$(git log -1 --format=%h "$sha")
+            # Merge commits and Dependabot's commits keep their generated subjects, but still get the attribution check below.
+            is_merge=$(git rev-list --no-walk --min-parents=2 "$sha")
+            if [ -z "$is_merge" ] && [ "$PR_AUTHOR" != "dependabot[bot]" ] && ! grep -qE "$CC_PATTERN" <<< "$(git log -1 --format=%s "$sha")"; then
+              echo "::error::Commit $short does not follow Conventional Commits."
+              status=1
+            fi
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/message"
+            if ! sh "$RUNNER_TEMP/commit-msg" "$RUNNER_TEMP/message"; then
+              echo "::error::Commit $short carries AI or tool attribution (Rule 13)."
+              status=1
+            fi
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "Reword the commits (git rebase -i), then force-push the branch."
+          fi
+          exit "$status"
+
+  release-note:
+    name: Release note
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A pull request checkout does not leave the base branch behind as a ref to diff against.
+      - name: Fetch the base branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: git fetch --no-tags --force origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      # Into development: every pull request adds a note, except Dependabot and the maintainer's release/vX.Y.Z and main branches, which fold notes rather than add them. Into main: only a prepared release.
+      - name: Check the release note
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          release_branch=false
+          if [ "$HEAD_REPO" = "$REPO" ] && { [ "$HEAD_REF" = "main" ] || [[ "$HEAD_REF" == release/v* ]]; }; then
+            release_branch=true
+          fi
+          case "$BASE_REF" in
+            main)
+              if ! grep -qE '^chore\(release\): ' <<< "$PR_TITLE"; then
+                echo "::error::Only release and hotfix pull requests target main. Change the base branch to development (Edit, next to the title)."
+                exit 1
+              fi
+              python3 tools/release/release.py check-release --title "$PR_TITLE"
+              ;;
+            development)
+              if [ "$release_branch" = "true" ] || [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+                python3 tools/release/release.py check-notes --base "origin/$BASE_REF" --allow-none
+              else
+                python3 tools/release/release.py check-notes --base "origin/$BASE_REF"
+              fi
+              ;;
+            *)
+              python3 tools/release/release.py check-notes --base "origin/$BASE_REF" --allow-none
+              ;;
+          esac
+
+  cla:
+    name: CLA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the CLA acknowledgement
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: |
+          if [ "$AUTHOR_ASSOCIATION" = "OWNER" ] || [ "$AUTHOR_TYPE" = "Bot" ]; then
+            echo "The repository owner and bots do not sign the CLA."
+          elif grep -qiE '^[[:space:]]*[-*] \[x\] I agree to the Radr CLA' <<< "$PR_BODY"; then
+            echo "CLA acknowledged."
+          else
+            echo "::error::Tick 'I agree to the Radr CLA in CLA.md' in the pull request description. See CONTRIBUTING.md."
+            exit 1
+          fi

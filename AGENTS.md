@@ -45,3 +45,4 @@ Common verification commands:
 
 - Flutter / Dart (once a Flutter project is present): `flutter analyze`, `dart format --output=none --set-exit-if-changed .`, `flutter test`
 - Android / Wear OS: `./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test`, `./gradlew assembleDebug`. A bare `testDebugUnitTest` skips the flavored `:app` and the JVM-only `:core:protocol`.
+- Release tooling: `python3 -m unittest discover -s tools/release/tests`. A pull request into `development` needs a release note in `changelog.d/` ([docs/release-process.md](docs/release-process.md)).

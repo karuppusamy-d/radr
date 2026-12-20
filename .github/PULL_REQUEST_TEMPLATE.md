@@ -9,6 +9,7 @@
 - [ ] `./gradlew testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test`
 - [ ] `./gradlew lint`
 - [ ] Docs under `docs/` updated for any feature or behavior change
+- [ ] Release note added in `changelog.d/` (see `changelog.d/README.md`)
 
 ## Rider safety
 

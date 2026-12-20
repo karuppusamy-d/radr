@@ -37,7 +37,7 @@ To try the app without online services, import a `.pmtiles` region from the app'
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; contributions are accepted under the [Contributor License Agreement](CLA.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and open pull requests against the `development` branch; contributions are accepted under the [Contributor License Agreement](CLA.md). Report security issues privately as described in [SECURITY.md](SECURITY.md). Release notes are in [CHANGELOG.md](CHANGELOG.md), and [docs/release-process.md](docs/release-process.md) explains how releases are cut.
 
 ## License and trademark
 

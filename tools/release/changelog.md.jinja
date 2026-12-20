@@ -1,0 +1,11 @@
+{#- One CHANGELOG section per release. Internal notes are left out: they exist only so every pull request carries a note. -#}
+{%- set newline = "\n" -%}
+{%- for section, _ in sections.items() -%}
+{%- for category, val in definitions.items() if category in sections[section] and category != "internal" -%}
+### {{ definitions[category]['name'] }}{{ newline }}{{ newline }}
+{%- for text, values in sections[section][category].items() -%}
+- {{ text }}{% if values %} ({{ values | join(", ") }}){% endif %}{{ newline }}
+{%- endfor -%}
+{{ newline }}
+{%- endfor -%}
+{%- endfor -%}
