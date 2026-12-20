@@ -11,6 +11,10 @@ val localProps = Properties().apply {
     if (file.isFile) file.inputStream().use { load(it) }
 }
 val stadiaApiKey: String = localProps.getProperty("STADIA_MAPS_API_KEY", "").trim()
+val backendProxyUrl: String = (
+    providers.gradleProperty("RADR_BACKEND_PROXY_URL").orNull
+        ?: localProps.getProperty("RADR_BACKEND_PROXY_URL", "")
+    ).trim()
 
 android {
     namespace = "com.radr.app"
@@ -28,6 +32,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
@@ -96,9 +101,11 @@ dependencies {
     implementation(libs.maplibre.android.sdk)
     implementation(libs.ferrostar.core)
     implementation(libs.okhttp)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.zstd.jni)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
