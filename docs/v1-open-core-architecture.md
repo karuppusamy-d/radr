@@ -12,9 +12,11 @@ The phone handles routing, search and region storage. The watch renders navigati
 
 ## Licensing and distribution
 
-The [Android and Wear OS code](../LICENSE) uses GPLv3. The [backend worker](../backend/worker/LICENSE) uses AGPLv3. See the [contributor agreement](../CLA.md) and [trademark policy](../TRADEMARK.md).
+The [Android, Wear OS, and tooling code](../LICENSE) uses `GPL-3.0-only`. The [backend worker](../backend/worker/LICENSE) uses `AGPL-3.0-only`. See the [contributor agreement](../CLA.md) and [trademark policy](../TRADEMARK.md).
 
 Both app flavors use `EntitlementRepository`. The `foss` flavor disables Play Billing and uses `FossEntitlementRepository`. The `play` flavor isolates Google Play integration in `PlayEntitlementRepository`. The `:offline-valhalla` module has no Play Services, Firebase or Billing dependencies.
+
+Because the root `LICENSE` is unmodified `GPL-3.0-only` without a Section 7 linking exception for proprietary Google Play libraries, third parties wishing to distribute builds incorporating those SDKs must independently hold all necessary permissions. The Maintainer distributes official `play` builds under separate licensing permissions, and the `foss` flavor is available for redistribution under `GPL-3.0-only` (F-Droid and comparable FOSS repositories may build, sign, and redistribute unmodified `foss` releases under `TRADEMARK.md`). Both `foss` and `play` use `com.radr.app` with different signing certificates, so builds from different release channels cannot update one another in place.
 
 Release builds leave `BuildConfig.STADIA_MAPS_API_KEY` empty. Local debug builds can read the key from the git-ignored `local.properties`.
 

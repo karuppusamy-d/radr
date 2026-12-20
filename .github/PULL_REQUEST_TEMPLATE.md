@@ -17,4 +17,4 @@
 
 ## Contributor License Agreement
 
-- [ ] I agree to the Radr CLA in CLA.md
+Outside contributors sign [CLA.md](https://github.com/karuppusamy-d/radr/blob/development/CLA.md) v1.0 once per GitHub account for the current version and document text via the CLA bot comment on this pull request. Make sure your commit email is linked to your GitHub account, and disclose any third-party code or assets and their licenses here.

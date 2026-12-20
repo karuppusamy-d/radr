@@ -2,7 +2,7 @@
   "name": "radr-backend-proxy",
   "version": "0.1.0",
   "private": true,
-  "license": "AGPL-3.0-or-later",
+  "license": "AGPL-3.0-only",
   "description": "Cloudflare Worker backend proxy protecting Radr private R2 region packs and Stadia Maps routing/search.",
   "type": "module",
   "scripts": {

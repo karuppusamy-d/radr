@@ -1,4 +1,4 @@
-# Pull request standards from CONTRIBUTING.md and docs/release-process.md: Conventional Commits, no AI attribution (Rule 13), a release note, and the CLA acknowledgement.
+# Pull request standards from CONTRIBUTING.md and docs/release-process.md: Conventional Commits, no AI attribution (Rule 13), a release note, and versioned CLA signature verification.
 name: PR checks
 
 on:
@@ -127,18 +127,50 @@ jobs:
     name: CLA
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Check the CLA acknowledgement
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Always use development's CLA script and CLA.md so signing and checking share one authoritative document hash (never PR head code).
+      - name: Check CLA signatures
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
-          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$AUTHOR_ASSOCIATION" = "OWNER" ] || [ "$AUTHOR_TYPE" = "Bot" ]; then
-            echo "The repository owner and bots do not sign the CLA."
-          elif grep -qiE '^[[:space:]]*[-*] \[x\] I agree to the Radr CLA' <<< "$PR_BODY"; then
-            echo "CLA acknowledged."
+          git fetch --no-tags --force origin +refs/heads/development:refs/remotes/origin/development
+          if git cat-file -e "origin/development:tools/cla/cla.py" 2>/dev/null; then
+            cla_ref="$(git rev-parse origin/development)"
+          elif git cat-file -e "$BASE_SHA:tools/cla/cla.py" 2>/dev/null; then
+            cla_ref="$BASE_SHA"
+          elif [ "$AUTHOR_ASSOCIATION" = "OWNER" ]; then
+            echo "Bootstrap: trusted CLA verifier is not yet on development or the base branch; owner pull request allowed."
+            exit 0
           else
-            echo "::error::Tick 'I agree to the Radr CLA in CLA.md' in the pull request description. See CONTRIBUTING.md."
+            echo "::error::Trusted CLA verifier is not present on development or the base branch."
             exit 1
           fi
+          git show "$cla_ref:tools/cla/cla.py" > "$RUNNER_TEMP/cla.py"
+          git show "$cla_ref:CLA.md" > "$RUNNER_TEMP/CLA.md"
+          extra_args=()
+          help_out="$(python3 "$RUNNER_TEMP/cla.py" check --help)"
+          if grep -q -- "--head-sha" <<< "$help_out"; then
+            extra_args+=(--head-sha "$HEAD_SHA")
+          fi
+          if grep -q -- "--cla-commit-sha" <<< "$help_out"; then
+            extra_args+=(--cla-commit-sha "$cla_ref")
+          fi
+          python3 "$RUNNER_TEMP/cla.py" check \
+            --repo "$REPO" \
+            --pr "$PR_NUMBER" \
+            --cla-file "$RUNNER_TEMP/CLA.md" \
+            "${extra_args[@]}"
