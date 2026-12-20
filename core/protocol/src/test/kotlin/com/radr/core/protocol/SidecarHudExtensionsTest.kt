@@ -146,7 +146,7 @@ class SidecarHudExtensionsTest {
         assertEquals(
             listOf(
                 "Dusk Slate", "Phosphor", "Voltage", "Synthwave", "Wireframe",
-                "Pit Lane", "Lapis", "Deep Sweep", "Rain Map", "Moonless",
+                "Pit Lane", "Lapis", "Deep Sweep", "Wet Asphalt", "Moonless",
             ),
             labels,
         )

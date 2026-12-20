@@ -12,7 +12,7 @@ enum class ThemeId {
     SYNTHWAVE,
     LAPIS,
     DEEP_SWEEP,
-    RAIN_MAP,
+    WET_ASPHALT,
     MOONLESS,
     CUSTOM,
     UNKNOWN,

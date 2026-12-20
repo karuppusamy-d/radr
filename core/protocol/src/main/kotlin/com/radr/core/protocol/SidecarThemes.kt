@@ -176,7 +176,7 @@ object ThemeCatalog {
             labels = token("#A7F3D0", opacity = 0.82f), bike = token("#2DD4BF", 2.4f), hazards = "#EF4444",
         ),
         theme(
-            ThemeId.RAIN_MAP, "Rain Map", "Rain-Wet Street Lights", "#3B82F6", "#050812",
+            ThemeId.WET_ASPHALT, "Wet Asphalt", "Rain-Wet Street Lights", "#3B82F6", "#050812",
             water = token("#07122B"), major = token("#60A5FA", 4.8f), med = token("#1D4ED8", 2.7f, 0.95f),
             minor = token("#131D38", 1.4f, 0.90f), buildings = token("#0D1426"),
             routeCore = "#FFFFFF", routeGlow = "#22D3EE", routeWidth = 6.0f,
