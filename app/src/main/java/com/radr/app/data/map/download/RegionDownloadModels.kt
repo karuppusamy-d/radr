@@ -40,6 +40,9 @@ class InsufficientStorageException(
     message: String,
 ) : IOException(message)
 
+internal fun isRetryableRegionHttpStatus(code: Int): Boolean =
+    code == 408 || code == 429 || code in 500..599
+
 class HttpDownloadException(
     val statusCode: Int,
     val retryable: Boolean,

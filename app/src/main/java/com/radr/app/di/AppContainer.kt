@@ -10,10 +10,12 @@ import com.radr.app.data.map.InstalledRegionPack
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.CachingRegionCatalogClient
 import com.radr.app.data.map.catalog.HttpRegionCatalogClient
+import com.radr.app.data.map.catalog.RegionAuthHeadersProvider
 import com.radr.app.data.map.catalog.RegionCatalogClient
 import com.radr.app.data.map.download.RegionDownloadManager
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
 import com.radr.app.data.map.search.PmtilesPlaceSearch
+import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
 import com.radr.app.data.navigation.OfflineFirstGeocoder
@@ -39,7 +41,16 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import java.io.File
+
+internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogClient =
+    HttpRegionCatalogClient(
+        baseUrl = normalizedBaseUrl,
+        // Custom attestation and purchase headers must stay on the configured origin.
+        httpClient = OkHttpClient.Builder().followRedirects(false).build(),
+        authHeaders = RegionAuthHeadersProvider { authProvider.getHeaders().toHeaderMap() },
+    )
 
 // Manual DI root shared by the activity, view model, and NavigationService (one instance per process).
 class AppContainer(context: Context) {
@@ -53,8 +64,11 @@ class AppContainer(context: Context) {
     val rideLog = RideLogStore(appContext)
     val account: AccountRepository = LocalFirstAccountRepository(appContext)
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
+    private val backendProxyConfig = BuildConfig.BACKEND_PROXY_URL
+        .takeIf { it.isNotBlank() }
+        ?.let { BackendProxyConfig(baseUrl = it) }
     val regionCatalogClient: RegionCatalogClient = CachingRegionCatalogClient(
-        remote = BuildConfig.BACKEND_PROXY_URL.takeIf { it.isNotBlank() }?.let { HttpRegionCatalogClient(it) },
+        remote = backendProxyConfig?.createRegionCatalogClient(),
         cacheFile = File(File(appContext.filesDir, "regions"), "catalog_cache.json"),
     )
     val regionDownloadManager: RegionDownloadManager = RegionDownloadManager(
@@ -100,7 +114,11 @@ class AppContainer(context: Context) {
         offline = PmtilesRoutingProvider(::regionFilesByPreference),
     )
     val routingProvider: RoutingProvider = FallbackRoutingProvider(
-        online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaValhallaRoutingProvider(it) },
+        online = when {
+            stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
+            backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
+            else -> null
+        },
         offline = offlineRoutingProvider,
     )
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
@@ -108,7 +126,11 @@ class AppContainer(context: Context) {
         fallback = PmtilesPlaceSearch(::regionFilesByPreference),
     )
     val geocoder: Geocoder = OfflineFirstGeocoder(
-        online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaPeliasGeocoder(it) },
+        online = when {
+            stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
+            backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
+            else -> null
+        },
         offline = offlineGeocoder,
         bundled = StadiaPeliasGeocoder(apiKey = ""),
     )

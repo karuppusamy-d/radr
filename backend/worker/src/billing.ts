@@ -1,0 +1,233 @@
+import { sha256Hex } from "./crypto.js";
+import { getGoogleOAuthAccessToken } from "./google-auth.js";
+import {
+  HttpError,
+  parsePositiveInt,
+  type AttestationVerifier,
+  type AuthContext,
+  type Env,
+  type PlayBillingVerifier,
+  type PlayPurchaseInput,
+  type PurchaseVerificationResult,
+  type RadrTier,
+} from "./types.js";
+
+const DEFAULT_ENTITLEMENT_CACHE_TTL = 300;
+const MIN_KV_TTL_SECONDS = 60;
+
+interface CachedEntitlement {
+  tier: RadrTier;
+  expiresAtEpochSec: number;
+}
+
+interface SubscriptionsV2Response {
+  subscriptionState?: string;
+  lineItems?: Array<{
+    productId?: string;
+    expiryTime?: string;
+  }>;
+}
+
+interface ProductPurchaseResponse {
+  purchaseState?: number;
+  acknowledgementState?: number;
+}
+
+function parseIdSet(raw: string | undefined, defaults: string[]): Set<string> {
+  const entries = (raw ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  return new Set(entries.length > 0 ? entries : defaults);
+}
+
+function billingUnavailable(): HttpError {
+  return new HttpError(503, "BILLING_UNAVAILABLE", "Play Billing verification is temporarily unavailable");
+}
+
+async function readPurchase<T>(fetcher: typeof fetch, url: string, accessToken: string): Promise<T | null> {
+  try {
+    const response = await fetcher(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if ([400, 404, 410].includes(response.status)) return null;
+    if (response.ok) return await response.json<T>();
+  } catch {
+    // A transport or decoding failure cannot establish that a receipt is invalid.
+  }
+  throw billingUnavailable();
+}
+
+// Verifies Google Play subscriptions and lifetime one-time unlocks via the Play Developer API.
+export class GooglePlayBillingVerifier implements PlayBillingVerifier {
+  private readonly fetcher: typeof fetch;
+
+  constructor(fetcher: typeof fetch = fetch) {
+    this.fetcher = fetcher;
+  }
+
+  async verifyPurchase(
+    input: PlayPurchaseInput,
+    env: Env,
+    nowMs: number
+  ): Promise<PurchaseVerificationResult> {
+    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
+    const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS, [
+      "radr_pro_annual",
+      "radr_pro_monthly",
+    ]);
+    const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS, [
+      "radr_pro_lifetime",
+    ]);
+
+    const accessToken = await getGoogleOAuthAccessToken(
+      env,
+      "https://www.googleapis.com/auth/androidpublisher",
+      this.fetcher,
+      nowMs
+    ).catch(() => null);
+    if (!accessToken) throw billingUnavailable();
+
+    const isLifetime =
+      input.purchaseType === "inapp" ||
+      (input.productId !== undefined && lifetimeProductIds.has(input.productId));
+
+    if (isLifetime) {
+      const productId = input.productId?.trim();
+      if (!productId || !lifetimeProductIds.has(productId)) {
+        return { valid: false, tier: "FREE", reason: "Unknown lifetime product ID" };
+      }
+      const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(
+        packageName
+      )}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(
+        input.purchaseToken
+      )}`;
+      const body = await readPurchase<ProductPurchaseResponse>(this.fetcher, url, accessToken);
+      if (!body) return { valid: false, tier: "FREE", reason: "Play product receipt check failed" };
+      if (body.purchaseState !== 0) {
+        return { valid: false, tier: "FREE", reason: "Lifetime purchase is not active" };
+      }
+      return {
+        valid: true,
+        tier: "PRO_LIFETIME",
+        productId,
+      };
+    }
+
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(
+      packageName
+    )}/purchases/subscriptionsv2/tokens/${encodeURIComponent(input.purchaseToken)}`;
+    const body = await readPurchase<SubscriptionsV2Response>(this.fetcher, url, accessToken);
+    if (!body) return { valid: false, tier: "FREE", reason: "Play subscription receipt check failed" };
+    const activeState =
+      body.subscriptionState === "SUBSCRIPTION_STATE_ACTIVE" ||
+      body.subscriptionState === "SUBSCRIPTION_STATE_CANCELED" ||
+      body.subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD";
+    if (!activeState) {
+      return { valid: false, tier: "FREE", reason: "Subscription is not active" };
+    }
+
+    const activeLineItem = body.lineItems?.find((item) => {
+      if (!item.productId || !subProductIds.has(item.productId)) return false;
+      if (!item.expiryTime) return false;
+      const expiryMs = Date.parse(item.expiryTime);
+      return Number.isFinite(expiryMs) && expiryMs > nowMs;
+    });
+    if (!activeLineItem?.expiryTime) {
+      return { valid: false, tier: "FREE", reason: "No active Pro subscription line item" };
+    }
+
+    const expiresAtEpochSec = Math.floor(Date.parse(activeLineItem.expiryTime) / 1000);
+
+    return {
+      valid: true,
+      tier: "PRO_SUBSCRIPTION",
+      productId: activeLineItem.productId,
+      expiresAtEpochSec,
+    };
+  }
+}
+
+export async function authenticateAndResolveEntitlement(
+  request: Request,
+  env: Env,
+  attestationVerifier: AttestationVerifier,
+  playBillingVerifier: PlayBillingVerifier,
+  nowMs: number
+): Promise<AuthContext> {
+  const attestation = await attestationVerifier.verify(request, env, nowMs);
+  if (!attestation.valid || !attestation.subjectId || !attestation.provider) {
+    throw new HttpError(
+      401,
+      "ATTESTATION_FAILED",
+      attestation.reason ?? "Client attestation failed"
+    );
+  }
+
+  const subjectHash = await sha256Hex(attestation.subjectId);
+  const purchaseToken = request.headers.get("X-Play-Purchase-Token")?.trim();
+  const productId = request.headers.get("X-Play-Product-Id")?.trim() || undefined;
+  const rawType = request.headers.get("X-Play-Purchase-Type")?.trim().toLowerCase();
+  const purchaseType =
+    rawType === "inapp" || rawType === "subscription" ? rawType : undefined;
+
+  // Avoid extra Play Billing calls when no receipt token is attached.
+  if (!purchaseToken) {
+    return {
+      subjectId: attestation.subjectId,
+      subjectHash,
+      tier: "FREE",
+      attestationProvider: attestation.provider,
+      entitlementCached: false,
+    };
+  }
+
+  const receiptDigest = await sha256Hex(
+    `${purchaseToken}:${productId ?? ""}:${purchaseType ?? ""}`
+  );
+  const cacheKey = `ent:${subjectHash}:${receiptDigest}`;
+  const nowSec = Math.floor(nowMs / 1000);
+
+  const cached = await env.ENTITLEMENT_KV.get<CachedEntitlement>(cacheKey, "json");
+  if (cached && cached.expiresAtEpochSec > nowSec) {
+    return {
+      subjectId: attestation.subjectId,
+      subjectHash,
+      tier: cached.tier,
+      attestationProvider: attestation.provider,
+      entitlementCached: true,
+    };
+  }
+
+  const result = await playBillingVerifier.verifyPurchase(
+    { purchaseToken, productId, purchaseType },
+    env,
+    nowMs
+  );
+  const tier: RadrTier = result.valid ? result.tier : "FREE";
+
+  const configuredTtl = parsePositiveInt(
+    env.ENTITLEMENT_CACHE_TTL_SECONDS,
+    DEFAULT_ENTITLEMENT_CACHE_TTL,
+    MIN_KV_TTL_SECONDS,
+    3600
+  );
+  // KV must retain entries for at least 60 seconds. Authorization ends at the actual paid expiry.
+  const effectiveTtl = result.valid
+    ? Math.min(configuredTtl, (result.expiresAtEpochSec ?? nowSec + configuredTtl) - nowSec)
+    : MIN_KV_TTL_SECONDS;
+  await env.ENTITLEMENT_KV.put(
+    cacheKey,
+    JSON.stringify({
+      tier,
+      expiresAtEpochSec: nowSec + effectiveTtl,
+    } satisfies CachedEntitlement),
+    { expirationTtl: Math.max(MIN_KV_TTL_SECONDS, effectiveTtl) }
+  );
+
+  return {
+    subjectId: attestation.subjectId,
+    subjectHash,
+    tier,
+    attestationProvider: attestation.provider,
+    entitlementCached: false,
+  };
+}

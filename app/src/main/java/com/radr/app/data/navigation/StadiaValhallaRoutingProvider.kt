@@ -12,12 +12,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
-// Hosted Stadia Maps Valhalla routing adapter supporting selectable motorcycle and bicycle costing profiles.
+// Hosted Stadia Maps Valhalla routing adapter supporting local debug keys and the release backend proxy.
 class StadiaValhallaRoutingProvider(
     private val apiKey: String,
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = OkHttpClient(),
+    private val proxyConfig: BackendProxyConfig? = null,
 ) : RoutingProvider {
+
+    private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
+        httpClient.newBuilder().followRedirects(false).build()
+    } else {
+        httpClient
+    }
 
     override suspend fun computeRoute(
         origin: GeoPoint,
@@ -26,20 +33,28 @@ class StadiaValhallaRoutingProvider(
         profile: RiderProfile,
         originHeadingDegrees: Double?,
     ): Result<NavigationRoute> = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalStateException("No Stadia Maps API key configured"))
+        val useDirectDebugKey = apiKey.isNotBlank()
+        val activeProxy = proxyConfig?.takeIf { it.isConfigured }
+        if (!useDirectDebugKey && activeProxy == null) {
+            return@withContext Result.failure(
+                IllegalStateException("No Stadia Maps API key or backend proxy configured")
+            )
         }
 
         runCatching {
             val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees)
                 .toRequestBody(JSON_MEDIA_TYPE)
-            val url = "$endpointBaseUrl?api_key=$apiKey"
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
+            val requestBuilder = Request.Builder().post(requestBody)
+            if (useDirectDebugKey) {
+                requestBuilder.url("$endpointBaseUrl?api_key=$apiKey")
+            } else {
+                requestBuilder.url(activeProxy!!.routeEndpoint())
+                activeProxy.authProvider.getHeaders().toHeaderMap().forEach { (name, value) ->
+                    requestBuilder.header(name, value)
+                }
+            }
 
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
                 val body = response.body.string()
                 if (!response.isSuccessful) {
                     throw IOException("Valhalla routing failed with HTTP ${response.code}")

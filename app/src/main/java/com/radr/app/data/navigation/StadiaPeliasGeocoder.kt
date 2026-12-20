@@ -5,6 +5,7 @@ import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.SearchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -12,12 +13,19 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 
-// Stadia Maps Pelias geocoder adapter with deterministic local Chennai POI fallback when no API key is configured.
+// Stadia Maps Pelias geocoder adapter supporting local debug keys, backend proxy routing, and local Chennai fallback.
 class StadiaPeliasGeocoder(
     private val apiKey: String,
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = OkHttpClient(),
+    private val proxyConfig: BackendProxyConfig? = null,
 ) : Geocoder {
+
+    private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
+        httpClient.newBuilder().followRedirects(false).build()
+    } else {
+        httpClient
+    }
 
     override suspend fun search(
         query: String,
@@ -26,7 +34,9 @@ class StadiaPeliasGeocoder(
         val trimmed = query.trim()
         if (trimmed.length < 2) return@withContext Result.success(emptyList())
 
-        if (apiKey.isBlank()) {
+        val useDirectDebugKey = apiKey.isNotBlank()
+        val activeProxy = proxyConfig?.takeIf { it.isConfigured }
+        if (!useDirectDebugKey && activeProxy == null) {
             val matches = LOCAL_CHENNAI_POIS.filter { poi ->
                 poi.title.contains(trimmed, ignoreCase = true) ||
                     poi.subtitle.contains(trimmed, ignoreCase = true)
@@ -35,16 +45,24 @@ class StadiaPeliasGeocoder(
         }
 
         runCatching {
-            val urlBuilder = endpointBaseUrl.toHttpUrl().newBuilder()
+            val targetBaseUrl = if (useDirectDebugKey) endpointBaseUrl else activeProxy!!.searchEndpoint()
+            val urlBuilder = targetBaseUrl.toHttpUrl().newBuilder()
                 .addQueryParameter("text", trimmed)
                 .addQueryParameter("size", "6")
-                .addQueryParameter("api_key", apiKey)
+            if (useDirectDebugKey) {
+                urlBuilder.addQueryParameter("api_key", apiKey)
+            }
             if (focusPoint != null) {
                 urlBuilder.addQueryParameter("focus.point.lat", focusPoint.latitude.toString())
                 urlBuilder.addQueryParameter("focus.point.lon", focusPoint.longitude.toString())
             }
-            val request = Request.Builder().url(urlBuilder.build()).get().build()
-            httpClient.newCall(request).execute().use { response ->
+            val requestBuilder = Request.Builder().url(urlBuilder.build()).get()
+            if (!useDirectDebugKey) {
+                activeProxy!!.authProvider.getHeaders().toHeaderMap().forEach { (name, value) ->
+                    requestBuilder.header(name, value)
+                }
+            }
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
                 val body = response.body.string()
                 if (!response.isSuccessful) {
                     throw IOException("Pelias geocoding failed with HTTP ${response.code}")
@@ -73,8 +91,11 @@ class StadiaPeliasGeocoder(
     @Serializable
     private data class PeliasProperties(
         val id: String? = null,
+        val gid: String? = null,
         val name: String? = null,
         val label: String? = null,
+        @SerialName("formatted_address_line") val formattedAddressLine: String? = null,
+        @SerialName("coarse_location") val coarseLocation: String? = null,
         val locality: String? = null,
         val region: String? = null,
     )
@@ -100,11 +121,14 @@ class StadiaPeliasGeocoder(
                 val props = feature.properties ?: return@mapIndexedNotNull null
                 val title = props.name?.takeIf { it.isNotBlank() }
                     ?: props.label?.takeIf { it.isNotBlank() }
+                    ?: props.formattedAddressLine?.takeIf { it.isNotBlank() }
                     ?: return@mapIndexedNotNull null
                 val subtitle = props.label?.takeIf { it.isNotBlank() && it != title }
+                    ?: props.formattedAddressLine?.takeIf { it.isNotBlank() && it != title }
+                    ?: props.coarseLocation?.takeIf { it.isNotBlank() && it != title }
                     ?: listOfNotNull(props.locality, props.region).joinToString(", ")
                 SearchResult(
-                    id = props.id ?: "pelias-$idx",
+                    id = props.id ?: props.gid ?: "pelias-$idx",
                     title = title,
                     subtitle = subtitle,
                     point = GeoPoint(latitude = coords[1], longitude = coords[0]),

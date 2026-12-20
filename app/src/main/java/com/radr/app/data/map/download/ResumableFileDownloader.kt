@@ -95,7 +95,7 @@ class ResumableFileDownloader(
             if (code != 200 && code != 206) {
                 throw HttpDownloadException(
                     statusCode = code,
-                    retryable = code in RETRYABLE_HTTP_CODES,
+                    retryable = isRetryableRegionHttpStatus(code),
                     message = "Download failed with HTTP $code",
                 )
             }
@@ -151,7 +151,6 @@ class ResumableFileDownloader(
     companion object {
         private const val DEFAULT_BUFFER_BYTES = 64 * 1024
         private val LOOPBACK_HOSTS = setOf("127.0.0.1", "::1", "localhost")
-        private val RETRYABLE_HTTP_CODES = setOf(408, 429, 500, 502, 503, 504)
         private val CONTENT_RANGE_REGEX = Regex("^bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)$", RegexOption.IGNORE_CASE)
         private val CONTENT_RANGE_UNSATISFIED_REGEX = Regex("^bytes\\s+\\*/(\\d+)$", RegexOption.IGNORE_CASE)
     }

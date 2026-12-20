@@ -1,0 +1,265 @@
+package com.radr.app.data.navigation
+
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.RiderProfile
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackendProxySeamTest {
+
+    @Test
+    fun regionEndpointsPreserveBasePathAndNormalizeTrailingSlashes() {
+        val config = BackendProxyConfig(" https://proxy.radr.example/api/// ")
+        val regions = "https://proxy.radr.example/api/v1/regions"
+        assertEquals("$regions/catalog", config.catalogEndpoint())
+        assertEquals("$regions/in-tamil-nadu/manifest", config.regionManifestEndpoint("in-tamil-nadu"))
+        assertEquals("$regions/in-tamil-nadu/download-urls", config.regionDownloadUrlsEndpoint("in-tamil-nadu"))
+    }
+
+    @Test
+    fun proxySearchAndRoutingRejectRedirectsBeforeForwardingCredentials() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val redirects = AtomicInteger()
+        val forwarded = AtomicInteger()
+        server.createContext("/v1/") { exchange ->
+            exchange.requestBody.close()
+            redirects.incrementAndGet()
+            exchange.responseHeaders.add("Location", "http://localhost:${server.address.port}/other")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.createContext("/other") { exchange ->
+            if (exchange.requestHeaders.getFirst("X-Play-Purchase-Token") != null) forwarded.incrementAndGet()
+            exchange.sendResponseHeaders(401, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val proxy = BackendProxyConfig("http://127.0.0.1:${server.address.port}") {
+                BackendProxyAuthHeaders(appCheckToken = "token", playPurchaseToken = "receipt")
+            }
+            val search = StadiaPeliasGeocoder("", proxyConfig = proxy).search("Marina", null)
+            val route = StadiaValhallaRoutingProvider("", proxyConfig = proxy).computeRoute(
+                GeoPoint(13.058, 80.254), GeoPoint(13.06, 80.258), "Marina", RiderProfile.BICYCLE,
+            )
+            assertEquals(2, redirects.get())
+            assertEquals(0, forwarded.get())
+            assertTrue(search.exceptionOrNull()?.message.orEmpty().contains("302"))
+            assertTrue(route.exceptionOrNull()?.message.orEmpty().contains("302"))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private fun stubClient(
+        responseJson: String,
+        onRequest: (Request) -> Unit,
+    ): OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val req = chain.request()
+            onRequest(req)
+            Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(responseJson.toResponseBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+        }
+        .build()
+
+    @Test
+    fun valhallaProviderUsesBackendProxyWithAuthHeadersWhenApiKeyIsBlank() = runTest {
+        var captured: Request? = null
+        val sampleShape = encodePolyline6(
+            listOf(
+                GeoPoint(13.0580, 80.2540),
+                GeoPoint(13.0604, 80.2580),
+            )
+        ).replace("\\", "\\\\")
+        val responseJson = """
+            {
+              "trip": {
+                "summary": { "length": 0.55, "time": 70.0 },
+                "legs": [
+                  {
+                    "shape": "$sampleShape",
+                    "maneuvers": [
+                      { "type": 1, "street_names": ["Anna Salai"], "length": 0.55, "begin_shape_index": 0 },
+                      { "type": 4, "instruction": "Arrive", "length": 0.0, "begin_shape_index": 1 }
+                    ]
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val proxyConfig = BackendProxyConfig(
+            baseUrl = "https://proxy.radr.example/",
+            authProvider = BackendProxyAuthProvider {
+                BackendProxyAuthHeaders(
+                    bearerToken = "jwt-bearer-123",
+                    appCheckToken = "app-check-abc",
+                    playPurchaseToken = "play-sub-xyz",
+                    playProductId = "radr_pro_annual",
+                )
+            },
+        )
+        val provider = StadiaValhallaRoutingProvider(
+            apiKey = "",
+            httpClient = stubClient(responseJson) { captured = it },
+            proxyConfig = proxyConfig,
+        )
+
+        val route = provider.computeRoute(
+            origin = GeoPoint(13.0580, 80.2540),
+            destination = GeoPoint(13.0604, 80.2580),
+            destinationLabel = "Marina Beach",
+            profile = RiderProfile.MOTORCYCLE,
+            originHeadingDegrees = 45.0,
+        ).getOrThrow()
+
+        assertEquals(550, route.totalDistanceMeters)
+        val req = requireNotNull(captured)
+        assertEquals("https://proxy.radr.example/v1/route", req.url.toString())
+        assertNull(req.url.queryParameter("api_key"))
+        assertEquals("Bearer jwt-bearer-123", req.header("Authorization"))
+        assertEquals("app-check-abc", req.header("X-Firebase-AppCheck"))
+        assertEquals("play-sub-xyz", req.header("X-Play-Purchase-Token"))
+        assertEquals("radr_pro_annual", req.header("X-Play-Product-Id"))
+    }
+
+    @Test
+    fun valhallaProviderPreservesDirectDebugApiKeyWhenPresent() = runTest {
+        var captured: Request? = null
+        val sampleShape = encodePolyline6(listOf(GeoPoint(13.0580, 80.2540), GeoPoint(13.0604, 80.2580)))
+            .replace("\\", "\\\\")
+        val responseJson = """
+            {"trip":{"summary":{"length":0.5,"time":60},"legs":[{"shape":"$sampleShape","maneuvers":[{"type":4,"length":0,"begin_shape_index":1}]}]}}
+        """.trimIndent()
+
+        val provider = StadiaValhallaRoutingProvider(
+            apiKey = "local-dev-key",
+            httpClient = stubClient(responseJson) { captured = it },
+            proxyConfig = BackendProxyConfig(
+                baseUrl = "https://proxy.radr.example",
+                authProvider = BackendProxyAuthProvider {
+                    BackendProxyAuthHeaders(appCheckToken = "should-not-be-sent")
+                },
+            ),
+        )
+
+        val result = provider.computeRoute(
+            origin = GeoPoint(13.0580, 80.2540),
+            destination = GeoPoint(13.0604, 80.2580),
+            destinationLabel = "Marina Beach",
+            profile = RiderProfile.BICYCLE,
+        )
+        assertTrue(result.isSuccess)
+        val req = requireNotNull(captured)
+        assertEquals("https://api.stadiamaps.com/route/v1?api_key=local-dev-key", req.url.toString())
+        assertNull(req.header("X-Firebase-AppCheck"))
+    }
+
+    @Test
+    fun peliasGeocoderUsesBackendProxyAndParsesV2GeoJsonWhenApiKeyIsBlank() = runTest {
+        var captured: Request? = null
+        val v2GeoJson = """
+            {
+              "features": [
+                {
+                  "geometry": { "coordinates": [80.2824, 13.0500] },
+                  "properties": {
+                    "gid": "foursquare:venue:999",
+                    "name": "Marina Beach",
+                    "formatted_address_line": "Kamarajar Salai, Chennai",
+                    "coarse_location": "Chennai, TN, India"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val geocoder = StadiaPeliasGeocoder(
+            apiKey = "",
+            httpClient = stubClient(v2GeoJson) { captured = it },
+            proxyConfig = BackendProxyConfig(
+                baseUrl = "https://proxy.radr.example",
+                authProvider = BackendProxyAuthProvider {
+                    BackendProxyAuthHeaders(
+                        appCheckToken = "app-check-search",
+                        playIntegrityToken = "integrity-token-1",
+                    )
+                },
+            ),
+        )
+
+        val results = geocoder.search("Marina", focusPoint = GeoPoint(13.06, 80.26)).getOrThrow()
+        assertEquals(1, results.size)
+        assertEquals("foursquare:venue:999", results[0].id)
+        assertEquals("Marina Beach", results[0].title)
+        assertEquals("Kamarajar Salai, Chennai", results[0].subtitle)
+
+        val req = requireNotNull(captured)
+        assertEquals("/v1/search", req.url.encodedPath)
+        assertEquals("Marina", req.url.queryParameter("text"))
+        assertEquals("6", req.url.queryParameter("size"))
+        assertEquals("13.06", req.url.queryParameter("focus.point.lat"))
+        assertEquals("80.26", req.url.queryParameter("focus.point.lon"))
+        assertNull(req.url.queryParameter("api_key"))
+        assertEquals("app-check-search", req.header("X-Firebase-AppCheck"))
+        assertEquals("integrity-token-1", req.header("X-Play-Integrity-Token"))
+    }
+
+    @Test
+    fun peliasGeocoderPreservesDirectDebugApiKeyWhenPresent() = runTest {
+        var captured: Request? = null
+        val geocoder = StadiaPeliasGeocoder(
+            apiKey = "local-dev-key",
+            httpClient = stubClient("""{"features":[]}""") { captured = it },
+            proxyConfig = BackendProxyConfig(baseUrl = "https://proxy.radr.example"),
+        )
+
+        val results = geocoder.search("Guindy").getOrThrow()
+        assertTrue(results.isEmpty())
+        val req = requireNotNull(captured)
+        assertEquals("api.stadiamaps.com", req.url.host)
+        assertEquals("local-dev-key", req.url.queryParameter("api_key"))
+    }
+
+    private fun encodePolyline6(points: List<GeoPoint>): String {
+        val sb = StringBuilder()
+        var lastLat = 0
+        var lastLon = 0
+        for (p in points) {
+            val lat = (p.latitude * 1e6).toInt()
+            val lon = (p.longitude * 1e6).toInt()
+            encodeDelta(lat - lastLat, sb)
+            encodeDelta(lon - lastLon, sb)
+            lastLat = lat
+            lastLon = lon
+        }
+        return sb.toString()
+    }
+
+    private fun encodeDelta(delta: Int, sb: StringBuilder) {
+        var v = if (delta < 0) (delta shl 1).inv() else (delta shl 1)
+        while (v >= 0x20) {
+            sb.append((((0x20 or (v and 0x1f)) + 63).toChar()))
+            v = v ushr 5
+        }
+        sb.append((v + 63).toChar())
+    }
+}

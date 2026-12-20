@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
@@ -88,11 +89,7 @@ class HttpRegionCatalogClient(
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
             applyHeaders(requestBuilder)
             httpClient.newCall(requestBuilder.build()).execute().use { response ->
-                val body = response.body.string()
-                if (!response.isSuccessful) {
-                    throw mapHttpError(response.code, body)
-                }
-                RegionCatalogJson.decodeDownloadGrant(body).getOrThrow()
+                RegionCatalogJson.decodeDownloadGrant(response.readSuccessBody()).getOrThrow()
             }
         }
     }
@@ -101,11 +98,7 @@ class HttpRegionCatalogClient(
         val requestBuilder = Request.Builder().url(url).get()
         applyHeaders(requestBuilder)
         httpClient.newCall(requestBuilder.build()).execute().use { response ->
-            val body = response.body.string()
-            if (!response.isSuccessful) {
-                throw mapHttpError(response.code, body)
-            }
-            return body
+            return response.readSuccessBody()
         }
     }
 
@@ -117,11 +110,22 @@ class HttpRegionCatalogClient(
         }
     }
 
+    private fun Response.readSuccessBody(): String {
+        if (isSuccessful) return body.string()
+        // A truncated denial must not turn a known terminal status into a retryable transport error.
+        val details = try {
+            if (code == 403) body.string() else ""
+        } catch (_: IOException) {
+            ""
+        }
+        throw mapHttpError(code, details)
+    }
+
     private fun mapHttpError(code: Int, body: String): IOException {
         if (code == 403 && body.contains(ERROR_PRO_MONTHLY_UPDATES, ignoreCase = true)) {
             return ProMonthlyUpdatesRequiredException("Monthly map updates require Radr Pro (HTTP $code)")
         }
-        if (code == 429 || (code == 403 && (body.contains(ERROR_REGION_QUOTA, ignoreCase = true) || body.contains("quota", ignoreCase = true)))) {
+        if (code == 403 && (body.contains(ERROR_REGION_QUOTA, ignoreCase = true) || body.contains("quota", ignoreCase = true))) {
             return RegionQuotaExceededException("Region download quota reached on server (HTTP $code)")
         }
         return RegionCatalogHttpException(code, "Region catalog request failed with HTTP $code")

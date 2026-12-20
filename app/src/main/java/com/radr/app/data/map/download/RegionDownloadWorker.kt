@@ -8,6 +8,7 @@ import com.radr.app.appContainer
 import com.radr.app.data.map.catalog.ChecksumMismatchException
 import com.radr.app.data.map.catalog.ProMonthlyUpdatesRequiredException
 import com.radr.app.data.map.catalog.RegionBackendUnconfiguredException
+import com.radr.app.data.map.catalog.RegionCatalogHttpException
 import com.radr.app.data.map.catalog.RegionCatalogJson
 import com.radr.app.data.map.catalog.RegionEntitlementPolicy
 import com.radr.app.data.map.catalog.RegionQuotaExceededException
@@ -88,6 +89,7 @@ class RegionDownloadWorker(
             is RegionBackendUnconfiguredException -> false
             is RegionDownloadGateException -> false
             is IllegalArgumentException -> false
+            is RegionCatalogHttpException -> isRetryableRegionHttpStatus(error.statusCode)
             is HttpDownloadException -> error.retryable
             is IOException -> true
             else -> false
