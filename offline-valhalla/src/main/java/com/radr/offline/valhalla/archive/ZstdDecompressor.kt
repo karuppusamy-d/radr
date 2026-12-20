@@ -12,6 +12,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.PushbackInputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
@@ -108,8 +109,13 @@ object ZstdDecompressor {
         try {
             var written = 0L
             FileOutputStream(partFile).use { out ->
+                // The decoder accepts immediate EOF. A valid empty payload still has a frame header.
+                val source = PushbackInputStream(NonClosingInputStream(input))
+                val first = source.read()
+                if (first < 0) throw ZstdDecompressionException("Missing Zstandard frame")
+                source.unread(first)
                 // continuous = false (the default) makes a truncated frame fail instead of looking like a short file.
-                ZstdInputStream(NonClosingInputStream(input)).use { zstd ->
+                ZstdInputStream(source).use { zstd ->
                     val buffer = ByteArray(DEFAULT_BUFFER_BYTES)
                     while (true) {
                         currentCoroutineContext().ensureActive()

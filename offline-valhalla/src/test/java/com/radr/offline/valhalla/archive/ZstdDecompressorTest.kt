@@ -75,6 +75,15 @@ class ZstdDecompressorTest {
     }
 
     @Test
+    fun missingFrameKeepsPreviousFile() = runBlocking {
+        val destination = temp.newFile("tiles.tar").apply { writeText("previous") }
+        val result = ZstdDecompressor.decompressStream(ByteArrayInputStream(byteArrayOf()), destination)
+        assertTrue(result.isFailure)
+        assertEquals("previous", destination.readText())
+        assertEquals(emptyList<String>(), temp.root.partFiles())
+    }
+
+    @Test
     fun decompressFileRoundTrips() = runBlocking {
         val destination = File(temp.root, "out/region/places.sqlite")
         val result = ZstdDecompressor.decompressFile(compressedFile(), destination)

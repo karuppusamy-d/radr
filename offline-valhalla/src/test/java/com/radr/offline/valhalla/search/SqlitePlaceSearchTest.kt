@@ -2,6 +2,7 @@ package com.radr.offline.valhalla.search
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.radr.offline.valhalla.LatLon
@@ -186,6 +187,76 @@ class SqlitePlaceSearchTest {
 
     private fun search(file: File?, useRtree: Boolean = true): SqlitePlaceSearch =
         SqlitePlaceSearch(databaseFile = { file }, dispatcher = Dispatchers.IO, useRtree = useRtree)
+
+    @Test
+    fun nearbyAppliesRadiusAndLimitToGreatCircleDistances() = runBlocking {
+        val focus = LatLon(13.0, 80.0)
+        val rows = listOf(
+            Place(1, "North", "fuel", "fuel", 13.088, 80.0, 0.5),
+            Place(2, "Northeast", "fuel", "fuel", 13.080, 80.034, 0.5),
+        )
+        val db = buildDatabase(File(temp.root, "near.sqlite"), rows)
+        for (useRtree in listOf(true, false)) {
+            search(db, useRtree).use { searcher ->
+                val nearest = searcher.nearby(focus, radiusKm = 10.0, limit = 1).getOrThrow()
+                assertEquals(listOf(2L), nearest.map { it.id })
+                val within = searcher.nearby(focus, radiusKm = 9.7).getOrThrow()
+                assertEquals(listOf(2L), within.map { it.id })
+            }
+        }
+    }
+
+    @Test
+    fun nearbyWrapsLongitudeAndBreaksDistanceTiesById() = runBlocking {
+        val rows = listOf(
+            Place(1, "First", "fuel", "fuel", 0.0, -179.99, 0.5),
+            Place(2, "Second", "fuel", "fuel", 0.0, -179.99, 0.5),
+            Place(3, "Third", "fuel", "fuel", 0.0, -179.99, 0.5),
+        )
+        val db = buildDatabase(File(temp.root, "wrap.sqlite"), rows)
+        for (useRtree in listOf(true, false)) {
+            search(db, useRtree).use { searcher ->
+                val focus = LatLon(0.0, 179.99)
+                for (limit in 1..3) {
+                    val results = searcher.nearby(focus, radiusKm = 3.0, limit = limit).getOrThrow()
+                    assertEquals(listOf(1L, 2L, 3L).take(limit), results.map { it.id })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun closeDuringQueryDefersDisposalUntilTheQueryReturns() = runBlocking {
+        val db = buildDatabase(File(temp.root, "places.sqlite"))
+        val closes = AtomicInteger()
+        lateinit var searcher: SqlitePlaceSearch
+        val driver = object : SQLiteDriver {
+            override fun open(fileName: String): SQLiteConnection {
+                val delegate = BundledSQLiteDriver().open(fileName)
+                return object : SQLiteConnection by delegate {
+                    override fun prepare(sql: String): SQLiteStatement {
+                        if (sql.contains("FROM meta")) {
+                            searcher.close()
+                            assertEquals(0, closes.get())
+                        }
+                        return delegate.prepare(sql)
+                    }
+
+                    override fun close() {
+                        closes.incrementAndGet()
+                        delegate.close()
+                    }
+                }
+            }
+        }
+        searcher = SqlitePlaceSearch(databaseFile = { db }, driver = driver)
+        searcher.use {
+            assertEquals(meta, it.metadata().getOrThrow())
+            assertEquals(1, closes.get())
+            assertTrue(it.search("Chennai").getOrThrow().isNotEmpty())
+        }
+        assertEquals(2, closes.get())
+    }
 
     @Test
     fun ootyAltNameRanksTownAboveRoadsNamedAfterIt() = runBlocking {
@@ -387,6 +458,7 @@ class SqlitePlaceSearchTest {
         val secondRows = listOf(Place(1, "Beta Town", "settlement", "town", 13.0, 80.0, 0.6)) +
             listOf(Place(2, "Gamma Village", "settlement", "village", 13.1, 80.1, 0.4))
         buildDatabase(db, rows = firstRows)
+        assertTrue(db.setLastModified(1_700_000_000_000L))
         val openCount = AtomicInteger()
         val baseDriver = BundledSQLiteDriver()
         val countingDriver = object : SQLiteDriver {

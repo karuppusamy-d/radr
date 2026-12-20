@@ -14,10 +14,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
+import java.util.PriorityQueue
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Offline place search over the region's places.sqlite (schema in offline-valhalla/schema/places-v1.sql). Keeps one read-only connection per file version, reopens it when the file is replaced, and serialises queries.
@@ -41,7 +43,7 @@ class SqlitePlaceSearch(
     private val mutex = Mutex()
     private val stateLock = Any()
     private var stateEpoch: Long = 0L
-    private var opened: Opened? = null
+    private var idle: Opened? = null
 
     suspend fun search(
         query: String,
@@ -73,8 +75,7 @@ class SqlitePlaceSearch(
         if (limit <= 0 || radiusKm <= 0.0 || !radiusKm.isFinite()) return Result.success(emptyList())
         return query { current ->
             val rows = queryNearbyRows(current, focus, radiusKm, category, limit)
-            rows.map { candidate ->
-                val distance = PlaceRanking.haversineMeters(focus, candidate.location)
+            rows.map { (candidate, distance) ->
                 PlaceSearchResult(
                     id = candidate.id,
                     name = candidate.name,
@@ -88,7 +89,7 @@ class SqlitePlaceSearch(
                     distanceMeters = distance,
                     score = 0.0,
                 )
-            }.sortedWith(compareBy<PlaceSearchResult> { it.distanceMeters ?: 0.0 }.thenBy { it.id })
+            }
         }
     }
 
@@ -106,7 +107,7 @@ class SqlitePlaceSearch(
     override fun close() {
         val closing = synchronized(stateLock) {
             stateEpoch++
-            opened.also { opened = null }
+            idle.also { idle = null }
         }
         closing?.connection?.closeQuietly()
     }
@@ -161,7 +162,7 @@ class SqlitePlaceSearch(
         val byId = LinkedHashMap<Long, PlaceCandidate>()
         for (radiusKm in CATEGORY_RADII_KM) {
             for (category in categories) {
-                for (row in queryNearbyRows(current, focus, radiusKm, category, desiredCount)) {
+                for ((row, _) in queryNearbyRows(current, focus, radiusKm, category, desiredCount)) {
                     byId.putIfAbsent(row.id, row.copy(fromCategoryMatch = true))
                 }
             }
@@ -197,41 +198,61 @@ class SqlitePlaceSearch(
         radiusKm: Double,
         category: String?,
         limit: Int,
-    ): List<PlaceCandidate> {
-        val cosLat = cos(Math.toRadians(focus.latitude))
-        val dLat = radiusKm / KM_PER_DEG
-        val dLon = dLat / max(0.01, abs(cosLat))
+    ): List<Neighbor> {
+        val angle = radiusKm * 1_000 / PlaceRanking.EARTH_RADIUS_METERS
+        val dLat = Math.toDegrees(angle)
+        val dLon = if (abs(focus.latitude) + dLat >= 90.0) {
+            180.0
+        } else {
+            Math.toDegrees(asin((sin(angle) / cos(Math.toRadians(focus.latitude))).coerceAtMost(1.0)))
+        }
+        // If the box crosses the date line, let the exact distance check handle longitude.
+        val wraps = abs(focus.longitude) + dLon >= 180.0
         val sql = if (useRtree && current.hasRtree) NEARBY_RTREE_SQL else NEARBY_INDEX_SQL
-        val results = ArrayList<PlaceCandidate>()
+        val nearest = compareBy<Neighbor> { it.distance }.thenBy { it.place.id }
+        val results = PriorityQueue(nearest.reversed())
         current.connection.prepare(sql).use { statement ->
-            statement.bindDouble(1, focus.latitude)
-            statement.bindDouble(2, focus.longitude)
-            statement.bindDouble(3, cosLat)
-            statement.bindDouble(4, dLat)
-            statement.bindDouble(5, dLon)
-            if (category != null) statement.bindText(6, category) else statement.bindNull(6)
-            statement.bindDouble(7, radiusKm)
-            statement.bindLong(8, limit.toLong())
+            statement.bindDouble(1, focus.latitude - dLat)
+            statement.bindDouble(2, focus.latitude + dLat)
+            statement.bindDouble(3, if (wraps) -180.0 else focus.longitude - dLon)
+            statement.bindDouble(4, if (wraps) 180.0 else focus.longitude + dLon)
+            if (category != null) statement.bindText(5, category) else statement.bindNull(5)
             while (statement.step()) {
-                results += statement.readCandidate(bmQuality = 0.0, fromCategoryMatch = false)
+                val location = LatLon(statement.getDouble(6), statement.getDouble(7))
+                val distance = PlaceRanking.haversineMeters(focus, location)
+                if (distance > radiusKm * 1_000) continue
+                // Keep only the nearest rows in memory, even for dense city centers.
+                if (results.size == limit && distance > results.element().distance) continue
+                results.add(Neighbor(statement.readCandidate(bmQuality = 0.0, fromCategoryMatch = false), distance))
+                if (results.size > limit) results.remove()
             }
         }
-        return results
+        return results.sortedWith(nearest)
     }
+
+    private data class Neighbor(val place: PlaceCandidate, val distance: Double)
 
     private suspend fun <T> query(block: (Opened) -> T): Result<T> = withContext(dispatcher) {
         var path: String? = null
         try {
             val value = mutex.withLock {
-                val current = connection()
+                val epoch = synchronized(stateLock) { stateEpoch }
+                val current = acquire(epoch)
                 path = current.path
+                var reusable = false
                 try {
-                    block(current)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: RuntimeException) {
-                    drop(current)
-                    throw e
+                    block(current).also { reusable = true }
+                } finally {
+                    // close() can retire a busy connection, but only its query may dispose it.
+                    val cached = synchronized(stateLock) {
+                        if (reusable && stateEpoch == epoch) {
+                            idle = current
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!cached) current.connection.closeQuietly()
                 }
             }
             Result.success(value)
@@ -245,28 +266,17 @@ class SqlitePlaceSearch(
         }
     }
 
-    private fun connection(): Opened {
+    private fun acquire(epoch: Long): Opened {
         val file = databaseFile() ?: throw PlaceSearchException.NotInstalled(null)
         if (!file.isFile || file.length() == 0L) throw PlaceSearchException.NotInstalled(file.absolutePath)
         val fingerprint = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
-        val epoch = synchronized(stateLock) {
-            opened?.let { current ->
-                if (current.fingerprint == fingerprint) return current
-                current.connection.closeQuietly()
-                opened = null
-            }
-            stateEpoch
+        val cached = synchronized(stateLock) { idle.also { idle = null } }
+        if (cached != null) {
+            if (cached.fingerprint == fingerprint) return cached
+            cached.connection.closeQuietly()
         }
         val fresh = open(file, fingerprint)
-        val published = synchronized(stateLock) {
-            if (stateEpoch != epoch) {
-                false
-            } else {
-                opened = fresh
-                true
-            }
-        }
-        if (!published) {
+        if (synchronized(stateLock) { stateEpoch != epoch }) {
             fresh.connection.closeQuietly()
             throw CancellationException("Offline place search was closed while opening")
         }
@@ -331,18 +341,6 @@ class SqlitePlaceSearch(
         return byKeyword
     }
 
-    private fun drop(current: Opened) {
-        val dropped = synchronized(stateLock) {
-            if (opened === current) {
-                opened = null
-                true
-            } else {
-                false
-            }
-        }
-        if (dropped) current.connection.closeQuietly()
-    }
-
     private fun SQLiteStatement.readCandidate(bmQuality: Double, fromCategoryMatch: Boolean): PlaceCandidate = PlaceCandidate(
         id = getLong(0),
         name = getText(1),
@@ -371,7 +369,6 @@ class SqlitePlaceSearch(
         const val DEFAULT_LIMIT: Int = 8
         const val DEFAULT_NEARBY_RADIUS_KM: Double = 10.0
 
-        private const val KM_PER_DEG = 111.32
         private const val DEFAULT_POOL_LIMIT = 200
         private const val MIN_CATEGORY_POOL = 24
         private val CATEGORY_RADII_KM = doubleArrayOf(10.0, 50.0, 250.0)
@@ -404,29 +401,13 @@ class SqlitePlaceSearch(
                 "ORDER BY (0.30 * max(bm_quality, name_match) + 0.30 * name_match + 0.25 * importance " +
                 "+ 0.15 * coalesce(10.0 / (dist_km + 10.0), 0.0)) DESC, id ASC LIMIT ?"
 
-        // Positional parameters: 1=lat, 2=lon, 3=coslat, 4=dlat, 5=dlon, 6=category, 7=radiusKm, 8=limit.
         private const val NEARBY_RTREE_SQL =
-            "WITH params AS (SELECT ? AS lat, ? AS lon, ? AS coslat, ? AS dlat, ? AS dlon, ? AS category, ? AS radius_km, ? AS lim) " +
-                "SELECT id, name, name_en, alt_names, category, kind, lat, lon, importance, context, is_generic_name FROM (" +
-                "SELECT $PLACE_COLUMNS, " +
-                "111.32 * (max(abs(p.lat - params.lat), abs(p.lon - params.lon) * params.coslat) " +
-                "+ 0.41 * min(abs(p.lat - params.lat), abs(p.lon - params.lon) * params.coslat)) AS dist_km, params.radius_km, params.lim " +
-                "FROM params, places_rtree r JOIN places p ON p.id = r.id " +
-                "WHERE r.min_lat <= params.lat + params.dlat AND r.max_lat >= params.lat - params.dlat " +
-                "AND r.min_lon <= params.lon + params.dlon AND r.max_lon >= params.lon - params.dlon " +
-                "AND (params.category IS NULL OR p.category = params.category)" +
-                ") WHERE dist_km <= radius_km ORDER BY dist_km ASC, id ASC LIMIT (SELECT lim FROM params)"
+            "SELECT $PLACE_COLUMNS FROM places_rtree r JOIN places p ON p.id = r.id " +
+                "WHERE r.max_lat >= ?1 AND r.min_lat <= ?2 AND r.max_lon >= ?3 AND r.min_lon <= ?4 " +
+                "AND (?5 IS NULL OR p.category = ?5)"
 
         private const val NEARBY_INDEX_SQL =
-            "WITH params AS (SELECT ? AS lat, ? AS lon, ? AS coslat, ? AS dlat, ? AS dlon, ? AS category, ? AS radius_km, ? AS lim) " +
-                "SELECT id, name, name_en, alt_names, category, kind, lat, lon, importance, context, is_generic_name FROM (" +
-                "SELECT $PLACE_COLUMNS, " +
-                "111.32 * (max(abs(p.lat - params.lat), abs(p.lon - params.lon) * params.coslat) " +
-                "+ 0.41 * min(abs(p.lat - params.lat), abs(p.lon - params.lon) * params.coslat)) AS dist_km, params.radius_km, params.lim " +
-                "FROM params, places p " +
-                "WHERE p.lat BETWEEN params.lat - params.dlat AND params.lat + params.dlat " +
-                "AND p.lon BETWEEN params.lon - params.dlon AND params.lon + params.dlon " +
-                "AND (params.category IS NULL OR p.category = params.category)" +
-                ") WHERE dist_km <= radius_km ORDER BY dist_km ASC, id ASC LIMIT (SELECT lim FROM params)"
+            "SELECT $PLACE_COLUMNS FROM places p WHERE p.lat BETWEEN ?1 AND ?2 AND p.lon BETWEEN ?3 AND ?4 " +
+                "AND (?5 IS NULL OR p.category = ?5)"
     }
 }

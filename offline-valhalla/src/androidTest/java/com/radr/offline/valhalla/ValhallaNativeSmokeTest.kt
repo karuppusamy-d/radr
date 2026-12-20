@@ -37,6 +37,23 @@ class ValhallaNativeSmokeTest {
     }
 
     @Test
+    fun directoryWithoutGraphTilesIsUnreadable() = runBlocking {
+        OfflineValhallaRouter(tileSource = { ValhallaTileSource.directory(cache.root) }).use { router ->
+            val error = router.status().exceptionOrNull()
+            assertTrue(error.toString(), error is OfflineRoutingException.TilesUnreadable)
+        }
+    }
+
+    @Test
+    fun extractWithoutGraphTilesIsUnreadable() = runBlocking {
+        val emptyTar = cache.newFile("empty.tar").apply { writeBytes(ByteArray(1024)) }
+        OfflineValhallaRouter(tileSource = { ValhallaTileSource.extract(emptyTar) }).use { router ->
+            val error = router.status().exceptionOrNull()
+            assertTrue(error.toString(), error is OfflineRoutingException.TilesUnreadable)
+        }
+    }
+
+    @Test
     fun nativeVersionAndVerboseTileStatus() = runBlocking {
         assertTrue(ValhallaNativeEngine.unavailableReason.toString(), ValhallaNativeEngine.isAvailable)
         assertTrue(ValhallaNativeEngine.valhallaVersion().orEmpty().contains("3.9.3"))

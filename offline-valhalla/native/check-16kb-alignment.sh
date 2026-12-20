@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks Google Play's 16 KB page size rules: every PT_LOAD segment of every .so is aligned to at least 16 KB, and every APK passes zipalign -P 16.
+# Check ELF segments and APK zip alignment. Only the existing 32-bit Ferrostar and MapLibre APK entries may use 4 KB pages.
 # Usage: offline-valhalla/native/check-16kb-alignment.sh <file.so|file.aar|file.apk|dir> ...   Env: ANDROID_HOME (required).
 set -euo pipefail
 
@@ -36,6 +36,15 @@ check_so() {
     ((shift < min_shift)) && min_shift=$shift
   done
   checked=$((checked + 1))
+  if ((min_shift == 12)); then
+    case "$label" in
+      *.apk:lib/armeabi-v7a/libferrostar.so | *.apk:lib/armeabi-v7a/libmaplibre.so | \
+      *.apk:lib/x86/libferrostar.so | *.apk:lib/x86/libmaplibre.so)
+        printf 'WARN  %-70s 2**%d (legacy 32-bit APK dependency)\n' "$label" "$min_shift"
+        return 0
+        ;;
+    esac
+  fi
   if ((min_shift >= 14)); then
     printf 'OK    %-70s 2**%d  %s bytes\n' "$label" "$min_shift" "$(wc -c <"$so" | tr -d ' ')"
   else

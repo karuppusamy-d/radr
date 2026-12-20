@@ -135,7 +135,7 @@ class PlaceRanking(private val weights: PlaceRankingWeights = PlaceRankingWeight
     companion object {
         private const val CATEGORY_STREET = "street"
         private const val DUPLICATE_RADIUS_METERS = 250.0
-        private const val EARTH_RADIUS_METERS = 6_371_008.8
+        internal const val EARTH_RADIUS_METERS = 6_371_008.8
 
         fun haversineMeters(a: LatLon, b: LatLon): Double {
             val lat1 = Math.toRadians(a.latitude)

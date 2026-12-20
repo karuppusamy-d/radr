@@ -16,6 +16,7 @@
 #include <memory>
 #include <new>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -36,17 +37,22 @@ struct interrupted_error final : std::exception {
 
 struct Engine {
   explicit Engine(const boost::property_tree::ptree& config)
-      : actor(config, /*auto_cleanup=*/true), interrupt([this] {
+      : reader(config.get_child("mjolnir")), interrupt([this] {
           if (interrupted.load(std::memory_order_relaxed)) {
             throw interrupted_error();
           }
-        }) {
+        }), actor(config, reader, /*auto_cleanup=*/true) {
+    // GraphReader silently falls back to directory mode when the tar has no usable tiles.
+    if (reader.tile_extract().empty() && reader.GetTileSet().empty()) {
+      throw std::runtime_error("No routing tiles found in the configured source");
+    }
   }
 
-  valhalla::tyr::actor_t actor;
+  valhalla::baldr::GraphReader reader;
   std::atomic<bool> interrupted{false};
   // Workers keep a pointer to this between calls, so it lives as long as the actor.
   const std::function<void()> interrupt;
+  valhalla::tyr::actor_t actor;
 };
 
 std::string to_string(JNIEnv* env, jbyteArray bytes) {
