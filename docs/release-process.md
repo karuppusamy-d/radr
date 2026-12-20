@@ -57,7 +57,7 @@ Branch protection on `main` and `development` should require these checks (see [
 | [PR checks](../.github/workflows/pr-checks.yml) | PR title | Conventional Commits, for example `fix(wear): keep the HUD awake during a ride` |
 | PR checks | Commit messages | Every commit carries no AI or tool attribution (Rule 13), and every commit except merge commits and Dependabot's follows Conventional Commits; the attribution hook comes from the base branch |
 | PR checks | Release note | Into `development`: the pull request adds a new, valid note; renaming an existing note does not count. Dependabot and this repository's own `release/vX.Y.Z` and `main` branches are exempt, because they fold notes rather than add them. Into `main`: only a pull request titled `chore(release): X.Y.Z` whose tree is a prepared release, with no pending user-facing notes, a matching CHANGELOG heading and a free tag; anything else is told to target `development` |
-| PR checks | CLA | Every non-bot, non-owner commit author and co-author has signed the current `CLA.md` version on the `cla-signatures` branch; [CLA bot](../.github/workflows/cla-bot.yml) prompts unsigned contributors, records comment-based signatures, and re-runs failed `PR checks` runs |
+| PR checks | CLA | The pull request opener and every commit author and co-author (except the repository owner and verified GitHub bots) have signed the current `CLA.md` version and document SHA-256 on the `cla-signatures` branch; [CLA bot](../.github/workflows/cla-bot.yml) prompts unsigned contributors, records comment-based signatures, and re-runs failed `PR checks` runs |
 
 CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and Radr builds with 2.5.0.
 
@@ -104,6 +104,7 @@ Merge nothing else into `development` between steps 1 and 3. A late `internal` n
 These live in the GitHub settings, not in the repository, and the release flow depends on them:
 
 - Branch protection on `main` and `development`: no force-push, no deletion, enforced for admins, conversations resolved before merge, and the required checks from the table above.
+- Branch protection or ruleset on `cla-signatures` (once created by the first signature): no force-push, no deletion, and restrict updates to GitHub Actions or the maintainer.
 - `development` as the default branch, so new pull requests and Dependabot updates target it.
 - Automatic deletion of merged pull request branches.
 - Secret scanning with push protection, private vulnerability reporting, Dependabot alerts and security updates, and CodeQL default setup.
@@ -113,6 +114,6 @@ These live in the GitHub settings, not in the repository, and the release flow d
 - **Candidate commits belong to no branch.** GitHub says so on the tag page. That is expected.
 - **A release created with `GITHUB_TOKEN` triggers no other workflow,** so everything a release needs, such as the SBOM, happens inside the Release workflow.
 - **The SBOM is built in its own job, without write access.** Gradle runs plugin and build-script code, so only the finished SBOM file is handed to the job that holds the token to tag and publish.
-- **The pull request checks run the pull request's own copy of `tools/release/release.py`.** Review changes to `tools/release/` and `.github/` with that in mind.
+- **The pull request checks run the pull request's own copy of `tools/release/release.py`.** Review changes to `tools/release/` and `.github/` carefully, because `pull_request` workflows execute the workflow definitions from the pull request branch.
 - **The Release workflow runs from the branch you pick, using that branch's copy of the workflow.** A final run on `main` therefore needs the workflow to have reached `main`, which happens with the first release pull request.
 - **Release APKs are not attached yet.** Signed `foss` builds are a pending task in [todo/progress.md](../todo/progress.md); until then a GitHub Release records the source, its notes and its SBOM.

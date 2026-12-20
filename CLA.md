@@ -8,19 +8,19 @@ Thank you for your interest in contributing to Radr ("the Project"). This Indivi
 
 - **"Maintainer"** means Karuppusamy D, an individual operating the Radr project, and any successor or assignee that assumes ownership and operation of the Project and agrees to honor this Agreement.
 - **"You"** means the individual identified in the acceptance record who submits a Contribution and has authority to grant the rights described in this Agreement.
-- **"Applicable Open-Source License"** means `AGPL-3.0-only` (GNU Affero General Public License v3.0, `backend/worker/LICENSE`) for Contributions to `backend/worker/`, and `GPL-3.0-only` (GNU General Public License v3.0, `LICENSE`) for all other Project software Contributions, unless an explicit license notice in the file or directory states otherwise.
+- **"Applicable Open-Source License"** means `AGPL-3.0-only` (GNU Affero General Public License v3.0, `backend/worker/LICENSE`) for Contributions to `backend/worker/`, and `GPL-3.0-only` (GNU General Public License v3.0, `LICENSE`) for all other Contributions (including source code, documentation, artwork, icons, build scripts, and other Project materials), unless an explicit license notice in the file or directory states otherwise.
 - **"Contribution"** means any original work of authorship, including code, documentation, UI assets, build scripts, or modifications, intentionally submitted by You for inclusion in the Project through a designated contribution channel (such as a pull request or patch). It excludes general discussions, bug reports, and material clearly marked `"Not a Contribution"`.
 
 ## 2. Grant of Copyright License
 
-You retain full ownership and copyright in Your Contributions.
+This Agreement does not transfer copyright ownership. You or the applicable copyright owner retain ownership of Your Contributions, subject to the licenses granted under this Agreement.
 
 Subject to the terms of this Agreement, You hereby grant to the Maintainer a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, modify, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Your Contributions and such derivative works, in source or object code form:
 
 - (a) under the Applicable Open-Source License; and
 - (b) for Contributions outside `backend/worker/`, under separate licensing terms for official Radr client applications and related distribution components, including commercial or platform-store releases that integrate proprietary platform SDKs and services.
 
-The separate commercial licensing grant in clause (b) does not authorize separate proprietary licensing of Contributions to `backend/worker/`, which remain governed by `AGPL-3.0-only`.
+The separate commercial licensing grant in clause (b) does not authorize separate proprietary licensing of Contributions to `backend/worker/`, which remain governed by `AGPL-3.0-only`. Moving, copying, refactoring, or incorporating a Contribution originally submitted to `backend/worker/` into another part of the Project does not expand the separate licensing rights granted under this Agreement.
 
 The Maintainer may grant sublicenses to distributors, application stores, service providers, and end users as reasonably necessary to exercise these rights. This Agreement does not independently grant downstream recipients the right to commercially relicense Your Contributions; recipients receive rights only under the license applicable to the software distributed to them.
 
@@ -46,7 +46,7 @@ Before Your Contribution is merged, You (and every contributing author, includin
 I have read and agree to the Radr CLA v1.0
 ```
 
-The repository CLA bot records Your GitHub username, numeric GitHub account ID, CLA version, document SHA-256 hash, timestamp, and acceptance comment link on the `cla-signatures` branch. Acceptance covers subsequent intentional Contributions submitted by You under version 1.0. Material amendments require renewed acceptance; previously granted licenses remain effective for Contributions made under an earlier accepted version.
+The repository CLA bot records Your GitHub username, numeric GitHub account ID, CLA version, document SHA-256 hash, agreement commit SHA, accepted statement, comment timestamp, pull request reference, and acceptance comment link publicly on the `cla-signatures` branch. Acceptance covers Your Contributions already submitted for inclusion in the Project and pending acceptance or merge when You accept this Agreement, together with Your subsequent intentional Contributions submitted under version 1.0. Material amendments require renewed acceptance; previously granted licenses remain effective under the terms in effect when they were granted.
 
 ## 6. Trademarks, Transfer, and Governing Law
 

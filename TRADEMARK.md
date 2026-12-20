@@ -12,7 +12,7 @@ Nothing in this policy limits your rights to use, study, modify, copy, or redist
 
 ## Redistribution of Unmodified Releases (Including F-Droid)
 
-You may redistribute authentic, unmodified Radr releases and may independently build, sign, and distribute unmodified releases of the `foss` build flavor from published upstream source under the "Radr" name, the `com.radr.app` application ID, and the official launcher icons. This permission expressly includes F-Droid (`f-droid.org`) and other software repositories.
+Subject to the applicable copyright licenses and binary distribution terms, you may redistribute authentic, unmodified Radr releases using their existing branding. You may also independently build, sign, and distribute unmodified releases of the `foss` build flavor from published upstream source under the "Radr" name, the `com.radr.app` application ID, and the official launcher icons. This permission expressly includes F-Droid (`f-droid.org`) and comparable FOSS software repositories; it does not cover Google Play or other commercial app stores, which require written permission, and it does not independently authorize redistribution of proprietary SDKs or binaries governed by separate distribution terms.
 
 Changes reasonably necessary for reproducible builds, packaging, signing, repository metadata, or distribution infrastructure compliance are permitted under this section, provided they do not materially change application functionality or misrepresent the origin of the build. Independently built or signed releases must accurately identify their distributor and must not claim to be signed, published, or endorsed by the Radr Maintainer.
 
@@ -24,7 +24,7 @@ Changes reasonably necessary for reproducible builds, packaging, signing, reposi
 
 ## Modified Versions and Forks
 
-You are free to fork, modify, and redistribute the open-source codebase under `LICENSE` (`GPL-3.0-only`) or `backend/worker/LICENSE` (`AGPL-3.0-only`). When distributing a modified version publicly, please avoid misleading riders about its origin:
+You are free to fork, modify, and redistribute the open-source codebase under `LICENSE` (`GPL-3.0-only`) or `backend/worker/LICENSE` (`AGPL-3.0-only`). When distributing a modified version publicly, you must use a distinct application name, display labels, store listing title, and branding (such as launcher icons and logos) that clearly distinguish your version from official Radr releases:
 
 - Use a distinct application name, display labels, store listing title, and branding (such as launcher icons and logos) that clearly distinguish your version from official Radr releases.
 - Independent forks are strongly encouraged to use a distinct Android `applicationId` (rather than `com.radr.app` or `com.radr.*`) to avoid installation conflicts, signing-key incompatibilities, and confusion with official releases. Using an existing technical identifier does not by itself violate this policy, provided it is not used to misrepresent a modified build as an official Radr release.

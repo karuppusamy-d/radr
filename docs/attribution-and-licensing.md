@@ -1,12 +1,12 @@
 # Attribution, Licensing, and Release Compliance Checklist
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-21.
 
 ## Project Licensing and Governance
 
-- **Source License**: `GPL-3.0-only` (`LICENSE`), except the backend proxy in `backend/worker/`, which is under `AGPL-3.0-only` (`backend/worker/LICENSE`). Because the root license has no GPLv3 Section 7 linking exception for proprietary Google Play libraries, only the Maintainer distributes compiled `play` builds; third parties may build and distribute `foss` under `GPL-3.0-only`.
+- **Source License**: `GPL-3.0-only` (`LICENSE`), except the backend proxy in `backend/worker/`, which is under `AGPL-3.0-only` (`backend/worker/LICENSE`). Both `-only` elections are intentional. Because the root license has no GPLv3 Section 7 linking exception for proprietary Google Play libraries, third parties wishing to distribute builds combining those SDKs must independently hold all necessary permissions; the Maintainer distributes official `play` builds under separate licensing permissions, and `foss` is available under `GPL-3.0-only`.
 - **Contributor License Agreement**: `CLA.md` v1.0 (grants the Maintainer separate licensing rights for official client releases outside `backend/worker/`, while `backend/worker/` stays `AGPL-3.0-only`; versioned signatures are recorded by the repository CLA bot on `cla-signatures`).
-- **Trademark Policy**: `TRADEMARK.md` (separates open-source copyright permissions from Radr trademark rights, permits unmodified `foss` distribution including F-Droid, leaves private use outside the policy, and asks modified public forks to use distinct branding).
+- **Trademark Policy**: `TRADEMARK.md` (separates open-source copyright permissions from Radr trademark rights, permits unmodified `foss` distribution including F-Droid, leaves private use outside the policy, and requires distinct branding when publicly distributing modified versions).
 - **Build Flavors**: `:app` splits `foss` (pure open-source, no Play Billing) from `play` (Google Play Billing and Play Integrity/App Check). Release builds never embed `STADIA_MAPS_API_KEY`; production online routing and search go through the backend proxy. See `docs/v1-open-core-architecture.md`.
 
 ## Required Notices (In-App and Distribution)

@@ -91,7 +91,9 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ### Repository maintenance
 - [x] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.
-- [ ] Before the first official Google Play release or merging the first major external contribution, have legal counsel check the final wording of `CLA.md` and `TRADEMARK.md`, verify per-flavor dependency and provenance records, and prepare the binary distribution terms for the `play` release.
+- [ ] Before the first official Google Play release or merging the first major external contribution, audit historical pre-CLA commits, have Indian legal counsel check the final wording of `CLA.md` v1.0 (electronic acceptance, employer authorization, patent retaliation) and `TRADEMARK.md`, verify per-flavor dependency and provenance records, and prepare the binary distribution terms for the `play` release.
+- [ ] After PR #4 merges and the first signature creates `cla-signatures`, add branch protection or a ruleset on `cla-signatures` blocking force-pushes and deletion and restricting updates to GitHub Actions.
+- [ ] If external contribution volume grows, consider moving the CLA check to a dedicated GitHub App (independent `app_id` check boundary) and sharding signatures per GitHub account ID instead of one `cla.json`.
 - [x] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main` and `development` (force-pushes and deletion blocked for admins too; no required reviews or checks yet).
 - [x] Add CI running unit tests, lint and `gitleaks git` on pull requests, plus PR checks and the release flow (`.github/workflows/`, `docs/release-process.md`).
 - [x] Require the CI and PR-check jobs (Android, Backend worker, Region builder, Repository checks, PR title, Commit messages, Release note, CLA) in branch protection for `main` and `development`, bound to the GitHub Actions app, with strict mode off.
