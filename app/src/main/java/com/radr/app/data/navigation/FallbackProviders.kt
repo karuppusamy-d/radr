@@ -26,6 +26,19 @@ class FallbackRoutingProvider(
     }
 }
 
+// Prefers installed SQLite FTS5 place search and falls back to PMTiles labels when no pack DB is installed or SQLite fails/returns empty.
+class ChainedOfflineGeocoder(
+    private val primary: Geocoder,
+    private val fallback: Geocoder,
+) : Geocoder {
+    override suspend fun search(query: String, focusPoint: GeoPoint?): Result<List<SearchResult>> {
+        val first = primary.search(query, focusPoint)
+        if (first.isSuccess && first.getOrThrow().isNotEmpty()) return first
+        val second = fallback.search(query, focusPoint)
+        return if (second.isSuccess) second else first
+    }
+}
+
 // Merges offline map places with the online or bundled geocoder so place names work with no key or no signal.
 class OfflineFirstGeocoder(
     private val online: Geocoder?,

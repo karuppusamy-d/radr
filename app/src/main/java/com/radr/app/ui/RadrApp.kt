@@ -44,6 +44,7 @@ import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
 import com.radr.app.ui.explore.ExploreUiState
 import com.radr.app.ui.explore.PinUi
+import com.radr.app.ui.saved.OfflineMapsUiState
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -76,6 +77,11 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     val studio by app.studio.collectAsStateWithLifecycle()
     val regions by app.regions.collectAsStateWithLifecycle()
     val activeRegion by app.activeRegion.collectAsStateWithLifecycle()
+    val entitlement by app.entitlement.collectAsStateWithLifecycle()
+    val regionCatalog by app.regionCatalog.collectAsStateWithLifecycle()
+    val catalogLoading by app.catalogLoading.collectAsStateWithLifecycle()
+    val regionDownloads by app.regionDownloads.collectAsStateWithLifecycle()
+    val wifiOnlyDownloads by app.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val mapSpec by app.mapSpec.collectAsStateWithLifecycle()
     val isNavigating by app.isNavigating.collectAsStateWithLifecycle()
     val tick by app.liveTick.collectAsStateWithLifecycle()
@@ -343,8 +349,15 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                         RadrTab.SAVED -> SavedScreen(
                             tab = savedTab,
                             pins = pins,
-                            regions = regions,
-                            activeRegionName = activeRegion?.fileName,
+                            mapsState = OfflineMapsUiState(
+                                regions = regions,
+                                activeRegionName = activeRegion?.fileName,
+                                catalog = regionCatalog,
+                                catalogLoading = catalogLoading,
+                                downloads = regionDownloads,
+                                entitlement = entitlement,
+                                wifiOnlyDownloads = wifiOnlyDownloads,
+                            ),
                             rides = rides,
                             units = settings.unitSystem,
                             syncLabel = if (account.isSignedIn) account.syncBadge else "Local Only",
@@ -361,6 +374,13 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                 onSelectRegion = app::selectRegion,
                                 onDeleteRegion = app::deleteRegion,
                                 onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
+                                onRefreshCatalog = app::refreshCatalog,
+                                onDownloadRegion = app::downloadRegion,
+                                onPauseDownload = app::pauseRegionDownload,
+                                onResumeDownload = app::resumeRegionDownload,
+                                onRetryDownload = app::retryRegionDownload,
+                                onCancelDownload = app::cancelRegionDownload,
+                                onWifiOnlyDownloads = app::setWifiOnlyDownloads,
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
                                 onRemoveRide = library::removeRide,
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },

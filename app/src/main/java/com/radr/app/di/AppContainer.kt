@@ -6,13 +6,21 @@ import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.LocalFirstAccountRepository
 import com.radr.app.data.entitlement.EntitlementRepository
 import com.radr.app.data.entitlement.EntitlementRepositoryFactory
+import com.radr.app.data.map.InstalledRegionPack
 import com.radr.app.data.map.OfflineRegionStore
+import com.radr.app.data.map.catalog.CachingRegionCatalogClient
+import com.radr.app.data.map.catalog.HttpRegionCatalogClient
+import com.radr.app.data.map.catalog.RegionCatalogClient
+import com.radr.app.data.map.download.RegionDownloadManager
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
 import com.radr.app.data.map.search.PmtilesPlaceSearch
+import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
 import com.radr.app.data.navigation.OfflineFirstGeocoder
+import com.radr.app.data.navigation.SqliteGeocoder
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.navigation.StadiaValhallaRoutingProvider
+import com.radr.app.data.navigation.ValhallaNativeRoutingProvider
 import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
@@ -22,6 +30,9 @@ import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
+import com.radr.offline.valhalla.OfflineValhallaRouter
+import com.radr.offline.valhalla.ValhallaTileSource
+import com.radr.offline.valhalla.search.SqlitePlaceSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +53,18 @@ class AppContainer(context: Context) {
     val rideLog = RideLogStore(appContext)
     val account: AccountRepository = LocalFirstAccountRepository(appContext)
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
+    val regionCatalogClient: RegionCatalogClient = CachingRegionCatalogClient(
+        remote = BuildConfig.BACKEND_PROXY_URL.takeIf { it.isNotBlank() }?.let { HttpRegionCatalogClient(it) },
+        cacheFile = File(File(appContext.filesDir, "regions"), "catalog_cache.json"),
+    )
+    val regionDownloadManager: RegionDownloadManager = RegionDownloadManager(
+        context = appContext,
+        store = offlineRegionStore,
+        catalogClient = regionCatalogClient,
+        entitlements = entitlements,
+        settingsRepository = settingsRepository,
+        scope = appScope,
+    )
     val sidecarTransport: PhoneSidecarTransport by lazy { WearablePhoneSidecarTransport(appContext) }
 
     @Volatile
@@ -51,20 +74,60 @@ class AppContainer(context: Context) {
     fun regionFilesByPreference(): List<File> =
         offlineRegionStore.listRegions().sortedByDescending { it.fileName == preferredRegion }.map { it.file }
 
+    fun activeValhallaTileSource(): ValhallaTileSource? =
+        preferredInstalledPack()?.valhallaTilesFile
+            ?.takeIf { it.isFile && it.length() > 0L }
+            ?.let { ValhallaTileSource.extract(it) }
+
+    fun activePlacesDbFile(): File? =
+        preferredInstalledPack()?.placesDbFile
+            ?.takeIf { it.isFile && it.length() > 0L }
+
+    private fun preferredInstalledPack(): InstalledRegionPack? {
+        val packs = offlineRegionStore.listInstalledPacks()
+        if (packs.isEmpty()) return null
+        val preferred = preferredRegion
+        if (preferred != null) {
+            val preferredId = OfflineRegionStore.extractPackRegionId(preferred) ?: preferred
+            packs.firstOrNull { it.manifest.regionId == preferredId }?.let { return it }
+        }
+        return packs.first()
+    }
+
+    val offlineValhallaRouter = OfflineValhallaRouter(tileSource = ::activeValhallaTileSource)
+    val sqlitePlaceSearch = SqlitePlaceSearch(databaseFile = ::activePlacesDbFile)
+
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
+    private val offlineRoutingProvider: RoutingProvider = FallbackRoutingProvider(
+        online = ValhallaNativeRoutingProvider(offlineValhallaRouter),
+        offline = PmtilesRoutingProvider(::regionFilesByPreference),
+    )
     val routingProvider: RoutingProvider = FallbackRoutingProvider(
         online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaValhallaRoutingProvider(it) },
-        offline = PmtilesRoutingProvider(::regionFilesByPreference),
+        offline = offlineRoutingProvider,
+    )
+    private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
+        primary = SqliteGeocoder(sqlitePlaceSearch),
+        fallback = PmtilesPlaceSearch(::regionFilesByPreference),
     )
     val geocoder: Geocoder = OfflineFirstGeocoder(
         online = stadiaKey.takeIf { it.isNotBlank() }?.let { StadiaPeliasGeocoder(it) },
-        offline = PmtilesPlaceSearch(::regionFilesByPreference),
+        offline = offlineGeocoder,
         bundled = StadiaPeliasGeocoder(apiKey = ""),
     )
+
+    // Closes cached native Valhalla mmap and SQLite handles so replaced or deleted packs reload cleanly.
+    fun invalidateOfflineEngines() {
+        offlineValhallaRouter.close()
+        sqlitePlaceSearch.close()
+    }
 
     init {
         appScope.launch {
             settingsRepository.settings.map { it.activeRegionFileName }.distinctUntilChanged().collect { preferredRegion = it }
+        }
+        appScope.launch {
+            regionDownloadManager.completedRegionIds.collect { invalidateOfflineEngines() }
         }
     }
 

@@ -7,7 +7,13 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.appContainer
+import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.map.InstalledRegion
+import com.radr.app.data.map.OfflineRegionStore
+import com.radr.app.data.map.catalog.BundledRegionCatalog
+import com.radr.app.data.map.catalog.RegionCatalog
+import com.radr.app.data.map.catalog.RegionCatalogEntry
+import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
@@ -82,6 +88,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val settingsRepo = container.settingsRepository
     private val studioRepo = container.themeStudioRepository
     private val regionStore = container.offlineRegionStore
+    private val catalogClient = container.regionCatalogClient
+    private val downloadManager = container.regionDownloadManager
     private val activeRouteStore = ActiveRouteStore(application)
     private val routingProvider = container.routingProvider
     private val geocoder = container.geocoder
@@ -106,6 +114,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val regions: StateFlow<List<InstalledRegion>> = _regions.asStateFlow()
     val activeRegion: StateFlow<InstalledRegion?> = combine(_regions, settings) { _, s -> regionStore.resolveActiveRegion(s.activeRegionFileName) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, regionStore.resolveActiveRegion(null))
+
+    val entitlement: StateFlow<EntitlementState> = container.entitlements.state
+    private val _regionCatalog = MutableStateFlow(BundledRegionCatalog.catalog)
+    val regionCatalog: StateFlow<RegionCatalog> = _regionCatalog.asStateFlow()
+    private val _catalogLoading = MutableStateFlow(false)
+    val catalogLoading: StateFlow<Boolean> = _catalogLoading.asStateFlow()
+    val regionDownloads: StateFlow<Map<String, RegionDownloadProgress>> = downloadManager.downloads
+    val wifiOnlyDownloads: StateFlow<Boolean> = downloadManager.wifiOnlyDownloads
 
     val mapSpec: StateFlow<MapRenderSpec> = combine(settings, studio) { s, t ->
         MapRenderSpec(tokens = t.activeTokens, overlays = s.mapOverlays, baseStyle = s.mapBaseStyle, camera3d = s.camera3d)
@@ -142,6 +158,22 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private var routeJob: Job? = null
     private var searchJob: Job? = null
+
+    init {
+        refreshCatalog()
+        viewModelScope.launch {
+            downloadManager.completedRegionIds.collect { regionId ->
+                refreshRegions()
+                val installed = _regions.value.firstOrNull { it.regionId == regionId }
+                if (installed != null) {
+                    if (settings.value.activeRegionFileName == null) {
+                        settingsRepo.setActiveRegion(installed.fileName)
+                    }
+                    notify("Installed ${installed.displayName}")
+                }
+            }
+        }
+    }
 
     fun notify(message: String) {
         _messages.tryEmit(message)
@@ -277,6 +309,55 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _regions.value = regionStore.listRegions()
     }
 
+    fun refreshCatalog() {
+        viewModelScope.launch {
+            _catalogLoading.value = true
+            catalogClient.fetchCatalog()
+                .onSuccess { _regionCatalog.value = it }
+                .onFailure { err -> notify("Catalog refresh failed: ${err.message ?: "offline"}") }
+            _catalogLoading.value = false
+        }
+    }
+
+    fun downloadRegion(entry: RegionCatalogEntry) {
+        viewModelScope.launch {
+            downloadManager.enqueueCatalogEntry(entry)
+                .onSuccess {
+                    val hint = if (wifiOnlyDownloads.value) " (Wi-Fi only)" else ""
+                    notify("Queued ${entry.displayName}$hint")
+                }
+                .onFailure { err ->
+                    notify(err.message ?: "Could not start download for ${entry.displayName}")
+                }
+        }
+    }
+
+    fun pauseRegionDownload(regionId: String) {
+        downloadManager.pauseDownload(regionId)
+    }
+
+    fun resumeRegionDownload(regionId: String, entry: RegionCatalogEntry?) {
+        viewModelScope.launch {
+            downloadManager.resumeOrRetry(regionId, entry)
+                .onFailure { err -> notify(err.message ?: "Could not resume ${entry?.displayName ?: regionId}") }
+        }
+    }
+
+    fun retryRegionDownload(regionId: String, entry: RegionCatalogEntry?) {
+        viewModelScope.launch {
+            downloadManager.resumeOrRetry(regionId, entry)
+                .onFailure { err -> notify(err.message ?: "Could not retry ${entry?.displayName ?: regionId}") }
+        }
+    }
+
+    fun cancelRegionDownload(regionId: String) {
+        downloadManager.cancelDownload(regionId)
+    }
+
+    fun setWifiOnlyDownloads(enabled: Boolean) {
+        downloadManager.setWifiOnly(enabled)
+    }
+
     fun importRegion(uri: Uri) {
         notify("Importing PMTiles...")
         viewModelScope.launch {
@@ -292,7 +373,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun selectRegion(fileName: String) = launch { settingsRepo.setActiveRegion(fileName) }
 
     fun deleteRegion(fileName: String) {
+        val packId = OfflineRegionStore.extractPackRegionId(fileName)
+        if (packId != null) {
+            downloadManager.cancelDownload(packId)
+        }
         regionStore.deleteRegion(fileName)
+        container.invalidateOfflineEngines()
         refreshRegions()
         if (settings.value.activeRegionFileName == fileName) {
             launch { settingsRepo.setActiveRegion(_regions.value.firstOrNull()?.fileName) }
