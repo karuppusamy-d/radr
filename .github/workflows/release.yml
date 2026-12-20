@@ -1,0 +1,144 @@
+# Cut a release candidate or the final release from the Actions tab. Runbook: docs/release-process.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "candidate tags the selected branch as vX.Y.Z-rc.N; final tags the prepared version on main"
+        type: choice
+        options:
+          - candidate
+          - final
+        default: candidate
+      rc_version:
+        description: "Exact candidate version, such as 1.0.0-rc.1. Empty takes the next one from the pending release notes"
+        type: string
+        default: ""
+      sbom:
+        description: "Attach the SBOM. A published release can never gain it later"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Print what would happen without tagging or publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Two runs would race for the same version and tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  inputs:
+    name: Check the inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Refuse a candidate version on a final release
+        if: inputs.channel == 'final' && inputs.rc_version != ''
+        run: |
+          echo "::error::rc_version applies only to channel candidate."
+          exit 1
+
+      - name: Refuse a final release from another branch
+        if: inputs.channel == 'final' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A final release is tagged on main. A hotfix reaches main through a pull request first."
+          exit 1
+
+  # Gradle runs plugin and build-script code, so it gets its own runner without write access; only the SBOM file crosses over.
+  sbom:
+    name: SBOM
+    needs: inputs
+    if: inputs.sbom
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Generate the SBOM
+        run: |
+          ./gradlew --console=plain cyclonedxBom
+          mkdir -p "$RUNNER_TEMP/sbom"
+          cp build/reports/cyclonedx/bom.json "$RUNNER_TEMP/sbom/radr-android.cdx.json"
+
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom/radr-android.cdx.json
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Cut ${{ inputs.channel }}
+    needs: [inputs, sbom]
+    # The SBOM job is skipped when unticked; that must not skip the release.
+    if: ${{ !cancelled() && needs.inputs.result == 'success' && (needs.sbom.result == 'success' || needs.sbom.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the tag and create the GitHub Release
+    env:
+      CHANNEL: ${{ inputs.channel }}
+      RC_VERSION: ${{ inputs.rc_version }}
+      SBOM: ${{ inputs.sbom }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      # Full history and tags: candidate numbering and the newer-than-last-release check read them.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Downloaded outside the workspace; release.py refuses an SBOM that lists no components.
+      - name: Download the SBOM
+        if: inputs.sbom
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom
+
+      - name: Set the git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # gh supplies git's credentials from GH_TOKEN, which only this step sees.
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh auth setup-git
+          args=()
+          if [ "$CHANNEL" = "candidate" ]; then
+            args+=(candidate)
+            if [ -n "$RC_VERSION" ]; then args+=(--rc-version "$RC_VERSION"); fi
+          else
+            args+=(publish)
+          fi
+          if [ "$SBOM" = "true" ]; then args+=(--asset "$RUNNER_TEMP/sbom/radr-android.cdx.json"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 tools/release/release.py "${args[@]}"
