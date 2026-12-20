@@ -17,10 +17,12 @@ import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.RegionCatalogClient
 import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.map.catalog.RegionCatalogJson
+import com.radr.app.data.map.catalog.RegionDates
 import com.radr.app.data.map.catalog.RegionDownloadGate
 import com.radr.app.data.map.catalog.RegionEntitlementPolicy
 import com.radr.app.data.map.catalog.RegionPackManifest
 import com.radr.app.data.settings.RadrPreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,18 +39,19 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 // Seam around WorkManager so scheduling and cancellation logic can be tested without an Android process.
 interface RegionWorkScheduler {
-    fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean)
+    fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean): UUID
     fun cancel(regionId: String)
 }
 
 class AndroidRegionWorkScheduler(private val context: Context) : RegionWorkScheduler {
     private val workManager: WorkManager get() = WorkManager.getInstance(context.applicationContext)
 
-    override fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean) {
+    override fun enqueue(manifest: RegionPackManifest, wifiOnly: Boolean): UUID {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .setRequiresStorageNotLow(true)
@@ -73,6 +76,7 @@ class AndroidRegionWorkScheduler(private val context: Context) : RegionWorkSched
             ExistingWorkPolicy.REPLACE,
             request,
         )
+        return request.id
     }
 
     override fun cancel(regionId: String) {
@@ -134,22 +138,51 @@ class RegionDownloadManager(
         availableBytesProvider = availableBytesProvider,
     )
 
-    suspend fun enqueueCatalogEntry(entry: RegionCatalogEntry): Result<Unit> {
-        val manifest = entry.toInlineManifestOrNull()
-            ?: catalogClient.fetchManifest(entry.regionId).getOrElse { return Result.failure(it) }
-        return enqueueDownload(manifest)
+    // Only an explicit pause suppresses live work. Staging alone does not tell us if WorkManager is still running.
+    private val paused = mutableSetOf<String>()
+    private val workIds = mutableMapOf<String, UUID>()
+    private val pendingManifests = mutableMapOf<String, Any>()
+
+    suspend fun enqueueCatalogEntry(entry: RegionCatalogEntry): Result<Unit> =
+        resolveAndEnqueue(entry.regionId, entry.toInlineManifestOrNull())
+
+    private suspend fun resolveAndEnqueue(regionId: String, inline: RegionPackManifest? = null): Result<Unit> {
+        // Cancel and newer requests must win even if the HTTP response arrives after staging was cleared.
+        val request = Any()
+        synchronized(this) { pendingManifests[regionId] = request }
+        try {
+            val result = inline?.let { Result.success(it) } ?: catalogClient.fetchManifest(regionId)
+            return synchronized(this) {
+                if (pendingManifests[regionId] !== request) throw CancellationException("Manifest request superseded")
+                val manifest = result.getOrElse { return Result.failure(it) }
+                if (manifest.regionId != regionId) return Result.failure(IllegalArgumentException("Manifest does not match $regionId"))
+                enqueueDownload(manifest)
+            }
+        } finally {
+            synchronized(this) { pendingManifests.remove(regionId, request) }
+        }
     }
 
     suspend fun resumeOrRetry(regionId: String, fallbackEntry: RegionCatalogEntry? = null): Result<Unit> {
         val staged = store.loadStagingManifest(regionId)
-        if (staged != null) return enqueueDownload(staged)
-        if (fallbackEntry != null) return enqueueCatalogEntry(fallbackEntry)
-        val fetched = catalogClient.fetchManifest(regionId).getOrElse { return Result.failure(it) }
-        return enqueueDownload(fetched)
+        val entry = fallbackEntry?.takeIf { it.regionId == regionId }
+        // A failed grant or checksum can mean the server has rotated builds since the last catalog refresh.
+        if (_downloads.value[regionId]?.status == RegionDownloadStatus.FAILED && catalogClient.isRemoteConfigured) {
+            return resolveAndEnqueue(regionId)
+        }
+        val availableDate = entry?.let { RegionDates.parseInstant(it.buildDate) }
+        val stagedDate = staged?.let { RegionDates.parseInstant(it.buildDate) }
+        val newerBuild = availableDate != null && stagedDate != null && availableDate > stagedDate
+        if (staged != null && !newerBuild) {
+            return resolveAndEnqueue(regionId, staged)
+        }
+        return resolveAndEnqueue(regionId, entry?.toInlineManifestOrNull())
     }
 
+    @Synchronized
     fun enqueueDownload(manifest: RegionPackManifest): Result<Unit> = runCatching {
         manifest.validate().getOrThrow()
+        pendingManifests.remove(manifest.regionId)
 
         val installedBuildDates = store.listInstalledPacks().associate { it.manifest.regionId to it.manifest.buildDate }
         val activeNewIds = _downloads.value.values
@@ -191,6 +224,8 @@ class RegionDownloadManager(
 
         store.saveStagingManifest(manifest)
         val wifiOnly = wifiOnlyDownloads.value
+        workIds[manifest.regionId] = scheduler.enqueue(manifest, wifiOnly)
+        paused.remove(manifest.regionId)
         _downloads.update { current ->
             current + (
                 manifest.regionId to RegionDownloadProgress(
@@ -203,11 +238,13 @@ class RegionDownloadManager(
                 )
             )
         }
-        scheduler.enqueue(manifest, wifiOnly)
     }
 
+    @Synchronized
     fun pauseDownload(regionId: String) {
         val current = _downloads.value[regionId] ?: return
+        pendingManifests.remove(regionId)
+        paused.add(regionId)
         _downloads.update { map ->
             map + (
                 regionId to current.copy(
@@ -223,7 +260,11 @@ class RegionDownloadManager(
 
     fun retryDownload(manifest: RegionPackManifest): Result<Unit> = enqueueDownload(manifest)
 
+    @Synchronized
     fun cancelDownload(regionId: String) {
+        pendingManifests.remove(regionId)
+        paused.remove(regionId)
+        workIds.remove(regionId)
         scheduler.cancel(regionId)
         store.clearStaging(regionId)
         _downloads.update { it - regionId }
@@ -232,51 +273,17 @@ class RegionDownloadManager(
     fun setWifiOnly(enabled: Boolean) {
         scope.launch {
             settingsRepository.setWifiOnlyDownloads(enabled)
+            updateNetworkConstraints(enabled)
         }
     }
 
-    internal fun onWorkerProgress(progress: RegionDownloadProgress) {
-        _downloads.update { map ->
-            val existing = map[progress.regionId]
-            // Avoid overwriting an explicit user pause/cancel with a late worker callback.
-            if (existing?.status == RegionDownloadStatus.PAUSED || existing?.status == RegionDownloadStatus.CANCELLED) {
-                map
-            } else {
-                map + (progress.regionId to progress)
-            }
-        }
-    }
-
-    internal fun onWorkerCompleted(regionId: String) {
-        _downloads.update { it - regionId }
-        _completedRegionIds.tryEmit(regionId)
-    }
-
-    internal fun onWorkerFailed(
-        regionId: String,
-        displayName: String,
-        downloadedBytes: Long,
-        totalBytes: Long,
-        errorMessage: String,
-        requiresWifi: Boolean,
-    ) {
-        _downloads.update { map ->
-            val existing = map[regionId]
-            if (existing?.status == RegionDownloadStatus.PAUSED) {
-                map
-            } else {
-                map + (
-                    regionId to RegionDownloadProgress(
-                        regionId = regionId,
-                        displayName = displayName,
-                        status = RegionDownloadStatus.FAILED,
-                        downloadedBytes = downloadedBytes,
-                        totalBytes = totalBytes,
-                        errorMessage = errorMessage,
-                        requiresWifi = requiresWifi,
-                    )
-                )
-            }
+    @Synchronized
+    private fun updateNetworkConstraints(enabled: Boolean) {
+        for ((regionId, current) in _downloads.value) {
+            if (current.requiresWifi == enabled || !current.isActive || current.status == RegionDownloadStatus.EXTRACTING) continue
+            val manifest = store.loadStagingManifest(regionId) ?: continue
+            workIds[regionId] = scheduler.enqueue(manifest, enabled)
+            _downloads.update { it + (regionId to current.copy(status = RegionDownloadStatus.QUEUED, requiresWifi = enabled)) }
         }
     }
 
@@ -302,71 +309,46 @@ class RegionDownloadManager(
         }
     }
 
-    private fun reconcileWorkInfos(infos: List<WorkInfo>) {
-        for (info in infos) {
-            val regionId = info.tags
-                .firstOrNull { it.startsWith("radr_region:") }
-                ?.removePrefix("radr_region:")
-                ?: info.progress.getString(RegionDownloadWorker.KEY_REGION_ID)
-                ?: info.outputData.getString(RegionDownloadWorker.KEY_REGION_ID)
-                ?: continue
-
-            when (info.state) {
-                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
-                    _downloads.update { map ->
-                        val existing = map[regionId] ?: return@update map
-                        if (existing.status == RegionDownloadStatus.PAUSED) map
-                        else map + (regionId to existing.copy(status = RegionDownloadStatus.QUEUED))
-                    }
-                }
-
+    @Synchronized
+    internal fun reconcileWorkInfos(infos: List<WorkInfo>) {
+        // WorkManager can deliver a previous request's terminal state after a replacement was scheduled.
+        for (info in infos.sortedBy { it.state.isFinished }) {
+            val regionId = info.tags.firstOrNull { it.startsWith("radr_region:") }?.removePrefix("radr_region:") ?: continue
+            val current = _downloads.value[regionId] ?: continue
+            if (regionId in paused || info.state == WorkInfo.State.CANCELLED) continue
+            if (workIds.getOrPut(regionId) { info.id } != info.id) continue
+            val progress = current.copy(requiresWifi = info.constraints.requiredNetworkType == NetworkType.UNMETERED)
+            val next = when (info.state) {
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> progress.copy(status = RegionDownloadStatus.QUEUED)
                 WorkInfo.State.RUNNING -> {
-                    val statusName = info.progress.getString(RegionDownloadWorker.KEY_STATUS)
-                    val parsedStatus = statusName?.let { runCatching { RegionDownloadStatus.valueOf(it) }.getOrNull() }
-                        ?: RegionDownloadStatus.DOWNLOADING
-                    val downloaded = info.progress.getLong(RegionDownloadWorker.KEY_DOWNLOADED_BYTES, -1L)
-                    val total = info.progress.getLong(RegionDownloadWorker.KEY_TOTAL_BYTES, -1L)
-                    val currentFile = info.progress.getString(RegionDownloadWorker.KEY_CURRENT_FILE)
-                    _downloads.update { map ->
-                        val existing = map[regionId] ?: return@update map
-                        if (existing.status == RegionDownloadStatus.PAUSED) return@update map
-                        map + (
-                            regionId to existing.copy(
-                                status = parsedStatus,
-                                downloadedBytes = if (downloaded >= 0L) downloaded else existing.downloadedBytes,
-                                totalBytes = if (total > 0L) total else existing.totalBytes,
-                                currentFile = currentFile ?: existing.currentFile,
-                                errorMessage = null,
-                            )
-                        )
-                    }
+                    val data = info.progress
+                    val status = data.getString(RegionDownloadWorker.KEY_STATUS)
+                    progress.copy(
+                        status = RegionDownloadStatus.entries.find { it.name == status } ?: RegionDownloadStatus.DOWNLOADING,
+                        downloadedBytes = data.getLong(RegionDownloadWorker.KEY_DOWNLOADED_BYTES, progress.downloadedBytes),
+                        totalBytes = data.getLong(RegionDownloadWorker.KEY_TOTAL_BYTES, progress.totalBytes),
+                        currentFile = data.getString(RegionDownloadWorker.KEY_CURRENT_FILE),
+                        errorMessage = null,
+                    )
                 }
-
                 WorkInfo.State.SUCCEEDED -> {
-                    if (regionId in _downloads.value) {
-                        onWorkerCompleted(regionId)
-                    }
+                    workIds.remove(regionId)
+                    _downloads.update { it - regionId }
+                    _completedRegionIds.tryEmit(regionId)
+                    continue
                 }
-
                 WorkInfo.State.FAILED -> {
-                    val error = info.outputData.getString(RegionDownloadWorker.KEY_ERROR)
-                    _downloads.update { map ->
-                        val existing = map[regionId] ?: return@update map
-                        if (existing.status == RegionDownloadStatus.FAILED && existing.errorMessage != null) {
-                            map
-                        } else {
-                            map + (
-                                regionId to existing.copy(
-                                    status = RegionDownloadStatus.FAILED,
-                                    errorMessage = error ?: existing.errorMessage ?: "Download failed",
-                                )
-                            )
-                        }
-                    }
+                    if (current.status == RegionDownloadStatus.FAILED) continue
+                    // Checksum cleanup can remove a complete partial after the last progress event.
+                    progress.copy(
+                        status = RegionDownloadStatus.FAILED,
+                        downloadedBytes = store.retainedStagingBytes(regionId),
+                        errorMessage = info.outputData.getString(RegionDownloadWorker.KEY_ERROR) ?: "Download failed",
+                    )
                 }
-
-                WorkInfo.State.CANCELLED -> Unit
+                WorkInfo.State.CANCELLED -> continue
             }
+            _downloads.update { it + (regionId to next) }
         }
     }
 

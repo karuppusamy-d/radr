@@ -41,7 +41,6 @@ class RegionDownloadWorker(
                 requiresWifi = requiresWifi,
                 channel = channel,
             ) { progress ->
-                manager.onWorkerProgress(progress)
                 setProgress(
                     workDataOf(
                         KEY_REGION_ID to progress.regionId,
@@ -52,35 +51,15 @@ class RegionDownloadWorker(
                     ),
                 )
             }
-            manager.onWorkerCompleted(manifest.regionId)
             Result.success(workDataOf(KEY_REGION_ID to manifest.regionId))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             val retryable = isRetryableFailure(e) && runAttemptCount < MAX_RETRY_ATTEMPTS
             if (retryable) {
-                manager.onWorkerProgress(
-                    RegionDownloadProgress(
-                        regionId = manifest.regionId,
-                        displayName = manifest.displayName,
-                        status = RegionDownloadStatus.QUEUED,
-                        downloadedBytes = container.offlineRegionStore.stagedBytesFor(manifest),
-                        totalBytes = manifest.totalCompressedBytes,
-                        errorMessage = "Retrying: ${e.message ?: "network error"}",
-                        requiresWifi = requiresWifi,
-                    ),
-                )
                 Result.retry()
             } else {
                 val message = e.message ?: "Region download failed"
-                manager.onWorkerFailed(
-                    regionId = manifest.regionId,
-                    displayName = manifest.displayName,
-                    downloadedBytes = container.offlineRegionStore.stagedBytesFor(manifest),
-                    totalBytes = manifest.totalCompressedBytes,
-                    errorMessage = message,
-                    requiresWifi = requiresWifi,
-                )
                 Result.failure(workDataOf(KEY_REGION_ID to manifest.regionId, KEY_ERROR to message))
             }
         }
