@@ -38,7 +38,7 @@ Delete the admin token (or let it expire) once `bucket` has run.
 
 ### 2. The builder's S3 token: Object Read & Write on `radr-packs` only
 
-The builder reads the published catalog, writes packs and the catalog, and checks sizes. It never creates or configures buckets, which is why `publish.py` turns off rclone's bucket check.
+The builder reads the published catalog, writes packs and the catalog, and checks sizes. It never creates or configures buckets, which is why `publish.py` turns off rclone's bucket check. `publish.py` also turns off rclone's `HEAD` after each upload (`no_head`), which R2 refuses (see Troubleshooting); each upload's size is still checked with `lsjson --stat`.
 
 1. Dashboard > **R2 object storage** > **Overview** > **Account Details** > **API Tokens**: **Manage**.
 2. **Create Account API token**. Name it `radr-builder`.
@@ -74,12 +74,13 @@ export R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
 r2 keys      # tools/region-builder/build.sh --no-build check-r2
 ```
 
-`keys` runs the builder's `check-r2` subcommand. It writes a probe object `_radr-probe/<UTC stamp>.txt` (under `R2_PREFIX` when set) with rclone, checks its size, reads it back, deletes it, lists the prefix, and prints each step as JSON; it exits 1 if any step failed. `check-r2 --dry-run` prints the rclone commands, with the keys redacted, and calls nothing. The probe is deleted even when the size or read-back check fails.
+`keys` runs the builder's `check-r2` subcommand. It writes a probe object `_radr-probe/<UTC stamp>.txt` (under `R2_PREFIX` when set) with rclone, checks its size, reads it back, deletes it, lists the prefix, and prints each step as JSON; it exits 1 if any step failed. `check-r2 --dry-run` prints the rclone commands, with the keys redacted, and calls nothing. The probe is deleted even when the size or read-back check fails. It is not deleted when the write step reports a failure, and such a write can still have stored it (the 501 in Troubleshooting did); remove leftovers with `rclone delete r2:radr-packs/_radr-probe` in the builder image.
 
 ## Security
 
 - `CLOUDFLARE_API_TOKEN` reaches curl only on stdin, as a `header = ...` line read by `curl --config -`. `printf` is a shell builtin, so no process list shows it. `r2.sh` refuses a token with a quote, backslash or newline, which could otherwise add curl options. The tests check every curl call's argv and stdin.
 - `keys` exports the S3 keys and runs `build.sh`, which hands them to docker by name (`-e R2_SECRET_ACCESS_KEY`), never by value; inside the image, `publish.py` gives them to rclone in its environment (`RCLONE_CONFIG_R2_*`) and runs rclone with `--config /dev/null`. The tests check docker's and rclone's argv.
+- Keep rclone debug logging and request dumps disabled when using real credentials. They can expose secrets from the environment.
 - `r2.sh` deletes nothing: no bucket, no custom domain, no other lifecycle rule.
 - The bucket name and account ID are validated before they go into an API path.
 
@@ -97,6 +98,7 @@ r2 keys      # tools/region-builder/build.sh --no-build check-r2
 | `keys`: `invalid choice: 'check-r2'`, or `Unable to find image` | The local builder image predates `check-r2`, or there is none | Build it once (`tools/region-builder/build.sh list-regions` builds, then lists), then `keys` again |
 | `keys`: `write` fails with `AccessDenied` (403) | The S3 token is Object Read only, or is scoped to another bucket | Create it again with Object Read & Write on `radr-packs` (2.) |
 | `keys`: `SignatureDoesNotMatch` or `InvalidAccessKeyId` | The secret or key ID is mistyped, or the token was deleted | Copy both values again; the secret cannot be shown twice, so create a new token if it is lost |
+| `keys` or a publish: `NotImplemented: Not Implemented` (501), and the probe or pack is in the bucket anyway | R2 answers the upload with `X-Amz-Version-Id`; rclone 1.60 (Ubuntu 24.04's, in the image) then checks it with `HEAD ...?versionId=`, which R2 does not implement. Retries make a pack upload fail after minutes | Fixed on 2026-12-20 by `no_head` in `publish.py`; rebuild the image (`tools/region-builder/build.sh list-regions`), then remove the leftover probes (see `keys` above) |
 | `keys`: `NoSuchBucket` | `R2_BUCKET` names another bucket, or `R2_ACCOUNT_ID` is another account (the endpoint differs) | Fix the variables; `r2 status` shows the bucket |
 | Any command: `no JSON from the Cloudflare API` | A network failure, a proxy, or a captive portal | Try again; `curl -sS https://api.cloudflare.com/client/v4/` shows what answers |
 
@@ -112,4 +114,6 @@ Checked on 2026-12-20; the date in brackets is each page's own last-updated date
 
 ## Status
 
-Written and unit-tested on 2026-12-20: `r2.sh` against a fake curl that answers with canned Cloudflare envelopes, errors included, and a fake docker (`tests/test_r2_sh.py`); `check_bucket` and `check-r2` against a fake rclone that keeps objects in a directory (`tests/test_publish_probe.py`). The real rclone in the builder image accepts every probe command (checked offline). Not yet run against a real Cloudflare account: the first real `check`, `bucket` and `keys` are the owner's.
+Written and unit-tested on 2026-12-20: `r2.sh` against a fake curl that answers with canned Cloudflare envelopes, errors included, and a fake docker (`tests/test_r2_sh.py`); `check_bucket` and `check-r2` against a fake rclone that keeps objects in a directory (`tests/test_publish_probe.py`). The real rclone in the builder image accepts every probe command (checked offline).
+
+- Keep rclone debug logging and request dumps disabled when using real credentials. They can expose secrets from the environment.

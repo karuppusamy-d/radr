@@ -50,6 +50,8 @@ def _r2_env() -> dict[str, str]:
         "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY": os.environ["R2_SECRET_ACCESS_KEY"].strip(),
         # Scoped R2 tokens rarely allow CreateBucket/HeadBucket checks.
         "RCLONE_CONFIG_R2_NO_CHECK_BUCKET": "true",
+        # R2 returns a version id on upload but answers rclone's follow-up HEAD ?versionId= with 501; sizes are checked by lsjson --stat instead
+        "RCLONE_CONFIG_R2_NO_HEAD": "true",
     }
 
 
