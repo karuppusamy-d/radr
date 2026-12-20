@@ -73,6 +73,12 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
 - [ ] Confirm M5 grant build selection and signed header requirements against `RegionPackDownloadEngine.kt` and `ResumableFileDownloader.kt` with a real publication between pause and resume.
 
+### v1 open-core M5 - Backend Proxy
+- [x] Align the Worker with the M2 pack schemas and M4 HTTP contract, including manifest reads, signed file selection, atomic claims and the 90-day Free fallback. See `docs/backend-proxy.md`.
+- [ ] After M4 merges, connect `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` in `AppContainer`.
+- [ ] In M6, supply live attestation and purchase tokens and bind quotas to a stable verified installation or user identity in `backend/worker/src/attestation.ts`.
+- [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
+
 ### v1 open-core M2 - Region Builder Pipeline
 - [x] Dockerized region builder producing `map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst` and `manifest.json` per region, with catalog, R2 publish, a monthly build on an ephemeral GCP or Hetzner VM, and R2 and VM init scripts (`tools/region-builder/`, `tools/region-builder/infra/`, `docs/region-builder-pipeline.md`).
 - [ ] `check-r2` leaves its probe behind when the write reports a failure that still stored the object (R2's 501 did); delete `_radr-probe/` leftovers in the probe itself, or always try the delete and accept "not found" (`tools/region-builder/radr_region_builder/publish.py` `check_bucket`).

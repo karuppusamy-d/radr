@@ -7,7 +7,7 @@ Last updated: 2026-12-20. This document specifies the architecture, deployment s
 Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_API_KEY` is always empty in `release` builds) and stores regional offline packs (`map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`) in a private Cloudflare R2 bucket. The Cloudflare Worker in `backend/worker/` sits in front of both R2 and Stadia Maps to enforce client attestation, Google Play Billing entitlements, tier quotas, rate limits, and privacy-safe logging.
 
 - **Attestation and entitlement middleware**: Verifies Firebase App Check RS256 JWTs (`X-Firebase-AppCheck` or `Authorization: Bearer`) or Google Play Integrity tokens (`X-Play-Integrity-Token`) alongside optional Google Play Billing receipts (`X-Play-Purchase-Token`), caching verified tiers in `ENTITLEMENT_KV` with a short TTL (default 300 seconds).
-- **Private R2 presigning**: Serves `GET /v1/regions/catalog` and `POST /v1/regions/:regionId/download-urls`, issuing short-lived AWS Signature Version 4 (S3v4) presigned GET URLs using Web Crypto (`crypto.subtle`) without exposing raw R2 keys or bucket credentials.
+- **Private R2 presigning**: Serves `GET /v1/regions/catalog`, `GET /v1/regions/:regionId/manifest` and `POST /v1/regions/:regionId/download-urls`, issuing short-lived AWS Signature Version 4 (S3v4) presigned GET URLs using Web Crypto (`crypto.subtle`) with read-only bucket credentials.
 - **Stadia Maps proxy**: Proxies `POST /v1/route` (Valhalla) and `GET /v1/search` (Pelias v2 Search and Autocomplete v2) using the server-side `STADIA_MAPS_API_KEY` sent via `Authorization: Stadia-Auth <key>` so the key never appears in upstream URLs.
 - **Zero-PII observability**: Logs only request metadata (request ID, method, route pattern, status, duration, tier, 8-char subject hash prefix, and error code). Raw search queries, latitude/longitude coordinates, JWTs, purchase tokens, API keys, and S3v4 signatures are never logged and are actively redacted from error diagnostics.
 
@@ -16,8 +16,8 @@ Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_A
 | Capability | `FREE` | `PRO_LIFETIME` | `PRO_SUBSCRIPTION` |
 |---|---|---|---|
 | Regional R2 pack slots | Max 2 distinct regions (`REGION_QUOTA_EXCEEDED` on 3rd) | Unlimited | Unlimited |
-| Regional R2 update cadence | Quarterly releases (`2026-Q4`, etc.); requesting `monthly` returns `403` | Monthly releases (latest) | Monthly releases (latest) |
-| Online Stadia `/v1/route` + `/v1/search` | 15 requests/month combined trial pool per attested device/user | 15 requests/month combined trial pool (Lifetime covers offline/local Pro only) | Unlimited (subject to per-minute abuse rate limit) |
+| Regional R2 update cadence | Quarterly catalog or 90-day pin on the latest catalog | Monthly releases (latest) | Monthly releases (latest) |
+| Online Stadia `/v1/route` + `/v1/search` | 15 requests/month combined trial pool per verified subject | 15 requests/month combined trial pool (Lifetime covers offline/local Pro only) | Unlimited (subject to per-minute abuse rate limit) |
 | Stadia Adaptive Traffic (`ENABLE_STADIA_TRAFFIC`) | Always disabled | Always disabled | Enabled only when `ENABLE_STADIA_TRAFFIC="true"` |
 | Per-minute burst rate limit | `FREE_RATE_LIMIT_PER_MIN` (default `12`) | `PRO_RATE_LIMIT_PER_MIN` (default `60`) | `PRO_RATE_LIMIT_PER_MIN` (default `60`) |
 
@@ -29,7 +29,7 @@ Run all commands from `backend/worker/`:
 
 ```bash
 cd backend/worker
-npm install
+npm ci
 npm run typecheck
 npm test
 ```
@@ -43,13 +43,15 @@ npm run dev
 
 ### Cloudflare Resource Bindings (`backend/worker/wrangler.toml`)
 
-Provision the private R2 bucket and two KV namespaces in Cloudflare, then update the namespace IDs in `backend/worker/wrangler.toml`:
+Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md). Create a separate Object Read only S3 token scoped to `radr-packs`. Keep the builder credentials separate. Create the entitlement namespace with `npx wrangler kv namespace create ENTITLEMENT_KV`, replace the placeholder ID in `wrangler.toml`, and retain the v1 SQLite Durable Object migration for the initial deployment.
 
 | Binding | Type | Purpose |
 |---|---|---|
-| `REGION_BUCKET` | R2 Bucket | Private bucket (`radr-regions-private`) holding `catalog.json` and regional artifacts under `regions/<regionId>/<releaseId>/...`. |
+| `REGION_BUCKET` | R2 Bucket | Private `radr-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
 | `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:<subjectHash>:<receiptDigest>`), Firebase App Check JWKS, and Google OAuth2 service account tokens. |
-| `QUOTA_KV` | KV Namespace | Tracks Free claimed region slots (`r2-regions:<subjectHash>`), monthly Stadia trial counts (`trial:<YYYY-MM>:<subjectHash>`), and per-minute rate-limit counters (`rl:<minute>:<subjectHash>`). |
+| `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
+
+Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs.
 
 ### Non-Secret Environment Variables (`[vars]` in `wrangler.toml`)
 
@@ -57,8 +59,10 @@ Provision the private R2 bucket and two KV namespaces in Cloudflare, then update
 |---|---|---|
 | `STADIA_API_BASE_URL` | `https://api.stadiamaps.com` | Upstream Stadia Maps base URL (can later be swapped to a self-hosted Valhalla/Photon origin). |
 | `ENABLE_STADIA_TRAFFIC` | `"false"` | Opt-in flag enabling Valhalla `date_time` + `speed_types` live traffic for `PRO_SUBSCRIPTION`. Off by default because traffic data needs a paid Stadia Maps plan. |
-| `R2_BUCKET_NAME` | `radr-regions-private` | Bucket name included in S3v4 presigned path-style URLs. |
-| `R2_CATALOG_KEY` | `catalog.json` | R2 object key containing the published region catalog JSON. |
+| `R2_BUCKET_NAME` | `radr-packs` | Bucket name included in S3v4 presigned path-style URLs. |
+| `R2_CATALOG_KEY` | `catalog/v1/catalog.json` | Latest M2 catalog relative to the prefix. |
+| `R2_QUARTERLY_CATALOG_KEY` | `catalog/v1/quarterly.json` | Optional Free catalog relative to the prefix. |
+| `R2_PREFIX` | Empty | Matches the publisher prefix for catalogs, manifest reads and signed paths. Leading and trailing slashes are removed. |
 | `R2_PRESIGN_TTL_SECONDS` | `"900"` | Presigned R2 GET URL lifetime in seconds (clamped to `[60, 3600]`). |
 | `ENTITLEMENT_CACHE_TTL_SECONDS` | `"300"` | KV TTL in seconds for verified Play Billing tiers (clamped to `[60, 3600]`). |
 | `FREE_REGION_QUOTA` | `"2"` | Maximum distinct regions allowed on the `FREE` tier. |
@@ -96,7 +100,7 @@ All `/v1/*` endpoints require a valid client attestation header and accept optio
 
 ## HTTP API Contract
 
-All responses include `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Request-Id`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining`. Errors return a consistent JSON envelope:
+All responses include `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and `X-Request-Id`. Successful protected requests also include `X-RateLimit-Limit` and `X-RateLimit-Remaining`. Errors use the following JSON envelope.
 
 ```json
 {
@@ -122,54 +126,65 @@ Unauthenticated liveness probe returning `200 OK`:
 { "status": "ok", "service": "radr-backend-proxy" }
 ```
 
+### Region distribution
+
+All three endpoints return `X-Radr-Tier` and `X-Radr-Update-Cadence` on success. The Worker validates R2 documents against the [M2 catalog](../tools/region-builder/schemas/catalog.schema.json) and [manifest](../tools/region-builder/schemas/manifest.schema.json) schemas at runtime. Include these repository files when bundling. The catalog entry must point to exactly `packs/<region_id>/<build_id>/manifest.json` relative to the configured prefix. The manifest must match its region, build and build date. The Worker rejects malformed or mismatched documents with HTTP 502 and missing required documents with HTTP 503.
+
+Both Pro tiers use the latest catalog and monthly cadence even if the request specifies quarterly. Free uses the quarterly catalog when present. Only a missing quarterly object triggers fallback to the latest catalog. In fallback mode the first successful grant saves the region's catalog entry. Until 90 days after that build's UTC `build_date`, catalog, manifest and repeat grants all use the saved build. At or after the boundary, a newer build becomes eligible and a successful grant replaces the pin. Retain immutable pack directories in R2 so repeat downloads work.
+
 ### `GET /v1/regions/catalog`
 
-Returns the regional pack catalog shaped for the caller's tier (`quarterly` release metadata for `FREE`, `monthly` release metadata for `PRO_LIFETIME` and `PRO_SUBSCRIPTION`). Internal R2 `objectKey` values are stripped.
+The response contains `schema_version`, `generated_at`, `tier`, `update_cadence`, `quota` and `regions`. Each entry contains `region_id`, `display_name`, `country_code`, optional `subdivision_codes`, `bbox`, `build_id`, `build_date`, `osm_timestamp`, `download_bytes`, `install_bytes`, `tier`, `claimed` and `available_on_tier`. The entry tier is M2's distribution tier (`free` or `pro`). Free availability accounts for existing claims and remaining slots. No `manifest_key` or private object path appears in the catalog.
 
-- Response headers: `X-Radr-Tier`, `X-Radr-Update-Cadence`.
-- Response body includes `schemaVersion`, `generatedAt`, `tier`, `quota` (`maxRegions`, `usedRegions`, `remainingRegions`, `claimedRegionIds`, `updateCadence`), and `regions[]`.
+Free quota includes the fields shown in the grant below. Pro quota has `unlimited: true`, `max_regions: null` and `update_cadence: "monthly"`.
+
+### `GET /v1/regions/:regionId/manifest`
+
+Returns the selected M2 manifest JSON verbatim, including file hashes, attribution and optional build metadata. Reading metadata does not reserve a slot. Region IDs must be lowercase country-prefixed slugs such as `in-tamil-nadu`. Unknown regions return HTTP 404. Free callers cannot fetch a Pro-only manifest or grant.
 
 ### `POST /v1/regions/:regionId/download-urls`
 
-Generates short-lived S3v4 presigned GET URLs for a region's artifacts after validating `regionId`, tier update cadence, and Free 2-region slot quota.
-
-- Optional JSON body (`max 4 KB`):
+An empty body or `{}` selects all three pack files. The optional JSON body is limited to 4 KiB. Supply either exact manifest filenames in `files` or aliases in `artifacts`. The aliases `pmtiles`, `valhalla` and `places` select M2 roles `map`, `routing` and `search`. The optional `manifest` alias selects the validated catalog manifest itself, with size and SHA-256 calculated from its bytes. Arbitrary object keys and unknown filenames are rejected.
 
 ```json
-{
-  "artifacts": ["pmtiles", "valhalla", "places", "manifest"],
-  "channel": "quarterly"
-}
+{ "files": ["places.sqlite.zst"], "channel": "quarterly" }
 ```
 
-- `channel` defaults to `"quarterly"` for `FREE` and `"monthly"` for Pro. Requesting `"monthly"` on `FREE` returns `403 PRO_REQUIRED_FOR_MONTHLY_UPDATES`. Requesting a 3rd distinct region on `FREE` returns `403 REGION_QUOTA_EXCEEDED`. Re-downloading an already-claimed region is permitted.
-- Response body (`200 OK`):
+Free requests for `monthly` return `403 PRO_REQUIRED_FOR_MONTHLY_UPDATES`. A third distinct Free region returns `403 REGION_QUOTA_EXCEEDED`. A concurrent change to the selected build returns `409 REGION_BUILD_CHANGED`. Refresh the manifest before retrying. The following example abbreviates the signed GET URL. Treat the complete URL as a credential. Only the URL carries the signed object path.
 
 ```json
 {
-  "regionId": "in-tn",
-  "releaseId": "2026-Q4",
+  "region_id": "in-tamil-nadu",
+  "build_id": "20261201T000000Z",
+  "build_date": "2026-12-01T00:00:00Z",
   "channel": "quarterly",
   "tier": "FREE",
-  "expiresInSeconds": 900,
-  "expiresAt": "2026-12-20T10:30:30.000Z",
+  "expires_in_seconds": 900,
+  "expires_at": "2026-12-20T10:30:30.000Z",
   "quota": {
     "unlimited": false,
-    "maxRegions": 2,
-    "usedRegions": 1,
-    "remainingRegions": 1,
-    "claimedRegionIds": ["in-tn"]
+    "max_regions": 2,
+    "used_regions": 1,
+    "remaining_regions": 1,
+    "claimed_region_ids": ["in-tamil-nadu"],
+    "update_cadence": "quarterly"
   },
-  "files": {
-    "pmtiles": {
-      "url": "https://<accountId>.r2.cloudflarestorage.com/radr-regions-private/regions/in-tn/2026-Q4/map.pmtiles?X-Amz-Algorithm=AWS4-HMAC-SHA256&...",
-      "fileName": "in-tn-2026-Q4.pmtiles",
-      "sha256": "aaaa...",
-      "sizeBytes": 210000000
+  "files": [
+    {
+      "filename": "places.sqlite.zst",
+      "role": "search",
+      "url": "https://example.invalid/signed-url",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "uncompressed_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "compressed_bytes": 18000000,
+      "uncompressed_bytes": 50000000,
+      "compression": "zstd"
     }
-  }
+  ]
 }
 ```
+
+The `uncompressed_sha256` field is required for `zstd` and optional for `none`.
 
 ### `POST /v1/route`
 
@@ -199,7 +214,8 @@ Proxies Pelias Geocoding v2 requests to Stadia Maps using the shared monthly tri
 The Android `:app` module integrates with the backend proxy without breaking local developer Stadia keys or altering Milestone 4 offline storage:
 
 - `app/build.gradle.kts` exposes `BuildConfig.BACKEND_PROXY_URL` from `-PRADR_BACKEND_PROXY_URL=...` or git-ignored `local.properties` (`RADR_BACKEND_PROXY_URL=...`), while keeping `BuildConfig.STADIA_MAPS_API_KEY` restricted to local `debug` builds and always empty in `release`.
-- `BackendProxyConfig` (`app/src/main/java/com/radr/app/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
+- `BackendProxyConfig` (`app/src/main/java/com/radr/app/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/manifest`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
 - `StadiaValhallaRoutingProvider` and `StadiaPeliasGeocoder` select direct Stadia requests when `apiKey` is non-blank (local debug), switch to `BackendProxyConfig` with auth headers when `apiKey` is blank and `proxyConfig` is configured (release builds), and preserve offline/local fallback behavior when neither is configured.
 - `StadiaPeliasGeocoder.parsePeliasGeoJson` accepts both Pelias v1 (`id`, `label`) and Stadia Geocoding v2 (`gid`, `formatted_address_line`, `coarse_location`) feature properties.
+- After M4 merges, adapt `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` for catalog requests.
 - Milestone 6 wires the `play` flavor's live Firebase App Check / Play Integrity token provider and Google Play Billing receipt tokens into `BackendProxyAuthProvider` inside `AppContainer`.
