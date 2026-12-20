@@ -70,6 +70,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Milestone 4: Implement in-app state/region catalog browser, resumable `WorkManager` downloader, SHA-256 and `uncompressed_sha256` verification, Zstd decompression via `:offline-valhalla` to `valhalla_tiles.tar` and `places.sqlite`, Free (1-2 regions / quarterly) vs. Pro (unlimited / monthly) update enforcement, and `AppContainer` offline Valhalla/SQLite -> PMTiles fallback wiring (`docs/region-catalog-downloader.md`).
 - [ ] Milestone 5: Implement backend proxy (Cloudflare Worker / Firebase Functions) protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification plus Free onboarding trial quota (10-15 req/mo).
 - [ ] Connect Play Billing to the Play flavor entitlement repository.
+- [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
+- [ ] Confirm M5 grant build selection and signed header requirements against `RegionPackDownloadEngine.kt` and `ResumableFileDownloader.kt` with a real publication between pause and resume.
 
 ### v1 open-core M2 - Region Builder Pipeline
 - [x] Dockerized region builder producing `map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst` and `manifest.json` per region, with catalog, R2 publish, a monthly build on an ephemeral GCP or Hetzner VM, and R2 and VM init scripts (`tools/region-builder/`, `tools/region-builder/infra/`, `docs/region-builder-pipeline.md`).

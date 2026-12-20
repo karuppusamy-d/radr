@@ -17,20 +17,20 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 - `RegionDownloadGrant` decodes `{ region_id, build_id?, build_date?, channel?, tier?, expires_in_seconds?, expires_at?, files: [{ filename, url, role?, sha256?, uncompressed_sha256?, compressed_bytes?, uncompressed_bytes?, compression?, expires_at?, headers? }] }`.
 - HTTP `403` `REGION_QUOTA_EXCEEDED` / `429` maps to `RegionQuotaExceededException`, and HTTP `403` `PRO_REQUIRED_FOR_MONTHLY_UPDATES` maps to `ProMonthlyUpdatesRequiredException`; both are treated as non-retryable by `RegionDownloadWorker`.
 - `BuildConfig.BACKEND_PROXY_URL` (read from Gradle property `RADR_BACKEND_PROXY_URL` or git-ignored `local.properties`, default empty) provides the single shared backend URL for M4 and M5.
-- `CachingRegionCatalogClient` caches the last valid remote catalog to `filesDir/regions/catalog_cache.json` and falls back to the cache or `BundledRegionCatalog` (covering M2's 7 South India launch regions plus international previews) when offline or unconfigured. Starting a download from a summary catalog entry without inline `files` fetches the full manifest via `fetchManifest(regionId)`.
+- `CachingRegionCatalogClient` caches the last valid remote catalog to `filesDir/regions/catalog_cache.json` and falls back to the cache or `BundledRegionCatalog` (covering M2's 7 South India launch regions plus international previews) when offline or unconfigured. Bundled previews contain size estimates only. Downloads from summaries require a successful remote manifest fetch. If the server is unconfigured or the request fails, the error reaches the caller before any work is scheduled.
 
 ## Structured Region Storage, SHA-256 Verification, and Zstd Decompression
 
 `app/src/main/java/com/radr/app/data/map/OfflineRegionStore.kt` preserves manual SAF `.pmtiles` imports under `filesDir/maps/` while managing structured region packs under `filesDir/regions/<regionId>/`:
 
 - Pack layout: `filesDir/regions/<regionId>/manifest.json`, `map.pmtiles`, `valhalla_tiles.tar` (indexed Valhalla tar extract memory-mapped directly by `:offline-valhalla` via `ValhallaTileSource.extract(file)`), and `places.sqlite` (SQLite FTS5 + R-Tree database).
-- Staging layout: `filesDir/regions/.staging/<regionId>/` holds `manifest.json`, in-progress `<filename>.part` files, and verified `<filename>` files until all artifacts pass verification.
+- Staging layout: `filesDir/regions/.staging/<regionId>/` holds `manifest.json`, in-progress `<filename>.part` files, and verified `<filename>` files until all artifacts pass verification. Changing builds discards only artifacts whose hashes changed or whose filenames disappeared. The verified map stays in staging through both decompressions so an extraction failure can be retried without downloading it again.
 - Compressed checksum verification (`RegionPackCrypto.kt`): streams every downloaded file in 64 KB chunks through `MessageDigest("SHA-256")` with constant-time hex comparison; mismatches delete the corrupt `.part` file and fail cleanly without touching any already-installed pack.
 - Zstd decompression via `:offline-valhalla` (`ZstdDecompressor.decompressFile(...)`, reusing `:offline-valhalla`'s `zstd-jni` `1.6.0-2` dependency):
   - `valhalla_tiles.tar.zst` -> `valhalla_tiles.tar` checking `uncompressed_sha256`, output size budget, and `ZstdDecompressor::requireValidTarHeader`.
   - `places.sqlite.zst` -> `places.sqlite` checking `uncompressed_sha256`, output size budget, and `ZstdDecompressor::requireValidSqliteHeader`.
 - Atomic install and update swap: packs unpack into a temporary sibling directory, validate the PMTiles v3 magic header on `map.pmtiles`, write `manifest.json`, and swap into `filesDir/regions/<regionId>/` using a backup rename so a failed update preserves the previous pack.
-- Storage budgeting: `checkStorageBudget(...)` verifies available device storage covers remaining compressed download bytes, decompressed archive sizes, and a 64 MiB safety headroom before starting downloads.
+- Storage budgeting: `checkStorageBudget(...)` verifies available device storage covers remaining compressed download bytes, decompressed archive sizes, and a 64 MiB safety headroom before starting downloads. The check credits space that replacing the staging manifest will reclaim. Rejected updates leave the existing files intact.
 - `listRegions()` returns both structured region packs and manual `.pmtiles` imports so MapLibre rendering and `NavigationService` corridor extraction pick up downloaded packs automatically.
 
 ## Offline Valhalla and SQLite Wiring in AppContainer
@@ -55,10 +55,10 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 Background transfer components live in `app/src/main/java/com/radr/app/data/map/download/`:
 
-- `ResumableFileDownloader`: uses OkHttp with `Range: bytes=<offset>-` to append onto existing `.part` files on HTTP `206 Partial Content`, falls back to byte 0 when a server returns `200 OK` or stale `416 Range Not Satisfiable`, and preserves partial bytes on coroutine cancellation so pause/resume works reliably.
-- `RegionPackDownloadEngine`: checks storage budget, skips already-verified files in staging, requests presigned URLs for remaining files with the rider's `channel` (`quarterly` or `monthly`), verifies compressed SHA-256 per file, and delegates Zstd decompression, `uncompressed_sha256` verification, and atomic swap to `OfflineRegionStore.installPackFromStaging(...)`.
+- `ResumableFileDownloader`: uses OkHttp with `Range: bytes=<offset>-` to append onto existing `.part` files on HTTP `206 Partial Content`, falls back to byte 0 when a server returns `200 OK` or stale `416 Range Not Satisfiable`, and preserves partial bytes on coroutine cancellation. A missing or mismatched 206 range start fails before opening the output file. Grant URLs require HTTPS except on loopback, and grant headers cannot override Host or Range.
+- `RegionPackDownloadEngine`: checks storage budget, skips already-verified files in staging, requests presigned URLs for remaining files with the rider's `channel` (`quarterly` or `monthly`), verifies compressed SHA-256 per file, rejects conflicting grant identities and hashes, refreshes the remaining signed URLs once per file on a storage HTTP 403, and delegates Zstd decompression, `uncompressed_sha256` verification, and atomic swap to `OfflineRegionStore.installPackFromStaging(...)`.
 - `RegionDownloadWorker`: runs as a `CoroutineWorker` with exponential backoff retries (up to 3 attempts) for transient network/5xx errors, failing fast for checksum mismatch, Zstd decompression errors, insufficient storage, quota denial, monthly-update Pro denial, or unconfigured backend errors.
-- `RegionDownloadManager`: owns `downloads: StateFlow<Map<String, RegionDownloadProgress>>`, persists `wifiOnlyDownloads` in `RadrPreferencesRepository` (`NetworkType.UNMETERED` when enabled, `NetworkType.CONNECTED` when disabled), restores paused staging downloads across restarts, resolves summary catalog entries via `fetchManifest`, and exposes `enqueueCatalogEntry`, `enqueueDownload`, `pauseDownload`, `resumeOrRetry`, and `cancelDownload`.
+- `RegionDownloadManager`: owns `downloads: StateFlow<Map<String, RegionDownloadProgress>>`, persists `wifiOnlyDownloads` in `RadrPreferencesRepository` (`NetworkType.UNMETERED` when enabled, `NetworkType.CONNECTED` when disabled), reconciles staged downloads with WorkManager by request ID after restart, resolves summary catalog entries via `fetchManifest`, and exposes `enqueueCatalogEntry`, `enqueueDownload`, `pauseDownload`, `resumeOrRetry`, and `cancelDownload`. Changing the network preference replaces queued or transferring work while preserving partial files. Retry after failure fetches a fresh manifest when configured, and Resume refreshes when the catalog shows a newer build. Cancellation invalidates pending manifest requests for that region. Failed transfers show the bytes remaining in staging after cleanup.
 
 ## SavedScreen Offline Maps UI
 
@@ -74,8 +74,8 @@ Background transfer components live in `app/src/main/java/com/radr/app/data/map/
 Verified with:
 
 ```bash
-ANDROID_HOME=~/Library/Android/sdk ./gradlew :offline-valhalla:testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :wear:testDebugUnitTest
-ANDROID_HOME=~/Library/Android/sdk ./gradlew :app:lintFossDebug :app:lintPlayDebug :offline-valhalla:lint
+ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew :offline-valhalla:testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :wear:testDebugUnitTest
+ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew :app:lintFossDebug :app:lintPlayDebug :offline-valhalla:lint
 ```
 
 Unit test coverage:
@@ -83,5 +83,5 @@ Unit test coverage:
 - `app/src/test/java/com/radr/app/data/map/catalog/RegionCatalogModelsTest.kt`: M2 manifest/catalog schema parsing (ISO-8601 UTC timestamps, `uncompressed_sha256`, summary catalog without inline `files[]`), bundled launch regions, HTTP `/v1/regions/catalog`, `/manifest`, and `/download-urls` contract, auth header forwarding, quota and Pro-monthly 403 mapping, and offline catalog cache fallback.
 - `app/src/test/java/com/radr/app/data/map/catalog/RegionEntitlementPolicyTest.kt`: Free 2-region quota (including active downloads), Pro subscription and lifetime unlimited downloads, and quarterly vs. monthly update gating across ISO-8601 UTC timestamps and `YYYY-MM-DD` dates.
 - `app/src/test/java/com/radr/app/data/map/catalog/RegionPackStoreAndCryptoTest.kt`: compressed SHA-256 and `uncompressed_sha256` verification, `ZstdDecompressor` -> `valhalla_tiles.tar` + `places.sqlite` header validation, atomic pack installation and update swap alongside manual `.pmtiles` imports, and storage budgeting.
-- `app/src/test/java/com/radr/app/data/map/download/ResumableDownloadTest.kt`: HTTP `Range` 206 resume, 200 fallback, 416 recovery, end-to-end engine download with mid-file resume and `channel` forwarding, SHA-256 failure cleanup, summary entry manifest resolution, and `RegionDownloadManager` quota/pause/resume/cancel/Wi-Fi toggle transitions.
+- `app/src/test/java/com/radr/app/data/map/download/ResumableDownloadTest.kt`: HTTP `Range` 206 resume, 200 fallback, 416 recovery, end-to-end engine download with mid-file resume and `channel` forwarding, SHA-256 failure cleanup and retained progress, storage checks across builds, cancellation during manifest resolution, and `RegionDownloadManager` quota/pause/resume/cancel/Wi-Fi toggle transitions.
 - `app/src/test/java/com/radr/app/data/navigation/FallbackProvidersTest.kt`: offline Valhalla -> PMTiles routing fallback and `ChainedOfflineGeocoder` SQLite -> PMTiles search fallback.
