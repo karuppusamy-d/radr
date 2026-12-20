@@ -185,6 +185,36 @@ class RegionCatalogModelsTest {
     }
 
     @Test
+    fun bundledPreviewsOnlyProvideSizeEstimates() {
+        BundledRegionCatalog.catalog.regions.forEach { entry ->
+            assertNull(entry.files)
+            assertTrue(entry.resolvedDownloadBytes > 0)
+            assertTrue(entry.resolvedInstallBytes >= entry.resolvedDownloadBytes)
+        }
+    }
+
+    @Test
+    fun configuredManifestFailureSurvivesOfflineCatalogFallback() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { ex ->
+            ex.sendResponseHeaders(503, -1)
+            ex.close()
+        }
+        server.start()
+        try {
+            val client = CachingRegionCatalogClient(
+                remote = HttpRegionCatalogClient("http://127.0.0.1:${server.address.port}"),
+                cacheFile = File(tempFolder.root, "catalog_cache.json"),
+            )
+            val entry = client.fetchCatalog().getOrThrow().regions.first()
+            val error = client.fetchManifest(entry.regionId).exceptionOrNull()
+            assertEquals(503, (error as? RegionCatalogHttpException)?.statusCode)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun httpCatalogClientUsesM5RoutesForwardsAuthMapsErrorsAndCachesOffline() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var capturedAuthHeader: String? = null

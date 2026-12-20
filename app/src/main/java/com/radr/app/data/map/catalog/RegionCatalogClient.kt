@@ -158,16 +158,11 @@ class CachingRegionCatalogClient(
         Result.success(cached ?: fallbackCatalog)
     }
 
-    override suspend fun fetchManifest(regionId: String): Result<RegionPackManifest> = withContext(Dispatchers.IO) {
-        if (remote != null && remote.isRemoteConfigured) {
-            val remoteResult = remote.fetchManifest(regionId)
-            if (remoteResult.isSuccess) return@withContext remoteResult
-        }
-        val entry = (readCache() ?: fallbackCatalog).regions.firstOrNull { it.regionId == regionId }
-            ?: return@withContext Result.failure(NoSuchElementException("Region $regionId not found in catalog"))
-        val inline = entry.toInlineManifestOrNull()
-            ?: return@withContext Result.failure(IOException("Manifest for $regionId requires network connection"))
-        Result.success(inline)
+    override suspend fun fetchManifest(regionId: String): Result<RegionPackManifest> {
+        // A cached catalog is suitable for browsing, but its checksums may belong to an older build.
+        val activeRemote = remote?.takeIf { it.isRemoteConfigured }
+            ?: return Result.failure(RegionBackendUnconfiguredException(HttpRegionCatalogClient.UNCONFIGURED_MESSAGE))
+        return activeRemote.fetchManifest(regionId)
     }
 
     override suspend fun requestDownloadGrant(
@@ -202,7 +197,6 @@ class CachingRegionCatalogClient(
 
 // Offline-safe preview catalog matching M2 launch regions in tools/region-builder/config/regions.json plus international previews.
 object BundledRegionCatalog {
-    private const val PLACEHOLDER_HASH = "0000000000000000000000000000000000000000000000000000000000000000"
     private const val DEFAULT_BUILD_ID = "20261220T000000Z"
     private const val DEFAULT_BUILD_DATE = "2026-12-20T00:00:00Z"
     private const val DEFAULT_OSM_TIMESTAMP = "2026-12-20T00:00:00Z"
@@ -358,34 +352,6 @@ object BundledRegionCatalog {
         placesMb: Long,
     ): RegionCatalogEntry {
         val mib = 1_048_576L
-        val files = listOf(
-            RegionPackFile(
-                filename = RegionPackManifest.FILE_MAP_PMTILES,
-                role = RegionPackFile.ROLE_MAP,
-                sha256 = PLACEHOLDER_HASH,
-                compressedBytes = mapMb * mib,
-                uncompressedBytes = mapMb * mib,
-                compression = RegionPackFile.COMPRESSION_NONE,
-            ),
-            RegionPackFile(
-                filename = RegionPackManifest.FILE_VALHALLA_TILES,
-                role = RegionPackFile.ROLE_ROUTING,
-                sha256 = PLACEHOLDER_HASH,
-                uncompressedSha256 = PLACEHOLDER_HASH,
-                compressedBytes = valhallaMb * mib,
-                uncompressedBytes = (valhallaMb * 22L / 10L) * mib,
-                compression = RegionPackFile.COMPRESSION_ZSTD,
-            ),
-            RegionPackFile(
-                filename = RegionPackManifest.FILE_PLACES_SQLITE,
-                role = RegionPackFile.ROLE_SEARCH,
-                sha256 = PLACEHOLDER_HASH,
-                uncompressedSha256 = PLACEHOLDER_HASH,
-                compressedBytes = placesMb * mib,
-                uncompressedBytes = (placesMb * 28L / 10L) * mib,
-                compression = RegionPackFile.COMPRESSION_ZSTD,
-            ),
-        )
         return RegionCatalogEntry(
             regionId = id,
             displayName = displayName,
@@ -396,10 +362,9 @@ object BundledRegionCatalog {
             buildDate = DEFAULT_BUILD_DATE,
             osmTimestamp = DEFAULT_OSM_TIMESTAMP,
             manifestKey = "packs/$id/$DEFAULT_BUILD_ID/manifest.json",
-            downloadBytes = files.sumOf { it.compressedBytes },
-            installBytes = files.sumOf { it.uncompressedBytes },
+            downloadBytes = (mapMb + valhallaMb + placesMb) * mib,
+            installBytes = (mapMb + valhallaMb * 22L / 10L + placesMb * 28L / 10L) * mib,
             tier = RegionPackManifest.TIER_FREE,
-            files = files,
             countryName = countryName,
             stateName = displayName,
         )
