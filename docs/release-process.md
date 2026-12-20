@@ -57,7 +57,7 @@ Branch protection on `main` and `development` should require these checks (see [
 | [PR checks](../.github/workflows/pr-checks.yml) | PR title | Conventional Commits, for example `fix(wear): keep the HUD awake during a ride` |
 | PR checks | Commit messages | Every commit carries no AI or tool attribution (Rule 13), and every commit except merge commits and Dependabot's follows Conventional Commits; the attribution hook comes from the base branch |
 | PR checks | Release note | Into `development`: the pull request adds a new, valid note; renaming an existing note does not count. Dependabot and this repository's own `release/vX.Y.Z` and `main` branches are exempt, because they fold notes rather than add them. Into `main`: only a pull request titled `chore(release): X.Y.Z` whose tree is a prepared release, with no pending user-facing notes, a matching CHANGELOG heading and a free tag; anything else is told to target `development` |
-| PR checks | CLA | Outside contributors tick the CLA line in the pull request description |
+| PR checks | CLA | Every non-bot, non-owner commit author and co-author has signed the current `CLA.md` version on the `cla-signatures` branch; [CLA bot](../.github/workflows/cla-bot.yml) prompts unsigned contributors, records comment-based signatures, and re-runs failed `PR checks` runs |
 
 CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and Radr builds with 2.5.0.
 

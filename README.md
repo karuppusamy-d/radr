@@ -41,6 +41,10 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and op
 
 ## License and trademark
 
-The source code is licensed under the [GNU General Public License v3.0](LICENSE), except the backend proxy in `backend/worker/`, which is licensed under the [GNU Affero General Public License v3.0](backend/worker/LICENSE) so that anyone who runs a modified copy as a service must share its source. The Radr name, logos, launcher icons and the `com.radr.app` application ID are not covered by that license; forks that distribute builds must rebrand as described in [TRADEMARK.md](TRADEMARK.md).
+The Android, Wear OS, and tooling source code is licensed under [GPL-3.0-only](LICENSE). The backend proxy in `backend/worker/` is licensed under [AGPL-3.0-only](backend/worker/LICENSE); operators of modified versions must prominently offer users interacting with those versions remotely over a network an opportunity to obtain the Corresponding Source, as required by the AGPL.
+
+The official Google Play build (`play` flavor) integrates proprietary platform libraries under separate licensing terms authorized by the Maintainer. The public GPL license does not include a Section 7 linking exception for proprietary Google Play libraries, so third parties may build and distribute the `foss` flavor under `GPL-3.0-only` while only the Maintainer distributes compiled `play` builds.
+
+Radr trademarks (the Radr name, logos, and official branding) are governed by [TRADEMARK.md](TRADEMARK.md). Unmodified `foss` releases may be built, signed, and redistributed by repositories such as F-Droid under the Radr name; modified public forks must use distinct branding and are strongly encouraged to change `applicationId`.
 
 Map data comes from OpenStreetMap contributors under the ODbL. Third-party notices and attribution requirements are listed in [docs/attribution-and-licensing.md](docs/attribution-and-licensing.md).

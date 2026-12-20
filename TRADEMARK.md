@@ -1,28 +1,37 @@
 # Radr Trademark Policy
 
-While Radr's source code is licensed under the GNU General Public License v3.0 (`LICENSE`), the **Radr** name, application icons, logos, wordmarks, and official store branding ("Radr Marks") are **not** licensed under the GPLv3. All rights in the Radr Marks are reserved by the Radr project maintainer.
+Radr's source code is licensed under `GPL-3.0-only` (`LICENSE`), except `backend/worker/`, which is licensed under `AGPL-3.0-only` (`backend/worker/LICENSE`). Unless a file carries a separate license notice, artwork and icons included in the open-source repository are available under the applicable software license. However, copyright permission to reproduce or modify code or artwork does not grant trademark rights. All trademark rights in the **Radr** name, wordmarks, logos, launcher icons, and official store branding ("Radr Marks") are reserved by the Radr project Maintainer.
 
 ## Why This Policy Exists
 
-Users downloading an app named "Radr" from Google Play or another app store expect it to be an official, verified release built and signed by the Radr maintainer. Separating code freedom (GPLv3) from brand identity prevents unofficial clones, tampered binaries, or misleading redistributions from confusing riders.
+Users downloading an app named "Radr" from an app store expect an authentic release rather than a modified clone or tampered binary. Separating open-source code freedom from brand identity protects riders from confusion while keeping the codebase free to study, modify, and redistribute.
 
-## Permitted Uses
+## Relationship to the Software Licenses
+
+Nothing in this policy limits your rights to use, study, modify, copy, or redistribute software under its applicable open-source license (`GPL-3.0-only` or `AGPL-3.0-only`). Private building, testing, modification, and internal use are outside the scope of this trademark policy. This policy does not restrict uses permitted by applicable trademark law.
+
+## Redistribution of Unmodified Releases (Including F-Droid)
+
+You may redistribute authentic, unmodified Radr releases and may independently build, sign, and distribute unmodified releases of the `foss` build flavor from published upstream source under the "Radr" name, the `com.radr.app` application ID, and the official launcher icons. This permission expressly includes F-Droid (`f-droid.org`) and other software repositories.
+
+Changes reasonably necessary for reproducible builds, packaging, signing, repository metadata, or distribution infrastructure compliance are permitted under this section, provided they do not materially change application functionality or misrepresent the origin of the build. Independently built or signed releases must accurately identify their distributor and must not claim to be signed, published, or endorsed by the Radr Maintainer.
+
+## Other Permitted Uses
 
 - Referring to Radr truthfully in articles, documentation, reviews, or compatibility statements (for example, "Compatible with Radr Sidecar v1" or "Forked from Radr").
-- Building and running unmodified source code for your own personal, non-distributed use.
+- Offering independent commercial support, services, or accessories for Radr, provided your presentation does not misleadingly imply official affiliation, sponsorship, or endorsement.
 - Linking to the official Radr repository, website, or official app store listings.
+
+## Modified Versions and Forks
+
+You are free to fork, modify, and redistribute the open-source codebase under `LICENSE` (`GPL-3.0-only`) or `backend/worker/LICENSE` (`AGPL-3.0-only`). When distributing a modified version publicly, please avoid misleading riders about its origin:
+
+- Use a distinct application name, display labels, store listing title, and branding (such as launcher icons and logos) that clearly distinguish your version from official Radr releases.
+- Independent forks are strongly encouraged to use a distinct Android `applicationId` (rather than `com.radr.app` or `com.radr.*`) to avoid installation conflicts, signing-key incompatibilities, and confusion with official releases. Using an existing technical identifier does not by itself violate this policy, provided it is not used to misrepresent a modified build as an official Radr release.
+- Preserve the copyright, license, and legal notices required by the applicable licenses. You may accurately describe your project as "Based on Radr" or "Forked from Radr".
 
 ## Uses That Require Written Permission
 
-- Publishing or distributing any modified or unmodified build (APK, AAB, Wear OS package, or container image) on Google Play, F-Droid, or any other app store or download portal under the name "Radr", the `com.radr.app` application ID, or using Radr's official launcher icons or logos.
-- Using "Radr" or confusingly similar names/logos in a way that implies official endorsement, sponsorship, or partnership with the Radr project.
-- Selling services, map packs, or subscriptions branded as "Radr" or "Radr Pro".
-
-## Requirements for Forks and Unofficial Builds
-
-You are welcome to fork, modify, and redistribute the open-source codebase under the terms of `LICENSE` (GPLv3), provided that before distributing your fork you:
-
-1. Change the application name, display labels, and store listing titles so they do not include "Radr" as the product name.
-2. Change the Android `applicationId` (do not ship under `com.radr.app` or `com.radr.*`).
-3. Replace the official launcher icons, splash artwork, and brand marks with your own assets.
-4. Clearly attribute the upstream project in accordance with `LICENSE` and `docs/attribution-and-licensing.md` (for example, "Based on open-source code from Radr").
+- Distributing a modified build under the "Radr" name, official launcher icons, or logos in a way that presents it as an official Radr release or implies endorsement, sponsorship, or affiliation.
+- Publishing an unofficial build on Google Play or other app stores under the "Radr" name or official branding outside the unmodified `foss` repository permission above.
+- Using "Radr" or "Radr Pro" as the brand of a separate product, map pack, or subscription service where such use would infringe the Maintainer's trademark rights.

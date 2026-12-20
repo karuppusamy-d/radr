@@ -90,7 +90,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] App side: download packs from the catalog through the presigned-URL Worker and check `sha256` and `uncompressed_sha256` on install (`ZstdDecompressor`, catalog downloader, and `AppContainer` Valhalla/SQLite wiring complete in M4; live Worker URL/auth headers plug in with M5).
 
 ### Repository maintenance
-- [ ] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.
+- [x] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.
+- [ ] Before the first official Google Play release or merging the first major external contribution, have legal counsel check the final wording of `CLA.md` and `TRADEMARK.md`, verify per-flavor dependency and provenance records, and prepare the binary distribution terms for the `play` release.
 - [x] Enable private vulnerability reporting, secret scanning, push protection and branch protection for `main` and `development` (force-pushes and deletion blocked for admins too; no required reviews or checks yet).
 - [x] Add CI running unit tests, lint and `gitleaks git` on pull requests, plus PR checks and the release flow (`.github/workflows/`, `docs/release-process.md`).
 - [x] Require the CI and PR-check jobs (Android, Backend worker, Region builder, Repository checks, PR title, Commit messages, Release note, CLA) in branch protection for `main` and `development`, bound to the GitHub Actions app, with strict mode off.

@@ -10,11 +10,15 @@ Thanks for helping build Radr. This page covers how to propose a change and what
 
 ## Contributor License Agreement
 
-All contributions are accepted under the [Contributor License Agreement](CLA.md). It lets the maintainer ship the official Google Play build, which links proprietary Play libraries, alongside the GPLv3 source, and covers the AGPLv3 backend in `backend/worker/`. You keep the copyright in your work. Tick the CLA box in the pull request template, or add this line to the description exactly as written; the CLA check looks for it:
+All contributions are accepted under version 1.0 of the [Contributor License Agreement](CLA.md). You keep the copyright in your work. For client apps and shared code outside `backend/worker/`, the CLA grants the Maintainer separate rights to ship official builds linking proprietary platform SDKs (such as Google Play Billing and Play Integrity) alongside `GPL-3.0-only` source releases. Contributions to `backend/worker/` stay under `AGPL-3.0-only` without separate proprietary relicensing.
 
+When you open a pull request, the CLA bot checks every commit author and co-author against the recorded signatures on the `cla-signatures` branch. Make sure your commit email is linked to your GitHub account. If you have not yet signed CLA version 1.0, the bot comments on the pull request and you sign once from your own GitHub account by commenting:
+
+```text
+I have read and agree to the Radr CLA v1.0
 ```
-- [x] I agree to the Radr CLA in CLA.md
-```
+
+Before including any third-party code or assets, clearly identify their source, copyright owner, and license in the pull request so compatibility with both open-source and official releases can be verified.
 
 ## Setting up
 
