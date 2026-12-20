@@ -19,7 +19,7 @@ import java.util.Locale
 internal val Context.radrDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_settings")
 
 data class RadrSettings(
-    val themeId: ThemeId = ThemeId.GREEN_CRT,
+    val themeId: ThemeId = ThemeId.PHOSPHOR,
     val unitSystem: UnitSystem = defaultUnitSystemForLocale(Locale.getDefault()),
     val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
     val hapticsEnabled: Boolean = true,
@@ -66,7 +66,7 @@ class RadrPreferencesRepository(
     val settings: Flow<RadrSettings> = dataStore.data.map { prefs ->
         RadrSettings(
             themeId = prefs[KEY_THEME]?.let { runCatching { ThemeId.valueOf(it) }.getOrNull() }
-                ?.takeIf { it != ThemeId.UNKNOWN } ?: ThemeId.GREEN_CRT,
+                ?.takeIf { it != ThemeId.UNKNOWN } ?: ThemeId.PHOSPHOR,
             unitSystem = prefs[KEY_UNITS]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() }
                 ?.takeIf { it != UnitSystem.UNKNOWN } ?: defaultUnitSystemForLocale(defaultLocale()),
             riderProfile = prefs[KEY_PROFILE]?.let { runCatching { RiderProfile.valueOf(it) }.getOrNull() }

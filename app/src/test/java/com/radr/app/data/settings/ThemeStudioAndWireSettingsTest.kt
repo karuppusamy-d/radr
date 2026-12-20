@@ -66,7 +66,7 @@ class ThemeStudioAndWireSettingsTest {
     @Test
     fun wireSettingsUsesStudioThemeAndOverlayGates() {
         val settings = RadrSettings(
-            themeId = ThemeId.GREEN_CRT,
+            themeId = ThemeId.PHOSPHOR,
             unitSystem = UnitSystem.IMPERIAL,
             hudStyle = WatchHudStyle.TURN_ONLY,
             mirrorHazards = true,

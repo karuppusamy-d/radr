@@ -4,16 +4,16 @@ import kotlinx.serialization.Serializable
 
 @Serializable(with = ThemeIdSerializer::class)
 enum class ThemeId {
-    GREEN_CRT,
-    VECTOR,
-    RACE_TRACK,
+    PHOSPHOR,
+    WIREFRAME,
+    PIT_LANE,
     STREET_MAP,
-    CITY_GLOW,
-    COASTAL,
-    STONE_MAP,
-    SONAR,
+    VOLTAGE,
+    SYNTHWAVE,
+    LAPIS,
+    DEEP_SWEEP,
     RAIN_MAP,
-    NIGHT_VISION,
+    MOONLESS,
     CUSTOM,
     UNKNOWN,
 }

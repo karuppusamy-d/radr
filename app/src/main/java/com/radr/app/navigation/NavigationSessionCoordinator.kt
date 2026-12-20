@@ -76,7 +76,7 @@ class NavigationSessionCoordinator(
     private var sequenceNumber: Long = 0L
     private var lastSnapshotManeuverId: String? = null
     private var lastSnapshotState: SessionState? = null
-    private var currentTheme: ThemeId = ThemeId.GREEN_CRT
+    private var currentTheme: ThemeId = ThemeId.PHOSPHOR
     private var currentUnits: UnitSystem = UnitSystem.METRIC
     private var hapticsEnabled: Boolean = true
     private var corridorSequence: Long = 0L

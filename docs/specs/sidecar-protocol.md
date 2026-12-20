@@ -63,7 +63,7 @@ Every tick is self-contained so the watch can render without depending on earlie
   "remM": 6420,
   "etaSec": 1797672620,
   "cue": "ADVANCE",
-  "theme": "GREEN_CRT",
+  "theme": "PHOSPHOR",
   "units": "METRIC",
   "lat": 13.058012,
   "lon": 80.254031,
@@ -133,9 +133,9 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 ```json
 {
   "v": 1,
-  "active": "GREEN_CRT",
+  "active": "PHOSPHOR",
   "tokens": {
-    "id": "GREEN_CRT", "label": "Green CRT", "inspo": "CRT Phosphor Terminal",
+    "id": "PHOSPHOR", "label": "Phosphor", "inspo": "Green CRT Terminal Glow",
     "hud": "#39FF14", "bg": "#000000",
     "major": { "c": "#39FF14", "w": 4.5, "o": 1.0 },
     "med": { "c": "#15803D", "w": 2.6, "o": 1.0 },
@@ -155,7 +155,7 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 
 - Layer tokens: Each of the 10 layers (`major`, `med`, `minor`, `glow`, `route`, `water`, `bldg`, `labels`, `bike`, `haz`) carries color `c` (`#RRGGBB`), width `w` and opacity `o`; together with `hud` (HUD accent) and `bg` (background) they are the 12 per-layer tokens edited in the phone Theme Studio. The exact built-in values live in `ThemeCatalog` and the JSON above is illustrative.
 - Sanitizing: Receivers call `ThemeTokens.sanitized()`, which replaces invalid hex colors with the fallback theme's color, clamps `w` to `0.1..12` and `o` to `0..1`, and trims `id` to 40 and `label` / `inspo` to 32 characters.
-- Built-in keys: `STREET_MAP` (Street Map), `GREEN_CRT` (Green CRT, the default), `CITY_GLOW` (City Glow), `COASTAL` (Coastal), `VECTOR` (Vector), `RACE_TRACK` (Race Track), `STONE_MAP` (Stone Map), `SONAR` (Sonar), `RAIN_MAP` (Rain Map), `NIGHT_VISION` (Night Vision). Keys equal the `ThemeId` enum names, so older peers that only understand `theme` on ticks and settings still render a matching built-in.
+- Built-in keys: `STREET_MAP` (Street Map), `PHOSPHOR` (Phosphor, the default), `VOLTAGE` (Voltage), `SYNTHWAVE` (Synthwave), `WIREFRAME` (Wireframe), `PIT_LANE` (Pit Lane), `LAPIS` (Lapis), `DEEP_SWEEP` (Deep Sweep), `RAIN_MAP` (Rain Map), `MOONLESS` (Moonless). Keys equal the `ThemeId` enum names, so older peers that only understand `theme` on ticks and settings still render a matching built-in. Update the phone and watch together to keep their catalogs in sync.
 - Custom keys: Saved custom themes use `CUSTOM_<SLUG>` (rider name upper-cased, non-alphanumerics folded to `_`, at most 24 characters, for example `CUSTOM_DUSK_RUN`); unsaved Studio edits use the key `CUSTOM`. Both map to `ThemeId.CUSTOM` on ticks and settings, so a peer without theme tokens keeps its current colors.
 - The watch cycles through `themes` with "Next theme" and sends `SET_THEME` with `tid`; the phone applies it and republishes this path.
 

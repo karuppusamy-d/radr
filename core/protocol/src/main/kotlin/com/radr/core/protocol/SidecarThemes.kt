@@ -120,70 +120,70 @@ object ThemeCatalog {
     // Order matches the approved prototype and is the watch NEXT THEME cycle order.
     val BUILT_IN: List<ThemeTokens> = listOf(
         theme(
-            ThemeId.STREET_MAP, "Street Map", "Classic Street Radar", "#C084FC", "#11151B",
+            ThemeId.STREET_MAP, "Street Map", "Classic City Street Map", "#C084FC", "#11151B",
             water = token("#0E2236"), major = token("#CBD5E1", 5.0f), med = token("#64748B", 2.8f, 0.95f),
             minor = token("#293240", 1.5f, 0.90f), buildings = token("#1C222B"),
             routeCore = "#F5D0FE", routeGlow = "#A855F7", routeWidth = 6.2f,
             labels = token("#F1F5F9", opacity = 0.85f), bike = token("#38BDF8", 2.4f), hazards = "#EF4444",
         ),
         theme(
-            ThemeId.GREEN_CRT, "Green CRT", "CRT Phosphor Terminal", "#39FF14", "#000000",
+            ThemeId.PHOSPHOR, "Phosphor", "Green CRT Terminal Glow", "#39FF14", "#000000",
             water = token("#03150B"), major = token("#39FF14", 4.5f), med = token("#15803D", 2.6f),
             minor = token("#0C2B17", 1.4f), buildings = token("#0B120E"),
             routeCore = "#FFFFFF", routeGlow = "#39FF14", routeWidth = 5.6f,
             labels = token("#D1FAE5", opacity = 0.80f), bike = token("#22D3EE", 2.4f), hazards = "#FF6B00",
         ),
         theme(
-            ThemeId.CITY_GLOW, "City Glow", "Electric Neon City", "#FCEE0A", "#05050A",
+            ThemeId.VOLTAGE, "Voltage", "Electric Neon City", "#FCEE0A", "#05050A",
             water = token("#1A0714"), major = token("#FCEE0A", 4.6f), med = token("#B91C1C", 2.6f, 0.92f),
             minor = token("#2A121B", 1.4f, 0.92f), buildings = token("#130C18"),
             routeCore = "#FFFFFF", routeGlow = "#00F0FF", routeWidth = 5.8f,
             labels = token("#FEF08A", opacity = 0.85f), bike = token("#00F0FF", 2.5f), hazards = "#FF2E4C",
         ),
         theme(
-            ThemeId.COASTAL, "Coastal", "80s Neon Coast", "#FF2EDB", "#080314",
+            ThemeId.SYNTHWAVE, "Synthwave", "80s Neon Coastal Sunset", "#FF2EDB", "#080314",
             water = token("#121238"), major = token("#FF2EDB", 4.8f), med = token("#7C3AED", 2.6f, 0.95f),
             minor = token("#281347", 1.4f, 0.92f), buildings = token("#180C2E"),
             routeCore = "#FFFFFF", routeGlow = "#00F0FF", routeWidth = 5.8f,
             labels = token("#F5D0FE", opacity = 0.85f), bike = token("#00F0FF", 2.6f), hazards = "#FB923C",
         ),
         theme(
-            ThemeId.VECTOR, "Vector", "Cyan Vector Hologram", "#00F0FF", "#000000",
+            ThemeId.WIREFRAME, "Wireframe", "Cyan Vector Hologram", "#00F0FF", "#000000",
             water = token("#011319"), major = token("#00F0FF", 4.5f), med = token("#007A85", 2.6f),
             minor = token("#052E34", 1.4f), buildings = token("#081217"),
             routeCore = "#FFFFFF", routeGlow = "#00F0FF", routeWidth = 5.6f,
             labels = token("#CFFAFE", opacity = 0.82f), bike = token("#34D399", 2.4f), hazards = "#FF6B00",
         ),
         theme(
-            ThemeId.RACE_TRACK, "Race Track", "Festival Racing HUD", "#FF6B00", "#08090C",
+            ThemeId.PIT_LANE, "Pit Lane", "Track Day Telemetry", "#FF6B00", "#08090C",
             water = token("#170B04"), major = token("#FF6B00", 4.6f), med = token("#9A4308", 2.6f),
             minor = token("#2E1A0C", 1.4f, 0.95f), buildings = token("#16110D"),
             routeCore = "#FFFFFF", routeGlow = "#FF6B00", routeWidth = 5.8f,
             labels = token("#FFEDD5", opacity = 0.84f), bike = token("#38BDF8", 2.4f), hazards = "#FF2E4C",
         ),
         theme(
-            ThemeId.STONE_MAP, "Stone Map", "Ancient Topo Rune", "#38BDF8", "#0C1118",
+            ThemeId.LAPIS, "Lapis", "Carved Stone Relic Map", "#38BDF8", "#0C1118",
             water = token("#082032"), major = token("#D4AF37", 4.2f), med = token("#786327", 2.4f, 0.95f),
             minor = token("#242B33", 1.3f, 0.90f), buildings = token("#161D26"),
             routeCore = "#E0F2FE", routeGlow = "#38BDF8", routeWidth = 5.6f,
             labels = token("#FDE68A", opacity = 0.82f), bike = token("#38BDF8", 2.4f), hazards = "#F97316",
         ),
         theme(
-            ThemeId.SONAR, "Sonar", "Tactical Sonar Sweep", "#10B981", "#000504",
+            ThemeId.DEEP_SWEEP, "Deep Sweep", "Emerald Sonar Scope", "#10B981", "#000504",
             water = token("#021A14"), major = token("#34D399", 4.0f), med = token("#047857", 2.3f, 0.95f),
             minor = token("#063327", 1.2f, 0.95f), buildings = token("#071C16"),
             routeCore = "#FFFFFF", routeGlow = "#10B981", routeWidth = 5.4f,
             labels = token("#A7F3D0", opacity = 0.82f), bike = token("#2DD4BF", 2.4f), hazards = "#EF4444",
         ),
         theme(
-            ThemeId.RAIN_MAP, "Rain Map", "Wet Asphalt Street", "#3B82F6", "#050812",
+            ThemeId.RAIN_MAP, "Rain Map", "Rain-Wet Street Lights", "#3B82F6", "#050812",
             water = token("#07122B"), major = token("#60A5FA", 4.8f), med = token("#1D4ED8", 2.7f, 0.95f),
             minor = token("#131D38", 1.4f, 0.90f), buildings = token("#0D1426"),
             routeCore = "#FFFFFF", routeGlow = "#22D3EE", routeWidth = 6.0f,
             labels = token("#DBEAFE", opacity = 0.84f), bike = token("#22D3EE", 2.5f), hazards = "#F43F5E",
         ),
         theme(
-            ThemeId.NIGHT_VISION, "Night Vision", "Night-Vision Recon", "#A3E635", "#070907",
+            ThemeId.MOONLESS, "Moonless", "Night-Vision Optics", "#A3E635", "#070907",
             water = token("#0E150E"), major = token("#A3E635", 4.2f, 0.95f), med = token("#4D6B1A", 2.4f, 0.92f),
             minor = token("#1B2416", 1.3f, 0.90f), buildings = token("#121810"),
             routeCore = "#FEF08A", routeGlow = "#FACC15", routeWidth = 5.6f,
@@ -191,8 +191,8 @@ object ThemeCatalog {
         ),
     )
 
-    // Green CRT keeps the product-guideline OLED black and #39FF14 accent as the out-of-box theme.
-    val DEFAULT: ThemeTokens = BUILT_IN.first { it.id == ThemeId.GREEN_CRT.name }
+    // Phosphor keeps the product-guideline OLED black and #39FF14 accent as the out-of-box theme.
+    val DEFAULT: ThemeTokens = BUILT_IN.first { it.id == ThemeId.PHOSPHOR.name }
 
     private val byKey: Map<String, ThemeTokens> = BUILT_IN.associateBy { it.id }
 

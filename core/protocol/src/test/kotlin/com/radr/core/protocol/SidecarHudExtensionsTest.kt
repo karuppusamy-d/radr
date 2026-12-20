@@ -37,7 +37,7 @@ class SidecarHudExtensionsTest {
     @Test
     fun settingsDefaultHudStyleForLegacyPhonesAndFallsBackOnFutureStyles() {
         val legacy = SidecarJson.decodeFromString<SettingsPayload>(
-            """{"v":1,"theme":"GREEN_CRT","units":"METRIC","haptics":true,"profile":"BICYCLE","ts":5}""",
+            """{"v":1,"theme":"PHOSPHOR","units":"METRIC","haptics":true,"profile":"BICYCLE","ts":5}""",
         )
         assertEquals(WatchHudStyle.CHASE_RADAR_3D, legacy.hudStyle)
         assertTrue(legacy.mirrorHazards)
@@ -145,8 +145,8 @@ class SidecarHudExtensionsTest {
         val labels = ThemeCatalog.BUILT_IN.map { it.label }
         assertEquals(
             listOf(
-                "Street Map", "Green CRT", "City Glow", "Coastal", "Vector",
-                "Race Track", "Stone Map", "Sonar", "Rain Map", "Night Vision",
+                "Street Map", "Phosphor", "Voltage", "Synthwave", "Wireframe",
+                "Pit Lane", "Lapis", "Deep Sweep", "Rain Map", "Moonless",
             ),
             labels,
         )
@@ -161,7 +161,7 @@ class SidecarHudExtensionsTest {
             assertEquals(theme, theme.sanitized())
             assertEquals(ThemeId.valueOf(theme.id), ThemeCatalog.themeIdFor(theme.id))
         }
-        assertEquals("#00F0FF", ThemeCatalog.forThemeId(ThemeId.VECTOR).majorRoads.color)
+        assertEquals("#00F0FF", ThemeCatalog.forThemeId(ThemeId.WIREFRAME).majorRoads.color)
         assertEquals(ThemeId.CUSTOM, ThemeCatalog.themeIdFor(ThemeCatalog.customKeyFor("Coastal Dawn!")))
         assertEquals("CUSTOM_COASTAL_DAWN", ThemeCatalog.customKeyFor("Coastal Dawn!"))
         assertEquals(0xFF39FF14.toInt(), SidecarColors.toArgb("#39ff14"))

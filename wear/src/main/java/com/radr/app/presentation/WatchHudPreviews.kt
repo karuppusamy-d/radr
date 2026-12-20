@@ -108,7 +108,7 @@ fun ChaseRadar3dPreview() {
 @WearPreviewDevices
 @Composable
 fun ChaseRadar2dPreview() {
-    WatchHudApp(PreviewFixtures.navigating(WatchHudStyle.CHASE_RADAR_2D, "CITY_GLOW"), isAmbient = false, isRound = true, actions = WatchHudActions())
+    WatchHudApp(PreviewFixtures.navigating(WatchHudStyle.CHASE_RADAR_2D, "VOLTAGE"), isAmbient = false, isRound = true, actions = WatchHudActions())
 }
 
 @WearPreviewDevices

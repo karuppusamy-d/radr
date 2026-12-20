@@ -12,7 +12,7 @@ import org.junit.Test
 
 class MapTokenPaintTest {
 
-    private val wireframe = ThemeCatalog.forThemeId(ThemeId.VECTOR)
+    private val wireframe = ThemeCatalog.forThemeId(ThemeId.WIREFRAME)
 
     @Test
     fun roadAndBikeLayersReturnTheirTokenValuesUnchanged() {

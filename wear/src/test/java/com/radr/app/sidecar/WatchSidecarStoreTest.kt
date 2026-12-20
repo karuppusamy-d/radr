@@ -244,7 +244,7 @@ class WatchSidecarStoreTest {
         timestampMs = seq,
     )
 
-    private fun poseTick(sid: String, seq: Long, theme: ThemeId = ThemeId.GREEN_CRT) = NavTickPayload(
+    private fun poseTick(sid: String, seq: Long, theme: ThemeId = ThemeId.PHOSPHOR) = NavTickPayload(
         sessionId = sid,
         routeRevision = 1,
         sequenceNumber = seq,
@@ -311,10 +311,10 @@ class WatchSidecarStoreTest {
         var nowMs = 1_000L
         val store = WatchSidecarStore(monotonicClockMs = { nowMs })
 
-        store.onSettings(SettingsPayload(themeId = ThemeId.CITY_GLOW, hudStyle = WatchHudStyle.TURN_ONLY, timestampMs = 1L))
-        assertEquals("City Glow", store.uiState.value.themeTokens.label)
+        store.onSettings(SettingsPayload(themeId = ThemeId.VOLTAGE, hudStyle = WatchHudStyle.TURN_ONLY, timestampMs = 1L))
+        assertEquals("Voltage", store.uiState.value.themeTokens.label)
         assertEquals(WatchHudStyle.TURN_ONLY, store.uiState.value.hudStyle)
-        store.onSettings(SettingsPayload(themeId = ThemeId.CITY_GLOW, hudStyle = WatchHudStyle.UNKNOWN, timestampMs = 2L))
+        store.onSettings(SettingsPayload(themeId = ThemeId.VOLTAGE, hudStyle = WatchHudStyle.UNKNOWN, timestampMs = 2L))
         assertEquals(WatchHudStyle.TURN_ONLY, store.uiState.value.hudStyle)
 
         val custom = ThemeCatalog.DEFAULT.copy(id = "CUSTOM_COASTAL", label = "Coastal", hudAccent = "#ff00aa")
@@ -328,9 +328,9 @@ class WatchSidecarStoreTest {
         assertEquals("CUSTOM_COASTAL", store.uiState.value.themeKey)
 
         // NEXT THEME on the watch applies at once and survives ticks queued before the phone handled it.
-        store.selectThemeLocally(ThemeCatalog.forThemeId(ThemeId.SONAR))
+        store.selectThemeLocally(ThemeCatalog.forThemeId(ThemeId.DEEP_SWEEP))
         store.onNavTick(poseTick("s-1", 2, ThemeId.CUSTOM), fromLiveMessage = true)
-        assertEquals(ThemeId.SONAR.name, store.uiState.value.themeKey)
+        assertEquals(ThemeId.DEEP_SWEEP.name, store.uiState.value.themeKey)
 
         nowMs += 5_000L
         store.onNavTick(poseTick("s-1", 3, ThemeId.STREET_MAP), fromLiveMessage = true)
@@ -363,7 +363,7 @@ class WatchSidecarStoreTest {
         assertNull(store.uiState.value.serviceDegradedReason)
 
         store.applyPersistedSettings(
-            settings = SettingsPayload(themeId = ThemeId.CITY_GLOW, timestampMs = 1L),
+            settings = SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L),
             themeTokens = null,
             keepScreenOn = false,
             notificationPrompted = true,
@@ -371,7 +371,7 @@ class WatchSidecarStoreTest {
         assertTrue(store.uiState.value.settingsLoaded)
         assertFalse(store.uiState.value.keepScreenOn)
         assertTrue(store.uiState.value.notificationPrompted)
-        assertEquals("City Glow", store.uiState.value.themeTokens.label)
+        assertEquals("Voltage", store.uiState.value.themeTokens.label)
 
         store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L))
         store.setServiceDegradedReason(WatchServiceDegradedReason.FGS_TIMEOUT)
@@ -440,14 +440,14 @@ class WatchSidecarStoreTest {
 
         // A delayed initial DataStore load carrying true must not revert the user's toggle.
         store.applyPersistedSettings(
-            settings = SettingsPayload(themeId = ThemeId.CITY_GLOW, timestampMs = 1L),
+            settings = SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L),
             themeTokens = null,
             keepScreenOn = true,
             notificationPrompted = false,
         )
         assertFalse(store.uiState.value.keepScreenOn)
 
-        store.onSettings(SettingsPayload(themeId = ThemeId.GREEN_CRT, timestampMs = 2L))
+        store.onSettings(SettingsPayload(themeId = ThemeId.PHOSPHOR, timestampMs = 2L))
         assertFalse(store.uiState.value.keepScreenOn)
 
         store.onNavTick(poseTick("s-keep", 1), fromLiveMessage = true)

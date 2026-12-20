@@ -39,7 +39,7 @@ class WatchPreferencesRepository(
             else -> UnitSystem.METRIC
         }
         val settings = SettingsPayload(
-            themeId = enumOrNull<ThemeId>(prefs[KEY_THEME])?.takeIf { it != ThemeId.UNKNOWN } ?: ThemeId.GREEN_CRT,
+            themeId = enumOrNull<ThemeId>(prefs[KEY_THEME])?.takeIf { it != ThemeId.UNKNOWN } ?: ThemeId.PHOSPHOR,
             unitSystem = enumOrNull<UnitSystem>(prefs[KEY_UNITS])?.takeIf { it != UnitSystem.UNKNOWN } ?: defaultUnits,
             hapticsEnabled = prefs[KEY_HAPTICS] ?: true,
             riderProfile = enumOrNull<RiderProfile>(prefs[KEY_PROFILE])?.takeIf { it != RiderProfile.UNKNOWN } ?: RiderProfile.MOTORCYCLE,

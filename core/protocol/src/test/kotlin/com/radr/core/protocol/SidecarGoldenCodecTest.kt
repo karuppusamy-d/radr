@@ -27,7 +27,7 @@ class SidecarGoldenCodecTest {
               "remM": 6420,
               "etaSec": 1797672620,
               "cue": "ADVANCE",
-              "theme": "GREEN_CRT",
+              "theme": "PHOSPHOR",
               "units": "METRIC"
             }
         """.trimIndent()
@@ -48,7 +48,7 @@ class SidecarGoldenCodecTest {
         assertEquals(6420, decoded.remainingDistanceMeters)
         assertEquals(1797672620L, decoded.etaEpochSeconds)
         assertEquals(HapticCueStage.ADVANCE, decoded.hapticCue)
-        assertEquals(ThemeId.GREEN_CRT, decoded.themeId)
+        assertEquals(ThemeId.PHOSPHOR, decoded.themeId)
         assertEquals(UnitSystem.METRIC, decoded.unitSystem)
 
         val encodedBytes = SidecarJson.encodeToBytes(decoded)
@@ -105,7 +105,7 @@ class SidecarGoldenCodecTest {
             timestampMs = 1_000L,
         )
         val settings = SettingsPayload(
-            themeId = ThemeId.RACE_TRACK,
+            themeId = ThemeId.PIT_LANE,
             unitSystem = UnitSystem.IMPERIAL,
             hapticsEnabled = false,
             riderProfile = RiderProfile.MOTORCYCLE,
@@ -114,7 +114,7 @@ class SidecarGoldenCodecTest {
         val cmd = WatchCommandPayload(
             commandId = "cmd-1",
             type = CommandType.SET_THEME,
-            themeId = ThemeId.VECTOR,
+            themeId = ThemeId.WIREFRAME,
             timestampMs = 1_200L,
         )
         val ack = CommandAckPayload(

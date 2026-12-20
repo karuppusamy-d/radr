@@ -20,7 +20,7 @@ data class NavTickPayload(
     @SerialName("remM") val remainingDistanceMeters: Int? = null,
     @SerialName("etaSec") val etaEpochSeconds: Long? = null,
     @SerialName("cue") val hapticCue: HapticCueStage = HapticCueStage.NONE,
-    @SerialName("theme") val themeId: ThemeId = ThemeId.GREEN_CRT,
+    @SerialName("theme") val themeId: ThemeId = ThemeId.PHOSPHOR,
     @SerialName("units") val unitSystem: UnitSystem = UnitSystem.METRIC,
     // Rider pose and current step length drive the watch Chase Radar; absent on v1.0 phones.
     @SerialName("lat") val latitude: Double? = null,
@@ -56,7 +56,7 @@ data class SessionStatePayload(
 @Serializable
 data class SettingsPayload(
     @SerialName("v") val protocolVersion: Int = SidecarConstants.PROTOCOL_VERSION,
-    @SerialName("theme") val themeId: ThemeId = ThemeId.GREEN_CRT,
+    @SerialName("theme") val themeId: ThemeId = ThemeId.PHOSPHOR,
     @SerialName("units") val unitSystem: UnitSystem = UnitSystem.METRIC,
     @SerialName("haptics") val hapticsEnabled: Boolean = true,
     @SerialName("profile") val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,

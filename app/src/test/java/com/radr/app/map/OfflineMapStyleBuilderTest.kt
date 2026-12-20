@@ -26,7 +26,7 @@ import java.io.File
 class OfflineMapStyleBuilderTest {
 
     private val pmtiles = File("/data/user/0/com.radr.app/files/maps/chennai.pmtiles")
-    private val synthwave = ThemeCatalog.forThemeId(ThemeId.COASTAL)
+    private val synthwave = ThemeCatalog.forThemeId(ThemeId.SYNTHWAVE)
 
     private fun spec(
         overlays: Set<MapOverlay> = MapOverlay.entries.toSet(),
@@ -258,7 +258,7 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun legacyThemeIdOverloadKeepsItsContract() {
-        val json = OfflineMapStyleBuilder.buildStyleJson(pmtilesFile = pmtiles, themeId = ThemeId.VECTOR)
+        val json = OfflineMapStyleBuilder.buildStyleJson(pmtilesFile = pmtiles, themeId = ThemeId.WIREFRAME)
 
         assertTrue(json.contains("pmtiles://file://${pmtiles.absolutePath}"))
         assertTrue(json.contains("#000000"))

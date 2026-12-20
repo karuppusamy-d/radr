@@ -47,7 +47,7 @@ data class WatchHudUiState(
     val sessionState: SessionState = SessionState.IDLE,
     val freshness: FreshnessState = FreshnessState.IDLE,
     val isPhoneReachable: Boolean = true,
-    val themeId: ThemeId = ThemeId.GREEN_CRT,
+    val themeId: ThemeId = ThemeId.PHOSPHOR,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val hapticsEnabled: Boolean = true,
     val destinationLabel: String? = null,

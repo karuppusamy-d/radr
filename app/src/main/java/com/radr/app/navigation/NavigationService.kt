@@ -111,8 +111,8 @@ class NavigationService : Service() {
                 val useLiveGps = intent.action == ACTION_START_LIVE
                 val profileName = intent.getStringExtra(EXTRA_RIDER_PROFILE) ?: RiderProfile.MOTORCYCLE.name
                 val profile = runCatching { RiderProfile.valueOf(profileName) }.getOrDefault(RiderProfile.MOTORCYCLE)
-                val themeName = intent.getStringExtra(EXTRA_THEME_ID) ?: ThemeId.GREEN_CRT.name
-                val theme = runCatching { ThemeId.valueOf(themeName) }.getOrDefault(ThemeId.GREEN_CRT)
+                val themeName = intent.getStringExtra(EXTRA_THEME_ID) ?: ThemeId.PHOSPHOR.name
+                val theme = runCatching { ThemeId.valueOf(themeName) }.getOrDefault(ThemeId.PHOSPHOR)
                 val unitName = intent.getStringExtra(EXTRA_UNIT_SYSTEM) ?: UnitSystem.METRIC.name
                 val units = runCatching { UnitSystem.valueOf(unitName) }.getOrDefault(UnitSystem.METRIC)
                 val haptics = intent.getBooleanExtra(EXTRA_HAPTICS_ENABLED, true)

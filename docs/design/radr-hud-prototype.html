@@ -2130,7 +2130,7 @@ const LAYER_DEFS = [
 const BUILTIN_LAYER_THEMES = {
   STREET_MAP: {
     label: 'Street Map',
-    inspo: 'Classic Street Radar',
+    inspo: 'Classic City Street Map',
     hudAccent: '#C084FC', bg: '#11151b',
     water: { color: '#0e2236', opacity: 1.0 },
     majorRoads: { color: '#cbd5e1', width: 5.0, opacity: 1.0 },
@@ -2142,9 +2142,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#38bdf8', width: 2.4 },
     hazards: { color: '#ef4444' }
   },
-  GREEN_CRT: {
-    label: 'Green CRT',
-    inspo: 'CRT Phosphor Terminal',
+  PHOSPHOR: {
+    label: 'Phosphor',
+    inspo: 'Green CRT Terminal Glow',
     hudAccent: '#39FF14', bg: '#000000',
     water: { color: '#03150b', opacity: 1.0 },
     majorRoads: { color: '#39FF14', width: 4.5, opacity: 1.0 },
@@ -2156,8 +2156,8 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#22d3ee', width: 2.4 },
     hazards: { color: '#FF6B00' }
   },
-  CITY_GLOW: {
-    label: 'City Glow',
+  VOLTAGE: {
+    label: 'Voltage',
     inspo: 'Electric Neon City',
     hudAccent: '#FCEE0A', bg: '#05050a',
     water: { color: '#1a0714', opacity: 1.0 },
@@ -2170,9 +2170,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#00F0FF', width: 2.5 },
     hazards: { color: '#FF2E4C' }
   },
-  COASTAL: {
-    label: 'Coastal',
-    inspo: '80s Neon Coast',
+  SYNTHWAVE: {
+    label: 'Synthwave',
+    inspo: '80s Neon Coastal Sunset',
     hudAccent: '#FF2EDB', bg: '#080314',
     water: { color: '#121238', opacity: 1.0 },
     majorRoads: { color: '#FF2EDB', width: 4.8, opacity: 1.0 },
@@ -2184,8 +2184,8 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#00F0FF', width: 2.6 },
     hazards: { color: '#fb923c' }
   },
-  VECTOR: {
-    label: 'Vector',
+  WIREFRAME: {
+    label: 'Wireframe',
     inspo: 'Cyan Vector Hologram',
     hudAccent: '#00F0FF', bg: '#000000',
     water: { color: '#011319', opacity: 1.0 },
@@ -2198,9 +2198,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#34d399', width: 2.4 },
     hazards: { color: '#FF6B00' }
   },
-  RACE_TRACK: {
-    label: 'Race Track',
-    inspo: 'Festival Racing HUD',
+  PIT_LANE: {
+    label: 'Pit Lane',
+    inspo: 'Track Day Telemetry',
     hudAccent: '#FF6B00', bg: '#08090c',
     water: { color: '#170b04', opacity: 1.0 },
     majorRoads: { color: '#FF6B00', width: 4.6, opacity: 1.0 },
@@ -2212,9 +2212,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#38bdf8', width: 2.4 },
     hazards: { color: '#FF2E4C' }
   },
-  STONE_MAP: {
-    label: 'Stone Map',
-    inspo: 'Ancient Topo Rune',
+  LAPIS: {
+    label: 'Lapis',
+    inspo: 'Carved Stone Relic Map',
     hudAccent: '#38BDF8', bg: '#0c1118',
     water: { color: '#082032', opacity: 1.0 },
     majorRoads: { color: '#D4AF37', width: 4.2, opacity: 1.0 },
@@ -2226,9 +2226,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#38BDF8', width: 2.4 },
     hazards: { color: '#f97316' }
   },
-  SONAR: {
-    label: 'Sonar',
-    inspo: 'Tactical Sonar Sweep',
+  DEEP_SWEEP: {
+    label: 'Deep Sweep',
+    inspo: 'Emerald Sonar Scope',
     hudAccent: '#10B981', bg: '#000504',
     water: { color: '#021a14', opacity: 1.0 },
     majorRoads: { color: '#34D399', width: 4.0, opacity: 1.0 },
@@ -2242,7 +2242,7 @@ const BUILTIN_LAYER_THEMES = {
   },
   RAIN_MAP: {
     label: 'Rain Map',
-    inspo: 'Wet Asphalt Street',
+    inspo: 'Rain-Wet Street Lights',
     hudAccent: '#3B82F6', bg: '#050812',
     water: { color: '#07122b', opacity: 1.0 },
     majorRoads: { color: '#60A5FA', width: 4.8, opacity: 1.0 },
@@ -2254,9 +2254,9 @@ const BUILTIN_LAYER_THEMES = {
     bikeLanes: { color: '#22D3EE', width: 2.5 },
     hazards: { color: '#F43F5E' }
   },
-  NIGHT_VISION: {
-    label: 'Night Vision',
-    inspo: 'Night-Vision Recon',
+  MOONLESS: {
+    label: 'Moonless',
+    inspo: 'Night-Vision Optics',
     hudAccent: '#A3E635', bg: '#070907',
     water: { color: '#0e150e', opacity: 1.0 },
     majorRoads: { color: '#A3E635', width: 4.2, opacity: 0.95 },
@@ -3180,7 +3180,7 @@ function setMapStyle(styleId) {
     state.layerTheme.majorRoads.color = '#60a5fa';
     state.layerTheme.labels.color = '#cbd5e1';
   } else {
-    const base = BUILTIN_LAYER_THEMES[state.activeThemeProfileId] || state.customThemes[state.activeThemeProfileId] || BUILTIN_LAYER_THEMES.GREEN_CRT;
+    const base = BUILTIN_LAYER_THEMES[state.activeThemeProfileId] || state.customThemes[state.activeThemeProfileId] || BUILTIN_LAYER_THEMES.PHOSPHOR;
     state.layerTheme = cloneObj(base);
   }
   document.querySelectorAll('[data-mstyle]').forEach(el => el.classList.toggle('active', el.dataset.mstyle === styleId));

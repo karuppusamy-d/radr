@@ -122,14 +122,14 @@ class NavigationSessionCoordinatorTest {
         val themeCmd = WatchCommandPayload(
             commandId = "cmd-theme-1",
             type = CommandType.SET_THEME,
-            themeId = ThemeId.RACE_TRACK,
+            themeId = ThemeId.PIT_LANE,
             timestampMs = 60_100L,
         )
         transport.commandStream.emit(themeCmd)
         transport.commandStream.emit(themeCmd) // duplicate must be deduplicated
         runCurrent()
 
-        assertEquals(listOf(ThemeId.RACE_TRACK), themesApplied)
+        assertEquals(listOf(ThemeId.PIT_LANE), themesApplied)
         assertEquals(2, transport.acks.size)
         assertEquals("duplicate_ignored", transport.acks[1].reason)
 
@@ -180,7 +180,7 @@ class NavigationSessionCoordinatorTest {
         val sampleFile = File("/data/user/0/com.radr.app/files/maps/bengaluru.pmtiles")
         val json = OfflineMapStyleBuilder.buildStyleJson(
             pmtilesFile = sampleFile,
-            themeId = ThemeId.VECTOR,
+            themeId = ThemeId.WIREFRAME,
         )
         assertTrue(json.contains("pmtiles://file:///data/user/0/com.radr.app/files/maps/bengaluru.pmtiles"))
         assertTrue(json.contains("#000000"))
