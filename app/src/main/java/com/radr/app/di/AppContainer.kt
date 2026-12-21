@@ -3,7 +3,11 @@ package com.radr.app.di
 import android.content.Context
 import com.radr.app.BuildConfig
 import com.radr.app.data.account.AccountRepository
+import com.radr.app.data.account.FirebaseAuthRestClient
 import com.radr.app.data.account.LocalFirstAccountRepository
+import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.navigation.NavigationService
+import kotlinx.coroutines.flow.first
 import com.radr.app.data.entitlement.EntitlementRepository
 import com.radr.app.data.entitlement.EntitlementRepositoryFactory
 import com.radr.app.data.map.InstalledRegionPack
@@ -62,7 +66,10 @@ class AppContainer(context: Context) {
     val offlineRegionStore = OfflineRegionStore(appContext)
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
-    val account: AccountRepository = LocalFirstAccountRepository(appContext)
+    val account: AccountRepository = LocalFirstAccountRepository(
+        context = appContext,
+        firebaseAuth = FirebaseAuthRestClient(apiKey = BuildConfig.FIREBASE_WEB_API_KEY),
+    )
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
     private val backendProxyConfig = BuildConfig.BACKEND_PROXY_URL
         .takeIf { it.isNotBlank() }
@@ -155,5 +162,38 @@ class AppContainer(context: Context) {
         themeStudio = themeStudioRepository.state,
         transport = { sidecarTransport },
         scope = appScope,
+        isActiveSessionRunning = { NavigationService.isRunning.value },
+        onWatchThemeSelected = { key -> themeStudioRepository.select(ThemeTarget.WATCH, key) },
+        onWatchHudStyleSelected = { style ->
+            settingsRepository.setHudStyle(style)
+            true
+        },
+        onWatchPrefsUpdated = { update ->
+            // Validate free-roam FGS eligibility before persisting any fields in a combined request.
+            if (update.freeRoamMap == true && !NavigationService.isRunning.value) {
+                val s = settingsRepository.settings.first()
+                val t = themeStudioRepository.state.first()
+                val started = NavigationService.startFreeRoam(
+                    context = appContext,
+                    profile = s.riderProfile,
+                    themeId = t.themeId,
+                    unitSystem = update.unitSystem ?: s.unitSystem,
+                    hapticsEnabled = update.hapticsEnabled ?: s.hapticsEnabled,
+                )
+                if (!started) {
+                    return@SidecarStatePublisher "open_phone_for_free_roam"
+                }
+            }
+            settingsRepository.applyWatchPrefs(
+                unitSystem = update.unitSystem,
+                hapticsEnabled = update.hapticsEnabled,
+                mirrorHazards = update.mirrorHazards,
+                watchFreeRoamMap = update.freeRoamMap,
+            )
+            if (update.freeRoamMap == false && NavigationService.isFreeRoam.value) {
+                NavigationService.stopFreeRoam(appContext)
+            }
+            null
+        },
     )
 }

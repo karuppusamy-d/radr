@@ -10,7 +10,9 @@ import com.radr.app.data.account.AccountState
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.gpx.GpxCodec
+import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
+import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.ui.components.SyncTone
@@ -29,19 +31,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-// Saved pins, ride log, GPX and the local-first account; split from RadrAppViewModel to keep each screen's state small.
+// Saved places, custom lists, Home/Work pins, ride log, GPX, and Firebase/Guest account state.
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = application.appContainer
 
     val pins: StateFlow<List<SavedPin>> = container.savedPins.pins
+    val placeLists: StateFlow<List<SavedPlaceList>> = container.savedPins.lists
+    val homePin: StateFlow<SavedPin?> = pins.map { list -> list.firstOrNull { it.role == PinRole.HOME } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val workPin: StateFlow<SavedPin?> = pins.map { list -> list.firstOrNull { it.role == PinRole.WORK } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val rides: StateFlow<List<RideLogEntry>> = container.rideLog.entries
     val account: StateFlow<AccountState> = container.account.state.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState())
+    val accountLoaded: StateFlow<Boolean> = container.account.state.map { true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val accountSummary: StateFlow<AccountSummary> = account.map { it.toSummary() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AccountState().toSummary())
 
     private val _accountStatus = MutableStateFlow<String?>(null)
     val accountStatus: StateFlow<String?> = _accountStatus.asStateFlow()
+
+    private val _accountStatusIsInfo = MutableStateFlow(false)
+    val accountStatusIsInfo: StateFlow<Boolean> = _accountStatusIsInfo.asStateFlow()
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -53,13 +65,62 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun isSaved(point: GeoPoint?): Boolean = point != null && pins.value.any { it.point.isNear(point) }
 
-    fun savePin(label: String, point: GeoPoint, source: String = SavedPin.SOURCE_MAP) = guarded("Could not save pin") {
-        if (isSaved(point)) return@guarded
-        val pin = container.savedPins.add(label, point, source)
-        notify("Saved \"${pin.label}\"")
+    fun savePin(
+        label: String,
+        point: GeoPoint,
+        source: String = SavedPin.SOURCE_MAP,
+        listId: String = SavedPlaceList.FAVORITES_ID,
+        role: PinRole = PinRole.NONE,
+    ) = guarded("Could not save place") {
+        if (role == PinRole.HOME || role == PinRole.WORK) {
+            val pin = container.savedPins.setHomeOrWork(role, label, point, source)
+            val roleName = if (role == PinRole.HOME) "Home" else "Work"
+            notify("Pinned \"${pin.label}\" as $roleName")
+            return@guarded
+        }
+        val existing = pins.value.firstOrNull { it.point.isNear(point) }
+        if (existing != null) {
+            container.savedPins.moveToList(existing.id, listId)
+            val listName = placeLists.value.firstOrNull { it.id == listId }?.name ?: "Saved"
+            notify("Moved \"${existing.label}\" to $listName")
+            return@guarded
+        }
+        val pin = container.savedPins.add(label, point, source, listId, role)
+        val listName = placeLists.value.firstOrNull { it.id == listId }?.name ?: "Saved"
+        notify("Saved \"${pin.label}\" to $listName")
     }
 
-    fun removePin(id: String) = guarded("Could not remove pin") { container.savedPins.remove(id) }
+    fun setPinRole(id: String, role: PinRole) = guarded("Could not update pinned place") {
+        container.savedPins.setPinRole(id, role)
+        val msg = when (role) {
+            PinRole.HOME -> "Pinned as Home"
+            PinRole.WORK -> "Pinned as Work"
+            PinRole.NONE -> "Unpinned Home/Work"
+        }
+        notify(msg)
+    }
+
+    fun movePinToList(id: String, listId: String) = guarded("Could not move place") {
+        container.savedPins.moveToList(id, listId)
+        val listName = placeLists.value.firstOrNull { it.id == listId }?.name ?: "list"
+        notify("Moved to $listName")
+    }
+
+    fun createList(name: String) = guarded("Could not create list") {
+        val created = container.savedPins.createList(name)
+        if (created != null) {
+            notify("Created list \"${created.name}\"")
+        } else {
+            notify("Enter a valid list name")
+        }
+    }
+
+    fun deleteList(listId: String) = guarded("Could not delete list") {
+        container.savedPins.deleteList(listId)
+        notify("List removed; places kept in Favorites")
+    }
+
+    fun removePin(id: String) = guarded("Could not remove place") { container.savedPins.remove(id) }
 
     fun removeRide(id: String) = guarded("Could not remove ride") { container.rideLog.remove(id) }
 
@@ -79,7 +140,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             return@guarded
         }
         val added = container.savedPins.addAll(points, SavedPin.SOURCE_GPX)
-        notify("Imported $added pin${if (added == 1) "" else "s"} from $fallbackName")
+        notify("Imported $added place${if (added == 1) "" else "s"} from $fallbackName")
     }
 
     fun prepareExport(rideId: String): String? {
@@ -101,11 +162,27 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun signIn(method: SignInMethod, email: String? = null) = accountCall { container.account.signIn(method, email) }
 
+    fun signInWithEmailPassword(email: String, password: String) =
+        accountCall { container.account.signInWithEmailPassword(email, password) }
+
+    fun signUpWithEmailPassword(email: String, password: String, displayName: String? = null) =
+        accountCall { container.account.signUpWithEmailPassword(email, password, displayName) }
+
+    fun sendPasswordReset(email: String) =
+        accountCall { container.account.sendPasswordReset(email) }
+
+    fun continueAsGuest() = guarded("Could not enter guest mode") {
+        container.account.continueAsGuest()
+        _accountStatus.value = null
+        _accountStatusIsInfo.value = false
+    }
+
     fun syncNow() = accountCall { container.account.syncNow() }
 
     fun signOut() = guarded("Sign out failed") {
         container.account.signOut()
         _accountStatus.value = null
+        _accountStatusIsInfo.value = false
     }
 
     fun setAutoSync(enabled: Boolean) = guarded("Could not update sync") { container.account.setAutoSync(enabled) }
@@ -114,6 +191,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearAccountStatus() {
         _accountStatus.value = null
+        _accountStatusIsInfo.value = false
     }
 
     private fun accountCall(block: suspend () -> AccountResult) {
@@ -121,10 +199,23 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             _busy.value = true
             val result = runCatching { block() }.getOrElse { AccountResult.Failed(it.message ?: "Unexpected error") }
             _busy.value = false
-            _accountStatus.value = when (result) {
-                AccountResult.Success -> null
-                is AccountResult.NotConfigured -> result.message
-                is AccountResult.Failed -> result.message
+            when (result) {
+                AccountResult.Success -> {
+                    _accountStatus.value = null
+                    _accountStatusIsInfo.value = false
+                }
+                is AccountResult.Info -> {
+                    _accountStatus.value = result.message
+                    _accountStatusIsInfo.value = true
+                }
+                is AccountResult.NotConfigured -> {
+                    _accountStatus.value = result.message
+                    _accountStatusIsInfo.value = true
+                }
+                is AccountResult.Failed -> {
+                    _accountStatus.value = result.message
+                    _accountStatusIsInfo.value = false
+                }
             }
         }
     }
@@ -148,12 +239,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         fun AccountState.toSummary(): AccountSummary = AccountSummary(
             initials = if (isSignedIn) initials else null,
-            title = if (isSignedIn) displayName ?: email ?: "Radr rider" else "Sign in to Radr Cloud",
-            subtitle = if (isSignedIn) email.orEmpty() else "Optional: sync saved pins, custom themes & watch prefs",
+            title = when {
+                isSignedIn -> displayName ?: email ?: "Radr rider"
+                isGuest -> "Guest Mode"
+                else -> "Sign in to Radr"
+            },
+            subtitle = when {
+                isSignedIn -> email.orEmpty()
+                isGuest -> "Local-first offline riding. Sign in anytime for sync."
+                else -> "Optional Firebase account for cloud sync & Pro receipts"
+            },
             badge = syncBadge,
             tone = when {
                 !isSignedIn -> SyncTone.GUEST
-                syncBadge == "Synced" -> SyncTone.OK
+                syncBadge == "Synced" || syncBadge == "Signed In" -> SyncTone.OK
                 else -> SyncTone.QUEUED
             },
         )

@@ -1,5 +1,6 @@
 package com.radr.app.ui.explore
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.navigation.PersistedActiveRoute
-import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.pins.PinRole
+import com.radr.app.data.pins.SavedPlaceList
+import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
@@ -82,9 +85,9 @@ import com.radr.app.ui.SearchState
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
+import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
-import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.theme.LocalRadrColors
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
@@ -94,13 +97,19 @@ import com.radr.core.protocol.SessionState
 data class ExploreUiState(
     val settings: RadrSettings,
     val spec: MapRenderSpec,
+    val activePhoneThemeKey: String,
+    val showProBadgeForStudio: Boolean,
     val region: InstalledRegion?,
     val plan: RoutePlanState,
     val isNavigating: Boolean,
+    val isFreeRoamActive: Boolean = false,
     val rideRoute: NavigationRoute?,
     val tick: NavTickPayload?,
     val status: String,
     val pins: List<PinUi>,
+    val placeLists: List<SavedPlaceList> = emptyList(),
+    val homePin: PinUi? = null,
+    val workPin: PinUi? = null,
     val account: AccountSummary,
     val recoverable: PersistedActiveRoute?,
     val isMotionLocked: Boolean,
@@ -114,19 +123,22 @@ data class ExploreUiState(
 data class ExploreActions(
     val onMapLongPress: (GeoPoint) -> Unit,
     val onOpenAccount: () -> Unit,
+    val onOpenOfflineMaps: () -> Unit,
+    val onOpenBasemaps: () -> Unit,
+    val onOpenSavedPlaces: () -> Unit,
     val onProfile: (RiderProfile) -> Unit,
+    val onSelectPhoneTheme: (String) -> Unit,
     val onToggleOverlay: (MapOverlay) -> Unit,
     val onToggleCamera: () -> Unit,
     val onOpenStudio: () -> Unit,
     val onApplyPreset: (MapLayerPreset) -> Unit,
-    val onBaseStyle: (MapBaseStyle) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
     val onClearPlan: () -> Unit,
-    val onSavePin: () -> Unit,
+    val onSavePlace: (label: String, listId: String, role: PinRole) -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
     val onEndRide: () -> Unit,
     val onResumeRecovered: () -> Unit,
@@ -146,9 +158,13 @@ fun ExploreScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    var showLayers by rememberSaveable { mutableStateOf(false) }
+    var showMapOptions by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var missingMapDismissed by rememberSaveable { mutableStateOf(false) }
+    var followRider by rememberSaveable { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
+
     val navigating = state.isNavigating
     val planning = !navigating && state.plan.destination != null
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
@@ -163,6 +179,16 @@ fun ExploreScreen(
         null
     }
 
+    // Re-engage auto-follow whenever a new turn-by-turn ride begins.
+    LaunchedEffect(navigating) {
+        if (navigating) followRider = true
+    }
+
+    BackHandler(enabled = showSearch) {
+        showSearch = false
+        actions.onClearSearch()
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         MapLibreHudView(
             pmtilesFile = state.region?.file,
@@ -171,26 +197,26 @@ fun ExploreScreen(
             destinationPin = destination,
             savedPins = state.pins.map { it.point },
             rider = rider,
-            followRider = navigating,
+            followRider = navigating && followRider,
             cameraPadding = PaddingValues(top = 150.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
             onMapLongClick = actions.onMapLongPress,
+            onUserPannedMap = {
+                if (navigating) followRider = false
+            },
+            navigating = navigating,
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
         )
 
-        if (state.settings.camera3d) {
-            // Prototype horizon fade: blends the tilted camera's sky edge into the theme background behind the top chrome.
+        if (state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
+            // Blends the tilted camera horizon edge into the active map theme background behind the top chrome.
             val bg = hexColor(state.spec.effectiveTokens.background)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.34f)
-                    .background(Brush.verticalGradient(0f to bg, 0.55f to bg.copy(alpha = 0.8f), 1f to Color.Transparent)),
+                    .fillMaxHeight(0.28f)
+                    .background(Brush.verticalGradient(0f to bg, 0.5f to bg.copy(alpha = 0.7f), 1f to Color.Transparent)),
             )
-        }
-
-        if (state.region == null) {
-            NoRegionHint(modifier = Modifier.align(Alignment.Center))
         }
 
         Column(
@@ -204,7 +230,13 @@ fun ExploreScreen(
                 NavBanner(tick = tick, settings = state.settings, onSearch = { showSearch = true })
             } else {
                 SearchPill(account = state.account, onSearch = { showSearch = true }, onAvatar = actions.onOpenAccount)
-                QuickChips(state.settings, actions)
+                QuickChips(
+                    settings = state.settings,
+                    homePin = state.homePin,
+                    workPin = state.workPin,
+                    isFreeRoamActive = state.isFreeRoamActive,
+                    actions = actions,
+                )
                 PermissionBanner(
                     permissionState = state.permissionState,
                     onAllowLocation = actions.onRequestLocationPermission,
@@ -215,7 +247,27 @@ fun ExploreScreen(
             if (recoverable != null && !navigating) {
                 RecoverySnackbar(recoverable, actions)
             }
+            // Single top-right circular Map Options & Layers trigger replaces the cluttered 4-FAB stack.
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                SmallFloatingActionButton(
+                    onClick = { showMapOptions = true },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(46.dp),
+                ) {
+                    BadgedBox(badge = { Badge { Text("${state.settings.mapOverlays.size}") } }) {
+                        Icon(RadrIcons.Layers, contentDescription = "Map options and layers")
+                    }
+                }
+            }
         }
+
+        val showMissingOfflinePrompt = state.region == null &&
+            state.settings.basemap.sourceType == BasemapSourceType.OFFLINE_PACK &&
+            !missingMapDismissed &&
+            !navigating &&
+            !planning
 
         Column(
             modifier = Modifier
@@ -225,83 +277,152 @@ fun ExploreScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                AttributionPill(state.region?.fileName)
-                Spacer(Modifier.weight(1f))
-                FabStack(
-                    camera3d = state.settings.camera3d,
-                    layerCount = state.settings.mapOverlays.size,
-                    showRide = !navigating && !planning,
-                    onToggleCamera = actions.onToggleCamera,
-                    onLayers = { showLayers = true },
-                    onStudio = actions.onOpenStudio,
-                    onRecenter = {
-                        if (!state.permissionState.fineLocationGranted) {
-                            actions.onRequestLocationPermission()
-                        } else {
-                            recenterRequests += 1
-                        }
-                    },
-                    onRide = { showSearch = true },
+            if (showMissingOfflinePrompt) {
+                MissingOfflineMapCard(
+                    onDownload = actions.onOpenOfflineMaps,
+                    onDismiss = { missingMapDismissed = true },
                 )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                if (navigating && !followRider) {
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            followRider = true
+                            recenterRequests += 1
+                        },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        icon = { Icon(RadrIcons.Crosshair, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        text = { Text("Recenter", fontWeight = FontWeight.Bold) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    AttributionPill(state.settings.basemap.attributionLabel(state.region?.displayName))
+                    Spacer(Modifier.weight(1f))
+                    if (!navigating) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                if (!state.permissionState.fineLocationGranted) {
+                                    actions.onRequestLocationPermission()
+                                } else {
+                                    recenterRequests += 1
+                                }
+                            },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(RadrIcons.Crosshair, contentDescription = "Center on my location")
+                        }
+                    }
+                }
             }
             when {
                 navigating -> ActiveNavSheet(tick = tick, settings = state.settings, status = state.status, onEndRide = actions.onEndRide)
-                planning -> RoutePreviewSheet(plan = state.plan, profile = state.settings.riderProfile, settings = state.settings, isSaved = state.isPlanSaved, actions = actions)
+                planning -> RoutePreviewSheet(
+                    plan = state.plan,
+                    profile = state.settings.riderProfile,
+                    settings = state.settings,
+                    isSaved = state.isPlanSaved,
+                    onSaveClick = { showSaveDialog = true },
+                    actions = actions,
+                )
             }
+        }
+
+        if (showSearch) {
+            InlineSearchOverlay(
+                search = state.search,
+                isMotionLocked = state.isMotionLocked,
+                pins = state.pins,
+                homePin = state.homePin,
+                workPin = state.workPin,
+                onDismiss = {
+                    showSearch = false
+                    actions.onClearSearch()
+                },
+                onQuery = actions.onSearchQuery,
+                onResult = { result ->
+                    showSearch = false
+                    actions.onSearchResult(result)
+                },
+                onPin = { pin ->
+                    showSearch = false
+                    actions.onPin(pin)
+                },
+                onSetHomeOrWorkHint = {
+                    showSearch = false
+                    actions.onClearSearch()
+                    actions.onOpenSavedPlaces()
+                },
+            )
         }
     }
 
-    if (showLayers) {
-        LayersSheet(
+    if (showMapOptions) {
+        MapOptionsSheet(
             settings = state.settings,
-            onDismiss = { showLayers = false },
+            activePhoneThemeKey = state.activePhoneThemeKey,
+            activeRegionName = state.region?.displayName,
+            showProBadgeForStudio = state.showProBadgeForStudio,
+            onDismiss = { showMapOptions = false },
+            onSelectPhoneTheme = actions.onSelectPhoneTheme,
+            onToggleCamera = actions.onToggleCamera,
+            onOpenBasemaps = {
+                showMapOptions = false
+                actions.onOpenBasemaps()
+            },
             onToggleOverlay = actions.onToggleOverlay,
             onApplyPreset = actions.onApplyPreset,
-            onBaseStyle = actions.onBaseStyle,
             onMirrorHazards = actions.onMirrorHazards,
             onOpenStudio = {
-                showLayers = false
+                showMapOptions = false
                 actions.onOpenStudio()
             },
         )
     }
-    if (showSearch) {
-        SearchSheet(
-            search = state.search,
-            isMotionLocked = state.isMotionLocked,
-            pins = state.pins,
-            onDismiss = {
-                showSearch = false
-                actions.onClearSearch()
-            },
-            onQuery = actions.onSearchQuery,
-            onResult = { result ->
-                showSearch = false
-                actions.onSearchResult(result)
-            },
-            onPin = { pin ->
-                showSearch = false
-                actions.onPin(pin)
+
+    if (showSaveDialog && state.plan.destination != null) {
+        SavePlaceDialog(
+            initialLabel = state.plan.label ?: "Dropped pin",
+            lists = state.placeLists,
+            onDismiss = { showSaveDialog = false },
+            onSave = { label, listId, role ->
+                showSaveDialog = false
+                actions.onSavePlace(label, listId, role)
             },
         )
     }
 }
 
 @Composable
-private fun NoRegionHint(modifier: Modifier = Modifier) {
+private fun MissingOfflineMapCard(onDownload: () -> Unit, onDismiss: () -> Unit) {
     Surface(
-        modifier = modifier.padding(32.dp),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("No offline map yet", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Import a .pmtiles region from Saved > Offline Maps to see roads, buildings and labels.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(RadrIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("No offline map for your area", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Download a regional pack for offline roads, local routing, and zero-signal riding.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onDownload, modifier = Modifier.weight(1f)) {
+                    Text("Download Offline Map")
+                }
+                TextButton(onClick = onDismiss) { Text("Not now") }
+            }
         }
     }
 }
@@ -350,11 +471,33 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
 }
 
 @Composable
-private fun QuickChips(settings: RadrSettings, actions: ExploreActions) {
+private fun QuickChips(
+    settings: RadrSettings,
+    homePin: PinUi?,
+    workPin: PinUi?,
+    isFreeRoamActive: Boolean,
+    actions: ExploreActions,
+) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (homePin != null) {
+            ElevatedFilterChip(
+                selected = false,
+                onClick = { actions.onPin(homePin) },
+                leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Home") },
+            )
+        }
+        if (workPin != null) {
+            ElevatedFilterChip(
+                selected = false,
+                onClick = { actions.onPin(workPin) },
+                leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Work") },
+            )
+        }
         ElevatedFilterChip(
             selected = settings.riderProfile == RiderProfile.MOTORCYCLE,
             onClick = { actions.onProfile(RiderProfile.MOTORCYCLE) },
@@ -370,11 +513,14 @@ private fun QuickChips(settings: RadrSettings, actions: ExploreActions) {
             onClick = { actions.onToggleOverlay(MapOverlay.HAZARDS) },
             label = { Text("Hazards") },
         )
-        ElevatedFilterChip(
-            selected = MapOverlay.POIS in settings.mapOverlays,
-            onClick = { actions.onToggleOverlay(MapOverlay.POIS) },
-            label = { Text("Fuel & EV") },
-        )
+        if (isFreeRoamActive) {
+            ElevatedFilterChip(
+                selected = true,
+                onClick = {},
+                leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Watch Free-Roam") },
+            )
+        }
     }
 }
 
@@ -506,61 +652,19 @@ fun ManeuverGlyph(type: ManeuverType, color: Color, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun AttributionPill(regionName: String?) {
+private fun AttributionPill(label: String) {
     Text(
-        text = "${regionName ?: "No offline region"} | (c) OpenStreetMap",
+        text = label,
         color = Color(0xFFE2E8F0),
         fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clip(CircleShape)
             .background(Color(0xB80F141C))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
-}
-
-@Composable
-private fun FabStack(
-    camera3d: Boolean,
-    layerCount: Int,
-    showRide: Boolean,
-    onToggleCamera: () -> Unit,
-    onLayers: () -> Unit,
-    onStudio: () -> Unit,
-    onRecenter: () -> Unit,
-    onRide: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val fabColor = MaterialTheme.colorScheme.surfaceContainer
-        SmallFloatingActionButton(onClick = onToggleCamera, containerColor = fabColor, modifier = Modifier.size(48.dp)) {
-            Text(
-                text = if (camera3d) "2D" else "3D",
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                modifier = Modifier.semantics { contentDescription = if (camera3d) "Switch to 2D camera" else "Switch to 3D camera" },
-            )
-        }
-        SmallFloatingActionButton(onClick = onLayers, containerColor = fabColor, modifier = Modifier.size(48.dp)) {
-            BadgedBox(badge = { Badge { Text("$layerCount") } }) {
-                Icon(RadrIcons.Layers, contentDescription = "Map layers")
-            }
-        }
-        SmallFloatingActionButton(onClick = onStudio, containerColor = fabColor, modifier = Modifier.size(48.dp)) {
-            Icon(RadrIcons.Palette, contentDescription = "Theme Studio")
-        }
-        SmallFloatingActionButton(onClick = onRecenter, containerColor = fabColor, modifier = Modifier.size(48.dp)) {
-            Icon(RadrIcons.Crosshair, contentDescription = "Recenter map")
-        }
-        if (showRide) {
-            ExtendedFloatingActionButton(
-                onClick = onRide,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                icon = { Icon(RadrIcons.Navigation, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Ride", fontWeight = FontWeight.Bold) },
-            )
-        }
-    }
 }
 
 @Composable
@@ -582,7 +686,14 @@ private fun BottomCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RoutePreviewSheet(plan: RoutePlanState, profile: RiderProfile, settings: RadrSettings, isSaved: Boolean, actions: ExploreActions) {
+private fun RoutePreviewSheet(
+    plan: RoutePlanState,
+    profile: RiderProfile,
+    settings: RadrSettings,
+    isSaved: Boolean,
+    onSaveClick: () -> Unit,
+    actions: ExploreActions,
+) {
     BottomCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f)) {
@@ -610,15 +721,29 @@ private fun RoutePreviewSheet(plan: RoutePlanState, profile: RiderProfile, setti
                     maxLines = 2,
                 )
             }
-            IconButton(onClick = actions.onSavePin, enabled = !isSaved) {
-                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Pin saved" else "Save pin")
+            IconButton(onClick = onSaveClick) {
+                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
             }
             IconButton(onClick = actions.onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }
         }
         if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { actions.onStart(true) }, enabled = plan.route != null, modifier = Modifier.weight(1f)) { Text("Start GPS") }
-            FilledTonalButton(onClick = { actions.onStart(false) }, enabled = plan.route != null, modifier = Modifier.weight(1f)) { Text("Replay") }
+            Button(
+                onClick = { actions.onStart(true) },
+                enabled = plan.route != null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Start Navigation")
+            }
+            if (settings.developerReplayEnabled) {
+                FilledTonalButton(
+                    onClick = { actions.onStart(false) },
+                    enabled = plan.route != null,
+                    modifier = Modifier.weight(0.7f),
+                ) {
+                    Text("Replay")
+                }
+            }
         }
     }
 }

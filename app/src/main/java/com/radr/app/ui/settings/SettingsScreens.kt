@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.radr.app.BuildConfig
 import com.radr.app.R
 import com.radr.app.data.settings.AppSeed
+import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
@@ -58,9 +59,12 @@ import com.radr.core.protocol.WatchHudStyle
 
 enum class SettingsSub(val title: String) {
     ACCOUNT("Account & Cloud Sync"),
+    OFFLINE_MAPS("Offline Maps"),
+    BASEMAPS("Custom Basemaps"),
+    STUDIO("Theme Studio"),
     NAV("Navigation & Rider"),
-    WATCH("Watch Sidecar & Haptics"),
-    EXTRAS("Extras, GPX & Diagnostics"),
+    WATCH("Watch Sidecar & HUD"),
+    DEVELOPER("Developer Options"),
     ATTRIBUTION("Attribution & Privacy"),
 }
 
@@ -78,13 +82,15 @@ data class SettingsDiagnostics(
     val cloudEvents: String,
     val regionCount: Int,
     val activeRegionName: String?,
+    val phoneThemeLabel: String = "Atlas Night",
+    val watchThemeLabel: String = "Phosphor",
+    val showProBadgeForStudio: Boolean = false,
 )
 
 data class SettingsActions(
     val onOpenSub: (SettingsSub) -> Unit,
     val onBack: () -> Unit,
     val onOpenStudio: () -> Unit,
-    val onOpenOfflineMaps: () -> Unit,
     val onImportGpx: () -> Unit,
     val onShowSafetyNotice: () -> Unit,
     val onForceResync: () -> Unit,
@@ -97,6 +103,8 @@ data class SettingsActions(
     val onMotionLockout: (Boolean) -> Unit,
     val onHaptics: (Boolean) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
+    val onWatchFreeRoamMap: (Boolean) -> Unit,
+    val onDeveloperReplay: (Boolean) -> Unit,
     val onHudStyle: (WatchHudStyle) -> Unit,
     val onCamera3d: (Boolean) -> Unit,
     val onRequestLocationPermission: () -> Unit = {},
@@ -115,9 +123,18 @@ fun SettingsScreen(
     actions: SettingsActions,
     contentPadding: PaddingValues,
     accountContent: @Composable () -> Unit,
+    offlineMapsContent: @Composable () -> Unit,
+    basemapsContent: @Composable () -> Unit,
+    studioContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     permissionState: PhonePermissionState = PhonePermissionState(),
 ) {
+    // StudioScreen owns its own TopAppBar and LazyColumn so it mounts full-bleed without nested scroll.
+    if (sub == SettingsSub.STUDIO) {
+        studioContent()
+        return
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(sub?.title ?: "Settings", fontWeight = FontWeight.SemiBold) },
@@ -135,19 +152,28 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (sub) {
-                null -> SettingsRoot(settings, account, watchLink, actions)
+                null -> SettingsRoot(settings, account, watchLink, diagnostics, actions)
                 SettingsSub.ACCOUNT -> accountContent()
+                SettingsSub.OFFLINE_MAPS -> offlineMapsContent()
+                SettingsSub.BASEMAPS -> basemapsContent()
                 SettingsSub.NAV -> NavigationSettings(settings, actions)
                 SettingsSub.WATCH -> WatchSettings(settings, watchLink, permissionState, actions)
-                SettingsSub.EXTRAS -> ExtrasSettings(diagnostics, actions)
-                SettingsSub.ATTRIBUTION -> AttributionScreen()
+                SettingsSub.DEVELOPER -> DeveloperSettings(settings, diagnostics, actions)
+                SettingsSub.ATTRIBUTION -> AttributionScreen(settings)
+                SettingsSub.STUDIO -> Unit
             }
         }
     }
 }
 
 @Composable
-private fun SettingsRoot(settings: RadrSettings, account: AccountSummary, watchLink: WatchLinkStatus, actions: SettingsActions) {
+private fun SettingsRoot(
+    settings: RadrSettings,
+    account: AccountSummary,
+    watchLink: WatchLinkStatus,
+    diagnostics: SettingsDiagnostics,
+    actions: SettingsActions,
+) {
     SurfaceGroup {
         RadrListItem(
             title = account.title,
@@ -158,36 +184,46 @@ private fun SettingsRoot(settings: RadrSettings, account: AccountSummary, watchL
         )
     }
 
-    SectionHeading("Riding & Hardware")
+    SectionHeading("Maps & Appearance")
     SurfaceGroup {
-        val units = if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial (mi)" else "Metric (km)"
         RadrListItem(
-            title = "Navigation & Rider",
-            subtitle = "${RadrFormat.profile(settings.riderProfile)} | $units | TTS ${if (settings.ttsEnabled) "On" else "Off"}",
-            leadingIcon = RadrIcons.Navigation,
-            onClick = { actions.onOpenSub(SettingsSub.NAV) },
+            title = "Offline Maps",
+            subtitle = if (diagnostics.regionCount == 0) {
+                "No regions installed - tap to download"
+            } else {
+                "${diagnostics.regionCount} region${if (diagnostics.regionCount == 1) "" else "s"} (${diagnostics.activeRegionName ?: "none active"})"
+            },
+            leadingIcon = RadrIcons.Download,
+            onClick = { actions.onOpenSub(SettingsSub.OFFLINE_MAPS) },
+        )
+        GroupDivider()
+        val basemapSubtitle = when (settings.basemap.sourceType) {
+            BasemapSourceType.OFFLINE_PACK -> "Offline Regional Pack"
+            BasemapSourceType.CUSTOM_PMTILES -> "Custom .pmtiles"
+            BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { "Custom Tile Server" }
+        }
+        RadrListItem(
+            title = "Custom Basemaps",
+            subtitle = "$basemapSubtitle | PMTiles & tile servers",
+            leadingIcon = RadrIcons.Globe,
+            onClick = { actions.onOpenSub(SettingsSub.BASEMAPS) },
         )
         GroupDivider()
         RadrListItem(
-            title = "Watch Sidecar & Haptics",
-            subtitle = "${RadrFormat.hudStyle(settings.hudStyle)} | ${watchLink.nodeName ?: if (watchLink.checked) "No watch connected" else "Checking watch..."}",
-            leadingIcon = RadrIcons.Watch,
-            onClick = { actions.onOpenSub(SettingsSub.WATCH) },
-        )
-        GroupDivider()
-        RadrListItem(
-            title = "Map Layers & Theme Studio",
-            subtitle = "Per-layer colours, widths & custom presets",
-            leadingIcon = RadrIcons.Layers,
+            title = "Theme Studio",
+            subtitle = "Phone: ${diagnostics.phoneThemeLabel} | Watch: ${diagnostics.watchThemeLabel}",
+            leadingIcon = RadrIcons.Palette,
             onClick = actions.onOpenStudio,
+            trailing = if (diagnostics.showProBadgeForStudio) {
+                { SyncBadge("PRO", SyncTone.QUEUED) }
+            } else {
+                null
+            },
         )
-    }
-
-    SectionHeading("Material You Appearance")
-    SurfaceGroup {
+        GroupDivider()
         RadrListItem(
             title = "App Theme",
-            subtitle = "Material Design 3 tonal surfaces",
+            subtitle = "Syncs Atlas Day / Night when on Atlas map theme",
             trailing = {
                 FilterChip(selected = settings.darkTheme, onClick = { actions.onDarkTheme(true) }, label = { Text("Dark") })
                 FilterChip(selected = !settings.darkTheme, onClick = { actions.onDarkTheme(false) }, label = { Text("Light") })
@@ -211,13 +247,46 @@ private fun SettingsRoot(settings: RadrSettings, account: AccountSummary, watchL
         )
     }
 
-    SectionHeading("Extras")
+    SectionHeading("Riding & Watch")
+    SurfaceGroup {
+        val units = if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial (mi)" else "Metric (km)"
+        RadrListItem(
+            title = "Navigation & Rider",
+            subtitle = "${RadrFormat.profile(settings.riderProfile)} | $units | TTS ${if (settings.ttsEnabled) "On" else "Off"}",
+            leadingIcon = RadrIcons.Navigation,
+            onClick = { actions.onOpenSub(SettingsSub.NAV) },
+        )
+        GroupDivider()
+        val freeRoamNote = if (settings.watchFreeRoamMap) "Free-Roam On" else "Nav Only"
+        RadrListItem(
+            title = "Watch Sidecar & HUD",
+            subtitle = "${RadrFormat.hudStyle(settings.hudStyle)} | $freeRoamNote | ${watchLink.nodeName ?: if (watchLink.checked) "No watch" else "Checking..."}",
+            leadingIcon = RadrIcons.Watch,
+            onClick = { actions.onOpenSub(SettingsSub.WATCH) },
+        )
+    }
+
+    SectionHeading("Tools & Advanced")
     SurfaceGroup {
         RadrListItem(
-            title = "Extras, GPX & Diagnostics",
-            subtitle = "GPX tools, Sidecar health, licences & safety",
-            leadingIcon = RadrIcons.Activity,
-            onClick = { actions.onOpenSub(SettingsSub.EXTRAS) },
+            title = "Developer Options",
+            subtitle = "Route replay (${if (settings.developerReplayEnabled) "On" else "Off"}), GPX tools & Sidecar diagnostics",
+            leadingIcon = RadrIcons.Code,
+            onClick = { actions.onOpenSub(SettingsSub.DEVELOPER) },
+        )
+        GroupDivider()
+        RadrListItem(
+            title = "Rider Safety Notice",
+            subtitle = "Review hands-free operating terms",
+            leadingIcon = RadrIcons.Shield,
+            onClick = actions.onShowSafetyNotice,
+        )
+        GroupDivider()
+        RadrListItem(
+            title = "Attribution & Privacy",
+            subtitle = "OSM, Protomaps, MapLibre, Ferrostar & privacy",
+            leadingIcon = RadrIcons.Info,
+            onClick = { actions.onOpenSub(SettingsSub.ATTRIBUTION) },
         )
     }
 
@@ -313,7 +382,7 @@ private fun WatchSettings(
                 )
                 Text(
                     text = when {
-                        watchLink.radrConfirmed -> "Connected via Wearable Data Layer v1"
+                        watchLink.radrConfirmed -> "Connected via Wearable Data Layer v1 (bidirectional prefs)"
                         watchLink.connected -> "Paired; open Radr on the watch if the HUD stays idle"
                         else -> "Install Radr on a paired Wear OS watch and keep Bluetooth on"
                     },
@@ -323,6 +392,16 @@ private fun WatchSettings(
             }
             FilledTonalButton(onClick = actions.onRefreshWatch) { Text("Refresh") }
         }
+    }
+
+    SectionHeading("Watch Free-Roam Minimap")
+    SurfaceGroup {
+        SwitchRow(
+            title = "Show Map Without Navigation",
+            subtitle = "Streams live heading-up road minimap to the watch while idle (runs phone GPS service; uses extra battery)",
+            checked = settings.watchFreeRoamMap,
+            onChange = actions.onWatchFreeRoamMap,
+        )
     }
 
     SectionHeading("Watch HUD Layout")
@@ -389,21 +468,24 @@ private fun WatchSettings(
 }
 
 @Composable
-private fun ExtrasSettings(diagnostics: SettingsDiagnostics, actions: SettingsActions) {
+private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagnostics, actions: SettingsActions) {
+    SectionHeading("Simulation & Testing")
+    SurfaceGroup {
+        SwitchRow(
+            title = "Enable Route Replay",
+            subtitle = "Show the simulated GPS Replay button on route preview sheets",
+            checked = settings.developerReplayEnabled,
+            onChange = actions.onDeveloperReplay,
+        )
+    }
+
     SectionHeading("Routes & Data Tools")
     SurfaceGroup {
         RadrListItem(
             title = "Import GPX Route File",
-            subtitle = "Add GPX waypoints and track end points to Saved Pins",
+            subtitle = "Add GPX waypoints and track end points to Saved Places",
             leadingIcon = RadrIcons.Upload,
             onClick = actions.onImportGpx,
-        )
-        GroupDivider()
-        RadrListItem(
-            title = "Offline PMTiles Storage",
-            subtitle = "${diagnostics.regionCount} region${if (diagnostics.regionCount == 1) "" else "s"} installed (${diagnostics.activeRegionName ?: "none"})",
-            leadingIcon = RadrIcons.Database,
-            onClick = actions.onOpenOfflineMaps,
         )
     }
 
@@ -413,22 +495,11 @@ private fun ExtrasSettings(diagnostics: SettingsDiagnostics, actions: SettingsAc
             StatRow("Live ticks sent (this ride)", "${diagnostics.liveTicks} RPCs")
             StatRow("Durable snapshots", "${diagnostics.durableSnapshots} DataItems")
             StatRow("Cloud sync events", diagnostics.cloudEvents)
+            StatRow("Installed offline regions", "${diagnostics.regionCount} (${diagnostics.activeRegionName ?: "none"})")
             FilledTonalButton(onClick = actions.onForceResync, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Text("Force Full Watch Resync")
             }
         }
-    }
-
-    SectionHeading("Legal & Safety")
-    SurfaceGroup {
-        RadrListItem(title = "Rider Safety Notice", subtitle = "Review hands-free operating terms", leadingIcon = RadrIcons.Shield, onClick = actions.onShowSafetyNotice)
-        GroupDivider()
-        RadrListItem(
-            title = "Map Attribution & Open Source",
-            subtitle = "OSM, Protomaps, MapLibre, Ferrostar, Privacy",
-            leadingIcon = RadrIcons.Info,
-            onClick = { actions.onOpenSub(SettingsSub.ATTRIBUTION) },
-        )
     }
 }
 
@@ -438,15 +509,18 @@ val ATTRIBUTION_LINES: List<Pair<String, String>> = listOf(
     "Map Renderer" to "MapLibre Native 13.8.0 (BSD-2-Clause)",
     "Map Font" to "Noto Sans glyphs (SIL Open Font License 1.1)",
     "Navigation Core" to "Ferrostar 0.61.0 (BSD-3-Clause)",
-    "Routing & Search" to "Stadia Maps (Valhalla / Pelias)",
+    "Routing & Search" to "Valhalla / Pelias (offline packs + optional online fallback)",
 )
 
 @Composable
-private fun AttributionScreen() {
+private fun AttributionScreen(settings: RadrSettings) {
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ATTRIBUTION_LINES.forEach { (label, value) ->
                 Text("$label: $value", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (settings.basemap.sourceType == BasemapSourceType.TILE_SERVER && settings.basemap.tileServerAttribution.isNotBlank()) {
+                Text("Active Tile Server: ${settings.basemap.tileServerAttribution}", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -454,7 +528,7 @@ private fun AttributionScreen() {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Privacy Commitment", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(
-                "Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while a ride is active in the foreground service; Radr never requests background location.",
+                "Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; Radr never requests background location.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -26,10 +26,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,7 +66,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.data.settings.ThemeStudioState
+import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.ui.components.GroupDivider
+import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
 import com.radr.app.ui.components.SwatchDot
@@ -140,11 +149,12 @@ object TokenAccess {
 }
 
 data class StudioActions(
-    val onSelect: (String) -> Unit,
-    val onEdit: (ThemeTokens) -> Unit,
-    val onSave: (String) -> Unit,
+    val onSelect: (ThemeTarget, String) -> Unit,
+    val onEdit: (ThemeTarget, ThemeTokens) -> Unit,
+    val onSave: (ThemeTarget, String) -> Unit,
     val onDelete: (String) -> Unit,
-    val onReset: () -> Unit,
+    val onReset: (ThemeTarget) -> Unit,
+    val onCopyToOther: (ThemeTarget) -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -154,31 +164,64 @@ fun StudioScreen(
     actions: StudioActions,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
+    var target by rememberSaveable { mutableStateOf(ThemeTarget.PHONE) }
+    val activeKey = studio.activeKeyFor(target)
+    val activeTokens = studio.activeTokensFor(target)
+    val isUnsaved = studio.isUnsavedFor(target)
     // Slider drags edit a local draft and persist once on release, so DataStore and the watch see one write per gesture.
-    var draft by remember(studio.activeTokens) { mutableStateOf(studio.activeTokens) }
+    var draft by remember(target, activeTokens) { mutableStateOf(activeTokens) }
     var pickerFor by remember { mutableStateOf<TokenField?>(null) }
     var customName by rememberSaveable { mutableStateOf("") }
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Theme Studio", fontWeight = FontWeight.SemiBold) },
-            actions = { TextButton(onClick = actions.onReset) { Text("Reset") } },
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = "Back") }
+                }
+            },
+            actions = { TextButton(onClick = { actions.onReset(target) }) { Text("Reset") } },
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { StudioPreviewBar(draft) }
-            item { SectionHeading("Built-in HUD Themes") }
+            item {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeTarget.entries.forEachIndexed { index, item ->
+                        SegmentedButton(
+                            selected = target == item,
+                            onClick = { target = item },
+                            shape = SegmentedButtonDefaults.itemShape(index, ThemeTarget.entries.size),
+                        ) {
+                            Text(item.label)
+                        }
+                    }
+                }
+            }
+            item { StudioPreviewBar(draft, target) }
+            item {
+                FilledTonalButton(
+                    onClick = { actions.onCopyToOther(target) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (target == ThemeTarget.PHONE) "Copy Theme to Watch HUD" else "Copy Theme to Phone Map")
+                }
+            }
+            item {
+                SectionHeading(if (target == ThemeTarget.PHONE) "Phone Map Themes" else "Watch OLED HUD Themes")
+            }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    studio.allThemes.forEach { theme ->
-                        ThemeChip(theme, selected = studio.activeKey == theme.id) { actions.onSelect(theme.id) }
+                    studio.themesFor(target).forEach { theme ->
+                        ThemeChip(theme, selected = activeKey == theme.id) { actions.onSelect(target, theme.id) }
                     }
-                    if (studio.isUnsavedEdit) {
-                        ThemeChip(studio.activeTokens.copy(label = "Custom (unsaved)"), selected = true) {}
+                    if (isUnsaved) {
+                        ThemeChip(activeTokens.copy(label = "Custom (unsaved)"), selected = true) {}
                     }
                 }
             }
@@ -191,24 +234,26 @@ fun StudioScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = {
-                            actions.onSave(customName)
-                            customName = ""
+                            if (customName.isNotBlank()) {
+                                actions.onSave(target, customName)
+                                customName = ""
+                            }
                         }),
                         modifier = Modifier.weight(1f),
                     )
                     Button(
                         onClick = {
-                            actions.onSave(customName)
+                            actions.onSave(target, customName)
                             customName = ""
                         },
                         enabled = customName.isNotBlank(),
                     ) { Text("Save") }
                 }
             }
-            if (studio.activeKey.startsWith(ThemeTokens.CUSTOM_PREFIX)) {
+            if (activeKey.startsWith(ThemeTokens.CUSTOM_PREFIX)) {
                 item {
-                    TextButton(onClick = { actions.onDelete(studio.activeKey) }) {
-                        Text("Delete \"${studio.activeTokens.label}\"", color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { actions.onDelete(activeKey) }) {
+                        Text("Delete \"${activeTokens.label}\"", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -221,9 +266,9 @@ fun StudioScreen(
                             spec = spec,
                             tokens = draft,
                             onOpenPicker = { pickerFor = spec.field },
-                            onQuickColor = { hex -> actions.onEdit(TokenAccess.withColor(draft, spec.field, hex)) },
+                            onQuickColor = { hex -> actions.onEdit(target, TokenAccess.withColor(draft, spec.field, hex)) },
                             onSliderChange = { draft = it },
-                            onSliderCommit = { actions.onEdit(draft) },
+                            onSliderCommit = { actions.onEdit(target, draft) },
                         )
                     }
                 }
@@ -239,10 +284,55 @@ fun StudioScreen(
             onDismiss = { pickerFor = null },
             onConfirm = { hex ->
                 pickerFor = null
-                actions.onEdit(TokenAccess.withColor(draft, field, hex))
+                actions.onEdit(target, TokenAccess.withColor(draft, field, hex))
             },
         )
     }
+}
+
+// Cashew-style honor-system soft paywall: invites riders to support Radr Pro while allowing immediate free access.
+@Composable
+fun StudioUpgradeDialog(
+    onDismiss: () -> Unit,
+    onUpgrade: () -> Unit,
+    onContinueWithoutUpgrading: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(RadrIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        title = { Text("Support Radr Pro") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Theme Studio lets you customize every road layer, route glow, and watch HUD accent independently for phone and watch.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SurfaceGroup {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Radr Pro includes:", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text("- Unlimited offline regional packs & monthly updates", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("- Full Phone & Watch Theme Studio with custom presets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("- Funds open-source map hosting & offline routing builds", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text(
+                    "We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
+                    Text("Upgrade to Radr Pro")
+                }
+                OutlinedButton(onClick = onContinueWithoutUpgrading, modifier = Modifier.fillMaxWidth()) {
+                    Text("Continue without upgrading")
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -260,14 +350,14 @@ private fun ThemeChip(theme: ThemeTokens, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun StudioPreviewBar(tokens: ThemeTokens, modifier: Modifier = Modifier) {
+fun StudioPreviewBar(tokens: ThemeTokens, target: ThemeTarget = ThemeTarget.WATCH, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(74.dp)
             .clip(RoundedCornerShape(16.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-            .semantics { contentDescription = "Live preview of ${tokens.label}" },
+            .semantics { contentDescription = "Live preview of ${tokens.label} for ${target.label}" },
     ) {
         Canvas(
             modifier = Modifier
@@ -306,7 +396,7 @@ fun StudioPreviewBar(tokens: ThemeTokens, modifier: Modifier = Modifier) {
                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(hexColor(tokens.hudAccent)))
                 Text(tokens.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
-            Text(tokens.inspiration.ifBlank { "Custom layer theme" }, color = Color(0xFF9CA3AF), fontSize = 10.sp, maxLines = 1)
+            Text("${target.label} | ${tokens.inspiration.ifBlank { "Custom" }}", color = Color(0xFF9CA3AF), fontSize = 10.sp, maxLines = 1)
         }
     }
 }
