@@ -39,6 +39,10 @@ data class RadrSettings(
     val locationPermissionPrompted: Boolean = false,
     val notificationPermissionPrompted: Boolean = false,
     val wifiOnlyDownloads: Boolean = true,
+    val watchFreeRoamMap: Boolean = false,
+    val developerReplayEnabled: Boolean = false,
+    val studioHonorUnlocked: Boolean = false,
+    val basemap: CustomBasemapConfig = CustomBasemapConfig(),
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
         themeId = themeId,
@@ -49,6 +53,7 @@ data class RadrSettings(
         hudStyle = hudStyle,
         mirrorHazards = mirrorHazards && MapOverlay.HAZARDS in mapOverlays,
         showBuildings = MapOverlay.BUILDINGS in mapOverlays,
+        freeRoamMap = watchFreeRoamMap,
     )
 }
 
@@ -88,6 +93,17 @@ class RadrPreferencesRepository(
             locationPermissionPrompted = prefs[KEY_LOCATION_PROMPTED] ?: false,
             notificationPermissionPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
             wifiOnlyDownloads = prefs[KEY_WIFI_ONLY_DOWNLOADS] ?: true,
+            watchFreeRoamMap = prefs[KEY_WATCH_FREE_ROAM] ?: false,
+            developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
+            studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
+            basemap = CustomBasemapConfig(
+                sourceType = enumOrNull<BasemapSourceType>(prefs[KEY_BASEMAP_SOURCE]) ?: BasemapSourceType.OFFLINE_PACK,
+                customPmtilesPath = prefs[KEY_BASEMAP_PMTILES].orEmpty(),
+                tileServerKind = enumOrNull<TileServerKind>(prefs[KEY_BASEMAP_TILE_KIND]) ?: TileServerKind.VECTOR,
+                tileServerUrl = prefs[KEY_BASEMAP_TILE_URL] ?: CURATED_TILE_SERVER_PRESETS.first().url,
+                tileServerLabel = prefs[KEY_BASEMAP_TILE_LABEL] ?: CURATED_TILE_SERVER_PRESETS.first().label,
+                tileServerAttribution = prefs[KEY_BASEMAP_TILE_ATTRIBUTION] ?: CURATED_TILE_SERVER_PRESETS.first().attribution,
+            ),
         )
     }
 
@@ -126,6 +142,44 @@ class RadrPreferencesRepository(
 
     suspend fun setWifiOnlyDownloads(enabled: Boolean) {
         dataStore.edit { it[KEY_WIFI_ONLY_DOWNLOADS] = enabled }
+    }
+
+    suspend fun setWatchFreeRoamMap(enabled: Boolean) {
+        dataStore.edit { it[KEY_WATCH_FREE_ROAM] = enabled }
+    }
+
+    // Persists a combined watch SET_PREFS patch atomically in one DataStore transaction.
+    suspend fun applyWatchPrefs(
+        unitSystem: UnitSystem? = null,
+        hapticsEnabled: Boolean? = null,
+        mirrorHazards: Boolean? = null,
+        watchFreeRoamMap: Boolean? = null,
+    ) {
+        dataStore.edit { prefs ->
+            unitSystem?.takeIf { it != UnitSystem.UNKNOWN }?.let { prefs[KEY_UNITS] = it.name }
+            hapticsEnabled?.let { prefs[KEY_HAPTICS] = it }
+            mirrorHazards?.let { prefs[KEY_MIRROR_HAZARDS] = it }
+            watchFreeRoamMap?.let { prefs[KEY_WATCH_FREE_ROAM] = it }
+        }
+    }
+
+    suspend fun setDeveloperReplayEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_DEV_REPLAY] = enabled }
+    }
+
+    suspend fun setStudioHonorUnlocked(unlocked: Boolean) {
+        dataStore.edit { it[KEY_STUDIO_HONOR_UNLOCKED] = unlocked }
+    }
+
+    suspend fun setBasemap(config: CustomBasemapConfig) {
+        dataStore.edit { prefs ->
+            prefs[KEY_BASEMAP_SOURCE] = config.sourceType.name
+            prefs[KEY_BASEMAP_PMTILES] = config.customPmtilesPath.trim()
+            prefs[KEY_BASEMAP_TILE_KIND] = config.tileServerKind.name
+            prefs[KEY_BASEMAP_TILE_URL] = config.tileServerUrl.trim()
+            prefs[KEY_BASEMAP_TILE_LABEL] = config.tileServerLabel.trim()
+            prefs[KEY_BASEMAP_TILE_ATTRIBUTION] = config.tileServerAttribution.trim()
+        }
     }
 
     suspend fun toggleOverlay(overlay: MapOverlay) {
@@ -208,5 +262,14 @@ class RadrPreferencesRepository(
         val KEY_LOCATION_PROMPTED = booleanPreferencesKey("location_permission_prompted")
         val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_permission_prompted")
         val KEY_WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
+        val KEY_WATCH_FREE_ROAM = booleanPreferencesKey("watch_free_roam_map")
+        val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
+        val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")
+        val KEY_BASEMAP_SOURCE = stringPreferencesKey("basemap_source_type")
+        val KEY_BASEMAP_PMTILES = stringPreferencesKey("basemap_custom_pmtiles")
+        val KEY_BASEMAP_TILE_KIND = stringPreferencesKey("basemap_tile_kind")
+        val KEY_BASEMAP_TILE_URL = stringPreferencesKey("basemap_tile_url")
+        val KEY_BASEMAP_TILE_LABEL = stringPreferencesKey("basemap_tile_label")
+        val KEY_BASEMAP_TILE_ATTRIBUTION = stringPreferencesKey("basemap_tile_attribution")
     }
 }

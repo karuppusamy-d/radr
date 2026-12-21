@@ -75,12 +75,106 @@ enum class AppSeed(val title: String, val swatchHex: Long) {
     VIOLET("Violet", 0xFFD0BCFF),
 }
 
+enum class BasemapSourceType(val title: String, val description: String) {
+    OFFLINE_PACK("Offline Regional Pack", "Installed regional .pmtiles pack with local routing & watch radar"),
+    CUSTOM_PMTILES("Custom .pmtiles", "Local or remote Protomaps .pmtiles archive"),
+    TILE_SERVER("Custom Tile Server", "Vector style JSON, TileJSON, or XYZ raster tile URL"),
+}
+
+enum class TileServerKind(val title: String, val description: String) {
+    VECTOR("Style JSON / XYZ", "Complete MapLibre style JSON URL or vector {z}/{x}/{y} tiles"),
+    TILEJSON("Vector TileJSON", "TileJSON URL for a Protomaps v4 vector tile source"),
+    RASTER("XYZ Raster", "PNG/WebP {z}/{x}/{y} tiles (Theme Studio layer recoloring off)"),
+}
+
+data class TileServerPreset(
+    val id: String,
+    val label: String,
+    val kind: TileServerKind,
+    val url: String,
+    val attribution: String,
+)
+
+val CURATED_TILE_SERVER_PRESETS: List<TileServerPreset> = listOf(
+    TileServerPreset(
+        id = "openfreemap_liberty",
+        label = "OpenFreeMap Liberty",
+        kind = TileServerKind.VECTOR,
+        url = "https://tiles.openfreemap.org/styles/liberty",
+        attribution = "OpenFreeMap | (c) OpenStreetMap",
+    ),
+    TileServerPreset(
+        id = "osm_standard",
+        label = "OpenStreetMap Standard",
+        kind = TileServerKind.RASTER,
+        url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attribution = "(c) OpenStreetMap contributors",
+    ),
+    TileServerPreset(
+        id = "opentopomap",
+        label = "OpenTopoMap",
+        kind = TileServerKind.RASTER,
+        url = "https://tile.opentopomap.org/{z}/{x}/{y}.png",
+        attribution = "OpenTopoMap (CC-BY-SA) | (c) OpenStreetMap",
+    ),
+)
+
+data class CustomBasemapConfig(
+    val sourceType: BasemapSourceType = BasemapSourceType.OFFLINE_PACK,
+    val customPmtilesPath: String = "",
+    val tileServerKind: TileServerKind = TileServerKind.VECTOR,
+    val tileServerUrl: String = CURATED_TILE_SERVER_PRESETS.first().url,
+    val tileServerLabel: String = CURATED_TILE_SERVER_PRESETS.first().label,
+    val tileServerAttribution: String = CURATED_TILE_SERVER_PRESETS.first().attribution,
+) {
+    val isRasterTileServer: Boolean
+        get() = sourceType == BasemapSourceType.TILE_SERVER && tileServerKind == TileServerKind.RASTER
+
+    val isExternalStyleJson: Boolean
+        get() = sourceType == BasemapSourceType.TILE_SERVER &&
+            tileServerKind == TileServerKind.VECTOR &&
+            tileServerUrl.isNotBlank() &&
+            !tileServerUrl.contains("{z}")
+
+    val tileJsonVectorUrl: String?
+        get() = if (sourceType == BasemapSourceType.TILE_SERVER &&
+            tileServerKind == TileServerKind.TILEJSON &&
+            tileServerUrl.isNotBlank()
+        ) {
+            tileServerUrl.trim()
+        } else {
+            null
+        }
+
+    fun normalizedPmtilesUrl(): String? {
+        val raw = customPmtilesPath.trim()
+        if (raw.isEmpty()) return null
+        return when {
+            raw.startsWith("pmtiles://", ignoreCase = true) -> raw
+            raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true) -> "pmtiles://$raw"
+            raw.startsWith("file://", ignoreCase = true) -> "pmtiles://$raw"
+            raw.startsWith("/") -> "pmtiles://file://$raw"
+            else -> "pmtiles://file:///$raw"
+        }
+    }
+
+    fun attributionLabel(regionDisplayName: String?): String = when (sourceType) {
+        BasemapSourceType.OFFLINE_PACK -> "${regionDisplayName ?: "No offline map"} | (c) OpenStreetMap"
+        BasemapSourceType.CUSTOM_PMTILES -> {
+            val name = customPmtilesPath.substringAfterLast('/').ifBlank { "Custom PMTiles" }
+            "$name | (c) OpenStreetMap"
+        }
+        BasemapSourceType.TILE_SERVER -> tileServerAttribution.ifBlank { tileServerLabel.ifBlank { "Custom Tile Server" } }
+    }
+}
+
 // Everything the phone map renderer needs, resolved from settings and the active theme in one value.
 data class MapRenderSpec(
     val tokens: ThemeTokens,
     val overlays: Set<MapOverlay>,
     val baseStyle: MapBaseStyle,
     val camera3d: Boolean,
+    val basemap: CustomBasemapConfig = CustomBasemapConfig(),
 ) {
     val effectiveTokens: ThemeTokens get() = baseStyle.applyTo(tokens)
 

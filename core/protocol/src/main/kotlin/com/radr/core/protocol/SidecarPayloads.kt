@@ -64,6 +64,7 @@ data class SettingsPayload(
     @SerialName("hud") val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
     @SerialName("hazards") val mirrorHazards: Boolean = true,
     @SerialName("bldg") val showBuildings: Boolean = true,
+    @SerialName("freeRoam") val freeRoamMap: Boolean = false,
 )
 
 @Serializable
@@ -78,6 +79,11 @@ data class WatchCommandPayload(
     // Theme profile key (built-in name or CUSTOM_*) so watches can select saved custom themes.
     @SerialName("tid") val themeKey: String? = null,
     @SerialName("hud") val hudStyle: WatchHudStyle? = null,
+    // Optional preference fields carried by SET_PREFS so the watch can toggle shared rider settings.
+    @SerialName("units") val unitSystem: UnitSystem? = null,
+    @SerialName("haptics") val hapticsEnabled: Boolean? = null,
+    @SerialName("hazards") val mirrorHazards: Boolean? = null,
+    @SerialName("freeRoam") val freeRoamMap: Boolean? = null,
 )
 
 @Serializable

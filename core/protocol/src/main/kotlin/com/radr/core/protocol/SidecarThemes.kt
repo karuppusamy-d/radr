@@ -117,6 +117,24 @@ object ThemeCatalog {
         hazards = token(hazards),
     )
 
+    // Beginner-friendly cartographic themes tailored for the phone Explore map.
+    val PHONE_BUILT_IN: List<ThemeTokens> = listOf(
+        theme(
+            ThemeId.ATLAS_DAY, "Atlas Day", "Clean Daylight Street Map", "#0A7A42", "#F4F2EC",
+            water = token("#B7DCF4"), major = token("#FFFFFF", 5.2f), med = token("#E2E8F0", 2.9f),
+            minor = token("#E6E4DD", 1.5f, 0.95f), buildings = token("#E6E2D8", opacity = 0.95f),
+            routeCore = "#0A7A42", routeGlow = "#10B981", routeWidth = 6.4f,
+            labels = token("#273142", opacity = 0.92f), bike = token("#0284C7", 2.4f), hazards = "#DC2626",
+        ),
+        theme(
+            ThemeId.ATLAS_NIGHT, "Atlas Night", "Calm Night Street Map", "#38BDF8", "#151B24",
+            water = token("#0E243B"), major = token("#5D7391", 5.0f), med = token("#334459", 2.8f, 0.95f),
+            minor = token("#222D3C", 1.5f, 0.92f), buildings = token("#1D2634"),
+            routeCore = "#38BDF8", routeGlow = "#0EA5E9", routeWidth = 6.4f,
+            labels = token("#E2E8F0", opacity = 0.90f), bike = token("#2DD4BF", 2.4f), hazards = "#F97316",
+        ),
+    )
+
     // Order matches the approved prototype and is the watch NEXT THEME cycle order.
     val BUILT_IN: List<ThemeTokens> = listOf(
         theme(
@@ -191,10 +209,16 @@ object ThemeCatalog {
         ),
     )
 
-    // Phosphor keeps the product-guideline OLED black and #39FF14 accent as the out-of-box theme.
+    val ALL_BUILT_IN: List<ThemeTokens> = PHONE_BUILT_IN + BUILT_IN
+
+    // Phosphor keeps the product-guideline OLED black and #39FF14 accent as the out-of-box watch theme.
     val DEFAULT: ThemeTokens = BUILT_IN.first { it.id == ThemeId.PHOSPHOR.name }
 
-    private val byKey: Map<String, ThemeTokens> = BUILT_IN.associateBy { it.id }
+    // Phone defaults to beginner-friendly Atlas palettes so new riders see a familiar street map.
+    val DEFAULT_PHONE_DARK: ThemeTokens = PHONE_BUILT_IN.first { it.id == ThemeId.ATLAS_NIGHT.name }
+    val DEFAULT_PHONE_LIGHT: ThemeTokens = PHONE_BUILT_IN.first { it.id == ThemeId.ATLAS_DAY.name }
+
+    private val byKey: Map<String, ThemeTokens> = ALL_BUILT_IN.associateBy { it.id }
 
     fun builtIn(key: String?): ThemeTokens? = key?.let { byKey[it] }
 

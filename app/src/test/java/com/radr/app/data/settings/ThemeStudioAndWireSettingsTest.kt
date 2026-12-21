@@ -85,5 +85,33 @@ class ThemeStudioAndWireSettingsTest {
         val withHazards = SidecarStatePublisher.wireSettings(settings.copy(mapOverlays = setOf(MapOverlay.HAZARDS)), studio)
         assertTrue(withHazards.mirrorHazards)
         assertFalse(withHazards.showBuildings)
+
+        val withFreeRoam = SidecarStatePublisher.wireSettings(settings.copy(watchFreeRoamMap = true), studio)
+        assertTrue(withFreeRoam.freeRoamMap)
+    }
+
+    @Test
+    fun phoneAndWatchThemesStayIndependentAndCopyCleanly() {
+        assertEquals(ThemeCatalog.DEFAULT_PHONE_DARK.id, start.phoneActiveKey)
+        assertEquals(ThemeCatalog.DEFAULT.id, start.activeKey)
+
+        val phoneAtlasDay = ThemeStudioReducer.select(start, ThemeTarget.PHONE, ThemeId.ATLAS_DAY.name)!!
+        assertEquals(ThemeId.ATLAS_DAY.name, phoneAtlasDay.phoneActiveKey)
+        assertEquals(ThemeCatalog.DEFAULT.id, phoneAtlasDay.activeKey)
+
+        val watchVoltage = ThemeStudioReducer.select(phoneAtlasDay, ThemeTarget.WATCH, ThemeId.VOLTAGE.name)!!
+        assertEquals(ThemeId.ATLAS_DAY.name, watchVoltage.phoneActiveKey)
+        assertEquals(ThemeId.VOLTAGE.name, watchVoltage.activeKey)
+
+        val copiedToPhone = ThemeStudioReducer.copyToOther(watchVoltage, ThemeTarget.WATCH)
+        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.phoneActiveKey)
+        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.activeKey)
+
+        // Copying a phone-only built-in theme to Watch must become an unsaved watch edit rather than selecting a missing watch key.
+        val phoneAtlasNight = ThemeStudioReducer.select(start, ThemeTarget.PHONE, ThemeId.ATLAS_NIGHT.name)!!
+        val copiedPhoneOnlyToWatch = ThemeStudioReducer.copyToOther(phoneAtlasNight, ThemeTarget.PHONE)
+        assertTrue(copiedPhoneOnlyToWatch.isUnsavedEdit)
+        assertEquals(ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT).background, copiedPhoneOnlyToWatch.activeTokens.background)
+        assertFalse(copiedPhoneOnlyToWatch.activeKey == ThemeId.ATLAS_NIGHT.name)
     }
 }
