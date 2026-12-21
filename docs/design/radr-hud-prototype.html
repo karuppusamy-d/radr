@@ -2628,7 +2628,9 @@ function submitFirebaseAuth() {
   setTimeout(() => {
     a.busy = false;
     a.signedIn = true;
-    a.uid = 'fb_' + Math.random().toString(36).slice(2, 10);
+    const uidBytes = new Uint8Array(6);
+    crypto.getRandomValues(uidBytes);
+    a.uid = 'fb_' + Array.from(uidBytes, b => b.toString(16).padStart(2, '0')).join('');
     a.name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     a.initials = a.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RD';
     a.syncState = 'SYNCED';
@@ -4810,7 +4812,9 @@ function startNavigation(useLiveGps) {
   state.simPaused = false;
   state.followCamera = true;
   state.watchDrawerMode = null;
-  state.sessionId = 'sid-' + Math.floor(1000 + Math.random() * 9000);
+  const sidBytes = new Uint16Array(1);
+  crypto.getRandomValues(sidBytes);
+  state.sessionId = 'sid-' + (1000 + (sidBytes[0] % 9000));
   state.legIdx = 0;
   state.legProgress = 0.08;
   const a = state.waypoints[0], b = state.waypoints[1];
