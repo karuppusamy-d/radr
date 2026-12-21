@@ -76,7 +76,11 @@ enum class RadrTab(val title: String, val icon: ImageVector) {
 private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
 
 @Composable
-fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
+fun RadrApp(
+    app: RadrAppViewModel,
+    library: LibraryViewModel,
+    onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val settings by app.settings.collectAsStateWithLifecycle()
     val settingsLoaded by app.settingsLoaded.collectAsStateWithLifecycle()
@@ -115,6 +119,7 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
+    var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
@@ -275,13 +280,25 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
 
+    val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
+    val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
+        onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
+        appDarkTheme = settings.darkTheme,
+        mapSpec = mapSpec,
+    )
+    LaunchedEffect(useDarkStatusBarIcons) {
+        onStatusBarDarkIconsChanged(useDarkStatusBarIcons)
+    }
+
     // Show the login/guest gate once after the safety notice on fresh installs.
-    if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted) {
+    if (showAuthGate) {
         AuthGateScreen(
             firebaseConfigured = account.firebaseConfigured,
+            googleSignInConfigured = account.googleSignInConfigured,
             status = accountStatus,
             statusIsInfo = accountStatusIsInfo,
             busy = accountBusy,
+            onSignInWithGoogle = { library.signInWithGoogle(context) },
             onSignIn = library::signInWithEmailPassword,
             onSignUp = library::signUpWithEmailPassword,
             onResetPassword = library::sendPasswordReset,
@@ -405,6 +422,7 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
+                        onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
                     ),
                     contentPadding = innerPadding,
                 )
@@ -511,6 +529,7 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                     statusIsInfo = accountStatusIsInfo,
                                     busy = accountBusy,
                                     actions = AccountActions(
+                                        onSignInWithGoogle = { library.signInWithGoogle(context) },
                                         onSignInEmailPassword = library::signInWithEmailPassword,
                                         onSignUpEmailPassword = library::signUpWithEmailPassword,
                                         onSendPasswordReset = library::sendPasswordReset,

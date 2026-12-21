@@ -118,4 +118,20 @@ object RadrIcons {
     val Folder by lazy { icon("folder", "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z") }
     val Code by lazy { icon("code", poly("16 18 22 12 16 6"), poly("8 6 2 12 8 18")) }
     val Star by lazy { icon("star", poly("12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2", true)) }
+    val Eye by lazy {
+        icon(
+            "eye",
+            "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z",
+            circle(12f, 12f, 3f),
+        )
+    }
+    val EyeOff by lazy {
+        icon(
+            "eye_off",
+            "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94",
+            "M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19",
+            "M14.12 14.12a3 3 0 1 1-4.24-4.24",
+            line(1f, 1f, 23f, 23f),
+        )
+    }
 }

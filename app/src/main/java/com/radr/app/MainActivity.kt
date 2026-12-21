@@ -9,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.ui.LibraryViewModel
@@ -30,18 +33,28 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val settings by appViewModel.settings.collectAsStateWithLifecycle()
-            // System bar icons follow the in-app Dark/Light choice rather than the system setting.
-            DisposableEffect(settings.darkTheme) {
-                val style = if (settings.darkTheme) {
+            var useDarkStatusBarIcons by remember { mutableStateOf(!settings.darkTheme) }
+            // Status bar icon polarity tracks the visible Explore map brightness; nav bar follows app chrome.
+            DisposableEffect(useDarkStatusBarIcons, settings.darkTheme) {
+                val statusBarStyle = if (useDarkStatusBarIcons) {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                }
+                val navigationBarStyle = if (settings.darkTheme) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                enableEdgeToEdge(statusBarStyle = statusBarStyle, navigationBarStyle = navigationBarStyle)
                 onDispose {}
             }
             RadrAppTheme(dark = settings.darkTheme, seed = settings.seed) {
-                RadrApp(app = appViewModel, library = libraryViewModel)
+                RadrApp(
+                    app = appViewModel,
+                    library = libraryViewModel,
+                    onStatusBarDarkIconsChanged = { useDarkStatusBarIcons = it },
+                )
             }
         }
     }

@@ -145,6 +145,7 @@ data class ExploreActions(
     val onDiscardRecovered: () -> Unit,
     val onRequestLocationPermission: () -> Unit = {},
     val onRequestNotificationPermission: () -> Unit = {},
+    val onSearchOverlayVisibilityChanged: (Boolean) -> Unit = {},
 )
 
 private val SyncOkDot = Color(0xFF22C55E)
@@ -182,6 +183,10 @@ fun ExploreScreen(
     // Re-engage auto-follow whenever a new turn-by-turn ride begins.
     LaunchedEffect(navigating) {
         if (navigating) followRider = true
+    }
+
+    LaunchedEffect(showSearch) {
+        actions.onSearchOverlayVisibilityChanged(showSearch)
     }
 
     BackHandler(enabled = showSearch) {
