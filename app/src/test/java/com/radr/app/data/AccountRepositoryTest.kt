@@ -3,16 +3,29 @@ package com.radr.app.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.radr.app.data.account.AccountResult
 import com.radr.app.data.account.AccountState
 import com.radr.app.data.account.CloudSyncBackend
+import com.radr.app.data.account.FirebaseAuthClient
+import com.radr.app.data.account.FirebaseAuthResponse
+import com.radr.app.data.account.FirebaseAuthRestClient
+import com.radr.app.data.account.FirebaseAuthSession
 import com.radr.app.data.account.LocalFirstAccountRepository
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.account.UnconfiguredCloudSyncBackend
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -22,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.Executors
 
 class AccountRepositoryTest {
 
@@ -181,6 +195,173 @@ class AccountRepositoryTest {
             if (throwOnPush) throw IllegalStateException("Backend exploded")
             pushes += scopes
             return pushResult
+        }
+    }
+
+    @Test
+    fun firebaseEmailPasswordSignUpSignInResetAndGuestModeWork() = runTest {
+        val firebase = FakeFirebaseClient()
+        val repository = LocalFirstAccountRepository(
+            dataStore = newDataStore(),
+            backend = UnconfiguredCloudSyncBackend,
+            firebaseAuth = firebase,
+        )
+
+        repository.continueAsGuest()
+        val guest = repository.state.first()
+        assertTrue(guest.isGuest)
+        assertTrue(guest.authGateCompleted)
+        assertFalse(guest.isSignedIn)
+        assertEquals("Guest", guest.syncBadge)
+
+        assertTrue(repository.signUpWithEmailPassword("bad", "123456", null) is AccountResult.Failed)
+        assertTrue(repository.signUpWithEmailPassword("rider@example.com", "123", null) is AccountResult.Failed)
+
+        assertEquals(AccountResult.Success, repository.signUpWithEmailPassword("rider@example.com", "secret123", "Asha"))
+        val signedUp = repository.state.first()
+        assertTrue(signedUp.isSignedIn)
+        assertFalse(signedUp.isGuest)
+        assertTrue(signedUp.authGateCompleted)
+        assertEquals("uid-1", signedUp.uid)
+        assertEquals("Asha", signedUp.displayName)
+        assertEquals("rider@example.com", signedUp.email)
+
+        repository.signOut()
+        val afterOut = repository.state.first()
+        assertFalse(afterOut.isSignedIn)
+        assertTrue(afterOut.isGuest)
+        assertNull(afterOut.uid)
+
+        assertEquals(AccountResult.Success, repository.signInWithEmailPassword("rider@example.com", "secret123"))
+        assertTrue(repository.state.first().isSignedIn)
+
+        val reset = repository.sendPasswordReset("rider@example.com")
+        assertTrue(reset is AccountResult.Info)
+
+        assertEquals(
+            "Incorrect email or password.",
+            FirebaseAuthRestClient.parseFirebaseError("""{"error":{"message":"INVALID_LOGIN_CREDENTIALS"}}"""),
+        )
+        assertEquals(
+            "An account with this email already exists. Sign in instead.",
+            FirebaseAuthRestClient.parseFirebaseError("""{"error":{"message":"EMAIL_EXISTS"}}"""),
+        )
+    }
+
+    private class FakeFirebaseClient : FirebaseAuthClient {
+        override val isConfigured: Boolean = true
+
+        override suspend fun signInWithPassword(email: String, password: String): FirebaseAuthResponse =
+            FirebaseAuthResponse.Authenticated(
+                FirebaseAuthSession(uid = "uid-1", email = email, displayName = "Asha", idToken = "tok-1", refreshToken = "ref-1"),
+            )
+
+        override suspend fun signUpWithPassword(email: String, password: String, displayName: String?): FirebaseAuthResponse =
+            FirebaseAuthResponse.Authenticated(
+                FirebaseAuthSession(uid = "uid-1", email = email, displayName = displayName, idToken = "tok-2", refreshToken = "ref-2"),
+            )
+
+        override suspend fun sendPasswordReset(email: String): FirebaseAuthResponse =
+            FirebaseAuthResponse.ResetEmailSent
+    }
+
+    @Test
+    fun firebaseAuthDoesNotPersistPlaintextTokensAndScrubsLegacyTokens() = runTest {
+        val store = newDataStore()
+        val idTokenKey = stringPreferencesKey("id_token")
+        val refreshTokenKey = stringPreferencesKey("refresh_token")
+        store.edit { prefs ->
+            prefs[idTokenKey] = "legacy-id"
+            prefs[refreshTokenKey] = "legacy-refresh"
+        }
+
+        val repository = LocalFirstAccountRepository(
+            dataStore = store,
+            backend = UnconfiguredCloudSyncBackend,
+            firebaseAuth = FakeFirebaseClient(),
+        )
+        assertEquals(AccountResult.Success, repository.signInWithEmailPassword("rider@example.com", "secret123"))
+
+        val raw = store.data.first()
+        assertNull("id_token must not be persisted in Preferences DataStore", raw[idTokenKey])
+        assertNull("refresh_token must not be persisted in Preferences DataStore", raw[refreshTokenKey])
+        assertEquals("uid-1", repository.state.first().uid)
+    }
+
+    @Test
+    fun existingSignedInStoreScrubsLegacyTokensOnFirstReadWithoutReauth() = runTest {
+        val store = newDataStore()
+        val idTokenKey = stringPreferencesKey("id_token")
+        val refreshTokenKey = stringPreferencesKey("refresh_token")
+        val signedInKey = androidx.datastore.preferences.core.booleanPreferencesKey("signed_in")
+        val uidKey = stringPreferencesKey("uid")
+        store.edit { prefs ->
+            prefs[signedInKey] = true
+            prefs[uidKey] = "uid-legacy"
+            prefs[idTokenKey] = "legacy-id-token"
+            prefs[refreshTokenKey] = "legacy-refresh-token"
+        }
+
+        val repository = LocalFirstAccountRepository(
+            dataStore = store,
+            backend = UnconfiguredCloudSyncBackend,
+            firebaseAuth = FakeFirebaseClient(),
+        )
+        val state = repository.state.first()
+        assertTrue(state.isSignedIn)
+        assertEquals("uid-legacy", state.uid)
+
+        val raw = store.data.first()
+        assertNull("Legacy id_token must be scrubbed on read", raw[idTokenKey])
+        assertNull("Legacy refresh_token must be scrubbed on read", raw[refreshTokenKey])
+    }
+
+    @Test
+    fun firebaseSignUpRunsProfileUpdateOnIoDispatcher() = runTest {
+        val callerExec = Executors.newSingleThreadExecutor { r -> Thread(r, "test-caller-main") }
+        val ioExec = Executors.newSingleThreadExecutor { r -> Thread(r, "test-firebase-io") }
+        val recordedCalls = mutableListOf<Pair<String, String>>()
+        try {
+            val http = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val path = chain.request().url.encodedPath
+                    recordedCalls += path to Thread.currentThread().name
+                    val body = when {
+                        path.endsWith("accounts:signUp") ->
+                            """{"localId":"uid-9","email":"asha@example.com","idToken":"id-tok","refreshToken":"ref-tok"}"""
+                        path.endsWith("accounts:update") ->
+                            """{"localId":"uid-9","displayName":"Asha"}"""
+                        else -> "{}"
+                    }
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+                .build()
+            val client = FirebaseAuthRestClient(
+                apiKey = "test-key",
+                baseUrl = "https://identitytoolkit.example.test/v1",
+                httpClient = http,
+                ioDispatcher = ioExec.asCoroutineDispatcher(),
+            )
+
+            val response = withContext(callerExec.asCoroutineDispatcher()) {
+                client.signUpWithPassword("asha@example.com", "secret123", "Asha")
+            }
+
+            assertTrue(response is FirebaseAuthResponse.Authenticated)
+            assertEquals(2, recordedCalls.size)
+            assertTrue(recordedCalls[0].first.endsWith("accounts:signUp"))
+            assertTrue(recordedCalls[1].first.endsWith("accounts:update"))
+            assertEquals("test-firebase-io", recordedCalls[0].second)
+            assertEquals("test-firebase-io", recordedCalls[1].second)
+        } finally {
+            callerExec.shutdownNow()
+            ioExec.shutdownNow()
         }
     }
 }

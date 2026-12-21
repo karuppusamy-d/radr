@@ -15,6 +15,11 @@ val backendProxyUrl: String = (
     providers.gradleProperty("RADR_BACKEND_PROXY_URL").orNull
         ?: localProps.getProperty("RADR_BACKEND_PROXY_URL", "")
     ).trim()
+val firebaseWebApiKey: String = (
+    providers.gradleProperty("RADR_FIREBASE_WEB_API_KEY").orNull
+        ?: localProps.getProperty("RADR_FIREBASE_WEB_API_KEY")
+        ?: localProps.getProperty("FIREBASE_WEB_API_KEY", "")
+    ).trim()
 
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
@@ -34,6 +39,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${firebaseWebApiKey.replace("\"", "\\\"")}\"")
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
