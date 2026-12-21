@@ -46,6 +46,7 @@ data class AccountState(
     val lastSyncEpochMs: Long? = null,
     val backendConfigured: Boolean = false,
     val firebaseConfigured: Boolean = false,
+    val googleSignInConfigured: Boolean = false,
 ) {
     val initials: String
         get() {
@@ -109,6 +110,13 @@ interface AccountRepository {
     suspend fun signInWithEmailPassword(email: String, password: String): AccountResult
 
     suspend fun signUpWithEmailPassword(email: String, password: String, displayName: String? = null): AccountResult
+
+    suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        rawNonce: String? = null,
+        fallbackEmail: String? = null,
+        fallbackDisplayName: String? = null,
+    ): AccountResult
 
     suspend fun sendPasswordReset(email: String): AccountResult
 
@@ -187,6 +195,28 @@ class LocalFirstAccountRepository(
         if (password.length < MIN_PASSWORD_CHARS) return AccountResult.Failed(WEAK_PASSWORD_MESSAGE)
         val response = try {
             firebaseAuth.signUpWithPassword(trimmed, password, displayName?.trim()?.takeIf { it.isNotEmpty() })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            FirebaseAuthResponse.Error(GENERIC_FAILURE_MESSAGE)
+        }
+        return handleFirebaseAuthResponse(response)
+    }
+
+    override suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        rawNonce: String?,
+        fallbackEmail: String?,
+        fallbackDisplayName: String?,
+    ): AccountResult {
+        if (idToken.isBlank()) return AccountResult.Failed(GENERIC_FAILURE_MESSAGE)
+        val response = try {
+            firebaseAuth.signInWithGoogleIdToken(
+                idToken = idToken,
+                rawNonce = rawNonce,
+                fallbackEmail = fallbackEmail,
+                fallbackDisplayName = fallbackDisplayName,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -300,6 +330,7 @@ class LocalFirstAccountRepository(
             lastSyncEpochMs = if (signedIn) this[KEY_LAST_SYNC] else null,
             backendConfigured = syncConfigured,
             firebaseConfigured = firebaseReady,
+            googleSignInConfigured = firebaseAuth.isGoogleSignInConfigured,
         )
     }
 

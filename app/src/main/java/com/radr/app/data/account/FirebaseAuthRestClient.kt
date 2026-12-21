@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 data class FirebaseAuthSession(
@@ -32,14 +33,22 @@ sealed interface FirebaseAuthResponse {
 
 interface FirebaseAuthClient {
     val isConfigured: Boolean
+    val isGoogleSignInConfigured: Boolean get() = false
     suspend fun signInWithPassword(email: String, password: String): FirebaseAuthResponse
     suspend fun signUpWithPassword(email: String, password: String, displayName: String? = null): FirebaseAuthResponse
+    suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        rawNonce: String? = null,
+        fallbackEmail: String? = null,
+        fallbackDisplayName: String? = null,
+    ): FirebaseAuthResponse = FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.GOOGLE_NOT_CONFIGURED_MESSAGE)
     suspend fun sendPasswordReset(email: String): FirebaseAuthResponse
 }
 
-// Pure OkHttp client for the Firebase Identity Toolkit REST API so Email/Password auth works in both foss and play flavors.
+// Pure OkHttp client for the Firebase Identity Toolkit REST API so Email/Password and Google ID token auth work in both foss and play flavors.
 class FirebaseAuthRestClient(
     private val apiKey: String,
+    private val googleWebClientId: String = "",
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val httpClient: OkHttpClient = defaultHttpClient(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -47,6 +56,9 @@ class FirebaseAuthRestClient(
 
     override val isConfigured: Boolean
         get() = apiKey.isNotBlank()
+
+    override val isGoogleSignInConfigured: Boolean
+        get() = isConfigured && googleWebClientId.isNotBlank()
 
     override suspend fun signInWithPassword(email: String, password: String): FirebaseAuthResponse {
         if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
@@ -100,6 +112,40 @@ class FirebaseAuthRestClient(
         return created
     }
 
+    override suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        rawNonce: String?,
+        fallbackEmail: String?,
+        fallbackDisplayName: String?,
+    ): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        val trimmedToken = idToken.trim()
+        if (trimmedToken.isEmpty()) return FirebaseAuthResponse.Error(GENERIC_AUTH_ERROR)
+        val postBody = buildString {
+            append("id_token=").append(URLEncoder.encode(trimmedToken, "UTF-8"))
+            append("&providerId=google.com")
+            val nonce = rawNonce?.trim()?.takeIf { it.isNotEmpty() }
+            if (nonce != null) {
+                // Firebase hashes the raw nonce internally and compares it with the hashed nonce claim in the Google ID token.
+                append("&nonce=").append(URLEncoder.encode(nonce, "UTF-8"))
+            }
+        }
+        return postAuth(
+            path = "accounts:signInWithIdp",
+            body = json.encodeToString(
+                IdpAuthRequest.serializer(),
+                IdpAuthRequest(
+                    postBody = postBody,
+                    requestUri = "http://localhost",
+                    returnIdpCredential = true,
+                    returnSecureToken = true,
+                ),
+            ),
+            fallbackEmail = fallbackEmail.orEmpty(),
+            fallbackDisplayName = fallbackDisplayName?.trim()?.takeIf { it.isNotEmpty() },
+        )
+    }
+
     override suspend fun sendPasswordReset(email: String): FirebaseAuthResponse {
         if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
         return withContext(ioDispatcher) {
@@ -139,7 +185,9 @@ class FirebaseAuthRestClient(
                 FirebaseAuthSession(
                     uid = parsed.localId,
                     email = parsed.email.ifBlank { fallbackEmail },
-                    displayName = parsed.displayName?.takeIf { it.isNotBlank() } ?: fallbackDisplayName,
+                    displayName = parsed.displayName?.takeIf { it.isNotBlank() }
+                        ?: parsed.fullName?.takeIf { it.isNotBlank() }
+                        ?: fallbackDisplayName,
                     idToken = parsed.idToken,
                     refreshToken = parsed.refreshToken?.takeIf { it.isNotBlank() },
                 ),
@@ -185,10 +233,19 @@ class FirebaseAuthRestClient(
     )
 
     @Serializable
+    private data class IdpAuthRequest(
+        val postBody: String,
+        val requestUri: String = "http://localhost",
+        val returnIdpCredential: Boolean = true,
+        val returnSecureToken: Boolean = true,
+    )
+
+    @Serializable
     private data class PasswordAuthResponse(
         @SerialName("localId") val localId: String = "",
         @SerialName("email") val email: String = "",
         @SerialName("displayName") val displayName: String? = null,
+        @SerialName("fullName") val fullName: String? = null,
         @SerialName("idToken") val idToken: String = "",
         @SerialName("refreshToken") val refreshToken: String? = null,
     )
@@ -207,6 +264,8 @@ class FirebaseAuthRestClient(
         const val DEFAULT_BASE_URL = "https://identitytoolkit.googleapis.com/v1"
         const val NOT_CONFIGURED_MESSAGE =
             "Firebase Auth is not configured in this build (missing FIREBASE_WEB_API_KEY). Continue as Guest to use Radr offline."
+        const val GOOGLE_NOT_CONFIGURED_MESSAGE =
+            "Google Sign-In is not configured in this build (missing FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode."
         const val NETWORK_ERROR_MESSAGE = "Could not reach Firebase Auth. Check your connection or continue as Guest."
         const val GENERIC_AUTH_ERROR = "Authentication failed. Please check your details and try again."
 
@@ -236,6 +295,12 @@ class FirebaseAuthRestClient(
                     "This account has been disabled."
                 "TOO_MANY_ATTEMPTS_TRY_LATER" ->
                     "Too many attempts. Please wait a moment and try again."
+                "OPERATION_NOT_ALLOWED" ->
+                    "This sign-in method is not enabled in Firebase Authentication yet."
+                "INVALID_IDP_RESPONSE", "MISSING_OR_INVALID_NONCE" ->
+                    "Google Sign-In could not be verified by Firebase. Check your Google provider and Web Client ID setup."
+                "ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
+                    "An account already exists with this email using a different sign-in method."
                 else -> GENERIC_AUTH_ERROR
             }
         }

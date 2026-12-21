@@ -68,7 +68,10 @@ class AppContainer(context: Context) {
     val rideLog = RideLogStore(appContext)
     val account: AccountRepository = LocalFirstAccountRepository(
         context = appContext,
-        firebaseAuth = FirebaseAuthRestClient(apiKey = BuildConfig.FIREBASE_WEB_API_KEY),
+        firebaseAuth = FirebaseAuthRestClient(
+            apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
+            googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
+        ),
     )
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
     private val backendProxyConfig = BuildConfig.BACKEND_PROXY_URL

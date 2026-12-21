@@ -1,12 +1,17 @@
 package com.radr.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.radr.app.BuildConfig
 import com.radr.app.appContainer
 import com.radr.app.data.account.AccountResult
 import com.radr.app.data.account.AccountState
+import com.radr.app.data.account.FirebaseAuthRestClient
+import com.radr.app.data.account.GoogleCredentialResult
+import com.radr.app.data.account.GoogleSignInHelper
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.gpx.GpxCodec
@@ -17,6 +22,7 @@ import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.settings.AccountSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -168,6 +174,54 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun signUpWithEmailPassword(email: String, password: String, displayName: String? = null) =
         accountCall { container.account.signUpWithEmailPassword(email, password, displayName) }
 
+    fun signInWithGoogle(activityContext: Context) {
+        viewModelScope.launch {
+            if (BuildConfig.FIREBASE_WEB_API_KEY.isBlank()) {
+                _accountStatus.value = FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE
+                _accountStatusIsInfo.value = true
+                return@launch
+            }
+            if (BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID.isBlank()) {
+                _accountStatus.value = GoogleSignInHelper.NOT_CONFIGURED_MESSAGE
+                _accountStatusIsInfo.value = true
+                return@launch
+            }
+            _busy.value = true
+            _accountStatus.value = null
+            when (val cred = GoogleSignInHelper.requestGoogleIdToken(activityContext, BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID)) {
+                is GoogleCredentialResult.Success -> {
+                    val result = try {
+                        container.account.signInWithGoogleIdToken(
+                            idToken = cred.idToken,
+                            rawNonce = cred.rawNonce,
+                            fallbackEmail = cred.email,
+                            fallbackDisplayName = cred.displayName,
+                        )
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        AccountResult.Failed(e.message ?: "Unexpected error")
+                    }
+                    _busy.value = false
+                    applyAccountResult(result)
+                }
+                GoogleCredentialResult.Cancelled -> {
+                    _busy.value = false
+                }
+                is GoogleCredentialResult.NotConfigured -> {
+                    _busy.value = false
+                    _accountStatus.value = cred.message
+                    _accountStatusIsInfo.value = true
+                }
+                is GoogleCredentialResult.Error -> {
+                    _busy.value = false
+                    _accountStatus.value = cred.message
+                    _accountStatusIsInfo.value = false
+                }
+            }
+        }
+    }
+
     fun sendPasswordReset(email: String) =
         accountCall { container.account.sendPasswordReset(email) }
 
@@ -181,6 +235,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun signOut() = guarded("Sign out failed") {
         container.account.signOut()
+        GoogleSignInHelper.clearCredentialState(getApplication())
         _accountStatus.value = null
         _accountStatusIsInfo.value = false
     }
@@ -197,25 +252,35 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private fun accountCall(block: suspend () -> AccountResult) {
         viewModelScope.launch {
             _busy.value = true
-            val result = runCatching { block() }.getOrElse { AccountResult.Failed(it.message ?: "Unexpected error") }
+            val result = try {
+                block()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                AccountResult.Failed(e.message ?: "Unexpected error")
+            }
             _busy.value = false
-            when (result) {
-                AccountResult.Success -> {
-                    _accountStatus.value = null
-                    _accountStatusIsInfo.value = false
-                }
-                is AccountResult.Info -> {
-                    _accountStatus.value = result.message
-                    _accountStatusIsInfo.value = true
-                }
-                is AccountResult.NotConfigured -> {
-                    _accountStatus.value = result.message
-                    _accountStatusIsInfo.value = true
-                }
-                is AccountResult.Failed -> {
-                    _accountStatus.value = result.message
-                    _accountStatusIsInfo.value = false
-                }
+            applyAccountResult(result)
+        }
+    }
+
+    private fun applyAccountResult(result: AccountResult) {
+        when (result) {
+            AccountResult.Success -> {
+                _accountStatus.value = null
+                _accountStatusIsInfo.value = false
+            }
+            is AccountResult.Info -> {
+                _accountStatus.value = result.message
+                _accountStatusIsInfo.value = true
+            }
+            is AccountResult.NotConfigured -> {
+                _accountStatus.value = result.message
+                _accountStatusIsInfo.value = true
+            }
+            is AccountResult.Failed -> {
+                _accountStatus.value = result.message
+                _accountStatusIsInfo.value = false
             }
         }
     }

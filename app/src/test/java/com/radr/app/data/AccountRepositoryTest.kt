@@ -12,6 +12,7 @@ import com.radr.app.data.account.FirebaseAuthClient
 import com.radr.app.data.account.FirebaseAuthResponse
 import com.radr.app.data.account.FirebaseAuthRestClient
 import com.radr.app.data.account.FirebaseAuthSession
+import com.radr.app.data.account.GoogleSignInHelper
 import com.radr.app.data.account.LocalFirstAccountRepository
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
@@ -363,5 +364,88 @@ class AccountRepositoryTest {
             callerExec.shutdownNow()
             ioExec.shutdownNow()
         }
+    }
+
+    @Test
+    fun firebaseGoogleIdTokenSignInExchangesIdpTokenAndPersistsProfile() = runTest {
+        var capturedPath = ""
+        var capturedBody = ""
+        val http = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                capturedPath = req.url.encodedPath
+                val buffer = okio.Buffer()
+                req.body?.writeTo(buffer)
+                capturedBody = buffer.readUtf8()
+                val body = """{"localId":"uid-google-1","email":"rider@gmail.com","fullName":"Kavya Rider","idToken":"fb-id-tok","refreshToken":"fb-ref-tok"}"""
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val clientOnlyKey = FirebaseAuthRestClient(apiKey = "test-key", httpClient = http)
+        assertTrue(clientOnlyKey.isConfigured)
+        assertFalse(clientOnlyKey.isGoogleSignInConfigured)
+
+        val client = FirebaseAuthRestClient(
+            apiKey = "test-key",
+            googleWebClientId = "12345.apps.googleusercontent.com",
+            baseUrl = "https://identitytoolkit.example.test/v1",
+            httpClient = http,
+        )
+        assertTrue(client.isGoogleSignInConfigured)
+
+        val store = newDataStore()
+        val repository = LocalFirstAccountRepository(
+            dataStore = store,
+            backend = UnconfiguredCloudSyncBackend,
+            firebaseAuth = client,
+        )
+        val result = repository.signInWithGoogleIdToken(
+            idToken = "google.jwt.token+abc",
+            rawNonce = "raw-nonce-123",
+            fallbackEmail = "fallback@gmail.com",
+            fallbackDisplayName = "Fallback",
+        )
+
+        assertEquals(AccountResult.Success, result)
+        assertTrue(capturedPath.endsWith("accounts:signInWithIdp"))
+        assertTrue(capturedBody.contains("providerId=google.com"))
+        assertTrue(capturedBody.contains("id_token=google.jwt.token%2Babc"))
+        assertTrue(capturedBody.contains("nonce=raw-nonce-123"))
+
+        val state = repository.state.first()
+        assertTrue(state.isSignedIn)
+        assertTrue(state.googleSignInConfigured)
+        assertEquals("uid-google-1", state.uid)
+        assertEquals("rider@gmail.com", state.email)
+        assertEquals("Kavya Rider", state.displayName)
+        assertNull(store.data.first()[stringPreferencesKey("id_token")])
+        assertNull(store.data.first()[stringPreferencesKey("refresh_token")])
+
+        assertEquals(
+            "This sign-in method is not enabled in Firebase Authentication yet.",
+            FirebaseAuthRestClient.parseFirebaseError("""{"error":{"message":"OPERATION_NOT_ALLOWED"}}"""),
+        )
+        assertEquals(
+            "Google Sign-In could not be verified by Firebase. Check your Google provider and Web Client ID setup.",
+            FirebaseAuthRestClient.parseFirebaseError("""{"error":{"message":"MISSING_OR_INVALID_NONCE"}}"""),
+        )
+    }
+
+    @Test
+    fun googleSignInNonceAndSha256HashAreWellFormed() {
+        val raw = GoogleSignInHelper.generateRawNonce()
+        assertEquals(64, raw.length)
+        assertTrue(raw.all { it in '0'..'9' || it in 'a'..'f' })
+        assertEquals(
+            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            GoogleSignInHelper.sha256Hex("hello"),
+        )
     }
 }
