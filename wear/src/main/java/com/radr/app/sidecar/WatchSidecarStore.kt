@@ -66,6 +66,7 @@ data class WatchHudUiState(
     val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
     val mirrorHazards: Boolean = true,
     val showBuildings: Boolean = true,
+    val freeRoamMap: Boolean = false,
     val keepScreenOn: Boolean = true,
     val settingsLoaded: Boolean = false,
     val notificationPrompted: Boolean = false,
@@ -178,6 +179,22 @@ class WatchSidecarStore(
     }
 
     @Synchronized
+    fun applyLocalPrefs(
+        unitSystem: UnitSystem? = null,
+        hapticsEnabled: Boolean? = null,
+        mirrorHazards: Boolean? = null,
+        freeRoamMap: Boolean? = null,
+    ) {
+        val current = _uiState.value
+        _uiState.value = current.copy(
+            unitSystem = unitSystem?.takeIf { it != UnitSystem.UNKNOWN } ?: current.unitSystem,
+            hapticsEnabled = hapticsEnabled ?: current.hapticsEnabled,
+            mirrorHazards = mirrorHazards ?: current.mirrorHazards,
+            freeRoamMap = freeRoamMap ?: current.freeRoamMap,
+        )
+    }
+
+    @Synchronized
     fun applyPersistedSettings(
         settings: SettingsPayload,
         themeTokens: ThemeTokensPayload?,
@@ -220,6 +237,7 @@ class WatchSidecarStore(
             hudStyle = settings.hudStyle.takeIf { it != WatchHudStyle.UNKNOWN } ?: current.hudStyle,
             mirrorHazards = settings.mirrorHazards,
             showBuildings = settings.showBuildings,
+            freeRoamMap = settings.freeRoamMap,
         )
         applyThemeIdLocked(resolvedTheme)
     }

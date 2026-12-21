@@ -438,6 +438,7 @@ class WatchNavigationService : Service() {
             state.clearGuidance || state.showReconnectingBanner ||
                 state.freshness == FreshnessState.DISCONNECTED || state.freshness == FreshnessState.STALE -> "Reconnecting..."
             state.sessionState == SessionState.GPS_UNAVAILABLE || state.freshness == FreshnessState.GPS_UNAVAILABLE -> "GPS lost"
+            state.sessionState == SessionState.FREE_ROAM -> "Free-roam map"
             state.sessionState == SessionState.OFF_ROUTE -> "Off route"
             state.sessionState == SessionState.REROUTING -> "Rerouting"
             state.distanceToManeuverMeters != null ->

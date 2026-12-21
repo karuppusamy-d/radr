@@ -20,6 +20,7 @@ import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokensPayload
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -827,5 +828,49 @@ class WatchSidecarStoreTest {
         assertTrue(applyNavTickAndShouldRunService(store, poseTick("s-gap", 3), fromLiveMessage = true).shouldRequestSync)
         nowMs += 1_000L
         assertFalse(applyNavTickAndShouldRunService(store, poseTick("s-gap", 4), fromLiveMessage = true).shouldRequestSync)
+    }
+
+    @Test
+    fun freeRoamSessionDrawsRadarWithoutRouteAndSyncsWatchPrefs() {
+        val store = WatchSidecarStore(monotonicClockMs = { 10_000L })
+        store.onSettings(SettingsPayload(freeRoamMap = true, hapticsEnabled = true, unitSystem = UnitSystem.METRIC, timestampMs = 1L))
+        assertTrue(store.uiState.value.freeRoamMap)
+
+        store.applyLocalPrefs(unitSystem = UnitSystem.IMPERIAL, hapticsEnabled = false, mirrorHazards = false, freeRoamMap = true)
+        assertEquals(UnitSystem.IMPERIAL, store.uiState.value.unitSystem)
+        assertFalse(store.uiState.value.hapticsEnabled)
+        assertFalse(store.uiState.value.mirrorHazards)
+
+        store.onSessionState(SessionStatePayload(sessionId = "s-fr", routeRevision = 1, state = SessionState.FREE_ROAM, timestampMs = 2L))
+        store.onCorridor(
+            CorridorPayload(
+                sessionId = "s-fr",
+                corridorSequence = 1L,
+                originLatitude = 13.0580,
+                originLongitude = 80.2540,
+                roads = listOf(CorridorLine(CorridorRoadClass.MAJOR, SidecarGeometry.encodeMeters(intArrayOf(0, 0), intArrayOf(-100, 100)))),
+                timestampMs = 3L,
+            ),
+        )
+        val cue = store.onNavTick(
+            NavTickPayload(
+                sessionId = "s-fr",
+                routeRevision = 1,
+                sequenceNumber = 1,
+                timestampMs = 4L,
+                state = SessionState.FREE_ROAM,
+                latitude = 13.0580,
+                longitude = 80.2540,
+                headingDeg = 90,
+                speedKmh = 42,
+                maneuverId = "m-ignored",
+                hapticCue = HapticCueStage.IMMINENT,
+            ),
+            fromLiveMessage = true,
+        )
+        assertNull(cue)
+        assertEquals(SessionState.FREE_ROAM, store.uiState.value.sessionState)
+        assertTrue(store.uiState.value.canDrawRadar)
+        assertEquals("Free-roam map", WatchNavigationService.ongoingStatusText(store.uiState.value))
     }
 }
