@@ -70,7 +70,11 @@ object MapTokenPaint {
 
     fun paintFor(layerId: String, tokens: ThemeTokens): LayerPaint? = when (layerId) {
         BACKGROUND, EARTH -> LayerPaint(tokens.background)
-        LANDUSE -> LayerPaint(tokens.buildings.color, opacity = round2(tokens.buildings.opacity * LANDUSE_OPACITY_FACTOR))
+        LANDUSE -> when (tokens.id) {
+            "ATLAS_DAY" -> LayerPaint("#D7ECD6", opacity = 0.92f)
+            "ATLAS_NIGHT" -> LayerPaint("#1A2B25", opacity = 0.85f)
+            else -> LayerPaint(tokens.buildings.color, opacity = round2(tokens.buildings.opacity * LANDUSE_OPACITY_FACTOR))
+        }
         WATER -> LayerPaint(tokens.water.color, opacity = tokens.water.opacity)
         ROADS_MINOR -> tokens.minorRoads.asLine()
         ROADS_MEDIUM -> tokens.mediumRoads.asLine()
@@ -92,7 +96,10 @@ object MapTokenPaint {
             strokeColor = rgba(tokens.hudAccent, BUILDING_OUTLINE_ALPHA),
         )
         // Theme building colours sit a few steps above black, so walls are lifted to stay visible when tilted.
-        BUILDINGS_3D -> LayerPaint(lighten(tokens.buildings.color, EXTRUSION_LIGHTEN), opacity = tokens.buildings.opacity)
+        BUILDINGS_3D -> LayerPaint(
+            color = if (tokens.id == "ATLAS_DAY") "#D8D3C6" else lighten(tokens.buildings.color, EXTRUSION_LIGHTEN),
+            opacity = tokens.buildings.opacity,
+        )
         HAZARDS -> LayerPaint(tokens.hazards.color, opacity = tokens.hazards.opacity, strokeColor = MARKER_STROKE)
         LABELS_ROADS, LABELS_PLACES -> LayerPaint(tokens.labels.color, opacity = tokens.labels.opacity, strokeColor = tokens.background)
         SAVED_PINS, DESTINATION_PIN -> LayerPaint(tokens.hudAccent, strokeColor = MARKER_STROKE)

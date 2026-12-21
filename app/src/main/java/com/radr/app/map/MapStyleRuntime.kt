@@ -28,6 +28,92 @@ import org.maplibre.geojson.Point
 // Live updates on an already loaded style, so Theme Studio edits and toggles never trigger a full restyle.
 internal object MapStyleRuntime {
 
+    // Ensures Radr's GeoJSON route, pin, and rider layers exist on an external MapLibre Style JSON URL.
+    fun ensureExternalOverlayLayers(style: Style, tokens: ThemeTokens) {
+        if (!style.isFullyLoaded) return
+        listOf(
+            RadrMapLayers.SOURCE_ROUTE,
+            RadrMapLayers.SOURCE_SAVED_PINS,
+            RadrMapLayers.SOURCE_DESTINATION,
+            RadrMapLayers.SOURCE_RIDER,
+        ).forEach { sourceId ->
+            if (style.getSource(sourceId) == null) {
+                style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyList())))
+            }
+        }
+        if (style.getLayer(RadrMapLayers.ROUTE_GLOW) == null) {
+            val glow = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_GLOW, tokens)
+            style.addLayer(
+                LineLayer(RadrMapLayers.ROUTE_GLOW, RadrMapLayers.SOURCE_ROUTE).withProperties(
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                    PropertyFactory.lineColor(glow?.color ?: tokens.routeGlow.color),
+                    PropertyFactory.lineOpacity(glow?.opacity ?: 0.45f),
+                    PropertyFactory.lineWidth(widthValue(RadrMapLayers.ROUTE_GLOW, glow?.width ?: 10f)),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.ROUTE_CORE) == null) {
+            val core = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_CORE, tokens)
+            style.addLayer(
+                LineLayer(RadrMapLayers.ROUTE_CORE, RadrMapLayers.SOURCE_ROUTE).withProperties(
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                    PropertyFactory.lineColor(core?.color ?: tokens.routeCore.color),
+                    PropertyFactory.lineOpacity(core?.opacity ?: 1f),
+                    PropertyFactory.lineWidth(widthValue(RadrMapLayers.ROUTE_CORE, core?.width ?: 5f)),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.SAVED_PINS) == null) {
+            style.addLayer(
+                CircleLayer(RadrMapLayers.SAVED_PINS, RadrMapLayers.SOURCE_SAVED_PINS).withProperties(
+                    PropertyFactory.circleRadius(5.5f),
+                    PropertyFactory.circleColor(tokens.hudAccent),
+                    PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
+                    PropertyFactory.circleStrokeWidth(1.5f),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.DESTINATION_PIN) == null) {
+            style.addLayer(
+                CircleLayer(RadrMapLayers.DESTINATION_PIN, RadrMapLayers.SOURCE_DESTINATION).withProperties(
+                    PropertyFactory.circleRadius(8f),
+                    PropertyFactory.circleColor(tokens.hudAccent),
+                    PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
+                    PropertyFactory.circleStrokeWidth(2.5f),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.RIDER_HALO) == null) {
+            style.addLayer(
+                CircleLayer(RadrMapLayers.RIDER_HALO, RadrMapLayers.SOURCE_RIDER).withProperties(
+                    PropertyFactory.circleRadius(15f),
+                    PropertyFactory.circleColor(tokens.hudAccent),
+                    PropertyFactory.circleOpacity(MapTokenPaint.RIDER_HALO_OPACITY),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.RIDER) == null) {
+            style.addLayer(
+                SymbolLayer(RadrMapLayers.RIDER, RadrMapLayers.SOURCE_RIDER).withProperties(
+                    PropertyFactory.iconImage(
+                        Expression.switchCase(
+                            Expression.eq(Expression.get(RadrMapLayers.PROP_HAS_HEADING), Expression.literal(true)),
+                            Expression.literal(RadrMapLayers.IMAGE_RIDER_ARROW),
+                            Expression.literal(RadrMapLayers.IMAGE_RIDER_DOT),
+                        ),
+                    ),
+                    PropertyFactory.iconRotate(Expression.coalesce(Expression.get(RadrMapLayers.PROP_HEADING), Expression.literal(0f))),
+                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                    PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.iconIgnorePlacement(true),
+                ),
+            )
+        }
+    }
+
     fun applyTokens(style: Style, tokens: ThemeTokens) {
         if (!style.isFullyLoaded) return
         for (id in RadrMapLayers.TOKEN_LAYERS) {

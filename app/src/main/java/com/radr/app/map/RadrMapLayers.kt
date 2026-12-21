@@ -5,6 +5,7 @@ import com.radr.app.data.settings.MapOverlay
 // Runtime setters find layers by these ids, so the style JSON and live Theme Studio updates must share them.
 object RadrMapLayers {
     const val BACKGROUND = "background"
+    const val RASTER_BASEMAP = "raster-basemap"
     const val EARTH = "earth"
     const val LANDUSE = "landuse"
     const val WATER = "water"
@@ -27,6 +28,7 @@ object RadrMapLayers {
     const val RIDER = "rider"
 
     const val SOURCE_PROTOMAPS = "protomaps"
+    const val SOURCE_RASTER = "radr-raster"
     const val SOURCE_ROUTE = "radr-route"
     const val SOURCE_SAVED_PINS = "radr-saved-pins"
     const val SOURCE_DESTINATION = "radr-destination"
