@@ -195,4 +195,70 @@ class SidecarHudExtensionsTest {
         assertEquals(ThemeCatalog.DEFAULT.majorRoads.width, hostile.majorRoads.width)
         assertEquals(1f, hostile.majorRoads.opacity)
     }
+
+    @Test
+    fun freeRoamSessionSetPrefsCommandAndAtlasPhoneThemesRoundTrip() {
+        assertTrue(SessionState.FREE_ROAM.isActiveSession())
+        assertTrue(SessionState.FREE_ROAM.isFreeRoam())
+        assertFalse(SessionState.NAVIGATING.isFreeRoam())
+
+        val freeRoamFreshness = WatchFreshnessEvaluator.evaluate(
+            sessionState = SessionState.FREE_ROAM,
+            isPhoneReachable = true,
+            lastPacketElapsedRealtimeMs = 1_000L,
+            nowElapsedRealtimeMs = 2_000L,
+        )
+        assertEquals(FreshnessState.LIVE, freeRoamFreshness.freshness)
+        assertFalse(freeRoamFreshness.allowHaptics)
+
+        val delayedFreeRoam = WatchFreshnessEvaluator.evaluate(
+            sessionState = SessionState.FREE_ROAM,
+            isPhoneReachable = true,
+            lastPacketElapsedRealtimeMs = 1_000L,
+            nowElapsedRealtimeMs = 6_500L,
+        )
+        assertEquals(FreshnessState.DELAYED, delayedFreeRoam.freshness)
+        assertFalse(delayedFreeRoam.allowHaptics)
+
+        val delayedNavigating = WatchFreshnessEvaluator.evaluate(
+            sessionState = SessionState.NAVIGATING,
+            isPhoneReachable = true,
+            lastPacketElapsedRealtimeMs = 1_000L,
+            nowElapsedRealtimeMs = 6_500L,
+        )
+        assertEquals(FreshnessState.DELAYED, delayedNavigating.freshness)
+        assertTrue(delayedNavigating.allowHaptics)
+
+        val delayedOffRoute = WatchFreshnessEvaluator.evaluate(
+            sessionState = SessionState.OFF_ROUTE,
+            isPhoneReachable = true,
+            lastPacketElapsedRealtimeMs = 1_000L,
+            nowElapsedRealtimeMs = 6_500L,
+        )
+        assertEquals(FreshnessState.DELAYED, delayedOffRoute.freshness)
+        assertFalse(delayedOffRoute.allowHaptics)
+
+        val settings = SettingsPayload(freeRoamMap = true, timestampMs = 42L)
+        val settingsJson = SidecarJson.encodeToString(settings)
+        assertTrue(settingsJson.contains("\"freeRoam\":true"))
+        assertEquals(settings, SidecarJson.decodeFromString<SettingsPayload>(settingsJson))
+
+        val cmd = WatchCommandPayload(
+            commandId = "c-prefs",
+            type = CommandType.SET_PREFS,
+            unitSystem = UnitSystem.IMPERIAL,
+            hapticsEnabled = false,
+            mirrorHazards = false,
+            freeRoamMap = true,
+            timestampMs = 43L,
+        )
+        val back = SidecarJson.decodeFromBytes<WatchCommandPayload>(SidecarJson.encodeToBytes(cmd))
+        assertEquals(cmd, back)
+
+        assertEquals(2, ThemeCatalog.PHONE_BUILT_IN.size)
+        assertEquals("Atlas Day", ThemeCatalog.forThemeId(ThemeId.ATLAS_DAY).label)
+        assertEquals("Atlas Night", ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT).label)
+        assertEquals(ThemeId.ATLAS_DAY, ThemeCatalog.themeIdFor("ATLAS_DAY"))
+        assertEquals(ThemeId.ATLAS_NIGHT, ThemeCatalog.themeIdFor("ATLAS_NIGHT"))
+    }
 }

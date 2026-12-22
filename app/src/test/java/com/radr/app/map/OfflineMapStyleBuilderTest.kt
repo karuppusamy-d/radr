@@ -1,9 +1,12 @@
 package com.radr.app.map
 
+import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.OVERLAYS_WITHOUT_OFFLINE_DATA
+import com.radr.app.data.settings.TileServerKind
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import kotlinx.serialization.json.Json
@@ -68,7 +71,7 @@ class OfflineMapStyleBuilderTest {
 
         assertEquals(
             listOf(
-                RadrMapLayers.BACKGROUND, RadrMapLayers.EARTH, RadrMapLayers.LANDUSE, RadrMapLayers.WATER,
+                RadrMapLayers.BACKGROUND, RadrMapLayers.EARTH, RadrMapLayers.LANDUSE, RadrMapLayers.WATER, RadrMapLayers.WATER_LINES,
                 RadrMapLayers.ROADS_MINOR, RadrMapLayers.ROADS_MEDIUM, RadrMapLayers.ROADS_MAJOR,
                 RadrMapLayers.BIKE_LANES, RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE,
                 RadrMapLayers.BUILDINGS_FLAT, RadrMapLayers.POIS, RadrMapLayers.HAZARDS,
@@ -268,5 +271,90 @@ class OfflineMapStyleBuilderTest {
         assertFalse(json.contains("https://"))
         val major = Json.parseToJsonElement(json).jsonObject.layer(RadrMapLayers.ROADS_MAJOR)
         assertEquals("#00F0FF", major.paint("line-color").jsonPrimitive.content)
+    }
+
+    @Test
+    fun customPmtilesAndTileServersBuildValidMapLibreStyles() {
+        val customPmtilesSpec = spec().copy(
+            basemap = CustomBasemapConfig(
+                sourceType = BasemapSourceType.CUSTOM_PMTILES,
+                customPmtilesPath = "https://cdn.example.com/custom.pmtiles",
+            ),
+        )
+        val pmtilesJson = style(customPmtilesSpec, file = null)
+        val pmtilesSource = pmtilesJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        assertEquals("pmtiles://https://cdn.example.com/custom.pmtiles", pmtilesSource.string("url"))
+
+        val rasterSpec = spec().copy(
+            basemap = CustomBasemapConfig(
+                sourceType = BasemapSourceType.TILE_SERVER,
+                tileServerKind = TileServerKind.RASTER,
+                tileServerUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                tileServerAttribution = "(c) OpenStreetMap contributors",
+            ),
+        )
+        val rasterJson = style(rasterSpec, file = null)
+        val rasterSource = rasterJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_RASTER).jsonObject
+        assertEquals("raster", rasterSource.string("type"))
+        assertTrue(RadrMapLayers.RASTER_BASEMAP in rasterJson.layerIds())
+        assertTrue(RadrMapLayers.ROUTE_CORE in rasterJson.layerIds())
+
+        val vectorTileSpec = spec().copy(
+            basemap = CustomBasemapConfig(
+                sourceType = BasemapSourceType.TILE_SERVER,
+                tileServerKind = TileServerKind.VECTOR,
+                tileServerUrl = "https://tiles.example.com/{z}/{x}/{y}.pbf",
+            ),
+        )
+        val vectorJson = style(vectorTileSpec, file = null)
+        val vectorSource = vectorJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        assertEquals("vector", vectorSource.string("type"))
+        assertEquals("https://tiles.example.com/{z}/{x}/{y}.pbf", vectorSource.getValue("tiles").jsonArray.first().jsonPrimitive.content)
+
+        val atlasDayJson = style(MapRenderSpec(ThemeCatalog.forThemeId(ThemeId.ATLAS_DAY), MapOverlay.entries.toSet(), MapBaseStyle.OLED_STEALTH, false))
+        assertEquals("#D7ECD6", atlasDayJson.layer(RadrMapLayers.LANDUSE).paint("fill-color").jsonPrimitive.content)
+
+        val tileJsonBasemap = CustomBasemapConfig(
+            sourceType = BasemapSourceType.TILE_SERVER,
+            tileServerKind = TileServerKind.TILEJSON,
+            tileServerUrl = "https://tiles.example.com/tiles.json",
+            tileServerAttribution = "Example Tiles",
+        )
+        assertFalse(tileJsonBasemap.isExternalStyleJson)
+        assertEquals("https://tiles.example.com/tiles.json", tileJsonBasemap.tileJsonVectorUrl)
+        val tileJsonStyle = style(spec().copy(basemap = tileJsonBasemap), file = null)
+        val tileJsonSource = tileJsonStyle.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        assertEquals("vector", tileJsonSource.string("type"))
+        assertEquals("https://tiles.example.com/tiles.json", tileJsonSource.string("url"))
+        assertTrue(RadrMapLayers.ROADS_MAJOR in tileJsonStyle.layerIds())
+    }
+
+    @Test
+    fun waterFillFiltersPolygonsAndWaterLinesRendersLinearWaterways() {
+        val json = style(spec())
+        val polygonFilter = arr("==", arr("geometry-type"), "Polygon")
+        val lineFilter = arr("==", arr("geometry-type"), "LineString")
+
+        assertEquals(polygonFilter, json.layer(RadrMapLayers.EARTH).getValue("filter"))
+        assertEquals(polygonFilter, json.layer(RadrMapLayers.WATER).getValue("filter"))
+        assertEquals("fill", json.layer(RadrMapLayers.WATER).string("type"))
+
+        val waterLines = json.layer(RadrMapLayers.WATER_LINES)
+        assertEquals("line", waterLines.string("type"))
+        assertEquals("water", waterLines.string("source-layer"))
+        assertEquals(lineFilter, waterLines.getValue("filter"))
+        assertEquals(synthwave.water.color, waterLines.paint("line-color").jsonPrimitive.content)
+
+        val landuseFilter = json.layer(RadrMapLayers.LANDUSE).getValue("filter").toString()
+        assertTrue(landuseFilter.contains("\"geometry-type\"") && landuseFilter.contains("\"Polygon\""))
+    }
+
+    @Test
+    fun shouldAutoFitRouteSuppressesAutoFitDuringActiveNavigation() {
+        assertTrue(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = false, alreadyFitted = false))
+        assertFalse(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = true, alreadyFitted = false))
+        assertFalse(shouldAutoFitRoute(routePointCount = 5, following = true, navigating = false, alreadyFitted = false))
+        assertFalse(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = false, alreadyFitted = true))
+        assertFalse(shouldAutoFitRoute(routePointCount = 1, following = false, navigating = false, alreadyFitted = false))
     }
 }

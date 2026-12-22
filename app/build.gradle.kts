@@ -15,6 +15,23 @@ val backendProxyUrl: String = (
     providers.gradleProperty("RADR_BACKEND_PROXY_URL").orNull
         ?: localProps.getProperty("RADR_BACKEND_PROXY_URL", "")
     ).trim()
+val firebaseWebApiKey: String = (
+    providers.gradleProperty("RADR_FIREBASE_WEB_API_KEY").orNull
+        ?: localProps.getProperty("RADR_FIREBASE_WEB_API_KEY")
+        ?: localProps.getProperty("FIREBASE_WEB_API_KEY", "")
+    ).trim()
+val firebaseGoogleWebClientId: String = (
+    providers.gradleProperty("RADR_FIREBASE_GOOGLE_WEB_CLIENT_ID").orNull
+        ?: localProps.getProperty("RADR_FIREBASE_GOOGLE_WEB_CLIENT_ID")
+        ?: localProps.getProperty("FIREBASE_GOOGLE_WEB_CLIENT_ID")
+        ?: localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "")
+    ).trim()
+val firebaseAuthDomain: String = (
+    providers.gradleProperty("RADR_FIREBASE_AUTH_DOMAIN").orNull
+        ?: localProps.getProperty("RADR_FIREBASE_AUTH_DOMAIN")
+        ?: localProps.getProperty("FIREBASE_AUTH_DOMAIN")
+        ?: "radr-app.firebaseapp.com"
+    ).trim().ifEmpty { "radr-app.firebaseapp.com" }
 
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
@@ -34,6 +51,10 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${firebaseWebApiKey.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FIREBASE_GOOGLE_WEB_CLIENT_ID", "\"${firebaseGoogleWebClientId.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FIREBASE_AUTH_DOMAIN", "\"${firebaseAuthDomain.replace("\"", "\\\"")}\"")
+        manifestPlaceholders["firebaseAuthHost"] = firebaseAuthDomain
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
@@ -104,6 +125,9 @@ dependencies {
     implementation(libs.ferrostar.core)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

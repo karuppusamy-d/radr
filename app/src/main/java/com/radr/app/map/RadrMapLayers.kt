@@ -5,9 +5,11 @@ import com.radr.app.data.settings.MapOverlay
 // Runtime setters find layers by these ids, so the style JSON and live Theme Studio updates must share them.
 object RadrMapLayers {
     const val BACKGROUND = "background"
+    const val RASTER_BASEMAP = "raster-basemap"
     const val EARTH = "earth"
     const val LANDUSE = "landuse"
     const val WATER = "water"
+    const val WATER_LINES = "water-lines"
     const val ROADS_MINOR = "roads-minor"
     const val ROADS_MEDIUM = "roads-medium"
     const val ROADS_MAJOR = "roads-major"
@@ -27,6 +29,7 @@ object RadrMapLayers {
     const val RIDER = "rider"
 
     const val SOURCE_PROTOMAPS = "protomaps"
+    const val SOURCE_RASTER = "radr-raster"
     const val SOURCE_ROUTE = "radr-route"
     const val SOURCE_SAVED_PINS = "radr-saved-pins"
     const val SOURCE_DESTINATION = "radr-destination"
@@ -44,7 +47,7 @@ object RadrMapLayers {
 
     // Every layer whose paint comes from ThemeTokens, in draw order.
     val TOKEN_LAYERS: List<String> = listOf(
-        BACKGROUND, EARTH, LANDUSE, WATER, ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, PMTILES_BOUNDS,
+        BACKGROUND, EARTH, LANDUSE, WATER, WATER_LINES, ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, PMTILES_BOUNDS,
         ROUTE_GLOW, ROUTE_CORE, BUILDINGS_FLAT, BUILDINGS_3D, HAZARDS, LABELS_ROADS, LABELS_PLACES,
         SAVED_PINS, DESTINATION_PIN, RIDER_HALO,
     )

@@ -171,7 +171,7 @@ object WatchFreshnessEvaluator {
             return FreshnessEvaluation(
                 freshness = FreshnessState.DELAYED,
                 ageMs = ageMs,
-                allowHaptics = true,
+                allowHaptics = sessionState == SessionState.NAVIGATING,
                 allowDistanceInterpolation = false,
                 dimGuidance = false,
                 clearGuidance = false,

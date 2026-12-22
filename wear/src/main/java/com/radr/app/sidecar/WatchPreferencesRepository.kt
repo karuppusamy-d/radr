@@ -46,6 +46,7 @@ class WatchPreferencesRepository(
             hudStyle = enumOrNull<WatchHudStyle>(prefs[KEY_HUD])?.takeIf { it != WatchHudStyle.UNKNOWN } ?: WatchHudStyle.CHASE_RADAR_3D,
             mirrorHazards = prefs[KEY_HAZARDS] ?: true,
             showBuildings = prefs[KEY_BUILDINGS] ?: true,
+            freeRoamMap = prefs[KEY_FREE_ROAM] ?: false,
             timestampMs = 0L,
         )
         val tokens = prefs[KEY_TOKENS]?.let { json ->
@@ -68,6 +69,21 @@ class WatchPreferencesRepository(
             prefs[KEY_HAPTICS] = settings.hapticsEnabled
             prefs[KEY_HAZARDS] = settings.mirrorHazards
             prefs[KEY_BUILDINGS] = settings.showBuildings
+            prefs[KEY_FREE_ROAM] = settings.freeRoamMap
+        }
+    }
+
+    suspend fun savePrefsUpdate(
+        unitSystem: UnitSystem? = null,
+        hapticsEnabled: Boolean? = null,
+        mirrorHazards: Boolean? = null,
+        freeRoamMap: Boolean? = null,
+    ) {
+        dataStore.edit { prefs ->
+            unitSystem?.takeIf { it != UnitSystem.UNKNOWN }?.let { prefs[KEY_UNITS] = it.name }
+            hapticsEnabled?.let { prefs[KEY_HAPTICS] = it }
+            mirrorHazards?.let { prefs[KEY_HAZARDS] = it }
+            freeRoamMap?.let { prefs[KEY_FREE_ROAM] = it }
         }
     }
 
@@ -99,6 +115,7 @@ class WatchPreferencesRepository(
         val KEY_HUD = stringPreferencesKey("hud_style")
         val KEY_HAZARDS = booleanPreferencesKey("mirror_hazards")
         val KEY_BUILDINGS = booleanPreferencesKey("show_buildings")
+        val KEY_FREE_ROAM = booleanPreferencesKey("free_roam_map")
         val KEY_TOKENS = stringPreferencesKey("theme_tokens_json")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_prompted")

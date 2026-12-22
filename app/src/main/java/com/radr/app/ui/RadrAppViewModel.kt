@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.appContainer
 import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.BundledRegionCatalog
@@ -18,12 +19,16 @@ import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
+import com.radr.app.data.settings.AppThemeMode
+import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.data.settings.ThemeStudioState
+import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
@@ -50,6 +55,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -97,11 +103,18 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private val locationGranted = MutableStateFlow(false)
 
-    // Live GPS while the Explore map is on screen, so the idle map and route origins use where the rider really is.
+    // Emits last-known GPS immediately on load and then streams live fixes so the map centers on the rider right away.
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentFix: StateFlow<LocationFix?> = locationGranted
         .flatMapLatest { granted ->
-            if (granted) locationProvider.locationUpdates(IDLE_FIX_INTERVAL_MS).map<LocationFix, LocationFix?> { it }.catch { emit(null) } else flowOf(null)
+            if (!granted) {
+                flowOf(null)
+            } else {
+                flow<LocationFix?> {
+                    runCatching { locationProvider.lastKnownLocation() }.getOrNull()?.let { emit(it) }
+                    locationProvider.locationUpdates(IDLE_FIX_INTERVAL_MS).collect { emit(it) }
+                }.catch { emit(null) }
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -123,11 +136,25 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val regionDownloads: StateFlow<Map<String, RegionDownloadProgress>> = downloadManager.downloads
     val wifiOnlyDownloads: StateFlow<Boolean> = downloadManager.wifiOnlyDownloads
 
+    // Phone map uses its own independent theme tokens and custom basemap configuration.
     val mapSpec: StateFlow<MapRenderSpec> = combine(settings, studio) { s, t ->
-        MapRenderSpec(tokens = t.activeTokens, overlays = s.mapOverlays, baseStyle = s.mapBaseStyle, camera3d = s.camera3d)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, MapRenderSpec(ThemeStudioState().activeTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true))
+        MapRenderSpec(
+            tokens = t.phoneActiveTokens,
+            overlays = s.mapOverlays,
+            baseStyle = s.mapBaseStyle,
+            camera3d = s.camera3d,
+            basemap = s.basemap,
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true),
+    )
 
-    val isNavigating: StateFlow<Boolean> = NavigationService.isRunning
+    val isFreeRoamActive: StateFlow<Boolean> = NavigationService.isFreeRoam
+    val isNavigating: StateFlow<Boolean> = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { running, freeRoam ->
+        running && !freeRoam
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, NavigationService.isRunning.value && !NavigationService.isFreeRoam.value)
     val liveTick: StateFlow<NavTickPayload?> = NavigationService.liveTick
     val statusSummary: StateFlow<String> = NavigationService.statusSummary
     val isMotionLocked: StateFlow<Boolean> = combine(settings, NavigationService.currentSpeedKmh) { s, speed ->
@@ -199,6 +226,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun onLocationPermission(granted: Boolean) {
         locationGranted.value = granted
+        if (granted) reconcileFreeRoam()
+    }
+
+    // Reconciles the persisted free-roam toggle with the live service once the phone is visible and location is granted.
+    private fun reconcileFreeRoam() {
+        val s = settings.value
+        if (!s.watchFreeRoamMap || !locationGranted.value || NavigationService.isRunning.value) return
+        NavigationService.startFreeRoam(
+            context = getApplication(),
+            profile = s.riderProfile,
+            themeId = studio.value.themeId,
+            unitSystem = s.unitSystem,
+            hapticsEnabled = s.hapticsEnabled,
+        )
     }
 
     private suspend fun freshOrigin(): GeoPoint? {
@@ -264,7 +305,83 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun stopRide() {
+        // NavigationService handles restoring free-roam automatically when watchFreeRoamMap is enabled.
         NavigationService.stop(getApplication())
+    }
+
+    fun setWatchFreeRoamMap(enabled: Boolean) {
+        launch {
+            settingsRepo.setWatchFreeRoamMap(enabled)
+            if (enabled) {
+                if (!isNavigating.value && locationGranted.value) {
+                    val s = settings.value
+                    val started = NavigationService.startFreeRoam(
+                        context = getApplication(),
+                        profile = s.riderProfile,
+                        themeId = studio.value.themeId,
+                        unitSystem = s.unitSystem,
+                        hapticsEnabled = s.hapticsEnabled,
+                    )
+                    if (!started) {
+                        notify("Could not start watch free-roam map; check location permission")
+                    }
+                } else if (!locationGranted.value) {
+                    notify("Allow precise location to stream the free-roam map to your watch")
+                }
+            } else if (NavigationService.isFreeRoam.value) {
+                NavigationService.stopFreeRoam(getApplication())
+            }
+        }
+    }
+
+    fun setDeveloperReplayEnabled(enabled: Boolean) = launch {
+        settingsRepo.setDeveloperReplayEnabled(enabled)
+        notify(if (enabled) "Route replay enabled on route previews" else "Route replay hidden")
+    }
+
+    fun canEnterStudio(): Boolean =
+        entitlement.value.hasAccess(ProFeature.THEME_STUDIO) || settings.value.studioHonorUnlocked
+
+    fun unlockStudioHonor() = launch {
+        settingsRepo.setStudioHonorUnlocked(true)
+    }
+
+    fun refreshEntitlements() {
+        viewModelScope.launch {
+            container.entitlements.refresh()
+                .onSuccess { state ->
+                    if (state.isPro) {
+                        notify("Radr Pro is active")
+                    } else if (!state.billingAvailable) {
+                        notify("Play Billing is unavailable in this build. You can continue without upgrading anytime.")
+                    } else {
+                        notify("Radr Pro subscription is not yet active on this account.")
+                    }
+                }
+                .onFailure { err -> notify("Could not check Pro status: ${err.message ?: "offline"}") }
+        }
+    }
+
+    fun setBasemap(config: CustomBasemapConfig) = launch {
+        settingsRepo.setBasemap(config)
+        notify("Basemap set to ${config.sourceType.title}")
+    }
+
+    fun importCustomBasemapPmtiles(uri: Uri) {
+        notify("Importing custom .pmtiles...")
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
+            result.onSuccess { imported ->
+                refreshRegions()
+                settingsRepo.setBasemap(
+                    settings.value.basemap.copy(
+                        sourceType = BasemapSourceType.CUSTOM_PMTILES,
+                        customPmtilesPath = imported.file.absolutePath,
+                    ),
+                )
+                notify("Using custom .pmtiles: ${imported.fileName}")
+            }.onFailure { err -> notify("Import failed: ${err.message ?: "invalid file"}") }
+        }
     }
 
     fun resumeRecovered(): NavigationRoute? = _recoverable.value?.toNavigationRoute()
@@ -277,7 +394,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun acceptSafetyNotice() = launch { settingsRepo.setSafetyNoticeAccepted(true) }
     fun markLocationPermissionPrompted() = launch { settingsRepo.setLocationPermissionPrompted(true) }
     fun markNotificationPermissionPrompted() = launch { settingsRepo.setNotificationPermissionPrompted(true) }
-    fun setDarkTheme(dark: Boolean) = launch { settingsRepo.setDarkTheme(dark) }
+    fun setThemeMode(mode: AppThemeMode, systemDark: Boolean) = launch {
+        settingsRepo.setThemeMode(mode)
+        studioRepo.syncPhoneAtlasWithDarkMode(mode.isDark(systemDark))
+    }
+    fun syncResolvedDarkTheme(isDark: Boolean) = launch {
+        studioRepo.syncPhoneAtlasWithDarkMode(isDark)
+    }
+    fun setDarkTheme(dark: Boolean) = launch {
+        settingsRepo.setDarkTheme(dark)
+        studioRepo.syncPhoneAtlasWithDarkMode(dark)
+    }
     fun setSeed(seed: AppSeed) = launch { settingsRepo.setSeed(seed) }
     fun setUnitSystem(units: UnitSystem) = launch { settingsRepo.setUnitSystem(units) }
     fun setHaptics(enabled: Boolean) = launch { settingsRepo.setHapticsEnabled(enabled) }
@@ -296,13 +423,23 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setMirrorHazards(enabled: Boolean) = launch { settingsRepo.setMirrorHazards(enabled) }
     fun setMotionLockout(enabled: Boolean) = launch { settingsRepo.setMotionLockout(enabled) }
 
-    fun selectTheme(key: String) = launch { studioRepo.select(key) }
-    fun editTheme(tokens: ThemeTokens) = launch { studioRepo.edit(tokens) }
-    fun resetTheme() = launch { studioRepo.reset() }
+    fun selectTheme(target: ThemeTarget, key: String) = launch { studioRepo.select(target, key) }
+    fun editTheme(target: ThemeTarget, tokens: ThemeTokens) = launch { studioRepo.edit(target, tokens) }
+    fun resetTheme(target: ThemeTarget) = launch { studioRepo.reset(target) }
+    fun copyThemeToOther(from: ThemeTarget) = launch {
+        studioRepo.copyToOther(from)
+        val dest = if (from == ThemeTarget.PHONE) "Watch HUD" else "Phone Map"
+        notify("Copied theme to $dest")
+    }
     fun deleteCustomTheme(key: String) = launch { studioRepo.deleteCustom(key) }
 
-    fun saveCustomTheme(name: String) = launch {
-        if (studioRepo.saveCustom(name)) notify("Saved \"${name.trim()}\" and synced it to the watch") else notify("Enter a theme name first")
+    fun saveCustomTheme(target: ThemeTarget, name: String) = launch {
+        if (studioRepo.saveCustom(target, name)) {
+            val suffix = if (target == ThemeTarget.WATCH) " and synced to watch" else " for phone map"
+            notify("Saved \"${name.trim()}\"$suffix")
+        } else {
+            notify("Enter a theme name first")
+        }
     }
 
     fun refreshRegions() {

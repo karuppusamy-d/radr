@@ -43,11 +43,12 @@ private fun darkTones(seed: AppSeed) = when (seed) {
     AppSeed.VIOLET -> SeedTones(0xFFD0BCFF, 0xFF381E72, 0xFF4F378B, 0xFFEADDFF, 0xFF332D41, 0xFFE8DEF8)
 }
 
+// Softer, lower-chroma light palette so light mode feels airy and calm instead of heavily saturated.
 private fun lightTones(seed: AppSeed) = when (seed) {
-    AppSeed.EMERALD -> SeedTones(0xFF006C38, 0xFFFFFFFF, 0xFFB8F3C9, 0xFF00210E, 0xFFD3EBDA, 0xFF102B1C)
-    AppSeed.CYAN -> SeedTones(0xFF006876, 0xFFFFFFFF, 0xFFA8EEFF, 0xFF001F24, 0xFFCCE8EE, 0xFF0B2429)
-    AppSeed.AMBER -> SeedTones(0xFF934B00, 0xFFFFFFFF, 0xFFFFDCC2, 0xFF301400, 0xFFF5DFCE, 0xFF2B1A0E)
-    AppSeed.VIOLET -> SeedTones(0xFF6750A4, 0xFFFFFFFF, 0xFFEADDFF, 0xFF21005D, 0xFFE8DEF8, 0xFF1D192B)
+    AppSeed.EMERALD -> SeedTones(0xFF217A55, 0xFFFFFFFF, 0xFFE1F2E8, 0xFF14422F, 0xFFEBF2EE, 0xFF284739)
+    AppSeed.CYAN -> SeedTones(0xFF1F6E80, 0xFFFFFFFF, 0xFFE0F0F4, 0xFF143C46, 0xFFEBF2F4, 0xFF24434C)
+    AppSeed.AMBER -> SeedTones(0xFF9C5E28, 0xFFFFFFFF, 0xFFF7EADF, 0xFF4B2B0E, 0xFFF4EFEA, 0xFF4B3725)
+    AppSeed.VIOLET -> SeedTones(0xFF695B96, 0xFFFFFFFF, 0xFFEDE8F6, 0xFF2F254E, 0xFFF0EEF5, 0xFF39324B)
 }
 
 fun radrColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
@@ -97,33 +98,33 @@ fun radrColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
         onPrimary = Color(t.onPrimary),
         primaryContainer = Color(t.primaryContainer),
         onPrimaryContainer = Color(t.onPrimaryContainer),
-        secondary = Color(t.onSecondaryContainer),
+        secondary = Color(0xFF4F5D57),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(t.secondaryContainer),
         onSecondaryContainer = Color(t.onSecondaryContainer),
-        tertiary = Color(0xFF9A4700),
+        tertiary = Color(0xFF9C5D2D),
         onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFFFE0C4),
-        onTertiaryContainer = Color(0xFF331200),
-        background = Color(0xFFF7F9FC),
-        onBackground = Color(0xFF181C22),
-        surface = Color(0xFFF7F9FC),
-        onSurface = Color(0xFF181C22),
-        surfaceVariant = Color(0xFFE2E7F0),
-        onSurfaceVariant = Color(0xFF464D5C),
-        surfaceDim = Color(0xFFD8DFE9),
+        tertiaryContainer = Color(0xFFF8EBE0),
+        onTertiaryContainer = Color(0xFF4A280E),
+        background = Color(0xFFFAFBFD),
+        onBackground = Color(0xFF1C2028),
+        surface = Color(0xFFFAFBFD),
+        onSurface = Color(0xFF1C2028),
+        surfaceVariant = Color(0xFFECEFF4),
+        onSurfaceVariant = Color(0xFF5D6574),
+        surfaceDim = Color(0xFFE4E8F0),
         surfaceBright = Color(0xFFFFFFFF),
         surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFF1F4F9),
-        surfaceContainer = Color(0xFFEAEEF5),
-        surfaceContainerHigh = Color(0xFFE2E7F0),
-        surfaceContainerHighest = Color(0xFFD8DFE9),
-        outline = Color(0xFF747B8C),
-        outlineVariant = Color(0xFFCFD6E3),
-        error = Color(0xFFBA1A1A),
+        surfaceContainerLow = Color(0xFFF5F7FA),
+        surfaceContainer = Color(0xFFF1F3F7),
+        surfaceContainerHigh = Color(0xFFEAEDF3),
+        surfaceContainerHighest = Color(0xFFE2E6EE),
+        outline = Color(0xFF8C94A3),
+        outlineVariant = Color(0xFFDDE2EB),
+        error = Color(0xFFB83838),
         onError = Color(0xFFFFFFFF),
-        errorContainer = Color(0xFFFFDAD6),
-        onErrorContainer = Color(0xFF410002),
+        errorContainer = Color(0xFFFCE9E8),
+        onErrorContainer = Color(0xFF5A1919),
         inverseSurface = Color(0xFF2D3138),
         inverseOnSurface = Color(0xFFEFF1F7),
         inversePrimary = Color(darkTones(seed).primary),
@@ -134,7 +135,7 @@ fun radrColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
 private fun extendedColors(dark: Boolean) = if (dark) {
     RadrExtendedColors(Color(0xFFFFB77C), Color(0xFF4C2700), Color(0xFF5C2D00), Color(0xFFFFDCC2), Color(0xCC111318))
 } else {
-    RadrExtendedColors(Color(0xFF9A4700), Color(0xFFFFFFFF), Color(0xFFFFE0C4), Color(0xFF331200), Color(0xCCF7F9FC))
+    RadrExtendedColors(Color(0xFFA05D22), Color(0xFFFFFFFF), Color(0xFFF9EDE2), Color(0xFF4C2A0C), Color(0xCCFAFBFD))
 }
 
 @Composable

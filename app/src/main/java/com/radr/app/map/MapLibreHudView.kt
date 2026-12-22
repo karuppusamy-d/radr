@@ -73,6 +73,13 @@ private class CameraMemory(var handledRecenter: Int) {
     var placedOnRegionOnly = false
 }
 
+internal fun shouldAutoFitRoute(
+    routePointCount: Int,
+    following: Boolean,
+    navigating: Boolean,
+    alreadyFitted: Boolean,
+): Boolean = routePointCount >= 2 && !navigating && !following && !alreadyFitted
+
 @Composable
 fun MapLibreHudView(
     pmtilesFile: File?,
@@ -86,12 +93,15 @@ fun MapLibreHudView(
     onMapLongClick: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
     recenterRequests: Int = 0,
+    onUserPannedMap: () -> Unit = {},
+    navigating: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val latestLongClick by rememberUpdatedState(onMapLongClick)
+    val latestUserPanned by rememberUpdatedState(onUserPannedMap)
     val latestSpec by rememberUpdatedState(spec)
     val tokens = spec.effectiveTokens
     val backgroundArgb = SidecarColors.toArgb(tokens.background)
@@ -144,6 +154,7 @@ fun MapLibreHudView(
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     memory.cameraPlaced = true
                     memory.placedOnRegionOnly = false
+                    latestUserPanned()
                 }
             }
             map = readyMap
@@ -151,20 +162,41 @@ fun MapLibreHudView(
         onDispose { disposed = true }
     }
 
-    // Token edits and overlay toggles are applied live below; only the tile file or the flat/extruded building switch restyles.
-    val extrudeBuildings = spec.camera3d && pmtilesFile != null
-    LaunchedEffect(map, pmtilesFile?.absolutePath, extrudeBuildings) {
+    // Token edits and overlay toggles are applied live below; restyle only when the tile source or flat/extruded building switch changes.
+    val basemap = spec.basemap
+    val extrudeBuildings = spec.camera3d && (
+        pmtilesFile != null ||
+            basemap.normalizedPmtilesUrl() != null ||
+            basemap.tileJsonVectorUrl != null
+        )
+    val styleKey = listOf(
+        pmtilesFile?.absolutePath,
+        basemap.sourceType.name,
+        basemap.customPmtilesPath,
+        basemap.tileServerKind.name,
+        basemap.tileServerUrl,
+        extrudeBuildings,
+    )
+    LaunchedEffect(map, styleKey) {
         val readyMap = map ?: return@LaunchedEffect
         val generation = ++memory.styleGeneration
         loadedStyle = null
         val current = latestSpec
         val accent = current.effectiveTokens.hudAccent
-        val builder = Style.Builder()
-            .fromJson(OfflineMapStyleBuilder.buildStyleJson(pmtilesFile, current))
+        val builder = if (current.basemap.isExternalStyleJson) {
+            Style.Builder().fromUri(current.basemap.tileServerUrl.trim())
+        } else {
+            Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(pmtilesFile, current))
+        }
             .withImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accent, density.density))
             .withImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accent, density.density))
         readyMap.setStyle(builder) { style ->
-            if (generation == memory.styleGeneration) loadedStyle = style
+            if (generation == memory.styleGeneration) {
+                if (current.basemap.isExternalStyleJson) {
+                    MapStyleRuntime.ensureExternalOverlayLayers(style, current.effectiveTokens)
+                }
+                loadedStyle = style
+            }
         }
     }
 
@@ -172,7 +204,11 @@ fun MapLibreHudView(
     val region by produceState<PmtilesRegion?>(initialValue = null, pmtilesFile?.absolutePath) {
         value = pmtilesFile?.let { file -> withContext(Dispatchers.IO) { PmtilesRegionCache.regionFor(file) } }
     }
-    LaunchedEffect(style, tokens) { style?.let { MapStyleRuntime.applyTokens(it, tokens) } }
+    LaunchedEffect(style, tokens) {
+        style?.let {
+            if (!latestSpec.basemap.isExternalStyleJson) MapStyleRuntime.applyTokens(it, tokens)
+        }
+    }
     LaunchedEffect(style, tokens.hudAccent) {
         style?.let { MapStyleRuntime.updateRiderImages(it, tokens.hudAccent, density.density) }
     }
@@ -212,13 +248,16 @@ fun MapLibreHudView(
         readyMap.animateCamera(CameraUpdateFactory.tiltTo(tilt), CAMERA_EASE_MS)
     }
 
-    LaunchedEffect(map, routeGeometry, following) {
+    LaunchedEffect(map, routeGeometry, following, navigating) {
         val readyMap = map ?: return@LaunchedEffect
         if (routeGeometry.size < 2) {
             memory.lastFittedRoute = null
             return@LaunchedEffect
         }
-        if (following || memory.lastFittedRoute == routeGeometry) return@LaunchedEffect
+        // Only auto-fit in route preview; panning during active navigation must preserve the rider's viewport.
+        if (!shouldAutoFitRoute(routeGeometry.size, following, navigating, memory.lastFittedRoute == routeGeometry)) {
+            return@LaunchedEffect
+        }
         memory.lastFittedRoute = routeGeometry
         memory.cameraPlaced = true
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)

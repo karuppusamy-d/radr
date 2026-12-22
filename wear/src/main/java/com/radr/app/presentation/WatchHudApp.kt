@@ -67,10 +67,10 @@ import com.radr.app.presentation.theme.White
 import com.radr.app.radar.RadarHudMath
 import com.radr.app.radar.RadarScene
 import com.radr.app.sidecar.WatchHudUiState
-import com.radr.app.sidecar.WatchServiceDegradedReason
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -85,6 +85,10 @@ class WatchHudActions(
     val onNextTheme: () -> Unit = {},
     val onCycleHudStyle: () -> Unit = {},
     val onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    val onToggleFreeRoam: (Boolean) -> Unit = {},
+    val onToggleHaptics: (Boolean) -> Unit = {},
+    val onToggleUnits: () -> Unit = {},
+    val onToggleMirrorHazards: (Boolean) -> Unit = {},
     val onConfirmStop: (String) -> Unit = {},
     val onEnableNotifications: () -> Unit = {},
     val onResumeService: () -> Unit = {},
@@ -101,29 +105,42 @@ fun WatchHudApp(
     RadrWearTheme(tokens = state.themeTokens, ambient = isAmbient) {
         AppScaffold {
             var controlsOpen by rememberSaveable { mutableStateOf(false) }
+            var prefsOpen by rememberSaveable { mutableStateOf(false) }
             var confirmStop by remember { mutableStateOf(false) }
             val sid = state.activeSessionId
-            val showControls = controlsOpen && !isAmbient && sid != null && state.sessionState.isActiveSession()
-            BackHandler(enabled = showControls) { controlsOpen = false }
+            val showPrefs = prefsOpen && !isAmbient
+            val showControls = !showPrefs && controlsOpen && !isAmbient && sid != null && state.sessionState.isActiveSession()
+            BackHandler(enabled = showPrefs || showControls) {
+                if (showPrefs) prefsOpen = false else controlsOpen = false
+            }
 
-            if (showControls) {
-                HudControlsScreen(
+            when {
+                showPrefs -> WatchPreferencesScreen(
+                    state = state,
+                    notificationsGranted = notificationsGranted,
+                    actions = actions,
+                    onBack = { prefsOpen = false },
+                )
+
+                showControls -> HudControlsScreen(
                     state = state,
                     notificationsGranted = notificationsGranted,
                     onNextTheme = actions.onNextTheme,
                     onCycleHudStyle = actions.onCycleHudStyle,
+                    onOpenPreferences = { prefsOpen = true },
                     onToggleKeepScreenOn = actions.onToggleKeepScreenOn,
                     onEnableNotifications = actions.onEnableNotifications,
                     onStop = { confirmStop = true },
                     onBack = { controlsOpen = false },
                 )
-            } else {
-                HudScreen(
+
+                else -> HudScreen(
                     state = state,
                     isAmbient = isAmbient,
                     isRound = isRound,
                     notificationsGranted = notificationsGranted,
                     onOpenControls = { controlsOpen = true },
+                    onOpenPreferences = { prefsOpen = true },
                     onEnableNotifications = actions.onEnableNotifications,
                     onResumeService = actions.onResumeService,
                     onNextTheme = actions.onNextTheme,
@@ -132,16 +149,30 @@ fun WatchHudApp(
                 )
             }
 
+            val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
             AlertDialog(
                 visible = confirmStop && sid != null && !isAmbient,
                 onDismissRequest = { confirmStop = false },
-                title = { Text("End navigation?") },
-                text = { Text("The phone ends this ride and clears the watch HUD.") },
+                title = { Text(if (isFreeRoam) "Stop free-roam?" else "End navigation?") },
+                text = {
+                    Text(
+                        if (isFreeRoam) {
+                            "Stops streaming the live minimap from your phone."
+                        } else {
+                            "The phone ends this ride and clears the watch HUD."
+                        },
+                    )
+                },
                 confirmButton = {
                     AlertDialogDefaults.ConfirmButton(onClick = {
                         confirmStop = false
                         controlsOpen = false
-                        sid?.let(actions.onConfirmStop)
+                        prefsOpen = false
+                        if (isFreeRoam) {
+                            actions.onToggleFreeRoam(false)
+                        } else {
+                            sid?.let(actions.onConfirmStop)
+                        }
                     })
                 },
                 dismissButton = { AlertDialogDefaults.DismissButton(onClick = { confirmStop = false }) },
@@ -157,6 +188,7 @@ private fun HudScreen(
     isRound: Boolean,
     notificationsGranted: Boolean,
     onOpenControls: () -> Unit,
+    onOpenPreferences: () -> Unit,
     onEnableNotifications: () -> Unit,
     onResumeService: () -> Unit,
     onNextTheme: () -> Unit,
@@ -164,7 +196,7 @@ private fun HudScreen(
     onDone: () -> Unit,
 ) {
     val active = state.sessionState.isActiveSession()
-    // The HUD carries its own ETA, so the clock is hidden while riding to keep the top pill clear.
+    // The HUD carries its own ETA/speed, so the clock is hidden while riding to keep the top pill clear.
     ScreenScaffold(timeText = if (active) ({}) else null) { _ ->
         Box(
             modifier = Modifier
@@ -181,9 +213,19 @@ private fun HudScreen(
             val radarScene = remember(state.route, state.corridor) { RadarScene.build(state.route, state.corridor) }
             val wantsRadar = state.hudStyle != WatchHudStyle.TURN_ONLY
             when {
-                state.sessionState == SessionState.IDLE -> IdleHud(state, isAmbient, notificationsGranted, onEnableNotifications)
+                state.sessionState == SessionState.IDLE -> IdleHud(
+                    state = state,
+                    isAmbient = isAmbient,
+                    notificationsGranted = notificationsGranted,
+                    onEnableNotifications = onEnableNotifications,
+                    onOpenPreferences = onOpenPreferences,
+                )
                 state.sessionState == SessionState.ARRIVED -> ArrivedHud(state, isAmbient, onDone)
                 state.clearGuidance -> SignalLostHud(isAmbient)
+                state.sessionState == SessionState.FREE_ROAM && wantsRadar && state.canDrawRadar && radarScene != null ->
+                    RadarHud(state, radarScene, isAmbient, isRound)
+                state.sessionState == SessionState.FREE_ROAM ->
+                    FreeRoamFallbackHud(state, isAmbient, onOpenPreferences)
                 wantsRadar && state.canDrawRadar && radarScene != null -> RadarHud(state, radarScene, isAmbient, isRound)
                 else -> TurnOnlyHud(state, isAmbient, onNextTheme, onStop)
             }
@@ -253,9 +295,10 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
         animator.animateTo(target, if (shouldSnapPose(animator.current, target, isAmbient)) 0 else 450)
     }
 
+    val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     val status = statusFor(state)
-    val progress = RadarHudMath.legProgress(state.distanceToManeuverMeters, state.legDistanceMeters)
+    val progress = if (isFreeRoam) null else RadarHudMath.legProgress(state.distanceToManeuverMeters, state.legDistanceMeters)
     // The M3 indicator observes its lambda as snapshot state; a captured plain Float would freeze the arc at its first value.
     val progressState = rememberUpdatedState(progress ?: 0f)
 
@@ -287,27 +330,79 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (isAmbient) {
-                AmbientManeuver(state)
-            } else {
-                ManeuverPill(
-                    maneuverType = state.maneuverType,
-                    distanceText = distanceText(state),
-                    roadName = state.roadName,
-                    accent = accent,
-                    tone = status?.second ?: HudTone.NORMAL,
-                )
-                status?.let { (text, tone) -> StatusPill(text, tone) }
+            when {
+                isFreeRoam && isAmbient -> {
+                    Text("FREE ROAM", color = AmbientInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+                isFreeRoam -> {
+                    StatusPill(text = status?.first ?: "FREE ROAM", tone = status?.second ?: HudTone.NORMAL)
+                }
+                isAmbient -> AmbientManeuver(state)
+                else -> {
+                    ManeuverPill(
+                        maneuverType = state.maneuverType,
+                        distanceText = distanceText(state),
+                        roadName = state.roadName,
+                        accent = accent,
+                        tone = status?.second ?: HudTone.NORMAL,
+                    )
+                    status?.let { (text, tone) -> StatusPill(text, tone) }
+                }
             }
         }
         if (!isAmbient) {
             TelemetryPill(
-                text = HudFormatters.telemetry(state.speedKmh, state.unitSystem, state.etaEpochSeconds),
+                text = HudFormatters.telemetry(state.speedKmh, state.unitSystem, if (isFreeRoam) null else state.etaEpochSeconds),
                 accent = accent,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = maxHeight * 0.1f),
             )
+        }
+    }
+}
+
+@Composable
+private fun FreeRoamFallbackHud(
+    state: WatchHudUiState,
+    isAmbient: Boolean,
+    onOpenPreferences: () -> Unit,
+) {
+    val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
+    val status = statusFor(state)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (!isAmbient) status?.let { (text, tone) -> StatusPill(text, tone) }
+        Text("FREE ROAM", color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = HudFormatters.speed(state.speedKmh, state.unitSystem),
+            color = if (isAmbient) AmbientInk else White,
+            style = MaterialTheme.typography.numeralSmall,
+            maxLines = 1,
+        )
+        if (!isAmbient) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (state.hudStyle == WatchHudStyle.TURN_ONLY) {
+                    "Switch to Chase Radar in Prefs to show roads"
+                } else {
+                    "Waiting for phone GPS & offline map corridor..."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyExtraSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            if (state.hudStyle == WatchHudStyle.TURN_ONLY) {
+                Spacer(Modifier.height(6.dp))
+                CompactButton(onClick = onOpenPreferences, label = { Text("PREFS") })
+            }
         }
     }
 }
@@ -386,6 +481,7 @@ private fun IdleHud(
     isAmbient: Boolean,
     notificationsGranted: Boolean,
     onEnableNotifications: () -> Unit,
+    onOpenPreferences: () -> Unit,
 ) {
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     Column(
@@ -399,11 +495,11 @@ private fun IdleHud(
             Image(
                 painter = painterResource(R.drawable.ic_radr_apex),
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(32.dp),
             )
         }
-        Text("RADR READY", color = accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.height(4.dp))
+        Text("RADR READY", color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
         Text(
             "Start route on phone",
             color = if (isAmbient) AmbientInk else White,
@@ -417,10 +513,11 @@ private fun IdleHud(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (!notificationsGranted) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Notifications off - AOD may close HUD",
                     color = MaterialTheme.colorScheme.tertiary,
@@ -429,7 +526,21 @@ private fun IdleHud(
                     maxLines = 2,
                 )
                 Spacer(Modifier.height(4.dp))
-                CompactButton(onClick = onEnableNotifications, label = { Text("ENABLE") })
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactButton(onClick = onEnableNotifications, label = { Text("ENABLE") })
+                    CompactButton(
+                        onClick = onOpenPreferences,
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        label = { Text("PREFS") },
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(6.dp))
+                CompactButton(
+                    onClick = onOpenPreferences,
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    label = { Text("PREFS") },
+                )
             }
         }
     }
@@ -498,6 +609,7 @@ private fun HudControlsScreen(
     notificationsGranted: Boolean,
     onNextTheme: () -> Unit,
     onCycleHudStyle: () -> Unit,
+    onOpenPreferences: () -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onEnableNotifications: () -> Unit,
     onStop: () -> Unit,
@@ -506,6 +618,7 @@ private fun HudControlsScreen(
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     val nextTheme = nextThemeLabel(state)
+    val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
     ScreenScaffold(
         scrollState = listState,
         edgeButton = {
@@ -557,6 +670,19 @@ private fun HudControlsScreen(
                 )
             }
             item {
+                Button(
+                    onClick = onOpenPreferences,
+                    label = { Text("Preferences", maxLines = 1) },
+                    secondaryLabel = { Text("Synced with phone", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
                 SwitchButton(
                     checked = state.keepScreenOn,
                     onCheckedChange = onToggleKeepScreenOn,
@@ -593,7 +719,7 @@ private fun HudControlsScreen(
             item {
                 Button(
                     onClick = onStop,
-                    label = { Text("End ride", maxLines = 1) },
+                    label = { Text(if (isFreeRoam) "Stop free-roam" else "End ride", maxLines = 1) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -604,6 +730,163 @@ private fun HudControlsScreen(
                         .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
                         .fillMaxWidth(),
                 )
+            }
+        }
+    }
+}
+
+// Bidirectional watch preferences screen synced with the phone over Sidecar v1 (/radr/v1/cmd & /radr/v1/settings).
+@Composable
+private fun WatchPreferencesScreen(
+    state: WatchHudUiState,
+    notificationsGranted: Boolean,
+    actions: WatchHudActions,
+    onBack: () -> Unit,
+) {
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    val nextTheme = nextThemeLabel(state)
+    ScreenScaffold(
+        scrollState = listState,
+        edgeButton = {
+            EdgeButton(
+                onClick = onBack,
+                modifier = Modifier.scrollable(
+                    listState,
+                    orientation = Orientation.Vertical,
+                    reverseDirection = true,
+                    overscrollEffect = rememberOverscrollEffect(),
+                ),
+            ) {
+                Text("Back")
+            }
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+            item {
+                ListHeader(
+                    modifier = Modifier.transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                ) {
+                    Text("Preferences", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            item {
+                SwitchButton(
+                    checked = state.freeRoamMap,
+                    onCheckedChange = actions.onToggleFreeRoam,
+                    label = { Text("Free-roam map", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = {
+                        Text(
+                            if (state.freeRoamMap) "Map without nav" else "Nav only",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                Button(
+                    onClick = actions.onNextTheme,
+                    label = { Text("Watch theme", maxLines = 1) },
+                    secondaryLabel = { Text("${state.themeTokens.label} -> $nextTheme", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                Button(
+                    onClick = actions.onCycleHudStyle,
+                    label = { Text("HUD style", maxLines = 1) },
+                    secondaryLabel = { Text(HudFormatters.hudStyle(state.hudStyle), maxLines = 1) },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                SwitchButton(
+                    checked = state.hapticsEnabled,
+                    onCheckedChange = actions.onToggleHaptics,
+                    label = { Text("Wrist haptics", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(if (state.hapticsEnabled) "Turn pulses on" else "Muted", maxLines = 1) },
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                Button(
+                    onClick = actions.onToggleUnits,
+                    label = { Text("Units", maxLines = 1) },
+                    secondaryLabel = {
+                        Text(
+                            if (state.unitSystem == UnitSystem.IMPERIAL) "Imperial (mi)" else "Metric (km)",
+                            maxLines = 1,
+                        )
+                    },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                SwitchButton(
+                    checked = state.mirrorHazards,
+                    onCheckedChange = actions.onToggleMirrorHazards,
+                    label = { Text("Mirror hazards", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(if (state.mirrorHazards) "Show on radar" else "Hidden", maxLines = 1) },
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            item {
+                SwitchButton(
+                    checked = state.keepScreenOn,
+                    onCheckedChange = actions.onToggleKeepScreenOn,
+                    label = { Text("Keep screen on", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(if (state.keepScreenOn) "Prevents sleep" else "Watch timeout", maxLines = 1) },
+                    transformation = SurfaceTransformation(spec),
+                    modifier = Modifier
+                        .transformedHeight(this, spec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                        .fillMaxWidth(),
+                )
+            }
+            if (!notificationsGranted) {
+                item {
+                    Button(
+                        onClick = actions.onEnableNotifications,
+                        label = { Text("Notifications off", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text("Needed for AOD", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        transformation = SurfaceTransformation(spec),
+                        modifier = Modifier
+                            .transformedHeight(this, spec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding)
+                            .fillMaxWidth(),
+                    )
+                }
             }
         }
     }

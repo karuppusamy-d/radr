@@ -1,8 +1,10 @@
 package com.radr.app.data
 
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPinsStore
+import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.ridelog.RideRecorder
@@ -75,6 +77,40 @@ class LocalDataStoresTest {
         val reloaded = pinsStore(file)
         reloaded.load()
         assertEquals(expected, reloaded.pins.value)
+    }
+
+    @Test
+    fun pinsSupportCustomListsAndUniqueHomeWorkRoles() = runTest {
+        val file = File(tmp.root, "saved_places_lists.json")
+        val store = pinsStore(file)
+        store.load()
+        assertEquals(SavedPlaceList.BUILT_IN.map { it.id }, store.lists.value.map { it.id })
+
+        val custom = store.createList("Mountain Passes")
+        assertNotNull(custom)
+        assertNull(store.createList("   "))
+
+        val pass = store.add("Nandi Hills", north(home, 500.0), listId = custom!!.id)
+        assertEquals(custom.id, pass.listId)
+
+        val homePin1 = store.setHomeOrWork(PinRole.HOME, "Apartment", home)
+        assertEquals(PinRole.HOME, homePin1.role)
+        val homePin2 = store.setHomeOrWork(PinRole.HOME, "New House", east(home, 300.0))
+        assertEquals(PinRole.HOME, homePin2.role)
+        assertEquals(1, store.pins.value.count { it.role == PinRole.HOME })
+
+        store.setPinRole(pass.id, PinRole.WORK)
+        assertEquals(PinRole.WORK, store.pins.value.first { it.id == pass.id }.role)
+
+        store.deleteList(custom.id)
+        assertFalse(store.lists.value.any { it.id == custom.id })
+        // Deleting a custom list moves its places back to Favorites instead of deleting them.
+        assertEquals(SavedPlaceList.FAVORITES_ID, store.pins.value.first { it.id == pass.id }.listId)
+
+        val reloaded = pinsStore(file)
+        reloaded.load()
+        assertEquals(store.pins.value, reloaded.pins.value)
+        assertEquals(store.lists.value, reloaded.lists.value)
     }
 
     @Test
@@ -305,6 +341,32 @@ class LocalDataStoresTest {
     fun malformedTrackDecodesToEmptyList() {
         assertTrue(rideEntry("x", startedAt = 0L).copy(encodedTrack = null).trackPoints().isEmpty())
         assertTrue(rideEntry("y", startedAt = 0L).copy(encodedTrack = "\u0001\u0002").trackPoints().isEmpty())
+    }
+
+    @Test
+    fun pinsReloadDeduplicatesHomeAndWorkRolesKeepingNewest() = runTest {
+        val file = File(tmp.root, "dup_roles.json")
+        file.writeText(
+            """
+            {
+              "version": 2,
+              "pins": [
+                {"id":"old-home","label":"Old Home","latitude":13.01,"longitude":80.21,"createdAtEpochMs":1000,"role":"HOME"},
+                {"id":"new-home","label":"New Home","latitude":13.02,"longitude":80.22,"createdAtEpochMs":2000,"role":"HOME"},
+                {"id":"old-work","label":"Old Work","latitude":13.03,"longitude":80.23,"createdAtEpochMs":1500,"role":"WORK"},
+                {"id":"new-work","label":"New Work","latitude":13.04,"longitude":80.24,"createdAtEpochMs":2500,"role":"WORK"}
+              ]
+            }
+            """.trimIndent(),
+        )
+        val store = pinsStore(file)
+        store.load()
+
+        val byId = store.pins.value.associateBy { it.id }
+        assertEquals(PinRole.HOME, byId.getValue("new-home").role)
+        assertEquals(PinRole.NONE, byId.getValue("old-home").role)
+        assertEquals(PinRole.WORK, byId.getValue("new-work").role)
+        assertEquals(PinRole.NONE, byId.getValue("old-work").role)
     }
 
     private fun rideEntry(id: String, startedAt: Long, distance: Int = 1_200) = RideLogEntry(

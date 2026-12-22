@@ -22,6 +22,7 @@ import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.ThemeTokensPayload
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.CancellationException
@@ -380,6 +381,41 @@ object WatchSidecarRuntime {
                 commandId = UUID.randomUUID().toString(),
                 type = CommandType.SET_HUD_STYLE,
                 hudStyle = style,
+                timestampMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun sendPrefsCommand(
+        context: Context,
+        unitSystem: UnitSystem? = null,
+        hapticsEnabled: Boolean? = null,
+        mirrorHazards: Boolean? = null,
+        freeRoamMap: Boolean? = null,
+    ) {
+        store.applyLocalPrefs(
+            unitSystem = unitSystem,
+            hapticsEnabled = hapticsEnabled,
+            mirrorHazards = mirrorHazards,
+            freeRoamMap = freeRoamMap,
+        )
+        runCatching {
+            WatchPreferencesRepository(context.applicationContext).savePrefsUpdate(
+                unitSystem = unitSystem,
+                hapticsEnabled = hapticsEnabled,
+                mirrorHazards = mirrorHazards,
+                freeRoamMap = freeRoamMap,
+            )
+        }
+        sendCommand(
+            context = context,
+            command = WatchCommandPayload(
+                commandId = UUID.randomUUID().toString(),
+                type = CommandType.SET_PREFS,
+                unitSystem = unitSystem,
+                hapticsEnabled = hapticsEnabled,
+                mirrorHazards = mirrorHazards,
+                freeRoamMap = freeRoamMap,
                 timestampMs = System.currentTimeMillis(),
             ),
         )

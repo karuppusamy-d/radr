@@ -38,24 +38,31 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.data.account.SyncScope
+import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
 import com.radr.app.ui.explore.ExploreUiState
 import com.radr.app.ui.explore.PinUi
-import com.radr.app.ui.saved.OfflineMapsUiState
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
 import com.radr.app.ui.settings.AccountActions
 import com.radr.app.ui.settings.AccountScreen
+import com.radr.app.ui.settings.AuthGateScreen
+import com.radr.app.ui.settings.CustomBasemapsContent
+import com.radr.app.ui.settings.OfflineMapsActions
+import com.radr.app.ui.settings.OfflineMapsContent
+import com.radr.app.ui.settings.OfflineMapsUiState
 import com.radr.app.ui.settings.SettingsActions
 import com.radr.app.ui.settings.SettingsDiagnostics
 import com.radr.app.ui.settings.SettingsScreen
 import com.radr.app.ui.settings.SettingsSub
 import com.radr.app.ui.studio.StudioActions
 import com.radr.app.ui.studio.StudioScreen
+import com.radr.app.ui.studio.StudioUpgradeDialog
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.flow.merge
 import java.util.Locale
@@ -63,14 +70,19 @@ import java.util.Locale
 enum class RadrTab(val title: String, val icon: ImageVector) {
     EXPLORE("Explore", RadrIcons.Map),
     SAVED("Saved", RadrIcons.Bookmark),
-    STUDIO("Studio", RadrIcons.Layers),
     SETTINGS("Settings", RadrIcons.Settings),
 }
 
 private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
 
 @Composable
-fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
+fun RadrApp(
+    app: RadrAppViewModel,
+    library: LibraryViewModel,
+    isDarkTheme: Boolean = true,
+    systemDarkTheme: Boolean = true,
+    onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val settings by app.settings.collectAsStateWithLifecycle()
     val settingsLoaded by app.settingsLoaded.collectAsStateWithLifecycle()
@@ -84,6 +96,7 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     val wifiOnlyDownloads by app.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val mapSpec by app.mapSpec.collectAsStateWithLifecycle()
     val isNavigating by app.isNavigating.collectAsStateWithLifecycle()
+    val isFreeRoamActive by app.isFreeRoamActive.collectAsStateWithLifecycle()
     val tick by app.liveTick.collectAsStateWithLifecycle()
     val status by app.statusSummary.collectAsStateWithLifecycle()
     val plan by app.plan.collectAsStateWithLifecycle()
@@ -94,16 +107,26 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     val currentFix by app.currentFix.collectAsStateWithLifecycle()
     val watchLink by app.watchLink.collectAsStateWithLifecycle()
     val pins by library.pins.collectAsStateWithLifecycle()
+    val placeLists by library.placeLists.collectAsStateWithLifecycle()
+    val homePin by library.homePin.collectAsStateWithLifecycle()
+    val workPin by library.workPin.collectAsStateWithLifecycle()
     val rides by library.rides.collectAsStateWithLifecycle()
     val account by library.account.collectAsStateWithLifecycle()
+    val accountLoaded by library.accountLoaded.collectAsStateWithLifecycle()
     val accountSummary by library.accountSummary.collectAsStateWithLifecycle()
     val accountStatus by library.accountStatus.collectAsStateWithLifecycle()
+    val accountStatusIsInfo by library.accountStatusIsInfo.collectAsStateWithLifecycle()
     val accountBusy by library.busy.collectAsStateWithLifecycle()
+    val pendingVerification by library.pendingVerification.collectAsStateWithLifecycle()
+    val passwordReset by library.passwordReset.collectAsStateWithLifecycle()
+    val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
-    var savedTab by rememberSaveable { mutableStateOf(SavedTab.PINS) }
+    var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
+    var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
+    var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
@@ -112,8 +135,17 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
-    LaunchedEffect(settingsSub) { if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink() }
-    LaunchedEffect(tab) { if (tab == RadrTab.SAVED) app.refreshRegions() }
+    LaunchedEffect(openAccountPending) {
+        if (openAccountPending) {
+            tab = RadrTab.SETTINGS
+            settingsSub = SettingsSub.ACCOUNT
+            library.consumeOpenAccountRequest()
+        }
+    }
+    LaunchedEffect(settingsSub) {
+        if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink()
+        if (settingsSub == SettingsSub.OFFLINE_MAPS) app.refreshRegions()
+    }
 
     fun fineLocationRationale(): Boolean =
         activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -151,6 +183,9 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
         }
     }
     val pmtilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(app::importRegion) }
+    val customBasemapPmtilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(app::importCustomBasemapPmtiles)
+    }
     val gpxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(library::importGpx) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
         uri?.let(library::exportPendingRide)
@@ -218,10 +253,12 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
         app.onLocationPermission(latest.fineLocationGranted)
         onPauseOrDispose { }
     }
-    // Ask once after the safety notice for missing location and notification permissions.
+    // Ask once after the safety notice and auth gate for missing location and notification permissions.
     var askedStartupPermissions by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(settingsLoaded, settings.safetyNoticeAccepted) {
-        if (!settingsLoaded || !settings.safetyNoticeAccepted || askedStartupPermissions) return@LaunchedEffect
+    LaunchedEffect(settingsLoaded, settings.safetyNoticeAccepted, accountLoaded, account.authGateCompleted) {
+        if (!settingsLoaded || !settings.safetyNoticeAccepted || !accountLoaded || !account.authGateCompleted || askedStartupPermissions) {
+            return@LaunchedEffect
+        }
         askedStartupPermissions = true
         val latest = readPhonePermissionState(context)
         permissionState = latest
@@ -245,15 +282,75 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
         settingsSub = sub
     }
 
+    fun openStudioWithGate() {
+        if (app.canEnterStudio()) {
+            openSettings(SettingsSub.STUDIO)
+        } else {
+            showStudioUpgradeDialog = true
+        }
+    }
+
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
+
+    val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
+    val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
+        onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
+        appDarkTheme = isDarkTheme,
+        mapSpec = mapSpec,
+    )
+    LaunchedEffect(useDarkStatusBarIcons) {
+        onStatusBarDarkIconsChanged(useDarkStatusBarIcons)
+    }
+
+    // Show the login/guest gate once after the safety notice on fresh installs.
+    if (showAuthGate) {
+        AuthGateScreen(
+            firebaseConfigured = account.firebaseConfigured,
+            googleSignInConfigured = account.googleSignInConfigured,
+            pendingVerification = pendingVerification,
+            passwordReset = passwordReset,
+            status = accountStatus,
+            statusIsInfo = accountStatusIsInfo,
+            busy = accountBusy,
+            onSignInWithGoogle = { library.signInWithGoogle(context) },
+            onSignIn = library::signInWithEmailPassword,
+            onSignUp = library::signUpWithEmailPassword,
+            onResendVerification = library::resendVerificationEmail,
+            onCheckVerification = library::checkEmailVerification,
+            onApplyVerificationCode = library::applyEmailVerificationCode,
+            onCancelVerification = library::cancelEmailVerification,
+            onOpenPasswordReset = library::openPasswordReset,
+            onClosePasswordReset = library::closePasswordReset,
+            onSendPasswordReset = library::sendPasswordReset,
+            onVerifyPasswordResetCode = library::verifyPasswordResetCode,
+            onConfirmPasswordReset = library::confirmPasswordReset,
+            onContinueAsGuest = library::continueAsGuest,
+        )
+        return
+    }
 
     BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
         if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
     }
 
+    val listNameById = remember(placeLists) { placeLists.associate { it.id to it.name } }
     val pinUis = pins.map { pin ->
-        PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point)
+        PinUi(
+            id = pin.id,
+            label = pin.label,
+            subtitle = String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude),
+            point = pin.point,
+            role = pin.role,
+            listName = listNameById[pin.listId],
+        )
     }
+    val homePinUi = homePin?.let { pin ->
+        PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point, pin.role, listNameById[pin.listId])
+    }
+    val workPinUi = workPin?.let { pin ->
+        PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point, pin.role, listNameById[pin.listId])
+    }
+    val showProBadgeForStudio = !app.canEnterStudio()
     val hideBottomBar = tab == RadrTab.EXPLORE && isNavigating
 
     Scaffold(
@@ -285,13 +382,19 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                     state = ExploreUiState(
                         settings = settings,
                         spec = mapSpec,
+                        activePhoneThemeKey = studio.phoneActiveKey,
+                        showProBadgeForStudio = showProBadgeForStudio,
                         region = activeRegion,
                         plan = plan,
                         isNavigating = isNavigating,
+                        isFreeRoamActive = isFreeRoamActive,
                         rideRoute = rideRoute,
                         tick = tick,
                         status = status,
                         pins = pinUis,
+                        placeLists = placeLists,
+                        homePin = homePinUi,
+                        workPin = workPinUi,
                         account = accountSummary,
                         recoverable = recoverable,
                         isMotionLocked = motionLocked,
@@ -303,12 +406,21 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
                         onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                        onOpenOfflineMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },
+                        onOpenBasemaps = { openSettings(SettingsSub.BASEMAPS) },
+                        onOpenSavedPlaces = {
+                            savedTab = SavedTab.PLACES
+                            openTab(RadrTab.SAVED)
+                        },
                         onProfile = app::setRiderProfile,
+                        onSelectPhoneTheme = { key ->
+                            app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                            app.selectTheme(ThemeTarget.PHONE, key)
+                        },
                         onToggleOverlay = app::toggleOverlay,
                         onToggleCamera = { app.setCamera3d(!settings.camera3d) },
-                        onOpenStudio = { openTab(RadrTab.STUDIO) },
+                        onOpenStudio = ::openStudioWithGate,
                         onApplyPreset = app::applyPreset,
-                        onBaseStyle = app::setBaseStyle,
                         onMirrorHazards = app::setMirrorHazards,
                         onSearchQuery = app::search,
                         onSearchResult = { result ->
@@ -321,13 +433,18 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                             app.planRouteTo(pin.point, pin.label)
                         },
                         onClearPlan = app::clearPlan,
-                        onSavePin = { plan.destination?.let { library.savePin(plan.label ?: "Dropped pin", it) } },
+                        onSavePlace = { label, listId, role ->
+                            plan.destination?.let { point ->
+                                library.savePin(label = label, point = point, listId = listId, role = role)
+                            }
+                        },
                         onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         onEndRide = app::stopRide,
                         onResumeRecovered = { app.resumeRecovered()?.let { startWithPermission(it, false) } },
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
+                        onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
                     ),
                     contentPadding = innerPadding,
                 )
@@ -349,18 +466,12 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                         RadrTab.SAVED -> SavedScreen(
                             tab = savedTab,
                             pins = pins,
-                            mapsState = OfflineMapsUiState(
-                                regions = regions,
-                                activeRegionName = activeRegion?.fileName,
-                                catalog = regionCatalog,
-                                catalogLoading = catalogLoading,
-                                downloads = regionDownloads,
-                                entitlement = entitlement,
-                                wifiOnlyDownloads = wifiOnlyDownloads,
-                            ),
+                            placeLists = placeLists,
+                            homePin = homePin,
+                            workPin = workPin,
                             rides = rides,
                             units = settings.unitSystem,
-                            syncLabel = if (account.isSignedIn) account.syncBadge else "Local Only",
+                            syncLabel = if (account.isSignedIn) account.syncBadge else if (account.isGuest) "Guest" else "Local Only",
                             actions = SavedActions(
                                 onTab = { savedTab = it },
                                 onRouteToPin = { pin ->
@@ -368,39 +479,23 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                     app.planRouteTo(pin.point, pin.label)
                                     openTab(RadrTab.EXPLORE)
                                 },
+                                onSetPinRole = library::setPinRole,
+                                onMovePinToList = library::movePinToList,
+                                onCreateList = library::createList,
+                                onDeleteList = library::deleteList,
                                 onRemovePin = library::removePin,
                                 onDropPin = { openTab(RadrTab.EXPLORE) },
                                 onImportGpx = ::importGpx,
-                                onSelectRegion = app::selectRegion,
-                                onDeleteRegion = app::deleteRegion,
-                                onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
-                                onRefreshCatalog = app::refreshCatalog,
-                                onDownloadRegion = app::downloadRegion,
-                                onPauseDownload = app::pauseRegionDownload,
-                                onResumeDownload = app::resumeRegionDownload,
-                                onRetryDownload = app::retryRegionDownload,
-                                onCancelDownload = app::cancelRegionDownload,
-                                onWifiOnlyDownloads = app::setWifiOnlyDownloads,
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
                                 onRemoveRide = library::removeRide,
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                             ),
                             contentPadding = innerPadding,
                         )
-                        RadrTab.STUDIO -> StudioScreen(
-                            studio = studio,
-                            actions = StudioActions(
-                                onSelect = app::selectTheme,
-                                onEdit = app::editTheme,
-                                onSave = app::saveCustomTheme,
-                                onDelete = app::deleteCustomTheme,
-                                onReset = app::resetTheme,
-                            ),
-                            contentPadding = innerPadding,
-                        )
                         RadrTab.SETTINGS -> SettingsScreen(
                             sub = settingsSub,
                             settings = settings,
+                            isDarkTheme = isDarkTheme,
                             account = accountSummary,
                             watchLink = watchLink,
                             diagnostics = SettingsDiagnostics(
@@ -408,21 +503,20 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                 durableSnapshots = app.publishCount(),
                                 cloudEvents = account.lastSyncEpochMs?.let { "Last ${RadrFormat.clock(it)}" } ?: "None (local only)",
                                 regionCount = regions.size,
-                                activeRegionName = activeRegion?.fileName,
+                                activeRegionName = activeRegion?.displayName,
+                                phoneThemeLabel = studio.phoneActiveTokens.label,
+                                watchThemeLabel = studio.activeTokens.label,
+                                showProBadgeForStudio = showProBadgeForStudio,
                             ),
                             actions = SettingsActions(
                                 onOpenSub = { settingsSub = it },
                                 onBack = { settingsSub = null },
-                                onOpenStudio = { openTab(RadrTab.STUDIO) },
-                                onOpenOfflineMaps = {
-                                    savedTab = SavedTab.MAPS
-                                    openTab(RadrTab.SAVED)
-                                },
+                                onOpenStudio = ::openStudioWithGate,
                                 onImportGpx = ::importGpx,
                                 onShowSafetyNotice = { showSafety = true },
                                 onForceResync = app::forceWatchResync,
                                 onRefreshWatch = app::refreshWatchLink,
-                                onDarkTheme = app::setDarkTheme,
+                                onThemeMode = { mode -> app.setThemeMode(mode, systemDarkTheme) },
                                 onSeed = app::setSeed,
                                 onProfile = app::setRiderProfile,
                                 onUnits = app::setUnitSystem,
@@ -430,6 +524,13 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                                 onMotionLockout = app::setMotionLockout,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
+                                onWatchFreeRoamMap = { enabled ->
+                                    if (enabled && !permissionState.fineLocationGranted) {
+                                        requestLocationPermission()
+                                    }
+                                    app.setWatchFreeRoamMap(enabled)
+                                },
+                                onDeveloperReplay = app::setDeveloperReplayEnabled,
                                 onHudStyle = app::setHudStyle,
                                 onCamera3d = app::setCamera3d,
                                 onRequestLocationPermission = ::requestLocationPermission,
@@ -441,21 +542,93 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                             accountContent = {
                                 AccountScreen(
                                     account = account,
+                                    pendingVerification = pendingVerification,
+                                    passwordReset = passwordReset,
                                     scopeDetails = mapOf(
-                                        SyncScope.SAVED_PINS_ROUTES to "${pins.size} saved places",
-                                        SyncScope.THEMES_LAYERS to "${settings.mapBaseStyle.title} + per-layer tokens",
+                                        SyncScope.SAVED_PINS_ROUTES to "${pins.size} saved places in ${placeLists.size} lists",
+                                        SyncScope.THEMES_LAYERS to "Phone: ${studio.phoneActiveTokens.label} | Watch: ${studio.activeTokens.label}",
                                         SyncScope.RIDER_WATCH_PREFS to "${RadrFormat.hudStyle(settings.hudStyle)}, ${if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial" else "Metric"}",
                                         SyncScope.RIDE_HISTORY to "Optional private trip archive",
                                     ),
                                     status = accountStatus,
+                                    statusIsInfo = accountStatusIsInfo,
                                     busy = accountBusy,
                                     actions = AccountActions(
-                                        onSignIn = library::signIn,
+                                        onSignInWithGoogle = { library.signInWithGoogle(context) },
+                                        onSignInEmailPassword = library::signInWithEmailPassword,
+                                        onSignUpEmailPassword = library::signUpWithEmailPassword,
+                                        onResendVerification = library::resendVerificationEmail,
+                                        onCheckVerification = library::checkEmailVerification,
+                                        onApplyVerificationCode = library::applyEmailVerificationCode,
+                                        onCancelVerification = library::cancelEmailVerification,
+                                        onOpenPasswordReset = library::openPasswordReset,
+                                        onClosePasswordReset = library::closePasswordReset,
+                                        onSendPasswordReset = library::sendPasswordReset,
+                                        onVerifyPasswordResetCode = library::verifyPasswordResetCode,
+                                        onConfirmPasswordReset = library::confirmPasswordReset,
+                                        onContinueAsGuest = library::continueAsGuest,
                                         onSignOut = library::signOut,
                                         onSyncNow = library::syncNow,
                                         onAutoSync = library::setAutoSync,
                                         onScope = library::setScope,
                                     ),
+                                )
+                            },
+                            offlineMapsContent = {
+                                OfflineMapsContent(
+                                    state = OfflineMapsUiState(
+                                        regions = regions,
+                                        activeRegionName = activeRegion?.fileName,
+                                        catalog = regionCatalog,
+                                        catalogLoading = catalogLoading,
+                                        downloads = regionDownloads,
+                                        entitlement = entitlement,
+                                        wifiOnlyDownloads = wifiOnlyDownloads,
+                                    ),
+                                    actions = OfflineMapsActions(
+                                        onSelectRegion = app::selectRegion,
+                                        onDeleteRegion = app::deleteRegion,
+                                        onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
+                                        onRefreshCatalog = app::refreshCatalog,
+                                        onDownloadRegion = app::downloadRegion,
+                                        onPauseDownload = app::pauseRegionDownload,
+                                        onResumeDownload = app::resumeRegionDownload,
+                                        onRetryDownload = app::retryRegionDownload,
+                                        onCancelDownload = app::cancelRegionDownload,
+                                        onWifiOnlyDownloads = app::setWifiOnlyDownloads,
+                                    ),
+                                )
+                            },
+                            basemapsContent = {
+                                CustomBasemapsContent(
+                                    basemap = settings.basemap,
+                                    activeRegionName = activeRegion?.displayName,
+                                    onApply = app::setBasemap,
+                                    onImportCustomPmtiles = {
+                                        customBasemapPmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*"))
+                                    },
+                                    onOpenOfflineMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },
+                                )
+                            },
+                            studioContent = {
+                                StudioScreen(
+                                    studio = studio,
+                                    actions = StudioActions(
+                                        onSelect = { target, key ->
+                                            if (target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                                            app.selectTheme(target, key)
+                                        },
+                                        onEdit = { target, tokens ->
+                                            if (target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                                            app.editTheme(target, tokens)
+                                        },
+                                        onSave = app::saveCustomTheme,
+                                        onDelete = app::deleteCustomTheme,
+                                        onReset = app::resetTheme,
+                                        onCopyToOther = app::copyThemeToOther,
+                                    ),
+                                    contentPadding = innerPadding,
+                                    onBack = { settingsSub = null },
                                 )
                             },
                         )
@@ -476,6 +649,20 @@ fun RadrApp(app: RadrAppViewModel, library: LibraryViewModel) {
                     showSafety = false
                     if (!settings.safetyNoticeAccepted) app.acceptSafetyNotice()
                 }) { Text("I Understand") }
+            },
+        )
+    }
+    if (showStudioUpgradeDialog) {
+        StudioUpgradeDialog(
+            onDismiss = { showStudioUpgradeDialog = false },
+            onUpgrade = {
+                showStudioUpgradeDialog = false
+                app.refreshEntitlements()
+            },
+            onContinueWithoutUpgrading = {
+                showStudioUpgradeDialog = false
+                app.unlockStudioHonor()
+                openSettings(SettingsSub.STUDIO)
             },
         )
     }

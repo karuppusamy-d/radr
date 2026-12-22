@@ -23,6 +23,32 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToLong
 
 @Serializable
+enum class PinRole {
+    NONE,
+    HOME,
+    WORK,
+}
+
+@Serializable
+data class SavedPlaceList(
+    val id: String,
+    val name: String,
+    val builtIn: Boolean = false,
+) {
+    companion object {
+        const val FAVORITES_ID = "favorites"
+        const val WEEKEND_RIDES_ID = "weekend_rides"
+        const val PIT_STOPS_ID = "pit_stops"
+
+        val BUILT_IN: List<SavedPlaceList> = listOf(
+            SavedPlaceList(FAVORITES_ID, "Favorites", builtIn = true),
+            SavedPlaceList(WEEKEND_RIDES_ID, "Weekend Rides", builtIn = true),
+            SavedPlaceList(PIT_STOPS_ID, "Pit Stops", builtIn = true),
+        )
+    }
+}
+
+@Serializable
 data class SavedPin(
     val id: String,
     val label: String,
@@ -30,6 +56,8 @@ data class SavedPin(
     val longitude: Double,
     val createdAtEpochMs: Long,
     val source: String = SOURCE_MAP,
+    val listId: String = SavedPlaceList.FAVORITES_ID,
+    val role: PinRole = PinRole.NONE,
 ) {
     val point: GeoPoint get() = GeoPoint(latitude, longitude)
 
@@ -42,8 +70,9 @@ data class SavedPin(
 
 @Serializable
 private data class SavedPinsFile(
-    val version: Int = 1,
+    val version: Int = 2,
     val pins: List<SavedPin> = emptyList(),
+    val lists: List<SavedPlaceList> = emptyList(),
 )
 
 class SavedPinsStore(
@@ -57,6 +86,8 @@ class SavedPinsStore(
     private val mutex = Mutex()
     private val state = MutableStateFlow<List<SavedPin>>(emptyList())
     private val readOnlyState = state.asStateFlow()
+    private val listsState = MutableStateFlow<List<SavedPlaceList>>(SavedPlaceList.BUILT_IN)
+    private val readOnlyListsState = listsState.asStateFlow()
     private val loadStarted = AtomicBoolean(false)
     private var loaded = false
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -68,15 +99,28 @@ class SavedPinsStore(
             return readOnlyState
         }
 
+    val lists: StateFlow<List<SavedPlaceList>>
+        get() {
+            if (loadStarted.compareAndSet(false, true)) scope.launch { load() }
+            return readOnlyListsState
+        }
+
     suspend fun load() {
         loadStarted.set(true)
         mutex.withLock { ensureLoadedLocked() }
     }
 
-    suspend fun add(label: String, point: GeoPoint, source: String = SavedPin.SOURCE_MAP): SavedPin {
+    suspend fun add(
+        label: String,
+        point: GeoPoint,
+        source: String = SavedPin.SOURCE_MAP,
+        listId: String = SavedPlaceList.FAVORITES_ID,
+        role: PinRole = PinRole.NONE,
+    ): SavedPin {
         require(isValidCoordinate(point.latitude, point.longitude)) { "Invalid pin coordinates" }
         return mutex.withLock {
             ensureLoadedLocked()
+            val resolvedListId = if (listsState.value.any { it.id == listId }) listId else SavedPlaceList.FAVORITES_ID
             val pin = SavedPin(
                 id = idGenerator(),
                 label = normalizeLabel(label),
@@ -84,14 +128,121 @@ class SavedPinsStore(
                 longitude = point.longitude,
                 createdAtEpochMs = now(),
                 source = source,
+                listId = resolvedListId,
+                role = role,
             )
-            persistLocked((listOf(pin) + state.value).take(MAX_PINS))
+            val base = if (role != PinRole.NONE) {
+                state.value.map { if (it.role == role) it.copy(role = PinRole.NONE) else it }
+            } else {
+                state.value
+            }
+            persistLocked((listOf(pin) + base).take(MAX_PINS), listsState.value)
             pin
         }
     }
 
-    suspend fun addAll(points: List<Pair<String, GeoPoint>>, source: String): Int = mutex.withLock {
+    suspend fun setHomeOrWork(
+        role: PinRole,
+        label: String,
+        point: GeoPoint,
+        source: String = SavedPin.SOURCE_MAP,
+    ): SavedPin {
+        require(role == PinRole.HOME || role == PinRole.WORK) { "Role must be HOME or WORK" }
+        require(isValidCoordinate(point.latitude, point.longitude)) { "Invalid pin coordinates" }
+        return mutex.withLock {
+            ensureLoadedLocked()
+            val normalized = normalizeLabel(label)
+            val existingAtPoint = state.value.firstOrNull { coordinateKey(it.latitude, it.longitude) == coordinateKey(point.latitude, point.longitude) }
+            if (existingAtPoint != null) {
+                val updated = existingAtPoint.copy(label = normalized, role = role)
+                val next = state.value.map { pin ->
+                    when {
+                        pin.id == existingAtPoint.id -> updated
+                        pin.role == role -> pin.copy(role = PinRole.NONE)
+                        else -> pin
+                    }
+                }
+                persistLocked(next, listsState.value)
+                updated
+            } else {
+                val pin = SavedPin(
+                    id = idGenerator(),
+                    label = normalized,
+                    latitude = point.latitude,
+                    longitude = point.longitude,
+                    createdAtEpochMs = now(),
+                    source = source,
+                    listId = SavedPlaceList.FAVORITES_ID,
+                    role = role,
+                )
+                val cleared = state.value.map { if (it.role == role) it.copy(role = PinRole.NONE) else it }
+                persistLocked((listOf(pin) + cleared).take(MAX_PINS), listsState.value)
+                pin
+            }
+        }
+    }
+
+    suspend fun setPinRole(id: String, role: PinRole) {
+        mutex.withLock {
+            ensureLoadedLocked()
+            if (state.value.none { it.id == id }) return
+            val next = state.value.map { pin ->
+                when {
+                    pin.id == id -> pin.copy(role = role)
+                    role != PinRole.NONE && pin.role == role -> pin.copy(role = PinRole.NONE)
+                    else -> pin
+                }
+            }
+            if (next != state.value) persistLocked(next, listsState.value)
+        }
+    }
+
+    suspend fun moveToList(id: String, listId: String) {
+        mutex.withLock {
+            ensureLoadedLocked()
+            if (listsState.value.none { it.id == listId }) return
+            val next = state.value.map { if (it.id == id) it.copy(listId = listId) else it }
+            if (next != state.value) persistLocked(next, listsState.value)
+        }
+    }
+
+    suspend fun createList(name: String): SavedPlaceList? {
+        val normalized = normalizeListName(name) ?: return null
+        return mutex.withLock {
+            ensureLoadedLocked()
+            val existing = listsState.value.firstOrNull { it.name.equals(normalized, ignoreCase = true) }
+            if (existing != null) return@withLock existing
+            if (listsState.value.size >= MAX_LISTS) return@withLock null
+            val slug = normalized.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(24).ifEmpty { "list" }
+            var id = "list_$slug"
+            var suffix = 2
+            while (listsState.value.any { it.id == id }) {
+                id = "list_${slug}_${suffix++}"
+            }
+            val created = SavedPlaceList(id = id, name = normalized, builtIn = false)
+            persistLocked(state.value, listsState.value + created)
+            created
+        }
+    }
+
+    suspend fun deleteList(listId: String) {
+        mutex.withLock {
+            ensureLoadedLocked()
+            val target = listsState.value.firstOrNull { it.id == listId } ?: return
+            if (target.builtIn) return
+            val nextLists = listsState.value.filterNot { it.id == listId }
+            val nextPins = state.value.map { if (it.listId == listId) it.copy(listId = SavedPlaceList.FAVORITES_ID) else it }
+            persistLocked(nextPins, nextLists)
+        }
+    }
+
+    suspend fun addAll(
+        points: List<Pair<String, GeoPoint>>,
+        source: String,
+        listId: String = SavedPlaceList.FAVORITES_ID,
+    ): Int = mutex.withLock {
         ensureLoadedLocked()
+        val resolvedListId = if (listsState.value.any { it.id == listId }) listId else SavedPlaceList.FAVORITES_ID
         val seen = state.value.mapTo(HashSet()) { coordinateKey(it.latitude, it.longitude) }
         val createdAt = now()
         val fresh = ArrayList<SavedPin>()
@@ -105,10 +256,11 @@ class SavedPinsStore(
                 longitude = point.longitude,
                 createdAtEpochMs = createdAt,
                 source = source,
+                listId = resolvedListId,
             )
         }
         if (fresh.isEmpty()) return@withLock 0
-        persistLocked((fresh + state.value).take(MAX_PINS))
+        persistLocked((fresh + state.value).take(MAX_PINS), listsState.value)
         fresh.size.coerceAtMost(MAX_PINS)
     }
 
@@ -116,7 +268,7 @@ class SavedPinsStore(
         mutex.withLock {
             ensureLoadedLocked()
             val next = state.value.filterNot { it.id == id }
-            if (next.size != state.value.size) persistLocked(next)
+            if (next.size != state.value.size) persistLocked(next, listsState.value)
         }
     }
 
@@ -126,44 +278,76 @@ class SavedPinsStore(
             ensureLoadedLocked()
             val current = state.value
             if (current.none { it.id == id && it.label != normalized }) return
-            persistLocked(current.map { if (it.id == id) it.copy(label = normalized) else it })
+            persistLocked(current.map { if (it.id == id) it.copy(label = normalized) else it }, listsState.value)
         }
     }
 
     private suspend fun ensureLoadedLocked() {
         if (loaded) return
-        state.value = withContext(io) { readFromDisk() }
+        val loadedData = withContext(io) { readFromDisk() }
+        state.value = loadedData.first
+        listsState.value = loadedData.second
         loaded = true
     }
 
     // Writes before publishing so the flow never shows pins that failed to reach disk.
-    private suspend fun persistLocked(next: List<SavedPin>) {
-        val payload = SidecarJson.json.encodeToString(SavedPinsFile.serializer(), SavedPinsFile(pins = next))
+    private suspend fun persistLocked(nextPins: List<SavedPin>, nextLists: List<SavedPlaceList>) {
+        val customOnly = nextLists.filterNot { it.builtIn }
+        val payload = SidecarJson.json.encodeToString(
+            SavedPinsFile.serializer(),
+            SavedPinsFile(pins = nextPins, lists = customOnly),
+        )
         withContext(io) { writeAtomically(file, payload) }
-        state.value = next
+        state.value = nextPins
+        listsState.value = nextLists
     }
 
-    private fun readFromDisk(): List<SavedPin> {
-        if (!file.isFile) return emptyList()
+    private fun readFromDisk(): Pair<List<SavedPin>, List<SavedPlaceList>> {
+        if (!file.isFile) return emptyList<SavedPin>() to SavedPlaceList.BUILT_IN
         return try {
             if (file.length() > MAX_FILE_BYTES) throw IOException("Saved pins file is too large")
             val decoded = SidecarJson.json.decodeFromString(SavedPinsFile.serializer(), file.readText())
-            decoded.pins
+            val builtInIds = SavedPlaceList.BUILT_IN.mapTo(HashSet()) { it.id }
+            val customs = decoded.lists
+                .filter { it.id.isNotBlank() && it.id !in builtInIds }
+                .mapNotNull { list -> normalizeListName(list.name)?.let { list.copy(name = it, builtIn = false) } }
+                .distinctBy { it.id }
+                .take(MAX_LISTS - SavedPlaceList.BUILT_IN.size)
+            val allLists = SavedPlaceList.BUILT_IN + customs
+            val validListIds = allLists.mapTo(HashSet()) { it.id }
+            val seenRoles = HashSet<PinRole>()
+            val pins = decoded.pins
                 .filter { it.id.isNotBlank() && isValidCoordinate(it.latitude, it.longitude) }
-                .map { it.copy(label = normalizeLabel(it.label)) }
+                .map {
+                    it.copy(
+                        label = normalizeLabel(it.label),
+                        listId = if (it.listId in validListIds) it.listId else SavedPlaceList.FAVORITES_ID,
+                    )
+                }
                 .distinctBy { it.id }
                 .sortedByDescending { it.createdAtEpochMs }
+                .map { pin ->
+                    // Keep only the newest pin for singleton HOME/WORK roles.
+                    if (pin.role != PinRole.NONE && !seenRoles.add(pin.role)) {
+                        pin.copy(role = PinRole.NONE)
+                    } else {
+                        pin
+                    }
+                }
                 .take(MAX_PINS)
+            pins to allLists
         } catch (e: Exception) {
             // Keep the unreadable file aside so the next save cannot overwrite data a support step might still recover.
             file.renameTo(File(file.absoluteFile.parentFile, "${file.name}.corrupt"))
-            emptyList()
+            emptyList<SavedPin>() to SavedPlaceList.BUILT_IN
         }
     }
 
     companion object {
         const val MAX_PINS = 500
+        const val MAX_LISTS = 20
         const val MAX_LABEL_CHARS = 60
+        const val MAX_LIST_NAME_CHARS = 32
         const val DEFAULT_LABEL = "Dropped pin"
         private const val FILE_NAME = "saved_pins.json"
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024
@@ -179,6 +363,12 @@ class SavedPinsStore(
             var end = MAX_LABEL_CHARS
             if (Character.isHighSurrogate(collapsed[end - 1])) end -= 1
             return collapsed.substring(0, end).trimEnd()
+        }
+
+        internal fun normalizeListName(raw: String): String? {
+            val collapsed = raw.replace(CONTROL_OR_SPACE, " ").trim()
+            if (collapsed.isEmpty()) return null
+            return collapsed.take(MAX_LIST_NAME_CHARS).trimEnd().ifEmpty { null }
         }
 
         private fun coordinateKey(latitude: Double, longitude: Double): Pair<Long, Long> =

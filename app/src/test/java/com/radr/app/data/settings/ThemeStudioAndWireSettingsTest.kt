@@ -1,18 +1,29 @@
 package com.radr.app.data.settings
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class ThemeStudioAndWireSettingsTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     private val start = ThemeStudioState()
     private val second = ThemeCatalog.BUILT_IN[1]
@@ -85,5 +96,60 @@ class ThemeStudioAndWireSettingsTest {
         val withHazards = SidecarStatePublisher.wireSettings(settings.copy(mapOverlays = setOf(MapOverlay.HAZARDS)), studio)
         assertTrue(withHazards.mirrorHazards)
         assertFalse(withHazards.showBuildings)
+
+        val withFreeRoam = SidecarStatePublisher.wireSettings(settings.copy(watchFreeRoamMap = true), studio)
+        assertTrue(withFreeRoam.freeRoamMap)
+    }
+
+    @Test
+    fun phoneAndWatchThemesStayIndependentAndCopyCleanly() {
+        assertEquals(ThemeCatalog.DEFAULT_PHONE_DARK.id, start.phoneActiveKey)
+        assertEquals(ThemeCatalog.DEFAULT.id, start.activeKey)
+
+        val phoneAtlasDay = ThemeStudioReducer.select(start, ThemeTarget.PHONE, ThemeId.ATLAS_DAY.name)!!
+        assertEquals(ThemeId.ATLAS_DAY.name, phoneAtlasDay.phoneActiveKey)
+        assertEquals(ThemeCatalog.DEFAULT.id, phoneAtlasDay.activeKey)
+
+        val watchVoltage = ThemeStudioReducer.select(phoneAtlasDay, ThemeTarget.WATCH, ThemeId.VOLTAGE.name)!!
+        assertEquals(ThemeId.ATLAS_DAY.name, watchVoltage.phoneActiveKey)
+        assertEquals(ThemeId.VOLTAGE.name, watchVoltage.activeKey)
+
+        val copiedToPhone = ThemeStudioReducer.copyToOther(watchVoltage, ThemeTarget.WATCH)
+        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.phoneActiveKey)
+        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.activeKey)
+
+        // Copying a phone-only built-in theme to Watch must become an unsaved watch edit rather than selecting a missing watch key.
+        val phoneAtlasNight = ThemeStudioReducer.select(start, ThemeTarget.PHONE, ThemeId.ATLAS_NIGHT.name)!!
+        val copiedPhoneOnlyToWatch = ThemeStudioReducer.copyToOther(phoneAtlasNight, ThemeTarget.PHONE)
+        assertTrue(copiedPhoneOnlyToWatch.isUnsavedEdit)
+        assertEquals(ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT).background, copiedPhoneOnlyToWatch.activeTokens.background)
+        assertFalse(copiedPhoneOnlyToWatch.activeKey == ThemeId.ATLAS_NIGHT.name)
+    }
+
+    @Test
+    fun appThemeModeSupportsAutoLightDarkAndMigratesLegacyBoolean() = runTest {
+        assertTrue(AppThemeMode.AUTO.isDark(systemDark = true))
+        assertFalse(AppThemeMode.AUTO.isDark(systemDark = false))
+        assertFalse(AppThemeMode.LIGHT.isDark(systemDark = true))
+        assertTrue(AppThemeMode.DARK.isDark(systemDark = false))
+
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "settings.preferences_pb") },
+        )
+        val repo = RadrPreferencesRepository(store)
+        // Fresh store defaults to Auto.
+        assertEquals(AppThemeMode.AUTO, repo.settings.first().themeMode)
+
+        // Legacy boolean preference migrates to explicit Light or Dark when mode key is absent.
+        store.edit { it[booleanPreferencesKey("app_dark_theme")] = false }
+        assertEquals(AppThemeMode.LIGHT, repo.settings.first().themeMode)
+
+        repo.setThemeMode(AppThemeMode.AUTO)
+        assertEquals(AppThemeMode.AUTO, repo.settings.first().themeMode)
+
+        repo.setThemeMode(AppThemeMode.DARK)
+        assertEquals(AppThemeMode.DARK, repo.settings.first().themeMode)
+        assertTrue(repo.settings.first().darkTheme)
     }
 }

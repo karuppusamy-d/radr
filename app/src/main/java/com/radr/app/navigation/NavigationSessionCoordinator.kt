@@ -2,9 +2,11 @@ package com.radr.app.navigation
 
 import com.radr.app.data.map.corridor.CorridorSource
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationEngine
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
+import kotlinx.coroutines.flow.Flow
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
@@ -29,6 +31,7 @@ import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +47,13 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+data class WatchPrefsUpdate(
+    val unitSystem: UnitSystem? = null,
+    val hapticsEnabled: Boolean? = null,
+    val mirrorHazards: Boolean? = null,
+    val freeRoamMap: Boolean? = null,
+)
+
 // Coordinates phone navigation state, Sidecar publishing cadence (including 2.5s heartbeat), and watch command handling.
 class NavigationSessionCoordinator(
     private val engine: NavigationEngine,
@@ -56,7 +66,10 @@ class NavigationSessionCoordinator(
     // Theme keys (built-in or CUSTOM_*) from the watch; the validator decides which saved themes exist.
     private val onThemeKeyRequested: (String) -> Unit = {},
     private val themeKeyValidator: (String) -> Boolean = { ThemeCatalog.builtIn(it) != null },
-    private val onHudStyleChanged: (WatchHudStyle) -> Unit = {},
+    private val onHudStyleChanged: suspend (WatchHudStyle) -> Boolean = { true },
+    private val onPrefsChanged: suspend (WatchPrefsUpdate) -> Boolean = { true },
+    // Invoked only after SET_PREFS persistence and its CommandAck complete (e.g., tearing down free-roam).
+    private val onPrefsApplied: (WatchPrefsUpdate) -> Unit = {},
     private val baseSettings: () -> SettingsPayload? = { null },
     private val themeTokens: () -> ThemeTokensPayload? = { null },
     private val corridorSource: CorridorSource? = null,
@@ -164,46 +177,132 @@ class NavigationSessionCoordinator(
             }
         }
 
-        heartbeatJob = scope.launch {
-            while (isActive && activeSessionId == sid) {
-                delay(SidecarConstants.HEARTBEAT_INTERVAL_MS)
-                val heartbeatTick = synchronized(tickStateLock) {
-                    if (sessionGeneration != gen || activeSessionId != sid) return@synchronized null
-                    val last = _latestTick.value?.takeIf { it.sessionId == sid }
-                    if (last != null) {
-                        if (!last.state.isActiveSession()) return@synchronized null
-                        sequenceNumber += 1
-                        last.copy(
-                            sequenceNumber = sequenceNumber,
-                            timestampMs = nowEpochMs(),
-                            hapticCue = HapticCueStage.NONE,
-                        ).also { _latestTick.value = it }
-                    } else {
-                        // Emit a pre-fix heartbeat without overwriting _latestTick so phone UI still shows Starting... while the watch stays live.
-                        sequenceNumber += 1
-                        NavTickPayload(
-                            sessionId = sid,
-                            routeRevision = routeRevision,
-                            sequenceNumber = sequenceNumber,
-                            timestampMs = nowEpochMs(),
-                            state = SessionState.NAVIGATING,
-                            themeId = currentTheme,
-                            unitSystem = currentUnits,
-                            hapticCue = HapticCueStage.NONE,
-                        )
-                    }
-                } ?: continue
-                // Send outside tickStateLock so slow Bluetooth IPC never stalls progress ticks or UI state.
-                transport.sendNavTick(heartbeatTick)
-                val stillActive = synchronized(tickStateLock) {
-                    sessionGeneration == gen &&
-                        activeSessionId == sid &&
-                        heartbeatTick.state.isActiveSession() &&
-                        (_latestTick.value?.takeIf { it.sessionId == sid }?.state?.isActiveSession() != false)
-                }
-                if (stillActive) onTickDispatched()
+        heartbeatJob = startHeartbeatJob(sid, gen, SessionState.NAVIGATING)
+    }
+
+    // Streams live rider pose and 250 m corridors to the watch without an active route (Watch Free-Roam Minimap).
+    fun startFreeRoamSession(
+        locationFixes: Flow<LocationFix>,
+        riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
+        themeId: ThemeId = currentTheme,
+        unitSystem: UnitSystem = currentUnits,
+        haptics: Boolean = hapticsEnabled,
+    ) {
+        stopSessionInternal(publishIdle = false)
+
+        val sid = sessionIdGenerator()
+        val gen: Long
+        val now = nowEpochMs()
+        synchronized(tickStateLock) {
+            sessionGeneration += 1
+            gen = sessionGeneration
+            activeSessionId = sid
+            activeProfile = riderProfile
+            currentTheme = themeId
+            currentUnits = unitSystem
+            hapticsEnabled = haptics
+            routeRevision = 1
+            sequenceNumber = 0L
+            lastSnapshotManeuverId = null
+            lastSnapshotState = SessionState.FREE_ROAM
+            corridorSequence = 0L
+            lastCorridor = null
+            _latestTick.value = null
+        }
+
+        activeRoute = null
+        val initialSession = SessionStatePayload(
+            sessionId = sid,
+            routeRevision = routeRevision,
+            state = SessionState.FREE_ROAM,
+            riderProfile = riderProfile,
+            timestampMs = now,
+        )
+        _sessionState.value = initialSession
+
+        scope.launch {
+            transport.putSession(initialSession)
+        }
+
+        progressJob = scope.launch {
+            locationFixes.collect { fix ->
+                if (activeSessionId != sid) return@collect
+                publishFreeRoamFix(sid, gen, fix)
             }
         }
+
+        heartbeatJob = startHeartbeatJob(sid, gen, SessionState.FREE_ROAM)
+    }
+
+    private fun startHeartbeatJob(sid: String, gen: Long, initialState: SessionState): Job = scope.launch {
+        while (isActive && activeSessionId == sid) {
+            delay(SidecarConstants.HEARTBEAT_INTERVAL_MS)
+            val heartbeatTick = synchronized(tickStateLock) {
+                if (sessionGeneration != gen || activeSessionId != sid) return@synchronized null
+                val last = _latestTick.value?.takeIf { it.sessionId == sid }
+                if (last != null) {
+                    if (!last.state.isActiveSession()) return@synchronized null
+                    sequenceNumber += 1
+                    last.copy(
+                        sequenceNumber = sequenceNumber,
+                        timestampMs = nowEpochMs(),
+                        hapticCue = HapticCueStage.NONE,
+                    ).also { _latestTick.value = it }
+                } else {
+                    // Emit a pre-fix heartbeat without overwriting _latestTick so phone UI still shows Starting... while the watch stays live.
+                    sequenceNumber += 1
+                    NavTickPayload(
+                        sessionId = sid,
+                        routeRevision = routeRevision,
+                        sequenceNumber = sequenceNumber,
+                        timestampMs = nowEpochMs(),
+                        state = initialState,
+                        themeId = currentTheme,
+                        unitSystem = currentUnits,
+                        hapticCue = HapticCueStage.NONE,
+                    )
+                }
+            } ?: continue
+            // Send outside tickStateLock so slow Bluetooth IPC never stalls progress ticks or UI state.
+            transport.sendNavTick(heartbeatTick)
+            val stillActive = synchronized(tickStateLock) {
+                sessionGeneration == gen &&
+                    activeSessionId == sid &&
+                    heartbeatTick.state.isActiveSession() &&
+                    (_latestTick.value?.takeIf { it.sessionId == sid }?.state?.isActiveSession() != false)
+            }
+            if (stillActive) onTickDispatched()
+        }
+    }
+
+    private suspend fun publishFreeRoamFix(sessionId: String, generation: Long, fix: LocationFix) {
+        val now = nowEpochMs()
+        val speedKmh = ((fix.speedMetersPerSecond ?: 0.0) * 3.6).roundToInt().coerceAtLeast(0)
+        val tick = synchronized(tickStateLock) {
+            if (sessionGeneration != generation || activeSessionId != sessionId) return@synchronized null
+            sequenceNumber += 1
+            NavTickPayload(
+                sessionId = sessionId,
+                routeRevision = routeRevision,
+                sequenceNumber = sequenceNumber,
+                timestampMs = now,
+                state = SessionState.FREE_ROAM,
+                speedKmh = speedKmh,
+                hapticCue = HapticCueStage.NONE,
+                themeId = currentTheme,
+                unitSystem = currentUnits,
+                latitude = SidecarGeometry.quantize(fix.point.latitude),
+                longitude = SidecarGeometry.quantize(fix.point.longitude),
+                headingDeg = fix.bearingDegrees?.let { SidecarGeometry.normalizeHeading(it).roundToInt() % 360 },
+            ).also { _latestTick.value = it }
+        } ?: return
+
+        transport.sendNavTick(tick)
+        val stillActive = synchronized(tickStateLock) {
+            sessionGeneration == generation && activeSessionId == sessionId
+        }
+        if (stillActive) onTickDispatched()
+        maybeRefreshCorridor(sessionId, fix.point)
     }
 
     // Swaps in a rerouted line mid-session; the bumped revision tells the watch to drop its old polyline.
@@ -496,8 +595,46 @@ class NavigationSessionCoordinator(
                 if (style == null || style == WatchHudStyle.UNKNOWN) {
                     ack(command.commandId, accepted = false, reason = "invalid_hud_style")
                 } else {
-                    onHudStyleChanged(style)
-                    ack(command.commandId, accepted = true)
+                    val saved = try {
+                        onHudStyleChanged(style)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        false
+                    }
+                    ack(
+                        command.commandId,
+                        accepted = saved,
+                        reason = if (saved) null else "persist_failed",
+                    )
+                }
+            }
+            CommandType.SET_PREFS -> {
+                val units = command.unitSystem?.takeIf { it != UnitSystem.UNKNOWN }
+                val update = WatchPrefsUpdate(
+                    unitSystem = units,
+                    hapticsEnabled = command.hapticsEnabled,
+                    mirrorHazards = command.mirrorHazards,
+                    freeRoamMap = command.freeRoamMap,
+                )
+                if (update.unitSystem == null && update.hapticsEnabled == null && update.mirrorHazards == null && update.freeRoamMap == null) {
+                    ack(command.commandId, accepted = false, reason = "empty_prefs")
+                } else {
+                    val saved = try {
+                        onPrefsChanged(update)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (saved) {
+                        units?.let { currentUnits = it }
+                        command.hapticsEnabled?.let { hapticsEnabled = it }
+                        ack(command.commandId, accepted = true)
+                        onPrefsApplied(update)
+                    } else {
+                        ack(command.commandId, accepted = false, reason = "persist_failed")
+                    }
                 }
             }
             CommandType.UNKNOWN -> {

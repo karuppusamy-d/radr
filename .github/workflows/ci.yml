@@ -39,8 +39,12 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       # Without the Valhalla prebuilts, :offline-valhalla builds Kotlin only, which is all unit tests and lint need.
-      - name: Unit tests, lint and debug builds
-        run: ./gradlew --console=plain testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test lint :app:assembleFossDebug :wear:assembleDebug
+      - name: Unit tests and lint
+        run: ./gradlew --console=plain --stacktrace testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test lint
+
+      # Package APKs after lint so large native APK zipping does not compete with lint UAST memory in the same daemon turn.
+      - name: Debug builds
+        run: ./gradlew --console=plain --stacktrace :app:assembleFossDebug :wear:assembleDebug
 
   worker:
     name: Backend worker

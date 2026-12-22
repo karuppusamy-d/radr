@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable(with = ThemeIdSerializer::class)
 enum class ThemeId {
+    ATLAS_DAY,
+    ATLAS_NIGHT,
     PHOSPHOR,
     WIREFRAME,
     PIT_LANE,
@@ -44,6 +46,7 @@ internal object UnitSystemSerializer :
 @Serializable(with = SessionStateSerializer::class)
 enum class SessionState {
     IDLE,
+    FREE_ROAM,
     NAVIGATING,
     OFF_ROUTE,
     REROUTING,
@@ -52,7 +55,9 @@ enum class SessionState {
     UNKNOWN;
 
     fun isActiveSession(): Boolean =
-        this == NAVIGATING || this == OFF_ROUTE || this == REROUTING || this == GPS_UNAVAILABLE
+        this == FREE_ROAM || this == NAVIGATING || this == OFF_ROUTE || this == REROUTING || this == GPS_UNAVAILABLE
+
+    fun isFreeRoam(): Boolean = this == FREE_ROAM
 }
 
 internal object SessionStateSerializer :
@@ -116,6 +121,7 @@ enum class CommandType {
     STOP_NAV,
     REQUEST_SYNC,
     SET_HUD_STYLE,
+    SET_PREFS,
     UNKNOWN,
 }
 

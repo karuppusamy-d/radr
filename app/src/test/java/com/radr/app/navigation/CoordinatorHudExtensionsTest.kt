@@ -3,10 +3,14 @@ package com.radr.app.navigation
 import com.radr.app.data.map.corridor.CorridorSource
 import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationEngine
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.sidecar.PhoneSidecarTransport
+import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
@@ -21,6 +25,7 @@ import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokensPayload
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,10 +65,12 @@ class CoordinatorHudExtensionsTest {
         val syncs = mutableListOf<SyncSnapshotPayload>()
         val corridors = mutableListOf<CorridorPayload>()
 
+        val settingsPuts = mutableListOf<SettingsPayload>()
+
         override suspend fun putRoute(payload: RouteMetadataPayload) { routes.add(payload) }
         override suspend fun putSession(payload: SessionStatePayload) = Unit
         override suspend fun putNavSnapshot(payload: NavTickPayload) = Unit
-        override suspend fun putSettings(payload: SettingsPayload) = Unit
+        override suspend fun putSettings(payload: SettingsPayload) { settingsPuts.add(payload) }
         override suspend fun sendNavTick(payload: NavTickPayload) { ticks.add(payload) }
         override suspend fun sendCommandAck(payload: CommandAckPayload) { acks.add(payload) }
         override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) { syncs.add(payload) }
@@ -90,6 +97,7 @@ class CoordinatorHudExtensionsTest {
         val corridor = CountingCorridorSource()
         val themeKeys = mutableListOf<String>()
         val hudStyles = mutableListOf<WatchHudStyle>()
+        val prefsUpdates = mutableListOf<WatchPrefsUpdate>()
         val tokens = ThemeCatalog.DEFAULT.let { ThemeTokensPayload(activeThemeKey = it.id, activeTokens = it, themes = ThemeCatalog.BUILT_IN, timestampMs = 1L) }
         val coordinator = NavigationSessionCoordinator(
             engine = engine,
@@ -98,7 +106,8 @@ class CoordinatorHudExtensionsTest {
             nowEpochMs = { 70_000L },
             sessionIdGenerator = { "sid-hud" },
             onThemeKeyRequested = { themeKeys += it },
-            onHudStyleChanged = { hudStyles += it },
+            onHudStyleChanged = { hudStyles += it; true },
+            onPrefsChanged = { prefsUpdates += it; true },
             themeTokens = { tokens },
             corridorSource = corridor,
             corridorContext = EmptyCoroutineContext,
@@ -211,6 +220,195 @@ class CoordinatorHudExtensionsTest {
         assertFalse(byId.getValue("theme-bad").accepted)
         assertEquals("invalid_theme", byId.getValue("theme-bad").reason)
         h.coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun setPrefsCommandAndFreeRoamSessionStreamPoseAndCorridor() = runTest {
+        val h = Harness(this)
+        val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = 4)
+        h.coordinator.startCommandListener()
+        h.coordinator.startFreeRoamSession(locationFixes = fixes, riderProfile = RiderProfile.MOTORCYCLE)
+        runCurrent()
+        fixes.emit(
+            LocationFix(
+                point = GeoPoint(13.0580, 80.2540),
+                horizontalAccuracyMeters = 5.0,
+                speedMetersPerSecond = 10.0,
+                bearingDegrees = 180.0,
+                timestampEpochMs = 70_000L,
+            ),
+        )
+        runCurrent()
+
+        val tick = h.transport.ticks.last()
+        assertEquals(SessionState.FREE_ROAM, tick.state)
+        assertEquals(36, tick.speedKmh)
+        assertEquals(180, tick.headingDeg)
+        assertEquals(1, h.transport.corridors.size)
+
+        h.transport.commandStream.emit(
+            WatchCommandPayload(
+                commandId = "prefs-ok",
+                type = CommandType.SET_PREFS,
+                unitSystem = UnitSystem.IMPERIAL,
+                hapticsEnabled = false,
+                freeRoamMap = false,
+                timestampMs = 5L,
+            ),
+        )
+        h.transport.commandStream.emit(
+            WatchCommandPayload(
+                commandId = "prefs-empty",
+                type = CommandType.SET_PREFS,
+                timestampMs = 6L,
+            ),
+        )
+        runCurrent()
+
+        assertEquals(1, h.prefsUpdates.size)
+        assertEquals(UnitSystem.IMPERIAL, h.prefsUpdates.single().unitSystem)
+        assertEquals(false, h.prefsUpdates.single().hapticsEnabled)
+        assertEquals(false, h.prefsUpdates.single().freeRoamMap)
+        val byId = h.transport.acks.associateBy { it.commandId }
+        assertTrue(byId.getValue("prefs-ok").accepted)
+        assertFalse(byId.getValue("prefs-empty").accepted)
+        assertEquals("empty_prefs", byId.getValue("prefs-empty").reason)
+        h.coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun failedPersistenceRejectsActiveAndIdleWatchCommandsAndReconcilesSettings() = runTest {
+        val engine = FakeEngine()
+        val transport = FakeTransport()
+        val coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 70_000L },
+            sessionIdGenerator = { "sid-fail" },
+            onHudStyleChanged = { throw IllegalStateException("disk full") },
+            onPrefsChanged = { false },
+            corridorContext = EmptyCoroutineContext,
+        )
+        coordinator.startCommandListener()
+        coordinator.startSession(ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE))
+        runCurrent()
+
+        transport.commandStream.emit(WatchCommandPayload(commandId = "hud-fail", type = CommandType.SET_HUD_STYLE, hudStyle = WatchHudStyle.TURN_ONLY, timestampMs = 1L))
+        transport.commandStream.emit(WatchCommandPayload(commandId = "prefs-fail", type = CommandType.SET_PREFS, unitSystem = UnitSystem.IMPERIAL, hapticsEnabled = false, timestampMs = 2L))
+        runCurrent()
+
+        val activeAcks = transport.acks.associateBy { it.commandId }
+        assertFalse(activeAcks.getValue("hud-fail").accepted)
+        assertEquals("persist_failed", activeAcks.getValue("hud-fail").reason)
+        assertFalse(activeAcks.getValue("prefs-fail").accepted)
+        assertEquals("persist_failed", activeAcks.getValue("prefs-fail").reason)
+        coordinator.shutdown()
+        runCurrent()
+
+        val idleTransport = FakeTransport()
+        val settingsFlow = MutableStateFlow(RadrSettings(watchFreeRoamMap = false))
+        val studioFlow = MutableStateFlow(ThemeStudioState())
+        val publisher = SidecarStatePublisher(
+            settings = settingsFlow,
+            themeStudio = studioFlow,
+            transport = { idleTransport },
+            scope = this,
+            now = { 80_000L },
+            debounceMs = 0L,
+            isActiveSessionRunning = { false },
+            onWatchHudStyleSelected = { throw IllegalStateException("write error") },
+            onWatchPrefsUpdated = { "open_phone_for_free_roam" },
+        )
+        publisher.start()
+        runCurrent()
+        val beforePuts = idleTransport.settingsPuts.size
+
+        idleTransport.commandStream.emit(WatchCommandPayload(commandId = "idle-hud", type = CommandType.SET_HUD_STYLE, hudStyle = WatchHudStyle.CHASE_RADAR_2D, timestampMs = 3L))
+        idleTransport.commandStream.emit(WatchCommandPayload(commandId = "idle-roam", type = CommandType.SET_PREFS, freeRoamMap = true, timestampMs = 4L))
+        runCurrent()
+
+        val idleAcks = idleTransport.acks.associateBy { it.commandId }
+        assertFalse(idleAcks.getValue("idle-hud").accepted)
+        assertEquals("persist_failed", idleAcks.getValue("idle-hud").reason)
+        assertFalse(idleAcks.getValue("idle-roam").accepted)
+        assertEquals("open_phone_for_free_roam", idleAcks.getValue("idle-roam").reason)
+        assertTrue("Authoritative settings should be republished on rejection", idleTransport.settingsPuts.size > beforePuts)
+        assertFalse(idleTransport.settingsPuts.last().freeRoamMap)
+        publisher.stop()
+        runCurrent()
+    }
+
+    @Test
+    fun freeRoamDisableSendsAckBeforeShutdownAndIdleRejectReconcilesBeforeDebounce() = runTest {
+        val engine = FakeEngine()
+        var ackDelivered = false
+        val transport = object : PhoneSidecarTransport {
+            val commandStream = MutableSharedFlow<WatchCommandPayload>(extraBufferCapacity = 8)
+            override val incomingCommands: Flow<WatchCommandPayload> = commandStream
+            val acks = mutableListOf<CommandAckPayload>()
+            val settingsPuts = mutableListOf<SettingsPayload>()
+            override suspend fun putRoute(payload: RouteMetadataPayload) = Unit
+            override suspend fun putSession(payload: SessionStatePayload) = Unit
+            override suspend fun putNavSnapshot(payload: NavTickPayload) = Unit
+            override suspend fun putSettings(payload: SettingsPayload) { settingsPuts += payload }
+            override suspend fun sendNavTick(payload: NavTickPayload) = Unit
+            override suspend fun sendCommandAck(payload: CommandAckPayload) {
+                kotlinx.coroutines.yield()
+                ackDelivered = true
+                acks += payload
+            }
+            override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) = Unit
+        }
+        lateinit var coordinator: NavigationSessionCoordinator
+        coordinator = NavigationSessionCoordinator(
+            engine = engine,
+            transport = transport,
+            scope = this,
+            nowEpochMs = { 90_000L },
+            sessionIdGenerator = { "sid-roam-stop" },
+            onPrefsChanged = { true },
+            onPrefsApplied = { update ->
+                if (update.freeRoamMap == false) coordinator.shutdown()
+            },
+            corridorContext = EmptyCoroutineContext,
+        )
+        coordinator.startCommandListener()
+        coordinator.startFreeRoamSession(locationFixes = MutableSharedFlow(), riderProfile = RiderProfile.MOTORCYCLE)
+        runCurrent()
+
+        transport.commandStream.emit(WatchCommandPayload(commandId = "stop-roam", type = CommandType.SET_PREFS, freeRoamMap = false, timestampMs = 1L))
+        runCurrent()
+
+        assertTrue("CommandAck must complete before coordinator shutdown cancels commandJob", ackDelivered)
+        assertEquals(true, transport.acks.single().accepted)
+
+        // Idle rejection before the debounce window elapses must still publish live settings directly.
+        val idleTransport = FakeTransport()
+        val settingsFlow = MutableStateFlow(RadrSettings(unitSystem = UnitSystem.IMPERIAL, watchFreeRoamMap = false))
+        val studioFlow = MutableStateFlow(ThemeStudioState())
+        val publisher = SidecarStatePublisher(
+            settings = settingsFlow,
+            themeStudio = studioFlow,
+            transport = { idleTransport },
+            scope = this,
+            now = { 95_000L },
+            debounceMs = 5_000L,
+            isActiveSessionRunning = { false },
+            onWatchPrefsUpdated = { "open_phone_for_free_roam" },
+        )
+        publisher.start()
+        runCurrent()
+        // Do not advance past debounceMs; latestSettings is still null here.
+        idleTransport.commandStream.emit(WatchCommandPayload(commandId = "pre-debounce", type = CommandType.SET_PREFS, freeRoamMap = true, timestampMs = 2L))
+        runCurrent()
+
+        assertEquals(1, idleTransport.settingsPuts.size)
+        assertEquals(UnitSystem.IMPERIAL, idleTransport.settingsPuts.single().unitSystem)
+        assertFalse(idleTransport.settingsPuts.single().freeRoamMap)
+        publisher.stop()
         runCurrent()
     }
 }

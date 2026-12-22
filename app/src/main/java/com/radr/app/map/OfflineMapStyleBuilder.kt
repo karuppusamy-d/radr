@@ -1,8 +1,10 @@
 package com.radr.app.map
 
+import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
+import com.radr.app.data.settings.TileServerKind
 import com.radr.app.map.RadrMapLayers.BACKGROUND
 import com.radr.app.map.RadrMapLayers.BIKE_LANES
 import com.radr.app.map.RadrMapLayers.BUILDINGS_3D
@@ -15,6 +17,7 @@ import com.radr.app.map.RadrMapLayers.LABELS_ROADS
 import com.radr.app.map.RadrMapLayers.LANDUSE
 import com.radr.app.map.RadrMapLayers.PMTILES_BOUNDS
 import com.radr.app.map.RadrMapLayers.POIS
+import com.radr.app.map.RadrMapLayers.RASTER_BASEMAP
 import com.radr.app.map.RadrMapLayers.RIDER
 import com.radr.app.map.RadrMapLayers.RIDER_HALO
 import com.radr.app.map.RadrMapLayers.ROADS_MAJOR
@@ -26,10 +29,12 @@ import com.radr.app.map.RadrMapLayers.SAVED_PINS
 import com.radr.app.map.RadrMapLayers.SOURCE_DESTINATION
 import com.radr.app.map.RadrMapLayers.SOURCE_PMTILES_BOUNDS
 import com.radr.app.map.RadrMapLayers.SOURCE_PROTOMAPS
+import com.radr.app.map.RadrMapLayers.SOURCE_RASTER
 import com.radr.app.map.RadrMapLayers.SOURCE_RIDER
 import com.radr.app.map.RadrMapLayers.SOURCE_ROUTE
 import com.radr.app.map.RadrMapLayers.SOURCE_SAVED_PINS
 import com.radr.app.map.RadrMapLayers.WATER
+import com.radr.app.map.RadrMapLayers.WATER_LINES
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
@@ -82,9 +87,34 @@ object OfflineMapStyleBuilder {
         ),
     )
 
-    // MapLibre style v8 for Protomaps v4 tiles with no network URLs; without a file only the background and app overlays remain.
+    // MapLibre style v8 supporting offline Protomaps .pmtiles, custom .pmtiles, XYZ vector tiles, and XYZ raster tile servers.
     fun buildStyleJson(pmtilesFile: File?, spec: MapRenderSpec, glyphsUrl: String? = BUNDLED_GLYPHS_URL): String {
         val tokens = spec.effectiveTokens
+        val basemap = spec.basemap
+        val rasterUrl = if (basemap.sourceType == BasemapSourceType.TILE_SERVER && basemap.tileServerKind == TileServerKind.RASTER) {
+            basemap.tileServerUrl.trim().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+        val vectorTileTemplate = if (basemap.sourceType == BasemapSourceType.TILE_SERVER &&
+            basemap.tileServerKind == TileServerKind.VECTOR &&
+            basemap.tileServerUrl.contains("{z}")
+        ) {
+            basemap.tileServerUrl.trim()
+        } else {
+            null
+        }
+        val vectorSourceUrl = when (basemap.sourceType) {
+            BasemapSourceType.OFFLINE_PACK -> pmtilesFile?.let(::pmtilesSourceUrl)
+            BasemapSourceType.CUSTOM_PMTILES -> basemap.normalizedPmtilesUrl()
+            BasemapSourceType.TILE_SERVER -> basemap.tileJsonVectorUrl
+        }
+        val vectorAttribution = if (basemap.sourceType == BasemapSourceType.TILE_SERVER) {
+            basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION }
+        } else {
+            OSM_ATTRIBUTION
+        }
+        val hasVectorTiles = vectorSourceUrl != null || vectorTileTemplate != null
         val style = buildJsonObject {
             put("version", 8)
             put("name", "radr-hud-${tokens.id.lowercase()}")
@@ -94,11 +124,25 @@ object OfflineMapStyleBuilder {
                 put("delay", 0)
             }
             putJsonObject("sources") {
-                if (pmtilesFile != null) {
+                if (rasterUrl != null) {
+                    putJsonObject(SOURCE_RASTER) {
+                        put("type", "raster")
+                        put("tiles", JsonArray(listOf(JsonPrimitive(rasterUrl))))
+                        put("tileSize", 256)
+                        put("attribution", basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION })
+                    }
+                } else if (vectorSourceUrl != null) {
                     putJsonObject(SOURCE_PROTOMAPS) {
                         put("type", "vector")
-                        put("url", pmtilesSourceUrl(pmtilesFile))
-                        put("attribution", OSM_ATTRIBUTION)
+                        put("url", vectorSourceUrl)
+                        put("attribution", vectorAttribution)
+                    }
+                    put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
+                } else if (vectorTileTemplate != null) {
+                    putJsonObject(SOURCE_PROTOMAPS) {
+                        put("type", "vector")
+                        put("tiles", JsonArray(listOf(JsonPrimitive(vectorTileTemplate))))
+                        put("attribution", basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION })
                     }
                     put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
                 }
@@ -106,7 +150,7 @@ object OfflineMapStyleBuilder {
                     put(it, emptyGeoJsonSource())
                 }
             }
-            put("layers", JsonArray(layers(pmtilesFile != null, glyphsUrl != null, spec, tokens)))
+            put("layers", JsonArray(layers(hasVectorTiles, rasterUrl != null, glyphsUrl != null, spec, tokens)))
         }
         return style.toString()
     }
@@ -118,19 +162,43 @@ object OfflineMapStyleBuilder {
             ?.firstOrNull()
     }
 
-    private fun layers(hasTiles: Boolean, hasGlyphs: Boolean, spec: MapRenderSpec, tokens: ThemeTokens): List<JsonObject> {
+    private fun layers(
+        hasTiles: Boolean,
+        hasRaster: Boolean,
+        hasGlyphs: Boolean,
+        spec: MapRenderSpec,
+        tokens: ThemeTokens,
+    ): List<JsonObject> {
         fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(id, tokens)) { "No token paint for $id" }
         fun visible(id: String) = RadrMapLayers.overlayFor(id)?.let(spec::shows) ?: true
         val out = mutableListOf<JsonObject>()
 
         out += layer(BACKGROUND, "background", visible = true) { put("background-color", paint(BACKGROUND).color) }
 
+        if (hasRaster) {
+            out += layer(RASTER_BASEMAP, "raster", visible = true, source = SOURCE_RASTER) {
+                put("raster-opacity", 1.0)
+            }
+        }
+
         if (hasTiles) {
-            out += layer(EARTH, "fill", true, SOURCE_PROTOMAPS, "earth") { put("fill-color", paint(EARTH).color) }
-            out += layer(LANDUSE, "fill", true, SOURCE_PROTOMAPS, "landuse", filter = kindIn(GREEN_LANDUSE_KINDS)) {
+            // Filter Protomaps v4 fill layers to polygons so linear rivers/streams in `water` are never closed into wedges over land.
+            val polygonOnly = expr("==", expr("geometry-type"), "Polygon")
+            val lineOnly = expr("==", expr("geometry-type"), "LineString")
+            out += layer(EARTH, "fill", true, SOURCE_PROTOMAPS, "earth", filter = polygonOnly) {
+                put("fill-color", paint(EARTH).color)
+            }
+            out += layer(LANDUSE, "fill", true, SOURCE_PROTOMAPS, "landuse", filter = expr("all", polygonOnly, kindIn(GREEN_LANDUSE_KINDS))) {
                 fill(paint(LANDUSE))
             }
-            out += layer(WATER, "fill", true, SOURCE_PROTOMAPS, "water") { fill(paint(WATER)) }
+            out += layer(WATER, "fill", true, SOURCE_PROTOMAPS, "water", filter = polygonOnly) { fill(paint(WATER)) }
+            out += layer(
+                WATER_LINES, "line", true, SOURCE_PROTOMAPS, "water", filter = lineOnly,
+                layout = {
+                    put("line-cap", "round")
+                    put("line-join", "round")
+                },
+            ) { line(WATER_LINES, paint(WATER_LINES)) }
 
             val roadKind = get("kind")
             val detail = expr("coalesce", get("kind_detail"), "")

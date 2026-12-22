@@ -113,4 +113,25 @@ object RadrIcons {
     val Globe by lazy { icon("globe", circle(12f, 12f, 10f), line(2f, 12f, 22f, 12f), "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z") }
     val Edit by lazy { icon("edit", "M12 20h9", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z") }
     val Pause by lazy { icon("pause", line(6f, 4f, 6f, 20f), line(18f, 4f, 18f, 20f)) }
+    val Home by lazy { icon("home", poly("3 9 12 2 21 9 21 20 3 20 3 9", true), poly("9 20 9 12 15 12 15 20")) }
+    val Briefcase by lazy { icon("briefcase", "M2 7h20v13H2z", "M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2") }
+    val Folder by lazy { icon("folder", "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z") }
+    val Code by lazy { icon("code", poly("16 18 22 12 16 6"), poly("8 6 2 12 8 18")) }
+    val Star by lazy { icon("star", poly("12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2", true)) }
+    val Eye by lazy {
+        icon(
+            "eye",
+            "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z",
+            circle(12f, 12f, 3f),
+        )
+    }
+    val EyeOff by lazy {
+        icon(
+            "eye_off",
+            "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94",
+            "M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19",
+            "M14.12 14.12a3 3 0 1 1-4.24-4.24",
+            line(1f, 1f, 23f, 23f),
+        )
+    }
 }

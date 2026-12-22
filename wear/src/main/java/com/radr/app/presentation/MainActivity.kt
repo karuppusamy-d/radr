@@ -34,6 +34,7 @@ import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
 import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchSidecarRuntime
+import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -248,6 +249,23 @@ private fun RadrWearRoot(
             },
             onToggleKeepScreenOn = { enabled ->
                 scope.launch { WatchSidecarRuntime.setKeepScreenOn(context, enabled) }
+            },
+            onToggleFreeRoam = { enabled ->
+                scope.launch { WatchSidecarRuntime.sendPrefsCommand(context, freeRoamMap = enabled) }
+            },
+            onToggleHaptics = { enabled ->
+                scope.launch { WatchSidecarRuntime.sendPrefsCommand(context, hapticsEnabled = enabled) }
+            },
+            onToggleUnits = {
+                val next = if (WatchSidecarRuntime.store.uiState.value.unitSystem == UnitSystem.IMPERIAL) {
+                    UnitSystem.METRIC
+                } else {
+                    UnitSystem.IMPERIAL
+                }
+                scope.launch { WatchSidecarRuntime.sendPrefsCommand(context, unitSystem = next) }
+            },
+            onToggleMirrorHazards = { enabled ->
+                scope.launch { WatchSidecarRuntime.sendPrefsCommand(context, mirrorHazards = enabled) }
             },
             onConfirmStop = { sid ->
                 scope.launch { WatchSidecarRuntime.sendStopNavCommand(context, sid) }
