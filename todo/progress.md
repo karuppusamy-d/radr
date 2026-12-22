@@ -71,7 +71,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Milestone 5: Implement backend proxy (`backend/worker/` Cloudflare Worker protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification, KV tier caching, Free 2-region/quarterly and 15 req/mo onboarding trial quotas, `ENABLE_STADIA_TRAFFIC` flag, plus Android client proxy seam in `StadiaValhallaRoutingProvider`/`StadiaPeliasGeocoder`). See `docs/backend-proxy.md`.
 - [ ] Milestone 6: Connect Play Billing to `PlayEntitlementRepository` in the `play` flavor. Implement scenic routing presets and opt-in encrypted sync.
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
-- [ ] Confirm M5 grant build selection and signed header requirements against `RegionPackDownloadEngine.kt` and `ResumableFileDownloader.kt` with a real publication between pause and resume.
+- [x] Exercise publisher keys, private bucket emulation, host-only signed grants, 206 resume, expiry, a changed build, failed verification and offline routing from the installed pack with `tools/region-builder/infra/staging/smoke.sh` (see `docs/region-staging.md`).
+- [ ] After staging approval, confirm anonymous denial and real R2 signing, repeat pause and resume across a publication on a phone, and verify offline JNI routing and search after restart (`docs/region-staging.md`).
 
 ### v1 open-core M5 - Backend Proxy
 - [x] Align the Worker with the M2 pack schemas and M4 HTTP contract, including manifest reads, signed file selection, atomic claims and the 90-day Free fallback. See `docs/backend-proxy.md`.

@@ -25,6 +25,8 @@ Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_A
 
 ### Local Development and Testing
 
+For the cross-platform download check, follow [Region download staging](region-staging.md). It uses a separate Wrangler configuration, a local private bucket and the FOSS JVM client. No live credentials are required.
+
 Run all commands from `backend/worker/`:
 
 ```bash

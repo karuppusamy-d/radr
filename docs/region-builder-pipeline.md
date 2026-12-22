@@ -400,6 +400,8 @@ Verification evidence from the Tamil Nadu pack (in `build-report.json`): all eig
 
 ## Tests
 
+The [region staging check](region-staging.md) takes two tiny fixture builds through publisher dry runs, local Worker grants and Android installation. It opens the installed files offline and runs both route profiles.
+
 `tools/region-builder/build.sh --no-build --dev test` runs the whole suite inside the image without network access. The tests cover clipping (enclaves, buffers, a boundary split across two extracts, mixed snapshots), the admin fallback through a real `valhalla_build_admins`, the map codec and attribute filter, Valhalla builds of a fixture with a roundabout, a turn restriction, a oneway and a footway, the places schema, Tamil and accented search, R-Tree against index results, manifest and catalog validation and merging, the region config, the CLI with stubbed stages, and the R2 probe against a fake rclone. The shell scripts (`monthly-build.sh`, `gcp.sh`, `hetzner.sh`, `r2.sh`) are tested against fake `gcloud`, `hcloud`, `ssh`, `curl` and `docker` binaries that record their argv: command quoting through `vm-exec`, binary stdin, exit codes, the build, publish and delete order, keep-going after a failed region, idempotent setup, and that no secret reaches an argv or a log. `RADR_SKIP_VALHALLA_E2E=1` skips the fixture Valhalla builds. The shell tests also pass on the host under macOS `/bin/bash` 3.2 (`RADR_TEST_BASH=/bin/bash`, with pytest from `uvx pytest`), which is what an operator's Mac runs the driver with.
 
 ## Known limits and follow-ups
