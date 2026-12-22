@@ -46,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.R
 import com.radr.app.data.account.AccountState
+import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SyncScope
+import com.radr.app.ui.PasswordResetUiState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.GroupDivider
@@ -93,7 +96,15 @@ data class AccountActions(
     val onSignInWithGoogle: () -> Unit,
     val onSignInEmailPassword: (email: String, password: String) -> Unit,
     val onSignUpEmailPassword: (email: String, password: String, displayName: String?) -> Unit,
+    val onResendVerification: () -> Unit,
+    val onCheckVerification: () -> Unit,
+    val onApplyVerificationCode: (rawLinkOrCode: String) -> Unit,
+    val onCancelVerification: () -> Unit,
+    val onOpenPasswordReset: (prefillEmail: String) -> Unit,
+    val onClosePasswordReset: () -> Unit,
     val onSendPasswordReset: (email: String) -> Unit,
+    val onVerifyPasswordResetCode: (rawLinkOrCode: String) -> Unit,
+    val onConfirmPasswordReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
     val onContinueAsGuest: () -> Unit,
     val onSignOut: () -> Unit,
     val onSyncNow: () -> Unit,
@@ -104,17 +115,35 @@ data class AccountActions(
 @Composable
 fun AccountScreen(
     account: AccountState,
+    pendingVerification: PendingEmailVerification?,
+    passwordReset: PasswordResetUiState,
     scopeDetails: Map<SyncScope, String>,
     status: String?,
     statusIsInfo: Boolean,
     busy: Boolean,
     actions: AccountActions,
 ) {
+    if (account.isSignedIn && passwordReset.active) {
+        InAppPasswordResetCard(
+            state = passwordReset,
+            status = status,
+            statusIsInfo = statusIsInfo,
+            busy = busy,
+            backLabel = "Back to Account",
+            onSendResetEmail = actions.onSendPasswordReset,
+            onVerifyCode = actions.onVerifyPasswordResetCode,
+            onConfirmReset = actions.onConfirmPasswordReset,
+            onBackToSignIn = actions.onClosePasswordReset,
+        )
+        return
+    }
     if (!account.isSignedIn) {
         SignedOutAccount(
             isGuest = account.isGuest,
             firebaseConfigured = account.firebaseConfigured,
             googleSignInConfigured = account.googleSignInConfigured,
+            pendingVerification = pendingVerification,
+            passwordReset = passwordReset,
             status = status,
             statusIsInfo = statusIsInfo,
             busy = busy,
@@ -171,6 +200,8 @@ private fun SignedOutAccount(
     isGuest: Boolean,
     firebaseConfigured: Boolean,
     googleSignInConfigured: Boolean,
+    pendingVerification: PendingEmailVerification?,
+    passwordReset: PasswordResetUiState,
     status: String?,
     statusIsInfo: Boolean,
     busy: Boolean,
@@ -183,7 +214,7 @@ private fun SignedOutAccount(
                 SyncBadge(if (isGuest) "Guest" else "Local Only", SyncTone.GUEST)
             }
             Text(
-                "Offline maps, saved places, themes, and the watch HUD run locally without an account. Sign in with Google or email to link your rider account.",
+                "Offline maps, saved places, themes, and the watch HUD run locally without an account. Sign in with Google or a verified email to link your rider account.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -193,13 +224,23 @@ private fun SignedOutAccount(
     AuthMethodsPanel(
         firebaseConfigured = firebaseConfigured,
         googleSignInConfigured = googleSignInConfigured,
+        pendingVerification = pendingVerification,
+        passwordReset = passwordReset,
         status = status,
         statusIsInfo = statusIsInfo,
         busy = busy,
         onSignInWithGoogle = actions.onSignInWithGoogle,
         onSignIn = actions.onSignInEmailPassword,
         onSignUp = actions.onSignUpEmailPassword,
-        onResetPassword = actions.onSendPasswordReset,
+        onResendVerification = actions.onResendVerification,
+        onCheckVerification = actions.onCheckVerification,
+        onApplyVerificationCode = actions.onApplyVerificationCode,
+        onCancelVerification = actions.onCancelVerification,
+        onOpenPasswordReset = actions.onOpenPasswordReset,
+        onClosePasswordReset = actions.onClosePasswordReset,
+        onSendPasswordReset = actions.onSendPasswordReset,
+        onVerifyPasswordResetCode = actions.onVerifyPasswordResetCode,
+        onConfirmPasswordReset = actions.onConfirmPasswordReset,
     )
 
     if (!isGuest) {
@@ -216,28 +257,38 @@ private fun SignedOutAccount(
     }
 }
 
-// First-run welcome and auth screen allowing Google Sign-In, Firebase email/password, or instant Guest mode.
+// First-run welcome and auth screen allowing Google Sign-In, verified email/password, in-app reset, or instant Guest mode.
 @Composable
 fun AuthGateScreen(
     firebaseConfigured: Boolean,
     googleSignInConfigured: Boolean,
+    pendingVerification: PendingEmailVerification?,
+    passwordReset: PasswordResetUiState,
     status: String?,
     statusIsInfo: Boolean,
     busy: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, displayName: String?) -> Unit,
-    onResetPassword: (email: String) -> Unit,
+    onResendVerification: () -> Unit,
+    onCheckVerification: () -> Unit,
+    onApplyVerificationCode: (rawLinkOrCode: String) -> Unit,
+    onCancelVerification: () -> Unit,
+    onOpenPasswordReset: (prefillEmail: String) -> Unit,
+    onClosePasswordReset: () -> Unit,
+    onSendPasswordReset: (email: String) -> Unit,
+    onVerifyPasswordResetCode: (rawLinkOrCode: String) -> Unit,
+    onConfirmPasswordReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
     onContinueAsGuest: () -> Unit,
 ) {
-    val primaryGlow = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    val primaryGlow = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             // Subtle top ambient accent wash matching the active seed color without reducing legibility.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp)
+                    .height(260.dp)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(primaryGlow, Color.Transparent),
@@ -281,7 +332,7 @@ fun AuthGateScreen(
                             .size(80.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -296,7 +347,7 @@ fun AuthGateScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                     ) {
                         Text(
                             text = "OFFLINE-FIRST RIDER HUD",
@@ -325,13 +376,23 @@ fun AuthGateScreen(
                 AuthMethodsPanel(
                     firebaseConfigured = firebaseConfigured,
                     googleSignInConfigured = googleSignInConfigured,
+                    pendingVerification = pendingVerification,
+                    passwordReset = passwordReset,
                     status = status,
                     statusIsInfo = statusIsInfo,
                     busy = busy,
                     onSignInWithGoogle = onSignInWithGoogle,
                     onSignIn = onSignIn,
                     onSignUp = onSignUp,
-                    onResetPassword = onResetPassword,
+                    onResendVerification = onResendVerification,
+                    onCheckVerification = onCheckVerification,
+                    onApplyVerificationCode = onApplyVerificationCode,
+                    onCancelVerification = onCancelVerification,
+                    onOpenPasswordReset = onOpenPasswordReset,
+                    onClosePasswordReset = onClosePasswordReset,
+                    onSendPasswordReset = onSendPasswordReset,
+                    onVerifyPasswordResetCode = onVerifyPasswordResetCode,
+                    onConfirmPasswordReset = onConfirmPasswordReset,
                 )
 
                 FilledTonalButton(
@@ -373,18 +434,57 @@ fun AuthGateScreen(
 private fun AuthMethodsPanel(
     firebaseConfigured: Boolean,
     googleSignInConfigured: Boolean,
+    pendingVerification: PendingEmailVerification?,
+    passwordReset: PasswordResetUiState,
     status: String?,
     statusIsInfo: Boolean,
     busy: Boolean,
     onSignInWithGoogle: () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, displayName: String?) -> Unit,
-    onResetPassword: (email: String) -> Unit,
+    onResendVerification: () -> Unit,
+    onCheckVerification: () -> Unit,
+    onApplyVerificationCode: (rawLinkOrCode: String) -> Unit,
+    onCancelVerification: () -> Unit,
+    onOpenPasswordReset: (prefillEmail: String) -> Unit,
+    onClosePasswordReset: () -> Unit,
+    onSendPasswordReset: (email: String) -> Unit,
+    onVerifyPasswordResetCode: (rawLinkOrCode: String) -> Unit,
+    onConfirmPasswordReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        // Explicit password-reset flow takes precedence even when an unverified account has a pending verification card.
+        if (passwordReset.active) {
+            InAppPasswordResetCard(
+                state = passwordReset,
+                status = status,
+                statusIsInfo = statusIsInfo,
+                busy = busy,
+                onSendResetEmail = onSendPasswordReset,
+                onVerifyCode = onVerifyPasswordResetCode,
+                onConfirmReset = onConfirmPasswordReset,
+                onBackToSignIn = onClosePasswordReset,
+            )
+            return
+        }
+
+        if (pendingVerification != null) {
+            EmailVerificationCard(
+                pending = pendingVerification,
+                status = status,
+                statusIsInfo = statusIsInfo,
+                busy = busy,
+                onCheckVerification = onCheckVerification,
+                onResend = onResendVerification,
+                onApplyCode = onApplyVerificationCode,
+                onCancel = onCancelVerification,
+            )
+            return
+        }
+
         GoogleSignInButton(
             enabled = !busy,
             onClick = onSignInWithGoogle,
@@ -412,8 +512,370 @@ private fun AuthMethodsPanel(
             busy = busy,
             onSignIn = onSignIn,
             onSignUp = onSignUp,
-            onResetPassword = onResetPassword,
+            onForgotPassword = onOpenPasswordReset,
         )
+    }
+}
+
+@Composable
+private fun EmailVerificationCard(
+    pending: PendingEmailVerification,
+    status: String?,
+    statusIsInfo: Boolean,
+    busy: Boolean,
+    onCheckVerification: () -> Unit,
+    onResend: () -> Unit,
+    onApplyCode: (rawLinkOrCode: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var showCodeField by rememberSaveable { mutableStateOf(false) }
+    // Keep one-time verification codes out of saved instance state.
+    var codeInput by remember { mutableStateOf("") }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = RadrIcons.Mail,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Verify your email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        pending.email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            Text(
+                "Open the verification link in your inbox (or tap it to return straight to Radr). Your account stays locked until your email is verified.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Button(
+                onClick = onCheckVerification,
+                enabled = !busy,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Checking...", fontWeight = FontWeight.SemiBold)
+                } else {
+                    Text("I've verified my email", fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = onResend,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Resend email")
+                }
+                OutlinedButton(
+                    onClick = onCancel,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Use another")
+                }
+            }
+
+            TextButton(
+                onClick = { showCodeField = !showCodeField },
+                modifier = Modifier.align(Alignment.Start),
+            ) {
+                Text(if (showCodeField) "Hide verification link/code input" else "Paste verification link or code in-app")
+            }
+
+            AnimatedVisibility(visible = showCodeField) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = it.take(512) },
+                        label = { Text("Verification link or code") },
+                        placeholder = { Text("Paste link from email") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FilledTonalButton(
+                        onClick = { onApplyCode(codeInput) },
+                        enabled = !busy && codeInput.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Verify in-app")
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = status != null) {
+                status?.let { AuthStatusBanner(message = it, isInfo = statusIsInfo) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InAppPasswordResetCard(
+    state: PasswordResetUiState,
+    status: String?,
+    statusIsInfo: Boolean,
+    busy: Boolean,
+    backLabel: String = "Back to Sign In",
+    onSendResetEmail: (email: String) -> Unit,
+    onVerifyCode: (rawLinkOrCode: String) -> Unit,
+    onConfirmReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
+    onBackToSignIn: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    var email by rememberSaveable { mutableStateOf(state.email) }
+    LaunchedEffect(state.email, state.codeVerified) {
+        if (state.email.isNotBlank() && (email.isBlank() || state.codeVerified)) {
+            email = state.email
+        }
+    }
+    // Keep one-time reset action codes and new passwords out of saved instance state, and reset input on resend.
+    var codeInput by remember(state.oobCode, state.resendCount) { mutableStateOf(state.oobCode) }
+    var enterCodeManually by rememberSaveable { mutableStateOf(false) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+
+    val inConfirmStep = state.emailSent || state.codeVerified || state.oobCode.isNotBlank() || enterCodeManually
+    val effectiveCode = if (state.codeVerified && state.oobCode.isNotBlank()) state.oobCode else codeInput
+    val resendTargetEmail = state.email.ifBlank { email }
+    val passwordsMatch = confirmPassword.isEmpty() || newPassword == confirmPassword
+    val canConfirm = !busy && effectiveCode.isNotBlank() && newPassword.length >= 6 && newPassword == confirmPassword
+    val fieldShape = RoundedCornerShape(14.dp)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = RadrIcons.Key,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (inConfirmStep) "Set new password" else "Reset your password",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        if (state.codeVerified && state.email.isNotBlank()) {
+                            "Verified reset for ${state.email}"
+                        } else if (inConfirmStep) {
+                            "Complete the reset directly inside Radr"
+                        } else {
+                            "We'll email a reset link you can open right back in Radr"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (!inConfirmStep) {
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it.take(254) },
+                    label = { Text("Email address") },
+                    placeholder = { Text("rider@example.com") },
+                    leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    singleLine = true,
+                    shape = fieldShape,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (!busy && email.isNotBlank()) {
+                            focusManager.clearFocus()
+                            onSendResetEmail(email)
+                        }
+                    }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSendResetEmail(email)
+                    },
+                    enabled = !busy && email.isNotBlank(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Sending...", fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("Send reset email", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { enterCodeManually = true }, enabled = !busy) {
+                        Text("I have a reset link/code")
+                    }
+                    TextButton(onClick = onBackToSignIn, enabled = !busy) {
+                        Text(backLabel)
+                    }
+                }
+            } else {
+                if (!state.codeVerified) {
+                    OutlinedTextField(
+                        value = codeInput,
+                        onValueChange = { codeInput = it.take(512) },
+                        label = { Text("Reset link or code from email") },
+                        placeholder = { Text("Open link in Radr or paste here") },
+                        singleLine = true,
+                        shape = fieldShape,
+                        trailingIcon = {
+                            if (codeInput.isNotBlank()) {
+                                TextButton(onClick = { onVerifyCode(codeInput) }, enabled = !busy) {
+                                    Text("Check")
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it.take(128) },
+                    label = { Text("New password") },
+                    leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    singleLine = true,
+                    shape = fieldShape,
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                    supportingText = if (newPassword.isNotEmpty() && newPassword.length < 6) {
+                        { Text("At least 6 characters") }
+                    } else {
+                        null
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) RadrIcons.EyeOff else RadrIcons.Eye,
+                                contentDescription = if (showPassword) "Hide password" else "Show password",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it.take(128) },
+                    label = { Text("Confirm new password") },
+                    leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    singleLine = true,
+                    shape = fieldShape,
+                    isError = !passwordsMatch,
+                    supportingText = if (!passwordsMatch) {
+                        { Text("Passwords do not match") }
+                    } else {
+                        null
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (canConfirm) {
+                            focusManager.clearFocus()
+                            onConfirmReset(effectiveCode, newPassword)
+                        }
+                    }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Button(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onConfirmReset(effectiveCode, newPassword)
+                    },
+                    enabled = canConfirm,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Updating password...", fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("Update Password", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (resendTargetEmail.isNotBlank()) {
+                        TextButton(onClick = { onSendResetEmail(resendTargetEmail) }, enabled = !busy) {
+                            Text("Resend email")
+                        }
+                    } else {
+                        Spacer(Modifier.width(1.dp))
+                    }
+                    TextButton(onClick = onBackToSignIn, enabled = !busy) {
+                        Text(backLabel)
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = status != null) {
+                status?.let { AuthStatusBanner(message = it, isInfo = statusIsInfo) }
+            }
+        }
     }
 }
 
@@ -426,7 +888,7 @@ private fun GoogleSignInButton(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
@@ -461,7 +923,6 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
         val topLeft = Offset(inset, inset)
         val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
 
-        // Red (top-left to top-right)
         drawArc(
             color = Color(0xFFEA4335),
             startAngle = -145f,
@@ -471,7 +932,6 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
             size = arcSize,
             style = stroke,
         )
-        // Yellow (left)
         drawArc(
             color = Color(0xFFFBBC05),
             startAngle = 145f,
@@ -481,7 +941,6 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
             size = arcSize,
             style = stroke,
         )
-        // Green (bottom)
         drawArc(
             color = Color(0xFF34A853),
             startAngle = 45f,
@@ -491,7 +950,6 @@ private fun GoogleGMark(modifier: Modifier = Modifier) {
             size = arcSize,
             style = stroke,
         )
-        // Blue (right + horizontal crossbar)
         drawArc(
             color = Color(0xFF4285F4),
             startAngle = -10f,
@@ -520,17 +978,22 @@ private fun FirebaseEmailPasswordCard(
     busy: Boolean,
     onSignIn: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, displayName: String?) -> Unit,
-    onResetPassword: (email: String) -> Unit,
+    onForgotPassword: (prefillEmail: String) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     var createMode by rememberSaveable { mutableStateOf(false) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    // Keep password and visibility out of saved instance state.
+    // Keep passwords and visibility out of saved instance state.
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
-    val canSubmit = !busy && email.isNotBlank() && password.length >= 6
+    val passwordsMatch = !createMode || confirmPassword.isEmpty() || password == confirmPassword
+    val canSubmit = !busy &&
+        email.isNotBlank() &&
+        password.length >= 6 &&
+        (!createMode || password == confirmPassword)
     val fieldShape = RoundedCornerShape(14.dp)
 
     fun submit() {
@@ -556,6 +1019,7 @@ private fun FirebaseEmailPasswordCard(
                     if (createMode != nextCreate) {
                         createMode = nextCreate
                         password = ""
+                        confirmPassword = ""
                         showPassword = false
                     }
                 },
@@ -603,8 +1067,14 @@ private fun FirebaseEmailPasswordCard(
                 singleLine = true,
                 shape = fieldShape,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = if (createMode) ImeAction.Next else ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    onDone = { submit() },
+                ),
                 supportingText = if (createMode && password.isNotEmpty() && password.length < 6) {
                     { Text("At least 6 characters") }
                 } else {
@@ -623,6 +1093,33 @@ private fun FirebaseEmailPasswordCard(
             )
 
             AnimatedVisibility(
+                visible = createMode,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it.take(128) },
+                        label = { Text("Confirm password") },
+                        leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        singleLine = true,
+                        shape = fieldShape,
+                        isError = !passwordsMatch,
+                        supportingText = if (!passwordsMatch) {
+                            { Text("Passwords do not match") }
+                        } else {
+                            { Text("We'll email a verification link before activating your account") }
+                        },
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
                 visible = !createMode,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
@@ -631,9 +1128,9 @@ private fun FirebaseEmailPasswordCard(
                     TextButton(
                         onClick = {
                             focusManager.clearFocus()
-                            onResetPassword(email)
+                            onForgotPassword(email)
                         },
-                        enabled = !busy && email.isNotBlank(),
+                        enabled = !busy,
                     ) {
                         Text("Forgot password?")
                     }

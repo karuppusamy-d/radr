@@ -26,6 +26,12 @@ val firebaseGoogleWebClientId: String = (
         ?: localProps.getProperty("FIREBASE_GOOGLE_WEB_CLIENT_ID")
         ?: localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "")
     ).trim()
+val firebaseAuthDomain: String = (
+    providers.gradleProperty("RADR_FIREBASE_AUTH_DOMAIN").orNull
+        ?: localProps.getProperty("RADR_FIREBASE_AUTH_DOMAIN")
+        ?: localProps.getProperty("FIREBASE_AUTH_DOMAIN")
+        ?: "radr-app.firebaseapp.com"
+    ).trim().ifEmpty { "radr-app.firebaseapp.com" }
 
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
@@ -47,6 +53,8 @@ android {
         buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${firebaseWebApiKey.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_GOOGLE_WEB_CLIENT_ID", "\"${firebaseGoogleWebClientId.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "FIREBASE_AUTH_DOMAIN", "\"${firebaseAuthDomain.replace("\"", "\\\"")}\"")
+        manifestPlaceholders["firebaseAuthHost"] = firebaseAuthDomain
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")

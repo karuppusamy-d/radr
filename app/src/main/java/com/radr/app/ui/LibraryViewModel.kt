@@ -9,9 +9,12 @@ import com.radr.app.BuildConfig
 import com.radr.app.appContainer
 import com.radr.app.data.account.AccountResult
 import com.radr.app.data.account.AccountState
+import com.radr.app.data.account.AuthActionLinkParser
+import com.radr.app.data.account.AuthActionMode
 import com.radr.app.data.account.FirebaseAuthRestClient
 import com.radr.app.data.account.GoogleCredentialResult
 import com.radr.app.data.account.GoogleSignInHelper
+import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.gpx.GpxCodec
@@ -37,6 +40,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+data class PasswordResetUiState(
+    val active: Boolean = false,
+    val email: String = "",
+    val oobCode: String = "",
+    val codeVerified: Boolean = false,
+    val emailSent: Boolean = false,
+    val resendCount: Int = 0,
+)
+
 // Saved places, custom lists, Home/Work pins, ride log, GPX, and Firebase/Guest account state.
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -54,6 +66,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val accountSummary: StateFlow<AccountSummary> = account.map { it.toSummary() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AccountState().toSummary())
+    val pendingVerification: StateFlow<PendingEmailVerification?> = container.account.pendingVerification
+
+    private val _passwordReset = MutableStateFlow(PasswordResetUiState())
+    val passwordReset: StateFlow<PasswordResetUiState> = _passwordReset.asStateFlow()
 
     private val _accountStatus = MutableStateFlow<String?>(null)
     val accountStatus: StateFlow<String?> = _accountStatus.asStateFlow()
@@ -67,6 +83,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    // Sticky state survives cold-start intent handling before RadrApp starts collecting.
+    private val _openAccountPending = MutableStateFlow(false)
+    val openAccountPending: StateFlow<Boolean> = _openAccountPending.asStateFlow()
+
+    // Track in-flight and completed codes separately so failed deep links can be retried.
+    private val inFlightAuthOobCodes = LinkedHashSet<String>()
+    private val completedAuthOobCodes = LinkedHashSet<String>()
     private var pendingExportId: String? = null
 
     fun isSaved(point: GeoPoint?): Boolean = point != null && pins.value.any { it.point.isNear(point) }
@@ -222,22 +245,189 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun sendPasswordReset(email: String) =
-        accountCall { container.account.sendPasswordReset(email) }
+    fun resendVerificationEmail() = accountCall { container.account.resendVerificationEmail() }
+
+    fun checkEmailVerification() = accountCall { container.account.checkEmailVerification() }
+
+    fun applyEmailVerificationCode(rawLinkOrCode: String) =
+        accountCall { container.account.applyEmailVerificationCode(rawLinkOrCode) }
+
+    fun cancelEmailVerification() {
+        container.account.clearPendingVerification()
+        clearAccountStatus()
+    }
+
+    fun openPasswordReset(prefillEmail: String = "") {
+        clearAccountStatus()
+        _passwordReset.value = PasswordResetUiState(active = true, email = prefillEmail.trim())
+    }
+
+    fun closePasswordReset() {
+        _passwordReset.value = PasswordResetUiState()
+        clearAccountStatus()
+    }
+
+    fun sendPasswordReset(email: String) {
+        viewModelScope.launch {
+            val trimmed = email.trim()
+            _busy.value = true
+            val result = try {
+                container.account.sendPasswordReset(trimmed)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                AccountResult.Failed(e.message ?: "Unexpected error")
+            }
+            _busy.value = false
+            if (result is AccountResult.Info) {
+                // Clear any prior verified or manually typed code so resending always starts fresh.
+                _passwordReset.value = PasswordResetUiState(
+                    active = true,
+                    email = trimmed,
+                    oobCode = "",
+                    codeVerified = false,
+                    emailSent = true,
+                    resendCount = _passwordReset.value.resendCount + 1,
+                )
+            }
+            applyAccountResult(result)
+        }
+    }
+
+    fun verifyPasswordResetCode(rawLinkOrCode: String) {
+        viewModelScope.launch {
+            _busy.value = true
+            val result = try {
+                container.account.verifyPasswordResetCode(rawLinkOrCode)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                AccountResult.Failed(e.message ?: "Unexpected error")
+            }
+            _busy.value = false
+            if (result is AccountResult.PasswordResetReady) {
+                _passwordReset.value = PasswordResetUiState(
+                    active = true,
+                    email = result.email.ifBlank { _passwordReset.value.email },
+                    oobCode = result.oobCode,
+                    codeVerified = true,
+                    emailSent = true,
+                )
+                _accountStatus.value = null
+                _accountStatusIsInfo.value = false
+            } else {
+                applyAccountResult(result)
+            }
+        }
+    }
+
+    fun confirmPasswordReset(rawLinkOrCode: String, newPassword: String) {
+        viewModelScope.launch {
+            _busy.value = true
+            val result = try {
+                container.account.confirmPasswordReset(rawLinkOrCode, newPassword)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                AccountResult.Failed(e.message ?: "Unexpected error")
+            }
+            _busy.value = false
+            if (result is AccountResult.Info) {
+                _passwordReset.value = PasswordResetUiState()
+            }
+            applyAccountResult(result)
+        }
+    }
+
+    fun consumeOpenAccountRequest() {
+        _openAccountPending.value = false
+    }
+
+    // Handles deep links from Firebase verification and password reset emails inside Radr.
+    fun handleAuthActionUri(rawUri: String?): Boolean {
+        val parsed = AuthActionLinkParser.parseIncomingIntentUri(rawUri, BuildConfig.FIREBASE_AUTH_DOMAIN) ?: return false
+        val code = parsed.oobCode
+        if (code in inFlightAuthOobCodes || code in completedAuthOobCodes) return true
+        inFlightAuthOobCodes += code
+        _openAccountPending.value = true
+        when (parsed.mode) {
+            AuthActionMode.VERIFY_EMAIL -> {
+                viewModelScope.launch {
+                    _busy.value = true
+                    val result = try {
+                        container.account.applyEmailVerificationCode(code)
+                    } catch (ce: CancellationException) {
+                        inFlightAuthOobCodes.remove(code)
+                        throw ce
+                    } catch (e: Exception) {
+                        AccountResult.Failed(e.message ?: "Unexpected error")
+                    } finally {
+                        inFlightAuthOobCodes.remove(code)
+                    }
+                    _busy.value = false
+                    if (result is AccountResult.Success || result is AccountResult.Info) {
+                        completedAuthOobCodes += code
+                    }
+                    applyAccountResult(result)
+                }
+            }
+            AuthActionMode.RESET_PASSWORD -> {
+                _passwordReset.value = PasswordResetUiState(
+                    active = true,
+                    oobCode = code,
+                    emailSent = true,
+                )
+                viewModelScope.launch {
+                    _busy.value = true
+                    val result = try {
+                        container.account.verifyPasswordResetCode(code)
+                    } catch (ce: CancellationException) {
+                        inFlightAuthOobCodes.remove(code)
+                        throw ce
+                    } catch (e: Exception) {
+                        AccountResult.Failed(e.message ?: "Unexpected error")
+                    } finally {
+                        inFlightAuthOobCodes.remove(code)
+                    }
+                    _busy.value = false
+                    if (result is AccountResult.PasswordResetReady) {
+                        completedAuthOobCodes += code
+                        _passwordReset.value = PasswordResetUiState(
+                            active = true,
+                            email = result.email.ifBlank { _passwordReset.value.email },
+                            oobCode = result.oobCode,
+                            codeVerified = true,
+                            emailSent = true,
+                            resendCount = _passwordReset.value.resendCount,
+                        )
+                        _accountStatus.value = null
+                        _accountStatusIsInfo.value = false
+                    } else {
+                        applyAccountResult(result)
+                    }
+                }
+            }
+            null -> {
+                inFlightAuthOobCodes.remove(code)
+                return false
+            }
+        }
+        return true
+    }
 
     fun continueAsGuest() = guarded("Could not enter guest mode") {
+        _passwordReset.value = PasswordResetUiState()
         container.account.continueAsGuest()
-        _accountStatus.value = null
-        _accountStatusIsInfo.value = false
+        clearAccountStatus()
     }
 
     fun syncNow() = accountCall { container.account.syncNow() }
 
     fun signOut() = guarded("Sign out failed") {
+        _passwordReset.value = PasswordResetUiState()
         container.account.signOut()
         GoogleSignInHelper.clearCredentialState(getApplication())
-        _accountStatus.value = null
-        _accountStatusIsInfo.value = false
+        clearAccountStatus()
     }
 
     fun setAutoSync(enabled: Boolean) = guarded("Could not update sync") { container.account.setAutoSync(enabled) }
@@ -273,6 +463,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             is AccountResult.Info -> {
                 _accountStatus.value = result.message
                 _accountStatusIsInfo.value = true
+            }
+            is AccountResult.VerificationRequired -> {
+                _accountStatus.value = result.message
+                _accountStatusIsInfo.value = result.emailSent
+            }
+            is AccountResult.PasswordResetReady -> {
+                _accountStatus.value = null
+                _accountStatusIsInfo.value = false
             }
             is AccountResult.NotConfigured -> {
                 _accountStatus.value = result.message

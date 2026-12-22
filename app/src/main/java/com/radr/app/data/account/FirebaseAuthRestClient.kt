@@ -22,11 +22,20 @@ data class FirebaseAuthSession(
     val displayName: String?,
     val idToken: String,
     val refreshToken: String?,
+    val emailVerified: Boolean = false,
 )
 
 sealed interface FirebaseAuthResponse {
     data class Authenticated(val session: FirebaseAuthSession) : FirebaseAuthResponse
+    data class EmailVerificationRequired(
+        val session: FirebaseAuthSession,
+        val verificationEmailSent: Boolean,
+    ) : FirebaseAuthResponse
+    data object VerificationEmailSent : FirebaseAuthResponse
+    data class EmailVerified(val email: String) : FirebaseAuthResponse
     data object ResetEmailSent : FirebaseAuthResponse
+    data class PasswordResetCodeValid(val email: String) : FirebaseAuthResponse
+    data object PasswordResetConfirmed : FirebaseAuthResponse
     data class NotConfigured(val message: String) : FirebaseAuthResponse
     data class Error(val message: String) : FirebaseAuthResponse
 }
@@ -42,10 +51,24 @@ interface FirebaseAuthClient {
         fallbackEmail: String? = null,
         fallbackDisplayName: String? = null,
     ): FirebaseAuthResponse = FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.GOOGLE_NOT_CONFIGURED_MESSAGE)
+    suspend fun sendEmailVerification(idToken: String): FirebaseAuthResponse =
+        FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
+    suspend fun checkEmailVerified(
+        idToken: String,
+        fallbackEmail: String = "",
+        fallbackDisplayName: String? = null,
+        fallbackRefreshToken: String? = null,
+    ): FirebaseAuthResponse = FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
+    suspend fun applyEmailVerificationCode(oobCode: String): FirebaseAuthResponse =
+        FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
     suspend fun sendPasswordReset(email: String): FirebaseAuthResponse
+    suspend fun verifyPasswordResetCode(oobCode: String): FirebaseAuthResponse =
+        FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
+    suspend fun confirmPasswordReset(oobCode: String, newPassword: String): FirebaseAuthResponse =
+        FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
 }
 
-// Pure OkHttp client for the Firebase Identity Toolkit REST API so Email/Password and Google ID token auth work in both foss and play flavors.
+// Pure OkHttp client for the Firebase Identity Toolkit REST API so Email/Password, verification, in-app password reset, and Google ID token auth work in both foss and play flavors.
 class FirebaseAuthRestClient(
     private val apiKey: String,
     private val googleWebClientId: String = "",
@@ -62,7 +85,7 @@ class FirebaseAuthRestClient(
 
     override suspend fun signInWithPassword(email: String, password: String): FirebaseAuthResponse {
         if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
-        return postAuth(
+        val signedIn = postAuth(
             path = "accounts:signInWithPassword",
             body = json.encodeToString(
                 PasswordAuthRequest.serializer(),
@@ -70,6 +93,15 @@ class FirebaseAuthRestClient(
             ),
             fallbackEmail = email,
             fallbackDisplayName = null,
+            assumeVerified = false,
+        )
+        if (signedIn !is FirebaseAuthResponse.Authenticated) return signedIn
+        // Enforce email verification before granting an active email/password session.
+        return checkEmailVerified(
+            idToken = signedIn.session.idToken,
+            fallbackEmail = signedIn.session.email,
+            fallbackDisplayName = signedIn.session.displayName,
+            fallbackRefreshToken = signedIn.session.refreshToken,
         )
     }
 
@@ -83,8 +115,10 @@ class FirebaseAuthRestClient(
             ),
             fallbackEmail = email,
             fallbackDisplayName = displayName?.trim()?.takeIf { it.isNotEmpty() },
+            assumeVerified = false,
         )
-        if (created is FirebaseAuthResponse.Authenticated && !displayName.isNullOrBlank()) {
+        if (created !is FirebaseAuthResponse.Authenticated) return created
+        if (!displayName.isNullOrBlank()) {
             // Run the follow-up profile update on IO so ViewModel callers never block Main.
             try {
                 val updateResponse = withContext(ioDispatcher) {
@@ -109,7 +143,11 @@ class FirebaseAuthRestClient(
                 runCatching { Log.w("FirebaseAuthRestClient", "Profile displayName update failed: ${e.message}") }
             }
         }
-        return created
+        val verificationSent = sendEmailVerification(created.session.idToken) is FirebaseAuthResponse.VerificationEmailSent
+        return FirebaseAuthResponse.EmailVerificationRequired(
+            session = created.session.copy(emailVerified = false),
+            verificationEmailSent = verificationSent,
+        )
     }
 
     override suspend fun signInWithGoogleIdToken(
@@ -143,7 +181,90 @@ class FirebaseAuthRestClient(
             ),
             fallbackEmail = fallbackEmail.orEmpty(),
             fallbackDisplayName = fallbackDisplayName?.trim()?.takeIf { it.isNotEmpty() },
+            assumeVerified = true,
         )
+    }
+
+    override suspend fun sendEmailVerification(idToken: String): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        if (idToken.isBlank()) return FirebaseAuthResponse.Error(SESSION_EXPIRED_ERROR)
+        return withContext(ioDispatcher) {
+            try {
+                val payload = json.encodeToString(
+                    VerifyEmailOobRequest.serializer(),
+                    VerifyEmailOobRequest(requestType = "VERIFY_EMAIL", idToken = idToken),
+                )
+                val response = postRaw("accounts:sendOobCode", payload)
+                if (response.isSuccessful) {
+                    FirebaseAuthResponse.VerificationEmailSent
+                } else {
+                    FirebaseAuthResponse.Error(parseFirebaseError(response.body))
+                }
+            } catch (_: IOException) {
+                FirebaseAuthResponse.Error(NETWORK_ERROR_MESSAGE)
+            }
+        }
+    }
+
+    override suspend fun checkEmailVerified(
+        idToken: String,
+        fallbackEmail: String,
+        fallbackDisplayName: String?,
+        fallbackRefreshToken: String?,
+    ): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        if (idToken.isBlank()) return FirebaseAuthResponse.Error(SESSION_EXPIRED_ERROR)
+        return withContext(ioDispatcher) {
+            try {
+                val payload = json.encodeToString(LookupRequest.serializer(), LookupRequest(idToken = idToken))
+                val response = postRaw("accounts:lookup", payload)
+                if (!response.isSuccessful) {
+                    return@withContext FirebaseAuthResponse.Error(parseFirebaseError(response.body))
+                }
+                val user = json.decodeFromString(LookupResponse.serializer(), response.body).users.firstOrNull()
+                    ?: return@withContext FirebaseAuthResponse.Error(GENERIC_AUTH_ERROR)
+                val session = FirebaseAuthSession(
+                    uid = user.localId,
+                    email = user.email.ifBlank { fallbackEmail },
+                    displayName = user.displayName?.takeIf { it.isNotBlank() } ?: fallbackDisplayName,
+                    idToken = idToken,
+                    refreshToken = fallbackRefreshToken,
+                    emailVerified = user.emailVerified,
+                )
+                if (user.emailVerified) {
+                    FirebaseAuthResponse.Authenticated(session)
+                } else {
+                    FirebaseAuthResponse.EmailVerificationRequired(session = session, verificationEmailSent = false)
+                }
+            } catch (_: IOException) {
+                FirebaseAuthResponse.Error(NETWORK_ERROR_MESSAGE)
+            } catch (_: Exception) {
+                FirebaseAuthResponse.Error(GENERIC_AUTH_ERROR)
+            }
+        }
+    }
+
+    override suspend fun applyEmailVerificationCode(oobCode: String): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        val code = oobCode.trim()
+        if (code.isEmpty()) return FirebaseAuthResponse.Error(INVALID_CODE_ERROR)
+        return withContext(ioDispatcher) {
+            try {
+                val payload = json.encodeToString(ApplyOobCodeRequest.serializer(), ApplyOobCodeRequest(oobCode = code))
+                val response = postRaw("accounts:update", payload)
+                if (!response.isSuccessful) {
+                    return@withContext FirebaseAuthResponse.Error(parseFirebaseError(response.body))
+                }
+                val parsed = runCatching {
+                    json.decodeFromString(ApplyOobCodeResponse.serializer(), response.body)
+                }.getOrNull()
+                FirebaseAuthResponse.EmailVerified(parsed?.email.orEmpty())
+            } catch (_: IOException) {
+                FirebaseAuthResponse.Error(NETWORK_ERROR_MESSAGE)
+            } catch (_: Exception) {
+                FirebaseAuthResponse.Error(INVALID_CODE_ERROR)
+            }
+        }
     }
 
     override suspend fun sendPasswordReset(email: String): FirebaseAuthResponse {
@@ -166,11 +287,57 @@ class FirebaseAuthRestClient(
         }
     }
 
+    override suspend fun verifyPasswordResetCode(oobCode: String): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        val code = oobCode.trim()
+        if (code.isEmpty()) return FirebaseAuthResponse.Error(INVALID_CODE_ERROR)
+        return withContext(ioDispatcher) {
+            try {
+                val payload = json.encodeToString(VerifyResetCodeRequest.serializer(), VerifyResetCodeRequest(oobCode = code))
+                val response = postRaw("accounts:resetPassword", payload)
+                if (!response.isSuccessful) {
+                    return@withContext FirebaseAuthResponse.Error(parseFirebaseError(response.body))
+                }
+                val parsed = json.decodeFromString(ResetPasswordResponse.serializer(), response.body)
+                FirebaseAuthResponse.PasswordResetCodeValid(parsed.email)
+            } catch (_: IOException) {
+                FirebaseAuthResponse.Error(NETWORK_ERROR_MESSAGE)
+            } catch (_: Exception) {
+                FirebaseAuthResponse.Error(INVALID_CODE_ERROR)
+            }
+        }
+    }
+
+    override suspend fun confirmPasswordReset(oobCode: String, newPassword: String): FirebaseAuthResponse {
+        if (!isConfigured) return FirebaseAuthResponse.NotConfigured(NOT_CONFIGURED_MESSAGE)
+        val code = oobCode.trim()
+        if (code.isEmpty()) return FirebaseAuthResponse.Error(INVALID_CODE_ERROR)
+        return withContext(ioDispatcher) {
+            try {
+                val payload = json.encodeToString(
+                    ConfirmResetRequest.serializer(),
+                    ConfirmResetRequest(oobCode = code, newPassword = newPassword),
+                )
+                val response = postRaw("accounts:resetPassword", payload)
+                if (response.isSuccessful) {
+                    FirebaseAuthResponse.PasswordResetConfirmed
+                } else {
+                    FirebaseAuthResponse.Error(parseFirebaseError(response.body))
+                }
+            } catch (_: IOException) {
+                FirebaseAuthResponse.Error(NETWORK_ERROR_MESSAGE)
+            } catch (_: Exception) {
+                FirebaseAuthResponse.Error(GENERIC_AUTH_ERROR)
+            }
+        }
+    }
+
     private suspend fun postAuth(
         path: String,
         body: String,
         fallbackEmail: String,
         fallbackDisplayName: String?,
+        assumeVerified: Boolean,
     ): FirebaseAuthResponse = withContext(ioDispatcher) {
         try {
             val response = postRaw(path, body)
@@ -190,6 +357,7 @@ class FirebaseAuthRestClient(
                         ?: fallbackDisplayName,
                     idToken = parsed.idToken,
                     refreshToken = parsed.refreshToken?.takeIf { it.isNotBlank() },
+                    emailVerified = parsed.emailVerified ?: assumeVerified,
                 ),
             )
         } catch (_: IOException) {
@@ -227,9 +395,59 @@ class FirebaseAuthRestClient(
     )
 
     @Serializable
+    private data class VerifyEmailOobRequest(
+        val requestType: String,
+        val idToken: String,
+    )
+
+    @Serializable
+    private data class LookupRequest(
+        val idToken: String,
+    )
+
+    @Serializable
+    private data class LookupResponse(
+        val users: List<LookupUser> = emptyList(),
+    )
+
+    @Serializable
+    private data class LookupUser(
+        @SerialName("localId") val localId: String = "",
+        @SerialName("email") val email: String = "",
+        @SerialName("displayName") val displayName: String? = null,
+        @SerialName("emailVerified") val emailVerified: Boolean = false,
+    )
+
+    @Serializable
+    private data class ApplyOobCodeRequest(
+        val oobCode: String,
+    )
+
+    @Serializable
+    private data class ApplyOobCodeResponse(
+        @SerialName("email") val email: String = "",
+    )
+
+    @Serializable
     private data class PasswordResetRequest(
         val requestType: String,
         val email: String,
+    )
+
+    @Serializable
+    private data class VerifyResetCodeRequest(
+        val oobCode: String,
+    )
+
+    @Serializable
+    private data class ConfirmResetRequest(
+        val oobCode: String,
+        val newPassword: String,
+    )
+
+    @Serializable
+    private data class ResetPasswordResponse(
+        @SerialName("email") val email: String = "",
     )
 
     @Serializable
@@ -248,6 +466,7 @@ class FirebaseAuthRestClient(
         @SerialName("fullName") val fullName: String? = null,
         @SerialName("idToken") val idToken: String = "",
         @SerialName("refreshToken") val refreshToken: String? = null,
+        @SerialName("emailVerified") val emailVerified: Boolean? = null,
     )
 
     @Serializable
@@ -268,6 +487,8 @@ class FirebaseAuthRestClient(
             "Google Sign-In is not configured in this build (missing FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode."
         const val NETWORK_ERROR_MESSAGE = "Could not reach Firebase Auth. Check your connection or continue as Guest."
         const val GENERIC_AUTH_ERROR = "Authentication failed. Please check your details and try again."
+        const val INVALID_CODE_ERROR = "Invalid or expired link or code. Copy the latest link from your email."
+        const val SESSION_EXPIRED_ERROR = "Your verification session expired. Sign in again to continue."
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
@@ -301,6 +522,12 @@ class FirebaseAuthRestClient(
                     "Google Sign-In could not be verified by Firebase. Check your Google provider and Web Client ID setup."
                 "ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
                     "An account already exists with this email using a different sign-in method."
+                "EXPIRED_OOB_CODE" ->
+                    "This link or code has expired. Request a new email and try again."
+                "INVALID_OOB_CODE" ->
+                    "Invalid or already used code. Copy the latest link or code from your email."
+                "INVALID_ID_TOKEN", "TOKEN_EXPIRED" ->
+                    SESSION_EXPIRED_ERROR
                 else -> GENERIC_AUTH_ERROR
             }
         }
