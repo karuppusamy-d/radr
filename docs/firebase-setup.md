@@ -42,9 +42,17 @@ Add both values to the git-ignored `local.properties` file in the repository roo
 ```properties
 FIREBASE_WEB_API_KEY=AIzaSy...
 FIREBASE_GOOGLE_WEB_CLIENT_ID=1234567890-abcdefg.apps.googleusercontent.com
+# Optional: defaults to radr-app.firebaseapp.com for in-app email verification & password reset deep links.
+FIREBASE_AUTH_DOMAIN=radr-app.firebaseapp.com
 ```
 
-For CI or command-line builds, you can instead pass Gradle properties `-PRADR_FIREBASE_WEB_API_KEY=...` and `-PRADR_FIREBASE_GOOGLE_WEB_CLIENT_ID=...`.
+For CI or command-line builds, you can instead pass Gradle properties `-PRADR_FIREBASE_WEB_API_KEY=...`, `-PRADR_FIREBASE_GOOGLE_WEB_CLIENT_ID=...`, and `-PRADR_FIREBASE_AUTH_DOMAIN=...`.
+
+## 6. Email verification and in-app password reset
+
+- New email/password accounts automatically receive a Firebase `VERIFY_EMAIL` email and stay blocked from signing in until `emailVerified` is true. Any existing unverified email/password account is also prompted to verify its email on sign-in (with an in-app **Resend email** button).
+- Tapping **Forgot password?** runs the reset flow inside Radr (`accounts:sendOobCode` + `accounts:resetPassword`). `MainActivity` registers an `android:autoVerify="true"` intent filter for `https://<FIREBASE_AUTH_DOMAIN>/__/auth/action` and a custom-scheme filter for `radr://auth/action` (for custom continue/redirect handlers), and strictly rejects incoming intents from any other origin. Riders can also paste the email link or `oobCode` directly in the app.
+- To skip the Android link chooser dialog automatically (verified Android App Links), host `/.well-known/assetlinks.json` on your Firebase Hosting site (`https://<FIREBASE_AUTH_DOMAIN>/.well-known/assetlinks.json`) with package `com.radr.app` and your debug/release SHA-256 certificate fingerprints.
 
 Rebuild and install the debug APK:
 
