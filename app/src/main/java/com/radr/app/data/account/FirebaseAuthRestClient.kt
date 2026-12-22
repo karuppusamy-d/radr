@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -23,7 +24,19 @@ data class FirebaseAuthSession(
     val idToken: String,
     val refreshToken: String?,
     val emailVerified: Boolean = false,
+) {
+    override fun toString() = "FirebaseAuthSession(redacted)"
+}
+
+@Serializable
+internal class RefreshedToken(
+    @SerialName("user_id") val uid: String,
+    @SerialName("id_token") val idToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_in") val expiresIn: String,
 )
+
+internal class InvalidSessionException : IllegalStateException("Sign in again to access online services.")
 
 sealed interface FirebaseAuthResponse {
     data class Authenticated(val session: FirebaseAuthSession) : FirebaseAuthResponse
@@ -329,6 +342,29 @@ class FirebaseAuthRestClient(
             } catch (_: Exception) {
                 FirebaseAuthResponse.Error(GENERIC_AUTH_ERROR)
             }
+        }
+    }
+
+    internal suspend fun refresh(refreshToken: String): RefreshedToken = withContext(ioDispatcher) {
+        val request = Request.Builder()
+            .url("https://securetoken.googleapis.com/v1/token?key=$apiKey")
+            .post(
+                FormBody.Builder()
+                    .add("grant_type", "refresh_token")
+                    .add("refresh_token", refreshToken)
+                    .build(),
+            )
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body.string()
+            if (!response.isSuccessful) {
+                val error = runCatching { json.decodeFromString<FirebaseErrorEnvelope>(body).error?.message }.getOrNull()
+                if (response.code in 400..403 && error in setOf("INVALID_REFRESH_TOKEN", "TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_GRANT")) {
+                    throw InvalidSessionException()
+                }
+                throw IOException(NETWORK_ERROR_MESSAGE)
+            }
+            json.decodeFromString<RefreshedToken>(body)
         }
     }
 

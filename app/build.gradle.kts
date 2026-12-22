@@ -70,6 +70,12 @@ android {
         }
         create("play") {
             dimension = "distribution"
+            for (key in listOf("FIREBASE_PROJECT_ID", "FIREBASE_APP_ID")) {
+                val value = providers.gradleProperty("RADR_$key").orNull
+                    ?: localProps.getProperty("RADR_$key")
+                    ?: localProps.getProperty(key, "")
+                buildConfigField("String", key, "\"${value.trim().replace("\"", "\\\"")}\"")
+            }
             buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"play\"")
             buildConfigField("boolean", "PLAY_BILLING_ENABLED", "true")
         }
@@ -128,6 +134,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    "playImplementation"(libs.firebase.appcheck.playintegrity)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
