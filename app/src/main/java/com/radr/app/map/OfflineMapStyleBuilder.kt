@@ -34,6 +34,7 @@ import com.radr.app.map.RadrMapLayers.SOURCE_RIDER
 import com.radr.app.map.RadrMapLayers.SOURCE_ROUTE
 import com.radr.app.map.RadrMapLayers.SOURCE_SAVED_PINS
 import com.radr.app.map.RadrMapLayers.WATER
+import com.radr.app.map.RadrMapLayers.WATER_LINES
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
@@ -181,11 +182,23 @@ object OfflineMapStyleBuilder {
         }
 
         if (hasTiles) {
-            out += layer(EARTH, "fill", true, SOURCE_PROTOMAPS, "earth") { put("fill-color", paint(EARTH).color) }
-            out += layer(LANDUSE, "fill", true, SOURCE_PROTOMAPS, "landuse", filter = kindIn(GREEN_LANDUSE_KINDS)) {
+            // Filter Protomaps v4 fill layers to polygons so linear rivers/streams in `water` are never closed into wedges over land.
+            val polygonOnly = expr("==", expr("geometry-type"), "Polygon")
+            val lineOnly = expr("==", expr("geometry-type"), "LineString")
+            out += layer(EARTH, "fill", true, SOURCE_PROTOMAPS, "earth", filter = polygonOnly) {
+                put("fill-color", paint(EARTH).color)
+            }
+            out += layer(LANDUSE, "fill", true, SOURCE_PROTOMAPS, "landuse", filter = expr("all", polygonOnly, kindIn(GREEN_LANDUSE_KINDS))) {
                 fill(paint(LANDUSE))
             }
-            out += layer(WATER, "fill", true, SOURCE_PROTOMAPS, "water") { fill(paint(WATER)) }
+            out += layer(WATER, "fill", true, SOURCE_PROTOMAPS, "water", filter = polygonOnly) { fill(paint(WATER)) }
+            out += layer(
+                WATER_LINES, "line", true, SOURCE_PROTOMAPS, "water", filter = lineOnly,
+                layout = {
+                    put("line-cap", "round")
+                    put("line-join", "round")
+                },
+            ) { line(WATER_LINES, paint(WATER_LINES)) }
 
             val roadKind = get("kind")
             val detail = expr("coalesce", get("kind_detail"), "")

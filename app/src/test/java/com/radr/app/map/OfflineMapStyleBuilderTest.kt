@@ -71,7 +71,7 @@ class OfflineMapStyleBuilderTest {
 
         assertEquals(
             listOf(
-                RadrMapLayers.BACKGROUND, RadrMapLayers.EARTH, RadrMapLayers.LANDUSE, RadrMapLayers.WATER,
+                RadrMapLayers.BACKGROUND, RadrMapLayers.EARTH, RadrMapLayers.LANDUSE, RadrMapLayers.WATER, RadrMapLayers.WATER_LINES,
                 RadrMapLayers.ROADS_MINOR, RadrMapLayers.ROADS_MEDIUM, RadrMapLayers.ROADS_MAJOR,
                 RadrMapLayers.BIKE_LANES, RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE,
                 RadrMapLayers.BUILDINGS_FLAT, RadrMapLayers.POIS, RadrMapLayers.HAZARDS,
@@ -327,6 +327,26 @@ class OfflineMapStyleBuilderTest {
         assertEquals("vector", tileJsonSource.string("type"))
         assertEquals("https://tiles.example.com/tiles.json", tileJsonSource.string("url"))
         assertTrue(RadrMapLayers.ROADS_MAJOR in tileJsonStyle.layerIds())
+    }
+
+    @Test
+    fun waterFillFiltersPolygonsAndWaterLinesRendersLinearWaterways() {
+        val json = style(spec())
+        val polygonFilter = arr("==", arr("geometry-type"), "Polygon")
+        val lineFilter = arr("==", arr("geometry-type"), "LineString")
+
+        assertEquals(polygonFilter, json.layer(RadrMapLayers.EARTH).getValue("filter"))
+        assertEquals(polygonFilter, json.layer(RadrMapLayers.WATER).getValue("filter"))
+        assertEquals("fill", json.layer(RadrMapLayers.WATER).string("type"))
+
+        val waterLines = json.layer(RadrMapLayers.WATER_LINES)
+        assertEquals("line", waterLines.string("type"))
+        assertEquals("water", waterLines.string("source-layer"))
+        assertEquals(lineFilter, waterLines.getValue("filter"))
+        assertEquals(synthwave.water.color, waterLines.paint("line-color").jsonPrimitive.content)
+
+        val landuseFilter = json.layer(RadrMapLayers.LANDUSE).getValue("filter").toString()
+        assertTrue(landuseFilter.contains("\"geometry-type\"") && landuseFilter.contains("\"Polygon\""))
     }
 
     @Test

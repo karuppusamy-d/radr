@@ -20,6 +20,7 @@ import com.radr.app.map.RadrMapLayers.ROUTE_CORE
 import com.radr.app.map.RadrMapLayers.ROUTE_GLOW
 import com.radr.app.map.RadrMapLayers.SAVED_PINS
 import com.radr.app.map.RadrMapLayers.WATER
+import com.radr.app.map.RadrMapLayers.WATER_LINES
 import com.radr.core.protocol.LayerStyleToken
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeTokens
@@ -45,6 +46,7 @@ object MapTokenPaint {
     const val EXTRUSION_LIGHTEN = 26
     const val BOUNDS_WIDTH = 1.5f
     const val BOUNDS_OPACITY = 0.6f
+    const val WATER_LINE_WIDTH = 2.0f
     const val RIDER_HALO_OPACITY = 0.22f
     const val MARKER_STROKE = "#05070A"
     const val POI_FILL = "#0F172A"
@@ -53,7 +55,7 @@ object MapTokenPaint {
     // Token widths are design widths at zoom 14; the multipliers keep lines legible from city to street zoom.
     val WIDTH_ZOOM_STOPS: List<Pair<Float, Float>> = listOf(10f to 0.45f, 14f to 1f, 17f to 1.8f, 20f to 3f)
 
-    val ZOOM_SCALED_LAYERS: Set<String> = setOf(ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, ROUTE_GLOW, ROUTE_CORE)
+    val ZOOM_SCALED_LAYERS: Set<String> = setOf(WATER_LINES, ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, ROUTE_GLOW, ROUTE_CORE)
 
     // Fixed per-kind stroke colours from the approved prototype (fuel amber, EV cyan, water green), not theme tokens.
     val POI_KIND_COLORS: Map<String, String> = linkedMapOf(
@@ -76,6 +78,7 @@ object MapTokenPaint {
             else -> LayerPaint(tokens.buildings.color, opacity = round2(tokens.buildings.opacity * LANDUSE_OPACITY_FACTOR))
         }
         WATER -> LayerPaint(tokens.water.color, opacity = tokens.water.opacity)
+        WATER_LINES -> LayerPaint(tokens.water.color, width = WATER_LINE_WIDTH, opacity = tokens.water.opacity)
         ROADS_MINOR -> tokens.minorRoads.asLine()
         ROADS_MEDIUM -> tokens.mediumRoads.asLine()
         ROADS_MAJOR -> tokens.majorRoads.asLine()
