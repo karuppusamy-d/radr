@@ -26,11 +26,16 @@ with open(os.environ["FAKE_LOG"], "a") as f:
 with open(os.environ["FAKE_LOG"] + ".env", "a") as f:
     f.write(json.dumps({k: v for k, v in os.environ.items() if k.startswith("RCLONE_CONFIG_R2_")}) + "\n")
 verb = next(a for a in args if a in ("rcat", "lsjson", "cat", "deletefile"))
+bucket, _, key = args[-1][len("r2:"):].partition("/")
+path = Path(os.environ["FAKE_STORE"]) / bucket / key
+if verb == "rcat" and os.environ.get("FAKE_PERSIST_WRITE_FAIL"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(sys.stdin.buffer.read())
+    sys.stderr.write("ERROR : NotImplemented: Not Implemented\n")
+    sys.exit(1)
 if verb in os.environ.get("FAKE_FAIL", "").split(","):
     sys.stderr.write("ERROR : AccessDenied: Access Denied\n")
     sys.exit(1)
-bucket, _, key = args[-1][len("r2:"):].partition("/")
-path = Path(os.environ["FAKE_STORE"]) / bucket / key
 if verb == "rcat":
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(sys.stdin.buffer.read())
@@ -42,12 +47,16 @@ elif verb == "lsjson" and "--stat" in args:
 elif verb == "lsjson":
     if not path.is_dir():
         sys.exit(3)
+    entries = [p for p in sorted(path.iterdir()) if "--files-only" not in args or not p.is_dir()]
     print(json.dumps([{"Path": p.name, "Name": p.name, "Size": -1 if p.is_dir() else p.stat().st_size, "IsDir": p.is_dir()}
-                      for p in sorted(path.iterdir())]))
+                      for p in entries]))
 elif verb == "cat":
     sys.stdout.write(os.environ.get("FAKE_CAT") or path.read_text())
 elif verb == "deletefile":
     if not path.is_file():
+        if os.environ.get("FAKE_DELETE_MISSING_RC1"):
+            sys.stderr.write(f"Failed to deletefile: {args[-1]} is a directory or doesn't exist\n")
+            sys.exit(1)
         sys.exit(4)
     path.unlink()
     # S3 has no directories: a prefix disappears with its last object
@@ -75,7 +84,8 @@ def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     monkeypatch.setenv("R2_ACCOUNT_ID", ACCOUNT)
     monkeypatch.setenv("R2_ACCESS_KEY_ID", KEY_ID)
     monkeypatch.setenv("R2_SECRET_ACCESS_KEY", SECRET)
-    for name in ("FAKE_FAIL", "FAKE_SIZE", "FAKE_CAT", "R2_BUCKET", "R2_PREFIX"):
+    for name in ("FAKE_FAIL", "FAKE_SIZE", "FAKE_CAT", "FAKE_PERSIST_WRITE_FAIL", "FAKE_DELETE_MISSING_RC1",
+                 "R2_BUCKET", "R2_PREFIX"):
         monkeypatch.delenv(name, raising=False)
 
     def calls() -> list[list[str]]:
@@ -92,7 +102,7 @@ def verbs(calls: list[list[str]]) -> list[str]:
 def test_the_probe_is_written_checked_read_deleted_and_the_prefix_listed(fake: dict) -> None:
     report = publish.check_bucket("radr-packs")
     assert report["ok"] is True, report
-    assert re.fullmatch(r"_radr-probe/\d{8}T\d{6}Z\.txt", report["key"])
+    assert re.fullmatch(r"_radr-probe/\d{8}T\d{6}Z-[0-9a-f]{16}\.txt", report["key"])
     assert list(report["steps"]) == ["write", "stat", "read", "delete", "list"]
     assert all(step["ok"] is True for step in report["steps"].values())
     assert verbs(fake["calls"]()) == ["rcat", "lsjson --stat", "cat", "deletefile", "lsjson"]
@@ -131,15 +141,89 @@ def test_an_empty_prefix_lists_as_empty_not_as_a_failure(fake: dict) -> None:
     assert report["steps"]["list"]["entries"] == 0
 
 
-def test_a_refused_write_skips_the_rest_but_still_lists(fake: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("missing_rc1", [False, True], ids=["rc4-not-found", "rc1-doesnt-exist"])
+def test_a_refused_write_attempts_delete_accepts_missing_and_still_lists(
+    fake: dict, monkeypatch: pytest.MonkeyPatch, missing_rc1: bool
+) -> None:
     monkeypatch.setenv("FAKE_FAIL", "rcat")
+    if missing_rc1:
+        monkeypatch.setenv("FAKE_DELETE_MISSING_RC1", "1")
     report = publish.check_bucket("radr-packs")
     assert report["ok"] is False
     assert "AccessDenied" in report["steps"]["write"]["error"]
-    for name in ("stat", "read", "delete"):
+    for name in ("stat", "read"):
         assert report["steps"][name] == {"ok": None, "skipped": "the write failed"}
+    assert report["steps"]["delete"] == {"ok": None, "skipped": "probe not found after failed write"}
     assert report["steps"]["list"]["ok"] is True
-    assert verbs(fake["calls"]()) == ["rcat", "lsjson"]
+    assert verbs(fake["calls"]()) == ["rcat", "deletefile", "lsjson"]
+
+
+def test_a_failed_write_that_persisted_the_probe_still_cleans_it_up(fake: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_PERSIST_WRITE_FAIL", "1")
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is False
+    assert "NotImplemented" in report["steps"]["write"]["error"]
+    for name in ("stat", "read"):
+        assert report["steps"][name] == {"ok": None, "skipped": "the write failed"}
+    assert report["steps"]["delete"] == {"ok": True, "cleaned_after_failed_write": True}
+    assert report["steps"]["list"]["names"] == ["catalog/"]
+    assert not (fake["store"] / "radr-packs" / "_radr-probe").exists()
+    assert verbs(fake["calls"]()) == ["rcat", "deletefile", "lsjson"]
+
+
+def test_a_failed_write_and_refused_delete_reports_delete_error(fake: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_PERSIST_WRITE_FAIL", "1")
+    monkeypatch.setenv("FAKE_FAIL", "deletefile")
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is False
+    assert report["steps"]["delete"]["ok"] is False
+    assert "AccessDenied" in report["steps"]["delete"]["error"]
+
+
+def test_leftover_probes_from_earlier_runs_are_swept(fake: dict) -> None:
+    probe_dir = fake["store"] / "radr-packs" / "_radr-probe"
+    probe_dir.mkdir(parents=True)
+    stale_a = probe_dir / "20001220T050102Z.txt"
+    stale_b = probe_dir / "20001220T050203Z.txt"
+    stale_a.write_text("stale a\n")
+    stale_b.write_text("stale b\n")
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is True, report
+    assert not stale_a.exists() and not stale_b.exists()
+    assert not probe_dir.exists()
+    assert report["steps"]["delete"]["leftovers_deleted"] == [
+        "_radr-probe/20001220T050102Z.txt",
+        "_radr-probe/20001220T050203Z.txt",
+    ]
+    assert report["steps"]["list"]["names"] == ["catalog/"]
+
+
+def test_non_probe_files_under_probe_prefix_are_not_deleted(fake: dict) -> None:
+    probe_dir = fake["store"] / "radr-packs" / "_radr-probe"
+    probe_dir.mkdir(parents=True)
+    stale = probe_dir / "20001220T050102Z.txt"
+    other = probe_dir / "notes.txt"
+    stale.write_text("stale\n")
+    other.write_text("keep\n")
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is True, report
+    assert not stale.exists()
+    assert other.exists()
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["_radr-probe/20001220T050102Z.txt"]
+    assert report["steps"]["list"]["names"] == ["_radr-probe/", "catalog/"]
+
+
+def test_leftover_probes_under_a_prefix_are_swept_too(fake: dict) -> None:
+    probe_dir = fake["store"] / "radr-packs" / "staging" / "_radr-probe"
+    probe_dir.mkdir(parents=True)
+    stale = probe_dir / "20001220T050102Z.txt"
+    stale.write_text("stale\n")
+    (fake["store"] / "radr-packs" / "staging" / "packs").mkdir(parents=True)
+    report = publish.check_bucket("radr-packs", prefix="/staging/")
+    assert report["ok"] is True, report
+    assert not stale.exists()
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["staging/_radr-probe/20001220T050102Z.txt"]
+    assert report["steps"]["list"]["names"] == ["packs/"]
 
 
 @pytest.mark.parametrize("env, step", [({"FAKE_SIZE": "3"}, "stat"), ({"FAKE_CAT": "something else\n"}, "read"),
@@ -212,3 +296,50 @@ def test_check_r2_dry_run(fake: dict, capsys: pytest.CaptureFixture[str]) -> Non
     assert cli.main(["check-r2", "--bucket", "radr-packs", "--dry-run"]) == 0
     assert json.loads(capsys.readouterr().out)["dry_run"] is True
     assert fake["calls"]() == []
+
+
+def test_simultaneous_probe_names_are_distinct(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Frozen(publish.dt.datetime):
+        @classmethod
+        def now(cls, tz):
+            return cls(2026, 12, 22, tzinfo=tz)
+
+    monkeypatch.setattr(publish.dt, "datetime", Frozen)
+    assert publish.check_bucket("radr-packs", dry_run=True)["key"] != publish.check_bucket("radr-packs", dry_run=True)["key"]
+
+
+def test_running_probes_survive_sweep(fake: dict) -> None:
+    folder = fake["store"] / "radr-packs" / "_radr-probe"
+    folder.mkdir()
+    recent = (publish.dt.datetime.now(publish.dt.timezone.utc) - publish.dt.timedelta(minutes=2)).strftime("%Y%m%dT%H%M%SZ")
+    keep = [f"{recent}.txt", f"{recent}-1234567890abcdef.txt", "20009999T999999Z.txt"]
+    stale = "20000101T000000Z-1234567890abcdef.txt"
+    for name in keep + [stale]:
+        (folder / name).write_text("pending")
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is True
+    assert sorted(p.name for p in folder.iterdir()) == sorted(keep)
+    assert report["steps"]["delete"]["leftovers_deleted"] == [f"_radr-probe/{stale}"]
+
+
+def test_sweep_failure_preserves_successful_deletes(fake: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    from subprocess import CompletedProcess
+
+    folder = fake["store"] / "radr-packs" / "_radr-probe"
+    folder.mkdir()
+    for name in ["20000101T000000Z.txt", "20000102T000000Z.txt"]:
+        (folder / name).write_text("stale")
+    original = publish.run
+
+    def deny_second(args, **kwargs):
+        if "deletefile" in args and args[-1].endswith("20000102T000000Z.txt"):
+            return CompletedProcess(args, 1, "", "backend configuration not found")
+        return original(args, **kwargs)
+
+    monkeypatch.setattr(publish, "run", deny_second)
+    monkeypatch.setenv("FAKE_PERSIST_WRITE_FAIL", "1")
+    deletion = publish.check_bucket("radr-packs")["steps"]["delete"]
+    assert deletion["ok"] is False
+    assert "configuration not found" in deletion["error"]
+    assert deletion["cleaned_after_failed_write"] is True
+    assert deletion["leftovers_deleted"] == ["_radr-probe/20000101T000000Z.txt"]
