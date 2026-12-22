@@ -21,6 +21,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.radr.app.BuildConfig
 import com.radr.app.R
 import com.radr.app.data.settings.AppSeed
+import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.ui.PhonePermissionState
@@ -95,7 +99,7 @@ data class SettingsActions(
     val onShowSafetyNotice: () -> Unit,
     val onForceResync: () -> Unit,
     val onRefreshWatch: () -> Unit,
-    val onDarkTheme: (Boolean) -> Unit,
+    val onThemeMode: (AppThemeMode) -> Unit,
     val onSeed: (AppSeed) -> Unit,
     val onProfile: (RiderProfile) -> Unit,
     val onUnits: (UnitSystem) -> Unit,
@@ -117,6 +121,7 @@ data class SettingsActions(
 fun SettingsScreen(
     sub: SettingsSub?,
     settings: RadrSettings,
+    isDarkTheme: Boolean,
     account: AccountSummary,
     watchLink: WatchLinkStatus,
     diagnostics: SettingsDiagnostics,
@@ -152,7 +157,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (sub) {
-                null -> SettingsRoot(settings, account, watchLink, diagnostics, actions)
+                null -> SettingsRoot(settings, isDarkTheme, account, watchLink, diagnostics, actions)
                 SettingsSub.ACCOUNT -> accountContent()
                 SettingsSub.OFFLINE_MAPS -> offlineMapsContent()
                 SettingsSub.BASEMAPS -> basemapsContent()
@@ -169,6 +174,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsRoot(
     settings: RadrSettings,
+    isDarkTheme: Boolean,
     account: AccountSummary,
     watchLink: WatchLinkStatus,
     diagnostics: SettingsDiagnostics,
@@ -221,14 +227,38 @@ private fun SettingsRoot(
             },
         )
         GroupDivider()
-        RadrListItem(
-            title = "App Theme",
-            subtitle = "Syncs Atlas Day / Night when on Atlas map theme",
-            trailing = {
-                FilterChip(selected = settings.darkTheme, onClick = { actions.onDarkTheme(true) }, label = { Text("Dark") })
-                FilterChip(selected = !settings.darkTheme, onClick = { actions.onDarkTheme(false) }, label = { Text("Light") })
-            },
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "App Theme",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (settings.themeMode == AppThemeMode.AUTO) {
+                    "Follows system (${if (isDarkTheme) "Dark" else "Light"}) and syncs Atlas Day / Night"
+                } else {
+                    "Syncs Atlas Day / Night when on Atlas map theme"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                AppThemeMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = settings.themeMode == mode,
+                        onClick = { actions.onThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index, AppThemeMode.entries.size),
+                    ) {
+                        Text(mode.title)
+                    }
+                }
+            }
+        }
         GroupDivider()
         RadrListItem(
             title = "Dynamic Seed Color",

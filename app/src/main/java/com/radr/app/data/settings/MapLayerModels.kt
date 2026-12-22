@@ -68,6 +68,19 @@ enum class MapLayerPreset(val title: String, val overlays: Set<MapOverlay>, val 
     ),
 }
 
+enum class AppThemeMode(val title: String) {
+    AUTO("Auto"),
+    LIGHT("Light"),
+    DARK("Dark"),
+    ;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        AUTO -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
 enum class AppSeed(val title: String, val swatchHex: Long) {
     EMERALD("Emerald", 0xFF6EE79C),
     CYAN("Cyan", 0xFF5CE1F6),

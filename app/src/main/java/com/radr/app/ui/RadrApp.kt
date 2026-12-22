@@ -79,6 +79,8 @@ private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic
 fun RadrApp(
     app: RadrAppViewModel,
     library: LibraryViewModel,
+    isDarkTheme: Boolean = true,
+    systemDarkTheme: Boolean = true,
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -115,6 +117,9 @@ fun RadrApp(
     val accountStatus by library.accountStatus.collectAsStateWithLifecycle()
     val accountStatusIsInfo by library.accountStatusIsInfo.collectAsStateWithLifecycle()
     val accountBusy by library.busy.collectAsStateWithLifecycle()
+    val pendingVerification by library.pendingVerification.collectAsStateWithLifecycle()
+    val passwordReset by library.passwordReset.collectAsStateWithLifecycle()
+    val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
@@ -130,6 +135,13 @@ fun RadrApp(
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(openAccountPending) {
+        if (openAccountPending) {
+            tab = RadrTab.SETTINGS
+            settingsSub = SettingsSub.ACCOUNT
+            library.consumeOpenAccountRequest()
+        }
+    }
     LaunchedEffect(settingsSub) {
         if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink()
         if (settingsSub == SettingsSub.OFFLINE_MAPS) app.refreshRegions()
@@ -283,7 +295,7 @@ fun RadrApp(
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
-        appDarkTheme = settings.darkTheme,
+        appDarkTheme = isDarkTheme,
         mapSpec = mapSpec,
     )
     LaunchedEffect(useDarkStatusBarIcons) {
@@ -295,13 +307,23 @@ fun RadrApp(
         AuthGateScreen(
             firebaseConfigured = account.firebaseConfigured,
             googleSignInConfigured = account.googleSignInConfigured,
+            pendingVerification = pendingVerification,
+            passwordReset = passwordReset,
             status = accountStatus,
             statusIsInfo = accountStatusIsInfo,
             busy = accountBusy,
             onSignInWithGoogle = { library.signInWithGoogle(context) },
             onSignIn = library::signInWithEmailPassword,
             onSignUp = library::signUpWithEmailPassword,
-            onResetPassword = library::sendPasswordReset,
+            onResendVerification = library::resendVerificationEmail,
+            onCheckVerification = library::checkEmailVerification,
+            onApplyVerificationCode = library::applyEmailVerificationCode,
+            onCancelVerification = library::cancelEmailVerification,
+            onOpenPasswordReset = library::openPasswordReset,
+            onClosePasswordReset = library::closePasswordReset,
+            onSendPasswordReset = library::sendPasswordReset,
+            onVerifyPasswordResetCode = library::verifyPasswordResetCode,
+            onConfirmPasswordReset = library::confirmPasswordReset,
             onContinueAsGuest = library::continueAsGuest,
         )
         return
@@ -473,6 +495,7 @@ fun RadrApp(
                         RadrTab.SETTINGS -> SettingsScreen(
                             sub = settingsSub,
                             settings = settings,
+                            isDarkTheme = isDarkTheme,
                             account = accountSummary,
                             watchLink = watchLink,
                             diagnostics = SettingsDiagnostics(
@@ -493,7 +516,7 @@ fun RadrApp(
                                 onShowSafetyNotice = { showSafety = true },
                                 onForceResync = app::forceWatchResync,
                                 onRefreshWatch = app::refreshWatchLink,
-                                onDarkTheme = app::setDarkTheme,
+                                onThemeMode = { mode -> app.setThemeMode(mode, systemDarkTheme) },
                                 onSeed = app::setSeed,
                                 onProfile = app::setRiderProfile,
                                 onUnits = app::setUnitSystem,
@@ -519,6 +542,8 @@ fun RadrApp(
                             accountContent = {
                                 AccountScreen(
                                     account = account,
+                                    pendingVerification = pendingVerification,
+                                    passwordReset = passwordReset,
                                     scopeDetails = mapOf(
                                         SyncScope.SAVED_PINS_ROUTES to "${pins.size} saved places in ${placeLists.size} lists",
                                         SyncScope.THEMES_LAYERS to "Phone: ${studio.phoneActiveTokens.label} | Watch: ${studio.activeTokens.label}",
@@ -532,7 +557,15 @@ fun RadrApp(
                                         onSignInWithGoogle = { library.signInWithGoogle(context) },
                                         onSignInEmailPassword = library::signInWithEmailPassword,
                                         onSignUpEmailPassword = library::signUpWithEmailPassword,
+                                        onResendVerification = library::resendVerificationEmail,
+                                        onCheckVerification = library::checkEmailVerification,
+                                        onApplyVerificationCode = library::applyEmailVerificationCode,
+                                        onCancelVerification = library::cancelEmailVerification,
+                                        onOpenPasswordReset = library::openPasswordReset,
+                                        onClosePasswordReset = library::closePasswordReset,
                                         onSendPasswordReset = library::sendPasswordReset,
+                                        onVerifyPasswordResetCode = library::verifyPasswordResetCode,
+                                        onConfirmPasswordReset = library::confirmPasswordReset,
                                         onContinueAsGuest = library::continueAsGuest,
                                         onSignOut = library::signOut,
                                         onSyncNow = library::syncNow,

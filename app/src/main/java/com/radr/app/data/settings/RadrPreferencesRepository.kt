@@ -26,6 +26,7 @@ data class RadrSettings(
     val ttsEnabled: Boolean = false,
     val safetyNoticeAccepted: Boolean = false,
     val activeRegionFileName: String? = null,
+    val themeMode: AppThemeMode = AppThemeMode.AUTO,
     val darkTheme: Boolean = true,
     val seed: AppSeed = AppSeed.EMERALD,
     val hudStyle: WatchHudStyle = WatchHudStyle.CHASE_RADAR_3D,
@@ -80,7 +81,14 @@ class RadrPreferencesRepository(
             ttsEnabled = prefs[KEY_TTS] ?: false,
             safetyNoticeAccepted = prefs[KEY_SAFETY_ACCEPTED] ?: false,
             activeRegionFileName = prefs[KEY_ACTIVE_REGION],
-            darkTheme = prefs[KEY_DARK] ?: true,
+            themeMode = enumOrNull<AppThemeMode>(prefs[KEY_THEME_MODE])
+                ?: prefs[KEY_DARK]?.let { if (it) AppThemeMode.DARK else AppThemeMode.LIGHT }
+                ?: AppThemeMode.AUTO,
+            darkTheme = when (enumOrNull<AppThemeMode>(prefs[KEY_THEME_MODE])) {
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.AUTO, null -> prefs[KEY_DARK] ?: true
+            },
             seed = enumOrNull<AppSeed>(prefs[KEY_SEED]) ?: AppSeed.EMERALD,
             hudStyle = enumOrNull<WatchHudStyle>(prefs[KEY_HUD])?.takeIf { it != WatchHudStyle.UNKNOWN } ?: WatchHudStyle.CHASE_RADAR_3D,
             camera3d = prefs[KEY_CAMERA_3D] ?: true,
@@ -107,8 +115,19 @@ class RadrPreferencesRepository(
         )
     }
 
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        dataStore.edit { prefs ->
+            prefs[KEY_THEME_MODE] = mode.name
+            when (mode) {
+                AppThemeMode.DARK -> prefs[KEY_DARK] = true
+                AppThemeMode.LIGHT -> prefs[KEY_DARK] = false
+                AppThemeMode.AUTO -> prefs.remove(KEY_DARK)
+            }
+        }
+    }
+
     suspend fun setDarkTheme(dark: Boolean) {
-        dataStore.edit { it[KEY_DARK] = dark }
+        setThemeMode(if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT)
     }
 
     suspend fun setSeed(seed: AppSeed) {
@@ -250,6 +269,7 @@ class RadrPreferencesRepository(
         val KEY_TTS = booleanPreferencesKey("tts_enabled")
         val KEY_SAFETY_ACCEPTED = booleanPreferencesKey("safety_notice_accepted")
         val KEY_ACTIVE_REGION = stringPreferencesKey("active_region_file")
+        val KEY_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val KEY_DARK = booleanPreferencesKey("app_dark_theme")
         val KEY_SEED = stringPreferencesKey("app_seed")
         val KEY_HUD = stringPreferencesKey("watch_hud_style")

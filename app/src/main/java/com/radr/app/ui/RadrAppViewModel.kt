@@ -19,6 +19,7 @@ import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
+import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
@@ -393,6 +394,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun acceptSafetyNotice() = launch { settingsRepo.setSafetyNoticeAccepted(true) }
     fun markLocationPermissionPrompted() = launch { settingsRepo.setLocationPermissionPrompted(true) }
     fun markNotificationPermissionPrompted() = launch { settingsRepo.setNotificationPermissionPrompted(true) }
+    fun setThemeMode(mode: AppThemeMode, systemDark: Boolean) = launch {
+        settingsRepo.setThemeMode(mode)
+        studioRepo.syncPhoneAtlasWithDarkMode(mode.isDark(systemDark))
+    }
+    fun syncResolvedDarkTheme(isDark: Boolean) = launch {
+        studioRepo.syncPhoneAtlasWithDarkMode(isDark)
+    }
     fun setDarkTheme(dark: Boolean) = launch {
         settingsRepo.setDarkTheme(dark)
         studioRepo.syncPhoneAtlasWithDarkMode(dark)

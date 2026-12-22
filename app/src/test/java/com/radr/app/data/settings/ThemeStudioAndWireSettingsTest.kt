@@ -1,18 +1,29 @@
 package com.radr.app.data.settings
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class ThemeStudioAndWireSettingsTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     private val start = ThemeStudioState()
     private val second = ThemeCatalog.BUILT_IN[1]
@@ -113,5 +124,32 @@ class ThemeStudioAndWireSettingsTest {
         assertTrue(copiedPhoneOnlyToWatch.isUnsavedEdit)
         assertEquals(ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT).background, copiedPhoneOnlyToWatch.activeTokens.background)
         assertFalse(copiedPhoneOnlyToWatch.activeKey == ThemeId.ATLAS_NIGHT.name)
+    }
+
+    @Test
+    fun appThemeModeSupportsAutoLightDarkAndMigratesLegacyBoolean() = runTest {
+        assertTrue(AppThemeMode.AUTO.isDark(systemDark = true))
+        assertFalse(AppThemeMode.AUTO.isDark(systemDark = false))
+        assertFalse(AppThemeMode.LIGHT.isDark(systemDark = true))
+        assertTrue(AppThemeMode.DARK.isDark(systemDark = false))
+
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "settings.preferences_pb") },
+        )
+        val repo = RadrPreferencesRepository(store)
+        // Fresh store defaults to Auto.
+        assertEquals(AppThemeMode.AUTO, repo.settings.first().themeMode)
+
+        // Legacy boolean preference migrates to explicit Light or Dark when mode key is absent.
+        store.edit { it[booleanPreferencesKey("app_dark_theme")] = false }
+        assertEquals(AppThemeMode.LIGHT, repo.settings.first().themeMode)
+
+        repo.setThemeMode(AppThemeMode.AUTO)
+        assertEquals(AppThemeMode.AUTO, repo.settings.first().themeMode)
+
+        repo.setThemeMode(AppThemeMode.DARK)
+        assertEquals(AppThemeMode.DARK, repo.settings.first().themeMode)
+        assertTrue(repo.settings.first().darkTheme)
     }
 }
