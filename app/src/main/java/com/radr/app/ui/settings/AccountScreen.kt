@@ -83,6 +83,7 @@ import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SyncScope
 import com.radr.app.ui.PasswordResetUiState
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.resolvePasswordResetResendEmail
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
@@ -671,7 +672,7 @@ private fun InAppPasswordResetCard(
 
     val inConfirmStep = state.emailSent || state.codeVerified || state.oobCode.isNotBlank() || enterCodeManually
     val effectiveCode = if (state.codeVerified && state.oobCode.isNotBlank()) state.oobCode else codeInput
-    val resendTargetEmail = state.email.ifBlank { email }
+    val resendTargetEmail = resolvePasswordResetResendEmail(state, email)
     val passwordsMatch = confirmPassword.isEmpty() || newPassword == confirmPassword
     val canConfirm = !busy && effectiveCode.isNotBlank() && newPassword.length >= 6 && newPassword == confirmPassword
     val fieldShape = RoundedCornerShape(14.dp)

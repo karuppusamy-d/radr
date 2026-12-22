@@ -19,6 +19,8 @@ import com.radr.app.data.account.LocalFirstAccountRepository
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.account.UnconfiguredCloudSyncBackend
+import com.radr.app.ui.PasswordResetUiState
+import com.radr.app.ui.resolvePasswordResetResendEmail
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -694,5 +696,17 @@ class AccountRepositoryTest {
             "Single HTTPS Firebase auth intent-filter must declare android:autoVerify=\"true\"",
             singleFilterPattern.containsMatchIn(text),
         )
+    }
+
+    @Test
+    fun passwordResetResendEmailRespectsManualEditBeforeVerificationAndAuthoritativeEmailAfter() {
+        val prefilledOnly = PasswordResetUiState(active = true, email = "old@example.com")
+        assertEquals("edited@example.com", resolvePasswordResetResendEmail(prefilledOnly, "edited@example.com"))
+
+        val verified = PasswordResetUiState(active = true, email = "verified@example.com", codeVerified = true)
+        assertEquals("verified@example.com", resolvePasswordResetResendEmail(verified, "edited@example.com"))
+
+        val sent = PasswordResetUiState(active = true, email = "sent@example.com", emailSent = true)
+        assertEquals("sent@example.com", resolvePasswordResetResendEmail(sent, "edited@example.com"))
     }
 }

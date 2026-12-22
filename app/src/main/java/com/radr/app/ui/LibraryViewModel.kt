@@ -49,6 +49,14 @@ data class PasswordResetUiState(
     val resendCount: Int = 0,
 )
 
+// Uses the authoritative state email once sent/verified, otherwise preserves what the rider edited locally.
+internal fun resolvePasswordResetResendEmail(state: PasswordResetUiState, editedEmail: String): String =
+    if (state.codeVerified || state.emailSent) {
+        state.email.ifBlank { editedEmail }
+    } else {
+        editedEmail
+    }
+
 // Saved places, custom lists, Home/Work pins, ride log, GPX, and Firebase/Guest account state.
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
