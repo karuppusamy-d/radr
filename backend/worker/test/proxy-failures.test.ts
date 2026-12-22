@@ -66,7 +66,7 @@ describe("Stadia trial reservations", () => {
   });
 });
 
-describe("Play subscription lifecycle", () => {
+describe("Play subscription lifecycle", async () => {
   async function billing(fetcher: typeof fetch) {
     const api = setup(fetcher);
     const email = "billing@example.invalid";
@@ -79,8 +79,11 @@ describe("Play subscription lifecycle", () => {
     return api;
   }
 
+  const owner = await sha256Hex("rider");
   function purchase(state: string) {
     return Response.json({
+      externalAccountIdentifiers: { obfuscatedExternalAccountId: owner },
+      acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
       subscriptionState: "SUBSCRIPTION_STATE_" + state,
       lineItems: [{ productId: "radr_pro_annual", expiryTime: new Date(start + 10000).toISOString() }],
     });

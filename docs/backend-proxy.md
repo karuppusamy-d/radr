@@ -48,10 +48,10 @@ Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md)
 | Binding | Type | Purpose |
 |---|---|---|
 | `REGION_BUCKET` | R2 Bucket | Private `radr-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
-| `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:<subjectHash>:<receiptDigest>`), Firebase App Check JWKS, and Google OAuth2 service account tokens. |
+| `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:v2:<subjectHash>:<receiptDigest>`), Firebase App Check JWKS, and Google OAuth2 service account tokens. |
 | `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
 
-Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs. Before release, also bind each purchase to its verified owner. The receipt cache key alone does not enforce ownership.
+Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs. The [Play Billing integration](play-billing.md) requires an explicitly verified rider for checkout and receipts and compares the Play account binding to the verified subject hash.
 
 ### Non-Secret Environment Variables (`[vars]` in `wrangler.toml`)
 
@@ -82,8 +82,8 @@ Never commit secrets to git. Upload each secret with `npx wrangler secret put <N
 - `FIREBASE_PROJECT_NUMBER`: Numeric Firebase project number used to verify App Check JWT `iss` and `aud`.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`: Google Cloud service account email authorized for Google Play Developer API and Play Integrity API.
 - `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`: PKCS#8 PEM private key for the service account above.
-- `PLAY_PRO_SUBSCRIPTION_IDS`: Comma-separated Google Play subscription product IDs (default `radr_pro_annual,radr_pro_monthly`).
-- `PLAY_PRO_LIFETIME_IDS`: Comma-separated Google Play one-time Lifetime product IDs (default `radr_pro_lifetime`).
+- `PLAY_PRO_SUBSCRIPTION_IDS`: Comma-separated Google Play subscription product IDs with no defaults.
+- `PLAY_PRO_LIFETIME_IDS`: Comma-separated Google Play one-time Lifetime product IDs with no defaults.
 
 ## Request Headers
 
@@ -97,6 +97,8 @@ All `/v1/*` endpoints require a valid client attestation header and accept optio
 | `X-Play-Purchase-Token` | Optional | Google Play Billing purchase token verified via Play Developer API to resolve `PRO_SUBSCRIPTION` or `PRO_LIFETIME`. |
 | `X-Play-Product-Id` | Optional | Play Store product ID associated with `X-Play-Purchase-Token` (required for `inapp` lifetime unlocks). |
 | `X-Play-Purchase-Type` | Optional | `"subscription"` or `"inapp"`. |
+
+Use [POST /v1/entitlement](play-billing.md#verification-and-recovery) for checkout preflight and fresh receipt verification. Receipt requests require a verified rider in addition to attestation. A missing or mismatched account binding cannot unlock Pro.
 
 A canceled subscription keeps its Pro benefits until the paid period expires. Subscriptions require a matching product and a future expiry, even when the KV entry must be stored longer. Temporary Play verification failures return HTTP 503 (`BILLING_UNAVAILABLE`) without caching a Free decision. Unknown App Check key IDs can trigger a JWKS refresh once the cached key set is at least one minute old.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ProductionAttestationVerifier } from "../src/attestation.js";
 import { GooglePlayBillingVerifier } from "../src/billing.js";
-import { base64UrlEncodeBytes, base64UrlEncodeJson } from "../src/crypto.js";
+import { base64UrlEncodeBytes, base64UrlEncodeJson, sha256Hex } from "../src/crypto.js";
 import { createWorkerHandler } from "../src/worker.js";
 import {
   createTestEnv,
@@ -511,6 +511,7 @@ describe("Radr backend proxy Worker integration", () => {
     env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "billing@radr.iam.gserviceaccount.com";
     env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY = pem;
 
+    const subjectHash = await sha256Hex("lifetime-device");
     const billingVerifier = new GooglePlayBillingVerifier(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("oauth2.googleapis.com/token")) {
@@ -519,6 +520,8 @@ describe("Radr backend proxy Worker integration", () => {
       if (url.includes("/purchases/subscriptionsv2/tokens/active-sub")) {
         return Response.json({
           subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+          acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+          externalAccountIdentifiers: { obfuscatedExternalAccountId: subjectHash },
           lineItems: [
             {
               productId: "radr_pro_annual",
@@ -528,13 +531,13 @@ describe("Radr backend proxy Worker integration", () => {
         });
       }
       if (url.includes("/purchases/products/radr_pro_lifetime/tokens/active-life")) {
-        return Response.json({ purchaseState: 0, acknowledgementState: 1 });
+        return Response.json({ purchaseState: 0, acknowledgementState: 1, obfuscatedExternalAccountId: subjectHash });
       }
       return new Response("Not found", { status: 404 });
     });
 
     const subResult = await billingVerifier.verifyPurchase(
-      { purchaseToken: "active-sub", productId: "radr_pro_annual" },
+      { subjectHash, purchaseToken: "active-sub", productId: "radr_pro_annual" },
       env,
       nowMs
     );
@@ -542,7 +545,7 @@ describe("Radr backend proxy Worker integration", () => {
     expect(subResult.tier).toBe("PRO_SUBSCRIPTION");
 
     const lifeResult = await billingVerifier.verifyPurchase(
-      { purchaseToken: "active-life", productId: "radr_pro_lifetime", purchaseType: "inapp" },
+      { subjectHash, purchaseToken: "active-life", productId: "radr_pro_lifetime", purchaseType: "inapp" },
       env,
       nowMs
     );

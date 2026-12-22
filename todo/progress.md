@@ -69,7 +69,11 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Milestone 3: Build standalone FLOSS `:offline-valhalla` Android NDK module (C++ Valhalla + Boost + Protobuf, 16 KB ELF page-aligned across `arm64-v8a`/`armeabi-v7a`/`x86_64`, JNI `ValhallaNativeRoutingProvider`, and `SqlitePlaceSearch` over FTS5) (`docs/offline-valhalla-ndk.md`).
 - [x] Milestone 4: Implement in-app state/region catalog browser, resumable `WorkManager` downloader, SHA-256 and `uncompressed_sha256` verification, Zstd decompression via `:offline-valhalla` to `valhalla_tiles.tar` and `places.sqlite`, Free (1-2 regions / quarterly) vs. Pro (unlimited / monthly) update enforcement, and `AppContainer` offline Valhalla/SQLite -> PMTiles fallback wiring (`docs/region-catalog-downloader.md`).
 - [x] Milestone 5: Implement backend proxy (`backend/worker/` Cloudflare Worker protecting private Cloudflare R2 presigned downloads and Stadia Maps API calls with Firebase App Check / Play Integrity and Google Play Billing receipt verification, KV tier caching, Free 2-region/quarterly and 15 req/mo onboarding trial quotas, `ENABLE_STADIA_TRAFFIC` flag, plus Android client proxy seam in `StadiaValhallaRoutingProvider`/`StadiaPeliasGeocoder`). See `docs/backend-proxy.md`.
-- [ ] Milestone 6: Connect Play Billing to `PlayEntitlementRepository` in the `play` flavor. Implement scenic routing presets and opt-in encrypted sync.
+- [x] M6B implemented Play checkout, restoration, rider binding, acknowledgement, offline decisions and receipt verification in `PlayEntitlementRepository` and `backend/worker/src/billing.ts` (see `docs/play-billing.md`).
+- [ ] Retry when a rider who already owns Lifetime buys a subscription and Play inventory lags: the 30 second retry runs only for an empty inventory, so Pro appears at the next resume, refresh or restore (`PlayEntitlementRepository.kt`, `reconcile`).
+- [ ] Connect the M6A verified subject and fresh auth provider in `AppContainer.kt` and the M6C paywall to `PurchaseController.kt`. Configure product IDs and permissions, then exercise both products with Play license testers using `docs/play-billing.md`.
+- [ ] Validate Play resubscription after expiry with a license tester. Confirm whether Play supplies the obfuscated account ID and ensure a receipt without an owner stays Free and unacknowledged (`docs/play-billing.md`).
+- [ ] Milestone 6: Implement scenic routing presets and opt-in encrypted sync.
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
 - [ ] Confirm M5 grant build selection and signed header requirements against `RegionPackDownloadEngine.kt` and `ResumableFileDownloader.kt` with a real publication between pause and resume.
 
@@ -77,7 +81,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Align the Worker with the M2 pack schemas and M4 HTTP contract, including manifest reads, signed file selection, atomic claims and the 90-day Free fallback. See `docs/backend-proxy.md`.
 - [x] Connect `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` in `AppContainer` and align catalog and storage HTTP retry handling.
 - [ ] In M6, supply live attestation and purchase tokens and bind quotas to a stable verified installation or user identity in `backend/worker/src/attestation.ts`.
-- [ ] Before production, bind verified Play purchases to the rider in `backend/worker/src/billing.ts`. Test receipt ownership, separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
+- [ ] Before production, test separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
 
 ### v1 open-core M2 - Region Builder Pipeline
