@@ -139,6 +139,43 @@ class ValhallaNativeRoutingProviderTest {
     }
 
     @Test
+    fun rideStylesMatchHostedOptionsAndNeverLeakIntoBicycleRequests() = runTest {
+        val tile = createTempTileFile()
+        val engine = FakeValhallaEngine { sampleValhallaResponseJson() }
+        val provider = ValhallaNativeRoutingProvider(
+            OfflineValhallaRouter(
+                tileSource = { ValhallaTileSource.extract(tile) },
+                engineFactory = { engine },
+                engineAvailable = { true },
+                dispatcher = StandardTestDispatcher(testScheduler),
+            ),
+        )
+        val origin = GeoPoint(13.058, 80.254)
+        val destination = GeoPoint(13.0604, 80.258)
+        for (profile in RiderProfile.entries) {
+            for (style in RideStyle.entries) {
+                val route = provider.computeRoute(origin, destination, "Beach", profile, -90.0, style).getOrThrow()
+                val hosted = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, -90.0, style)
+                assertEquals(hosted, engine.lastRequestJson)
+                val options = Json.parseToJsonElement(hosted).jsonObject["costing_options"]
+                if (profile != RiderProfile.MOTORCYCLE || style == RideStyle.BALANCED) {
+                    assertNull(options)
+                    assertEquals(RideStyle.BALANCED, route.rideStyle)
+                } else {
+                    assertEquals(style, route.rideStyle)
+                    val motorcycle = options!!.jsonObject["motorcycle"]!!.jsonObject
+                    assertEquals(MotorcycleCostingOptions.forStyle(style).toJson(), motorcycle)
+                    if (style == RideStyle.SCENIC) {
+                        assertEquals(0.15, motorcycle["use_highways"]!!.jsonPrimitive.double, 1e-6)
+                        assertEquals(0.0, motorcycle["use_tolls"]!!.jsonPrimitive.double, 1e-6)
+                        assertTrue(motorcycle["exclude_unpaved"]!!.jsonPrimitive.boolean)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun normalizesOriginHeadingOnly() = runTest {
         val tileFile = createTempTileFile()
         val responseJson = sampleValhallaResponseJson()

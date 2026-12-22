@@ -7,6 +7,7 @@ import com.radr.app.domain.navigation.RouteManeuver
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -39,11 +40,17 @@ data class PersistedActiveRoute(
     val geometry: List<PersistedGeoPoint>,
     val maneuvers: List<PersistedManeuver>,
     val savedAtEpochMs: Long,
+    val rideStyle: String = RideStyle.BALANCED.name,
+    val fallbackFrom: String? = null,
 ) {
+    val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
+
     fun toNavigationRoute(): NavigationRoute = NavigationRoute(
         routeId = routeId,
         destinationLabel = destinationLabel,
         riderProfile = riderProfile,
+        rideStyle = appliedStyle,
+        fallbackFrom = RideStyle.entries.find { it.name == fallbackFrom },
         totalDistanceMeters = totalDistanceMeters,
         geometry = geometry.map { GeoPoint(it.lat, it.lon) },
         maneuvers = maneuvers.map {
@@ -70,6 +77,8 @@ data class PersistedActiveRoute(
             routeId = route.routeId,
             destinationLabel = route.destinationLabel,
             riderProfile = route.riderProfile,
+            rideStyle = route.rideStyle.name,
+            fallbackFrom = route.fallbackFrom?.name,
             totalDistanceMeters = route.totalDistanceMeters,
             geometry = route.geometry.map { PersistedGeoPoint(it.latitude, it.longitude) },
             maneuvers = route.maneuvers.map {

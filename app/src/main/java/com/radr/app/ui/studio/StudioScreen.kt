@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -294,20 +296,20 @@ fun StudioScreen(
 @Composable
 fun StudioUpgradeDialog(
     onDismiss: () -> Unit,
-    onUpgrade: () -> Unit,
+    onUpgrade: (() -> Unit)?,
     onContinueWithoutUpgrading: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(RadrIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text("Support Radr Pro") },
+        title = { Text(if (onUpgrade == null) "Theme Studio" else "Support Radr Pro") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Theme Studio lets you customize every road layer, route glow, and watch HUD accent independently for phone and watch.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                SurfaceGroup {
+                if (onUpgrade != null) SurfaceGroup {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Radr Pro includes:", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                         Text("- Unlimited offline regional packs & monthly updates", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -316,7 +318,7 @@ fun StudioUpgradeDialog(
                     }
                 }
                 Text(
-                    "We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.",
+                    if (onUpgrade == null) "This build has no store. You can use Theme Studio for free." else "We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -324,7 +326,7 @@ fun StudioUpgradeDialog(
         },
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
+                if (onUpgrade != null) Button(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
                     Text("Upgrade to Radr Pro")
                 }
                 OutlinedButton(onClick = onContinueWithoutUpgrading, modifier = Modifier.fillMaxWidth()) {

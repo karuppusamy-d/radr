@@ -1,0 +1,36 @@
+# Radr Pro plans and motorcycle ride styles
+
+## Using the app
+
+On Play builds, Settings > Radr Pro shows the current plan and compares Lifetime Offline and subscription benefits. The same dialog opens from Offline Maps on Free, from locked motorcycle styles in Explore and from the existing Theme Studio prompt. Closing it returns to the original screen or prompt. If the repository grants Studio access while that prompt is open, the app opens Studio directly.
+
+Free riders can still select **Continue without upgrading**. This stores only the local Studio honor preference. It has no effect on routing, regional pack limits or account state. FOSS keeps this option, omits store actions and hides locked ride styles. No account or store is required for local navigation.
+
+In Explore, select Motorcycle, choose a destination and tap a style in the route preview. The row scrolls horizontally and locks during motion lockout. Changing the style recalculates the route and clears the old preview until the result arrives. Tapping the style already shown or loading does nothing, so it cannot spend another hosted trial request. Tapping it again after a failure or a fallback, or choosing the same rider profile, retries the request. A new destination or a different profile resets the style to Balanced. The preview card scrolls when the screen is too short for its controls, such as a phone in landscape. Bicycle never sends motorcycle options.
+
+| Style | Access | Valhalla preferences |
+| --- | --- | --- |
+| Balanced | All | Default costing, no extra options |
+| Fastest | All | Favors highways and accepts tolls |
+| Curvy | Lifetime Offline or subscription | Strongest highway avoidance, reduced toll preference and the existing Curvy trail preference, with unpaved roads excluded |
+| Scenic | Lifetime Offline or subscription | Low highway preference, strongest toll and track avoidance and unpaved roads excluded |
+
+These are road preferences. Valhalla does not score views or count bends here, and the same road can win under several styles. Preview times remain the app's distance-based estimates.
+
+## Routing and access
+
+[FallbackRoutingProvider](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) reads the latest entitlement on each plan or reroute. The Studio honor flag never grants `CURVY_SCENIC_ROUTING`. Lifetime Offline uses installed Valhalla tiles for paid styles. Subscription can also use hosted Valhalla. Standard requests retain the existing hosted trial and offline fallback behavior. The [backend quota rules](backend-proxy.md) are unchanged.
+
+Both Valhalla paths send the [same typed preferences](../offline-valhalla/src/main/java/com/radr/offline/valhalla/ValhallaRouteRequest.kt). If eligible Valhalla providers fail, PMTiles tries standard routing and Explore highlights Balanced with a fallback message. If the graph also fails, the preview shows a routing error or a map coverage hint and disables starting. The applied style travels in the local active route snapshot and through live reroutes. A PMTiles fallback also records the style the rider asked for, so each later reroute tries it again while the plan still allows it. Older snapshots default to Balanced. The watch protocol is unchanged. A downgrade during preview triggers a new Balanced plan. An active ride continues to give directions and its next reroute checks access again. Access is also checked after each hosted or native request, so a paid result that arrives after a downgrade is discarded. If a saved ride used a style the current plan no longer allows, the recovery prompt offers **Replan** instead of **Resume**: it clears the saved ride and previews a Balanced route to the same destination.
+
+## Play integration
+
+[UpgradeUiState](../app/src/main/java/com/radr/app/ui/upgrade/UpgradeUiState.kt) is the input to `RadrApp(upgrade = ...)`. Until the M6B controller is connected, Play shows an unavailable message with no purchase or restore action. FOSS never needs the controller.
+
+- Bind `EntitlementRepository.purchases` at the activity UI boundary. A null controller uses the default empty state. Provide `onLoadOffers` to fetch `offers()` on opening the dialog or refreshing prices. Set `loading` while fetching and clear stale options on failure.
+- For each returned `StoreOffer`, use `UpgradeOption(offer.tier, offer.formattedPrice, offer.billingPeriod)` with an action that launches `purchase(activity, offer)` on the exact offer, preserving its product and base plan. The UI accepts one-time Lifetime offers and subscriptions with a single positive ISO day, week, month or year interval. It hides incomplete prices, unsupported periods and already owned benefits.
+- Provide `onRestore` for `restore()` even if pricing is unavailable. Use `busy` during launch and restore and for `LAUNCHED` or `PENDING` status. Show rider-safe pending, cancellation or failure text through `message`. Release busy state after cancellation, failure or verification. Successful launch alone cannot change access. Only `EntitlementRepository.state` and `hasAccess` grant benefits.
+
+## Local checks
+
+Run `./gradlew --offline :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :offline-valhalla:testDebugUnitTest :app:lintFossDebug :app:lintPlayDebug :offline-valhalla:lintDebug`. The tests use fake purchase callbacks, a fake Valhalla engine, intercepted hosted requests, temporary route snapshots and controlled coroutine scheduling. Device layout checks and ride tuning remain pending.

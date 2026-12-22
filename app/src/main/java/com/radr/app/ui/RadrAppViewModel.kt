@@ -8,7 +8,6 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.appContainer
 import com.radr.app.data.entitlement.EntitlementState
-import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.BundledRegionCatalog
@@ -41,6 +40,7 @@ import com.radr.core.protocol.SidecarCapabilities
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -63,15 +63,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import java.util.Locale
-
-data class RoutePlanState(
-    val destination: GeoPoint? = null,
-    val label: String? = null,
-    val route: NavigationRoute? = null,
-    val isRouting: Boolean = false,
-    val error: String? = null,
-)
 
 data class SearchState(
     val query: String = "",
@@ -97,7 +88,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val catalogClient = container.regionCatalogClient
     private val downloadManager = container.regionDownloadManager
     private val activeRouteStore = ActiveRouteStore(application)
-    private val routingProvider = container.routingProvider
     private val geocoder = container.geocoder
     private val locationProvider by lazy { FusedLocationProviderAdapter(application) }
 
@@ -161,8 +151,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         s.motionLockout && RiderSafetyPolicy.isTextEntryLockedOut(speed)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val _plan = MutableStateFlow(RoutePlanState())
-    val plan: StateFlow<RoutePlanState> = _plan.asStateFlow()
+    private val planner = RoutePreviewPlanner(viewModelScope, container.routingProvider, entitlement, ::freshOrigin)
+    val plan = planner.plan
 
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
@@ -183,7 +173,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
-    private var routeJob: Job? = null
     private var searchJob: Job? = null
 
     init {
@@ -206,23 +195,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) {
-        val resolvedLabel = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
-        _plan.value = RoutePlanState(destination = point, label = resolvedLabel, isRouting = true)
-        routeJob?.cancel()
-        routeJob = viewModelScope.launch {
-            val origin = freshOrigin()
-            if (origin == null) {
-                _plan.value = _plan.value.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
-                return@launch
-            }
-            routingProvider.computeRoute(origin = origin, destination = point, destinationLabel = resolvedLabel, profile = profile)
-                .onSuccess { route -> _plan.value = _plan.value.copy(route = route, isRouting = false, error = null) }
-                .onFailure { err ->
-                    _plan.value = _plan.value.copy(isRouting = false, error = "Route error: ${err.message ?: "offline"}")
-                }
-        }
-    }
+    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
+        planner.planRoute(point, label, profile)
+
+    fun setRideStyle(style: RideStyle) = planner.changeStyle(style)
 
     fun onLocationPermission(granted: Boolean) {
         locationGranted.value = granted
@@ -249,16 +225,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         return runCatching { locationProvider.currentLocation()?.point }.getOrNull()
     }
 
-    fun clearPlan() {
-        routeJob?.cancel()
-        _plan.value = RoutePlanState()
-    }
+    fun clearPlan() = planner.clear()
 
     fun setRiderProfile(profile: RiderProfile) {
         launch { settingsRepo.setRiderProfile(profile) }
-        // Re-route with the new costing profile so the preview never shows the wrong vehicle's path.
-        val destination = _plan.value.destination ?: return
-        planRouteTo(destination, _plan.value.label, profile)
+        planner.changeProfile(profile)
     }
 
     fun search(query: String) {
@@ -288,11 +259,22 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _search.value = SearchState()
     }
 
+    fun replanIfUnavailable(route: NavigationRoute): Boolean {
+        val needsNewPlan = planner.replanIfUnavailable(route) {
+            if (_recoverable.value?.routeId == route.routeId) discardRecovered()
+        }
+        if (needsNewPlan) {
+            notify(if (route.geometry.isEmpty()) "Select a destination to continue." else "Route style unavailable. Planning a Balanced route.")
+        }
+        return needsNewPlan
+    }
+
     fun startRide(route: NavigationRoute, useLiveGps: Boolean) {
+        if (replanIfUnavailable(route)) return
         val s = settings.value
         _recoverable.value = null
         _rideRoute.value = route
-        _plan.value = RoutePlanState()
+        clearPlan()
         NavigationService.startNavigation(
             context = getApplication(),
             route = route,
@@ -339,27 +321,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         notify(if (enabled) "Route replay enabled on route previews" else "Route replay hidden")
     }
 
-    fun canEnterStudio(): Boolean =
-        entitlement.value.hasAccess(ProFeature.THEME_STUDIO) || settings.value.studioHonorUnlocked
-
     fun unlockStudioHonor() = launch {
         settingsRepo.setStudioHonorUnlocked(true)
-    }
-
-    fun refreshEntitlements() {
-        viewModelScope.launch {
-            container.entitlements.refresh()
-                .onSuccess { state ->
-                    if (state.isPro) {
-                        notify("Radr Pro is active")
-                    } else if (!state.billingAvailable) {
-                        notify("Play Billing is unavailable in this build. You can continue without upgrading anytime.")
-                    } else {
-                        notify("Radr Pro subscription is not yet active on this account.")
-                    }
-                }
-                .onFailure { err -> notify("Could not check Pro status: ${err.message ?: "offline"}") }
-        }
     }
 
     fun setBasemap(config: CustomBasemapConfig) = launch {

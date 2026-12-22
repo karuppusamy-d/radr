@@ -5,6 +5,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
+import com.radr.offline.valhalla.RideStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,6 +83,17 @@ class ValhallaAndPersistenceTest {
         assertEquals(ManeuverType.TURN_RIGHT, route.maneuvers[1].maneuverType)
         assertEquals("Kamarajar Salai", route.maneuvers[1].roadName)
         assertEquals(ManeuverType.ARRIVE, route.maneuvers[2].maneuverType)
+    }
+
+    @Test
+    fun recoveredRoutesRetainPresetAndLegacySnapshotsUseBalanced() {
+        val file = File(tempFolder.root, "active_route.json")
+        val store = ActiveRouteStore(file)
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(rideStyle = RideStyle.SCENIC)
+        store.save(PersistedActiveRoute.from("ride", 1, route))
+        assertEquals(RideStyle.SCENIC, store.load()!!.toNavigationRoute().rideStyle)
+        file.writeText(file.readText().replace(",\"rideStyle\":\"SCENIC\"", ""))
+        assertEquals(RideStyle.BALANCED, store.load()!!.toNavigationRoute().rideStyle)
     }
 
     @Test

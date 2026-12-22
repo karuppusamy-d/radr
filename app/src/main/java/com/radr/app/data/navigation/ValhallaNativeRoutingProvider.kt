@@ -9,6 +9,7 @@ import com.radr.offline.valhalla.CostingOptions
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.MotorcycleCostingOptions
 import com.radr.offline.valhalla.OfflineValhallaRouter
+import com.radr.offline.valhalla.RideStyle
 import com.radr.offline.valhalla.ValhallaCosting
 import com.radr.offline.valhalla.ValhallaRouteRequest
 import kotlinx.coroutines.CancellationException
@@ -28,9 +29,11 @@ class ValhallaNativeRoutingProvider(
         destinationLabel: String,
         profile: RiderProfile,
         originHeadingDegrees: Double?,
+        rideStyle: RideStyle,
     ): Result<NavigationRoute> {
         return try {
-            val (costing, costingOptions) = costingFor(profile)
+            val style = rideStyle.forProfile(profile)
+            val (costing, costingOptions) = costingFor(profile, style)
             val request = ValhallaRouteRequest(
                 origin = LatLon(origin.latitude, origin.longitude),
                 destination = LatLon(destination.latitude, destination.longitude),
@@ -45,7 +48,7 @@ class ValhallaNativeRoutingProvider(
                 profile = profile,
                 routeId = routeIdFactory(),
             )
-            Result.success(route)
+            Result.success(route.copy(rideStyle = style))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -53,8 +56,9 @@ class ValhallaNativeRoutingProvider(
         }
     }
 
-    private fun costingFor(profile: RiderProfile): Pair<ValhallaCosting, CostingOptions?> = when (profile) {
+    private fun costingFor(profile: RiderProfile, style: RideStyle): Pair<ValhallaCosting, CostingOptions?> = when (profile) {
         RiderProfile.BICYCLE -> ValhallaCosting.BICYCLE to bicycleOptions()
-        RiderProfile.MOTORCYCLE, RiderProfile.UNKNOWN -> ValhallaCosting.MOTORCYCLE to motorcycleOptions()
+        RiderProfile.MOTORCYCLE, RiderProfile.UNKNOWN -> ValhallaCosting.MOTORCYCLE to
+            if (style == RideStyle.BALANCED) motorcycleOptions() else MotorcycleCostingOptions.forStyle(style)
     }
 }

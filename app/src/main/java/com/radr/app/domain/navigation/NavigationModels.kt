@@ -4,6 +4,7 @@ import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,6 +48,9 @@ data class NavigationRoute(
     val maneuvers: List<RouteManeuver>,
     // Opaque handle carrying the backing SDK route (for example uniffi.ferrostar.Route) without leaking it into domain callers.
     val enginePayload: Any? = null,
+    val rideStyle: RideStyle = RideStyle.BALANCED,
+    // A temporary standard route should retry the rider's original choice on the next reroute.
+    val fallbackFrom: RideStyle? = null,
 )
 
 data class NavigationProgress(

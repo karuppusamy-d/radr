@@ -70,12 +70,13 @@ data class MotorcycleCostingOptions(
         fun forStyle(style: RideStyle): MotorcycleCostingOptions = when (style) {
             RideStyle.FASTEST -> MotorcycleCostingOptions(useHighways = 1.0, useTolls = 1.0)
             RideStyle.BALANCED -> MotorcycleCostingOptions()
+            RideStyle.SCENIC -> MotorcycleCostingOptions(useHighways = 0.15, useTolls = 0.0, useTracks = 0.0, excludeUnpaved = true)
             RideStyle.CURVY -> MotorcycleCostingOptions(useHighways = 0.0, useTolls = 0.2, useTrails = 0.3, excludeUnpaved = true)
         }
     }
 }
 
-enum class RideStyle { FASTEST, BALANCED, CURVY }
+enum class RideStyle { FASTEST, BALANCED, CURVY, SCENIC }
 
 enum class BicycleType(val wireName: String) {
     ROAD("road"),

@@ -1,11 +1,16 @@
 package com.radr.app.data.navigation
 
+import com.radr.app.data.entitlement.DistributionChannel
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.RadrTier
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.domain.navigation.reroute
 import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,11 +19,24 @@ import java.io.IOException
 
 class FallbackProvidersTest {
 
-    private class FixedRouting(private val result: Result<NavigationRoute>) : RoutingProvider {
+    private class FixedRouting(var result: Result<NavigationRoute>, val duringRequest: () -> Unit = {}) : RoutingProvider {
         var calls = 0
-        override suspend fun computeRoute(origin: GeoPoint, destination: GeoPoint, destinationLabel: String, profile: RiderProfile, originHeadingDegrees: Double?): Result<NavigationRoute> {
+        var style: RideStyle? = null
+        var heading: Double? = null
+
+        override suspend fun computeRoute(
+            origin: GeoPoint,
+            destination: GeoPoint,
+            destinationLabel: String,
+            profile: RiderProfile,
+            originHeadingDegrees: Double?,
+            rideStyle: RideStyle,
+        ): Result<NavigationRoute> {
             calls += 1
-            return result
+            duringRequest()
+            style = rideStyle
+            heading = originHeadingDegrees
+            return result.map { it.copy(rideStyle = rideStyle) }
         }
     }
 
@@ -26,6 +44,7 @@ class FallbackProvidersTest {
         override suspend fun search(query: String, focusPoint: GeoPoint?) = result
     }
 
+    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
     private val here = GeoPoint(13.0, 80.2)
     private val online = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(routeId = "online")
     private val offline = online.copy(routeId = "offline")
@@ -34,14 +53,18 @@ class FallbackProvidersTest {
 
     @Test
     fun routingPrefersOnlineAndFallsBackToTheOfflineGraph() = runBlocking {
-        val ok = FallbackRoutingProvider(FixedRouting(Result.success(online)), FixedRouting(Result.success(offline)))
+        val local = FixedRouting(Result.success(offline))
+        val graph = FixedRouting(Result.success(offline.copy(routeId = "graph")))
+        val ok = FallbackRoutingProvider(FixedRouting(Result.success(online)), local, graph) { free }
         assertEquals("online", ok.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
 
-        val down = FallbackRoutingProvider(FixedRouting(Result.failure(IOException("HTTP 503"))), FixedRouting(Result.success(offline)))
+        val down = FallbackRoutingProvider(FixedRouting(Result.failure(IOException("HTTP 503"))), local, graph) { free }
         assertEquals("offline", down.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
 
         val keyless = FixedRouting(Result.success(offline))
-        assertEquals("offline", FallbackRoutingProvider(null, keyless).computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
+        val noKey = FallbackRoutingProvider(null, keyless, graph) { free }
+        assertEquals("offline", noKey.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
+        assertEquals(0, graph.calls)
         assertEquals(1, keyless.calls)
     }
 
@@ -70,21 +93,110 @@ class FallbackProvidersTest {
 
         val valhallaFirst = FallbackRoutingProvider(
             online = null,
-            offline = FallbackRoutingProvider(
-                online = FixedRouting(Result.success(valhallaRoute)),
-                offline = FixedRouting(Result.success(pmtilesRoute)),
-            ),
+            native = FixedRouting(Result.success(valhallaRoute)),
+            pmtiles = FixedRouting(Result.success(pmtilesRoute)),
+            entitlement = { free },
         )
         assertEquals("offline-valhalla", valhallaFirst.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
 
         val valhallaMissing = FallbackRoutingProvider(
             online = null,
-            offline = FallbackRoutingProvider(
-                online = FixedRouting(Result.failure(IOException("tiles not installed"))),
-                offline = FixedRouting(Result.success(pmtilesRoute)),
-            ),
+            native = FixedRouting(Result.failure(IOException("tiles not installed"))),
+            pmtiles = FixedRouting(Result.success(pmtilesRoute)),
+            entitlement = { free },
         )
         assertEquals("offline-pmtiles", valhallaMissing.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
+    }
+
+    @Test
+    fun lifetimeUsesLocalPresetsAndSubscriptionCanFallBackWithHeading() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        val remote = FixedRouting(Result.failure(IOException("no signal")))
+        val native = FixedRouting(Result.success(offline))
+        val graph = FixedRouting(Result.success(offline))
+        val provider = FallbackRoutingProvider(remote, native, graph) { access }
+        suspend fun route(style: RideStyle, profile: RiderProfile = RiderProfile.MOTORCYCLE) =
+            provider.computeRoute(here, here, "x", profile, 170.0, style).getOrThrow()
+
+        assertEquals(RideStyle.CURVY, route(RideStyle.CURVY).rideStyle)
+        assertEquals(0, remote.calls)
+        access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        assertEquals(RideStyle.SCENIC, route(RideStyle.SCENIC).rideStyle)
+        assertEquals(RideStyle.SCENIC, remote.style)
+        assertEquals(170.0, native.heading)
+        assertEquals(0, graph.calls)
+        assertEquals(RideStyle.BALANCED, route(RideStyle.SCENIC, RiderProfile.BICYCLE).rideStyle)
+        access = free
+        assertEquals(RideStyle.BALANCED, route(RideStyle.CURVY).rideStyle)
+        assertEquals(RideStyle.BALANCED, remote.style)
+        assertEquals(RideStyle.FASTEST, route(RideStyle.FASTEST).rideStyle)
+    }
+
+    @Test
+    fun pmtilesNeverClaimsToApplyScenicPreferences() = runBlocking {
+        val graph = FixedRouting(Result.success(offline))
+        val provider = FallbackRoutingProvider(null, FixedRouting(Result.failure(IOException())), graph) {
+            free.copy(tier = RadrTier.PRO_LIFETIME)
+        }
+        val route = provider.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE, 90.0, RideStyle.SCENIC).getOrThrow()
+        assertEquals(RideStyle.BALANCED, route.rideStyle)
+        assertEquals(90.0, graph.heading)
+    }
+
+    @Test
+    fun consecutiveReroutesRetryRequestedStyleAcrossPersistedPmtilesFallback() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        val native = FixedRouting(Result.failure(IOException()))
+        val provider = FallbackRoutingProvider(null, native, FixedRouting(Result.success(offline))) { access }
+        val initial = online.copy(rideStyle = RideStyle.SCENIC)
+        val first = provider.reroute(initial, here, 90.0).getOrThrow()
+        assertEquals(RideStyle.BALANCED, first.rideStyle)
+        val restored = PersistedActiveRoute.from("s", 2, first).toNavigationRoute()
+        val second = provider.reroute(restored, here, 100.0).getOrThrow()
+        assertEquals(RideStyle.SCENIC, native.style)
+        assertEquals(RideStyle.BALANCED, second.rideStyle)
+        native.result = Result.success(offline)
+        val third = provider.reroute(second, here, 120.0).getOrThrow()
+        assertEquals(RideStyle.SCENIC, third.rideStyle)
+        assertEquals(120.0, native.heading)
+        access = free
+        assertEquals(RideStyle.BALANCED, provider.reroute(second, here, null).getOrThrow().rideStyle)
+    }
+
+    @Test
+    fun downgradeDuringHostedRequestCannotApplyPaidCostingLocally() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        val hosted = FixedRouting(Result.failure(IOException())) { access = free }
+        val native = FixedRouting(Result.success(offline))
+        val graph = FixedRouting(Result.success(offline))
+        val provider = FallbackRoutingProvider(hosted, native, graph) { access }
+        val result = provider.reroute(online.copy(rideStyle = RideStyle.CURVY), here, null).getOrThrow()
+        assertEquals(RideStyle.CURVY, hosted.style)
+        assertEquals(RideStyle.BALANCED, native.style)
+        assertEquals(0, graph.calls)
+        assertEquals(RideStyle.BALANCED, result.rideStyle)
+    }
+
+    @Test
+    fun lossOfOnlineAccessDuringHostedSuccessUsesLocalStyle() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        val hosted = FixedRouting(Result.success(online)) { access = free.copy(tier = RadrTier.PRO_LIFETIME) }
+        val native = FixedRouting(Result.success(offline))
+        val provider = FallbackRoutingProvider(hosted, native, native) { access }
+        val result = provider.reroute(online.copy(rideStyle = RideStyle.CURVY), here, null).getOrThrow()
+        assertEquals("offline", result.routeId)
+        assertEquals(RideStyle.CURVY, result.rideStyle)
+    }
+
+    @Test
+    fun downgradeDuringNativeRequestDiscardsPaidResult() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        val native = FixedRouting(Result.success(online)) { access = free }
+        val graph = FixedRouting(Result.success(offline))
+        val provider = FallbackRoutingProvider(null, native, graph) { access }
+        val result = provider.reroute(online.copy(rideStyle = RideStyle.CURVY), here, null).getOrThrow()
+        assertEquals(RideStyle.BALANCED, result.rideStyle)
+        assertEquals(1, graph.calls)
     }
 
     @Test

@@ -119,17 +119,15 @@ class AppContainer(context: Context) {
     val sqlitePlaceSearch = SqlitePlaceSearch(databaseFile = ::activePlacesDbFile)
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
-    private val offlineRoutingProvider: RoutingProvider = FallbackRoutingProvider(
-        online = ValhallaNativeRoutingProvider(offlineValhallaRouter),
-        offline = PmtilesRoutingProvider(::regionFilesByPreference),
-    )
     val routingProvider: RoutingProvider = FallbackRoutingProvider(
         online = when {
             stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
             backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
             else -> null
         },
-        offline = offlineRoutingProvider,
+        native = ValhallaNativeRoutingProvider(offlineValhallaRouter),
+        pmtiles = PmtilesRoutingProvider(::regionFilesByPreference),
+        entitlement = { entitlements.state.value },
     )
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
         primary = SqliteGeocoder(sqlitePlaceSearch),

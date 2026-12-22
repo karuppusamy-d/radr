@@ -9,6 +9,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -42,6 +43,7 @@ class PmtilesRoutingProvider(
         destinationLabel: String,
         profile: RiderProfile,
         originHeadingDegrees: Double?,
+        rideStyle: RideStyle,
     ): Result<NavigationRoute> = withContext(Dispatchers.Default) {
         try {
             Result.success(mutex.withLock { routeLocked(origin, destination, destinationLabel, profile, originHeadingDegrees) })

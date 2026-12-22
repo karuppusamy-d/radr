@@ -38,6 +38,8 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.data.account.SyncScope
+import com.radr.app.data.entitlement.DistributionChannel
+import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.NavigationRoute
@@ -63,6 +65,10 @@ import com.radr.app.ui.settings.SettingsSub
 import com.radr.app.ui.studio.StudioActions
 import com.radr.app.ui.studio.StudioScreen
 import com.radr.app.ui.studio.StudioUpgradeDialog
+import com.radr.app.ui.upgrade.UpgradeDialog
+import com.radr.app.ui.upgrade.UpgradeUiState
+import com.radr.app.ui.upgrade.canEnterStudio
+import com.radr.app.ui.upgrade.planName
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.flow.merge
 import java.util.Locale
@@ -81,6 +87,7 @@ fun RadrApp(
     library: LibraryViewModel,
     isDarkTheme: Boolean = true,
     systemDarkTheme: Boolean = true,
+    upgrade: UpgradeUiState = UpgradeUiState(),
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -126,6 +133,9 @@ fun RadrApp(
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
     var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
+    var showPlans by rememberSaveable { mutableStateOf(false) }
+    val play = entitlement.channel == DistributionChannel.PLAY
+    val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
     var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
@@ -229,6 +239,8 @@ fun RadrApp(
 
     // The foreground service is location-typed even for replays, and notifications keep ride status visible.
     fun startWithPermission(route: NavigationRoute, useLiveGps: Boolean) {
+        // A replan only previews a route, so it must not ask for ride permissions.
+        if (app.replanIfUnavailable(route)) return
         val latest = readPhonePermissionState(context)
         permissionState = latest
         app.onLocationPermission(latest.fineLocationGranted)
@@ -283,7 +295,7 @@ fun RadrApp(
     }
 
     fun openStudioWithGate() {
-        if (app.canEnterStudio()) {
+        if (entitlement.canEnterStudio(settings.studioHonorUnlocked)) {
             openSettings(SettingsSub.STUDIO)
         } else {
             showStudioUpgradeDialog = true
@@ -350,7 +362,7 @@ fun RadrApp(
     val workPinUi = workPin?.let { pin ->
         PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point, pin.role, listNameById[pin.listId])
     }
-    val showProBadgeForStudio = !app.canEnterStudio()
+    val showProBadgeForStudio = play && !entitlement.canEnterStudio(settings.studioHonorUnlocked)
     val hideBottomBar = tab == RadrTab.EXPLORE && isNavigating
 
     Scaffold(
@@ -384,6 +396,7 @@ fun RadrApp(
                         spec = mapSpec,
                         activePhoneThemeKey = studio.phoneActiveKey,
                         showProBadgeForStudio = showProBadgeForStudio,
+                        entitlement = entitlement,
                         region = activeRegion,
                         plan = plan,
                         isNavigating = isNavigating,
@@ -413,6 +426,8 @@ fun RadrApp(
                             openTab(RadrTab.SAVED)
                         },
                         onProfile = app::setRiderProfile,
+                        onRideStyle = app::setRideStyle,
+                        onOpenPlans = openPlans,
                         onSelectPhoneTheme = { key ->
                             app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
                             app.selectTheme(ThemeTarget.PHONE, key)
@@ -507,11 +522,13 @@ fun RadrApp(
                                 phoneThemeLabel = studio.phoneActiveTokens.label,
                                 watchThemeLabel = studio.activeTokens.label,
                                 showProBadgeForStudio = showProBadgeForStudio,
+                                planName = entitlement.tier.planName,
                             ),
                             actions = SettingsActions(
                                 onOpenSub = { settingsSub = it },
                                 onBack = { settingsSub = null },
                                 onOpenStudio = ::openStudioWithGate,
+                                onOpenPlans = openPlans,
                                 onImportGpx = ::importGpx,
                                 onShowSafetyNotice = { showSafety = true },
                                 onForceResync = app::forceWatchResync,
@@ -593,6 +610,7 @@ fun RadrApp(
                                         onDownloadRegion = app::downloadRegion,
                                         onPauseDownload = app::pauseRegionDownload,
                                         onResumeDownload = app::resumeRegionDownload,
+                                        onOpenPlans = openPlans,
                                         onRetryDownload = app::retryRegionDownload,
                                         onCancelDownload = app::cancelRegionDownload,
                                         onWifiOnlyDownloads = app::setWifiOnlyDownloads,
@@ -652,13 +670,18 @@ fun RadrApp(
             },
         )
     }
-    if (showStudioUpgradeDialog) {
+    if (showStudioUpgradeDialog && entitlement.hasAccess(ProFeature.THEME_STUDIO)) {
+        LaunchedEffect(Unit) {
+            showPlans = false
+            showStudioUpgradeDialog = false
+            openSettings(SettingsSub.STUDIO)
+        }
+    } else if (showPlans && play) {
+        UpgradeDialog(entitlement, upgrade, onDismiss = { showPlans = false })
+    } else if (showStudioUpgradeDialog) {
         StudioUpgradeDialog(
             onDismiss = { showStudioUpgradeDialog = false },
-            onUpgrade = {
-                showStudioUpgradeDialog = false
-                app.refreshEntitlements()
-            },
+            onUpgrade = openPlans,
             onContinueWithoutUpgrading = {
                 showStudioUpgradeDialog = false
                 app.unlockStudioHonor()
