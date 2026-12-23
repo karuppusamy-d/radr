@@ -1,0 +1,94 @@
+# Copy verified region packs from the source R2 bucket (radr-packs) into isolated staging (radr-packs-staging under prefix staging). Runbook: docs/github-workflows-infra.md.
+name: Seed staging packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Comma-separated region_id or region_id/build_id list (for example in-tamil-nadu,in-puducherry)"
+        type: string
+        required: true
+        default: "in-tamil-nadu,in-puducherry"
+      merge:
+        description: "Keep other existing regions in the staging catalog instead of replacing it"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Resolve source builds and print the plan without downloading pack binaries or uploading"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-staging-packs
+  cancel-in-progress: false
+
+# The default shell lacks pipefail, so a failure piped into tee would pass.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  seed:
+    name: Promote verified packs to staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rclone
+
+      - name: Promote packs to staging R2
+        env:
+          REGIONS: ${{ inputs.regions }}
+          MERGE: ${{ inputs.merge }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SOURCE_R2_BUCKET: ${{ vars.SOURCE_R2_BUCKET || 'radr-packs' }}
+          SOURCE_R2_PREFIX: ${{ vars.SOURCE_R2_PREFIX }}
+          R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'radr-packs-staging' }}
+          R2_PREFIX: ${{ vars.R2_PREFIX || 'staging' }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          SOURCE_R2_ACCESS_KEY_ID: ${{ secrets.SOURCE_R2_ACCESS_KEY_ID }}
+          SOURCE_R2_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_R2_SECRET_ACCESS_KEY }}
+          TARGET_R2_ACCESS_KEY_ID: ${{ secrets.BUILDER_R2_ACCESS_KEY_ID }}
+          TARGET_R2_SECRET_ACCESS_KEY: ${{ secrets.BUILDER_R2_SECRET_ACCESS_KEY }}
+          PYTHONPATH: tools/region-builder
+        run: |
+          args=(
+            --regions "$REGIONS"
+            --source-bucket "$SOURCE_R2_BUCKET"
+            --source-prefix "$SOURCE_R2_PREFIX"
+            --target-bucket "$R2_BUCKET"
+            --target-prefix "$R2_PREFIX"
+            --work-dir "$RUNNER_TEMP/staging-seed"
+          )
+          if [ "$MERGE" = "true" ]; then
+            args+=(--merge)
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          uv run --no-project --python 3.12 --with jsonschema==4.26.0 \
+            python -m radr_region_builder.promote "${args[@]}" | tee "$RUNNER_TEMP/promote-summary.json"
+          {
+            echo "### Staging pack promotion summary"
+            echo '```json'
+            cat "$RUNNER_TEMP/promote-summary.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary seed directory
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/staging-seed" "$RUNNER_TEMP/promote-summary.json"
