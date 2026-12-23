@@ -1,0 +1,27 @@
+{
+  "name": "radr-backend-proxy-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "ENABLE_STADIA_TRAFFIC": "false",
+    "R2_BUCKET_NAME": "radr-packs-staging",
+    "R2_PREFIX": "staging",
+    "R2_CATALOG_KEY": "catalog/v1/catalog.json",
+    "R2_QUARTERLY_CATALOG_KEY": "catalog/v1/quarterly.json",
+    "R2_PRESIGN_TTL_SECONDS": "900",
+    "FREE_REGION_QUOTA": "2",
+    "ANDROID_PACKAGE_NAME": "com.radr.app"
+  },
+  "r2_buckets": [
+    { "binding": "REGION_BUCKET", "bucket_name": "radr-packs-staging" }
+  ],
+  "kv_namespaces": [
+    { "binding": "ENTITLEMENT_KV", "id": "REPLACE_WITH_STAGING_KV_ID" }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "SUBJECT_QUOTA", "class_name": "SubjectQuota" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SubjectQuota"] }]
+}
