@@ -56,12 +56,18 @@ Each token does one job. Cloudflare shows a token's secret only once.
 |---|---|---|---|
 | `radr-staging-deploy` | **Manage account > Settings > Access management > Account API tokens** | **Workers Scripts: Edit** and **Workers KV Storage: Edit** on the entire account. Edit includes read. Add **Workers Routes: Edit** on the zone only with a custom domain or route | GitHub, `CLOUDFLARE_API_TOKEN` |
 | `radr-worker-staging-ro` | **R2 object storage > Overview > API Tokens > Manage** | **Object Read only** on `radr-packs-staging` | GitHub, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` |
-| `radr-builder-staging-rw` | Same page | **Object Read & Write** on `radr-packs-staging` | Your own machine, to publish packs. Never save it as `R2_ACCESS_KEY_ID` in GitHub |
+| `radr-builder-staging-rw` | Same page | **Object Read & Write** on `radr-packs-staging` | Your own machine, to publish packs by hand, and GitHub, `BUILDER_R2_ACCESS_KEY_ID` and `BUILDER_R2_SECRET_ACCESS_KEY`, for the [monthly build](#monthly-region-builds). Never save it as `R2_ACCESS_KEY_ID`, which the Worker uses |
+| `radr-packs-staging-seed-ro` | Same page | **Object Read only** on `radr-packs` | GitHub, `SOURCE_R2_ACCESS_KEY_ID` and `SOURCE_R2_SECRET_ACCESS_KEY`. Needed to publish from the monthly build or run the seed workflow, not to deploy the Worker |
 
 ```bash
 gh secret set CLOUDFLARE_API_TOKEN -e staging     # radr-staging-deploy
 gh secret set R2_ACCESS_KEY_ID -e staging         # radr-worker-staging-ro
 gh secret set R2_SECRET_ACCESS_KEY -e staging     # radr-worker-staging-ro
+# Only for publishing packs from GitHub:
+gh secret set BUILDER_R2_ACCESS_KEY_ID -e staging      # radr-builder-staging-rw
+gh secret set BUILDER_R2_SECRET_ACCESS_KEY -e staging  # radr-builder-staging-rw
+gh secret set SOURCE_R2_ACCESS_KEY_ID -e staging       # radr-packs-staging-seed-ro
+gh secret set SOURCE_R2_SECRET_ACCESS_KEY -e staging   # radr-packs-staging-seed-ro
 ```
 
 Do not use the Global API Key, and leave IP address filtering empty because the addresses of GitHub runners change. The "Token value" shown beside new R2 keys is not the deploy token.
