@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from conftest import requires_osmium
-from radr_region_builder import source
+from radr_region_builder import cli, source
 from radr_region_builder.common import PipelineError
 
 shapely = pytest.importorskip("shapely")
@@ -253,3 +253,19 @@ def test_download_retries_transient_http_errors(tmp_path, monkeypatch):
     (tmp_path / "zone.osm.pbf").write_bytes(b"complete")
     source.download_pbf("https://example.org/zone.osm.pbf", tmp_path)
     assert "--retry-all-errors" in calls[0]
+
+
+def test_cached_extract_is_used_without_contacting_the_server(tmp_path, monkeypatch):
+    monkeypatch.setattr(source, "run", lambda *a, **k: pytest.fail("must not download"))
+    with pytest.raises(PipelineError, match="fetch-extracts"):
+        source.download_pbf("https://example.org/zone.osm.pbf", tmp_path, refresh=False)
+    (tmp_path / "zone.osm.pbf").write_bytes(b"cached")
+    assert source.download_pbf("https://example.org/zone.osm.pbf", tmp_path, refresh=False).read_bytes() == b"cached"
+
+
+def test_fetch_extracts_downloads_a_shared_extract_once(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(source, "download_pbf", lambda url, dest, *, retries: seen.append((url.rsplit("/", 1)[1], retries)) or dest)
+    assert cli.main(["fetch-extracts", "--regions", "in-goa,in-kerala,in-tamil-nadu", "--cache", str(tmp_path)]) == 0
+    assert seen == [("western-zone-latest.osm.pbf", 30), ("southern-zone-latest.osm.pbf", 30)]
+    assert cli.main(["fetch-extracts", "--regions", "in-nowhere", "--cache", str(tmp_path)]) == 1

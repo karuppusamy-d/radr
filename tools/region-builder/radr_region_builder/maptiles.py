@@ -17,6 +17,10 @@ from .common import BBox, PipelineError, VerificationError, log, require_tools, 
 from .rider_overlay import Overlay, Tile
 
 
+GLOBAL_SOURCES = ("water-polygons-split-3857.zip", "land-polygons-split-3857.zip", "natural_earth_vector.gpkg.zip",
+                  "qrank.csv.gz", "pgf-encoding.zip")
+
+
 def load_profile() -> dict:
     profile = json.loads((Path(__file__).resolve().parents[1] / "config/tile-profile.json").read_text())
     kinds = profile["layers"]["pois"]["kinds"]
@@ -187,12 +191,34 @@ def rewrite(db: sqlite3.Connection, profile: dict, overlay: Overlay, bbox: BBox)
             "overlay": dict(overlay.counts)}
 
 
+def _protomaps_jar() -> Path:
+    jar = Path(os.environ.get("RADR_PROTOMAPS_JAR", "/opt/protomaps/protomaps-basemap.jar")).resolve()
+    if not jar.is_file():
+        raise PipelineError(f"missing Protomaps jar {jar}")
+    return jar
+
+
+def fetch_sources(cache_dir: Path, *, java_heap: str = "4g") -> Path:
+    require_tools(["java"])
+    jar = _protomaps_jar()
+    cwd = cache_dir.resolve() / "planetiler"
+    cwd.mkdir(parents=True, exist_ok=True)
+    # The layer list must match build_map, or Planetiler also downloads the unused landcover source.
+    run(["java", f"-Xmx{java_heap}", "-jar", jar, "--only_download", "--download_osm_tile_weights=false",
+         f"--layer={','.join(load_profile()['layers'])}"], cwd=cwd)
+    sources = cwd / "data" / "sources"
+    missing = [name for name in GLOBAL_SOURCES if not (sources / name).is_file()]
+    if missing:
+        raise PipelineError(f"Planetiler did not download {', '.join(missing)} into {sources}")
+    return sources
+
+
 def build_map(pbf: Path, out_path: Path, work_dir: Path, cache_dir: Path, *, bbox: BBox,
               clip_geojson: Path | None, threads: int, java_heap: str = "4g") -> dict:
     require_tools(["java", "pmtiles"])
-    jar = Path(os.environ.get("RADR_PROTOMAPS_JAR", "/opt/protomaps/protomaps-basemap.jar")).resolve()
-    if not jar.is_file() or not pbf.is_file():
-        raise PipelineError(f"missing Protomaps jar {jar} or PBF {pbf}")
+    jar = _protomaps_jar()
+    if not pbf.is_file():
+        raise PipelineError(f"missing PBF {pbf}")
     if clip_geojson and not clip_geojson.is_file():
         raise PipelineError(f"missing clip polygon {clip_geojson}")
     profile = load_profile()
