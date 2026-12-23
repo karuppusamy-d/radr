@@ -83,6 +83,7 @@ data class OfflineMapsUiState(
 data class OfflineMapsActions(
     val onSelectRegion: (String) -> Unit,
     val onDeleteRegion: (String) -> Unit,
+    val onOpenPlans: (() -> Unit)? = null,
     val onImportRegion: () -> Unit,
     val onRefreshCatalog: () -> Unit = {},
     val onDownloadRegion: (RegionCatalogEntry) -> Unit = {},
@@ -142,6 +143,10 @@ fun OfflineMapsContent(
         wifiOnlyDownloads = state.wifiOnlyDownloads,
         onWifiOnlyDownloads = actions.onWifiOnlyDownloads,
     )
+
+    if (!unlimitedDownloads && actions.onOpenPlans != null) {
+        FilledTonalButton(onClick = actions.onOpenPlans) { Text("Compare Radr Pro plans") }
+    }
 
     val activeDownloads = state.downloads.values.sortedBy { it.displayName.lowercase(Locale.US) }
     if (activeDownloads.isNotEmpty()) {

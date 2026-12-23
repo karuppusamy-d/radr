@@ -7,9 +7,13 @@ import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarJson
+import com.radr.offline.valhalla.LatLon
+import com.radr.offline.valhalla.MotorcycleCostingOptions
+import com.radr.offline.valhalla.RideStyle
+import com.radr.offline.valhalla.ValhallaCosting
+import com.radr.offline.valhalla.ValhallaRouteRequest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -21,25 +25,6 @@ object ValhallaRouteCodec {
         encodeDefaults = true
         explicitNulls = false
     }
-
-    @Serializable
-    private data class ValhallaLocation(
-        val lat: Double,
-        val lon: Double,
-        val heading: Int? = null,
-    )
-
-    @Serializable
-    private data class ValhallaDirectionsOptions(
-        val units: String = "kilometers",
-    )
-
-    @Serializable
-    private data class ValhallaRouteRequest(
-        val locations: List<ValhallaLocation>,
-        val costing: String,
-        @SerialName("directions_options") val directionsOptions: ValhallaDirectionsOptions = ValhallaDirectionsOptions(),
-    )
 
     @Serializable
     private data class ValhallaResponse(
@@ -78,16 +63,14 @@ object ValhallaRouteCodec {
         destination: GeoPoint,
         profile: RiderProfile,
         originHeadingDegrees: Double? = null,
-    ): String {
-        val request = ValhallaRouteRequest(
-            locations = listOf(
-                ValhallaLocation(origin.latitude, origin.longitude, originHeadingDegrees?.let { ((it.roundToInt() % 360) + 360) % 360 }),
-                ValhallaLocation(destination.latitude, destination.longitude),
-            ),
-            costing = FerrostarMappers.toValhallaCostingProfile(profile),
-        )
-        return json.encodeToString(request)
-    }
+        rideStyle: RideStyle = RideStyle.BALANCED,
+    ): String = ValhallaRouteRequest(
+        origin = LatLon(origin.latitude, origin.longitude),
+        destination = LatLon(destination.latitude, destination.longitude),
+        costing = if (profile == RiderProfile.BICYCLE) ValhallaCosting.BICYCLE else ValhallaCosting.MOTORCYCLE,
+        originHeadingDegrees = originHeadingDegrees,
+        costingOptions = if (profile == RiderProfile.MOTORCYCLE) MotorcycleCostingOptions.forStyle(rideStyle) else null,
+    ).toJson()
 
     fun parseValhallaResponse(
         rawJson: String,

@@ -88,12 +88,14 @@ data class SettingsDiagnostics(
     val activeRegionName: String?,
     val phoneThemeLabel: String = "Atlas Night",
     val watchThemeLabel: String = "Phosphor",
+    val planName: String,
     val showProBadgeForStudio: Boolean = false,
 )
 
 data class SettingsActions(
     val onOpenSub: (SettingsSub) -> Unit,
     val onBack: () -> Unit,
+    val onOpenPlans: (() -> Unit)?,
     val onOpenStudio: () -> Unit,
     val onImportGpx: () -> Unit,
     val onShowSafetyNotice: () -> Unit,
@@ -188,6 +190,15 @@ private fun SettingsRoot(
             onClick = { actions.onOpenSub(SettingsSub.ACCOUNT) },
             trailing = { SyncBadge(account.badge, account.tone) },
         )
+        actions.onOpenPlans?.let { open ->
+            GroupDivider()
+            RadrListItem(
+                title = "Radr Pro",
+                subtitle = "Current plan - ${diagnostics.planName}",
+                leadingIcon = RadrIcons.Star,
+                onClick = open,
+            )
+        }
     }
 
     SectionHeading("Maps & Appearance")

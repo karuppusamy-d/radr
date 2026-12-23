@@ -33,6 +33,7 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.reroute
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -485,7 +486,7 @@ class NavigationService : Service() {
             updateNotification(REROUTING)
             // Below walking pace the course is GPS noise, so the router may then start either way.
             val heading = progress.headingDegrees?.takeIf { progress.speedKmh >= HEADING_MIN_SPEED_KMH }
-            routing.computeRoute(here, route.geometry.last(), route.destinationLabel, route.riderProfile, heading)
+            routing.reroute(route, here, heading)
                 .onSuccess { fresh ->
                     if (coordinator !== session) return@onSuccess
                     val revision = session.replaceRoute(fresh) ?: return@onSuccess

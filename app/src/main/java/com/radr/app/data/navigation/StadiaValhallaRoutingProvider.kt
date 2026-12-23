@@ -4,6 +4,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -32,6 +33,7 @@ class StadiaValhallaRoutingProvider(
         destinationLabel: String,
         profile: RiderProfile,
         originHeadingDegrees: Double?,
+        rideStyle: RideStyle,
     ): Result<NavigationRoute> = withContext(Dispatchers.IO) {
         val useDirectDebugKey = apiKey.isNotBlank()
         val activeProxy = proxyConfig?.takeIf { it.isConfigured }
@@ -42,7 +44,7 @@ class StadiaValhallaRoutingProvider(
         }
 
         runCatching {
-            val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees)
+            val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees, rideStyle)
                 .toRequestBody(JSON_MEDIA_TYPE)
             val requestBuilder = Request.Builder().post(requestBody)
             if (useDirectDebugKey) {
@@ -63,7 +65,7 @@ class StadiaValhallaRoutingProvider(
                     rawJson = body,
                     destinationLabel = destinationLabel,
                     profile = profile,
-                )
+                ).copy(rideStyle = rideStyle.forProfile(profile))
             }
         }
     }

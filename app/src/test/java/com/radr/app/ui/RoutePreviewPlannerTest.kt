@@ -1,0 +1,228 @@
+package com.radr.app.ui
+
+import com.radr.app.data.entitlement.DistributionChannel
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.RadrTier
+import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoutePreviewPlannerTest {
+    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
+    private val access = MutableStateFlow(free)
+    private val point = GeoPoint(13.0, 80.2)
+    private val motorcycle = RiderProfile.MOTORCYCLE
+    private val requests = mutableListOf<RideStyle>()
+    private var pausePaid: CompletableDeferred<Unit>? = null
+    private var fallback = false
+    private var fail = false
+    private val routing = object : RoutingProvider {
+        override suspend fun computeRoute(
+            origin: GeoPoint,
+            destination: GeoPoint,
+            destinationLabel: String,
+            profile: RiderProfile,
+            originHeadingDegrees: Double?,
+            rideStyle: RideStyle,
+        ): Result<NavigationRoute> {
+            requests += rideStyle
+            if (rideStyle == RideStyle.CURVY) pausePaid?.await()
+            if (fail) return Result.failure(IllegalStateException("No map"))
+            val applied = if (fallback) RideStyle.BALANCED else rideStyle
+            return Result.success(ReplayNavigationEngine.sampleRoute(profile).copy(rideStyle = applied))
+        }
+    }
+
+    @Test
+    fun lockedPresetsLeavePreviewAloneAndLossOfAccessReplans() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(point, "Beach", motorcycle)
+        runCurrent()
+        for (channel in DistributionChannel.entries) {
+            access.value = free.copy(channel = channel, billingAvailable = channel == DistributionChannel.PLAY)
+            planner.changeStyle(RideStyle.CURVY)
+            runCurrent()
+        }
+        assertEquals(listOf(RideStyle.BALANCED), requests)
+        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        planner.changeStyle(RideStyle.CURVY)
+        assertTrue(planner.plan.value.isRouting)
+        assertNull(planner.plan.value.route)
+        runCurrent()
+        assertEquals(RideStyle.CURVY, planner.plan.value.route?.rideStyle)
+        assertTrue(planner.plan.value.canStart(access.value))
+        assertFalse(planner.plan.value.canStart(free))
+        access.value = free
+        runCurrent()
+        assertEquals(RideStyle.BALANCED, planner.plan.value.route?.rideStyle)
+        assertEquals("Beach", planner.plan.value.label)
+        assertEquals(listOf(RideStyle.BALANCED, RideStyle.CURVY, RideStyle.BALANCED), requests)
+    }
+
+    @Test
+    fun showsFallbackAndFailureWithoutStaleRoutesAndResetsOnBicycle() = runTest {
+        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        fallback = true
+        planner.planRoute(point, null, motorcycle, RideStyle.SCENIC)
+        runCurrent()
+        assertTrue(planner.plan.value.usedFallback)
+        assertTrue(planner.plan.value.canStart(access.value))
+        assertEquals(RideStyle.SCENIC, planner.plan.value.requestedStyle)
+        assertEquals(RideStyle.BALANCED, planner.plan.value.route?.rideStyle)
+        fail = true
+        planner.changeStyle(RideStyle.CURVY)
+        runCurrent()
+        assertNull(planner.plan.value.route)
+        assertFalse(planner.plan.value.isRouting)
+        assertFalse(planner.plan.value.canStart(access.value))
+        assertTrue(planner.plan.value.error!!.contains("No map"))
+        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        planner.changeStyle(RideStyle.SCENIC)
+        runCurrent()
+        assertTrue(planner.plan.value.error!!.contains("offline map coverage"))
+        fail = false
+        planner.planRoute(point, null, RiderProfile.BICYCLE, RideStyle.CURVY)
+        runCurrent()
+        assertFalse(planner.plan.value.usedFallback)
+        assertEquals(RideStyle.BALANCED, requests.last())
+        assertEquals(RiderProfile.BICYCLE, planner.plan.value.route?.riderProfile)
+        planner.clear()
+        assertEquals(RoutePlanState(), planner.plan.value)
+    }
+
+    @Test
+    fun selectedSuccessfulOrLoadingStyleDoesNotSpendAnotherRequest() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(point, "Beach", motorcycle, RideStyle.FASTEST)
+        runCurrent()
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        assertEquals(listOf(RideStyle.FASTEST), requests)
+        planner.planRoute(GeoPoint(12.8, 80.1), "Park", motorcycle)
+        runCurrent()
+        assertEquals(RideStyle.BALANCED, planner.plan.value.requestedStyle)
+        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        pausePaid = CompletableDeferred()
+        planner.changeStyle(RideStyle.CURVY)
+        runCurrent()
+        planner.changeStyle(RideStyle.CURVY)
+        runCurrent()
+        assertEquals(1, requests.count { it == RideStyle.CURVY })
+        pausePaid!!.complete(Unit)
+        runCurrent()
+        assertTrue(planner.plan.value.canStart(access.value))
+    }
+
+    @Test
+    fun sameProfileRetriesFailedAndFallbackRequestsOnly() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        fail = true
+        planner.planRoute(point, "Beach", motorcycle, RideStyle.FASTEST)
+        runCurrent()
+        fail = false
+        fallback = true
+        planner.changeProfile(motorcycle)
+        runCurrent()
+        assertTrue(planner.plan.value.usedFallback)
+        fallback = false
+        planner.changeProfile(motorcycle)
+        runCurrent()
+        assertEquals(RideStyle.FASTEST, planner.plan.value.route?.rideStyle)
+        planner.changeProfile(motorcycle)
+        runCurrent()
+        assertEquals(List(3) { RideStyle.FASTEST }, requests)
+        planner.changeProfile(RiderProfile.BICYCLE)
+        runCurrent()
+        assertEquals(RideStyle.BALANCED, requests.last())
+    }
+
+    @Test
+    fun sameStyleRetriesBothFailureAndStandardFallback() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        fail = true
+        planner.planRoute(point, "Beach", motorcycle, RideStyle.FASTEST)
+        runCurrent()
+        fail = false
+        fallback = true
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        assertTrue(planner.plan.value.usedFallback)
+        fallback = false
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        assertEquals(RideStyle.FASTEST, planner.plan.value.route?.rideStyle)
+        assertEquals(List(3) { RideStyle.FASTEST }, requests)
+    }
+
+    @Test
+    fun downgradeWhileRoutingCancelsPaidPreviewAndReplansBalanced() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        pausePaid = CompletableDeferred()
+        planner.planRoute(point, "Beach", motorcycle, RideStyle.CURVY)
+        runCurrent()
+        assertTrue(planner.plan.value.isRouting)
+        access.value = free
+        runCurrent()
+        pausePaid!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(RideStyle.CURVY, RideStyle.BALANCED), requests)
+        assertEquals(RideStyle.BALANCED, planner.plan.value.route?.rideStyle)
+        assertTrue(planner.plan.value.canStart(free))
+    }
+
+    @Test
+    fun downgradedRecoveryClearsPromptAndPlansBalancedToSavedDestination() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        val saved = ReplayNavigationEngine.sampleRoute(motorcycle).copy(rideStyle = RideStyle.SCENIC)
+        var prompt = true
+        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        assertFalse(planner.replanIfUnavailable(saved) { prompt = false })
+        assertTrue(prompt)
+        access.value = free
+        assertTrue(planner.replanIfUnavailable(saved) { prompt = false })
+        runCurrent()
+        assertFalse(prompt)
+        assertEquals(saved.geometry.last(), planner.plan.value.destination)
+        assertEquals(saved.destinationLabel, planner.plan.value.label)
+        assertEquals(listOf(RideStyle.BALANCED), requests)
+        assertTrue(planner.plan.value.canStart(free))
+    }
+
+    @Test
+    fun canceledLocationFailureCannotReplaceANewerPreview() = runTest {
+        var first = true
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) {
+            if (first) {
+                first = false
+                runCatching {
+                    delay(1000)
+                    point
+                }.getOrNull()
+            } else point
+        }
+        planner.planRoute(point, "Old", motorcycle)
+        runCurrent()
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        assertNull(planner.plan.value.error)
+        assertEquals(RideStyle.FASTEST, planner.plan.value.route?.rideStyle)
+        assertEquals(listOf(RideStyle.FASTEST), requests)
+    }
+}

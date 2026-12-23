@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -63,8 +64,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.navigation.PersistedActiveRoute
+import com.radr.app.data.navigation.allowedFor
+import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
@@ -93,11 +98,13 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.offline.valhalla.RideStyle
 
 data class ExploreUiState(
     val settings: RadrSettings,
     val spec: MapRenderSpec,
     val activePhoneThemeKey: String,
+    val entitlement: EntitlementState,
     val showProBadgeForStudio: Boolean,
     val region: InstalledRegion?,
     val plan: RoutePlanState,
@@ -126,6 +133,8 @@ data class ExploreActions(
     val onOpenOfflineMaps: () -> Unit,
     val onOpenBasemaps: () -> Unit,
     val onOpenSavedPlaces: () -> Unit,
+    val onOpenPlans: (() -> Unit)?,
+    val onRideStyle: (RideStyle) -> Unit,
     val onProfile: (RiderProfile) -> Unit,
     val onSelectPhoneTheme: (String) -> Unit,
     val onToggleOverlay: (MapOverlay) -> Unit,
@@ -250,7 +259,7 @@ fun ExploreScreen(
             }
             val recoverable = state.recoverable
             if (recoverable != null && !navigating) {
-                RecoverySnackbar(recoverable, actions)
+                RecoverySnackbar(recoverable, state.entitlement, actions)
             }
             // Single top-right circular Map Options & Layers trigger replaces the cluttered 4-FAB stack.
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -328,11 +337,15 @@ fun ExploreScreen(
                 navigating -> ActiveNavSheet(tick = tick, settings = state.settings, status = state.status, onEndRide = actions.onEndRide)
                 planning -> RoutePreviewSheet(
                     plan = state.plan,
-                    profile = state.settings.riderProfile,
+                    entitlement = state.entitlement,
+                    motionLocked = state.isMotionLocked,
                     settings = state.settings,
                     isSaved = state.isPlanSaved,
                     onSaveClick = { showSaveDialog = true },
-                    actions = actions,
+                    onClearPlan = actions.onClearPlan,
+                    onRideStyle = actions.onRideStyle,
+                    onOpenPlans = actions.onOpenPlans,
+                    onStart = actions.onStart,
                 )
             }
         }
@@ -568,7 +581,8 @@ private fun PermissionBanner(
 }
 
 @Composable
-private fun RecoverySnackbar(route: PersistedActiveRoute, actions: ExploreActions) {
+private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: EntitlementState, actions: ExploreActions) {
+    val replan = route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -577,7 +591,7 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, actions: ExploreAction
     ) {
         Row(modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Resume ride to ${route.destinationLabel}?",
+                text = if (replan) "Plan a Balanced route to ${route.destinationLabel}?" else "Resume ride to ${route.destinationLabel}?",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
@@ -585,7 +599,7 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, actions: ExploreAction
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = actions.onDiscardRecovered) { Text("Discard") }
-            TextButton(onClick = actions.onResumeRecovered) { Text("Resume") }
+            TextButton(onClick = actions.onResumeRecovered) { Text(if (replan) "Replan" else "Resume") }
         }
     }
 }
@@ -673,7 +687,7 @@ private fun AttributionPill(label: String) {
 }
 
 @Composable
-private fun BottomCard(content: @Composable () -> Unit) {
+private fun BottomCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -681,7 +695,7 @@ private fun BottomCard(content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+            modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SheetHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -691,15 +705,20 @@ private fun BottomCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RoutePreviewSheet(
+internal fun RoutePreviewSheet(
     plan: RoutePlanState,
-    profile: RiderProfile,
+    entitlement: EntitlementState,
+    motionLocked: Boolean,
     settings: RadrSettings,
     isSaved: Boolean,
     onSaveClick: () -> Unit,
-    actions: ExploreActions,
+    onClearPlan: () -> Unit,
+    onRideStyle: (RideStyle) -> Unit,
+    onOpenPlans: (() -> Unit)?,
+    onStart: (Boolean) -> Unit,
 ) {
-    BottomCard {
+    val profile = plan.profile
+    BottomCard(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -729,21 +748,24 @@ private fun RoutePreviewSheet(
             IconButton(onClick = onSaveClick) {
                 Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
             }
-            IconButton(onClick = actions.onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }
+            IconButton(onClick = onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }
+        }
+        if (profile == RiderProfile.MOTORCYCLE) {
+            RideStylePicker(plan, entitlement, motionLocked, onRideStyle, onOpenPlans)
         }
         if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { actions.onStart(true) },
-                enabled = plan.route != null,
+                onClick = { onStart(true) },
+                enabled = plan.canStart(entitlement),
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Start Navigation")
             }
             if (settings.developerReplayEnabled) {
                 FilledTonalButton(
-                    onClick = { actions.onStart(false) },
-                    enabled = plan.route != null,
+                    onClick = { onStart(false) },
+                    enabled = plan.canStart(entitlement),
                     modifier = Modifier.weight(0.7f),
                 ) {
                     Text("Replay")
@@ -751,6 +773,50 @@ private fun RoutePreviewSheet(
             }
         }
     }
+}
+
+private val RideStyle.label: String
+    get() = when (this) {
+        RideStyle.BALANCED -> "Balanced"
+        RideStyle.FASTEST -> "Fastest"
+        RideStyle.CURVY -> "Curvy"
+        RideStyle.SCENIC -> "Scenic"
+    }
+
+@Composable
+private fun RideStylePicker(
+    plan: RoutePlanState,
+    entitlement: EntitlementState,
+    motionLocked: Boolean,
+    onRideStyle: (RideStyle) -> Unit,
+    onOpenPlans: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (style in listOf(RideStyle.BALANCED, RideStyle.FASTEST, RideStyle.CURVY, RideStyle.SCENIC)) {
+            val locked = style.allowedFor(plan.profile, entitlement) != style
+            if (locked && onOpenPlans == null) continue
+            ElevatedFilterChip(
+                selected = !locked && style == (plan.route?.rideStyle ?: plan.requestedStyle),
+                enabled = !motionLocked,
+                onClick = { if (locked) onOpenPlans?.invoke() else onRideStyle(style) },
+                label = { Text(if (locked) "${style.label} (Pro)" else style.label) },
+            )
+        }
+    }
+    val hint = when {
+        plan.usedFallback -> "${plan.requestedStyle.label} unavailable. Showing a standard offline route."
+        plan.error != null -> null
+        plan.isRouting && plan.requestedStyle.requiresPro && !entitlement.hasAccess(ProFeature.ONLINE_STADIA_ROUTING) ->
+            "Checking your downloaded regional pack..."
+        plan.requestedStyle == RideStyle.CURVY -> "Favors paved back roads over highways. Bends vary by area."
+        plan.requestedStyle == RideStyle.SCENIC -> "Prefers paved roads with fewer highways and tolls."
+        plan.requestedStyle == RideStyle.FASTEST -> "Favors highways and allows tolls."
+        else -> null
+    }
+    if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

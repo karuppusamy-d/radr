@@ -2,6 +2,8 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
+import okio.Buffer
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
@@ -129,9 +131,15 @@ class BackendProxySeamTest {
             destinationLabel = "Marina Beach",
             profile = RiderProfile.MOTORCYCLE,
             originHeadingDegrees = 45.0,
+            rideStyle = RideStyle.CURVY,
         ).getOrThrow()
 
         assertEquals(550, route.totalDistanceMeters)
+        assertEquals(RideStyle.CURVY, route.rideStyle)
+        val body = Buffer().also { captured!!.body!!.writeTo(it) }.readUtf8()
+        assertTrue(body.contains("\"heading\":45"))
+        assertTrue(body.contains("\"costing_options\":{\"motorcycle\":{\"use_highways\":0.0"))
+        assertTrue(body.contains("\"exclude_unpaved\":true"))
         val req = requireNotNull(captured)
         assertEquals("https://proxy.radr.example/v1/route", req.url.toString())
         assertNull(req.url.queryParameter("api_key"))

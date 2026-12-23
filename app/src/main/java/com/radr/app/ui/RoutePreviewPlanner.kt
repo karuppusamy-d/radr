@@ -1,0 +1,113 @@
+package com.radr.app.ui
+
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.ProFeature
+import com.radr.app.data.navigation.allowedFor
+import com.radr.app.data.navigation.requiresPro
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.core.protocol.RiderProfile
+import com.radr.offline.valhalla.RideStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+data class RoutePlanState(
+    val destination: GeoPoint? = null,
+    val label: String? = null,
+    val profile: RiderProfile = RiderProfile.MOTORCYCLE,
+    val requestedStyle: RideStyle = RideStyle.BALANCED,
+    val route: NavigationRoute? = null,
+    val isRouting: Boolean = false,
+    val error: String? = null,
+) {
+    val usedFallback: Boolean get() = route != null && route.rideStyle != requestedStyle
+
+    fun canStart(access: EntitlementState): Boolean =
+        route != null && requestedStyle.allowedFor(profile, access) == requestedStyle
+}
+
+internal class RoutePreviewPlanner(
+    private val scope: CoroutineScope,
+    private val routing: RoutingProvider,
+    private val entitlement: StateFlow<EntitlementState>,
+    private val freshOrigin: suspend () -> GeoPoint?,
+) {
+    private val current = MutableStateFlow(RoutePlanState())
+    val plan = current.asStateFlow()
+    private var job: Job? = null
+
+    init {
+        scope.launch {
+            entitlement.collect { access ->
+                val preview = current.value
+                if (preview.requestedStyle.allowedFor(preview.profile, access) != preview.requestedStyle) {
+                    changeStyle(RideStyle.BALANCED)
+                }
+            }
+        }
+    }
+
+    fun changeProfile(profile: RiderProfile) {
+        val preview = current.value
+        if (preview.profile == profile) {
+            changeStyle(preview.requestedStyle)
+        } else {
+            planRoute(preview.destination ?: return, preview.label, profile)
+        }
+    }
+
+    fun replanIfUnavailable(route: NavigationRoute, clearRecovery: () -> Unit): Boolean {
+        if (route.rideStyle.allowedFor(route.riderProfile, entitlement.value) == route.rideStyle) return false
+        clearRecovery()
+        route.geometry.lastOrNull()?.let { planRoute(it, route.destinationLabel, route.riderProfile) }
+        return true
+    }
+
+    fun changeStyle(style: RideStyle) {
+        val preview = current.value
+        val point = preview.destination ?: return
+        if (style.allowedFor(preview.profile, entitlement.value) != style) return
+        // Retapping a failed or fallback request retries it. A matching result would spend another trial request.
+        if (style == preview.requestedStyle && (preview.isRouting || preview.route?.rideStyle == style)) return
+        planRoute(point, preview.label, preview.profile, style)
+    }
+
+    fun planRoute(point: GeoPoint, label: String?, profile: RiderProfile, style: RideStyle = RideStyle.BALANCED) {
+        job?.cancel()
+        val title = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
+        val requested = style.allowedFor(profile, entitlement.value)
+        val preview = RoutePlanState(point, title, profile, requested, isRouting = true)
+        current.value = preview
+        job = scope.launch {
+            val origin = freshOrigin()
+            // Location and provider adapters can return failures after a new preview has already started.
+            ensureActive()
+            if (origin == null) {
+                current.value = preview.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
+                return@launch
+            }
+            val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested)
+            ensureActive()
+            current.value = result.fold(
+                onSuccess = { preview.copy(route = it, isRouting = false) },
+                onFailure = {
+                    val localOnly = requested.requiresPro && !entitlement.value.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
+                    val reason = if (localOnly) "Check offline map coverage or try Balanced." else it.message ?: "Try again offline."
+                    preview.copy(isRouting = false, error = "No route found. $reason")
+                },
+            )
+        }
+    }
+
+    fun clear() {
+        job?.cancel()
+        current.value = RoutePlanState()
+    }
+}
