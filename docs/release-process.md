@@ -53,7 +53,7 @@ Branch protection on `main` and `development` should require these checks (see [
 | [CI](../.github/workflows/ci.yml) | Android | Unit tests for every module and flavor, Android lint, and the `foss` phone and watch debug builds |
 | CI | Backend worker | TypeScript typecheck and Vitest suite in `backend/worker/` |
 | CI | Region builder | The builder's pytest suite on a plain runner; tests that need the image's `osmium` CLI are skipped, so run `tools/region-builder/build.sh --no-build --dev test` for the full suite |
-| CI | Repository checks | The release script's own tests, validity of every pending note, and a gitleaks scan of the full history (reviewed fixtures are in `.gitleaksignore`) |
+| CI | Repository checks | The release, CLA and Worker deploy scripts' own tests, validity of every pending note, and a gitleaks scan of the full history (reviewed fixtures are in `.gitleaksignore`) |
 | [PR checks](../.github/workflows/pr-checks.yml) | PR title | Conventional Commits, for example `fix(wear): keep the HUD awake during a ride` |
 | PR checks | Commit messages | Every commit carries no AI or tool attribution (Rule 13), and every commit except merge commits and Dependabot's follows Conventional Commits; the attribution hook comes from the base branch |
 | PR checks | Release note | Into `development`: the pull request adds a new, valid note; renaming an existing note does not count. Dependabot and this repository's own `release/vX.Y.Z` and `main` branches are exempt, because they fold notes rather than add them. Into `main`: only a pull request titled `chore(release): X.Y.Z` whose tree is a prepared release, with no pending user-facing notes, a matching CHANGELOG heading and a free tag; anything else is told to target `development` |

@@ -1,0 +1,218 @@
+# Deploy the Cloudflare Worker in backend/worker/ to the chosen GitHub Environment (staging or production). Runbook: docs/github-workflows-infra.md.
+name: Deploy backend worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target GitHub Environment (production requires refs/heads/main)"
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      sync_secrets:
+        description: "Upload Worker runtime secrets atomically from GitHub Environment secrets"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Render config, validate secrets, and run wrangler deploy --dry-run without deploying"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-${{ inputs.environment }}
+  cancel-in-progress: false
+
+# The default shell lacks pipefail, so a failure piped into tee would pass.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Typecheck and test worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Refuse production deploy off main
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production Worker deploys must run from refs/heads/main."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/worker/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: backend/worker
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Typecheck worker
+        working-directory: backend/worker
+        run: npm run typecheck
+
+      - name: Test worker
+        working-directory: backend/worker
+        run: npm test
+
+      - name: Test deploy config renderer
+        run: python3 -m unittest discover -s tools/deploy/tests -v
+
+  deploy:
+    name: Deploy ${{ inputs.environment }} worker
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/worker/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: backend/worker
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Render ephemeral Wrangler config
+        id: render
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          SYNC_SECRETS: ${{ inputs.sync_secrets }}
+          GIT_REF: ${{ github.ref }}
+          WORKER_NAME: ${{ vars.WORKER_NAME }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          R2_PREFIX: ${{ vars.R2_PREFIX }}
+          ENTITLEMENT_KV_ID: ${{ vars.ENTITLEMENT_KV_ID }}
+          WORKER_CUSTOM_DOMAIN: ${{ vars.WORKER_CUSTOM_DOMAIN }}
+          WORKER_ROUTE_PATTERN: ${{ vars.WORKER_ROUTE_PATTERN }}
+          WORKER_ROUTE_ZONE_NAME: ${{ vars.WORKER_ROUTE_ZONE_NAME }}
+          ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
+          STADIA_API_BASE_URL: ${{ vars.STADIA_API_BASE_URL }}
+          ENABLE_STADIA_TRAFFIC: ${{ vars.ENABLE_STADIA_TRAFFIC }}
+          R2_PRESIGN_TTL_SECONDS: ${{ vars.R2_PRESIGN_TTL_SECONDS }}
+          FIREBASE_APP_CHECK_JWKS_URL: ${{ vars.FIREBASE_APP_CHECK_JWKS_URL }}
+          ENTITLEMENT_CACHE_TTL_SECONDS: ${{ vars.ENTITLEMENT_CACHE_TTL_SECONDS }}
+          FREE_REGION_QUOTA: ${{ vars.FREE_REGION_QUOTA }}
+          FREE_MONTHLY_TRIAL_QUOTA: ${{ vars.FREE_MONTHLY_TRIAL_QUOTA }}
+          FREE_RATE_LIMIT_PER_MIN: ${{ vars.FREE_RATE_LIMIT_PER_MIN }}
+          PRO_RATE_LIMIT_PER_MIN: ${{ vars.PRO_RATE_LIMIT_PER_MIN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          FIREBASE_PROJECT_NUMBER: ${{ secrets.FIREBASE_PROJECT_NUMBER }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          STADIA_MAPS_API_KEY: ${{ secrets.STADIA_MAPS_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_EMAIL }}
+          GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          PLAY_PRO_SUBSCRIPTION_IDS: ${{ secrets.PLAY_PRO_SUBSCRIPTION_IDS }}
+          PLAY_PRO_LIFETIME_IDS: ${{ secrets.PLAY_PRO_LIFETIME_IDS }}
+        run: |
+          args=(
+            --environment "$TARGET_ENV"
+            --output-config "$RUNNER_TEMP/wrangler.deploy.json"
+            --git-ref "$GIT_REF"
+            --github-output "$GITHUB_OUTPUT"
+          )
+          if [ "$SYNC_SECRETS" = "true" ]; then
+            args+=(--output-secrets "$RUNNER_TEMP/worker-secrets.json")
+          fi
+          python3 tools/deploy/render_worker_config.py "${args[@]}" | tee "$RUNNER_TEMP/deploy-summary.json"
+          {
+            echo "### Worker deploy configuration (${TARGET_ENV})"
+            echo '```json'
+            cat "$RUNNER_TEMP/deploy-summary.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the live Cloudflare target
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SYNC_SECRETS: ${{ inputs.sync_secrets }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::Skipped the KV namespace and secret checks: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not both set."
+              exit 0
+            fi
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for live deploy."
+            exit 1
+          fi
+          args=(--environment "$TARGET_ENV" --config "$RUNNER_TEMP/wrangler.deploy.json")
+          if [ "$SYNC_SECRETS" = "true" ]; then
+            args+=(--secrets-synced)
+          fi
+          python3 tools/deploy/check_live_target.py "${args[@]}"
+
+      - name: Deploy Worker with Wrangler
+        working-directory: backend/worker
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SYNC_SECRETS: ${{ inputs.sync_secrets }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          args=(deploy --config "$RUNNER_TEMP/wrangler.deploy.json")
+          if [ "$SYNC_SECRETS" = "true" ]; then
+            args+=(--secrets-file "$RUNNER_TEMP/worker-secrets.json")
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          npx wrangler "${args[@]}"
+
+      - name: Clean up temporary config and secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/worker-secrets.json" "$RUNNER_TEMP/wrangler.deploy.json" "$RUNNER_TEMP/deploy-summary.json"
+
+      - name: Post-deploy HTTPS smoke check
+        if: inputs.dry_run != true
+        env:
+          SMOKE_BASE_URL: ${{ steps.render.outputs.smoke_base_url }}
+        run: |
+          # A new custom domain can take a few minutes to get its DNS record and certificate.
+          health_code=""
+          for attempt in {1..20}; do
+            health_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${SMOKE_BASE_URL}/health" || true)"
+            if [ "$health_code" = "200" ]; then
+              break
+            fi
+            echo "Attempt ${attempt}: GET /health returned ${health_code}; retrying..."
+            sleep 10
+          done
+          if [ "$health_code" != "200" ]; then
+            echo "::error::Expected HTTP 200 from ${SMOKE_BASE_URL}/health, got ${health_code}."
+            exit 1
+          fi
+          catalog_code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "${SMOKE_BASE_URL}/v1/regions/catalog" || true)"
+          if [ "$catalog_code" != "401" ]; then
+            echo "::error::Expected HTTP 401 from unauthenticated ${SMOKE_BASE_URL}/v1/regions/catalog, got ${catalog_code}."
+            exit 1
+          fi
+          echo "Smoke check passed: GET /health=200, unauthenticated GET /v1/regions/catalog=401."

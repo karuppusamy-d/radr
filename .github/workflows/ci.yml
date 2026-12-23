@@ -119,6 +119,9 @@ jobs:
       - name: CLA tooling tests
         run: python3 -m unittest discover -s tools/cla/tests -v
 
+      - name: Deploy tooling tests
+        run: python3 -m unittest discover -s tools/deploy/tests -v
+
       - name: Validate pending release notes
         run: python3 tools/release/release.py status
 
