@@ -113,6 +113,7 @@ gh workflow run deploy-worker.yml -f environment=staging -f dry_run=false
 
 1. The new bucket is empty, so the catalog is not available yet. Run the [monthly build workflow](#monthly-region-builds) with `publish` on, [build packs locally](region-builder-pipeline.md#quick-start) and publish them with `radr-builder-staging-rw`, `R2_BUCKET=radr-packs-staging` and `R2_PREFIX=staging`, or copy existing ones with the [seed workflow](#optional-read-radr-packs-from-staging-workflows).
 2. Register the Android app in Firebase **App Check** with Play Integrity and set `RADR_BACKEND_PROXY_URL` in the Play build, as described in [Play proxy access](firebase-setup.md#7-play-proxy-access). Until then the Worker refuses pack downloads from the app.
+3. Check it on a phone with [Test the app against staging](test-against-staging.md).
 
 ### Production
 

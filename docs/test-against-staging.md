@@ -1,0 +1,78 @@
+# Test the App Against Staging
+
+How to build the Android app so it uses the staging backend, install it over USB and check it on a phone.
+
+**Status (2026-12-24):** the staging Worker is live and holds map packs, and a Play debug build with the settings below compiles with the staging URL. None of the phone steps has been run yet, and the App Check settings come from [Firebase's documentation](https://firebase.google.com/docs/app-check/android/play-integrity-provider). Update this page after the first phone test.
+
+## How the app chooses a backend
+
+There is no separate staging build. `RADR_BACKEND_PROXY_URL` in the git-ignored `local.properties` decides which backend a Play debug build uses. The `foss` flavor never uses the backend, so always test with `play`.
+
+You need a deployed staging Worker with packs in its bucket ([First-Time Setup](github-workflows-infra.md#first-time-setup)) and a Firebase project with sign-in enabled ([Firebase setup](firebase-setup.md)).
+
+## 1. Allow a USB build in App Check
+
+By default App Check requires `PLAY_RECOGNIZED`, a label that only apps published on Google Play can get, so a build installed over USB is refused until you relax it.
+
+1. Print the SHA-256 of your debug certificate:
+
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA256
+   ```
+
+2. In the Firebase console, open **Security > App Check > Apps**, choose `com.radr.app`, then **Play Integrity**, and add that SHA-256.
+3. In the advanced settings, turn off the `PLAY_RECOGNIZED` requirement and set the minimum device integrity to **Device integrity**.
+4. Leave App Check enforcement for **Authentication** off. Radr signs in over REST without an App Check token, so enforcing it would block sign-in.
+
+**Before launch, turn `PLAY_RECOGNIZED` back on, restore the minimum device integrity setting and remove the debug SHA-256.** Production uses the same Firebase app, so these relaxed settings weaken it too.
+
+## 2. Fill in `local.properties`
+
+Use this in the root of the checkout you build from, without quotes around the values:
+
+```properties
+sdk.dir=/path/to/Android/sdk
+RADR_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
+FIREBASE_WEB_API_KEY=AIzaSy...
+FIREBASE_GOOGLE_WEB_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
+FIREBASE_PROJECT_ID=<firebase project ID>
+FIREBASE_APP_ID=1:123456789012:android:abc123def456
+STADIA_MAPS_API_KEY=
+```
+
+- Keep `STADIA_MAPS_API_KEY` empty. With a key, a debug build calls Stadia directly and skips the staging Worker.
+- `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID` must match the values the Worker was deployed with.
+- R2, Cloudflare and service account keys never belong in this file.
+
+[Play proxy access](firebase-setup.md#7-play-proxy-access) explains what each value does.
+
+## 3. Build and install
+
+Turn on USB debugging on the phone, connect it, then run:
+
+```bash
+adb devices                      # the phone should say "device"
+./gradlew :app:installPlayDebug
+```
+
+To use another backend for one build without editing the file, add `-PRADR_BACKEND_PROXY_URL=https://...`.
+
+## 4. Test on the phone
+
+Keep this order. The app falls back to installed maps without saying so when the backend fails, so an online test proves nothing once a map covers the area.
+
+1. **Sign in** with a verified email. Guest mode cannot use the backend, and Google sign-in also needs the debug SHA-1 in Firebase ([step 3 of Firebase setup](firebase-setup.md#3-register-the-android-app-and-sha-fingerprints-required-for-google-sign-in)).
+2. **Test online search and routing with no offline map installed.** Search for a place outside Chennai, because a few Chennai places are built into the app, then plan a route to it. Confirm that the requests reached the Worker in its metrics or logs under **Workers & Pages > staging** in Cloudflare. A free account gets 15 online requests a month, searches and routes combined.
+3. **Download a map.** In **Settings > Offline Maps**, refresh the catalog and download Puducherry (about 6 MB).
+4. **Go offline.** Turn on airplane mode, restart the app, and check that the Puducherry map, search and a route within it still work.
+
+For the deeper download checks (resume, new builds, quotas), continue with [Track C of the staging readiness runbook](region-staging-readiness.md#track-c-android-download-and-offline-verification-against-isolated-staging).
+
+## Common problems
+
+| Problem | Cause and fix |
+|---|---|
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed Radr was signed with another key. Uninstalling it fixes this but deletes its data |
+| Search and routes work but never reach staging | `STADIA_MAPS_API_KEY` is set, or an installed map answered instead |
+| Signed in, but the catalog or downloads are refused | Check that the App Check SHA-256 matches the build's certificate, the advanced settings above are saved, and the Firebase IDs match the Worker's |
+| Not sure the backend is up | `curl -i <staging URL>/health` returns 200. `curl -i <staging URL>/v1/regions/catalog` returns 401 without a sign-in, which is correct |

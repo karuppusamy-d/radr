@@ -56,6 +56,8 @@ Run live steps only after explicit approval of the target account, bucket, cost 
 
 ### Track C: Android Download and Offline Verification (Against Isolated Staging)
 
+Start with [Test the app against staging](test-against-staging.md) for App Check, `local.properties` and the first install.
+
 1. **Point an attestation-enabled Play build at the staging Worker**: Set `RADR_BACKEND_PROXY_URL=<approved-staging-worker-https-url>` in git-ignored `local.properties` (leave `STADIA_MAPS_API_KEY` empty when testing proxy routing/search fallback) and use an approved build matching `ANDROID_PACKAGE_NAME` with staging attestation configured.
 2. **Exercise resumable download and verification**: In Settings > Offline Maps, refresh the staging catalog, download a small real staging pack (for example `in-puducherry` or `in-goa`), pause mid-transfer, resume and confirm HTTP 206 continuation at the saved byte offset, and verify compressed SHA-256, `uncompressed_sha256`, Zstd decompression, and atomic installation under `filesDir/regions/<region_id>/`.
 3. **Exercise publication rollover and Free pinning**: With an approved second build published under `radr-packs-staging` (`R2_PREFIX=staging`), confirm Free fallback pinning vs. eligible latest selection, 409/conflicting-grant manifest refresh, and Free 2-region quota / monthly-channel 403 enforcement (`REGION_QUOTA_EXCEEDED`, `PRO_REQUIRED_FOR_MONTHLY_UPDATES`). Note that an active quarterly catalog overrides Free fallback pinning.

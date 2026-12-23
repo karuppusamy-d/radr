@@ -92,6 +92,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Before production, test separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md` and `docs/github-workflows-infra.md`.
 - [ ] Configure the GitHub `staging` Environment per `docs/github-workflows-infra.md`, then run `.github/workflows/seed-staging-packs.yml` and `.github/workflows/deploy-worker.yml` as a dry run and, after approval, live. Set up `production` separately before launch.
+- [ ] Run the phone steps in `docs/test-against-staging.md` and correct anything that differs; they are not tested yet.
+- [ ] Before launch, turn the App Check `PLAY_RECOGNIZED` requirement back on, restore the minimum device integrity setting and remove the debug SHA-256. Production uses the same Firebase app (`docs/test-against-staging.md`).
 - [ ] Decide before the first public release whether production stays on `workers.dev` or moves to a custom domain (`WORKER_CUSTOM_DOMAIN` instead of `WORKERS_DEV_SUBDOMAIN`, `docs/github-workflows-infra.md`). `RADR_BACKEND_PROXY_URL` is built into each app release, so a later move must keep the old address working for installed versions.
 
 ### v1 open-core M2 - Region Builder Pipeline
