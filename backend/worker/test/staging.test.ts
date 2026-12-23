@@ -38,7 +38,7 @@ it("closes a partial response without writing a second status", () => {
 });
 
 it("keeps the staging signer and binding on the same isolated bucket", () => {
-  expect(config.name).toBe("radr-backend-proxy-staging");
+  expect(config.name).toBe("staging");
   expect(config.workers_dev).toBe(false);
   expect(config.preview_urls).toBe(false);
   expect(config).not.toHaveProperty("routes");

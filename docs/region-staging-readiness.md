@@ -10,12 +10,12 @@ The staging template `backend/worker/wrangler.staging.json` and the rider identi
 
 | Aspect | Launch catalog | Isolated staging |
 |---|---|---|
-| Cloudflare Worker | `radr-backend-proxy` (`backend/worker/wrangler.toml`) | `radr-backend-proxy-staging` (rendered from `backend/worker/wrangler.staging.json` by `deploy-worker.yml`, or a private copy for a manual deploy, keeping the checked-in template untouched) |
+| Cloudflare Worker | `production` (`backend/worker/wrangler.toml`) | `staging` (rendered from `backend/worker/wrangler.staging.json` by `deploy-worker.yml`, or a private copy for a manual deploy, keeping the checked-in template untouched) |
 | R2 bucket and prefix | `radr-packs`, empty `R2_PREFIX` | `radr-packs-staging`, `R2_PREFIX=staging` (both Worker `R2_PREFIX` and builder `R2_PREFIX=staging`) |
 | KV namespace | Production `ENTITLEMENT_KV` | Dedicated staging `ENTITLEMENT_KV` (never share production KV) |
 | Durable Object | Production `SUBJECT_QUOTA` | Local `SUBJECT_QUOTA` (`SubjectQuota`, `v1` SQLite migration) on the staging Worker |
 | S3 credentials | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `radr-packs` | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `radr-packs-staging` |
-| Public exposure | `r2.dev` off, no bucket custom domains, `workers_dev = false` | `r2.dev` off, no bucket custom domains, `preview_urls = false`, a restricted HTTPS route or, until staging has a domain, the Worker's own `workers.dev` address |
+| Public exposure | `r2.dev` off, no bucket custom domains, `preview_urls = false`, the Worker's own `workers.dev` address or a custom domain | `r2.dev` off, no bucket custom domains, `preview_urls = false`, the Worker's own `workers.dev` address or a restricted HTTPS route |
 
 A key prefix alone cannot isolate bucket credentials. Never point staging tooling or the staging Worker at `radr-packs` or production KV, and never reuse publisher write keys inside a Worker.
 
