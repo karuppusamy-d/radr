@@ -1,0 +1,35 @@
+"""Checks on the manual infrastructure workflows that actionlint does not make."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+
+
+class InfraWorkflowTests(unittest.TestCase):
+    def test_piped_steps_run_with_pipefail(self) -> None:
+        # Only an explicit "shell: bash" adds pipefail; without it a failure piped into tee passes.
+        for name in ("deploy-worker.yml", "seed-staging-packs.yml"):
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertIn("| tee", text)
+                self.assertRegex(text, re.compile(r"^defaults:\n  run:\n    shell: bash$", re.MULTILINE))
+
+    def test_seed_destination_matches_the_staging_worker(self) -> None:
+        worker = json.loads((WORKFLOWS.parents[1] / "backend/worker/wrangler.staging.json").read_text(encoding="utf-8"))["vars"]
+        text = (WORKFLOWS / "seed-staging-packs.yml").read_text(encoding="utf-8")
+        self.assertIn(f"--target-bucket {worker['R2_BUCKET_NAME']}\n", text)
+        self.assertIn(f"--target-prefix {worker['R2_PREFIX']}\n", text)
+
+    def test_live_target_is_checked_before_deploying(self) -> None:
+        text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
+        self.assertIn("check_live_target.py", text)
+        self.assertLess(text.index("check_live_target.py"), text.index("args=(deploy "))
+
+
+if __name__ == "__main__":
+    unittest.main()

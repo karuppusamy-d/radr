@@ -23,8 +23,6 @@ TEMPLATES = {"staging": "wrangler.staging.json", "production": "wrangler.toml"}
 OPTIONAL_VARS = (
     "STADIA_API_BASE_URL",
     "ENABLE_STADIA_TRAFFIC",
-    "R2_CATALOG_KEY",
-    "R2_QUARTERLY_CATALOG_KEY",
     "R2_PRESIGN_TTL_SECONDS",
     "ANDROID_PACKAGE_NAME",
     "FIREBASE_APP_CHECK_JWKS_URL",
@@ -88,6 +86,14 @@ def load_template(environment: str) -> dict[str, Any]:
     return json.loads(text) if path.suffix == ".json" else tomllib.loads(text)
 
 
+def _check_hostname(environment: str, host: str) -> None:
+    # In CI, Wrangler takes over an existing custom domain or DNS record without asking.
+    if environment == "staging" and "staging" not in host:
+        raise ConfigError(f"staging hostname {host!r} must contain 'staging'")
+    if environment == "production" and "staging" in host:
+        raise ConfigError(f"production hostname {host!r} must not contain 'staging'")
+
+
 def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -> tuple[dict[str, Any], str]:
     config = load_template(environment)
     if environment == "production" and git_ref != "refs/heads/main":
@@ -109,6 +115,7 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
         raise ConfigError("ENTITLEMENT_KV_ID must be a 32-character hex Cloudflare KV namespace ID")
 
     routes, smoke_host = _build_routes(env)
+    _check_hostname(environment, smoke_host)
 
     for key in OPTIONAL_VARS:
         value = _env_val(env, key)
@@ -219,11 +226,8 @@ def main(argv: list[str] | None = None) -> int:
             env=env,
             git_ref=args.git_ref,
         )
-        secret_keys: list[str] = []
         if args.output_secrets is not None:
-            secrets_payload = build_secrets_payload(env)
-            _write_restricted_json(args.output_secrets, secrets_payload)
-            secret_keys = sorted(secrets_payload.keys())
+            _write_restricted_json(args.output_secrets, build_secrets_payload(env))
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -245,7 +249,6 @@ def main(argv: list[str] | None = None) -> int:
         "routes": config["routes"],
         "workers_dev": config["workers_dev"],
         "preview_urls": config["preview_urls"],
-        "secret_keys": secret_keys,
     }
     print(json.dumps(summary, indent=2, ensure_ascii=True))
     return 0

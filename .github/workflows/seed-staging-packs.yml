@@ -10,11 +10,11 @@ on:
         required: true
         default: "in-tamil-nadu,in-puducherry"
       merge:
-        description: "Keep other existing regions in the staging catalog instead of replacing it"
+        description: "Keep the other regions already in the staging catalog; the listed regions are always replaced"
         type: boolean
         default: false
       dry_run:
-        description: "Resolve source builds and print the plan without downloading pack binaries or uploading"
+        description: "Check the source manifests and both keys and print the plan without copying any packs"
         type: boolean
         default: true
 
@@ -57,8 +57,6 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE_R2_BUCKET: ${{ vars.SOURCE_R2_BUCKET || 'radr-packs' }}
           SOURCE_R2_PREFIX: ${{ vars.SOURCE_R2_PREFIX }}
-          R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'radr-packs-staging' }}
-          R2_PREFIX: ${{ vars.R2_PREFIX || 'staging' }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           SOURCE_R2_ACCESS_KEY_ID: ${{ secrets.SOURCE_R2_ACCESS_KEY_ID }}
           SOURCE_R2_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_R2_SECRET_ACCESS_KEY }}
@@ -70,8 +68,8 @@ jobs:
             --regions "$REGIONS"
             --source-bucket "$SOURCE_R2_BUCKET"
             --source-prefix "$SOURCE_R2_PREFIX"
-            --target-bucket "$R2_BUCKET"
-            --target-prefix "$R2_PREFIX"
+            --target-bucket radr-packs-staging
+            --target-prefix staging
             --work-dir "$RUNNER_TEMP/staging-seed"
           )
           if [ "$MERGE" = "true" ]; then

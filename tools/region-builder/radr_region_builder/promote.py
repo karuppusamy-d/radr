@@ -181,7 +181,52 @@ def promote_regions(
 
     with _scoped_r2_credentials(src_key, src_secret):
         resolved = _resolve_builds(specs, source_bucket=src_bucket, source_prefix=src_prefix, work_dir=work_dir)
-        plan_items = [
+        src_env = publish._r2_env()
+
+    packs: list[tuple[str, str, Path, dict[str, Any]]] = []
+    for region_id, build_id in resolved:
+        pack_dir = work_dir / "packs" / region_id / build_id
+        manifest_path = pack_dir / "manifest.json"
+        manifest_key = publish._join_key(src_prefix, f"packs/{region_id}/{build_id}/manifest.json")
+        _download_object(src_bucket, manifest_key, manifest_path, env=src_env)
+        doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest.validate_manifest(doc)
+        if doc["region_id"] != region_id or doc["build_id"] != build_id:
+            raise PipelineError(
+                f"source manifest identity {doc['region_id']}/{doc['build_id']} does not match {region_id}/{build_id}"
+            )
+        packs.append((region_id, build_id, pack_dir, doc))
+
+    existing_catalog: dict[str, Any] | None = None
+    # A dry run reads the target too, so a wrong target key shows up before a live run downloads the packs.
+    if merge or dry_run:
+        with _scoped_r2_credentials(dst_key, dst_secret):
+            existing_path = work_dir / "target-catalog.json"
+            if publish.fetch_catalog(existing_path, bucket=dst_bucket, prefix=dst_prefix):
+                existing_catalog = json.loads(existing_path.read_text(encoding="utf-8"))
+
+    generated_at = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    catalog = manifest.build_catalog([doc for _, _, _, doc in packs], generated_at=generated_at)
+    if merge and existing_catalog is not None:
+        # merge_catalog keeps the newer build, but a region requested here must win even when it is older.
+        requested = {region_id for region_id, _ in resolved}
+        existing_catalog["regions"] = [r for r in existing_catalog["regions"] if r["region_id"] not in requested]
+        catalog = manifest.merge_catalog(existing_catalog, catalog, generated_at=generated_at)
+    manifest.validate_catalog(catalog)
+
+    report: dict[str, Any] = {
+        "dry_run": dry_run,
+        "source_bucket": src_bucket,
+        "source_prefix": src_prefix,
+        "target_bucket": dst_bucket,
+        "target_prefix": dst_prefix,
+        "merge": merge,
+        "catalog_key": publish._join_key(dst_prefix, "catalog/v1/catalog.json"),
+        "catalog_regions": [
+            {"region_id": r["region_id"], "build_id": r["build_id"], "download_bytes": r["download_bytes"]}
+            for r in catalog["regions"]
+        ],
+        "packs": [
             {
                 "region_id": region_id,
                 "build_id": build_id,
@@ -189,90 +234,36 @@ def promote_regions(
                 "target_pack_prefix": publish._join_key(dst_prefix, f"packs/{region_id}/{build_id}"),
             }
             for region_id, build_id in resolved
-        ]
-        if dry_run:
-            return {
-                "dry_run": True,
-                "source_bucket": src_bucket,
-                "source_prefix": src_prefix,
-                "target_bucket": dst_bucket,
-                "target_prefix": dst_prefix,
-                "merge": merge,
-                "catalog_key": publish._join_key(dst_prefix, "catalog/v1/catalog.json"),
-                "packs": plan_items,
-            }
-
-        src_env = publish._r2_env()
-        downloaded_packs: list[tuple[str, str, Path, dict[str, Any]]] = []
-        for region_id, build_id in resolved:
-            pack_dir = work_dir / "packs" / region_id / build_id
-            manifest_key = publish._join_key(src_prefix, f"packs/{region_id}/{build_id}/manifest.json")
-            manifest_path = pack_dir / "manifest.json"
-            _download_object(src_bucket, manifest_key, manifest_path, env=src_env)
-            doc = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest.validate_manifest(doc)
-            if doc["region_id"] != region_id or doc["build_id"] != build_id:
-                raise PipelineError(
-                    f"source manifest identity {doc['region_id']}/{doc['build_id']} does not match {region_id}/{build_id}"
-                )
-            for entry in doc["files"]:
-                filename = entry["filename"]
-                obj_key = publish._join_key(src_prefix, f"packs/{region_id}/{build_id}/{filename}")
-                local_file = pack_dir / filename
-                _download_object(src_bucket, obj_key, local_file, env=src_env)
-                if local_file.stat().st_size != entry["compressed_bytes"]:
-                    raise PipelineError(
-                        f"downloaded {region_id}/{filename} size {local_file.stat().st_size} != manifest {entry['compressed_bytes']}"
-                    )
-                if sha256_file(local_file) != entry["sha256"]:
-                    raise PipelineError(f"downloaded {region_id}/{filename} failed sha256 verification")
-            log(f"verified downloaded pack {region_id}/{build_id}")
-            downloaded_packs.append((region_id, build_id, pack_dir, doc))
-
-    with _scoped_r2_credentials(dst_key, dst_secret):
-        generated_at = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        fresh_catalog = manifest.build_catalog([doc for _, _, _, doc in downloaded_packs], generated_at=generated_at)
-        if merge:
-            existing_path = work_dir / "target-catalog.json"
-            if publish.fetch_catalog(existing_path, bucket=dst_bucket, prefix=dst_prefix):
-                existing_catalog = json.loads(existing_path.read_text(encoding="utf-8"))
-                fresh_catalog = manifest.merge_catalog(existing_catalog, fresh_catalog, generated_at=generated_at)
-        manifest.validate_catalog(fresh_catalog)
-        target_catalog_path = work_dir / "staging-catalog.json"
-        manifest.write_json(target_catalog_path, fresh_catalog)
-
-        published_keys: list[str] = []
-        for region_id, build_id, pack_dir, _ in downloaded_packs:
-            published_keys.extend(
-                publish.publish_pack(
-                    pack_dir,
-                    region_id=region_id,
-                    build_id=build_id,
-                    bucket=dst_bucket,
-                    prefix=dst_prefix,
-                )
-            )
-        published_keys.extend(
-            publish.publish_catalog(
-                target_catalog_path,
-                bucket=dst_bucket,
-                prefix=dst_prefix,
-            )
-        )
-
-    return {
-        "dry_run": False,
-        "source_bucket": src_bucket,
-        "source_prefix": src_prefix,
-        "target_bucket": dst_bucket,
-        "target_prefix": dst_prefix,
-        "merge": merge,
-        "catalog_regions": [
-            {"region_id": r["region_id"], "build_id": r["build_id"], "download_bytes": r["download_bytes"]}
-            for r in fresh_catalog["regions"]
         ],
-        "published_keys": published_keys,
     }
+    if dry_run:
+        return report
+
+    for region_id, build_id, pack_dir, doc in packs:
+        for entry in doc["files"]:
+            filename = entry["filename"]
+            obj_key = publish._join_key(src_prefix, f"packs/{region_id}/{build_id}/{filename}")
+            local_file = pack_dir / filename
+            _download_object(src_bucket, obj_key, local_file, env=src_env)
+            if local_file.stat().st_size != entry["compressed_bytes"]:
+                raise PipelineError(
+                    f"downloaded {region_id}/{filename} size {local_file.stat().st_size} != manifest {entry['compressed_bytes']}"
+                )
+            if sha256_file(local_file) != entry["sha256"]:
+                raise PipelineError(f"downloaded {region_id}/{filename} failed sha256 verification")
+        log(f"verified downloaded pack {region_id}/{build_id}")
+
+    target_catalog_path = work_dir / "staging-catalog.json"
+    manifest.write_json(target_catalog_path, catalog)
+    published_keys: list[str] = []
+    with _scoped_r2_credentials(dst_key, dst_secret):
+        for region_id, build_id, pack_dir, _ in packs:
+            published_keys.extend(
+                publish.publish_pack(pack_dir, region_id=region_id, build_id=build_id, bucket=dst_bucket, prefix=dst_prefix)
+            )
+        published_keys.extend(publish.publish_catalog(target_catalog_path, bucket=dst_bucket, prefix=dst_prefix))
+
+    return {**report, "published_keys": published_keys}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -283,8 +274,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target-bucket", default=os.environ.get("R2_BUCKET", "radr-packs-staging"))
     parser.add_argument("--target-prefix", default=os.environ.get("R2_PREFIX", "staging"))
     parser.add_argument("--work-dir", type=Path, required=True)
-    parser.add_argument("--merge", action="store_true", help="Keep other existing target catalog regions.")
-    parser.add_argument("--dry-run", action="store_true", help="Resolve source builds and print plan without uploading.")
+    parser.add_argument("--merge", action="store_true", help="Keep the other regions already in the target catalog.")
+    parser.add_argument("--dry-run", action="store_true", help="Check manifests and both keys and print the plan without copying packs.")
     args = parser.parse_args(argv)
 
     try:

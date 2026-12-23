@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import threading
 from http.server import ThreadingHTTPServer
@@ -125,53 +126,119 @@ def test_validate_buckets_enforces_isolation() -> None:
         )
 
 
-def test_promote_dry_run_resolves_from_source_catalog_without_uploading(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("R2_ACCOUNT_ID", "a" * 32)
-    monkeypatch.setenv("SOURCE_R2_ACCESS_KEY_ID", "src-key")
-    monkeypatch.setenv("SOURCE_R2_SECRET_ACCESS_KEY", "src-secret")
-    monkeypatch.setenv("TARGET_R2_ACCESS_KEY_ID", "dst-key")
-    monkeypatch.setenv("TARGET_R2_SECRET_ACCESS_KEY", "dst-secret")
+class _FakeBuckets:
+    """In-memory source and target buckets that record which key each access used."""
 
-    tn_doc = _make_pack(tmp_path / "src-tn", "in-tamil-nadu", "Tamil Nadu", "IN-TN", "20261222T222810Z")
-    py_doc = _make_pack(tmp_path / "src-py", "in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
-    src_catalog = manifest.build_catalog([tn_doc, py_doc], generated_at="2026-12-22T23:15:05Z")
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+        self.catalogs: dict[str, dict] = {}
+        self.packs: dict[str, Path] = {}
+        self.events: list[str] = []
+        self.published_catalog: dict | None = None
+        self.root = root
+        for name, value in {
+            "R2_ACCOUNT_ID": "a" * 32,
+            "SOURCE_R2_ACCESS_KEY_ID": "src-key",
+            "SOURCE_R2_SECRET_ACCESS_KEY": "src-secret",
+            "TARGET_R2_ACCESS_KEY_ID": "dst-key",
+            "TARGET_R2_SECRET_ACCESS_KEY": "dst-secret",
+        }.items():
+            monkeypatch.setenv(name, value)
+        monkeypatch.setattr(promote, "require_tools", lambda names: None)
+        monkeypatch.setattr(promote, "_download_object", self._download)
+        monkeypatch.setattr(publish, "fetch_catalog", self._fetch_catalog)
+        monkeypatch.setattr(publish, "publish_pack", self._publish_pack)
+        monkeypatch.setattr(publish, "publish_catalog", self._publish_catalog)
 
-    seen_keys: list[str] = []
+    def add_pack(self, region_id: str, display_name: str, sub: str, build_id: str) -> dict:
+        pack_dir = self.root / region_id / build_id
+        self.packs[f"packs/{region_id}/{build_id}"] = pack_dir
+        return _make_pack(pack_dir, region_id, display_name, sub, build_id)
 
-    def fake_fetch_catalog(dest: Path, *, bucket: str, prefix: str = "") -> bool:
-        seen_keys.append(f"{bucket}:{os.environ['R2_ACCESS_KEY_ID']}")
-        manifest.write_json(dest, src_catalog)
-        return True
+    def _fetch_catalog(self, dest: Path, *, bucket: str, prefix: str = "") -> bool:
+        self.events.append(f"catalog {bucket} {os.environ['R2_ACCESS_KEY_ID']}")
+        if bucket in self.catalogs:
+            manifest.write_json(dest, self.catalogs[bucket])
+        return bucket in self.catalogs
 
-    import os
+    def _download(self, bucket: str, key: str, dest: Path, *, env: dict[str, str]) -> None:
+        self.events.append(f"get {bucket} {env['RCLONE_CONFIG_R2_ACCESS_KEY_ID']} {key}")
+        pack, name = key.rsplit("/", 1)
+        if pack not in self.packs:
+            raise PipelineError(f"object not found: {key}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.packs[pack] / name, dest)
 
-    monkeypatch.setattr(promote, "require_tools", lambda names: None)
-    monkeypatch.setattr(publish, "fetch_catalog", fake_fetch_catalog)
-    monkeypatch.setattr(publish, "publish_pack", mock.Mock(side_effect=AssertionError("must not upload on dry-run")))
-    monkeypatch.setattr(publish, "publish_catalog", mock.Mock(side_effect=AssertionError("must not upload on dry-run")))
+    def _publish_pack(self, pack_dir: Path, *, region_id: str, build_id: str, **_: object) -> list[str]:
+        self.events.append(f"publish {region_id}/{build_id}")
+        return []
 
-    report = promote.promote_regions(
-        regions_raw="in-tamil-nadu,in-puducherry",
-        source_bucket="radr-packs",
-        source_prefix="",
-        target_bucket="radr-packs-staging",
-        target_prefix="staging",
-        work_dir=tmp_path / "work",
-        dry_run=True,
-    )
+    def _publish_catalog(self, catalog_path: Path, **_: object) -> list[str]:
+        self.published_catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        return []
+
+    def promote(self, regions: str, work_dir: Path, **options: bool) -> dict:
+        return promote.promote_regions(
+            regions_raw=regions, source_bucket="radr-packs", source_prefix="",
+            target_bucket="radr-packs-staging", target_prefix="staging", work_dir=work_dir, **options,
+        )
+
+
+def test_dry_run_checks_manifests_and_target_without_copying(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBuckets(monkeypatch, tmp_path / "src")
+    tn = fake.add_pack("in-tamil-nadu", "Tamil Nadu", "IN-TN", "20261222T222810Z")
+    py = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
+    fake.catalogs["radr-packs"] = manifest.build_catalog([tn, py], generated_at="2026-12-22T23:15:05Z")
+
+    report = fake.promote("in-tamil-nadu,in-puducherry", tmp_path / "work", dry_run=True)
 
     assert report["dry_run"] is True
-    assert seen_keys == ["radr-packs:src-key"]
+    assert fake.published_catalog is None
     assert [(p["region_id"], p["build_id"]) for p in report["packs"]] == [
         ("in-tamil-nadu", "20261222T222810Z"),
         ("in-puducherry", "20261222T231224Z"),
     ]
     assert report["catalog_key"] == "staging/catalog/v1/catalog.json"
+    assert fake.events == [
+        "catalog radr-packs src-key",
+        "get radr-packs src-key packs/in-tamil-nadu/20261222T222810Z/manifest.json",
+        "get radr-packs src-key packs/in-puducherry/20261222T231224Z/manifest.json",
+        "catalog radr-packs-staging dst-key",
+    ]
+
+
+def test_dry_run_rejects_a_pinned_build_that_does_not_exist(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBuckets(monkeypatch, tmp_path / "src")
+    with pytest.raises(PipelineError, match="object not found"):
+        fake.promote("in-puducherry/20261222T231225Z", tmp_path / "work", dry_run=True)
+
+
+def test_merge_honors_an_older_pinned_build_and_keeps_other_regions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBuckets(monkeypatch, tmp_path / "src")
+    fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261122T000000Z")
+    newer = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
+    goa = fake.add_pack("in-goa", "Goa", "IN-GA", "20261222T230859Z")
+    fake.catalogs["radr-packs-staging"] = manifest.build_catalog([newer, goa], generated_at="2026-12-23T00:00:00Z")
+
+    fake.promote("in-puducherry/20261122T000000Z", tmp_path / "work", merge=True)
+
+    assert {r["region_id"]: r["build_id"] for r in fake.published_catalog["regions"]} == {
+        "in-puducherry": "20261122T000000Z",
+        "in-goa": "20261222T230859Z",
+    }
+
+
+def test_merge_can_replace_the_only_listed_region(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBuckets(monkeypatch, tmp_path / "src")
+    fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261122T000000Z")
+    newer = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
+    fake.catalogs["radr-packs-staging"] = manifest.build_catalog([newer], generated_at="2026-12-23T00:00:00Z")
+
+    fake.promote("in-puducherry/20261122T000000Z", tmp_path / "work", merge=True)
+
+    assert [r["build_id"] for r in fake.published_catalog["regions"]] == ["20261122T000000Z"]
 
 
 def test_promote_separates_source_and_target_credentials_and_verifies_sha(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import os
-
     monkeypatch.setenv("R2_ACCOUNT_ID", "a" * 32)
     monkeypatch.setenv("SOURCE_R2_ACCESS_KEY_ID", "src-key")
     monkeypatch.setenv("SOURCE_R2_SECRET_ACCESS_KEY", "src-secret")
@@ -268,7 +335,6 @@ def test_promote_rejects_corrupt_downloaded_artifact(tmp_path: Path, monkeypatch
 
 @pytest.mark.skipif(shutil.which("rclone") is None, reason="rclone not installed on host")
 def test_promote_end_to_end_against_fake_r2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import os
     from test_r2_rclone import FakeR2
 
     handler = type("Handler", (FakeR2,), {"objects": {}, "uploads": {}, "versioned": [], "deny_put": False})

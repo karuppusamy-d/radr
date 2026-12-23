@@ -8,10 +8,12 @@ Both workflows use GitHub Environments (`staging` and `production`) for credenti
 
 | Workflow | File | Target Environments | Purpose |
 |---|---|---|---|
-| Seed staging packs | [`.github/workflows/seed-staging-packs.yml`](../.github/workflows/seed-staging-packs.yml) | `staging` | Copies selected verified packs (for example `in-tamil-nadu,in-puducherry`) from `radr-packs` into `radr-packs-staging` under prefix `staging`, re-verifying SHA-256 digests and publishing a staging `catalog.json` via [`tools/region-builder/radr_region_builder/promote.py`](../tools/region-builder/radr_region_builder/promote.py). |
+| Seed staging packs | [`.github/workflows/seed-staging-packs.yml`](../.github/workflows/seed-staging-packs.yml) | `staging` | Copies selected verified packs (for example `in-tamil-nadu,in-puducherry`) from `radr-packs` into `radr-packs-staging` under prefix `staging`, replacing the listed regions, re-verifying SHA-256 digests and publishing a staging `catalog.json` via [`tools/region-builder/radr_region_builder/promote.py`](../tools/region-builder/radr_region_builder/promote.py). |
 | Deploy backend worker | [`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml) | `staging`, `production` | Runs Worker typecheck and unit tests in an unprivileged job, renders an ephemeral Wrangler JSON config from the environment's checked-in template via [`tools/deploy/render_worker_config.py`](../tools/deploy/render_worker_config.py), atomically deploys code and runtime secrets via `wrangler deploy --secrets-file`, and checks `GET /health` (200) and unauthenticated `GET /v1/regions/catalog` (401). |
 
 The renderer starts from [`wrangler.staging.json`](../backend/worker/wrangler.staging.json) for `staging` and [`wrangler.toml`](../backend/worker/wrangler.toml) for `production`. The template owns the Worker name, bucket, prefix, Durable Object and migration. The renderer adds only the KV ID, the route and optional variable overrides, then forces `workers_dev` and `preview_urls` off. This replaces the private config copy described in [region download staging](region-staging.md) when deploying from GitHub, and the checked-in templates stay untouched.
+
+Before deploying, [`tools/deploy/check_live_target.py`](../tools/deploy/check_live_target.py) asks Cloudflare for the title of the configured KV namespace and stops unless it is `radr-entitlement-staging` or `radr-entitlement-production` for that environment. A dry run makes the same check when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are both set, and otherwise warns that it was skipped. The hostname rule below matters because Wrangler takes over an existing custom domain or DNS record without asking when it runs in GitHub Actions.
 
 GitHub only displays `workflow_dispatch` workflows in the Actions tab once the workflow files exist on the repository default branch (`development`). Production runs are refused unless dispatched from `main`, so both the workflow and the renderer must reach `main` in a release first. Configure branch restrictions and required reviewers on the `production` GitHub Environment under **Settings > Environments**.
 
@@ -24,11 +26,11 @@ Create two GitHub Environments in **Settings > Environments**: `staging` and `pr
 | Variable | `staging` Example | `production` Example | Used By |
 |---|---|---|---|
 | `WORKER_NAME` | `radr-backend-proxy-staging` | `radr-backend-proxy` | `deploy-worker.yml` (optional; must equal the template) |
-| `R2_BUCKET_NAME` | `radr-packs-staging` | `radr-packs` | Both workflows (optional; must equal the template for a deploy) |
-| `R2_PREFIX` | `staging` | *(empty)* | Both workflows (optional; must equal the template for a deploy) |
+| `R2_BUCKET_NAME` | `radr-packs-staging` | `radr-packs` | `deploy-worker.yml` (optional; must equal the template) |
+| `R2_PREFIX` | `staging` | *(empty)* | `deploy-worker.yml` (optional; must equal the template) |
 | `ENTITLEMENT_KV_ID` | `<32-hex staging KV namespace ID>` | `<32-hex production KV namespace ID>` | `deploy-worker.yml` |
-| `WORKER_CUSTOM_DOMAIN` | `staging-api.example.com` | `api.example.com` | `deploy-worker.yml` (recommended; omit if using zone route below) |
-| `WORKER_ROUTE_PATTERN` | `staging-api.example.com/*` | `api.example.com/*` | `deploy-worker.yml` (alternative to `WORKER_CUSTOM_DOMAIN`; must end in `/*` and sit inside the zone) |
+| `WORKER_CUSTOM_DOMAIN` | `staging-api.example.com` | `api.example.com` | `deploy-worker.yml` (recommended; omit if using zone route below). A staging hostname must contain `staging` and a production one must not |
+| `WORKER_ROUTE_PATTERN` | `staging-api.example.com/*` | `api.example.com/*` | `deploy-worker.yml` (alternative to `WORKER_CUSTOM_DOMAIN`; must end in `/*` and sit inside the zone). It follows the same hostname rule and needs an existing proxied DNS record, because a route does not create one |
 | `WORKER_ROUTE_ZONE_NAME` | `example.com` | `example.com` | `deploy-worker.yml` (required with `WORKER_ROUTE_PATTERN`) |
 | `SOURCE_R2_BUCKET` | `radr-packs` | *(not used)* | `seed-staging-packs.yml` (defaults to `radr-packs`) |
 | `SOURCE_R2_PREFIX` | *(empty)* | *(not used)* | `seed-staging-packs.yml` |
@@ -61,20 +63,20 @@ Keep Worker read-only tokens and builder read/write tokens strictly separate by 
 
 The Firebase identifiers and Play product IDs are not confidential, but they are stored as secrets because the Worker contract in [backend setup](backend-proxy.md#production-secrets-wrangler-secret-put) lists them that way, and one name cannot be both a Worker variable and a Worker secret. Every protected request needs a rider ID token for `FIREBASE_PROJECT_ID`, so it is required with either attestation method. The render step rejects a missing project ID, an incomplete App Check pair, or an App ID from another project number. The post-deploy smoke check cannot catch those mistakes, because a Worker without them also answers 401.
 
-`sync_secrets: true` adds and updates secrets but never deletes one: after removing a GitHub secret, also run `npx wrangler secret delete <NAME> --name <worker>`. With `sync_secrets: false` the deploy keeps the Worker's existing secrets and skips these checks, so never use it for a first deploy.
+`sync_secrets: true` adds and updates secrets but never deletes one: after removing a GitHub secret, also run `npx wrangler secret delete <NAME> --name <worker>`. With `sync_secrets: false` the deploy keeps the Worker's existing secrets, skips the render checks above, and stops if the Worker does not already hold its R2 credentials, `FIREBASE_PROJECT_ID` and one complete attestation provider. Nothing can confirm that `FIREBASE_PROJECT_ID` names the same project as the App Check pair, so compare those by hand.
 
 ## One-Time Setup Prerequisites
 
 ### 1. Create the Staging KV Namespace
 
-Run once locally after `npx wrangler login`, decline any offer to update the config file, then copy the returned 32-hex ID into the `staging` Environment variable `ENTITLEMENT_KV_ID`:
+Run once locally after `npx wrangler login`, decline any offer to update the config file, keep the title exactly as shown because the deploy checks it, then copy the returned 32-hex ID into the `staging` Environment variable `ENTITLEMENT_KV_ID`:
 
 ```bash
 cd backend/worker
 npx wrangler kv namespace create radr-entitlement-staging
 ```
 
-Create a separate namespace later for `production` (for example `radr-entitlement-production`) so staging and production never share KV state.
+Create a separate namespace later for `production` titled `radr-entitlement-production` so staging and production never share KV state.
 
 ### 2. Create the Read-Only Source Token for `seed-staging-packs.yml`
 
@@ -82,7 +84,7 @@ In Cloudflare Dashboard under **R2 object storage > Overview > Manage R2 API Tok
 
 ## Running Safely
 
-1. Always run each workflow first with `dry_run: true` (the default) and review the job summary and rendered plan.
+1. Always run each workflow first with `dry_run: true` (the default) and review the job summary and rendered plan. The seed dry run reads each source manifest and the staging catalog, so it also catches a mistyped build ID and an unreadable bucket. It does not prove that the builder key can write.
 2. For staging rollout: run **Seed staging packs** with `regions: in-tamil-nadu,in-puducherry` (`dry_run: true`, then `dry_run: false`), then run **Deploy backend worker** with `environment: staging` (`dry_run: true`, then `dry_run: false`) and confirm the post-deploy smoke step passes (`GET /health=200`, unauthenticated `GET /v1/regions/catalog=401`).
 
 ## Local Verification of Workflow Helpers

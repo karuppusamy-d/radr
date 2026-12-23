@@ -97,6 +97,19 @@ class RenderWorkerConfigTests(unittest.TestCase):
             with self.subTest(pattern=pattern), self.assertRaisesRegex(rwc.ConfigError, message):
                 rwc.render_config(environment="staging", env=env)
 
+    def test_hostname_must_match_the_environment(self) -> None:
+        route = {"WORKER_CUSTOM_DOMAIN": "", "WORKER_ROUTE_ZONE_NAME": "example.com"}
+        for overrides in ({"WORKER_CUSTOM_DOMAIN": "api.example.com"}, {**route, "WORKER_ROUTE_PATTERN": "api.example.com/*"}):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(rwc.ConfigError, "must contain 'staging'"):
+                rwc.render_config(environment="staging", env=_staging_env(**overrides))
+        production = _staging_env(WORKER_NAME="radr-backend-proxy", R2_BUCKET_NAME="radr-packs", R2_PREFIX="")
+        with self.assertRaisesRegex(rwc.ConfigError, "must not contain 'staging'"):
+            rwc.render_config(environment="production", env=production, git_ref="refs/heads/main")
+
+    def test_catalog_keys_stay_where_the_publisher_writes_them(self) -> None:
+        cfg, _ = rwc.render_config(environment="staging", env=_staging_env(R2_CATALOG_KEY="staging/catalog/v1/catalog.json"))
+        self.assertEqual(cfg["vars"]["R2_CATALOG_KEY"], "catalog/v1/catalog.json")
+
     def test_production_requires_main_branch_and_rejects_staging_resources(self) -> None:
         prod_env = _staging_env(
             WORKER_NAME="radr-backend-proxy",
@@ -116,7 +129,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
 
         with self.assertRaisesRegex(rwc.ConfigError, "production R2_BUCKET_NAME must be"):
             rwc.render_config(
-                    environment="production",
+                environment="production",
                 env={**prod_env, "R2_BUCKET_NAME": "radr-packs-staging"},
                 git_ref="refs/heads/main",
             )
@@ -124,12 +137,12 @@ class RenderWorkerConfigTests(unittest.TestCase):
     def test_rejects_placeholder_kv_and_ambiguous_routes(self) -> None:
         with self.assertRaisesRegex(rwc.ConfigError, "ENTITLEMENT_KV_ID"):
             rwc.render_config(
-                    environment="staging",
+                environment="staging",
                 env=_staging_env(ENTITLEMENT_KV_ID="REPLACE_WITH_ENTITLEMENT_KV_ID"),
             )
         with self.assertRaisesRegex(rwc.ConfigError, "not both"):
             rwc.render_config(
-                    environment="staging",
+                environment="staging",
                 env=_staging_env(WORKER_ROUTE_PATTERN="staging-api.example.com/*", WORKER_ROUTE_ZONE_NAME="example.com"),
             )
 

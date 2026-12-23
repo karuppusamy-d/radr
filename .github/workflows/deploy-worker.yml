@@ -110,8 +110,6 @@ jobs:
           ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
           STADIA_API_BASE_URL: ${{ vars.STADIA_API_BASE_URL }}
           ENABLE_STADIA_TRAFFIC: ${{ vars.ENABLE_STADIA_TRAFFIC }}
-          R2_CATALOG_KEY: ${{ vars.R2_CATALOG_KEY }}
-          R2_QUARTERLY_CATALOG_KEY: ${{ vars.R2_QUARTERLY_CATALOG_KEY }}
           R2_PRESIGN_TTL_SECONDS: ${{ vars.R2_PRESIGN_TTL_SECONDS }}
           FIREBASE_APP_CHECK_JWKS_URL: ${{ vars.FIREBASE_APP_CHECK_JWKS_URL }}
           ENTITLEMENT_CACHE_TTL_SECONDS: ${{ vars.ENTITLEMENT_CACHE_TTL_SECONDS }}
@@ -148,6 +146,29 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check the live Cloudflare target
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SYNC_SECRETS: ${{ inputs.sync_secrets }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::Skipped the KV namespace and secret checks: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not both set."
+              exit 0
+            fi
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for live deploy."
+            exit 1
+          fi
+          args=(--environment "$TARGET_ENV" --config "$RUNNER_TEMP/wrangler.deploy.json")
+          if [ "$SYNC_SECRETS" = "true" ]; then
+            args+=(--secrets-synced)
+          fi
+          python3 tools/deploy/check_live_target.py "${args[@]}"
+
       - name: Deploy Worker with Wrangler
         working-directory: backend/worker
         env:
@@ -157,12 +178,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_HIDE_BANNER: "true"
         run: |
-          if [ "$DRY_RUN" != "true" ]; then
-            if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-              echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for live deploy."
-              exit 1
-            fi
-          fi
           args=(deploy --config "$RUNNER_TEMP/wrangler.deploy.json")
           if [ "$SYNC_SECRETS" = "true" ]; then
             args+=(--secrets-file "$RUNNER_TEMP/worker-secrets.json")
