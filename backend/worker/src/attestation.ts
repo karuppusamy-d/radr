@@ -3,7 +3,7 @@ import { getGoogleOAuthAccessToken } from "./google-auth.js";
 import type { AttestationResult, AttestationVerifier, Env } from "./types.js";
 
 const DEFAULT_APP_CHECK_JWKS_URL = "https://firebaseappcheck.googleapis.com/v1/jwks";
-const JWKS_CACHE_KEY = "firebase-app-check:jwks";
+const AUTH_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const JWKS_CACHE_TTL_SECONDS = 3600;
 const JWKS_REFRESH_INTERVAL_MS = 60_000;
 const CLOCK_SKEW_SECONDS = 60;
@@ -15,21 +15,32 @@ interface JwkKey extends JsonWebKey {
 
 interface JwksPayload {
   keys: JwkKey[];
-  fetchedAtMs?: number;
+  fetchedAtMs: number;
+  expiresAtMs: number;
 }
 
-interface AppCheckJwtHeader {
+interface KeyCache {
+  url: string;
+  current?: JwksPayload;
+  loading?: symbol;
+  nextRefreshMs: number;
+}
+
+interface JwtHeader {
   alg?: string;
   typ?: string;
   kid?: string;
 }
 
-interface AppCheckJwtPayload {
+interface JwtPayload {
   iss?: string;
   sub?: string;
   aud?: string | string[];
   exp?: number;
   iat?: number;
+  auth_time?: number;
+  email_verified?: boolean;
+  firebase?: { tenant?: unknown; sign_in_provider?: string };
 }
 
 interface PlayIntegrityDecodeResponse {
@@ -37,7 +48,6 @@ interface PlayIntegrityDecodeResponse {
     requestDetails?: {
       requestPackageName?: string;
       timestampMillis?: string;
-      nonce?: string;
     };
     appIntegrity?: {
       appRecognitionVerdict?: string;
@@ -67,10 +77,13 @@ function parseJsonSafe<T>(raw: string): T | null {
   }
 }
 
-// Production verifier supporting Firebase App Check RS256 JWTs and Google Play Integrity tokens.
+function isTimestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 export class ProductionAttestationVerifier implements AttestationVerifier {
   private readonly fetcher: typeof fetch;
-  private nextRefreshMs = 0;
+  private readonly keyCaches: Partial<Record<"auth" | "app", KeyCache>> = {};
 
   constructor(fetcher: typeof fetch = fetch) {
     this.fetcher = fetcher;
@@ -81,114 +94,143 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     env: Env,
     nowMs: number
   ): Promise<AttestationResult> {
-    const appCheckToken =
-      request.headers.get("X-Firebase-AppCheck")?.trim() ||
-      extractBearerToken(request);
-    if (appCheckToken) {
-      return this.verifyAppCheckJwt(appCheckToken, env, nowMs);
+    const bearer = extractBearerToken(request);
+    const appCheck = request.headers.get("X-Firebase-AppCheck")?.trim();
+    const integrity = request.headers.get("X-Play-Integrity-Token")?.trim();
+    if (!bearer || (!appCheck && !integrity) || (appCheck && integrity)) {
+      return { valid: false, reason: "Supply a Firebase ID token and one attestation token" };
     }
 
-    const playIntegrityToken = request.headers
-      .get("X-Play-Integrity-Token")
-      ?.trim();
-    if (playIntegrityToken) {
-      return this.verifyPlayIntegrityToken(playIntegrityToken, env, nowMs);
-    }
-
-    return { valid: false, reason: "Missing attestation token" };
-  }
-
-  private async verifyAppCheckJwt(
-    token: string,
-    env: Env,
-    nowMs: number
-  ): Promise<AttestationResult> {
-    const projectNumber = env.FIREBASE_PROJECT_NUMBER?.trim();
-    if (!projectNumber) {
-      return { valid: false, reason: "Firebase App Check project number is not configured" };
-    }
-
-    const parts = token.split(".");
-    if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part) || part.length % 4 === 1)) {
-      return { valid: false, reason: "Malformed App Check JWT" };
-    }
-
-    const header = parseJsonSafe<AppCheckJwtHeader>(base64UrlDecodeToString(parts[0]!));
-    const payload = parseJsonSafe<AppCheckJwtPayload>(base64UrlDecodeToString(parts[1]!));
-    if (!header || !payload) {
-      return { valid: false, reason: "Unreadable App Check JWT" };
-    }
-    if (header.typ !== "JWT") return { valid: false, reason: "Invalid App Check token type" };
-    if (header.alg !== "RS256" || !header.kid) {
-      return { valid: false, reason: "Unsupported App Check JWT algorithm or missing kid" };
-    }
-
-    const nowSec = Math.floor(nowMs / 1000);
-    const expectedIssuer = `https://firebaseappcheck.googleapis.com/${projectNumber}`;
-    const expectedAudience = `projects/${projectNumber}`;
-    const audiences = Array.isArray(payload.aud)
-      ? payload.aud
-      : payload.aud
-        ? [payload.aud]
-        : [];
-
-    if (payload.iss !== expectedIssuer) {
-      return { valid: false, reason: "App Check issuer mismatch" };
-    }
-    if (!audiences.includes(expectedAudience)) {
-      return { valid: false, reason: "App Check audience mismatch" };
-    }
-    if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
-      return { valid: false, reason: "App Check token expired" };
-    }
-    if (typeof payload.iat !== "number" || payload.iat > nowSec + CLOCK_SKEW_SECONDS) {
-      return { valid: false, reason: "App Check token issued in the future" };
-    }
-    if (!payload.sub || typeof payload.sub !== "string") {
-      return { valid: false, reason: "App Check token missing subject" };
-    }
-
-    const jwk = await this.lookupJwk(header.kid, env, nowMs);
-    if (!jwk) {
-      return { valid: false, reason: "App Check signing key not found" };
-    }
-
-    const signatureValid = await verifyJwtRs256(token, jwk);
-    if (!signatureValid) {
-      return { valid: false, reason: "App Check JWT signature verification failed" };
-    }
-
+    const rider = await this.verifyFirebaseJwt(bearer, "auth", env, nowMs);
+    if (!rider.valid) return rider;
+    const app = appCheck
+      ? await this.verifyFirebaseJwt(appCheck, "app", env, nowMs)
+      : await this.verifyPlayIntegrityToken(integrity!, env, nowMs);
+    if (!app.valid) return app;
     return {
-      valid: true,
-      subjectId: payload.sub,
-      appId: payload.sub,
-      provider: "firebase_app_check",
-      expiresAtEpochSec: payload.exp,
+      ...app,
+      subjectId: rider.subjectId,
+      riderVerified: true,
+      expiresAtEpochSec: Math.min(rider.expiresAtEpochSec!, app.expiresAtEpochSec!),
     };
   }
 
-  private async lookupJwk(kid: string, env: Env, nowMs: number): Promise<JwkKey | null> {
-    const cached = await env.ENTITLEMENT_KV.get<JwksPayload>(JWKS_CACHE_KEY, "json");
-    const hit = cached?.keys?.find((k) => k.kid === kid);
-    if (hit) return hit;
-    if (cached) {
-      // Limit retries per isolate even if the refresh fails, without extending the cached keys' lifetime.
-      const refreshAfter = (cached.fetchedAtMs ?? 0) + JWKS_REFRESH_INTERVAL_MS;
-      if (nowMs < Math.max(refreshAfter, this.nextRefreshMs)) return null;
-      this.nextRefreshMs = nowMs + JWKS_REFRESH_INTERVAL_MS;
+  private async verifyFirebaseJwt(
+    token: string,
+    kind: "auth" | "app",
+    env: Env,
+    nowMs: number
+  ): Promise<AttestationResult> {
+    const parts = token.split(".");
+    if (parts.length !== 3 || parts.some((part) => !/^[A-Za-z0-9_-]+$/.test(part) || part.length % 4 === 1)) {
+      return { valid: false, reason: "Malformed Firebase JWT" };
     }
 
-    const jwksUrl = env.FIREBASE_APP_CHECK_JWKS_URL?.trim() || DEFAULT_APP_CHECK_JWKS_URL;
-    const response = await this.fetcher(jwksUrl, { method: "GET" });
-    if (!response.ok) return null;
+    const header = parseJsonSafe<JwtHeader>(base64UrlDecodeToString(parts[0]!));
+    const payload = parseJsonSafe<JwtPayload>(base64UrlDecodeToString(parts[1]!));
+    if (!header || !payload) {
+      return { valid: false, reason: "Unreadable Firebase JWT" };
+    }
+    if (header.typ !== "JWT" || header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid) {
+      return { valid: false, reason: "Invalid Firebase JWT header" };
+    }
+    const nowSec = Math.floor(nowMs / 1000);
+    if (!isTimestamp(payload.exp) || payload.exp <= nowSec) {
+      return { valid: false, reason: "Firebase token expired" };
+    }
+    if (!isTimestamp(payload.iat) || payload.iat > nowSec + CLOCK_SKEW_SECONDS ||
+        payload.iat >= payload.exp || typeof payload.sub !== "string" || !payload.sub.trim()) {
+      return { valid: false, reason: "Invalid Firebase token claims" };
+    }
 
-    const payload = (await response.json()) as JwksPayload;
-    if (!Array.isArray(payload.keys)) return null;
+    const projectId = env.FIREBASE_PROJECT_ID?.trim();
+    if (kind === "auth") {
+      // The quota namespace is single-tenant and only supports the app's verified sign-in methods.
+      const provider = payload.firebase?.sign_in_provider;
+      if (!projectId || payload.iss !== `https://securetoken.google.com/${projectId}` ||
+          payload.aud !== projectId || payload.sub.length > 128 || payload.email_verified !== true ||
+          payload.firebase?.tenant !== undefined || (provider !== "password" && provider !== "google.com") ||
+          !isTimestamp(payload.auth_time) || payload.auth_time > payload.iat) {
+        return { valid: false, reason: "Invalid Firebase rider identity" };
+      }
+    } else {
+      const projectNumber = env.FIREBASE_PROJECT_NUMBER?.trim();
+      const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+      if (!projectNumber || payload.iss !== `https://firebaseappcheck.googleapis.com/${projectNumber}` ||
+          !audiences.includes(`projects/${projectNumber}`) || payload.sub !== env.FIREBASE_APP_ID?.trim()) {
+        return { valid: false, reason: "Invalid Firebase App Check identity" };
+      }
+    }
 
-    await env.ENTITLEMENT_KV.put(JWKS_CACHE_KEY, JSON.stringify({ keys: payload.keys, fetchedAtMs: nowMs }), {
-      expirationTtl: JWKS_CACHE_TTL_SECONDS,
-    });
-    return payload.keys.find((k) => k.kid === kid) ?? null;
+    const jwk = await this.lookupJwk(header.kid, kind, env, nowMs);
+    if (!jwk || !(await verifyJwtRs256(token, jwk))) {
+      return { valid: false, reason: "Firebase token verification failed" };
+    }
+    return kind === "auth"
+      ? { valid: true, subjectId: `firebase:${projectId}:${payload.sub}`, expiresAtEpochSec: payload.exp }
+      : { valid: true, appId: payload.sub, provider: "firebase_app_check", expiresAtEpochSec: payload.exp };
+  }
+
+  private async lookupJwk(kid: string, kind: "auth" | "app", env: Env, nowMs: number): Promise<JwkKey | null> {
+    const url = kind === "auth" ? AUTH_JWKS_URL : env.FIREBASE_APP_CHECK_JWKS_URL?.trim() || DEFAULT_APP_CHECK_JWKS_URL;
+    let cache = this.keyCaches[kind];
+    if (!cache || cache.url !== url) {
+      cache = { url, nextRefreshMs: 0 };
+      this.keyCaches[kind] = cache;
+    }
+
+    // Share only plain key data. Each Worker request waits on its own timers, never another request's I/O.
+    for (let delay = 4; ; delay *= 2) {
+      const current = cache.current && cache.current.expiresAtMs > nowMs ? cache.current : undefined;
+      const hit = current?.keys.find(key => key.kid === kid);
+      if (hit) return hit;
+      if (!cache.loading || delay > 1024) {
+        if (current && nowMs < cache.nextRefreshMs) return null;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    // A cancelled request can leave its marker behind. Bound the wait and ignore a superseded fetch.
+    const marker = Symbol();
+    cache.loading = marker;
+    try {
+      const cacheKey = kind === "auth" ? "firebase-auth:jwks" : "firebase-app-check:jwks";
+      const cached = await env.ENTITLEMENT_KV.get<JwksPayload>(cacheKey, "json");
+      if (cached && cached.expiresAtMs > nowMs && (!cache.current || cached.fetchedAtMs > cache.current.fetchedAtMs)) {
+        if (cache.loading === marker) {
+          cache.current = cached;
+          cache.nextRefreshMs = cached.fetchedAtMs + JWKS_REFRESH_INTERVAL_MS;
+        }
+        const hit = cached.keys.find(key => key.kid === kid);
+        if (hit) return hit;
+        if (nowMs < cached.fetchedAtMs + JWKS_REFRESH_INTERVAL_MS) return null;
+      }
+
+      if (cache.loading === marker) cache.nextRefreshMs = nowMs + JWKS_REFRESH_INTERVAL_MS;
+      const response = await this.fetcher(url, { method: "GET" });
+      if (!response.ok) return null;
+      const { keys } = await response.json<{ keys: JwkKey[] }>();
+      if (!Array.isArray(keys)) return null;
+
+      const maxAge = response.headers.get("Cache-Control")?.match(/\bmax-age=(\d+)/i)?.[1];
+      const ttl = Math.min(Number(maxAge ?? JWKS_CACHE_TTL_SECONDS), JWKS_CACHE_TTL_SECONDS);
+      const value = { keys, fetchedAtMs: nowMs, expiresAtMs: nowMs + ttl * 1000 };
+      if (cache.loading === marker) {
+        cache.current = value;
+        // KV has a minimum TTL of 60s and rate-limits competing writes across isolates.
+        if (ttl >= 60) {
+          try {
+            await env.ENTITLEMENT_KV.put(cacheKey, JSON.stringify(value), { expirationTtl: ttl });
+          } catch {
+            // Verification still uses the keys just fetched from the configured issuer.
+          }
+        }
+      }
+      return keys.find(key => key.kid === kid) ?? null;
+    } finally {
+      if (cache.loading === marker) cache.loading = undefined;
+    }
   }
 
   private async verifyPlayIntegrityToken(
@@ -248,12 +290,8 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
       return { valid: false, reason: "Play Integrity token timestamp expired" };
     }
 
-    const subjectId =
-      verdict?.requestDetails?.nonce?.trim() ||
-      `play-integrity:${packageName}`;
     return {
       valid: true,
-      subjectId,
       appId: packageName,
       provider: "play_integrity",
       expiresAtEpochSec: Math.floor((timestampMs + PLAY_INTEGRITY_MAX_AGE_MS) / 1000),

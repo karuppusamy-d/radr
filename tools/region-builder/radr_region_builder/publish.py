@@ -6,6 +6,8 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
+import secrets
 import shlex
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from radr_region_builder.common import PipelineError, log, require_tools, run, s
 IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 MUTABLE_CACHE_CONTROL = "public, max-age=300"
 PROBE_PREFIX = "_radr-probe"
+PROBE_FILENAME_RE = re.compile(r"([0-9]{8}T[0-9]{6}Z)(?:-[0-9a-f]{16})?\.txt")
 
 CONTENT_TYPES = {
     ".pmtiles": "application/vnd.pmtiles",
@@ -264,11 +267,24 @@ def _probe_cmd(*args: str) -> list[str]:
     return ["rclone", "--config", "/dev/null", "--retries", "1", "--low-level-retries", "2", *args]
 
 
+def _is_not_found(result) -> bool:
+    # rclone 1.60 returns exit 1 with "doesn't exist" on deletefile for a missing S3 object; other commands return 3 or 4.
+    stderr = (result.stderr or "").lower()
+    if "accessdenied" in stderr or "access denied" in stderr:
+        return False
+    return result.returncode in (3, 4) or any(
+        marker in stderr for marker in ("is a directory or doesn't exist", "object not found", "nosuchkey")
+    )
+
+
 def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
     if not bucket.strip():
         raise PipelineError("bucket must not be empty")
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    key = _join_key(prefix, f"{PROBE_PREFIX}/{stamp}.txt")
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    probe_name = f"{stamp}-{secrets.token_hex(8)}.txt"
+    probe_dir = _join_key(prefix, PROBE_PREFIX)
+    key = f"{probe_dir}/{probe_name}"
     remote = f"r2:{bucket}/{key}"
     clean_prefix = prefix.strip("/")
     listing = f"r2:{bucket}/{clean_prefix}" if clean_prefix else f"r2:{bucket}"
@@ -301,8 +317,9 @@ def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
         else:
             entry = {"ok": False, "error": f"exit {result.returncode}: {(result.stderr or '').strip()[-1000:]}"}
         report["steps"][name] = entry
-        report["ok"] = report["ok"] and entry["ok"]
-        return entry["ok"]
+        if entry["ok"] is False:
+            report["ok"] = False
+        return bool(entry["ok"])
 
     def judge_stat(out: str) -> dict:
         try:
@@ -318,12 +335,76 @@ def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
             return {"ok": False, "error": f"read back {len(out)} characters that differ from the probe"}
         return {"ok": True}
 
+    all_listed_names: list[str] = []
+
     def judge_list(out: str) -> dict:
         try:
             names = sorted(e["Name"] + ("/" if e.get("IsDir") else "") for e in json.loads(out))
         except (json.JSONDecodeError, KeyError, TypeError) as exc:
             return {"ok": False, "error": f"unreadable lsjson output: {exc}"}
+        all_listed_names[:] = names
         return {"ok": True, "prefix": clean_prefix, "entries": len(names), "names": names[:20]}
+
+    def cleanup_probe_after_failed_write() -> None:
+        # A write can fail after R2 already stored the object (such as rclone's versioned-HEAD 501); try deleting it and accept missing.
+        result = run(plan["delete"], env=env, capture=True, check=False)
+        if result.returncode == 0:
+            report["steps"]["delete"] = {"ok": True, "cleaned_after_failed_write": True}
+        elif _is_not_found(result):
+            report["steps"]["delete"] = {"ok": None, "skipped": "probe not found after failed write"}
+        else:
+            report["steps"]["delete"] = {
+                "ok": False,
+                "error": f"exit {result.returncode}: {(result.stderr or '').strip()[-1000:]}",
+            }
+            report["ok"] = False
+
+    def stale_probe(name: str) -> bool:
+        match = PROBE_FILENAME_RE.fullmatch(name)
+        if not match:
+            return False
+        try:
+            created = dt.datetime.strptime(match[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            return False
+        # Older builders use bare timestamps. Give both generations time to finish reading back.
+        return created < now - dt.timedelta(hours=1)
+
+    def sweep_leftover_probes() -> None:
+        deletion = report["steps"]["delete"]
+
+        def fail(message: str) -> None:
+            deletion.update(ok=False, error=message)
+            report["ok"] = False
+
+        probe_list = run(
+            _probe_cmd("lsjson", "--files-only", "--max-depth", "1", "--no-modtime", "--no-mimetype", f"r2:{bucket}/{probe_dir}"),
+            env=env,
+            capture=True,
+            check=False,
+        )
+        if probe_list.returncode == 3:
+            return
+        if probe_list.returncode != 0:
+            return fail(f"failed to list leftover probes: exit {probe_list.returncode}: {(probe_list.stderr or '').strip()[-1000:]}")
+        try:
+            entries = json.loads(probe_list.stdout)
+        except json.JSONDecodeError as exc:
+            return fail(f"unreadable leftover probe listing: {exc}")
+        if not isinstance(entries, list):
+            return fail("expected a list of probe objects")
+        leftovers = sorted(
+            e["Name"] for e in entries
+            if isinstance(e, dict) and not e.get("IsDir") and isinstance(e.get("Name"), str) and stale_probe(e["Name"])
+        )
+        for name in leftovers:
+            res = run(_probe_cmd("deletefile", f"r2:{bucket}/{probe_dir}/{name}"), env=env, capture=True, check=False)
+            if res.returncode == 0:
+                deletion.setdefault("leftovers_deleted", []).append(f"{probe_dir}/{name}")
+            elif not _is_not_found(res):
+                return fail(f"failed to delete leftover probe {probe_dir}/{name}: exit {res.returncode}: {(res.stderr or '').strip()[-1000:]}")
+        if "leftovers_deleted" in deletion:
+            step("list", judge_list)
 
     if step("write", lambda out: {"ok": True, "bytes": len(body.encode())}):
         try:
@@ -333,10 +414,12 @@ def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
             # a probe left behind by a failed check would sit in the bucket for good
             step("delete", lambda out: {"ok": True})
     else:
-        for name in ("stat", "read", "delete"):
+        for name in ("stat", "read"):
             report["steps"][name] = {"ok": None, "skipped": "the write failed"}
+        cleanup_probe_after_failed_write()
     # listing runs even after a failed write: a key that can list but not write is a read-only key
-    step("list", judge_list)
+    if step("list", judge_list) and report["steps"]["delete"]["ok"] is True and f"{PROBE_PREFIX}/" in all_listed_names:
+        sweep_leftover_probes()
     return report
 
 

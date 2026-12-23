@@ -179,10 +179,14 @@ class CachingRegionCatalogClient(
         return activeRemote.requestDownloadGrant(regionId, fileNames, channel)
     }
 
+    // Guest and other accounts can reuse the catalog, but claims belong to one verified rider.
+    private fun RegionCatalog.withoutClaims() =
+        copy(regions = regions.map { it.copy(claimed = null, availableOnTier = null) })
+
     private fun readCache(): RegionCatalog? {
         if (!cacheFile.isFile) return null
         return runCatching {
-            RegionCatalogJson.decodeCatalog(cacheFile.readText(Charsets.UTF_8)).getOrThrow()
+            RegionCatalogJson.decodeCatalog(cacheFile.readText(Charsets.UTF_8)).getOrThrow().withoutClaims()
         }.getOrNull()
     }
 
@@ -190,7 +194,7 @@ class CachingRegionCatalogClient(
         try {
             cacheFile.parentFile?.mkdirs()
             val part = File(cacheFile.parentFile, "${cacheFile.name}.part")
-            part.writeText(RegionCatalogJson.encodeCatalog(catalog), Charsets.UTF_8)
+            part.writeText(RegionCatalogJson.encodeCatalog(catalog.withoutClaims()), Charsets.UTF_8)
             if (cacheFile.exists()) cacheFile.delete()
             part.renameTo(cacheFile)
         } catch (_: IOException) {

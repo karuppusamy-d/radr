@@ -6,7 +6,15 @@ type Counter = { window: number; used: number };
 
 // Each subject has one object. Synchronous storage keeps each check and write in one turn.
 export class SubjectQuota extends DurableObject {
-  reserve(key: "minute" | "month", window: number, limit: number): number | null {
+  reserveBilling(window: number, limit: number, requestCeiling: number): number | null {
+    // No verified outcome can permit this request once both tier limits are exhausted.
+    const requests = this.ctx.storage.kv.get<Counter>("minute");
+    if (requests && (requests.window > window ||
+        (requests.window === window && requests.used >= requestCeiling))) return null;
+    return this.reserve("billing", window, limit);
+  }
+
+  reserve(key: "minute" | "month" | "billing", window: number, limit: number): number | null {
     const kv = this.ctx.storage.kv;
     const counter = kv.get<Counter>(key);
     if (counter && counter.window > window) return null;

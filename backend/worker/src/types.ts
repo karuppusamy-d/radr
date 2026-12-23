@@ -22,6 +22,8 @@ export interface Env {
   R2_PREFIX?: string;
   R2_PRESIGN_TTL_SECONDS?: string;
 
+  FIREBASE_PROJECT_ID?: string;
+  FIREBASE_APP_ID?: string;
   FIREBASE_PROJECT_NUMBER?: string;
   FIREBASE_APP_CHECK_JWKS_URL?: string;
   ANDROID_PACKAGE_NAME?: string;
@@ -40,6 +42,7 @@ export interface Env {
 export interface AttestationResult {
   valid: boolean;
   subjectId?: string;
+  riderVerified?: boolean;
   appId?: string;
   provider?: "firebase_app_check" | "play_integrity";
   expiresAtEpochSec?: number;
@@ -51,6 +54,7 @@ export interface AttestationVerifier {
 }
 
 export interface PlayPurchaseInput {
+  subjectHash: string;
   purchaseToken: string;
   productId?: string;
   purchaseType?: "subscription" | "inapp";
@@ -78,6 +82,7 @@ export interface AuthContext {
   tier: RadrTier;
   attestationProvider: "firebase_app_check" | "play_integrity";
   entitlementCached: boolean;
+  expiresAtEpochSec?: number;
 }
 
 export interface RegionArtifact {

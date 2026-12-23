@@ -90,6 +90,7 @@ export class StubAttestationVerifier implements AttestationVerifier {
     this.tokens.set(token, {
       valid: true,
       subjectId,
+      riderVerified: true,
       appId: "com.radr.app",
       provider,
       expiresAtEpochSec: Math.floor(Date.now() / 1000) + 3600,
@@ -241,6 +242,8 @@ export function createTestEnv(
     FREE_RATE_LIMIT_PER_MIN: "30",
     PRO_RATE_LIMIT_PER_MIN: "60",
     FIREBASE_PROJECT_NUMBER: "123456789012",
+    PLAY_PRO_SUBSCRIPTION_IDS: "radr_pro_annual",
+    PLAY_PRO_LIFETIME_IDS: "radr_pro_lifetime",
     ANDROID_PACKAGE_NAME: "com.radr.app",
     ...overrides,
   };

@@ -33,6 +33,13 @@ val firebaseAuthDomain: String = (
         ?: "radr-app.firebaseapp.com"
     ).trim().ifEmpty { "radr-app.firebaseapp.com" }
 
+fun playProductIds(property: String): String {
+    val raw = providers.gradleProperty(property).orNull ?: localProps.getProperty(property, "")
+    val ids = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    require(ids.all { it.matches(Regex("[a-z0-9_][a-z0-9_.]*")) }) { "Invalid Play product ID in $property" }
+    return "\"" + ids.joinToString(",") + "\""
+}
+
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
     namespace = "com.radr.app"
@@ -69,7 +76,15 @@ android {
             buildConfigField("boolean", "PLAY_BILLING_ENABLED", "false")
         }
         create("play") {
+            buildConfigField("String", "PLAY_PRO_SUBSCRIPTION_IDS", playProductIds("PLAY_PRO_SUBSCRIPTION_IDS"))
+            buildConfigField("String", "PLAY_PRO_LIFETIME_IDS", playProductIds("PLAY_PRO_LIFETIME_IDS"))
             dimension = "distribution"
+            for (key in listOf("FIREBASE_PROJECT_ID", "FIREBASE_APP_ID")) {
+                val value = providers.gradleProperty("RADR_$key").orNull
+                    ?: localProps.getProperty("RADR_$key")
+                    ?: localProps.getProperty(key, "")
+                buildConfigField("String", key, "\"${value.trim().replace("\"", "\\\"")}\"")
+            }
             buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"play\"")
             buildConfigField("boolean", "PLAY_BILLING_ENABLED", "true")
         }
@@ -102,6 +117,8 @@ android {
 }
 
 dependencies {
+    add("playImplementation", libs.play.billing)
+    add("playImplementation", libs.androidx.lifecycle.process)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":core:protocol"))
     implementation(project(":offline-valhalla"))
@@ -128,6 +145,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
+    "playImplementation"(libs.firebase.appcheck.playintegrity)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

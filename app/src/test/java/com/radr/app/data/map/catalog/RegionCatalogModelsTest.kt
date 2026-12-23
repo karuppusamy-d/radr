@@ -297,9 +297,13 @@ class RegionCatalogModelsTest {
     fun httpCatalogClientUsesM5RoutesForwardsAuthMapsErrorsAndCachesOffline() = runTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var tokenVersion = 0
-        val capturedHeaders = mutableListOf<Pair<String?, String?>>()
+        val capturedHeaders = mutableListOf<Triple<String?, String?, String?>>()
         fun capture(headers: com.sun.net.httpserver.Headers) {
-            capturedHeaders += headers.getFirst("X-Firebase-AppCheck") to headers.getFirst("X-Play-Purchase-Token")
+            capturedHeaders += Triple(
+                headers.getFirst("Authorization"),
+                headers.getFirst("X-Firebase-AppCheck"),
+                headers.getFirst("X-Play-Purchase-Token"),
+            )
         }
         var capturedDownloadUrlsBody: String? = null
 
@@ -362,7 +366,11 @@ class RegionCatalogModelsTest {
             val baseUrl = "http://127.0.0.1:${server.address.port}"
             val remote = BackendProxyConfig(baseUrl = "$baseUrl/") {
                 tokenVersion++
-                BackendProxyAuthHeaders(appCheckToken = "token-$tokenVersion", playPurchaseToken = "receipt-$tokenVersion")
+                BackendProxyAuthHeaders(
+                    bearerToken = "id-$tokenVersion",
+                    appCheckToken = "token-$tokenVersion",
+                    playPurchaseToken = "receipt-$tokenVersion",
+                )
             }.createRegionCatalogClient()
             val cacheFile = File(tempFolder.root, "catalog_cache.json")
             val caching = CachingRegionCatalogClient(remote = remote, cacheFile = cacheFile)
@@ -370,6 +378,7 @@ class RegionCatalogModelsTest {
             val fetched = caching.fetchCatalog().getOrThrow()
             assertEquals(1, fetched.regions.size)
             assertEquals("in-tamil-nadu", fetched.regions.first().regionId)
+            assertEquals(false, fetched.regions.first().claimed)
             assertTrue(cacheFile.isFile)
 
             val manifest = caching.fetchManifest("in-tamil-nadu").getOrThrow()
@@ -380,7 +389,7 @@ class RegionCatalogModelsTest {
                 fileNames = listOf("map.pmtiles"),
                 channel = UpdateCadence.QUARTERLY,
             ).getOrThrow()
-            assertEquals((1..3).map { "token-$it" to "receipt-$it" }, capturedHeaders)
+            assertEquals((1..3).map { Triple("Bearer id-$it", "token-$it", "receipt-$it") }, capturedHeaders)
             assertEquals(manifest.regionId, grant.regionId)
             assertEquals(manifest.buildId, grant.buildId)
             assertEquals(manifest.buildDate, grant.buildDate)
@@ -403,6 +412,8 @@ class RegionCatalogModelsTest {
             server.stop(0)
             val offlineCatalog = caching.fetchCatalog().getOrThrow()
             assertEquals(1, offlineCatalog.regions.size)
+            assertNull(offlineCatalog.regions.first().claimed)
+            assertNull(offlineCatalog.regions.first().availableOnTier)
             assertEquals("in-tamil-nadu", offlineCatalog.regions.first().regionId)
         } finally {
             server.stop(0)

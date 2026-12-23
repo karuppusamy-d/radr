@@ -9,6 +9,8 @@ data class BackendProxyAuthHeaders(
     val playProductId: String? = null,
     val playPurchaseType: String? = null,
 ) {
+    override fun toString() = "BackendProxyAuthHeaders(redacted)"
+
     fun toHeaderMap(): Map<String, String> = buildMap {
         bearerToken?.trim()?.takeIf { it.isNotEmpty() }?.let { put("Authorization", "Bearer $it") }
         appCheckToken?.trim()?.takeIf { it.isNotEmpty() }?.let { put("X-Firebase-AppCheck", it) }

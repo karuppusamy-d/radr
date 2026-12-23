@@ -34,6 +34,7 @@ function resolveDependencies(
 
 function classifyRoutePattern(pathname: string): string {
   if (pathname === "/health") return "/health";
+  if (pathname === "/v1/entitlement") return "/v1/entitlement";
   if (pathname === "/v1/regions/catalog") return "/v1/regions/catalog";
   if (MANIFEST_ROUTE.test(pathname)) return "/v1/regions/:regionId/manifest";
   if (DOWNLOAD_URLS_ROUTE.test(pathname)) return "/v1/regions/:regionId/download-urls";
@@ -114,7 +115,7 @@ export function createWorkerHandler(
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
         if (
-          (routePattern === "/v1/route" ||
+          (routePattern === "/v1/route" || routePattern === "/v1/entitlement" ||
             routePattern === "/v1/regions/:regionId/download-urls") &&
           request.method !== "POST"
         ) {
@@ -126,13 +127,20 @@ export function createWorkerHandler(
           env,
           deps.attestationVerifier,
           deps.playBillingVerifier,
-          startMs
+          startMs,
+          routePattern === "/v1/entitlement"
         );
 
         const rateLimit = await enforceRateLimit(authCtx, env, startMs);
 
         let response: Response;
-        if (routePattern === "/v1/regions/catalog") {
+        if (routePattern === "/v1/entitlement") {
+          response = Response.json({
+            subjectHash: authCtx.subjectHash,
+            tier: authCtx.tier,
+            expiresAtEpochSec: authCtx.expiresAtEpochSec,
+          });
+        } else if (routePattern === "/v1/regions/catalog") {
           response = await handleGetCatalog(authCtx, env, startMs);
         } else if (routePattern === "/v1/regions/:regionId/manifest") {
           response = await handleGetManifest(MANIFEST_ROUTE.exec(pathname)![1]!, authCtx, env, startMs);
