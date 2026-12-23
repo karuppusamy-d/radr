@@ -38,19 +38,37 @@ export function isStadiaProTier(tier: RadrTier): boolean {
   return tier === "PRO_SUBSCRIPTION";
 }
 
+function minuteLimits(env: Env) {
+  return {
+    free: parsePositiveInt(env.FREE_RATE_LIMIT_PER_MIN, DEFAULT_FREE_RATE_LIMIT_PER_MIN, 1, 120),
+    pro: parsePositiveInt(env.PRO_RATE_LIMIT_PER_MIN, DEFAULT_PRO_RATE_LIMIT_PER_MIN, 1, 600),
+  };
+}
+
+// The tier is unknown before Publisher responds. Count attempts independently, including failures.
+export async function enforceBillingLimit(subjectHash: string, env: Env, nowMs: number): Promise<void> {
+  const { free, pro } = minuteLimits(env);
+  const limit = Math.min(free, pro);
+  const subject = env.SUBJECT_QUOTA.getByName(subjectHash);
+  const next = await subject.reserveBilling(Math.floor(nowMs / 60_000), limit, Math.max(free, pro));
+  rateDecision(next, limit, nowMs);
+}
+
 export async function enforceRateLimit(
   ctx: AuthContext,
   env: Env,
   nowMs: number
 ): Promise<RateLimitDecision> {
-  const limit = isR2ProTier(ctx.tier)
-    ? parsePositiveInt(env.PRO_RATE_LIMIT_PER_MIN, DEFAULT_PRO_RATE_LIMIT_PER_MIN, 1, 600)
-    : parsePositiveInt(env.FREE_RATE_LIMIT_PER_MIN, DEFAULT_FREE_RATE_LIMIT_PER_MIN, 1, 120);
+  const { free, pro } = minuteLimits(env);
+  const limit = isR2ProTier(ctx.tier) ? pro : free;
+  const subject = env.SUBJECT_QUOTA.getByName(ctx.subjectHash);
+  const next = await subject.reserve("minute", Math.floor(nowMs / 60_000), limit);
+  return rateDecision(next, limit, nowMs);
+}
 
-  const windowMinute = Math.floor(nowMs / 60_000);
+function rateDecision(next: number | null, limit: number, nowMs: number): RateLimitDecision {
   const secondsIntoWindow = Math.floor((nowMs % 60_000) / 1000);
   const retryAfterSeconds = Math.max(1, 60 - secondsIntoWindow);
-  const next = await env.SUBJECT_QUOTA.getByName(ctx.subjectHash).reserve("minute", windowMinute, limit);
   if (next === null) {
     throw new HttpError(
       429,

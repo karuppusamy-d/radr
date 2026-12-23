@@ -1,5 +1,6 @@
 package com.radr.app.data.entitlement
 
+import com.radr.app.data.navigation.BackendProxyAuthHeaders
 import kotlinx.coroutines.flow.StateFlow
 
 enum class RadrTier {
@@ -63,4 +64,6 @@ data class EntitlementState(
 interface EntitlementRepository {
     val state: StateFlow<EntitlementState>
     suspend fun refresh(): Result<EntitlementState>
+    val purchases: PurchaseController? get() = null
+    fun purchaseHeaders(expectedSubject: String): BackendProxyAuthHeaders = BackendProxyAuthHeaders()
 }

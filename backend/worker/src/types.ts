@@ -54,6 +54,7 @@ export interface AttestationVerifier {
 }
 
 export interface PlayPurchaseInput {
+  subjectHash: string;
   purchaseToken: string;
   productId?: string;
   purchaseType?: "subscription" | "inapp";
@@ -81,6 +82,7 @@ export interface AuthContext {
   tier: RadrTier;
   attestationProvider: "firebase_app_check" | "play_integrity";
   entitlementCached: boolean;
+  expiresAtEpochSec?: number;
 }
 
 export interface RegionArtifact {

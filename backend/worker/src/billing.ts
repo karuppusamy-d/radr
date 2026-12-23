@@ -1,5 +1,6 @@
 import { sha256Hex } from "./crypto.js";
 import { getGoogleOAuthAccessToken } from "./google-auth.js";
+import { enforceBillingLimit } from "./quota.js";
 import {
   HttpError,
   parsePositiveInt,
@@ -22,6 +23,8 @@ interface CachedEntitlement {
 
 interface SubscriptionsV2Response {
   subscriptionState?: string;
+  externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string };
+  acknowledgementState?: string;
   lineItems?: Array<{
     productId?: string;
     expiryTime?: string;
@@ -30,15 +33,24 @@ interface SubscriptionsV2Response {
 
 interface ProductPurchaseResponse {
   purchaseState?: number;
+  obfuscatedExternalAccountId?: string;
+  productId?: string;
+  consumptionState?: number;
   acknowledgementState?: number;
 }
 
-function parseIdSet(raw: string | undefined, defaults: string[]): Set<string> {
+function parseIdSet(raw: string | undefined): Set<string> {
   const entries = (raw ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-  return new Set(entries.length > 0 ? entries : defaults);
+  return new Set(entries);
+}
+
+function configuredProduct(env: Env, id: string, type: string | undefined): boolean {
+  const sub = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS).has(id);
+  const life = parseIdSet(env.PLAY_PRO_LIFETIME_IDS).has(id);
+  return sub !== life && (!type || type === (life ? "inapp" : "subscription"));
 }
 
 function billingUnavailable(): HttpError {
@@ -56,6 +68,15 @@ async function readPurchase<T>(fetcher: typeof fetch, url: string, accessToken: 
   throw billingUnavailable();
 }
 
+async function acknowledge(fetcher: typeof fetch, url: string, token: string) {
+  const response = await fetcher(url + ":acknowledge", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: "{}",
+  }).catch(() => null);
+  if (!response?.ok) throw billingUnavailable();
+}
+
 // Verifies Google Play subscriptions and lifetime one-time unlocks via the Play Developer API.
 export class GooglePlayBillingVerifier implements PlayBillingVerifier {
   private readonly fetcher: typeof fetch;
@@ -70,13 +91,12 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
     nowMs: number
   ): Promise<PurchaseVerificationResult> {
     const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
-    const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS, [
-      "radr_pro_annual",
-      "radr_pro_monthly",
-    ]);
-    const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS, [
-      "radr_pro_lifetime",
-    ]);
+    const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS);
+    const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS);
+    if (!subProductIds.size && !lifetimeProductIds.size) throw billingUnavailable();
+    if (!input.subjectHash || (input.productId && !configuredProduct(env, input.productId, input.purchaseType))) {
+      return { valid: false, tier: "FREE" };
+    }
 
     const accessToken = await getGoogleOAuthAccessToken(
       env,
@@ -102,9 +122,13 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
       )}`;
       const body = await readPurchase<ProductPurchaseResponse>(this.fetcher, url, accessToken);
       if (!body) return { valid: false, tier: "FREE", reason: "Play product receipt check failed" };
-      if (body.purchaseState !== 0) {
+      if (body.purchaseState !== 0 || body.consumptionState === 1 ||
+          (body.productId !== undefined && body.productId !== productId) ||
+          body.obfuscatedExternalAccountId !== input.subjectHash) {
         return { valid: false, tier: "FREE", reason: "Lifetime purchase is not active" };
       }
+      if (body.acknowledgementState === 0) await acknowledge(this.fetcher, url, accessToken);
+      else if (body.acknowledgementState !== 1) throw billingUnavailable();
       return {
         valid: true,
         tier: "PRO_LIFETIME",
@@ -121,21 +145,28 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
       body.subscriptionState === "SUBSCRIPTION_STATE_ACTIVE" ||
       body.subscriptionState === "SUBSCRIPTION_STATE_CANCELED" ||
       body.subscriptionState === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD";
-    if (!activeState) {
+    if (!activeState || body.externalAccountIdentifiers?.obfuscatedExternalAccountId !== input.subjectHash) {
       return { valid: false, tier: "FREE", reason: "Subscription is not active" };
     }
 
     const activeLineItem = body.lineItems?.find((item) => {
-      if (!item.productId || !subProductIds.has(item.productId)) return false;
+      if (!item.productId || !configuredProduct(env, item.productId, "subscription")) return false;
+      if (input.productId && item.productId !== input.productId) return false;
       if (!item.expiryTime) return false;
       const expiryMs = Date.parse(item.expiryTime);
       return Number.isFinite(expiryMs) && expiryMs > nowMs;
     });
-    if (!activeLineItem?.expiryTime) {
+    if (!activeLineItem?.expiryTime || !activeLineItem.productId) {
       return { valid: false, tier: "FREE", reason: "No active Pro subscription line item" };
     }
 
     const expiresAtEpochSec = Math.floor(Date.parse(activeLineItem.expiryTime) / 1000);
+    if (body.acknowledgementState === "ACKNOWLEDGEMENT_STATE_PENDING") {
+      const ackUrl = url.replace("/subscriptionsv2/", "/subscriptions/" + encodeURIComponent(activeLineItem.productId) + "/");
+      await acknowledge(this.fetcher, ackUrl, accessToken);
+    } else if (body.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED") {
+      throw billingUnavailable();
+    }
 
     return {
       valid: true,
@@ -151,7 +182,8 @@ export async function authenticateAndResolveEntitlement(
   env: Env,
   attestationVerifier: AttestationVerifier,
   playBillingVerifier: PlayBillingVerifier,
-  nowMs: number
+  nowMs: number,
+  refresh = false
 ): Promise<AuthContext> {
   const attestation = await attestationVerifier.verify(request, env, nowMs);
   if (!attestation.valid || !attestation.subjectId || !attestation.provider) {
@@ -169,6 +201,17 @@ export async function authenticateAndResolveEntitlement(
   const purchaseType =
     rawType === "inapp" || rawType === "subscription" ? rawType : undefined;
 
+  // Legacy app IDs and caller-chosen Integrity nonces cannot establish ownership.
+  if ((refresh || purchaseToken) && attestation.riderVerified !== true) {
+    throw new HttpError(401, "RIDER_REQUIRED", "Verified rider required");
+  }
+  if (rawType && !purchaseType) throw new HttpError(400, "INVALID_TYPE", "Invalid purchase type");
+  if (refresh && !purchaseToken && (!productId || !purchaseType ||
+      !configuredProduct(env, productId, purchaseType) ||
+      !env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || !env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim())) {
+    throw billingUnavailable();
+  }
+
   // Avoid extra Play Billing calls when no receipt token is attached.
   if (!purchaseToken) {
     return {
@@ -181,12 +224,12 @@ export async function authenticateAndResolveEntitlement(
   }
 
   const receiptDigest = await sha256Hex(
-    `${purchaseToken}:${productId ?? ""}:${purchaseType ?? ""}`
+    JSON.stringify([purchaseToken, productId, purchaseType, env.PLAY_PRO_SUBSCRIPTION_IDS, env.PLAY_PRO_LIFETIME_IDS])
   );
-  const cacheKey = `ent:${subjectHash}:${receiptDigest}`;
+  const cacheKey = `ent:v2:${subjectHash}:${receiptDigest}`;
   const nowSec = Math.floor(nowMs / 1000);
 
-  const cached = await env.ENTITLEMENT_KV.get<CachedEntitlement>(cacheKey, "json");
+  const cached = refresh ? null : await env.ENTITLEMENT_KV.get<CachedEntitlement>(cacheKey, "json");
   if (cached && cached.expiresAtEpochSec > nowSec) {
     return {
       subjectId: attestation.subjectId,
@@ -197,8 +240,9 @@ export async function authenticateAndResolveEntitlement(
     };
   }
 
+  await enforceBillingLimit(subjectHash, env, nowMs);
   const result = await playBillingVerifier.verifyPurchase(
-    { purchaseToken, productId, purchaseType },
+    { purchaseToken, productId, purchaseType, subjectHash },
     env,
     nowMs
   );
@@ -227,6 +271,7 @@ export async function authenticateAndResolveEntitlement(
     subjectId: attestation.subjectId,
     subjectHash,
     tier,
+    expiresAtEpochSec: result.valid ? result.expiresAtEpochSec : undefined,
     attestationProvider: attestation.provider,
     entitlementCached: false,
   };

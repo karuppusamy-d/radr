@@ -1,6 +1,8 @@
 package com.radr.app.data.entitlement
 
 import android.content.Context
+import com.radr.app.data.navigation.BackendProxyAuthProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,5 +23,13 @@ class FossEntitlementRepository : EntitlementRepository {
 }
 
 object EntitlementRepositoryFactory {
+    @Suppress("UNUSED_PARAMETER")
+    fun create(
+        context: Context,
+        subject: StateFlow<String?>,
+        authProvider: BackendProxyAuthProvider,
+        scope: CoroutineScope,
+    ): EntitlementRepository = FossEntitlementRepository()
+
     fun create(@Suppress("UNUSED_PARAMETER") context: Context): EntitlementRepository = FossEntitlementRepository()
 }
