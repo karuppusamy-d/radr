@@ -79,6 +79,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] M6A connects verified Firebase REST sessions and Play App Check to region and Stadia requests, with per-rider quotas in `backend/worker/src/attestation.ts`. See `docs/firebase-setup.md`.
 - [ ] M6B should replace the temporary purchase header extension and wire the entitlement factory in `AppContainer.kt` per `docs/backend-proxy.md`.
 - [ ] Before rollout, validate the configured Play-signed build on a device against a staging Worker, including Keystore restoration after process restart, sign-out, token renewal and separate rider quotas (`docs/firebase-setup.md`).
+- [ ] Ask a signed-in rider to sign in again when their online session has ended. Today the account screen still shows them signed in while online requests fail (`AppContainer.kt` `proxySubject`, `FirebaseProxySession.kt`).
 - [ ] Before production, bind verified Play purchases to the rider in `backend/worker/src/billing.ts`. Test receipt ownership, separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
 

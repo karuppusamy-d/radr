@@ -359,6 +359,7 @@ class FirebaseAuthRestClient(
             val body = response.body.string()
             if (!response.isSuccessful) {
                 val error = runCatching { json.decodeFromString<FirebaseErrorEnvelope>(body).error?.message }.getOrNull()
+                    ?.substringBefore(':')?.trim()
                 if (response.code in 400..403 && error in setOf("INVALID_REFRESH_TOKEN", "TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_GRANT")) {
                     throw InvalidSessionException()
                 }

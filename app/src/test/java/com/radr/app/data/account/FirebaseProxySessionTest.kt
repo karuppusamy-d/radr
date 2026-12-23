@@ -33,6 +33,7 @@ class FirebaseProxySessionTest {
     private var clock = 0L
     private var checks = 0
     private var status = 200
+    private var refreshError = "INVALID_REFRESH_TOKEN"
     private val exchanges = mutableListOf<String>()
     private val auth = FirebaseAuthRestClient(
         apiKey = "test",
@@ -55,7 +56,7 @@ class FirebaseProxySessionTest {
                     if (code == 200) {
                         """{"id_token":"new-${exchanges.size}","user_id":"$uid","refresh_token":"next-$uid","expires_in":"3600"}"""
                     } else {
-                        """{"error":{"message":"INVALID_REFRESH_TOKEN"}}"""
+                        """{"error":{"message":"$refreshError"}}"""
                     }
                 }
                 else -> error("Unexpected Firebase request")
@@ -346,6 +347,52 @@ class FirebaseProxySessionTest {
         assertTrue(runCatching { session.provider().getHeaders() }.exceptionOrNull() is InvalidSessionException)
         assertNull(session.subjects.first())
         assertEquals(0, checks)
+    }
+
+    @Test
+    fun refreshErrorWithDetailStillEndsTheSession() = runTest {
+        createStore()
+        val session = session()
+        account(session).signInWithGoogleIdToken("google")
+        status = 400
+        refreshError = "INVALID_REFRESH_TOKEN : revoked"
+        assertTrue(runCatching { session.provider().getHeaders() }.exceptionOrNull() is InvalidSessionException)
+        assertNull(session.subjects.first())
+    }
+
+    @Test
+    fun onlyANewLoginRejectsARequestWaitingForAttestation() = runTest {
+        createStore()
+        var issued = 0
+        var started = CompletableDeferred<Unit>()
+        var resume = CompletableDeferred<Unit>()
+        val session = session(
+            refresh = { RefreshedToken(uid, "id-${++issued}", "refresh-$issued", "3600") },
+            appCheck = {
+                if (!started.isCompleted) {
+                    started.complete(Unit)
+                    resume.await()
+                }
+                "app"
+            },
+        )
+        val account = account(session)
+        account.signInWithGoogleIdToken("google")
+        val waiting = async { runCatching { session.provider().getHeaders() } }
+        started.await()
+        clock = 3_550_000
+        assertEquals("id-2", session.provider().getHeaders().bearerToken)
+        resume.complete(Unit)
+        assertEquals("id-1", waiting.await().getOrThrow().bearerToken)
+
+        started = CompletableDeferred()
+        resume = CompletableDeferred()
+        val stale = async { runCatching { session.provider().getHeaders() } }
+        started.await()
+        account.signOut()
+        account.signInWithGoogleIdToken("google")
+        resume.complete(Unit)
+        assertTrue(stale.await().exceptionOrNull() is InvalidSessionException)
     }
 
     @Test

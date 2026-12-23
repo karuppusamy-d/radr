@@ -70,8 +70,11 @@ class FirebaseProxySession internal constructor(
             }
             val attestation = appCheck().takeIf { it.isNotBlank() } ?: throw IOException()
             val purchase = purchaseHeaders(subject(uid))
-            // Reject even a sign-out followed by a new login to the same UID during either suspend call.
-            if (session !== login || !store.data.first().matches(uid, bearer.ciphertext) || elapsedMs() >= bearer.expiresAtMs) {
+            // Read the store before comparing logins, so even a new login to the same UID is rejected. A rotated token alone is fine.
+            val current = store.data.first()
+            if (session !== login || current.verifiedFirebaseUid() != uid || current[ENCRYPTED_TOKEN] == null ||
+                elapsedMs() >= bearer.expiresAtMs
+            ) {
                 throw InvalidSessionException()
             }
             BackendProxyAuthHeaders(
