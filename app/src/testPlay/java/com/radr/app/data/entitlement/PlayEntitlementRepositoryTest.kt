@@ -380,7 +380,7 @@ class PlayEntitlementRepositoryTest {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             requests += chain.request()
             Response.Builder().request(chain.request()).code(200).message("OK").protocol(Protocol.HTTP_1_1)
-                .body("""{"subjectHash":"$owner","tier":"PRO_SUBSCRIPTION","expiresAtEpochSec":10}""".toResponseBody())
+                .body("""{"subjectHash":"$owner","tier":"PRO_SUBSCRIPTION","expiresAtEpochSec":10,"addedLater":true}""".toResponseBody())
                 .build()
         }.build()
         var calls = 0

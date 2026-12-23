@@ -41,6 +41,9 @@ internal class WorkerBillingBackend(
 ) : BillingBackend {
     private val endpoint = baseUrl.trimEnd('/') + "/v1/entitlement"
 
+    // Installed apps must keep working when the Worker adds a response field.
+    private val json = Json { ignoreUnknownKeys = true }
+
     override suspend fun verify(subject: String, productId: String, tier: RadrTier, token: String?): Decision {
         val headers = auth.getHeaders().copy(
             playProductId = productId,
@@ -54,7 +57,7 @@ internal class WorkerBillingBackend(
             check(post.url.isHttps && currentSubject() == subject)
             client.newCall(post).execute().use {
                 check(it.isSuccessful) { "Play verification unavailable" }
-                Json.decodeFromString<Decision>(it.body.string())
+                json.decodeFromString<Decision>(it.body.string())
             }
         }
     }

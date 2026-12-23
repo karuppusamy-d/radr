@@ -98,6 +98,8 @@ describe("Play subscription lifecycle", async () => {
 
   it("rejects an active subscription without a verified expiry", async () => {
     const api = await billing(async () => Response.json({
+      externalAccountIdentifiers: { obfuscatedExternalAccountId: owner },
+      acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
       subscriptionState: "SUBSCRIPTION_STATE_ACTIVE", lineItems: [{ productId: "radr_pro_annual" }],
     }));
     expect((await api.catalog()).headers.get("X-Radr-Tier")).toBe("FREE");
