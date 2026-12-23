@@ -146,7 +146,10 @@ it.skipIf(!dir)("installs two builder snapshots via signed local R2 downloads", 
       res.writeHead(response.status).end(body);
     };
     server.on("request", (req, res) => {
-      void serve(req, res).catch(() => failRequest(res));
+      void serve(req, res).catch((error: unknown) => {
+        console.error(error);
+        failRequest(res);
+      });
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");

@@ -43,12 +43,12 @@ fi
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-function preflight(context = "") {
+function preflight(context = "", host = "unix:///local.sock") {
   const result = spawnSync("bash", [join(root, script), "--preflight"], {
     encoding: "utf8",
     env: {
       HOME: root, PATH: join(root, "bin") + ":" + process.env.PATH, ANDROID_HOME: join(root, "sdk"),
-      GRADLE_USER_HOME: root, DOCKER_CONTEXT: context, DOCKER_HOST: "unix:///local.sock",
+      GRADLE_USER_HOME: root, DOCKER_CONTEXT: context, DOCKER_HOST: host,
     },
   });
   if (result.error) throw result.error;
@@ -57,6 +57,13 @@ function preflight(context = "") {
 
 it.each(["remote", "broken"])("rejects a %s Docker context despite a local DOCKER_HOST", (context) => {
   const result = preflight(context);
+  expect(result.stdout).not.toContain("daemon access");
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("Docker");
+});
+
+it("rejects a remote DOCKER_HOST without a context", () => {
+  const result = preflight("", "tcp://builder.invalid:2375");
   expect(result.stdout).not.toContain("daemon access");
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain("Docker");
