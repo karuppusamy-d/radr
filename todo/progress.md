@@ -31,7 +31,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Extend Sidecar v1 additively with rider pose and leg length, route polyline, corridor geometry, theme tokens and HUD style, with golden tests (`docs/specs/sidecar-protocol.md`).
 - [x] Rebuild the phone UI as Material 3 (Explore, Saved, Studio, Settings; Dark/Light and four seeds) with Theme Studio, layer presets, saved pins, ride log and GPX, and local-first Account & Cloud Sync (`docs/m3-hud-prototype-implementation.md`).
 - [x] Build the watch Chase Radar (2D/3D canvas, perimeter progress, N pip, tap controls, Turn-Only, ambient wireframe) on Wear Compose M3 1.7.2.
-- [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`; sign-in currently reports "not configured" (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
+- [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`. Firebase sign-in works independently of sync (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
 - [ ] Find offline data sources for the Live Traffic Flow and Terrain Contours overlays, or hide those toggles (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
 - [ ] Add a `TEST_HAPTIC` sidecar command for the prototype's Test Buzz button on the Watch Sidecar screen (`core/protocol`, `ui/settings/SettingsScreens.kt`).
 - [ ] Persist whether a recovered ride used live GPS so Resume restarts it the same way; today Resume always replays, as in M2 (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
@@ -77,7 +77,10 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 ### v1 open-core M5 - Backend Proxy
 - [x] Align the Worker with the M2 pack schemas and M4 HTTP contract, including manifest reads, signed file selection, atomic claims and the 90-day Free fallback. See `docs/backend-proxy.md`.
 - [x] Connect `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` in `AppContainer` and align catalog and storage HTTP retry handling.
-- [ ] In M6, supply live attestation and purchase tokens and bind quotas to a stable verified installation or user identity in `backend/worker/src/attestation.ts`.
+- [x] M6A connects verified Firebase REST sessions and Play App Check to region and Stadia requests, with per-rider quotas in `backend/worker/src/attestation.ts`. See `docs/firebase-setup.md`.
+- [ ] M6B should replace the temporary purchase header extension and wire the entitlement factory in `AppContainer.kt` per `docs/backend-proxy.md`.
+- [ ] Before rollout, validate the configured Play-signed build on a device against a staging Worker, including Keystore restoration after process restart, sign-out, token renewal and separate rider quotas (`docs/firebase-setup.md`).
+- [ ] Ask a signed-in rider to sign in again when their online session has ended. Today the account screen still shows them signed in while online requests fail (`AppContainer.kt` `proxySubject`, `FirebaseProxySession.kt`).
 - [ ] Before production, bind verified Play purchases to the rider in `backend/worker/src/billing.ts`. Test receipt ownership, separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md`.
 

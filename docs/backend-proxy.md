@@ -1,12 +1,12 @@
 # Radr Backend Proxy (Cloudflare Worker + Private R2 + Stadia Maps)
 
-Last updated: 2026-12-20. This document specifies the architecture, deployment setup, Cloudflare bindings, secrets, privacy rules, and HTTP API contract for the Milestone 5 backend proxy under `backend/worker/` and the Android client proxy seam under `app/src/main/java/com/radr/app/data/navigation/`.
+This document specifies the architecture, deployment setup, Cloudflare bindings, secrets, privacy rules, and HTTP API contract for the backend proxy under `backend/worker/` and the Android client proxy seam under `app/src/main/java/com/radr/app/data/navigation/`.
 
 ## Architecture Overview
 
 Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_API_KEY` is always empty in `release` builds) and stores regional offline packs (`map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`) in a private Cloudflare R2 bucket. The Cloudflare Worker in `backend/worker/` sits in front of both R2 and Stadia Maps to enforce client attestation, Google Play Billing entitlements, tier quotas, rate limits, and privacy-safe logging.
 
-- **Attestation and entitlement middleware**: Verifies Firebase App Check RS256 JWTs (`X-Firebase-AppCheck` or `Authorization: Bearer`) or Google Play Integrity tokens (`X-Play-Integrity-Token`) alongside optional Google Play Billing receipts (`X-Play-Purchase-Token`), caching verified tiers in `ENTITLEMENT_KV` with a short TTL (default 300 seconds).
+- **Attestation and entitlement middleware**: Requires a verified Firebase ID token and one app attestation (Firebase App Check or raw Play Integrity) alongside optional Google Play Billing receipts (`X-Play-Purchase-Token`), caching verified tiers in `ENTITLEMENT_KV` with a short TTL (default 300 seconds).
 - **Private R2 presigning**: Serves `GET /v1/regions/catalog`, `GET /v1/regions/:regionId/manifest` and `POST /v1/regions/:regionId/download-urls`, issuing short-lived AWS Signature Version 4 (S3v4) presigned GET URLs using Web Crypto (`crypto.subtle`) with read-only bucket credentials.
 - **Stadia Maps proxy**: Proxies `POST /v1/route` (Valhalla) and `GET /v1/search` (Pelias v2 Search and Autocomplete v2) using the server-side `STADIA_MAPS_API_KEY` sent via `Authorization: Stadia-Auth <key>` so the key never appears in upstream URLs.
 - **Zero-PII observability**: Logs only request metadata (request ID, method, route pattern, status, duration, tier, 8-char subject hash prefix, and error code). Raw search queries, latitude/longitude coordinates, JWTs, purchase tokens, API keys, and S3v4 signatures are never logged and are actively redacted from error diagnostics.
@@ -50,10 +50,12 @@ Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md)
 | Binding | Type | Purpose |
 |---|---|---|
 | `REGION_BUCKET` | R2 Bucket | Private `radr-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
-| `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:<subjectHash>:<receiptDigest>`), Firebase App Check JWKS, and Google OAuth2 service account tokens. |
+| `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:<subjectHash>:<receiptDigest>`), separate Firebase Auth and App Check JWKS, and Google OAuth2 service account tokens. |
 | `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
 
-Before enabling production traffic, wire a stable verified user or installation ID into the attestation result. The current App Check subject identifies the app, and a Play Integrity nonce can change across requests. Neither alone supports reliable per-rider quotas. M6 must supply this identity alongside the live token provider. The integration tests use deterministic rider IDs. Before release, also bind each purchase to its verified owner. The receipt cache key alone does not enforce ownership.
+The Worker [checks Firebase ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) against Google's Secure Token signing keys. It checks the project issuer and audience, UID, issuance, authentication and expiry times, verified email and sign-in provider (password or Google, single tenant). It [verifies App Check](https://firebase.google.com/docs/app-check/custom-resource-backend) against a separate key set, project number and exact Android app ID. Raw Play Integrity verification remains available alongside a Firebase ID token. A package name, app ID, nonce or client-supplied user ID alone cannot establish a rider.
+
+After both checks succeed, `ProductionAttestationVerifier` returns `riderVerified: true` and `subjectId` equal to `firebase:<projectId>:<uid>`, preserving UID case. The existing SHA-256 subject hash selects the quota object across devices and token refreshes. Old app-wide or nonce-based counters cannot be attributed to individual riders. The Worker verifies signed tokens locally and does not query account revocation status on each request. Deploy the client and Worker contract together because app-only requests now fail with HTTP 401.
 
 ### Non-Secret Environment Variables (`[vars]` in `wrangler.toml`)
 
@@ -81,6 +83,8 @@ Never commit secrets to git. Upload each secret with `npx wrangler secret put <N
 - `R2_ACCOUNT_ID`: Cloudflare account ID used to build `<accountId>.r2.cloudflarestorage.com`.
 - `R2_ACCESS_KEY_ID`: Scoped read-only R2 S3 API access key ID for `REGION_BUCKET`.
 - `R2_SECRET_ACCESS_KEY`: Scoped read-only R2 S3 API secret key for `REGION_BUCKET`.
+- `FIREBASE_PROJECT_ID` identifies the Firebase Auth project used by the Play build.
+- `FIREBASE_APP_ID` identifies the registered Android app allowed to present App Check tokens.
 - `FIREBASE_PROJECT_NUMBER`: Numeric Firebase project number used to verify App Check JWT `iss` and `aud`.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL`: Google Cloud service account email authorized for Google Play Developer API and Play Integrity API.
 - `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`: PKCS#8 PEM private key for the service account above.
@@ -89,18 +93,18 @@ Never commit secrets to git. Upload each secret with `npx wrangler secret put <N
 
 ## Request Headers
 
-All `/v1/*` endpoints require a valid client attestation header and accept optional Play Billing receipt headers:
+All protected endpoints require both rider authentication and one app attestation. Play Billing receipt headers are optional.
 
 | Header | Required | Description |
 |---|---|---|
-| `X-Firebase-AppCheck` | Yes (or `Authorization: Bearer` or `X-Play-Integrity-Token`) | Firebase App Check RS256 JWT verified against Firebase JWKS. |
-| `Authorization` | Optional | `Bearer <jwt>` accepted as an alias for `X-Firebase-AppCheck`. |
+| `Authorization` | Yes | `Bearer <Firebase ID token>` from the verified REST sign-in session. |
+| `X-Firebase-AppCheck` | Yes unless supplying raw Play Integrity | App Check RS256 JWT obtained through Play Integrity in the Play build. |
 | `X-Play-Integrity-Token` | Optional | Raw Google Play Integrity token decoded via Play Integrity API when App Check is not used. |
 | `X-Play-Purchase-Token` | Optional | Google Play Billing purchase token verified via Play Developer API to resolve `PRO_SUBSCRIPTION` or `PRO_LIFETIME`. |
 | `X-Play-Product-Id` | Optional | Play Store product ID associated with `X-Play-Purchase-Token` (required for `inapp` lifetime unlocks). |
 | `X-Play-Purchase-Type` | Optional | `"subscription"` or `"inapp"`. |
 
-A canceled subscription keeps its Pro benefits until the paid period expires. Subscriptions require a matching product and a future expiry, even when the KV entry must be stored longer. Temporary Play verification failures return HTTP 503 (`BILLING_UNAVAILABLE`) without caching a Free decision. Unknown App Check key IDs can trigger a JWKS refresh once the cached key set is at least one minute old.
+A canceled subscription keeps its Pro benefits until the paid period expires. Subscriptions require a matching product and a future expiry, even when the KV entry must be stored longer. Temporary Play verification failures return HTTP 503 (`BILLING_UNAVAILABLE`) without caching a Free decision. Unknown App Check key IDs can trigger a JWKS refresh once the cached key set is at least one minute old. Each isolate also keeps the current key sets in memory until they expire, so concurrent requests share one refresh and a failed KV write does not reject a valid token.
 
 ## HTTP API Contract
 
@@ -222,7 +226,13 @@ The Android `:app` module integrates with the backend proxy without breaking loc
 - `StadiaValhallaRoutingProvider` and `StadiaPeliasGeocoder` select direct Stadia requests when `apiKey` is non-blank (local debug), switch to `BackendProxyConfig` with auth headers when `apiKey` is blank and `proxyConfig` is configured (release builds), and preserve offline/local fallback behavior when neither is configured.
 - `StadiaPeliasGeocoder.parsePeliasGeoJson` accepts both Pelias v1 (`id`, `label`) and Stadia Geocoding v2 (`gid`, `formatted_address_line`, `coarse_location`) feature properties.
 - `AppContainer` shares the same `BackendProxyConfig` with the region client. Its `RegionAuthHeadersProvider` reads fresh headers for each catalog, manifest and grant request. Region, route and search proxy clients reject redirects to keep attestation and purchase headers on the configured origin. The separate R2 downloader receives only the signed URL and grant headers. Worker grants sign the host and require no extra headers, so the downloader can set its own Range header.
-- Milestone 6 wires the `play` flavor's live Firebase App Check / Play Integrity token provider and Google Play Billing receipt tokens into `BackendProxyAuthProvider` inside `AppContainer`.
+- See [Play proxy setup](firebase-setup.md#7-play-proxy-access) for credentials, renewal, sign-out and offline behavior. The shared offline catalog omits rider-specific claims and availability.
+
+### M6B ownership contract
+
+`AppContainer.proxySubject` is a nullable state flow of the same subject string for the locally verified session. It is null without a usable configured session. The Worker independently derives identity from the signed token. Require `riderVerified === true` before accepting a receipt, and compare the verified Play account binding to the lowercase hexadecimal SHA-256 of the UTF-8 subject. Receipt ownership and billing implementation belong to M6B.
+
+M6B should pass `appContext, proxySubject, proxyAuth, appScope` to both flavors of `EntitlementRepositoryFactory.create` and remove the temporary empty `purchaseHeaders` extension in `AppContainer.kt`. Use `proxyAuth.getHeaders()` for fresh nonbilling credentials on the entitlement request. For region and Stadia requests, the session calls `entitlements.purchaseHeaders(expectedSubject)` with the original subject. Return empty headers for an absent or mismatched owner, and clear purchase state on account changes. Only `playPurchaseToken`, `playProductId` and `playPurchaseType` are copied. A session change during refresh, attestation or purchase lookup aborts header assembly.
 
 ## License
 

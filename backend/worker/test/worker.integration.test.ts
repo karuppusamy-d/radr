@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProductionAttestationVerifier } from "../src/attestation.js";
 import { GooglePlayBillingVerifier } from "../src/billing.js";
-import { base64UrlEncodeBytes, base64UrlEncodeJson } from "../src/crypto.js";
+import { base64UrlEncodeBytes, base64UrlEncodeJson, sha256Hex } from "../src/crypto.js";
 import { createWorkerHandler } from "../src/worker.js";
 import {
   createTestEnv,
@@ -57,10 +57,10 @@ describe("Radr backend proxy Worker integration", () => {
     expect(result.status).toBe(401);
   });
 
-  it("verifies real RS256 Firebase App Check JWTs against JWKS", async () => {
+  async function credentials(maxAge = 3600) {
     const nowMs = Date.UTC(2026, 11, 20, 9, 0, 0);
     const nowSec = Math.floor(nowMs / 1000);
-    const { env } = createTestEnv(() => nowMs);
+    const { env, entitlementKv } = createTestEnv(() => nowMs);
 
     const keyPair = (await crypto.subtle.generateKey(
       {
@@ -85,20 +85,48 @@ describe("Radr backend proxy Worker integration", () => {
       iat: nowSec - 10,
       exp: nowSec + 600,
     };
-    async function signToken(typ: string) {
-      const signingInput = `${base64UrlEncodeJson({ ...header, typ })}.${base64UrlEncodeJson(payload)}`;
+    env.FIREBASE_PROJECT_ID = "radr-prod";
+    env.FIREBASE_APP_ID = payload.sub;
+    const riderKey = await crypto.subtle.generateKey({
+      name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256",
+    }, true, ["sign", "verify"]) as CryptoKeyPair;
+    const riderJwk = await crypto.subtle.exportKey("jwk", riderKey.publicKey);
+    async function signToken(typ: string, claims: object = payload, signingKey = keyPair.privateKey) {
+      const signingInput = `${base64UrlEncodeJson({ ...header, typ })}.${base64UrlEncodeJson(claims)}`;
       const sigBuffer = await crypto.subtle.sign(
         { name: "RSASSA-PKCS1-v1_5" },
-        keyPair.privateKey,
+        signingKey,
         new TextEncoder().encode(signingInput)
       );
       return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sigBuffer))}`;
     }
     const jwt = await signToken("JWT");
 
+    const rider = {
+      iss: "https://securetoken.google.com/radr-prod", aud: "radr-prod", sub: "rider-A",
+      email_verified: true, firebase: { sign_in_provider: "password" },
+      iat: nowSec - 5, exp: nowSec + 300, auth_time: nowSec - 20,
+    };
+    const idToken = await signToken("JWT", rider, riderKey.privateKey);
+    const Authorization = `Bearer ${idToken}`;
+    let authFetches = 0;
     let jwksFetches = 0;
     const verifier = new ProductionAttestationVerifier(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/jwk/securetoken@system.gserviceaccount.com")) {
+        authFetches++;
+        return Response.json({ keys: [{ ...riderJwk, kid: header.kid }] }, {
+          headers: { "Cache-Control": `public, max-age=${maxAge}` },
+        });
+      }
+      if (url.includes(":decodeIntegrityToken")) {
+        return Response.json({ tokenPayloadExternal: {
+          requestDetails: { requestPackageName: "com.radr.app", timestampMillis: String(nowMs), nonce: "changing" },
+          appIntegrity: { appRecognitionVerdict: "PLAY_RECOGNIZED", packageName: "com.radr.app" },
+          deviceIntegrity: { deviceRecognitionVerdict: ["MEETS_DEVICE_INTEGRITY"] },
+        } });
+      }
       if (url.includes("/jwks")) {
         jwksFetches++;
         if (jwksFetches === 2) return new Response(null, { status: 503 });
@@ -108,36 +136,173 @@ describe("Radr backend proxy Worker integration", () => {
     });
 
     const req = new Request("https://proxy.radr.test/v1/regions/catalog", {
-      headers: { "X-Firebase-AppCheck": jwt },
+      headers: { Authorization, "X-Firebase-AppCheck": jwt },
     });
+    const verify = (headers: Record<string, string>) => verifier.verify(new Request(req.url, { headers }), env, nowMs);
+    const withRider = async (changes: object) => verify({
+      Authorization: `Bearer ${await signToken("JWT", { ...rider, ...changes }, riderKey.privateKey)}`,
+      "X-Firebase-AppCheck": jwt,
+    });
+    return {
+      nowMs, nowSec, env, entitlementKv, verifier, req, verify, withRider, signToken, jwt, Authorization, header,
+      payload, rider, riderKey, authFetches: () => authFetches, jwksFetches: () => jwksFetches,
+    };
+  }
+
+  it("coalesces cold JWKS bursts despite delayed KV visibility", async () => {
+    const { verifier, env, entitlementKv, req, nowMs, authFetches, jwksFetches } = await credentials();
+    vi.spyOn(entitlementKv, "get").mockResolvedValue(null);
+    const put = vi.spyOn(entitlementKv, "put");
+    const results = await Promise.all(Array.from({ length: 8 }, () => verifier.verify(req.clone(), env, nowMs)));
+    expect(authFetches()).toBe(1);
+    expect(jwksFetches()).toBe(1);
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(results.every(result => result.riderVerified)).toBe(true);
+  });
+
+  it("verifies signatures despite KV write failures and expires local keys on time", async () => {
+    const { verifier, env, entitlementKv, req, nowMs, authFetches, jwksFetches, Authorization, signToken, payload, riderKey } =
+      await credentials(60);
+    vi.spyOn(entitlementKv, "put").mockRejectedValue(new Error("KV rate limit"));
+    expect((await verifier.verify(req, env, nowMs)).riderVerified).toBe(true);
+    const invalid = new Request(req.url, {
+      headers: { Authorization, "X-Firebase-AppCheck": await signToken("JWT", payload, riderKey.privateKey) },
+    });
+    expect((await verifier.verify(invalid, env, nowMs + 59_999)).valid).toBe(false);
+    expect(authFetches()).toBe(1);
+    expect((await verifier.verify(req, env, nowMs + 60_000)).riderVerified).toBe(true);
+    expect(authFetches()).toBe(2);
+    expect(jwksFetches()).toBe(1);
+  });
+
+  it("serves cached keys without waiting for a load abandoned by a cancelled request", async () => {
+    const { verifier, env, entitlementKv, req, nowMs, authFetches } = await credentials();
+    const save = entitlementKv.put.bind(entitlementKv);
+    const put = vi.spyOn(entitlementKv, "put").mockImplementation((key, ...rest) =>
+      key === "firebase-auth:jwks" ? new Promise<void>(() => {}) : save(key, ...rest));
+    void verifier.verify(req.clone(), env, nowMs);
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const timer = vi.spyOn(globalThis, "setTimeout");
+    try {
+      expect((await verifier.verify(req, env, nowMs)).riderVerified).toBe(true);
+      expect(timer).not.toHaveBeenCalled();
+    } finally {
+      timer.mockRestore();
+    }
+    expect(authFetches()).toBe(1);
+  });
+
+  it("honors a JWKS lifetime shorter than the minimum KV TTL", async () => {
+    const { verifier, env, entitlementKv, req, nowMs, authFetches } = await credentials(2);
+    expect((await verifier.verify(req, env, nowMs)).valid).toBe(true);
+    expect(entitlementKv.keys()).not.toContain("firebase-auth:jwks");
+    expect((await verifier.verify(req, env, nowMs + 1_999)).valid).toBe(true);
+    expect(authFetches()).toBe(1);
+    expect((await verifier.verify(req, env, nowMs + 2_000)).valid).toBe(true);
+    expect(authFetches()).toBe(2);
+  });
+
+  it("uses one quota per verified rider across ID token refreshes on the same app", async () => {
+    const {
+      nowMs, nowSec, env, verifier, req, withRider, signToken, jwt, payload, rider, riderKey, authFetches, jwksFetches,
+    } = await credentials();
     const first = await verifier.verify(req, env, nowMs);
     expect(first.valid).toBe(true);
-    expect(first.subjectId).toBe("1:123456789012:android:abcdef123456");
+    expect(first.subjectId).toBe("firebase:radr-prod:rider-A");
+    expect(first.riderVerified).toBe(true);
+    expect(first.appId).toBe(payload.sub);
+    expect(first.expiresAtEpochSec).toBe(rider.exp);
     expect(first.provider).toBe("firebase_app_check");
-    expect(jwksFetches).toBe(1);
+    expect(jwksFetches()).toBe(1);
 
     // Second verification reuses JWKS from ENTITLEMENT_KV without refetching.
     const second = await verifier.verify(req, env, nowMs + 10_000);
     expect(second.valid).toBe(true);
-    expect(jwksFetches).toBe(1);
+    expect(jwksFetches()).toBe(1);
 
+    expect((await withRider({ iat: nowSec })).subjectId).toBe(first.subjectId);
+    expect((await withRider({ sub: "rider-B", firebase: { sign_in_provider: "google.com" } })).subjectId)
+      .toBe("firebase:radr-prod:rider-B");
+    expect(authFetches()).toBe(1);
+
+    env.FREE_RATE_LIMIT_PER_MIN = "1";
+    const worker = createWorkerHandler({
+      attestationVerifier: verifier, now: () => nowMs, logger: new MemoryLogger(),
+    });
+    const catalog = async (sub: string) => {
+      const renewed = await signToken("JWT", { ...rider, sub, iat: nowSec }, riderKey.privateKey);
+      return worker.fetch(new Request(req.url, {
+        headers: { Authorization: `Bearer ${renewed}`, "X-Firebase-AppCheck": jwt, "X-Rider-Id": "ignored" },
+      }), env);
+    };
+    expect((await worker.fetch(req, env)).status).toBe(200);
+    expect((await catalog("rider-A")).status).toBe(429);
+    expect((await catalog("rider-B")).status).toBe(200);
+  });
+
+  it("rejects missing credentials, invalid claims and signatures from the wrong key set", async () => {
+    const { nowSec, verify, withRider, jwt, Authorization, signToken, riderKey, rider, payload } = await credentials();
+    for (const claims of [
+      { sub: "" }, { exp: nowSec }, { iat: nowSec + 90 }, { auth_time: nowSec + 10 },
+      { aud: "another" }, { iss: "another" }, { email_verified: false },
+      { firebase: { sign_in_provider: "anonymous" } }, { firebase: { sign_in_provider: "password", tenant: "other" } },
+    ]) {
+      const invalid = await withRider(claims);
+      expect(invalid.valid).toBe(false);
+      expect(invalid.riderVerified).toBeUndefined();
+    }
+    const invalidHeaders: Record<string, string>[] = [
+      { Authorization }, { Authorization: `Bearer ${jwt}` }, { "X-Firebase-AppCheck": jwt },
+      { "X-Play-Integrity-Token": "nonce-only" }, { Authorization, "X-Firebase-AppCheck": "bad!.payload.signature" },
+      { Authorization, "X-Firebase-AppCheck": await signToken("JWT", { ...payload, sub: "other-app" }) },
+      { Authorization, "X-Firebase-AppCheck": await signToken("JWT", payload, riderKey.privateKey) },
+      { Authorization: `Bearer ${await signToken("JWT", rider)}`, "X-Firebase-AppCheck": jwt },
+    ];
+    for (const headers of invalidHeaders) {
+      const invalid = await verify(headers);
+      expect(invalid.valid).toBe(false);
+      expect(invalid.riderVerified).toBeUndefined();
+      expect(invalid.subjectId).toBeUndefined();
+    }
+  });
+
+  it("keeps the same rider across app attestation methods and ignores the Integrity nonce", async () => {
+    const { nowSec, env, verify, Authorization, jwt } = await credentials();
+    const first = await verify({ Authorization, "X-Firebase-AppCheck": jwt });
+    env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "test@example.invalid";
+    env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY = "unused";
+    const scope = await sha256Hex("test@example.invalid:https://www.googleapis.com/auth/playintegrity");
+    await env.ENTITLEMENT_KV.put(`google-oauth:${scope.slice(0, 16)}`, JSON.stringify({
+      accessToken: "test", expiresAtEpochSec: nowSec + 3600,
+    }));
+    const integrity = await verify({ Authorization, "X-Play-Integrity-Token": "test" });
+    expect(integrity.subjectId).toBe(first.subjectId);
+    expect(integrity.riderVerified).toBe(true);
+  });
+
+  it("limits App Check key rotation retries independently of the Auth key set", async () => {
+    const { nowMs, nowSec, verifier, env, req, jwt, Authorization, header, signToken, payload, jwksFetches } = await credentials();
+    expect((await verifier.verify(req, env, nowMs)).valid).toBe(true);
     const unknownKey = new Request(req.url, {
-      headers: { "X-Firebase-AppCheck": [base64UrlEncodeJson({ ...header, kid: "unknown" }), ...jwt.split(".").slice(1)].join(".") },
+      headers: { Authorization, "X-Firebase-AppCheck": [base64UrlEncodeJson({ ...header, kid: "unknown" }), ...jwt.split(".").slice(1)].join(".") },
     });
     expect((await verifier.verify(unknownKey, env, nowMs + 10_000)).valid).toBe(false);
-    expect(jwksFetches).toBe(1);
+    expect(jwksFetches()).toBe(1);
     expect((await verifier.verify(unknownKey, env, nowMs + 61_000)).valid).toBe(false);
-    expect(jwksFetches).toBe(2);
+    expect(jwksFetches()).toBe(2);
     expect((await verifier.verify(unknownKey, env, nowMs + 62_000)).valid).toBe(false);
     expect((await verifier.verify(req, env, nowMs + 62_000)).valid).toBe(true);
-    expect.soft(jwksFetches).toBe(2);
+    expect.soft(jwksFetches()).toBe(2);
     expect((await verifier.verify(unknownKey, env, nowMs + 121_000)).valid).toBe(false);
-    expect(jwksFetches).toBe(3);
+    expect(jwksFetches()).toBe(3);
 
-    const wrongType = new Request(req.url, { headers: { "X-Firebase-AppCheck": await signToken("other") } });
+    const wrongType = new Request(req.url, { headers: { Authorization, "X-Firebase-AppCheck": await signToken("other") } });
     expect((await verifier.verify(wrongType, env, nowMs)).valid).toBe(false);
 
-    // Expired token is rejected.
+    const expiredApp = new Request(req.url, {
+      headers: { Authorization, "X-Firebase-AppCheck": await signToken("JWT", { ...payload, exp: nowSec }) },
+    });
+    expect((await verifier.verify(expiredApp, env, nowMs)).valid).toBe(false);
     const expired = await verifier.verify(req, env, nowMs + 700_000);
     expect(expired.valid).toBe(false);
     expect(expired.reason).toContain("expired");

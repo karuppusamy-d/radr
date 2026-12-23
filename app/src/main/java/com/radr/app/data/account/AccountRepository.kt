@@ -2,6 +2,7 @@ package com.radr.app.data.account
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.onEach
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-private val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_account")
+internal val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_account")
 
 private val NAME_SEPARATOR = Regex("\\s+")
 private val EMAIL_PATTERN = Regex("^[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
@@ -44,7 +45,12 @@ data class PendingEmailVerification(
     val displayName: String?,
     val idToken: String,
     val verificationEmailSent: Boolean,
-)
+    internal val refreshToken: String? = null,
+    // Copies keep this identity; a repeated sign-in gets a new one even when Firebase returns equal values.
+    internal val challenge: Any = Any(),
+) {
+    override fun toString() = "PendingEmailVerification(redacted)"
+}
 
 data class AccountState(
     val isSignedIn: Boolean = false,
@@ -167,6 +173,7 @@ class LocalFirstAccountRepository(
     private val dataStore: DataStore<Preferences>,
     private val backend: CloudSyncBackend = UnconfiguredCloudSyncBackend,
     private val firebaseAuth: FirebaseAuthClient = FirebaseAuthRestClient(apiKey = ""),
+    private val proxySession: FirebaseProxySession? = null,
 ) : AccountRepository {
     constructor(
         context: Context,
@@ -199,6 +206,8 @@ class LocalFirstAccountRepository(
         if (result is AccountResult.Success && backend.isConfigured) {
             _pendingVerification.value = null
             dataStore.edit { prefs ->
+                clearProxySession(prefs)
+                prefs.remove(KEY_UID)
                 prefs[KEY_SIGNED_IN] = true
                 prefs[KEY_EMAIL_VERIFIED] = true
                 prefs[KEY_IS_GUEST] = false
@@ -272,7 +281,10 @@ class LocalFirstAccountRepository(
         }
         return when (response) {
             FirebaseAuthResponse.VerificationEmailSent -> {
-                _pendingVerification.value = pending.copy(verificationEmailSent = true)
+                val current = _pendingVerification.value
+                if (current?.challenge !== pending.challenge ||
+                    !_pendingVerification.compareAndSet(current, current.copy(verificationEmailSent = true))
+                ) return AccountResult.Failed(NO_PENDING_VERIFICATION_MESSAGE)
                 AccountResult.Info("Verification email resent to ${pending.email}. Check your inbox or spam folder.")
             }
             is FirebaseAuthResponse.NotConfigured -> AccountResult.NotConfigured(response.message)
@@ -283,11 +295,16 @@ class LocalFirstAccountRepository(
 
     override suspend fun checkEmailVerification(): AccountResult {
         val pending = _pendingVerification.value ?: return AccountResult.Failed(NO_PENDING_VERIFICATION_MESSAGE)
+        return checkEmailVerification(pending)
+    }
+
+    private suspend fun checkEmailVerification(pending: PendingEmailVerification): AccountResult {
         val response = try {
             firebaseAuth.checkEmailVerified(
                 idToken = pending.idToken,
                 fallbackEmail = pending.email,
                 fallbackDisplayName = pending.displayName,
+                fallbackRefreshToken = pending.refreshToken,
             )
         } catch (e: CancellationException) {
             throw e
@@ -295,7 +312,7 @@ class LocalFirstAccountRepository(
             FirebaseAuthResponse.Error(GENERIC_FAILURE_MESSAGE)
         }
         return when (response) {
-            is FirebaseAuthResponse.Authenticated -> handleFirebaseAuthResponse(response)
+            is FirebaseAuthResponse.Authenticated -> handleFirebaseAuthResponse(response, pending)
             is FirebaseAuthResponse.EmailVerificationRequired -> {
                 AccountResult.Failed("Email is not verified yet. Open the link in ${pending.email} and tap again.")
             }
@@ -308,6 +325,7 @@ class LocalFirstAccountRepository(
     override suspend fun applyEmailVerificationCode(rawLinkOrCode: String): AccountResult {
         val parsed = AuthActionLinkParser.parse(rawLinkOrCode)
             ?: return AccountResult.Failed(INVALID_ACTION_CODE_MESSAGE)
+        val pending = _pendingVerification.value
         val response = try {
             firebaseAuth.applyEmailVerificationCode(parsed.oobCode)
         } catch (e: CancellationException) {
@@ -317,17 +335,12 @@ class LocalFirstAccountRepository(
         }
         return when (response) {
             is FirebaseAuthResponse.EmailVerified -> {
-                val pending = _pendingVerification.value
-                val matchesPending = pending != null &&
+                val matchesPending = pending != null && _pendingVerification.value?.challenge === pending.challenge &&
                     response.email.isNotBlank() &&
                     response.email.equals(pending.email, ignoreCase = true)
                 if (matchesPending) {
-                    val checked = checkEmailVerification()
+                    val checked = checkEmailVerification(pending)
                     if (checked is AccountResult.Success) return checked
-                }
-                // Preserve unrelated pending verification state when a different account was verified.
-                if (pending == null) {
-                    _pendingVerification.value = null
                 }
                 val emailLabel = response.email.ifBlank { "Your email" }
                 AccountResult.Info("$emailLabel is verified! Sign in with your email and password.")
@@ -401,6 +414,10 @@ class LocalFirstAccountRepository(
         }
     }
 
+    private fun clearProxySession(prefs: MutablePreferences) {
+        if (proxySession != null) proxySession.clear(prefs) else prefs.remove(FirebaseProxySession.ENCRYPTED_TOKEN)
+    }
+
     override suspend fun continueAsGuest() {
         _pendingVerification.value = null
         dataStore.edit { prefs ->
@@ -408,6 +425,7 @@ class LocalFirstAccountRepository(
             prefs.remove(KEY_EMAIL_VERIFIED)
             prefs[KEY_IS_GUEST] = true
             prefs[KEY_AUTH_GATE_DONE] = true
+            clearProxySession(prefs)
             prefs.remove(KEY_UID)
             prefs.remove(KEY_EMAIL)
             prefs.remove(KEY_DISPLAY_NAME)
@@ -422,6 +440,7 @@ class LocalFirstAccountRepository(
         dataStore.edit { prefs ->
             prefs.remove(KEY_SIGNED_IN)
             prefs.remove(KEY_EMAIL_VERIFIED)
+            clearProxySession(prefs)
             prefs.remove(KEY_UID)
             prefs.remove(KEY_EMAIL)
             prefs.remove(KEY_DISPLAY_NAME)
@@ -454,15 +473,30 @@ class LocalFirstAccountRepository(
         return result
     }
 
-    private suspend fun handleFirebaseAuthResponse(response: FirebaseAuthResponse): AccountResult = when (response) {
-        is FirebaseAuthResponse.Authenticated -> {
-            _pendingVerification.value = null
+    private suspend fun handleFirebaseAuthResponse(
+        response: FirebaseAuthResponse,
+        pending: PendingEmailVerification? = null,
+    ): AccountResult = when (response) {
+        is FirebaseAuthResponse.Authenticated -> if (!response.session.emailVerified || response.session.uid.isBlank()) {
+            AccountResult.Failed(GENERIC_FAILURE_MESSAGE)
+        } else {
             val session = response.session
+            var installed = false
             dataStore.edit { prefs ->
+                // Consume the original challenge inside the serialized account edit. A resend may have updated its sent flag.
+                if (pending != null) {
+                    val current = _pendingVerification.value
+                    if (current?.challenge !== pending.challenge || session.uid != pending.uid ||
+                        !_pendingVerification.compareAndSet(current, null)
+                    ) return@edit
+                } else {
+                    _pendingVerification.value = null
+                }
                 prefs[KEY_SIGNED_IN] = true
                 prefs[KEY_EMAIL_VERIFIED] = true
                 prefs[KEY_IS_GUEST] = false
                 prefs[KEY_AUTH_GATE_DONE] = true
+                if (proxySession == null) clearProxySession(prefs) else proxySession.install(prefs, session)
                 prefs[KEY_UID] = session.uid
                 prefs[KEY_EMAIL] = session.email
                 if (session.displayName != null) prefs[KEY_DISPLAY_NAME] = session.displayName else prefs.remove(KEY_DISPLAY_NAME)
@@ -470,8 +504,9 @@ class LocalFirstAccountRepository(
                 prefs.remove(KEY_ID_TOKEN)
                 prefs.remove(KEY_REFRESH_TOKEN)
                 prefs.remove(KEY_LAST_SYNC)
+                installed = true
             }
-            AccountResult.Success
+            if (installed) AccountResult.Success else AccountResult.Failed(NO_PENDING_VERIFICATION_MESSAGE)
         }
         is FirebaseAuthResponse.EmailVerificationRequired -> {
             val session = response.session
@@ -481,6 +516,7 @@ class LocalFirstAccountRepository(
                 displayName = session.displayName,
                 idToken = session.idToken,
                 verificationEmailSent = response.verificationEmailSent,
+                refreshToken = session.refreshToken,
             )
             val msg = if (response.verificationEmailSent) {
                 "We sent a verification link to ${session.email}. Verify your email to finish signing in."
@@ -563,6 +599,9 @@ class LocalFirstAccountRepository(
         private val KEY_AUTO_SYNC = booleanPreferencesKey("auto_sync")
         private val KEY_SCOPES = stringSetPreferencesKey("enabled_scopes")
         private val KEY_LAST_SYNC = longPreferencesKey("last_sync_epoch_ms")
+
+        internal fun Preferences.verifiedFirebaseUid(): String? =
+            this[KEY_UID]?.takeIf { this[KEY_SIGNED_IN] == true && this[KEY_EMAIL_VERIFIED] == true && this[KEY_IS_GUEST] != true }
 
         fun isValidEmail(email: String): Boolean = email.length <= MAX_EMAIL_CHARS && EMAIL_PATTERN.matches(email)
     }
