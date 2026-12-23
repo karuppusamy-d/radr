@@ -311,9 +311,10 @@ def test_simultaneous_probe_names_are_distinct(monkeypatch: pytest.MonkeyPatch) 
 def test_running_probes_survive_sweep(fake: dict) -> None:
     folder = fake["store"] / "radr-packs" / "_radr-probe"
     folder.mkdir()
-    recent = (publish.dt.datetime.now(publish.dt.timezone.utc) - publish.dt.timedelta(minutes=2)).strftime("%Y%m%dT%H%M%SZ")
+    now = publish.dt.datetime.now(publish.dt.timezone.utc)
+    recent, old = ((now - publish.dt.timedelta(minutes=age)).strftime("%Y%m%dT%H%M%SZ") for age in (55, 65))
     keep = [f"{recent}.txt", f"{recent}-1234567890abcdef.txt", "20009999T999999Z.txt"]
-    stale = "20000101T000000Z-1234567890abcdef.txt"
+    stale = f"{old}-1234567890abcdef.txt"
     for name in keep + [stale]:
         (folder / name).write_text("pending")
     report = publish.check_bucket("radr-packs")
