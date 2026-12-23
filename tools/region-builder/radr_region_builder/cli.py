@@ -52,6 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--java-heap", default=os.environ.get("RADR_JAVA_HEAP") or "4g")
     p.add_argument("--build-id", help="override the UTC build id (YYYYMMDDTHHMMSSZ)")
     p.add_argument("--keep-work", action="store_true", help="keep intermediate files for debugging")
+    p.add_argument("--cached-extracts", action="store_true",
+                   help="use the extracts from fetch-extracts without contacting their server")
     p.set_defaults(func=cmd_build)
 
     p = sub.add_parser("verify", help="re-verify a built pack against its manifest")
@@ -89,6 +91,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--prefix", default=os.environ.get("R2_PREFIX", ""))
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_check_r2)
+
+    p = sub.add_parser("fetch-sources", help="download the global map sources every region build shares")
+    p.add_argument("--cache", type=Path, default=Path("/data/cache"))
+    p.add_argument("--java-heap", default=os.environ.get("RADR_JAVA_HEAP") or "4g")
+    p.set_defaults(func=cmd_fetch_sources)
+
+    p = sub.add_parser("fetch-extracts", help="download each OSM extract the given regions need, once")
+    p.add_argument("--regions", required=True, help="comma-separated region ids")
+    p.add_argument("--regions-config", type=Path, default=DEFAULT_CONFIG)
+    p.add_argument("--cache", type=Path, default=Path("/data/cache"))
+    p.set_defaults(func=cmd_fetch_extracts)
+
+    p = sub.add_parser("check-storage", help="fail if publishing these packs would pass a total R2 storage limit")
+    p.add_argument("--out", type=Path, required=True, help="folder of <region_id>/<build_id> packs to publish")
+    p.add_argument("--limit-gb", type=float, required=True, help="limit in decimal GB for all counted buckets")
+    p.add_argument("--bucket", default=os.environ.get("R2_BUCKET"))
+    p.add_argument("--prefix", default=os.environ.get("R2_PREFIX", ""))
+    p.add_argument("--also-bucket", help="also count this bucket, read with the SOURCE_R2_* key")
+    p.set_defaults(func=cmd_check_storage)
 
     p = sub.add_parser("list-regions", help="list regions in the catalog config")
     p.add_argument("--regions-config", type=Path, default=DEFAULT_CONFIG)
@@ -153,7 +174,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     timer = StageTimer()
 
     src = timer.run("source", source.prepare_source, region, cache_dir=args.cache, work_dir=work / "source",
-                    pbf_override=args.pbf)
+                    pbf_override=args.pbf, refresh=not args.cached_extracts)
     contents = {
         "map": timer.run("map", maptiles.build_map, src.pbf, staging / "map.pmtiles", work / "map", args.cache,
                          bbox=src.bbox, clip_geojson=src.clip_geojson, threads=args.threads, java_heap=args.java_heap),
@@ -326,6 +347,39 @@ def cmd_check_r2(args: argparse.Namespace) -> int:
     print(json.dumps(report, indent=2, ensure_ascii=True))
     log(f"R2 check of {args.bucket}: {'dry run' if args.dry_run else 'passed' if report['ok'] else 'FAILED'}")
     return 0 if report["ok"] else 1
+
+
+def cmd_fetch_sources(args: argparse.Namespace) -> int:
+    from radr_region_builder import maptiles
+
+    print(maptiles.fetch_sources(args.cache, java_heap=args.java_heap))
+    return 0
+
+
+def cmd_fetch_extracts(args: argparse.Namespace) -> int:
+    from radr_region_builder import source
+
+    specs = [find_region(args.regions_config, rid.strip())["source"] for rid in args.regions.split(",") if rid.strip()]
+    if not specs:
+        raise PipelineError("no regions given")
+    for url in dict.fromkeys(url for spec in specs for url in (spec["url"], *spec.get("extra_urls", []))):
+        # Every build of the run waits for this one download, so ride out about five minutes of refused connections.
+        print(source.download_pbf(url, args.cache / "pbf", retries=30))
+    return 0
+
+
+def cmd_check_storage(args: argparse.Namespace) -> int:
+    from radr_region_builder import storage
+
+    if not args.bucket:
+        raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
+    report = storage.check_storage(args.out, bucket=args.bucket, prefix=args.prefix, also_bucket=args.also_bucket,
+                                   limit_gb=args.limit_gb)
+    print(json.dumps(report, indent=2, ensure_ascii=True))
+    if not report["ok"]:
+        raise PipelineError(f"publishing would store {report['total_bytes'] / 1e9:.2f} GB, over the "
+                            f"{args.limit_gb:g} GB limit; delete unreferenced old builds first")
+    return 0
 
 
 def cmd_list_regions(args: argparse.Namespace) -> int:

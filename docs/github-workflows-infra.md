@@ -1,13 +1,14 @@
 # GitHub Actions Infrastructure Workflows
 
-Last updated: 2026-12-24. This guide documents the manual (`workflow_dispatch`) GitHub Actions workflows for seeding isolated staging region packs and deploying the Cloudflare Worker.
+Last updated: 2026-12-24. This guide documents the GitHub Actions workflows that build region packs, seed isolated staging region packs and deploy the Cloudflare Worker.
 
-Both workflows use GitHub Environments (`staging` and `production`) for credential isolation, default to `dry_run: true`, pin third-party actions by full commit SHA, and refuse cross-environment resource mixing.
+All three use GitHub Environments (`staging` and `production`) for credential isolation, pin third-party actions by full commit SHA, and refuse cross-environment resource mixing.
 
 ## Workflows Overview
 
 | Workflow | File | Target Environments | Purpose |
 |---|---|---|---|
+| Build region packs | [`.github/workflows/build-region-packs.yml`](../.github/workflows/build-region-packs.yml) | `staging` | Builds every enabled region (or a chosen list) on free runners on the 5th of each month, and publishes to `radr-packs-staging` under prefix `staging`. See [Monthly region builds](#monthly-region-builds). |
 | Seed staging packs | [`.github/workflows/seed-staging-packs.yml`](../.github/workflows/seed-staging-packs.yml) | `staging` | Copies selected verified packs (for example `in-tamil-nadu,in-puducherry`) from `radr-packs` into `radr-packs-staging` under prefix `staging`, replacing the listed regions, re-verifying SHA-256 digests and publishing a staging `catalog.json` via [`tools/region-builder/radr_region_builder/promote.py`](../tools/region-builder/radr_region_builder/promote.py). |
 | Deploy backend worker | [`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml) | `staging`, `production` | Runs Worker typecheck and unit tests in an unprivileged job, renders an ephemeral Wrangler JSON config from the environment's checked-in template via [`tools/deploy/render_worker_config.py`](../tools/deploy/render_worker_config.py), atomically deploys code and runtime secrets via `wrangler deploy --secrets-file`, and checks `GET /health` (200) and unauthenticated `GET /v1/regions/catalog` (401). |
 
@@ -55,12 +56,18 @@ Each token does one job. Cloudflare shows a token's secret only once.
 |---|---|---|---|
 | `radr-staging-deploy` | **Manage account > Settings > Access management > Account API tokens** | **Workers Scripts: Edit** and **Workers KV Storage: Edit** on the entire account. Edit includes read. Add **Workers Routes: Edit** on the zone only with a custom domain or route | GitHub, `CLOUDFLARE_API_TOKEN` |
 | `radr-worker-staging-ro` | **R2 object storage > Overview > API Tokens > Manage** | **Object Read only** on `radr-packs-staging` | GitHub, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` |
-| `radr-builder-staging-rw` | Same page | **Object Read & Write** on `radr-packs-staging` | Your own machine, to publish packs. Never save it as `R2_ACCESS_KEY_ID` in GitHub |
+| `radr-builder-staging-rw` | Same page | **Object Read & Write** on `radr-packs-staging` | Your own machine, to publish packs by hand, and GitHub, `BUILDER_R2_ACCESS_KEY_ID` and `BUILDER_R2_SECRET_ACCESS_KEY`, for the [monthly build](#monthly-region-builds). Never save it as `R2_ACCESS_KEY_ID`, which the Worker uses |
+| `radr-packs-staging-seed-ro` | Same page | **Object Read only** on `radr-packs` | GitHub, `SOURCE_R2_ACCESS_KEY_ID` and `SOURCE_R2_SECRET_ACCESS_KEY`. Needed to publish from the monthly build or run the seed workflow, not to deploy the Worker |
 
 ```bash
 gh secret set CLOUDFLARE_API_TOKEN -e staging     # radr-staging-deploy
 gh secret set R2_ACCESS_KEY_ID -e staging         # radr-worker-staging-ro
 gh secret set R2_SECRET_ACCESS_KEY -e staging     # radr-worker-staging-ro
+# Only for publishing packs from GitHub:
+gh secret set BUILDER_R2_ACCESS_KEY_ID -e staging      # radr-builder-staging-rw
+gh secret set BUILDER_R2_SECRET_ACCESS_KEY -e staging  # radr-builder-staging-rw
+gh secret set SOURCE_R2_ACCESS_KEY_ID -e staging       # radr-packs-staging-seed-ro
+gh secret set SOURCE_R2_SECRET_ACCESS_KEY -e staging   # radr-packs-staging-seed-ro
 ```
 
 Do not use the Global API Key, and leave IP address filtering empty because the addresses of GitHub runners change. The "Token value" shown beside new R2 keys is not the deploy token.
@@ -85,7 +92,7 @@ gh secret set FIREBASE_APP_ID -e staging
 
 ### 5. Check, dry run, then deploy
 
-`gh secret list` should now show eight secrets and `gh variable list` two variables. Everything else in the tables below is optional for a first staging deploy.
+`gh secret list` should now show eight secrets (twelve with the four for publishing packs) and `gh variable list` two variables. Everything else in the tables below is optional for a first staging deploy.
 
 ```bash
 gh secret list -e staging
@@ -104,8 +111,9 @@ gh workflow run deploy-worker.yml -f environment=staging -f dry_run=false
 
 ### 6. Publish packs and connect the app
 
-1. The new bucket is empty, so the catalog is not available yet. Either [build packs locally](region-builder-pipeline.md#quick-start) and publish them with `radr-builder-staging-rw`, `R2_BUCKET=radr-packs-staging` and `R2_PREFIX=staging`, or copy existing ones with the [seed workflow](#optional-seed-staging-from-radr-packs).
+1. The new bucket is empty, so the catalog is not available yet. Run the [monthly build workflow](#monthly-region-builds) with `publish` on, [build packs locally](region-builder-pipeline.md#quick-start) and publish them with `radr-builder-staging-rw`, `R2_BUCKET=radr-packs-staging` and `R2_PREFIX=staging`, or copy existing ones with the [seed workflow](#optional-read-radr-packs-from-staging-workflows).
 2. Register the Android app in Firebase **App Check** with Play Integrity and set `RADR_BACKEND_PROXY_URL` in the Play build, as described in [Play proxy access](firebase-setup.md#7-play-proxy-access). Until then the Worker refuses pack downloads from the app.
+3. Check it on a phone with [Test the app against staging](test-against-staging.md).
 
 ### Production
 
@@ -115,9 +123,9 @@ Repeat the steps with these differences:
 - Use the bucket `radr-packs`, the KV title `radr-entitlement-production` and separate tokens limited to production resources. Never copy a staging R2 key.
 - Dispatch from `main` with `gh workflow run deploy-worker.yml --ref main -f environment=production -f dry_run=true`. Other branches are refused.
 
-### Optional: Seed Staging from `radr-packs`
+### Optional: Read `radr-packs` from Staging Workflows
 
-Only `seed-staging-packs.yml` needs this. Create an **Object Read only** token scoped strictly to `radr-packs` (for example `radr-packs-staging-seed-ro`) and save it in the `staging` Environment as `SOURCE_R2_ACCESS_KEY_ID` and `SOURCE_R2_SECRET_ACCESS_KEY`. Save `radr-builder-staging-rw` there as `BUILDER_R2_ACCESS_KEY_ID` and `BUILDER_R2_SECRET_ACCESS_KEY`. Do not reuse the `radr-packs` read/write builder token in the `staging` Environment.
+`seed-staging-packs.yml` and the publish job of `build-region-packs.yml` need this. Create an **Object Read only** token scoped strictly to `radr-packs` (for example `radr-packs-staging-seed-ro`) and save it in the `staging` Environment as `SOURCE_R2_ACCESS_KEY_ID` and `SOURCE_R2_SECRET_ACCESS_KEY`. Save `radr-builder-staging-rw` there as `BUILDER_R2_ACCESS_KEY_ID` and `BUILDER_R2_SECRET_ACCESS_KEY`. Do not reuse the `radr-packs` read/write builder token in the `staging` Environment.
 
 ## GitHub Environment Configuration
 
@@ -150,13 +158,13 @@ Keep Worker read-only tokens and builder read/write tokens strictly separate by 
 |---|---|---|---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | 32-char hex Cloudflare account ID | Required | Required | `deploy-worker.yml` |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token (`Account: Workers Scripts Edit`, `Account: Workers KV Storage Edit`, and, with a custom domain or route, `Zone: Workers Routes Edit`) | Required | Required | `deploy-worker.yml` |
-| `R2_ACCOUNT_ID` | 32-char hex Cloudflare account ID | Required | Required | Both workflows |
+| `R2_ACCOUNT_ID` | 32-char hex Cloudflare account ID | Required | Required | All workflows |
 | `R2_ACCESS_KEY_ID` | Worker **`Object Read only`** S3 Access Key ID scoped strictly to that environment's bucket (`radr-packs-staging` or `radr-packs`) | Required | Required | `deploy-worker.yml` |
 | `R2_SECRET_ACCESS_KEY` | Worker **`Object Read only`** S3 Secret Access Key | Required | Required | `deploy-worker.yml` |
-| `BUILDER_R2_ACCESS_KEY_ID` | Builder **`Object Read & Write`** S3 Access Key ID scoped strictly to `radr-packs-staging` | Required to seed | *(not used)* | `seed-staging-packs.yml` |
-| `BUILDER_R2_SECRET_ACCESS_KEY` | Builder **`Object Read & Write`** S3 Secret Access Key for `radr-packs-staging` | Required to seed | *(not used)* | `seed-staging-packs.yml` |
-| `SOURCE_R2_ACCESS_KEY_ID` | **`Object Read only`** S3 Access Key ID scoped strictly to `radr-packs` | Required to seed | *(not used)* | `seed-staging-packs.yml` |
-| `SOURCE_R2_SECRET_ACCESS_KEY` | **`Object Read only`** S3 Secret Access Key for `radr-packs` | Required to seed | *(not used)* | `seed-staging-packs.yml` |
+| `BUILDER_R2_ACCESS_KEY_ID` | Builder **`Object Read & Write`** S3 Access Key ID scoped strictly to `radr-packs-staging` | Required to seed or publish | *(not used)* | `seed-staging-packs.yml`, `build-region-packs.yml` |
+| `BUILDER_R2_SECRET_ACCESS_KEY` | Builder **`Object Read & Write`** S3 Secret Access Key for `radr-packs-staging` | Required to seed or publish | *(not used)* | `seed-staging-packs.yml`, `build-region-packs.yml` |
+| `SOURCE_R2_ACCESS_KEY_ID` | **`Object Read only`** S3 Access Key ID scoped strictly to `radr-packs` | Required to seed or publish | *(not used)* | `seed-staging-packs.yml`, `build-region-packs.yml` |
+| `SOURCE_R2_SECRET_ACCESS_KEY` | **`Object Read only`** S3 Secret Access Key for `radr-packs` | Required to seed or publish | *(not used)* | `seed-staging-packs.yml`, `build-region-packs.yml` |
 | `FIREBASE_PROJECT_ID` | Firebase project ID that rider ID tokens are issued for | Required | Required | `deploy-worker.yml` |
 | `FIREBASE_PROJECT_NUMBER` | Numeric Firebase project number for App Check verification | Required for App Check | Required for App Check | `deploy-worker.yml` |
 | `FIREBASE_APP_ID` | Android App ID (`1:<project-number>:android:<suffix>`) allowed to present App Check tokens | Required for App Check | Required for App Check | `deploy-worker.yml` |
@@ -170,16 +178,31 @@ The Firebase identifiers and Play product IDs are not confidential, but they are
 
 `sync_secrets: true` adds and updates secrets but never deletes one: after removing a GitHub secret, also run `npx wrangler secret delete <NAME> --name <worker>`. With `sync_secrets: false` the deploy keeps the Worker's existing secrets, skips the render checks above, and stops if the Worker does not already hold its R2 credentials, `FIREBASE_PROJECT_ID` and one complete attestation provider. Nothing can confirm that `FIREBASE_PROJECT_ID` names the same project as the App Check pair, so compare those by hand.
 
+## Monthly region builds
+
+`build-region-packs.yml` replaces the rented build VM for staging. It never writes to `radr-packs`; publishing to production still goes through [`monthly-build.sh`](region-builder-pipeline.md#monthly-build).
+
+| Job | What it does | Secrets |
+|---|---|---|
+| Choose regions | Checks the `regions` input against `config/regions.json`; empty means every enabled region | None |
+| Prepare shared inputs | Builds the builder image, downloads each Geofabrik extract once with `fetch-extracts`, and downloads Planetiler's 2.3 GB of world sources once with `fetch-sources`, kept in the Actions cache under a monthly key. Downloads are retried here, and the image and extracts are handed on only after all of them succeed, so the region builds need nothing from outside GitHub and share one toolchain and OSM snapshot | None |
+| Build `<region>` | Loads the shared image, then builds and verifies one region per runner with `build --cached-extracts` | None |
+| Publish to staging | Checks storage, publishes the finished packs, then merges them into the staging catalog | `staging` Environment |
+
+A manual run only builds and verifies unless `publish` is on. The scheduled run always publishes, so it ends red at the publish job until the secrets below exist. If one region fails, the others still publish, its previous catalog entry stays, and the run ends red. **Re-run failed jobs** retries just the failed parts for three days, while the artifacts last. Those artifacts can be downloaded by anyone signed in to GitHub, because the repository is public. GitHub turns off scheduled workflows in a public repository after 60 days without activity.
+
+Publishing needs `R2_ACCOUNT_ID`, both `BUILDER_R2_*` secrets and both `SOURCE_R2_*` secrets. The read-only source key is there for the storage check: R2's free 10 GB covers the whole Cloudflare account, so `check-storage` adds up `radr-packs`, `radr-packs-staging` and the new packs, and stops before any upload if the total would pass 9 GB. Builds that a re-run publishes again are counted once. It cannot see other buckets in the account. Nothing deletes old builds yet, and the seven launch states add about 0.95 GB a month, so expect the check to stop publishing after about eight monthly runs unless old builds are pruned.
+
 ## Running Safely
 
-1. Always run each workflow first with `dry_run: true` (the default) and review the job summary and rendered plan. The seed dry run reads each source manifest and the staging catalog, so it also catches a mistyped build ID and an unreadable bucket. It does not prove that the builder key can write.
-2. For staging rollout: publish locally built packs, or run **Seed staging packs** with `regions: in-tamil-nadu,in-puducherry` (`dry_run: true`, then `dry_run: false`). Then run **Deploy backend worker** with `environment: staging` (`dry_run: true`, then `dry_run: false`) and confirm the post-deploy smoke step passes (`GET /health=200`, unauthenticated `GET /v1/regions/catalog=401`).
+1. Always run the seed and deploy workflows first with `dry_run: true` (the default) and review the job summary and rendered plan. The seed dry run reads each source manifest and the staging catalog, so it also catches a mistyped build ID and an unreadable bucket. It does not prove that the builder key can write.
+2. For staging rollout: run **Build region packs** with `publish` on, publish locally built packs, or run **Seed staging packs** with `regions: in-tamil-nadu,in-puducherry` (`dry_run: true`, then `dry_run: false`). Then run **Deploy backend worker** with `environment: staging` (`dry_run: true`, then `dry_run: false`) and confirm the post-deploy smoke step passes (`GET /health=200`, unauthenticated `GET /v1/regions/catalog=401`).
 
 ## Local Verification of Workflow Helpers
 
-Both workflow helpers are covered by offline unit tests (zero network calls):
+The workflow helpers are covered by offline unit tests (zero network calls):
 
 ```bash
 python3 -m unittest discover -s tools/deploy/tests -v
-tools/region-builder/build.sh --no-build --dev test -k promote
+tools/region-builder/build.sh --no-build --dev test -k "promote or storage or extracts"
 ```

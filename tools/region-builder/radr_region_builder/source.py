@@ -47,7 +47,7 @@ class SourceResult:
 
 
 def prepare_source(region: dict, *, cache_dir: Path, work_dir: Path,
-                   pbf_override: Path | list[Path] | None = None) -> SourceResult:
+                   pbf_override: Path | list[Path] | None = None, refresh: bool = True) -> SourceResult:
     require_tools(["osmium"])
     work_dir.mkdir(parents=True, exist_ok=True)
     spec = region.get("source") or {}
@@ -59,7 +59,7 @@ def prepare_source(region: dict, *, cache_dir: Path, work_dir: Path,
                 raise PipelineError(f"--pbf {pbf} does not exist")
         urls = []
     elif urls:
-        sources = [download_pbf(u, cache_dir / "pbf") for u in urls]
+        sources = [download_pbf(u, cache_dir / "pbf", refresh=refresh) for u in urls]
     else:
         raise PipelineError(f"region {region.get('region_id')} has no source.url and no --pbf was given")
 
@@ -114,18 +114,22 @@ def common_osm_timestamp(sources: list[Path]) -> str:
     return next(iter(stamps.values()))
 
 
-def download_pbf(url: str, dest_dir: Path) -> Path:
+def download_pbf(url: str, dest_dir: Path, *, refresh: bool = True, retries: int = 5) -> Path:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https" or not parsed.path.endswith(".osm.pbf"):
         raise PipelineError(f"source url must be an https .osm.pbf URL: {url}")
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / Path(parsed.path).name
+    if not refresh:
+        if not dest.is_file():
+            raise PipelineError(f"no cached extract {dest}; run fetch-extracts first")
+        return dest
     part = dest.with_name(dest.name + ".part")
     # A 304 leaves the output untouched, including any partial file from a failed attempt.
     part.unlink(missing_ok=True)
     # -z refetches only when the server copy is newer, so regions sharing a zone extract download it once.
     # Geofabrik briefly 404s while it swaps in a new daily extract, and plain --retry skips 4xx responses.
-    cmd = ["curl", "-fsSL", "--retry", "5", "--retry-delay", "10", "--retry-all-errors", "-R", "-o", str(part)]
+    cmd = ["curl", "-fsSL", "--retry", str(retries), "--retry-delay", "10", "--retry-all-errors", "-R", "-o", str(part)]
     if dest.exists():
         cmd += ["-z", str(dest)]
     try:

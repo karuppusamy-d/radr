@@ -38,7 +38,7 @@ def config(tmp_path):
 def fake_stages(monkeypatch, tmp_path):
     calls = []
 
-    def prepare_source(region, *, cache_dir, work_dir, pbf_override=None):
+    def prepare_source(region, *, cache_dir, work_dir, pbf_override=None, refresh=True):
         calls.append("source")
         pbf = tmp_path / "in.osm.pbf"
         pbf.write_bytes(b"pbf")

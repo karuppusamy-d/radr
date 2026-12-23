@@ -28,18 +28,19 @@ The first build on a machine also downloads Planetiler's global sources (land an
 | [`Dockerfile`](../tools/region-builder/Dockerfile) | Builds the patched Protomaps profile with Maven, then layers Java 21, osmium, pyosmium, shapely, jsonschema, rclone, zstd, sqlite3 and a checksum-pinned `pmtiles` CLI onto the pinned Valhalla 3.9.3 image |
 | [`build.sh`](../tools/region-builder/build.sh) | Host wrapper: builds the image and runs a subcommand with the data directory mounted |
 | [`monthly-build.sh`](../tools/region-builder/monthly-build.sh) | Monthly build on an ephemeral VM and R2 publish, for any provider in `infra/` |
+| [`build-region-packs.yml`](../.github/workflows/build-region-packs.yml) | Monthly build on free GitHub runners, published to staging only |
 | [`infra/`](../tools/region-builder/infra/README.md) | One-time setup of the R2 bucket (`r2/r2.sh`) and of each VM provider, and the provider scripts the monthly build drives (`gcp/gcp.sh`, `hetzner/hetzner.sh`) |
 | [`config/regions.json`](../tools/region-builder/config/regions.json) | Region catalog: source extracts, clip, verification route and searches |
 | [`config/tile-profile.json`](../tools/region-builder/config/tile-profile.json) | Map layers, kept attributes and rider overlay kinds |
 | [`config/place-categories.json`](../tools/region-builder/config/place-categories.json) | Search categories, keywords and importance weights |
 | [`schemas/`](../tools/region-builder/schemas/) | JSON Schemas for the manifest, catalog and region config, and `places.sql` for the search database |
 | [`patches/protomaps-multi-layer.patch`](../tools/region-builder/patches/protomaps-multi-layer.patch) | Lets the Protomaps `--layer` flag take a comma-separated list, so unused sources (landcover) are never downloaded |
-| `radr_region_builder/cli.py` | Subcommands `build`, `verify`, `catalog`, `fetch-catalog`, `publish`, `publish-catalog`, `check-r2`, `list-regions` |
+| `radr_region_builder/cli.py` | Subcommands `build`, `verify`, `catalog`, `fetch-catalog`, `publish`, `publish-catalog`, `check-r2`, `check-storage`, `fetch-sources`, `fetch-extracts`, `list-regions` |
 | `radr_region_builder/source.py` | Download, snapshot time, clip and admin fallback |
 | `radr_region_builder/maptiles.py`, `mvt.py`, `rider_overlay.py` | Map stage |
 | `radr_region_builder/routing.py` | Routing stage |
 | `radr_region_builder/places.py` | Search stage |
-| `radr_region_builder/manifest.py`, `publish.py` | Manifest, catalog and R2 upload |
+| `radr_region_builder/manifest.py`, `publish.py`, `storage.py` | Manifest, catalog, R2 upload and the total storage limit |
 | `tests/` | Offline unit and smoke tests (`build.sh --no-build --dev test`) |
 
 ## Pipeline
@@ -330,6 +331,8 @@ To add a region: find the smallest Geofabrik extract that holds it (`https://dow
 
 ## Monthly build
 
+Staging packs are built by a [GitHub Actions workflow on free runners](github-workflows-infra.md#monthly-region-builds). The script below is the way to publish to the production bucket.
+
 [`monthly-build.sh`](../tools/region-builder/monthly-build.sh) runs a whole monthly build on a VM that exists only for that run, on Google Cloud or Hetzner Cloud. The one-time setup of the R2 bucket and of each provider is in [`tools/region-builder/infra/`](../tools/region-builder/infra/README.md): [`r2/`](../tools/region-builder/infra/r2/README.md), [`gcp/`](../tools/region-builder/infra/gcp/README.md) and [`hetzner/`](../tools/region-builder/infra/hetzner/README.md). GCP is the default choice while there is no Hetzner account.
 
 ```bash
@@ -393,6 +396,20 @@ Full `build` runs on 2026-12-20 from Geofabrik extracts with OSM snapshot 2026-1
 | Tamil Nadu (`in-tamil-nadu`) | 127,177,211 | 96,785,885 | 147,549,328 (448,307,200) | 6,186,362 (21,536,768) | 238.9 MiB | 540.4 MiB | 292 s |
 
 Small packs take 80-110 s because Planetiler spends about 70 s reading the global sources whatever the region size. Tamil Nadu is the largest launch state and lands at 239 MiB, inside the 150-350 MB budget. Routing is 59% of the download, the map 39% and search 2%. Its stage times were source 12 s, map 159 s, routing 86 s, search 32 s, verify and hash 4 s, and it ran in the 8 GB VM without running out of memory. On GCP's 8 vCPU `c4a-highmem-8` with a 24g heap, Goa took 396 s, most of it first-time downloads that later regions reuse, and came out at the same 11.6 MiB.
+
+The same regions on free GitHub runners (4 vCPU, 16 GB, `RADR_JAVA_HEAP=4g`) on 2026-12-23, OSM snapshot 2026-12-22T21:21:12Z, with the world sources already cached. "Job" includes loading the shared image and inputs.
+
+| Region | map | routing | search | Download | Installed | Job |
+|---|---:|---:|---:|---:|---:|---:|
+| Tamil Nadu | 92.3 MiB | 140.7 MiB | 5.9 MiB | 238.9 MiB | 540.4 MiB | 11 min 19 s |
+| Karnataka | 90.5 MiB | 104.4 MiB | 5.8 MiB | 200.7 MiB | 427.9 MiB | 8 min 4 s |
+| Andhra Pradesh | 82.9 MiB | 93.7 MiB | 5.0 MiB | 181.6 MiB | 382.2 MiB | 11 min 37 s |
+| Kerala | 60.6 MiB | 67.8 MiB | 6.9 MiB | 135.2 MiB | 272.5 MiB | 9 min 38 s |
+| Telangana | 53.1 MiB | 71.8 MiB | 2.5 MiB | 127.5 MiB | 288.3 MiB | 7 min 28 s |
+| Goa | 6.2 MiB | 4.7 MiB | 0.6 MiB | 11.6 MiB | 22.0 MiB | 5 min 15 s |
+| Puducherry | 2.0 MiB | 3.7 MiB | 0.3 MiB | 6.1 MiB | 14.8 MiB | 3 min 19 s |
+
+The whole run took 15 min 29 s, and the seven packs add up to about 902 MiB. An earlier Tamil Nadu trial that downloaded everything itself peaked at 5.4 GB of memory and 7.0 GB of disk, against the 16 GB and 14 GB GitHub guarantees.
 
 What the stripping saves, measured on the Tamil Nadu z14 tiles (uncompressed MVT bytes): landuse 5.6 MB to 2.5 MB, POIs 1.7 MB to 0.9 MB (before the rider overlay adds 8,553 points), places 3.7 MB to 2.5 MB, roads 37.0 MB to 34.2 MB. Capping at zoom 14 removes the zoom 15 building and POI detail altogether. In Valhalla, turning pedestrian ways off cut the tile extract by 17-58% (Andorra, Monaco).
 

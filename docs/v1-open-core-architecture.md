@@ -22,6 +22,6 @@ Release builds leave `BuildConfig.STADIA_MAPS_API_KEY` empty. Local debug builds
 
 ## Region builds and downloads
 
-The [region builder](region-builder-pipeline.md) produces a map, routing tiles, a search database and a manifest for each region. `monthly-build.sh` runs on a temporary GCP or Hetzner VM, publishes to a private R2 bucket and deletes the VM and disk.
+The [region builder](region-builder-pipeline.md) produces a map, routing tiles, a search database and a manifest for each region. `monthly-build.sh` runs on a temporary GCP or Hetzner VM, publishes to a private R2 bucket and deletes the VM and disk. A [monthly GitHub Actions workflow](github-workflows-infra.md#monthly-region-builds) builds the same packs on free runners and publishes them to staging.
 
 The worker checks access and returns short-lived download URLs. The [region downloader](region-catalog-downloader.md) resumes interrupted transfers, verifies checksums and unpacks compressed files before moving the completed region into place.

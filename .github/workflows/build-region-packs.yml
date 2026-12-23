@@ -1,0 +1,234 @@
+# Build region packs on free runners each month and publish them to the staging bucket only. Runbook: docs/github-workflows-infra.md.
+name: Build region packs
+
+on:
+  schedule:
+    - cron: "17 2 5 * *"
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Comma-separated region IDs (empty builds every enabled region)"
+        type: string
+        default: ""
+      publish:
+        description: "Upload the packs to radr-packs-staging; off only builds and verifies"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-region-packs-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RADR_DATA_DIR: ${{ github.workspace }}/region-data
+  RADR_JAVA_HEAP: 4g
+
+# The default shell lacks pipefail, so a failed docker save piped into zstd would pass.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Choose regions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      regions: ${{ steps.regions.outputs.regions }}
+      sources_key: ${{ steps.regions.outputs.sources_key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the region list
+        id: regions
+        env:
+          REGIONS: ${{ inputs.regions }}
+        run: |
+          regions=$(jq -ce --arg want "$REGIONS" '
+            ($want | split(",") | map(gsub("\\s"; "")) | map(select(. != "")) | unique) as $ids
+            | if ($ids | length) == 0 then [.regions[] | select(.enabled) | .region_id]
+              elif ($ids - [.regions[].region_id] | length) > 0 then error("unknown regions: \($ids - [.regions[].region_id] | join(", "))")
+              else $ids end' tools/region-builder/config/regions.json)
+          echo "regions=$regions" | tee -a "$GITHUB_OUTPUT"
+          echo "sources_key=planetiler-sources-v1-$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+  # Everything from outside GitHub is fetched here once, so an outage cannot fail one region at random and all packs share one toolchain and OSM snapshot.
+  prepare:
+    name: Prepare shared inputs
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Finished layers are reused, so a retry repeats only the download that failed.
+      - name: Build the builder image
+        run: |
+          for attempt in 1 2 3; do
+            docker build -t radr-region-builder:dev tools/region-builder && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 60
+          done
+          mkdir -p "$RADR_DATA_DIR"
+          docker save radr-region-builder:dev | zstd -q -T0 -o "$RADR_DATA_DIR/image.tar.zst"
+
+      - name: Download the OSM extracts
+        env:
+          REGIONS: ${{ join(fromJSON(needs.plan.outputs.regions), ',') }}
+        run: tools/region-builder/build.sh --no-build fetch-extracts --regions "$REGIONS"
+
+      - name: Look for this month's world sources
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/region-data/cache/planetiler
+          key: ${{ needs.plan.outputs.sources_key }}
+          lookup-only: true
+
+      # Planetiler gives up on a server after about 25 seconds; a retry skips the files it already has.
+      - name: Download the world sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for attempt in 1 2 3; do
+            tools/region-builder/build.sh --no-build fetch-sources && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 60
+          done
+
+      - name: Save the world sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/region-data/cache/planetiler
+          key: ${{ needs.plan.outputs.sources_key }}
+
+      # Last, because a re-run of this job cannot upload an artifact name its first attempt already used.
+      - name: Share the image and extracts with the build jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inputs
+          path: |
+            ${{ github.workspace }}/region-data/image.tar.zst
+            ${{ github.workspace }}/region-data/cache/pbf
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 3
+
+  # Build jobs run third-party tools on downloaded data, so they get no secrets; only the publish job does.
+  build:
+    name: Build ${{ matrix.region }}
+    needs: [plan, prepare]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        region: ${{ fromJSON(needs.plan.outputs.regions) }}
+    env:
+      REGION: ${{ matrix.region }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore the world sources
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/region-data/cache/planetiler
+          key: ${{ needs.plan.outputs.sources_key }}
+          fail-on-cache-miss: true
+
+      - name: Collect the image and extracts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inputs
+          path: ${{ github.workspace }}/region-data
+
+      - name: Build and verify the pack
+        run: |
+          zstd -q -dc "$RADR_DATA_DIR/image.tar.zst" | docker load
+          rm "$RADR_DATA_DIR/image.tar.zst"
+          tools/region-builder/build.sh --no-build build --region "$REGION" --cached-extracts
+
+      - name: Summarize the pack
+        run: |
+          jq -r '"| Region | Download | Stage seconds |", "|---|---:|---|",
+            "| \(.region_id) | \((.files | add) / 1048576 * 10 | round / 10) MiB | \(.stage_seconds | to_entries | map("\(.key) \(.value | round)") | join(", ")) |"' \
+            "$RADR_DATA_DIR"/out/*/*/build-report.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand the pack to the publish job
+        if: github.event_name == 'schedule' || inputs.publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pack-${{ matrix.region }}
+          path: ${{ github.workspace }}/region-data/out
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 3
+
+  publish:
+    name: Publish to staging
+    needs: [plan, build]
+    # One failed region must not hold back the others; the run still ends red.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'skipped' && (github.event_name == 'schedule' || inputs.publish) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: staging
+    # Shared with seed-staging-packs.yml, because both rewrite the staging catalog.
+    concurrency:
+      group: seed-staging-packs
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rclone
+
+      - name: Collect the built packs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pack-*
+          path: ${{ github.workspace }}/packs
+          merge-multiple: true
+
+      - name: Check storage, then publish the packs and the catalog
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.BUILDER_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.BUILDER_R2_SECRET_ACCESS_KEY }}
+          SOURCE_R2_ACCESS_KEY_ID: ${{ secrets.SOURCE_R2_ACCESS_KEY_ID }}
+          SOURCE_R2_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: radr-packs-staging
+          R2_PREFIX: staging
+          PYTHONPATH: tools/region-builder
+        run: |
+          rb() { uv run --no-project --python 3.12 --with jsonschema==4.26.0 python -m radr_region_builder "$@"; }
+          # R2's free 10 GB covers the whole account, so the production bucket counts too.
+          rb check-storage --out packs --also-bucket radr-packs --limit-gb 9
+          rb fetch-catalog --output "$RUNNER_TEMP/published-catalog.json"
+          rb catalog --out packs --output "$RUNNER_TEMP/catalog.json" --merge "$RUNNER_TEMP/published-catalog.json"
+          for pack in packs/*/*/; do
+            rb publish --pack "$pack"
+          done
+          rb publish-catalog --catalog "$RUNNER_TEMP/catalog.json"
+          jq -r '"### Staging catalog", "", (.regions[] | "- \(.region_id) \(.build_id)")' "$RUNNER_TEMP/catalog.json" >> "$GITHUB_STEP_SUMMARY"
