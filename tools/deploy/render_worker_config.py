@@ -51,7 +51,7 @@ def _require_env(env: dict[str, str], key: str) -> str:
     return value
 
 
-def _build_routes(environment: str, worker_name: str, env: dict[str, str]) -> tuple[list[dict[str, Any]], str]:
+def _build_routes(worker_name: str, env: dict[str, str]) -> tuple[list[dict[str, Any]], str]:
     """Return the routes and public hostname. No routes means the Worker is served from workers.dev."""
     if sum(bool(_env_val(env, key)) for key in ADDRESS_VARS) != 1:
         raise ConfigError(f"set exactly one of {', '.join(ADDRESS_VARS)}")
@@ -78,8 +78,6 @@ def _build_routes(environment: str, worker_name: str, env: dict[str, str]) -> tu
             raise ConfigError(f"WORKER_ROUTE_PATTERN host {host!r} is outside zone {route_zone!r}")
         return [{"pattern": route_pattern, "zone_name": route_zone}], host
 
-    if environment != "staging":
-        raise ConfigError("WORKERS_DEV_SUBDOMAIN is only for staging; production needs its own domain")
     subdomain = _env_val(env, "WORKERS_DEV_SUBDOMAIN").lower()
     if not WORKERS_DEV_NAME_RE.fullmatch(subdomain):
         raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'radr' for radr.workers.dev")
@@ -122,7 +120,7 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
     if not HEX32_RE.fullmatch(kv_id):
         raise ConfigError("ENTITLEMENT_KV_ID must be a 32-character hex Cloudflare KV namespace ID")
 
-    routes, smoke_host = _build_routes(environment, config["name"], env)
+    routes, smoke_host = _build_routes(config["name"], env)
     _check_hostname(environment, smoke_host)
 
     for key in OPTIONAL_VARS:

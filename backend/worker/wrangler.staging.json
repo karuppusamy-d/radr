@@ -1,5 +1,5 @@
 {
-  "name": "radr-backend-proxy-staging",
+  "name": "staging",
   "main": "src/index.ts",
   "compatibility_date": "2026-01-01",
   "workers_dev": false,
