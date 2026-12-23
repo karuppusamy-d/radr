@@ -5,9 +5,8 @@ import com.radr.app.BuildConfig
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.FirebaseAuthRestClient
 import com.radr.app.data.account.LocalFirstAccountRepository
-import com.radr.app.data.settings.ThemeTarget
-import com.radr.app.navigation.NavigationService
-import kotlinx.coroutines.flow.first
+import com.radr.app.data.account.accountDataStore
+import com.radr.app.data.account.createProxySession
 import com.radr.app.data.entitlement.EntitlementRepository
 import com.radr.app.data.entitlement.EntitlementRepositoryFactory
 import com.radr.app.data.map.InstalledRegionPack
@@ -19,6 +18,8 @@ import com.radr.app.data.map.catalog.RegionCatalogClient
 import com.radr.app.data.map.download.RegionDownloadManager
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
 import com.radr.app.data.map.search.PmtilesPlaceSearch
+import com.radr.app.data.navigation.BackendProxyAuthHeaders
+import com.radr.app.data.navigation.BackendProxyAuthProvider
 import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
@@ -31,8 +32,10 @@ import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
 import com.radr.app.data.settings.ThemeStudioRepository
+import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
@@ -42,11 +45,18 @@ import com.radr.offline.valhalla.search.SqlitePlaceSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 
 internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogClient =
     HttpRegionCatalogClient(
@@ -55,6 +65,9 @@ internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogCl
         httpClient = OkHttpClient.Builder().followRedirects(false).build(),
         authHeaders = RegionAuthHeadersProvider { authProvider.getHeaders().toHeaderMap() },
     )
+
+// M6B replaces this fallback with the repository member after checking the receipt owner.
+private fun EntitlementRepository.purchaseHeaders(expectedSubject: String) = BackendProxyAuthHeaders()
 
 // Manual DI root shared by the activity, view model, and NavigationService (one instance per process).
 class AppContainer(context: Context) {
@@ -66,17 +79,27 @@ class AppContainer(context: Context) {
     val offlineRegionStore = OfflineRegionStore(appContext)
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
-    val account: AccountRepository = LocalFirstAccountRepository(
-        context = appContext,
-        firebaseAuth = FirebaseAuthRestClient(
-            apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
-            googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
-        ),
+    private val firebaseAuth = FirebaseAuthRestClient(
+        apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
+        googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
     )
+    private val proxyUrl = BuildConfig.BACKEND_PROXY_URL.toHttpUrlOrNull()?.takeIf {
+        it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null
+    }
+    private val proxySession = proxyUrl?.let { createProxySession(appContext, firebaseAuth) }
+    val account: AccountRepository = LocalFirstAccountRepository(
+        dataStore = appContext.accountDataStore,
+        firebaseAuth = firebaseAuth,
+        proxySession = proxySession,
+    )
+    val proxySubject: StateFlow<String?> = (proxySession?.subjects ?: flowOf(null))
+        .stateIn(appScope, SharingStarted.Eagerly, null)
+    val proxyAuth: BackendProxyAuthProvider = proxySession?.provider()
+        ?: BackendProxyAuthProvider { throw IOException("Online access is unavailable in this build.") }
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
-    private val backendProxyConfig = BuildConfig.BACKEND_PROXY_URL
-        .takeIf { it.isNotBlank() }
-        ?.let { BackendProxyConfig(baseUrl = it) }
+    private val backendProxyConfig = proxySession?.let {
+        BackendProxyConfig(baseUrl = proxyUrl.toString(), authProvider = it.provider(entitlements::purchaseHeaders))
+    }
     val regionCatalogClient: RegionCatalogClient = CachingRegionCatalogClient(
         remote = backendProxyConfig?.createRegionCatalogClient(),
         cacheFile = File(File(appContext.filesDir, "regions"), "catalog_cache.json"),

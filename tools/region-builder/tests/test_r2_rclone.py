@@ -25,6 +25,7 @@ class FakeR2(BaseHTTPRequestHandler):
     objects: dict[str, bytes]
     uploads: dict[str, dict[int, bytes]]
     versioned: list[str]
+    deny_put: bool
 
     def log_message(self, *args: object) -> None:
         pass
@@ -51,6 +52,9 @@ class FakeR2(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         if (req := self._request()) is None:
             return
+        if self.deny_put:
+            return self._reply(403, b"<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>",
+                               {"Content-Type": "application/xml"})
         path, query, body = req
         etag = f'"{hashlib.md5(body).hexdigest()}"'
         if "partNumber" in query:
@@ -121,7 +125,7 @@ class FakeR2(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def r2(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[FakeR2]]:
-    handler = type("Handler", (FakeR2,), {"objects": {}, "uploads": {}, "versioned": []})
+    handler = type("Handler", (FakeR2,), {"objects": {}, "uploads": {}, "versioned": [], "deny_put": False})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setenv("R2_ACCOUNT_ID", "0123456789abcdef0123456789abcdef")
@@ -143,6 +147,43 @@ def test_the_probe_passes_and_leaves_nothing_behind(r2: type[FakeR2]) -> None:
     assert report["ok"] is True, report
     assert r2.versioned == []
     assert r2.objects == {}
+
+
+def test_a_failed_write_that_persisted_the_probe_is_cleaned_up_by_real_rclone(
+    r2: type[FakeR2], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Dropping NO_HEAD reproduces R2's 501 on rclone's follow-up HEAD ?versionId= after PUT already stored the probe.
+    base_env = publish._r2_env
+    monkeypatch.setattr(publish, "_r2_env", lambda: {k: v for k, v in base_env().items() if k != "RCLONE_CONFIG_R2_NO_HEAD"})
+    r2.objects["radr-packs/_radr-probe/20001220T050000Z.txt"] = b"earlier orphan\n"
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is False
+    assert r2.versioned, "expected rclone to hit the versioned-HEAD 501 after persisting the probe"
+    assert report["steps"]["write"]["ok"] is False
+    assert report["steps"]["delete"]["ok"] is True
+    assert report["steps"]["delete"]["cleaned_after_failed_write"] is True
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["_radr-probe/20001220T050000Z.txt"]
+    assert r2.objects == {}
+
+
+def test_a_denied_write_without_persistence_accepts_missing_probe_on_real_rclone(r2: type[FakeR2]) -> None:
+    r2.deny_put = True
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is False
+    assert report["steps"]["write"]["ok"] is False
+    assert report["steps"]["delete"] == {"ok": None, "skipped": "probe not found after failed write"}
+    assert report["steps"]["list"]["ok"] is True
+    assert r2.objects == {}
+
+
+def test_preexisting_probe_leftovers_are_cleaned_up_on_real_rclone(r2: type[FakeR2]) -> None:
+    r2.objects["radr-packs/catalog/v1/catalog.json"] = b"{}"
+    r2.objects["radr-packs/_radr-probe/20001220T050102Z.txt"] = b"orphan\n"
+    report = publish.check_bucket("radr-packs")
+    assert report["ok"] is True, report
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["_radr-probe/20001220T050102Z.txt"]
+    assert report["steps"]["list"]["names"] == ["catalog/"]
+    assert list(r2.objects) == ["radr-packs/catalog/v1/catalog.json"]
 
 
 @pytest.mark.parametrize("size", [1_000, 6 * 1024 * 1024], ids=["single-part", "multipart"])

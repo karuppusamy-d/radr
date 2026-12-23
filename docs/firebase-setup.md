@@ -66,3 +66,21 @@ Rebuild and install the debug APK:
 - **`No Google account is available on this device`**: On an Android emulator, sign into a Google account in **Settings -> Passwords & accounts** (requires a Google APIs or Google Play emulator image).
 - **`This sign-in method is not enabled in Firebase Authentication yet`**: Enable **Email/Password** and/or **Google** in Firebase Console under **Authentication -> Sign-in method**.
 - **Guest mode**: Radr always works offline without Firebase configured; tap **Continue as Guest** or **Skip for now** on the welcome screen.
+
+## 7. Play proxy access
+
+The optional [backend proxy](backend-proxy.md) uses the verified Firebase session from the existing sign-in screen. The Play build uses the [Firebase App Check Play Integrity provider](https://firebase.google.com/docs/app-check/android/play-integrity-provider) for a separate proof of the app. In Play Console link the app's Play Integrity API to the same Cloud project. Register the Android app in Firebase App Check with Play Integrity and its Play signing SHA-256 fingerprint. Ensure API key restrictions permit Firebase Authentication, Secure Token and Firebase App Check. This integration protects the custom proxy. Leave App Check enforcement for Firebase Authentication off unless the REST sign-in calls also supply App Check.
+
+In addition to the sign-in settings above, set these values in the ignored root `local.properties` file for Play builds.
+
+```properties
+RADR_BACKEND_PROXY_URL=https://proxy.example.invalid
+FIREBASE_PROJECT_ID=<firebase-project-id>
+FIREBASE_APP_ID=1:<project-number>:android:<android-app-id-suffix>
+```
+
+The corresponding Gradle properties are `-PRADR_BACKEND_PROXY_URL`, `-PRADR_FIREBASE_PROJECT_ID` and `-PRADR_FIREBASE_APP_ID`. Use the Android App ID shown in Firebase Project settings and an HTTPS Worker base URL without user info, query or fragment. The Worker needs the same project ID, numeric project number and exact Android App ID. Configure the build and Worker together. No Firebase Auth SDK, second login, service account credential or Google Services Gradle plugin is needed in the APK.
+
+After verified sign-in the Play build stores a refresh token encrypted with an Android Keystore key in the backup-excluded account DataStore. The Firebase ID token stays in memory. On first proxy use after sign-in or process restart, and within a minute of expiry, the app uses the [Secure Token REST exchange](https://firebase.google.com/docs/reference/rest/auth#section-refresh-token) and stores any rotated refresh token. This also replaces a token issued before email verification. App Check is initialized lazily and queried on each request with SDK caching. An old profile saved without credentials, a rejected refresh token or a lost key requires signing out and signing back in for online access.
+
+Guest mode, pending verification and sign-out provide no proxy credentials. Sign-out removes the local refresh token and invalidates pending header assembly. Already issued tokens and signed download URLs can remain valid until expiry. The FOSS build retains REST sign-in without adding the Firebase App Check SDK. FOSS and unconfigured builds skip the protected proxy. Offline maps, local search and routing, manual imports and Watch Sidecar remain available. Local debug Stadia keys still use the separate direct developer path.
