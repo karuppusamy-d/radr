@@ -68,6 +68,31 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertEqual(host, "staging-api.example.com")
         self.assertEqual(cfg["routes"], [{"pattern": "staging-api.example.com/*", "zone_name": "example.com"}])
 
+    def test_staging_can_use_workers_dev_without_a_domain(self) -> None:
+        env = _staging_env(WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN="Radr")
+        cfg, host = rwc.render_config(environment="staging", env=env)
+        self.assertEqual(host, "radr-backend-proxy-staging.radr.workers.dev")
+        self.assertIs(cfg["workers_dev"], True)
+        self.assertEqual(cfg["routes"], [])
+        self.assertFalse(cfg["preview_urls"])
+
+    def test_workers_dev_is_refused_for_production_and_malformed_names(self) -> None:
+        production = _staging_env(
+            WORKER_NAME="radr-backend-proxy", R2_BUCKET_NAME="radr-packs", R2_PREFIX="",
+            WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN="radr",
+        )
+        with self.assertRaisesRegex(rwc.ConfigError, "only for staging"):
+            rwc.render_config(environment="production", env=production, git_ref="refs/heads/main")
+        for name in ("radr.workers.dev", "https://radr", "-radr", "radr_app"):
+            env = _staging_env(WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN=name)
+            with self.subTest(name=name), self.assertRaisesRegex(rwc.ConfigError, "only the account's name"):
+                rwc.render_config(environment="staging", env=env)
+
+    def test_exactly_one_address_is_required(self) -> None:
+        for overrides in ({"WORKER_CUSTOM_DOMAIN": ""}, {"WORKERS_DEV_SUBDOMAIN": "radr"}):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(rwc.ConfigError, "exactly one of"):
+                rwc.render_config(environment="staging", env=_staging_env(**overrides))
+
     def test_templates_keep_staging_and_production_apart(self) -> None:
         staging, production = rwc.load_template("staging"), rwc.load_template("production")
         for template in (staging, production):
@@ -140,7 +165,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
                 environment="staging",
                 env=_staging_env(ENTITLEMENT_KV_ID="REPLACE_WITH_ENTITLEMENT_KV_ID"),
             )
-        with self.assertRaisesRegex(rwc.ConfigError, "not both"):
+        with self.assertRaisesRegex(rwc.ConfigError, "exactly one of"):
             rwc.render_config(
                 environment="staging",
                 env=_staging_env(WORKER_ROUTE_PATTERN="staging-api.example.com/*", WORKER_ROUTE_ZONE_NAME="example.com"),
