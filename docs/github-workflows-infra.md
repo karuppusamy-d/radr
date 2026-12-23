@@ -92,7 +92,7 @@ gh secret set FIREBASE_APP_ID -e staging
 
 ### 5. Check, dry run, then deploy
 
-`gh secret list` should now show eight secrets and `gh variable list` two variables. Everything else in the tables below is optional for a first staging deploy.
+`gh secret list` should now show eight secrets (twelve with the four for publishing packs) and `gh variable list` two variables. Everything else in the tables below is optional for a first staging deploy.
 
 ```bash
 gh secret list -e staging
@@ -185,13 +185,13 @@ The Firebase identifiers and Play product IDs are not confidential, but they are
 | Job | What it does | Secrets |
 |---|---|---|
 | Choose regions | Checks the `regions` input against `config/regions.json`; empty means every enabled region | None |
-| Prepare shared inputs | Builds the builder image, downloads each Geofabrik extract once with `fetch-extracts`, and downloads Planetiler's 2.3 GB of world sources once with `fetch-sources`, kept in the Actions cache under a monthly key. Downloads are retried here, so the region builds need nothing from outside GitHub and share one toolchain and OSM snapshot | None |
+| Prepare shared inputs | Builds the builder image, downloads each Geofabrik extract once with `fetch-extracts`, and downloads Planetiler's 2.3 GB of world sources once with `fetch-sources`, kept in the Actions cache under a monthly key. Downloads are retried here, and the image and extracts are handed on only after all of them succeed, so the region builds need nothing from outside GitHub and share one toolchain and OSM snapshot | None |
 | Build `<region>` | Loads the shared image, then builds and verifies one region per runner with `build --cached-extracts` | None |
 | Publish to staging | Checks storage, publishes the finished packs, then merges them into the staging catalog | `staging` Environment |
 
 A manual run only builds and verifies unless `publish` is on. The scheduled run always publishes, so it ends red at the publish job until the secrets below exist. If one region fails, the others still publish, its previous catalog entry stays, and the run ends red. **Re-run failed jobs** retries just the failed parts for three days, while the artifacts last. Those artifacts can be downloaded by anyone signed in to GitHub, because the repository is public. GitHub turns off scheduled workflows in a public repository after 60 days without activity.
 
-Publishing needs `R2_ACCOUNT_ID`, both `BUILDER_R2_*` secrets and both `SOURCE_R2_*` secrets. The read-only source key is there for the storage check: R2's free 10 GB covers the whole Cloudflare account, so `check-storage` adds up `radr-packs`, `radr-packs-staging` and the new packs, and stops before any upload if the total would pass 9 GB. It cannot see other buckets in the account. Nothing deletes old builds yet, and the seven launch states add about 0.95 GB a month, so expect the check to stop publishing after about eight monthly runs unless old builds are pruned.
+Publishing needs `R2_ACCOUNT_ID`, both `BUILDER_R2_*` secrets and both `SOURCE_R2_*` secrets. The read-only source key is there for the storage check: R2's free 10 GB covers the whole Cloudflare account, so `check-storage` adds up `radr-packs`, `radr-packs-staging` and the new packs, and stops before any upload if the total would pass 9 GB. Builds that a re-run publishes again are counted once. It cannot see other buckets in the account. Nothing deletes old builds yet, and the seven launch states add about 0.95 GB a month, so expect the check to stop publishing after about eight monthly runs unless old builds are pruned.
 
 ## Running Safely
 

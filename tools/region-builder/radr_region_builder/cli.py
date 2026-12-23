@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, required=True, help="folder of <region_id>/<build_id> packs to publish")
     p.add_argument("--limit-gb", type=float, required=True, help="limit in decimal GB for all counted buckets")
     p.add_argument("--bucket", default=os.environ.get("R2_BUCKET"))
+    p.add_argument("--prefix", default=os.environ.get("R2_PREFIX", ""))
     p.add_argument("--also-bucket", help="also count this bucket, read with the SOURCE_R2_* key")
     p.set_defaults(func=cmd_check_storage)
 
@@ -372,7 +373,8 @@ def cmd_check_storage(args: argparse.Namespace) -> int:
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
-    report = storage.check_storage(args.out, bucket=args.bucket, also_bucket=args.also_bucket, limit_gb=args.limit_gb)
+    report = storage.check_storage(args.out, bucket=args.bucket, prefix=args.prefix, also_bucket=args.also_bucket,
+                                   limit_gb=args.limit_gb)
     print(json.dumps(report, indent=2, ensure_ascii=True))
     if not report["ok"]:
         raise PipelineError(f"publishing would store {report['total_bytes'] / 1e9:.2f} GB, over the "

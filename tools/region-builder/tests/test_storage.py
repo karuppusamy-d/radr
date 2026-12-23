@@ -21,6 +21,8 @@ BUILD_ID = "20270105T000000Z"
 def packs(tmp_path: Path) -> Path:
     root = tmp_path / "packs"
     _make_pack(root / "in-goa" / BUILD_ID, "in-goa", "Goa", "IN-GA", BUILD_ID)
+    # Every real build leaves this next to the pack, and publish never uploads it.
+    (root / "in-goa" / BUILD_ID / "build-report.json").write_text("{}" * 100)
     return root
 
 
@@ -36,19 +38,19 @@ def sizes(monkeypatch: pytest.MonkeyPatch, keys_used: dict[str, str]) -> dict[st
                         "SOURCE_R2_ACCESS_KEY_ID": "src", "SOURCE_R2_SECRET_ACCESS_KEY": "src-secret"}.items():
         monkeypatch.setenv(name, value)
 
-    def fake_size(bucket: str, env: dict[str, str]) -> int:
+    def fake_files(bucket: str, env: dict[str, str]) -> dict[str, int]:
         keys_used[bucket] = env["RCLONE_CONFIG_R2_ACCESS_KEY_ID"]
         assert env["RCLONE_CONFIG_R2_SECRET_ACCESS_KEY"] == f"{keys_used[bucket]}-secret"
-        return values[bucket]
+        return {"packs/in-kerala/x/map.pmtiles": values[bucket]}
 
     monkeypatch.setattr(storage, "require_tools", lambda names: None)
-    monkeypatch.setattr(storage, "_bucket_bytes", fake_size)
+    monkeypatch.setattr(storage, "_bucket_files", fake_files)
     return values
 
 
 def test_counts_both_buckets_with_their_own_keys(packs: Path, sizes: dict[str, int],
                                                   keys_used: dict[str, str]) -> None:
-    new = sum(f.stat().st_size for f in (packs / "in-goa" / BUILD_ID).iterdir())
+    new = sum(f.stat().st_size for f in (packs / "in-goa" / BUILD_ID).iterdir() if f.name != "build-report.json")
     sizes.update({"radr-packs-staging": 4_000_000_000, "radr-packs": 5_000_000_000 - new})
 
     at_limit = storage.check_storage(packs, bucket="radr-packs-staging", also_bucket="radr-packs", limit_gb=9)
@@ -111,6 +113,11 @@ def test_real_rclone_measures_buckets_and_publishes_the_run(r2: type[FakeR2], pa
     assert [r["region_id"] for r in live["regions"]] == ["in-goa", "in-kerala"]
     assert f"radr-packs-staging/staging/packs/in-goa/{BUILD_ID}/map.pmtiles" in r2.objects
     assert [k for k in r2.objects if k.startswith("radr-packs/")] == ["radr-packs/packs/in-kerala/x/map.pmtiles"]
+
+    # A re-run publishes the same builds again, which replaces their objects instead of adding to them.
+    stored = sum(len(body) for body in r2.objects.values())
+    assert cli.main([*guard, f"{stored / 1e9:.12f}"]) == 0
+    assert cli.main([*guard, f"{(stored - 1) / 1e9:.12f}"]) == 1
 
 
 def test_fetch_sources_uses_the_build_layers_and_requires_every_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

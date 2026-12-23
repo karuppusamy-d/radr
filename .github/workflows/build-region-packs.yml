@@ -26,6 +26,11 @@ env:
   RADR_DATA_DIR: ${{ github.workspace }}/region-data
   RADR_JAVA_HEAP: 4g
 
+# The default shell lacks pipefail, so a failed docker save piped into zstd would pass.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   plan:
     name: Choose regions
@@ -81,6 +86,32 @@ jobs:
           REGIONS: ${{ join(fromJSON(needs.plan.outputs.regions), ',') }}
         run: tools/region-builder/build.sh --no-build fetch-extracts --regions "$REGIONS"
 
+      - name: Look for this month's world sources
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/region-data/cache/planetiler
+          key: ${{ needs.plan.outputs.sources_key }}
+          lookup-only: true
+
+      # Planetiler gives up on a server after about 25 seconds; a retry skips the files it already has.
+      - name: Download the world sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          for attempt in 1 2 3; do
+            tools/region-builder/build.sh --no-build fetch-sources && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 60
+          done
+
+      - name: Save the world sources
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/region-data/cache/planetiler
+          key: ${{ needs.plan.outputs.sources_key }}
+
+      # Last, because a re-run of this job cannot upload an artifact name its first attempt already used.
       - name: Share the image and extracts with the build jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -90,26 +121,8 @@ jobs:
             ${{ github.workspace }}/region-data/cache/pbf
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
           retention-days: 3
-
-      - name: Look for this month's world sources
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/region-data/cache/planetiler
-          key: ${{ needs.plan.outputs.sources_key }}
-          lookup-only: true
-
-      - name: Download the world sources
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/region-builder/build.sh --no-build fetch-sources
-
-      - name: Save the world sources
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/region-data/cache/planetiler
-          key: ${{ needs.plan.outputs.sources_key }}
 
   # Build jobs run third-party tools on downloaded data, so they get no secrets; only the publish job does.
   build:
@@ -162,6 +175,7 @@ jobs:
           path: ${{ github.workspace }}/region-data/out
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
           retention-days: 3
 
   publish:

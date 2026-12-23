@@ -17,11 +17,11 @@ WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
 class InfraWorkflowTests(unittest.TestCase):
     def test_piped_steps_run_with_pipefail(self) -> None:
-        # Only an explicit "shell: bash" adds pipefail; without it a failure piped into tee passes.
-        for name in ("deploy-worker.yml", "seed-staging-packs.yml"):
+        # Only an explicit "shell: bash" adds pipefail; without it a failure on the left of a pipe passes.
+        for name in ("build-region-packs.yml", "deploy-worker.yml", "seed-staging-packs.yml"):
             text = (WORKFLOWS / name).read_text(encoding="utf-8")
             with self.subTest(workflow=name):
-                self.assertIn("| tee", text)
+                self.assertRegex(text, r"\| (tee|zstd|docker load)\b")
                 self.assertRegex(text, re.compile(r"^defaults:\n  run:\n    shell: bash$", re.MULTILINE))
 
     def test_seed_destination_matches_the_staging_worker(self) -> None:
@@ -29,6 +29,27 @@ class InfraWorkflowTests(unittest.TestCase):
         text = (WORKFLOWS / "seed-staging-packs.yml").read_text(encoding="utf-8")
         self.assertIn(f"--target-bucket {worker['R2_BUCKET_NAME']}\n", text)
         self.assertIn(f"--target-prefix {worker['R2_PREFIX']}\n", text)
+
+    def test_build_destination_matches_the_staging_worker(self) -> None:
+        worker = json.loads((WORKFLOWS.parents[1] / "backend/worker/wrangler.staging.json").read_text(encoding="utf-8"))["vars"]
+        text = (WORKFLOWS / "build-region-packs.yml").read_text(encoding="utf-8")
+        self.assertIn(f"          R2_BUCKET: {worker['R2_BUCKET_NAME']}\n", text)
+        self.assertIn(f"          R2_PREFIX: {worker['R2_PREFIX']}\n", text)
+
+    def test_shared_inputs_are_uploaded_only_after_every_download(self) -> None:
+        # A re-run of a failed job cannot upload an artifact name that its first attempt already used.
+        text = (WORKFLOWS / "build-region-packs.yml").read_text(encoding="utf-8")
+        prepare = text[text.index("\n  prepare:\n"):text.index("\n  build:\n")]
+        steps = re.split(r"\n      - name: ", prepare)[1:]
+        self.assertIn("actions/upload-artifact@", steps[-1])
+        self.assertEqual(text.count("actions/upload-artifact@"), text.count("overwrite: true"))
+
+    def test_world_source_download_is_retried(self) -> None:
+        # Planetiler gives up after about 25 seconds, and its first size check has no retry at all.
+        text = (WORKFLOWS / "build-region-packs.yml").read_text(encoding="utf-8")
+        step = text[text.index("- name: Download the world sources"):]
+        self.assertRegex(step[:step.index("\n      - name: ")],
+                         r'for attempt in 1 2 3; do\n.*fetch-sources && break\n +\[ "\$attempt" -lt 3 \] \|\| exit 1\n +sleep 60\n')
 
     def test_deploy_passes_every_address_variable(self) -> None:
         text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
