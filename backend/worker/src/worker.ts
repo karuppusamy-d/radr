@@ -4,7 +4,7 @@ import {
   GooglePlayBillingVerifier,
 } from "./billing.js";
 import { handleGetCatalog, handleGetManifest, handlePostDownloadUrls } from "./handlers/regions.js";
-import { handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
+import { handleGetPlace, handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
 import { createConsoleLogger } from "./privacy.js";
 import { enforceRateLimit } from "./quota.js";
 import {
@@ -40,6 +40,7 @@ function classifyRoutePattern(pathname: string): string {
   if (DOWNLOAD_URLS_ROUTE.test(pathname)) return "/v1/regions/:regionId/download-urls";
   if (pathname === "/v1/route") return "/v1/route";
   if (pathname === "/v1/search") return "/v1/search";
+  if (pathname === "/v1/place") return "/v1/place";
   return "/unknown";
 }
 
@@ -109,7 +110,7 @@ export function createWorkerHandler(
         // Validate HTTP method before running attestation or billing lookups.
         if (
           (routePattern === "/v1/regions/catalog" || routePattern === "/v1/search" ||
-            routePattern === "/v1/regions/:regionId/manifest") &&
+            routePattern === "/v1/place" || routePattern === "/v1/regions/:regionId/manifest") &&
           request.method !== "GET"
         ) {
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
@@ -162,6 +163,8 @@ export function createWorkerHandler(
             deps.fetcher,
             startMs
           );
+        } else if (routePattern === "/v1/place") {
+          response = await handleGetPlace(request, authCtx, env, deps.fetcher, startMs);
         } else {
           response = await handleGetSearch(
             request,

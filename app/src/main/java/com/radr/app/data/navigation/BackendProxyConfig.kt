@@ -40,6 +40,8 @@ data class BackendProxyConfig(
 
     fun searchEndpoint(): String = "$normalizedBaseUrl/v1/search"
 
+    fun placeEndpoint(): String = "$normalizedBaseUrl/v1/place"
+
     fun catalogEndpoint(): String = "$normalizedBaseUrl/v1/regions/catalog"
 
     fun regionManifestEndpoint(regionId: String): String = "$normalizedBaseUrl/v1/regions/$regionId/manifest"

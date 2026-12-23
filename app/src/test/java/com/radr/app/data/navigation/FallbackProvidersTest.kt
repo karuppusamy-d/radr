@@ -13,6 +13,7 @@ import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -41,7 +42,9 @@ class FallbackProvidersTest {
     }
 
     private class FixedGeocoder(private val result: Result<List<SearchResult>>) : Geocoder {
-        override suspend fun search(query: String, focusPoint: GeoPoint?) = result
+        var calls = 0
+
+        override suspend fun search(query: String, focusPoint: GeoPoint?) = result.also { calls += 1 }
     }
 
     private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
@@ -77,13 +80,32 @@ class FallbackProvidersTest {
         )
         assertEquals(listOf("Guindy", "Marina Beach", "Marina Lighthouse"), geocoder.search("x", here).getOrThrow().map { it.title })
 
+        val limit = OnlineSearchException("limit reached")
         val failingOnline = OfflineFirstGeocoder(
-            online = FixedGeocoder(Result.failure(IOException("offline"))),
+            online = FixedGeocoder(Result.failure(limit)),
             offline = FixedGeocoder(Result.success(listOf(hit("Vandalur")))),
             bundled = FixedGeocoder(Result.success(emptyList())),
         )
-        assertEquals("Vandalur", failingOnline.search("van", here).getOrThrow().single().title)
-        assertTrue(failingOnline.search("van", here).isSuccess)
+        val answer = failingOnline.searchOnline("van", here)
+        assertEquals("Vandalur", answer.places.getOrThrow().single().title)
+        assertEquals(limit, answer.failure)
+    }
+
+    @Test
+    fun geocoderGoesOnlineOnlyWhenAsked() = runBlocking {
+        val remote = FixedGeocoder(Result.success(listOf(hit("Mysore Palace"), hit("Guindy"))))
+        val geocoder = OfflineFirstGeocoder(
+            online = remote,
+            offline = FixedGeocoder(Result.success(listOf(hit("guindy"), hit("Palace Road")))),
+            bundled = FixedGeocoder(Result.success(emptyList())),
+        )
+        assertEquals(listOf("guindy", "Palace Road"), geocoder.search("x", here).getOrThrow().map { it.title })
+        assertEquals(0, remote.calls)
+
+        val answer = geocoder.searchOnline("x", here)
+        assertEquals(listOf("Mysore Palace", "Guindy", "Palace Road"), answer.places.getOrThrow().map { it.title })
+        assertNull(answer.failure)
+        assertEquals(1, remote.calls)
     }
 
     @Test

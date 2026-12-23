@@ -1,6 +1,6 @@
 # Offline Routing, Search and Rerouting
 
-Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Stadia Maps (Valhalla and Pelias) is still used first when a `STADIA_MAPS_API_KEY` is configured, and the on-device code takes over when there is no key or the request fails.
+Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
 
 This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview" route that ignored the road network, and the hard-coded Chennai origin used when no GPS fix was available.
 
@@ -13,7 +13,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/com/radr/app/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
 | `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
 | `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
-| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Online first, then offline |
+| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
 | Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
@@ -81,7 +81,17 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 ## Offline search
 
-`PmtilesPlaceSearch` indexes the `places` layer at zoom 12 within 40 km and the `pois` layer at zoom 14 within 6 km of the search focus, cached per archive and 0.05 degree cell. Matches score exact over prefix over word-prefix over contains, plus a bonus by place kind, minus 0.6 points per km. Up to 8 results are returned, de-duplicated by name, with a subtitle like "Suburb - 17 km (offline map)". `OfflineFirstGeocoder` uses Pelias when it returns results, otherwise the offline map results followed by the bundled Chennai list.
+`PmtilesPlaceSearch` indexes the `places` layer at zoom 12 within 40 km and the `pois` layer at zoom 14 within 6 km of the search focus, cached per archive and 0.05 degree cell. Matches score exact over prefix over word-prefix over contains, plus a bonus by place kind, minus 0.6 points per km. Up to 8 results are returned, de-duplicated by name, with a subtitle like "Suburb - 17 km (offline map)". `OfflineFirstGeocoder` returns the offline map results followed by the bundled Chennai list.
+
+## Online search
+
+Every online request uses up the monthly allowance, so typing never goes online. The rider presses Search on the keyboard or taps "Search online for ..." under the results. Repeating the same text does not send a second request unless the first one failed.
+
+- **Suggestions**: `StadiaPeliasGeocoder` calls [`GET /v1/search`](backend-proxy.md#get-v1search) with `mode=autocomplete` and the phone's language. Online places come first, followed by installed-map places with other names.
+- **Coordinates**: autocomplete results have none, so `SearchResult.point` is null until `Geocoder.locate` calls `GET /v1/place` for the place the rider taps. A search, opening its result and the online route therefore use three requests.
+- **Problems**: a used-up allowance, too many requests in a minute, an expired sign-in or no connection each show a message above the installed-map results. A limit never looks like "no places found".
+
+A local debug build with its own `STADIA_MAPS_API_KEY` still calls Geocoding v1 search directly, whose results have coordinates.
 
 ## South India map
 

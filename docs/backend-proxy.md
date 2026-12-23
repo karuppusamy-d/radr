@@ -211,13 +211,21 @@ Proxies Pelias Geocoding v2 requests to Stadia Maps using the shared monthly tri
 
 - Query parameters:
   - `text` (required): 2 to 120 printable characters.
-  - `mode` (optional): `"search"` (default, forwards to `/geocoding/v2/search` with full GeoJSON point geometries) or `"autocomplete"` (forwards to `/geocoding/v2/autocomplete` for low-credit keystroke suggestions).
+  - `mode` (optional): `"search"` (default, forwards to `/geocoding/v2/search` with full GeoJSON point geometries) or `"autocomplete"` (forwards to `/geocoding/v2/autocomplete`, whose results have no coordinates). The app uses `"autocomplete"`: it finds shops and landmarks such as "Mysore Palace" that full search reduces to "Mysore", for 1 Stadia credit instead of 20. When it finds nothing, as for street addresses, the Worker repeats the request as a full search within the same trial request.
   - `size` (optional): integer `1..10` (default `6`).
   - `focus.point.lat` and `focus.point.lon` (optional pair): finite WGS84 coordinates.
   - `layers` (optional): comma-separated allowlisted Pelias layers.
   - `boundary.country` (optional): comma-separated ISO-3166 country codes.
+  - `lang` (optional): BCP-47 language for place names (default `en`). Geocoding v2 has no default of its own and otherwise mixes local scripts into names.
 - Any client-supplied `api_key` parameter is ignored and stripped before forwarding.
-- Response headers: `X-Radr-Tier`, `X-Radr-Search-Mode`, `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`.
+- Response headers: `X-Radr-Tier`, `X-Radr-Search-Mode` (the mode that produced the results), `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`.
+
+### `GET /v1/place`
+
+Looks up the coordinates of one autocomplete result through `/geocoding/v2/place_details`, which costs 20 Stadia credits per ID. It uses one request from the shared monthly trial pool.
+
+- `id` (required): one `gid` from `/v1/search`. Commas are rejected, because Stadia bills every ID in a list.
+- `lang` (optional): as for `/v1/search`.
 
 ## Android Client Proxy Seam
 

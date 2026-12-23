@@ -43,6 +43,8 @@ const COUNTRY_CODE_PATTERN = /^[A-Za-z]{2,3}(,[A-Za-z]{2,3}){0,4}$/;
 const LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/;
 const DATE_TIME_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const CONTROL_CHAR_PATTERN = /[\x00-\x1f\x7f]/;
+// No commas: Stadia bills each ID in a comma-separated list, but one request reserves one trial slot.
+const PLACE_ID_PATTERN = /^[a-z0-9_]+:[^\s,\x00-\x1f\x7f]{1,200}$/i;
 const FORBIDDEN_COSTING_OPTION_KEYS = new Set([
   "__proto__",
   "constructor",
@@ -68,6 +70,7 @@ export interface ValidatedSearchParams {
   focusLon?: number;
   layers?: string;
   boundaryCountry?: string;
+  lang: string;
 }
 
 export interface SanitizedValhallaRequest {
@@ -322,6 +325,23 @@ export function validateValhallaRouteRequest(
   return { payload: sanitized, trafficApplied };
 }
 
+// Geocoding v2 has no default language and mixes local scripts into place names without one.
+function validateLang(url: URL): string {
+  const lang = url.searchParams.get("lang")?.trim() || "en";
+  if (!LANGUAGE_PATTERN.test(lang)) {
+    throw new HttpError(400, "INVALID_LANGUAGE", "Query parameter 'lang' must be a valid BCP-47 tag");
+  }
+  return lang;
+}
+
+export function validatePlaceParams(url: URL): { id: string; lang: string } {
+  const id = url.searchParams.get("id")?.trim() ?? "";
+  if (!PLACE_ID_PATTERN.test(id)) {
+    throw new HttpError(400, "INVALID_PLACE_ID", "Query parameter 'id' must be one place ID from /v1/search");
+  }
+  return { id, lang: validateLang(url) };
+}
+
 export function validateSearchParams(url: URL): ValidatedSearchParams {
   const rawText = url.searchParams.get("text") ?? "";
   const text = rawText.trim();
@@ -395,6 +415,7 @@ export function validateSearchParams(url: URL): ValidatedSearchParams {
     mode: rawMode,
     text,
     size,
+    lang: validateLang(url),
     ...(focusLat !== undefined ? { focusLat, focusLon } : {}),
     ...(layers ? { layers } : {}),
     ...(boundaryCountry ? { boundaryCountry } : {}),

@@ -12,6 +12,7 @@ import {
 import {
   MAX_ROUTE_BODY_BYTES,
   parseJsonBodyLimited,
+  validatePlaceParams,
   validateSearchParams,
   validateValhallaRouteRequest,
 } from "../validation.js";
@@ -119,6 +120,35 @@ export async function handlePostRoute(
   });
 }
 
+function stadiaGet(
+  env: Env,
+  fetcher: typeof fetch,
+  path: string,
+  params: Record<string, string | undefined>,
+  refund: () => Promise<void>
+) {
+  const upstreamUrl = new URL(`${getStadiaBaseUrl(env)}${path}`);
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined) upstreamUrl.searchParams.set(name, value);
+  }
+  return fetchStadia(fetcher, upstreamUrl.toString(), {
+    method: "GET",
+    headers: {
+      Authorization: `Stadia-Auth ${requireStadiaKey(env)}`,
+      Accept: "application/json",
+    },
+  }, refund, "UPSTREAM_SEARCH_ERROR");
+}
+
+function hasNoFeatures(body: string): boolean {
+  try {
+    const { features } = JSON.parse(body) as { features?: unknown };
+    return Array.isArray(features) && features.length === 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function handleGetSearch(
   request: Request,
   ctx: AuthContext,
@@ -126,42 +156,54 @@ export async function handleGetSearch(
   fetcher: typeof fetch,
   nowMs: number
 ): Promise<Response> {
-  const url = new URL(request.url);
-  const validated = validateSearchParams(url);
-  const apiKey = requireStadiaKey(env);
+  const validated = validateSearchParams(new URL(request.url));
+  requireStadiaKey(env);
   const { status: quotaStatus, refund } = await reserveStadiaTrialQuota(ctx, env, nowMs);
 
-  const upstreamPath =
-    validated.mode === "autocomplete"
-      ? "/geocoding/v2/autocomplete"
-      : "/geocoding/v2/search";
-  const upstreamUrl = new URL(`${getStadiaBaseUrl(env)}${upstreamPath}`);
-  upstreamUrl.searchParams.set("text", validated.text);
-  upstreamUrl.searchParams.set("size", String(validated.size));
-  if (validated.focusLat !== undefined && validated.focusLon !== undefined) {
-    upstreamUrl.searchParams.set("focus.point.lat", String(validated.focusLat));
-    upstreamUrl.searchParams.set("focus.point.lon", String(validated.focusLon));
-  }
-  if (validated.layers) {
-    upstreamUrl.searchParams.set("layers", validated.layers);
-  }
-  if (validated.boundaryCountry) {
-    upstreamUrl.searchParams.set("boundary.country", validated.boundaryCountry);
+  const params = {
+    text: validated.text,
+    size: String(validated.size),
+    "focus.point.lat": validated.focusLat?.toString(),
+    "focus.point.lon": validated.focusLon?.toString(),
+    layers: validated.layers,
+    "boundary.country": validated.boundaryCountry,
+    lang: validated.lang,
+  };
+  let mode = validated.mode;
+  let upstream = await stadiaGet(env, fetcher, `/geocoding/v2/${mode}`, params, refund);
+  // Autocomplete finds shops and landmarks that full search misses, but only full search knows house numbers.
+  if (mode === "autocomplete" && upstream.response.ok && hasNoFeatures(upstream.body)) {
+    mode = "search";
+    upstream = await stadiaGet(env, fetcher, `/geocoding/v2/${mode}`, params, refund);
   }
 
-  const { response: upstreamResponse, body } = await fetchStadia(fetcher, upstreamUrl.toString(), {
-    method: "GET",
+  return new Response(upstream.body, {
+    status: upstream.response.status,
     headers: {
-      Authorization: `Stadia-Auth ${apiKey}`,
-      Accept: "application/json",
+      "Content-Type": upstream.response.headers.get("Content-Type") ?? "application/json; charset=utf-8",
+      "X-Radr-Search-Mode": mode,
+      ...buildQuotaHeaders(ctx, quotaStatus),
     },
-  }, refund, "UPSTREAM_SEARCH_ERROR");
+  });
+}
+
+// Autocomplete results carry no coordinates, so the app looks up the one the rider picks.
+export async function handleGetPlace(
+  request: Request,
+  ctx: AuthContext,
+  env: Env,
+  fetcher: typeof fetch,
+  nowMs: number
+): Promise<Response> {
+  const { id, lang } = validatePlaceParams(new URL(request.url));
+  requireStadiaKey(env);
+  const { status: quotaStatus, refund } = await reserveStadiaTrialQuota(ctx, env, nowMs);
+  const { response, body } = await stadiaGet(env, fetcher, "/geocoding/v2/place_details", { ids: id, lang }, refund);
 
   return new Response(body, {
-    status: upstreamResponse.status,
+    status: response.status,
     headers: {
-      "Content-Type": upstreamResponse.headers.get("Content-Type") ?? "application/json; charset=utf-8",
-      "X-Radr-Search-Mode": validated.mode,
+      "Content-Type": response.headers.get("Content-Type") ?? "application/json; charset=utf-8",
       ...buildQuotaHeaders(ctx, quotaStatus),
     },
   });

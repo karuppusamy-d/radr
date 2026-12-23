@@ -263,6 +263,7 @@ fun InlineSearchOverlay(
     workPin: PinUi?,
     onDismiss: () -> Unit,
     onQuery: (String) -> Unit,
+    onSearchOnline: (String) -> Unit,
     onResult: (SearchResult) -> Unit,
     onPin: (PinUi) -> Unit,
     onSetHomeOrWorkHint: () -> Unit,
@@ -320,7 +321,7 @@ fun InlineSearchOverlay(
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = {
-                                if (!isMotionLocked && query.isNotBlank()) onQuery(query)
+                                if (!isMotionLocked && query.isNotBlank()) onSearchOnline(query)
                             }),
                             modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         )
@@ -401,7 +402,19 @@ fun InlineSearchOverlay(
                         }
                     }
                 } else if (!isMotionLocked && query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
-                    Text("No places found.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val empty = if (search.canSearchOnline) "No places found in your installed maps." else "No places found."
+                    Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                if (!isMotionLocked && search.canSearchOnline && !search.isSearching && search.query == query.trim()) {
+                    SurfaceGroup {
+                        RadrListItem(
+                            title = "Search online for \"${search.query}\"",
+                            subtitle = "Shops, landmarks and addresses beyond your installed maps",
+                            leadingIcon = RadrIcons.Search,
+                            onClick = { onSearchOnline(query) },
+                        )
+                    }
                 }
 
                 // Saved places stay tappable during motion lockout so one tap routes without typing.

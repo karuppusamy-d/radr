@@ -143,6 +143,7 @@ data class ExploreActions(
     val onApplyPreset: (MapLayerPreset) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
+    val onSearchOnline: (String) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
@@ -362,6 +363,7 @@ fun ExploreScreen(
                     actions.onClearSearch()
                 },
                 onQuery = actions.onSearchQuery,
+                onSearchOnline = actions.onSearchOnline,
                 onResult = { result ->
                     showSearch = false
                     actions.onSearchResult(result)

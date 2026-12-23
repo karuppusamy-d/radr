@@ -66,19 +66,31 @@ class ChainedOfflineGeocoder(
     }
 }
 
-// Merges offline map places with the online or bundled geocoder so place names work with no key or no signal.
+// [failure] says why online places are missing, so offline results never pass for a complete answer.
+data class OnlineSearch(val places: Result<List<SearchResult>>, val failure: Throwable? = null)
+
+// Searches installed maps and bundled places. Online search is separate because each one uses up the monthly allowance.
 class OfflineFirstGeocoder(
     private val online: Geocoder?,
     private val offline: Geocoder,
     private val bundled: Geocoder,
 ) : Geocoder {
+    val hasOnline: Boolean get() = online != null
+
     override suspend fun search(query: String, focusPoint: GeoPoint?): Result<List<SearchResult>> {
-        val remote = online?.search(query, focusPoint)
-        if (remote != null && remote.isSuccess && remote.getOrThrow().isNotEmpty()) return remote
         val local = offline.search(query, focusPoint)
         val extras = bundled.search(query, focusPoint).getOrDefault(emptyList())
         val merged = (local.getOrDefault(emptyList()) + extras).distinctBy { it.title.lowercase() }
-        if (merged.isNotEmpty() || local.isSuccess) return Result.success(merged)
-        return remote ?: local
+        return if (merged.isNotEmpty() || local.isSuccess) Result.success(merged) else local
     }
+
+    suspend fun searchOnline(query: String, focusPoint: GeoPoint?): OnlineSearch {
+        val remote = online?.search(query, focusPoint) ?: return OnlineSearch(search(query, focusPoint))
+        val found = remote.getOrDefault(emptyList())
+        val titles = found.mapTo(HashSet()) { it.title.lowercase() }
+        val local = search(query, focusPoint).map { places -> found + places.filter { it.title.lowercase() !in titles } }
+        return OnlineSearch(if (found.isNotEmpty() && local.isFailure) remote else local, remote.exceptionOrNull())
+    }
+
+    override suspend fun locate(result: SearchResult): Result<GeoPoint> = (online ?: offline).locate(result)
 }

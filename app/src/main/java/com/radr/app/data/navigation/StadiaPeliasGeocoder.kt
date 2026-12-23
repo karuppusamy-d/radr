@@ -8,10 +8,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.Locale
+
+// The message is shown to the rider as is.
+class OnlineSearchException(message: String) : IOException(message)
 
 // Stadia Maps Pelias geocoder adapter supporting local debug keys, backend proxy routing, and local Chennai fallback.
 class StadiaPeliasGeocoder(
@@ -51,25 +56,45 @@ class StadiaPeliasGeocoder(
                 .addQueryParameter("size", "6")
             if (useDirectDebugKey) {
                 urlBuilder.addQueryParameter("api_key", apiKey)
+            } else {
+                // Full search reduces "Mysore Palace" to "Mysore"; the Worker still uses it when autocomplete finds nothing.
+                urlBuilder.addQueryParameter("mode", "autocomplete")
+                urlBuilder.addQueryParameter("lang", Locale.getDefault().language.ifEmpty { "en" })
             }
             if (focusPoint != null) {
                 urlBuilder.addQueryParameter("focus.point.lat", focusPoint.latitude.toString())
                 urlBuilder.addQueryParameter("focus.point.lon", focusPoint.longitude.toString())
             }
-            val requestBuilder = Request.Builder().url(urlBuilder.build()).get()
-            if (!useDirectDebugKey) {
-                activeProxy!!.authProvider.getHeaders().toHeaderMap().forEach { (name, value) ->
-                    requestBuilder.header(name, value)
-                }
-            }
-            httpClient.newCall(requestBuilder.build()).execute().use { response ->
-                val body = response.body.string()
-                if (!response.isSuccessful) {
-                    throw IOException("Pelias geocoding failed with HTTP ${response.code}")
-                }
-                parsePeliasGeoJson(body)
-            }
+            fetchPlaces(urlBuilder.build(), activeProxy.takeUnless { useDirectDebugKey })
         }
+    }
+
+    override suspend fun locate(result: SearchResult): Result<GeoPoint> = withContext(Dispatchers.IO) {
+        val proxy = proxyConfig?.takeIf { it.isConfigured }
+        if (result.point != null || proxy == null) return@withContext super.locate(result)
+        runCatching {
+            val url = proxy.placeEndpoint().toHttpUrl().newBuilder().addQueryParameter("id", result.id).build()
+            fetchPlaces(url, proxy).firstNotNullOfOrNull { it.point } ?: throw IOException("Place lookup returned no coordinates")
+        }
+    }
+
+    private suspend fun fetchPlaces(url: HttpUrl, proxy: BackendProxyConfig?): List<SearchResult> {
+        val request = Request.Builder().url(url).get()
+        proxy?.authProvider?.getHeaders()?.toHeaderMap()?.forEach { (name, value) -> request.header(name, value) }
+        return httpClient.newCall(request.build()).execute().use { response ->
+            val body = response.body.string()
+            if (!response.isSuccessful) {
+                riderMessage(body)?.let { throw OnlineSearchException(it) }
+                throw IOException("Pelias geocoding failed with HTTP ${response.code}")
+            }
+            parsePeliasGeoJson(body)
+        }
+    }
+
+    @Serializable
+    private data class ProxyError(val error: Detail? = null) {
+        @Serializable
+        data class Detail(val code: String? = null)
     }
 
     @Serializable
@@ -113,12 +138,20 @@ class StadiaPeliasGeocoder(
             SearchResult("poi-tnagar", "T. Nagar", "Usman Road, Chennai (local)", GeoPoint(13.0418, 80.2341)),
         )
 
+        private fun riderMessage(errorBody: String): String? =
+            when (runCatching { json.decodeFromString<ProxyError>(errorBody) }.getOrNull()?.error?.code) {
+                "TRIAL_QUOTA_EXCEEDED" -> "You have used all your free online requests for this month."
+                "RATE_LIMIT_EXCEEDED" -> "Too many online requests. Wait a minute and try again."
+                else -> null
+            }
+
         fun parsePeliasGeoJson(rawJson: String): List<SearchResult> {
             val parsed = json.decodeFromString<PeliasResponse>(rawJson)
             return parsed.features.mapIndexedNotNull { idx, feature ->
-                val coords = feature.geometry?.coordinates ?: return@mapIndexedNotNull null
-                if (coords.size < 2) return@mapIndexedNotNull null
                 val props = feature.properties ?: return@mapIndexedNotNull null
+                val coords = feature.geometry?.coordinates.orEmpty()
+                // Without coordinates only the gid can still lead to the place.
+                if (coords.size < 2 && props.gid == null) return@mapIndexedNotNull null
                 val title = props.name?.takeIf { it.isNotBlank() }
                     ?: props.label?.takeIf { it.isNotBlank() }
                     ?: props.formattedAddressLine?.takeIf { it.isNotBlank() }
@@ -131,7 +164,7 @@ class StadiaPeliasGeocoder(
                     id = props.id ?: props.gid ?: "pelias-$idx",
                     title = title,
                     subtitle = subtitle,
-                    point = GeoPoint(latitude = coords[1], longitude = coords[0]),
+                    point = if (coords.size < 2) null else GeoPoint(latitude = coords[1], longitude = coords[0]),
                 )
             }
         }
