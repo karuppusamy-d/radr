@@ -13,6 +13,7 @@ from typing import Any
 
 HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
 HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
+WORKERS_DEV_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DIGITS_RE = re.compile(r"^[0-9]+$")
 FIREBASE_PROJECT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
 FIREBASE_APP_ID_RE = re.compile(r"^1:([0-9]+):android:[0-9a-f]+$")
@@ -20,6 +21,7 @@ FIREBASE_APP_ID_RE = re.compile(r"^1:([0-9]+):android:[0-9a-f]+$")
 WORKER_DIR = Path(__file__).resolve().parents[2] / "backend" / "worker"
 TEMPLATES = {"staging": "wrangler.staging.json", "production": "wrangler.toml"}
 
+ADDRESS_VARS = ("WORKER_CUSTOM_DOMAIN", "WORKER_ROUTE_PATTERN", "WORKERS_DEV_SUBDOMAIN")
 OPTIONAL_VARS = (
     "STADIA_API_BASE_URL",
     "ENABLE_STADIA_TRAFFIC",
@@ -49,13 +51,14 @@ def _require_env(env: dict[str, str], key: str) -> str:
     return value
 
 
-def _build_routes(env: dict[str, str]) -> tuple[list[dict[str, Any]], str]:
+def _build_routes(environment: str, worker_name: str, env: dict[str, str]) -> tuple[list[dict[str, Any]], str]:
+    """Return the routes and public hostname. No routes means the Worker is served from workers.dev."""
+    if sum(bool(_env_val(env, key)) for key in ADDRESS_VARS) != 1:
+        raise ConfigError(f"set exactly one of {', '.join(ADDRESS_VARS)}")
+
     custom_domain = _env_val(env, "WORKER_CUSTOM_DOMAIN").lower()
     route_pattern = _env_val(env, "WORKER_ROUTE_PATTERN")
     route_zone = _env_val(env, "WORKER_ROUTE_ZONE_NAME").lower()
-
-    if custom_domain and route_pattern:
-        raise ConfigError("set either WORKER_CUSTOM_DOMAIN or WORKER_ROUTE_PATTERN, not both")
 
     if custom_domain:
         if not HOSTNAME_RE.fullmatch(custom_domain):
@@ -75,7 +78,12 @@ def _build_routes(env: dict[str, str]) -> tuple[list[dict[str, Any]], str]:
             raise ConfigError(f"WORKER_ROUTE_PATTERN host {host!r} is outside zone {route_zone!r}")
         return [{"pattern": route_pattern, "zone_name": route_zone}], host
 
-    raise ConfigError("set WORKER_CUSTOM_DOMAIN (recommended) or WORKER_ROUTE_PATTERN + WORKER_ROUTE_ZONE_NAME")
+    if environment != "staging":
+        raise ConfigError("WORKERS_DEV_SUBDOMAIN is only for staging; production needs its own domain")
+    subdomain = _env_val(env, "WORKERS_DEV_SUBDOMAIN").lower()
+    if not WORKERS_DEV_NAME_RE.fullmatch(subdomain):
+        raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'radr' for radr.workers.dev")
+    return [], f"{worker_name}.{subdomain}.workers.dev"
 
 
 def load_template(environment: str) -> dict[str, Any]:
@@ -114,7 +122,7 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
     if not HEX32_RE.fullmatch(kv_id):
         raise ConfigError("ENTITLEMENT_KV_ID must be a 32-character hex Cloudflare KV namespace ID")
 
-    routes, smoke_host = _build_routes(env)
+    routes, smoke_host = _build_routes(environment, config["name"], env)
     _check_hostname(environment, smoke_host)
 
     for key in OPTIONAL_VARS:
@@ -126,7 +134,7 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
 
     # Wrangler resolves main relative to the config file, which is rendered outside the repository.
     config["main"] = str(WORKER_DIR / config["main"])
-    config["workers_dev"] = False
+    config["workers_dev"] = not routes
     config["preview_urls"] = False
     config["routes"] = routes
     config["kv_namespaces"] = [{"binding": "ENTITLEMENT_KV", "id": kv_id}]
@@ -246,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         "worker_name": config["name"],
         "r2_bucket": config["vars"]["R2_BUCKET_NAME"],
         "r2_prefix": config["vars"]["R2_PREFIX"],
+        "url": f"https://{smoke_host}",
         "routes": config["routes"],
         "workers_dev": config["workers_dev"],
         "preview_urls": config["preview_urls"],

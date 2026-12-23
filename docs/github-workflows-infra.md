@@ -11,7 +11,7 @@ Both workflows use GitHub Environments (`staging` and `production`) for credenti
 | Seed staging packs | [`.github/workflows/seed-staging-packs.yml`](../.github/workflows/seed-staging-packs.yml) | `staging` | Copies selected verified packs (for example `in-tamil-nadu,in-puducherry`) from `radr-packs` into `radr-packs-staging` under prefix `staging`, replacing the listed regions, re-verifying SHA-256 digests and publishing a staging `catalog.json` via [`tools/region-builder/radr_region_builder/promote.py`](../tools/region-builder/radr_region_builder/promote.py). |
 | Deploy backend worker | [`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml) | `staging`, `production` | Runs Worker typecheck and unit tests in an unprivileged job, renders an ephemeral Wrangler JSON config from the environment's checked-in template via [`tools/deploy/render_worker_config.py`](../tools/deploy/render_worker_config.py), atomically deploys code and runtime secrets via `wrangler deploy --secrets-file`, and checks `GET /health` (200) and unauthenticated `GET /v1/regions/catalog` (401). |
 
-The renderer starts from [`wrangler.staging.json`](../backend/worker/wrangler.staging.json) for `staging` and [`wrangler.toml`](../backend/worker/wrangler.toml) for `production`. The template owns the Worker name, bucket, prefix, Durable Object and migration. The renderer adds only the KV ID, the route and optional variable overrides, then forces `workers_dev` and `preview_urls` off. This replaces the private config copy described in [region download staging](region-staging.md) when deploying from GitHub, and the checked-in templates stay untouched.
+The renderer starts from [`wrangler.staging.json`](../backend/worker/wrangler.staging.json) for `staging` and [`wrangler.toml`](../backend/worker/wrangler.toml) for `production`. The template owns the Worker name, bucket, prefix, Durable Object and migration. The renderer adds only the KV ID, the route and optional variable overrides, then forces `preview_urls` off. `workers_dev` stays off too, unless staging is given a `WORKERS_DEV_SUBDOMAIN`. This replaces the private config copy described in [region download staging](region-staging.md) when deploying from GitHub, and the checked-in templates stay untouched.
 
 Before deploying, [`tools/deploy/check_live_target.py`](../tools/deploy/check_live_target.py) asks Cloudflare for the title of the configured KV namespace and stops unless it is `radr-entitlement-staging` or `radr-entitlement-production` for that environment. A dry run makes the same check when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are both set, and otherwise warns that it was skipped. The hostname rule below matters because Wrangler takes over an existing custom domain or DNS record without asking when it runs in GitHub Actions.
 
@@ -23,6 +23,8 @@ Create two GitHub Environments in **Settings > Environments**: `staging` and `pr
 
 ### Environment Variables (Non-Secret)
 
+Set exactly one of `WORKER_CUSTOM_DOMAIN`, `WORKER_ROUTE_PATTERN` or `WORKERS_DEV_SUBDOMAIN` in each environment. A custom domain or route needs a domain that is active in the same Cloudflare account as the Worker.
+
 | Variable | `staging` Example | `production` Example | Used By |
 |---|---|---|---|
 | `WORKER_NAME` | `radr-backend-proxy-staging` | `radr-backend-proxy` | `deploy-worker.yml` (optional; must equal the template) |
@@ -32,6 +34,7 @@ Create two GitHub Environments in **Settings > Environments**: `staging` and `pr
 | `WORKER_CUSTOM_DOMAIN` | `staging-api.example.com` | `api.example.com` | `deploy-worker.yml` (recommended; omit if using zone route below). A staging hostname must contain `staging` and a production one must not |
 | `WORKER_ROUTE_PATTERN` | `staging-api.example.com/*` | `api.example.com/*` | `deploy-worker.yml` (alternative to `WORKER_CUSTOM_DOMAIN`; must end in `/*` and sit inside the zone). It follows the same hostname rule and needs an existing proxied DNS record, because a route does not create one |
 | `WORKER_ROUTE_ZONE_NAME` | `example.com` | `example.com` | `deploy-worker.yml` (required with `WORKER_ROUTE_PATTERN`) |
+| `WORKERS_DEV_SUBDOMAIN` | `radr` | *(refused)* | `deploy-worker.yml` (alternative to a domain, staging only). The account's `workers.dev` name without the suffix, chosen first under **Workers & Pages** in the dashboard. The Worker is then served at `https://radr-backend-proxy-staging.<name>.workers.dev` |
 | `SOURCE_R2_BUCKET` | `radr-packs` | *(not used)* | `seed-staging-packs.yml` (defaults to `radr-packs`) |
 | `SOURCE_R2_PREFIX` | *(empty)* | *(not used)* | `seed-staging-packs.yml` |
 | `ANDROID_PACKAGE_NAME` | `com.radr.app` (or approved staging app ID) | `com.radr.app` | `deploy-worker.yml` (optional override) |
@@ -44,7 +47,7 @@ Keep Worker read-only tokens and builder read/write tokens strictly separate by 
 | Secret | Scope / Permission | `staging` | `production` | Used By |
 |---|---|---|---|---|
 | `CLOUDFLARE_ACCOUNT_ID` | 32-char hex Cloudflare account ID | Required | Required | `deploy-worker.yml` |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API token (`Account: Workers Scripts Edit`, `Account: Workers KV Storage Edit`, `Zone: Workers Routes Edit` or Custom Domains) | Required | Required | `deploy-worker.yml` |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token (`Account: Workers Scripts Edit`, `Account: Workers KV Storage Edit`, and, with a custom domain or route, `Zone: Workers Routes Edit`) | Required | Required | `deploy-worker.yml` |
 | `R2_ACCOUNT_ID` | 32-char hex Cloudflare account ID | Required | Required | Both workflows |
 | `R2_ACCESS_KEY_ID` | Worker **`Object Read only`** S3 Access Key ID scoped strictly to that environment's bucket (`radr-packs-staging` or `radr-packs`) | Required | Required | `deploy-worker.yml` |
 | `R2_SECRET_ACCESS_KEY` | Worker **`Object Read only`** S3 Secret Access Key | Required | Required | `deploy-worker.yml` |

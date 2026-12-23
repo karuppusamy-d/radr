@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from render_worker_config import ADDRESS_VARS  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
@@ -24,6 +29,12 @@ class InfraWorkflowTests(unittest.TestCase):
         text = (WORKFLOWS / "seed-staging-packs.yml").read_text(encoding="utf-8")
         self.assertIn(f"--target-bucket {worker['R2_BUCKET_NAME']}\n", text)
         self.assertIn(f"--target-prefix {worker['R2_PREFIX']}\n", text)
+
+    def test_deploy_passes_every_address_variable(self) -> None:
+        text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
+        for key in ADDRESS_VARS:
+            with self.subTest(variable=key):
+                self.assertIn(f"          {key}: ${{{{ vars.{key} }}}}\n", text)
 
     def test_live_target_is_checked_before_deploying(self) -> None:
         text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")

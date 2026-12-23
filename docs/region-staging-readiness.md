@@ -15,7 +15,7 @@ The staging template `backend/worker/wrangler.staging.json` and the rider identi
 | KV namespace | Production `ENTITLEMENT_KV` | Dedicated staging `ENTITLEMENT_KV` (never share production KV) |
 | Durable Object | Production `SUBJECT_QUOTA` | Local `SUBJECT_QUOTA` (`SubjectQuota`, `v1` SQLite migration) on the staging Worker |
 | S3 credentials | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `radr-packs` | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `radr-packs-staging` |
-| Public exposure | `r2.dev` off, no bucket custom domains, `workers_dev = false` | `r2.dev` off, no bucket custom domains, `workers_dev = false`, `preview_urls = false`, restricted HTTPS route only |
+| Public exposure | `r2.dev` off, no bucket custom domains, `workers_dev = false` | `r2.dev` off, no bucket custom domains, `preview_urls = false`, a restricted HTTPS route or, until staging has a domain, the Worker's own `workers.dev` address |
 
 A key prefix alone cannot isolate bucket credentials. Never point staging tooling or the staging Worker at `radr-packs` or production KV, and never reuse publisher write keys inside a Worker.
 
