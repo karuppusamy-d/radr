@@ -84,6 +84,17 @@
     <tag k="amenity" v="bench"/>
     <tag k="name" v="Ignored Bench"/>
   </node>
+  <node id="1113" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0040" lon="80.2030">
+    <tag k="shop" v="bakery"/>
+    <tag k="name" v="Sri Ganesh Bakery"/>
+  </node>
+  <node id="1114" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0042" lon="80.2032">
+    <tag k="shop" v="vacant"/>
+    <tag k="name" v="Closed Silk House"/>
+  </node>
+  <node id="1115" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0044" lon="80.2034">
+    <tag k="shop" v="clothes"/>
+  </node>
   <!-- Settlements -->
   <node id="1201" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2040">
     <tag k="place" v="town"/>

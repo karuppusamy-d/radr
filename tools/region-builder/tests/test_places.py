@@ -192,6 +192,31 @@ def test_unnamed_pois_and_context(con):
 
 
 @requires_osmium
+def test_named_shops_of_any_type_are_searchable(con):
+    bakery = rows_named(con, "Sri Ganesh Bakery")
+    assert [(r["category"], r["kind"], r["context"]) for r in bakery] == [("shop", "bakery", "Anna Nagar, Thirumalai")]
+    assert rows_named(con, "Closed Silk House") == []
+    assert con.execute("SELECT count(*) FROM places WHERE category = 'shop'").fetchone()[0] == 1
+
+
+def test_shop_rule_yields_to_specific_rules():
+    config = places.Config.load()
+
+    def match(**tags):
+        found = config.match(tags)
+        return found and (found[0].category, found[1])
+
+    assert match(shop="tyres") == ("vehicle_service", "tyres")
+    assert match(shop="mall") == ("landmark", "mall")
+    assert match(shop="coffee", amenity="cafe") == ("food", "cafe")
+    assert match(shop="gift", tourism="museum") == ("landmark", "museum")
+    assert match(shop="mobile_phone") == ("shop", "mobile_phone")
+    assert match(shop="yes") == match(shop="bakery;dairy") == ("shop", "shop")
+    assert match(shop="no") is None
+    assert match(office="company") is None
+
+
+@requires_osmium
 def test_exact_lookup(con):
     assert names(places.exact(con, "annanagar")) == ["Anna Nagar"]
     assert sorted(r["kind"] for r in places.exact(con, "Gandhi Road")) == ["residential", "tertiary"]

@@ -31,6 +31,8 @@ from radr_region_builder.common import (
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = PACKAGE_ROOT / "schemas" / "places.sql"
 CATEGORIES_PATH = PACKAGE_ROOT / "config" / "place-categories.json"
+ANY_VALUE = "*"
+KIND_VALUE = re.compile(r"[a-z][a-z0-9_]*")
 DB_FILENAME = "places.sqlite"
 KM_PER_DEG = 111.32
 MAX_ALT_NAMES = 12
@@ -127,6 +129,7 @@ class PoiRule:
     kind: str
     importance: float
     unnamed: bool
+    excluded: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -147,7 +150,7 @@ class Config:
             for rule in spec["rules"]:
                 key, value = rule["tag"].split("=", 1)
                 rules[(key, value)] = PoiRule(key, value, category, rule["kind"], float(rule["importance"]),
-                                              bool(rule["unnamed"]))
+                                              bool(rule["unnamed"]), frozenset(rule.get("except", ())))
         return cls(
             raw=raw,
             settlements=raw["settlements"],
@@ -163,8 +166,22 @@ class Config:
         by_key: dict[str, list[str]] = defaultdict(list)
         for key, value in self.rules:
             by_key[key].append(value)
-        exprs += [f"nwr/{key}=" + ",".join(values) for key, values in by_key.items()]
+        exprs += [f"nwr/{key}" if ANY_VALUE in values else f"nwr/{key}=" + ",".join(values)
+                  for key, values in by_key.items()]
         return exprs
+
+    def match(self, tags) -> tuple[PoiRule, str] | None:
+        """The rule for these tags and the kind to store; a named value beats a "key=*" rule on any key."""
+        for key in self.rule_keys:
+            rule = self.rules.get((key, tags.get(key)))
+            if rule is not None:
+                return rule, rule.kind
+        for key in self.rule_keys:
+            rule, value = self.rules.get((key, ANY_VALUE)), tags.get(key)
+            if rule is not None and value is not None and value not in rule.excluded:
+                # The app shows the kind as the result's type, so keep "bakery" but not "yes" or "a;b".
+                return rule, value if value != "yes" and KIND_VALUE.fullmatch(value) else rule.kind
+        return None
 
 
 @dataclass(slots=True)
@@ -320,15 +337,10 @@ class _Collector:
             self._add(Row(name, "settlement", place, lat, lon, importance, osm_type, osm_id, name_en, alts, local,
                           radius_km=radius), tags)
             return
-        rule = None
-        for key in self.config.rule_keys:
-            value = tags.get(key)
-            if value is not None:
-                rule = self.config.rules.get((key, value))
-                if rule is not None:
-                    break
-        if rule is None:
+        matched = self.config.match(tags)
+        if matched is None:
             return
+        rule, kind = matched
         name, name_en, alts, local = self._names(tags)
         brand = clean(tags.get("brand"))
         has_name = bool(name or name_en)
@@ -344,7 +356,7 @@ class _Collector:
         name = name or name_en
         if brand:
             alts.append(brand)
-        self._add(Row(name, rule.category, rule.kind, lat, lon, rule.importance, osm_type, osm_id, name_en, alts,
+        self._add(Row(name, rule.category, kind, lat, lon, rule.importance, osm_type, osm_id, name_en, alts,
                       local, is_generic=generic, has_osm_name=has_name), tags)
 
     def _add(self, row: Row, tags) -> None:
