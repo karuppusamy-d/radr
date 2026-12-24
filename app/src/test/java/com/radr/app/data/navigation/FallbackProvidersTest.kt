@@ -11,6 +11,7 @@ import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.domain.navigation.reroute
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
+import com.radr.offline.valhalla.search.PlaceSearchException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -106,6 +107,33 @@ class FallbackProvidersTest {
         assertEquals(listOf("Mysore Palace", "Guindy", "Palace Road"), answer.places.getOrThrow().map { it.title })
         assertNull(answer.failure)
         assertEquals(1, remote.calls)
+    }
+
+    @Test
+    fun onlineResultWithoutCoordinatesNeverHidesTheInstalledPlace() = runBlocking {
+        val geocoder = OfflineFirstGeocoder(
+            online = FixedGeocoder(Result.success(listOf(hit("Guindy").copy(point = null)))),
+            offline = FixedGeocoder(Result.success(listOf(hit("Guindy")))),
+            bundled = FixedGeocoder(Result.success(emptyList())),
+        )
+        assertEquals(listOf(null, here), geocoder.searchOnline("guindy", here).places.getOrThrow().map { it.point })
+    }
+
+    @Test
+    fun missingMapIsNoErrorWhenTheRiderCanSearchOnline() = runBlocking {
+        fun geocoder(online: Geocoder?, problem: Exception) = OfflineFirstGeocoder(
+            online = online,
+            offline = FixedGeocoder(Result.failure(problem)),
+            bundled = FixedGeocoder(Result.success(emptyList())),
+        )
+        val nothingFound = FixedGeocoder(Result.success(emptyList()))
+        val noMap = PlaceSearchException.NotInstalled(null)
+        assertEquals(emptyList<SearchResult>(), geocoder(nothingFound, noMap).search("x", here).getOrThrow())
+        assertEquals(noMap, geocoder(null, noMap).search("x", here).exceptionOrNull())
+
+        val broken = PlaceSearchException.InvalidDatabase("places.sqlite", null)
+        assertEquals(broken, geocoder(nothingFound, broken).search("x", here).exceptionOrNull())
+        assertEquals(emptyList<SearchResult>(), geocoder(nothingFound, broken).searchOnline("x", here).places.getOrThrow())
     }
 
     @Test

@@ -179,7 +179,7 @@ fun ExploreScreen(
     var recenterRequests by remember { mutableIntStateOf(0) }
 
     val navigating = state.isNavigating
-    val planning = !navigating && state.plan.destination != null
+    val planning = !navigating && (state.plan.destination != null || state.plan.isLocating)
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
     val destination = if (navigating) state.rideRoute?.geometry?.lastOrNull() else state.plan.destination
     val tick = state.tick
@@ -741,6 +741,7 @@ internal fun RoutePreviewSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val meta = when {
+                    plan.isLocating -> "Finding this place..."
                     plan.isRouting -> "Routing (${RadrFormat.profile(profile).lowercase()})..."
                     plan.error != null -> plan.error
                     plan.route != null -> {
@@ -757,7 +758,7 @@ internal fun RoutePreviewSheet(
                     maxLines = 2,
                 )
             }
-            IconButton(onClick = onSaveClick) {
+            IconButton(onClick = onSaveClick, enabled = plan.destination != null) {
                 Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
             }
             IconButton(onClick = onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }

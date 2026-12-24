@@ -98,7 +98,7 @@ Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the searc
 Every online request uses up the monthly allowance, so typing never goes online. The rider presses Search on the keyboard or taps "Search online for ..." under the results. Repeating the same text does not send a second request unless the first one failed.
 
 - **Suggestions**: `StadiaPeliasGeocoder` calls [`GET /v1/search`](backend-proxy.md#get-v1search) with `mode=autocomplete` and the phone's language. Online places come first, followed by installed-map places with other names.
-- **Coordinates**: autocomplete results have none, so `SearchResult.point` is null until `Geocoder.locate` calls `GET /v1/place` for the place the rider taps. A search, opening its result and the online route therefore use three requests.
+- **Coordinates**: autocomplete results have none, so `SearchResult.point` is null until `Geocoder.locate` calls `GET /v1/place` for the place the rider taps. A search, opening its result and the online route therefore use three requests. The route preview shows the new place while the lookup runs; if it fails, the search results stay so the rider can try again without another search.
 - **Problems**: a used-up allowance, too many requests in a minute, an expired sign-in or no connection each show a message above the installed-map results. A limit never looks like "no places found".
 
 A local debug build with its own `STADIA_MAPS_API_KEY` still calls Geocoding v1 search directly, whose results have coordinates.

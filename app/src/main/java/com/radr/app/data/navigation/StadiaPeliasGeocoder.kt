@@ -161,7 +161,7 @@ class StadiaPeliasGeocoder(
                     ?: props.coarseLocation?.takeIf { it.isNotBlank() && it != title }
                     ?: listOfNotNull(props.locality, props.region).joinToString(", ")
                 SearchResult(
-                    id = props.id ?: props.gid ?: "pelias-$idx",
+                    id = props.gid ?: props.id ?: "pelias-$idx",
                     title = title,
                     subtitle = subtitle,
                     point = if (coords.size < 2) null else GeoPoint(latitude = coords[1], longitude = coords[0]),

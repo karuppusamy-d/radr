@@ -246,7 +246,7 @@ class BackendProxySeamTest {
     fun suggestionWithoutCoordinatesIsKeptAndLocatedOnRequest() = runTest {
         val gid = "openstreetmap:poi:way/656323590"
         val suggestion = """{"features":[
-            {"properties":{"gid":"$gid","name":"Mysore Palace","coarse_location":"Mysore, Karnataka, India"}},
+            {"properties":{"id":"656323590","gid":"$gid","name":"Mysore Palace","coarse_location":"Mysore, Karnataka, India"}},
             {"geometry":null,"properties":{"name":"Unreachable"}}
         ]}"""
         val palace = proxyGeocoder(suggestion).search("Mysore Palace").getOrThrow().single()
