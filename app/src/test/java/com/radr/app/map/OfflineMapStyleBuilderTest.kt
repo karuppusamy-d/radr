@@ -244,7 +244,7 @@ class OfflineMapStyleBuilderTest {
         val medium = json.layer(RadrMapLayers.ROADS_MEDIUM).getValue("filter").toString()
 
         assertTrue(hazards.contains("\"traffic_signals\"") && hazards.contains("\"speed_camera\""))
-        (listOf("drinking_water", "motorcycle_repair", "parking", "clinic", "pharmacy") + NearbyPlace.entries.map { it.kind }).forEach {
+        (listOf("drinking_water", "motorcycle_repair", "parking", "clinic", "pharmacy", "station", "bus_station", "aerodrome") + NearbyPlace.entries.map { it.kind }).forEach {
             assertTrue("$it missing from POI filter", pois.contains("\"$it\""))
         }
         assertTrue(bike.contains("\"path\"") && bike.contains("\"cycleway\""))

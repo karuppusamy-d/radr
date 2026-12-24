@@ -54,6 +54,7 @@ object MapTokenPaint {
     private const val FOOD_COLOR = "#FB923C"
     private const val LODGING_COLOR = "#A3E635"
     private const val MONEY_COLOR = "#D4A373"
+    private const val TRANSPORT_COLOR = "#2563EB"
 
     // Token widths are design widths at zoom 14; the multipliers keep lines legible from city to street zoom.
     val WIDTH_ZOOM_STOPS: List<Pair<Float, Float>> = listOf(10f to 0.45f, 14f to 1f, 17f to 1.8f, 20f to 3f)
@@ -86,6 +87,9 @@ object MapTokenPaint {
         "hostel" to LODGING_COLOR,
         "atm" to MONEY_COLOR,
         "bank" to MONEY_COLOR,
+        "station" to TRANSPORT_COLOR,
+        "bus_station" to TRANSPORT_COLOR,
+        "aerodrome" to TRANSPORT_COLOR,
     )
 
     fun paintFor(layerId: String, tokens: ThemeTokens): LayerPaint? = when (layerId) {

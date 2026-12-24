@@ -23,6 +23,7 @@ def test_profile_matches_hud():
         "parking", "motorcycle_parking", "bicycle_parking", "speed_camera", "traffic_signals", "level_crossing",
         "railway_crossing", "hospital", "clinic", "pharmacy", "police", "toilets",
         "restaurant", "fast_food", "cafe", "food_court", "atm", "bank", "hotel", "motel", "guest_house", "hostel",
+        "station", "bus_station", "aerodrome",
     }
     assert kinds <= set(profile["layers"]["pois"]["kinds"])
 
@@ -101,6 +102,15 @@ def test_collect_nodes_and_closed_way_in_clip(tmp_path):
     for z in (13, 14):
         for tile, x, y in rider_overlay.tile_points(1.5, 1.5, z):
             assert rider_overlay.Marker(x, y, "fuel", {"name:en": "Test"}) in result.tiles[tile]
+
+
+def test_stations_halts_and_airports_get_markers(tmp_path):
+    source = tmp_path / "test.osm"
+    tags = [("railway", "station"), ("railway", "halt"), ("amenity", "bus_station"), ("aeroway", "aerodrome"), ("railway", "platform")]
+    nodes = "".join(f'<node id="{i}" lat="{i}" lon="1"><tag k="{k}" v="{v}"/></node>' for i, (k, v) in enumerate(tags, start=1))
+    source.write_text(f'<osm version="0.6">{nodes}</osm>')
+    result = rider_overlay.collect(source, maptiles.load_profile()["overlay"], (0, 0, 9, 9), None)
+    assert result.counts == {"station": 2, "bus_station": 1, "aerodrome": 1}
 
 
 def test_area_marker_lies_inside_the_area_and_matches_protomaps(tmp_path):
