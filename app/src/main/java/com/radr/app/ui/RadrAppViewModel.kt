@@ -12,6 +12,7 @@ import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.map.CoverageLevel
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.map.MapBounds
+import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.BundledRegionCatalog
 import com.radr.app.data.map.catalog.RegionCatalog
@@ -92,7 +93,12 @@ data class SearchState(
 )
 
 // What fills the map view right now; regionNames lists the downloaded regions in it.
-data class ViewCoverage(val level: CoverageLevel, val regionNames: List<String>)
+data class ViewCoverage(
+    val level: CoverageLevel,
+    val regionNames: List<String>,
+    // Zoomed out, OpenFreeMap's highways are drawn over the regions too.
+    val showsOnlineRoads: Boolean = false,
+)
 
 data class WatchLinkStatus(
     val checked: Boolean = false,
@@ -157,7 +163,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         .mapLatest { (view, list) ->
             if (view == null || list == null) return@mapLatest null
             val coverage = container.mapCoverage.coverageOf(view.first, view.second)
-            ViewCoverage(coverage.level, list.filter { it.file in coverage.files }.map { it.displayName }.distinct())
+            ViewCoverage(
+                level = coverage.level,
+                regionNames = list.filter { it.file in coverage.files }.map { it.displayName }.distinct(),
+                showsOnlineRoads = view.second < OfflineMapCoverage.TRUNK_ROADS_MIN_ZOOM,
+            )
         }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

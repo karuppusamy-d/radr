@@ -266,6 +266,23 @@ class OfflineMapStyleBuilderTest {
     }
 
     @Test
+    fun onlineHighwaysCoverTheRegionsOnlyWhereTheirOwnAreMissing() {
+        val json = Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles, File("/b.pmtiles")), spec())).jsonObject
+        val ids = json.layerIds()
+        val far = json.layer("roads-major@ofm-far")
+        val near = json.layer("roads-major@ofm")
+
+        assertTrue(ids.indexOf("roads-major@ofm-far") > ids.indexOf("roads-major@1"))
+        assertTrue(ids.indexOf("roads-major@ofm-far") < ids.indexOf(RadrMapLayers.ROUTE_GLOW))
+        // The two meet at zoom 6, so no highway is drawn twice or skipped.
+        assertEquals("6", far.string("maxzoom"))
+        assertEquals("6", near.string("minzoom"))
+        assertNull(far["minzoom"])
+        assertEquals(near.getValue("filter"), far.getValue("filter"))
+        assertEquals(near.getValue("paint"), far.getValue("paint"))
+    }
+
+    @Test
     fun overlaySwitchesReachEverySource() {
         val json = Json.parseToJsonElement(
             OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles, File("/b.pmtiles")), spec(overlays = emptySet())),

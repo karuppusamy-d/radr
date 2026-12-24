@@ -48,6 +48,7 @@ class OfflineMapCoverage(
 
     // Blocking; true only when the downloaded regions together leave no visible hole in the tile.
     fun coversTile(z: Int, x: Int, y: Int): Boolean {
+        if (z < TRUNK_ROADS_MIN_ZOOM) return false
         val archives = archives()
         if (archives.isEmpty()) return false
         val n = (1L shl z).toDouble()
@@ -203,6 +204,9 @@ class OfflineMapCoverage(
     companion object {
         // The highest zoom every catalog pack carries.
         const val DETAIL_ZOOM = 14
+
+        // Protomaps leaves trunk roads, which most Indian national highways are, out of its tiles below this zoom. OpenFreeMap has them from zoom 5.
+        const val TRUNK_ROADS_MIN_ZOOM = 6
         private const val SHAPE_CACHE_SIZE = 192
         private const val CORRIDOR_SAMPLE_RADIUS_M = 1_200.0
         private const val EARTH_CIRCUMFERENCE_M = 40_075_016.7

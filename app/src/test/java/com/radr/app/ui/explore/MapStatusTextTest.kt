@@ -38,6 +38,10 @@ class MapStatusTextTest {
         val automatic = CustomBasemapConfig()
         assertEquals(OPENFREEMAP_ATTRIBUTION, automatic.attributionLabel(emptyList()))
         assertEquals("Tamil Nadu + Kerala | (c) OpenStreetMap", automatic.attributionLabel(listOf("Tamil Nadu", "Kerala")))
+        val full = ViewCoverage(CoverageLevel.FULL, listOf("Tamil Nadu"))
+        assertEquals(listOf("Tamil Nadu"), full.fullyOfflineRegions())
+        // Zoomed out, the highways on screen are OpenFreeMap's even inside a region.
+        assertEquals(emptyList<String>(), full.copy(showsOnlineRoads = true).fullyOfflineRegions())
     }
 
     @Test

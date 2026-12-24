@@ -58,6 +58,24 @@ class OfflineMapCoverageTest {
     }
 
     @Test
+    fun zoomedOutTilesStayOnlineForTheirHighways() {
+        val far = TileCoord(5, 22, 14)
+        val near = TileCoord(6, 45, 29)
+        val file = tempFolder.newFile("wide.pmtiles")
+        PmtilesTestWriter.write(
+            file,
+            listOf(far, near).map { PmtilesTestWriter.Run(it, mvtTile(land(-64, 4160))) },
+            minZoom = 5,
+            maxZoom = 6,
+            bounds = PmtilesTestWriter.tileBounds(far),
+        )
+        val coverage = OfflineMapCoverage { listOf(file) }
+        assertFalse(coverage.coversTile(far.z, far.x, far.y))
+        assertTrue(coverage.coversTile(near.z, near.x, near.y))
+        coverage.close()
+    }
+
+    @Test
     fun seaCountsAsCoveredAndHairlineCoastGapsAreIgnored() {
         val coast = archive("coast.pmtiles", land(-64, 2046), land(2050, 4160, layer = "water"))
         val coverage = OfflineMapCoverage { listOf(coast) }

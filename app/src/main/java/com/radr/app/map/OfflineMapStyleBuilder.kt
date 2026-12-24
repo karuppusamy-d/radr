@@ -1,5 +1,6 @@
 package com.radr.app.map
 
+import com.radr.app.data.map.OfflineMapCoverage.Companion.TRUNK_ROADS_MIN_ZOOM
 import com.radr.app.data.map.online.OpenFreeMapTiles
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CustomBasemapConfig
@@ -213,6 +214,8 @@ object OfflineMapStyleBuilder {
         // Each region's opaque land hides whatever lies below it, so overlaps never show a road or building twice.
         online.forEach { out += openMapTilesGround(it, look) }
         regions.forEach { out += protomapsGround(it, look) }
+        // Zoomed out, the regions lack most national highways, so the online ones go on top of them.
+        online.forEach { out += openMapTilesMainRoads(it, look, far = true) }
         if (sources.isNotEmpty()) {
             out += layer(
                 PMTILES_BOUNDS, "line", look.visible(PMTILES_BOUNDS), SOURCE_PMTILES_BOUNDS,
@@ -326,7 +329,7 @@ object OfflineMapStyleBuilder {
             roundLine(id(WATER_LINES), source, "waterway", null, expr("all", lineOnly, expr("!=", get("brunnel"), "tunnel")), look),
             roads(ROADS_MINOR, 11, listOf("minor", "service")),
             roads(ROADS_MEDIUM, null, listOf("secondary", "tertiary")),
-            roads(ROADS_MAJOR, null, listOf("motorway", "trunk", "primary")),
+            openMapTilesMainRoads(source, look, far = false),
             bikeLayer(
                 source, "transportation",
                 expr(
@@ -348,6 +351,14 @@ object OfflineMapStyleBuilder {
             poiLayer(source, "poi", "subclass", look),
         )
     }
+
+    private fun openMapTilesMainRoads(source: VectorSource, look: LayerLook, far: Boolean): JsonObject = roundLine(
+        RadrMapLayers.idFor(ROADS_MAJOR, source.tag + if (far) "-far" else ""), source, "transportation",
+        minZoom = if (far) null else TRUNK_ROADS_MIN_ZOOM,
+        filter = expr("all", lineOnly, classIn(listOf("motorway", "trunk", "primary"))),
+        look = look,
+        maxZoom = if (far) TRUNK_ROADS_MIN_ZOOM else null,
+    )
 
     private fun openMapTilesLabels(source: VectorSource, look: LayerLook): List<JsonObject> {
         val name = expr("coalesce", get("name:en"), get("name_en"), get("name:latin"), get("name"))
@@ -375,9 +386,17 @@ object OfflineMapStyleBuilder {
         )
     }
 
-    private fun roundLine(id: String, source: VectorSource, sourceLayer: String, minZoom: Int?, filter: JsonElement, look: LayerLook): JsonObject =
+    private fun roundLine(
+        id: String,
+        source: VectorSource,
+        sourceLayer: String,
+        minZoom: Int?,
+        filter: JsonElement,
+        look: LayerLook,
+        maxZoom: Int? = null,
+    ): JsonObject =
         layer(
-            id, "line", true, source.sourceId, sourceLayer, minZoom, filter,
+            id, "line", true, source.sourceId, sourceLayer, minZoom, filter, maxZoom = maxZoom,
             layout = {
                 put("line-cap", "round")
                 put("line-join", "round")
@@ -533,6 +552,7 @@ object OfflineMapStyleBuilder {
         sourceLayer: String? = null,
         minZoom: Int? = null,
         filter: JsonElement? = null,
+        maxZoom: Int? = null,
         layout: JsonObjectBuilder.() -> Unit = {},
         paint: JsonObjectBuilder.() -> Unit,
     ): JsonObject = buildJsonObject {
@@ -541,6 +561,7 @@ object OfflineMapStyleBuilder {
         source?.let { put("source", it) }
         sourceLayer?.let { put("source-layer", it) }
         minZoom?.let { put("minzoom", it) }
+        maxZoom?.let { put("maxzoom", it) }
         filter?.let { put("filter", it) }
         putJsonObject("layout") {
             layout()

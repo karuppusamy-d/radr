@@ -698,8 +698,8 @@ fun ManeuverGlyph(type: ManeuverType, color: Color, modifier: Modifier = Modifie
     }
 }
 
-private fun ViewCoverage?.fullyOfflineRegions(): List<String> =
-    if (this?.level == CoverageLevel.FULL) regionNames else emptyList()
+internal fun ViewCoverage?.fullyOfflineRegions(): List<String> =
+    if (this?.level == CoverageLevel.FULL && !showsOnlineRoads) regionNames else emptyList()
 
 @Composable
 private fun AttributionPill(label: String) {

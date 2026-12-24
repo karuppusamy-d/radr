@@ -11,6 +11,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [x] Show the full OpenFreeMap credit, "OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap", in the app.
 - [ ] With a staging account and a `play` build (`docs/test-against-staging.md`), download two neighbouring region packs from the map prompt. Check the join along the real clipped border, the progress card, the start after sign-in, and the free limit card. So far these ran only on rectangular test extracts and in unit tests.
 - [ ] Offline routes that cross a region border use the basic `PmtilesRoutingProvider`, without Curvy or Scenic. Decide whether to build overlapping or merged Valhalla tiles in `tools/region-builder/`.
+- [x] Show main highways inside downloaded regions when zoomed out below zoom 6. The regions lack most of them there, so the online ones are drawn on top (`OfflineMapStyleBuilder.kt`, `OfflineMapCoverage.kt`).
+- [ ] Show those highways with no signal too: add trunk roads at zoom 5 in `tools/region-builder/radr_region_builder/maptiles.py`, then rebuild and publish every pack.
 
 ### M0 - Feasibility Spike
 - [x] Upgrade `compose-bom` in `gradle/libs.versions.toml` from `2024.09.00` to `2026.12.00` aligned with Kotlin 2.5.0 and AGP 9.5.3.
