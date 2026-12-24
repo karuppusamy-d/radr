@@ -17,7 +17,7 @@ enum class MapOverlay(val title: String, val description: String) {
 // Overlays whose data is not in the offline Protomaps basemap; the UI says so instead of pretending they render.
 val OVERLAYS_WITHOUT_OFFLINE_DATA: Set<MapOverlay> = setOf(MapOverlay.TRAFFIC, MapOverlay.TERRAIN)
 
-val DEFAULT_MAP_OVERLAYS: Set<MapOverlay> = setOf(MapOverlay.TRAFFIC, MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS)
+val DEFAULT_MAP_OVERLAYS: Set<MapOverlay> = setOf(MapOverlay.TRAFFIC, MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS)
 
 // Phone-map base looks; the watch keeps the theme's OLED tokens regardless of this choice.
 enum class MapBaseStyle(val title: String, val description: String) {
