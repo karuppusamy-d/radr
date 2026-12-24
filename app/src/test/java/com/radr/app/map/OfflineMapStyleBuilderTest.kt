@@ -1,5 +1,6 @@
 package com.radr.app.map
 
+import com.radr.app.data.map.online.OpenFreeMapTiles
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CustomBasemapConfig
@@ -39,7 +40,10 @@ class OfflineMapStyleBuilderTest {
     ) = MapRenderSpec(synthwave, overlays, baseStyle, camera3d)
 
     private fun style(spec: MapRenderSpec, file: File? = pmtiles, glyphs: String? = OfflineMapStyleBuilder.BUNDLED_GLYPHS_URL) =
-        Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(file, spec, glyphs)).jsonObject
+        Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(listOfNotNull(file), spec, glyphs)).jsonObject
+
+    // The gate's .invalid address is rewritten in the app and never resolves on a network.
+    private fun String.withoutTileGate() = replace("https://tiles.radr.invalid/", "")
 
     private fun JsonObject.layers(): List<JsonObject> = getValue("layers").jsonArray.map { it.jsonObject }
 
@@ -68,7 +72,7 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun styleHasStableLayerIdsInDrawOrder() {
-        val ids = style(spec()).layerIds()
+        val ids = style(spec()).layerIds().filterNot { "@" in it }
 
         assertEquals(
             listOf(
@@ -167,12 +171,12 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun styleUsesOnlyLocalUrlsAndKeepsOsmAttribution() {
-        val raw = OfflineMapStyleBuilder.buildStyleJson(pmtiles, spec(camera3d = true))
+        val raw = OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles), spec(camera3d = true))
         val json = Json.parseToJsonElement(raw).jsonObject
         val source = json.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
 
         assertFalse(raw.contains("http://"))
-        assertFalse(raw.contains("https://"))
+        assertFalse(raw.withoutTileGate().contains("https://"))
         assertEquals("asset://glyphs/{fontstack}/{range}.pbf", json.string("glyphs"))
         assertEquals("pmtiles://file://${pmtiles.absolutePath}", source.string("url"))
         assertEquals(OfflineMapStyleBuilder.OSM_ATTRIBUTION, source.string("attribution"))
@@ -221,18 +225,84 @@ class OfflineMapStyleBuilderTest {
     }
 
     @Test
-    fun missingArchiveLeavesOnlyBackgroundAndAppOverlays() {
+    fun withoutRegionsTheOnlineMapFillsInWithTheSameLooks() {
         val json = style(spec(), file = null)
+        val sources = json.getValue("sources").jsonObject
 
-        assertNull(json.getValue("sources").jsonObject[RadrMapLayers.SOURCE_PROTOMAPS])
-        assertTrue(json.layers().none { it["source"]?.jsonPrimitive?.content == RadrMapLayers.SOURCE_PROTOMAPS })
+        assertNull(sources[RadrMapLayers.SOURCE_PROTOMAPS])
+        val online = sources.getValue(RadrMapLayers.SOURCE_OPENFREEMAP).jsonObject
+        assertEquals(arr(OpenFreeMapTiles.TEMPLATE), online.getValue("tiles"))
+        assertEquals("OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap", online.string("attribution"))
+        val major = json.layer("roads-major@ofm")
+        assertEquals(synthwave.majorRoads.color, major.paint("line-color").jsonPrimitive.content)
+        assertEquals("transportation", major.string("source-layer"))
+        val bases = json.layerIds().map(RadrMapLayers::baseId).toSet()
+        // Land is the background colour, and OpenFreeMap carries no hazard points to draw.
         assertEquals(
-            listOf(
-                RadrMapLayers.BACKGROUND, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE, RadrMapLayers.SAVED_PINS,
-                RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
-            ),
-            json.layerIds(),
+            RadrMapLayers.TOKEN_LAYERS.toSet() - setOf(RadrMapLayers.EARTH, RadrMapLayers.HAZARDS, RadrMapLayers.BUILDINGS_3D),
+            bases - setOf(RadrMapLayers.POIS, RadrMapLayers.RIDER),
         )
+    }
+
+    @Test
+    fun everyRegionIsDrawnOverTheOnlineMap() {
+        val second = File("/data/user/0/com.radr.app/files/regions/in-kerala/map.pmtiles")
+        val json = Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles, second), spec())).jsonObject
+        val ids = json.layerIds()
+
+        assertEquals(ids.size, ids.toSet().size)
+        val sources = json.getValue("sources").jsonObject
+        assertEquals("pmtiles://file://${second.absolutePath}", sources.getValue("protomaps@1").jsonObject.string("url"))
+        assertEquals("protomaps@1", json.layer("roads-major@1").string("source"))
+        fun at(id: String) = ids.indexOf(id).also { assertTrue("$id missing", it >= 0) }
+        // The land of a region hides the online map and any region below it, so its roads must come after all of that.
+        assertTrue(at("buildings-flat@ofm") < at(RadrMapLayers.EARTH))
+        assertTrue(at(RadrMapLayers.ROADS_MAJOR) < at("earth@1"))
+        assertTrue(at("earth@1") < at("roads-major@1"))
+        assertTrue(at("bike-lanes@1") < at(RadrMapLayers.ROUTE_CORE))
+        assertTrue(at(RadrMapLayers.ROUTE_CORE) < at("labels-places@ofm"))
+        assertTrue(at("labels-places@ofm") < at("labels-places@1"))
+        assertTrue(at("labels-places@1") < at(RadrMapLayers.RIDER))
+    }
+
+    @Test
+    fun onlineHighwaysCoverTheRegionsOnlyWhereTheirOwnAreMissing() {
+        val json = Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles, File("/b.pmtiles")), spec())).jsonObject
+        val ids = json.layerIds()
+        val far = json.layer("roads-major@ofm-far")
+        val near = json.layer("roads-major@ofm")
+
+        assertTrue(ids.indexOf("roads-major@ofm-far") > ids.indexOf("roads-major@1"))
+        assertTrue(ids.indexOf("roads-major@ofm-far") < ids.indexOf(RadrMapLayers.ROUTE_GLOW))
+        // The two meet at zoom 6, so no highway is drawn twice or skipped.
+        assertEquals("6", far.string("maxzoom"))
+        assertEquals("6", near.string("minzoom"))
+        assertNull(far["minzoom"])
+        assertEquals(near.getValue("filter"), far.getValue("filter"))
+        assertEquals(near.getValue("paint"), far.getValue("paint"))
+    }
+
+    @Test
+    fun overlaySwitchesReachEverySource() {
+        val json = Json.parseToJsonElement(
+            OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles, File("/b.pmtiles")), spec(overlays = emptySet())),
+        ).jsonObject
+        listOf("pois@ofm", "pois@1", "labels-roads@ofm", "labels-places@1", "bike-lanes@ofm", "buildings-flat@1").forEach {
+            assertEquals("$it should be hidden", "none", json.layer(it).visibility())
+        }
+        assertEquals("visible", json.layer("roads-major@ofm").visibility())
+    }
+
+    @Test
+    fun onlineRoadsLeaveOutConstructionAndAreas() {
+        val json = style(spec(), file = null)
+        listOf("roads-major@ofm", "roads-medium@ofm", "roads-minor@ofm").forEach { id ->
+            val filter = json.layer(id).getValue("filter").toString()
+            assertTrue(filter.contains("LineString"))
+            assertFalse(filter.contains("construction"))
+        }
+        val tall = style(spec(camera3d = true), file = null).layer("buildings-3d@ofm")
+        assertEquals(arr("coalesce", arr("get", "render_height"), 8), tall.paint("fill-extrusion-height"))
     }
 
     @Test
@@ -264,6 +334,10 @@ class OfflineMapStyleBuilderTest {
         // The higher key is drawn on top, so fuel and hospitals stay visible.
         val sortKey = layer.getValue("layout").jsonObject.getValue("circle-sort-key").toString()
         assertEquals("""["case",["match",["get","kind"],[$listed],true,false],0,1]""", sortKey)
+        // OpenFreeMap names the same kinds in `subclass`, and its markers must follow the same rule.
+        val online = style(spec(), file = null).layer("pois@ofm")
+        assertEquals(filter.toString().replace("\"kind\"", "\"subclass\""), online.getValue("filter").toString())
+        assertEquals(sortKey.replace("\"kind\"", "\"subclass\""), online.getValue("layout").jsonObject.getValue("circle-sort-key").toString())
     }
 
     @Test
@@ -284,7 +358,7 @@ class OfflineMapStyleBuilderTest {
         assertTrue(json.contains("#00F0FF"))
         assertTrue(json.contains(OfflineMapStyleBuilder.OSM_ATTRIBUTION))
         assertFalse(json.contains("http://"))
-        assertFalse(json.contains("https://"))
+        assertFalse(json.withoutTileGate().contains("https://"))
         val major = Json.parseToJsonElement(json).jsonObject.layer(RadrMapLayers.ROADS_MAJOR)
         assertEquals("#00F0FF", major.paint("line-color").jsonPrimitive.content)
     }

@@ -175,54 +175,54 @@
   }
 
   .m3-phone[data-m3mode="light"] {
-    --m3-surface: #f8fafc;
-    --m3-surface-low: #f1f5f9;
-    --m3-surface-container: #ffffff;
-    --m3-surface-high: #eef2f7;
-    --m3-surface-highest: #e2e8f0;
-    --m3-on-surface: #0f172a;
-    --m3-on-surface-variant: #475569;
-    --m3-outline: #64748b;
-    --m3-outline-variant: #e2e8f0;
-    --m3-primary: #0a7a42;
+    --m3-surface: #fafbfd;
+    --m3-surface-low: #f5f7fa;
+    --m3-surface-container: #f1f3f7;
+    --m3-surface-high: #eaedf3;
+    --m3-surface-highest: #e2e6ee;
+    --m3-on-surface: #1c2028;
+    --m3-on-surface-variant: #5d6574;
+    --m3-outline: #8c94a3;
+    --m3-outline-variant: #dde2eb;
+    --m3-primary: #217a55;
     --m3-on-primary: #ffffff;
-    --m3-primary-container: #d1fae5;
-    --m3-on-primary-container: #022c16;
-    --m3-secondary-container: #dcfce7;
-    --m3-on-secondary-container: #064e2b;
-    --m3-error: #dc2626;
+    --m3-primary-container: #e1f2e8;
+    --m3-on-primary-container: #14422f;
+    --m3-secondary-container: #ebf2ee;
+    --m3-on-secondary-container: #284739;
+    --m3-error: #b83838;
     --m3-on-error: #ffffff;
-    --m3-error-container: #fee2e2;
-    --m3-on-error-container: #7f1d1d;
-    --m3-warn: #b45309;
-    --m3-warn-container: #fef3c7;
+    --m3-error-container: #fce9e8;
+    --m3-on-error-container: #5a1919;
+    --m3-warn: #a05d22;
+    --m3-warn-container: #f9ede2;
     --m3-scrim: rgba(15, 23, 42, 0.36);
     --m3-elev-1: 0 2px 10px rgba(15, 23, 42, 0.08);
     --m3-elev-2: 0 8px 24px rgba(15, 23, 42, 0.14);
   }
 
   .m3-phone[data-m3mode="light"][data-seed="CYAN"] {
-    --m3-primary: #027286;
-    --m3-primary-container: #cffafe;
-    --m3-on-primary-container: #083344;
-    --m3-secondary-container: #e0f2fe;
-    --m3-on-secondary-container: #0c4a6e;
+    --m3-primary: #1f6e80;
+    --m3-primary-container: #e0f0f4;
+    --m3-on-primary-container: #143c46;
+    --m3-secondary-container: #ebf2f4;
+    --m3-on-secondary-container: #24434c;
   }
 
   .m3-phone[data-m3mode="light"][data-seed="AMBER"] {
-    --m3-primary: #b45309;
-    --m3-primary-container: #fef3c7;
-    --m3-on-primary-container: #451a03;
-    --m3-secondary-container: #ffedd5;
-    --m3-on-secondary-container: #7c2d12;
+    --m3-primary: #9c5e28;
+    --m3-primary-container: #f7eadf;
+    --m3-on-primary-container: #4b2b0e;
+    --m3-secondary-container: #f4efea;
+    --m3-on-secondary-container: #4b3725;
   }
 
   .m3-phone[data-m3mode="light"][data-seed="VIOLET"] {
-    --m3-primary: #6d28d9;
-    --m3-primary-container: #ede9fe;
-    --m3-on-primary-container: #2e1065;
-    --m3-secondary-container: #f3e8ff;
-    --m3-on-secondary-container: #4c1d95;
+    --m3-primary: #695b96;
+    --m3-primary-container: #ede8f6;
+    --m3-on-primary-container: #2f254e;
+    --m3-secondary-container: #f0eef5;
+    --m3-on-secondary-container: #39324b;
   }
 
   /* PHONE HARDWARE SHELL */
@@ -809,9 +809,6 @@
     justify-content: space-between;
     pointer-events: none;
   }
-  .map-bottom-controls.lifted-preview { bottom: 162px; }
-  .map-bottom-controls.lifted-nav { bottom: 204px; }
-  .map-bottom-controls.lifted-missing { bottom: 174px; }
   .map-bottom-controls > * { pointer-events: auto; }
 
   .recenter-pill {
@@ -855,10 +852,11 @@
     font-size: 10px;
     font-weight: 600;
     padding: 3px 9px;
-    border-radius: 99px;
+    border-radius: 11px;
     pointer-events: none;
-    max-width: 220px;
-    white-space: nowrap;
+    max-width: 284px;
+    line-height: 1.35;
+    white-space: normal; /* the map credit is a licence term, so it wraps instead of being cut */
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -981,6 +979,47 @@
   .tele-val { font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 16px; font-weight: 700; line-height: 1.1; }
   .tele-lbl { font-size: 10px; font-weight: 600; color: var(--m3-on-surface-variant); margin-top: 2px; }
 
+  /* Map notes stop short of the layers button, which must stay reachable while they show. */
+  #noMapNote, #appToast { margin-right: 58px; }
+
+  /* DOWNLOAD PROMPT: REGION CHOICES */
+  .region-pick {
+    appearance: none;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    min-height: 48px;
+    border-radius: 14px;
+    border: 1px solid var(--m3-outline-variant);
+    background: var(--m3-surface-high);
+    color: var(--m3-on-surface);
+    font-family: inherit;
+    text-align: left;
+  }
+  button.region-pick { cursor: pointer; }
+  .region-pick.selected { border-color: var(--m3-primary); background: var(--m3-secondary-container); }
+  .region-radio {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--m3-outline);
+    flex-shrink: 0;
+  }
+  .region-pick.selected .region-radio { border-color: var(--m3-primary); box-shadow: inset 0 0 0 3px var(--m3-secondary-container); background: var(--m3-primary); }
+
+  .sheet-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .sheet-body { font-size: 12.5px; color: var(--m3-on-surface-variant); line-height: 1.45; }
+
+  .scenario-note {
+    flex-basis: 100%;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #c3ccdb;
+    padding: 2px 0;
+  }
+
   /* MODAL SHEETS & DIALOGS */
   .m3-scrim {
     position: absolute;
@@ -1035,6 +1074,7 @@
     gap: 14px;
   }
   .auth-screen-overlay.open { display: flex; }
+  .auth-screen-overlay > * { flex-shrink: 0; }
 
   /* HOME / WORK PINNED GRID */
   .home-work-grid {
@@ -1423,8 +1463,9 @@
   <div class="toolbar">
     <div class="toolbar-group">
       <span class="toolbar-label">App</span>
-      <button class="ctrl-btn active" id="btnM3Dark" onclick="setM3Mode('dark')">Dark</button>
-      <button class="ctrl-btn" id="btnM3Light" onclick="setM3Mode('light')">Light</button>
+      <button class="ctrl-btn active" data-mode-btn="auto" onclick="setM3Mode('auto')">Auto</button>
+      <button class="ctrl-btn" data-mode-btn="light" onclick="setM3Mode('light')">Light</button>
+      <button class="ctrl-btn" data-mode-btn="dark" onclick="setM3Mode('dark')">Dark</button>
       <button class="ctrl-btn active" data-seed-btn="EMERALD" onclick="setM3Seed('EMERALD')"><span class="swatch-dot" style="background:#6ee79c"></span>Emerald</button>
       <button class="ctrl-btn" data-seed-btn="CYAN" onclick="setM3Seed('CYAN')"><span class="swatch-dot" style="background:#5ce1f6"></span>Cyan</button>
       <button class="ctrl-btn" data-seed-btn="AMBER" onclick="setM3Seed('AMBER')"><span class="swatch-dot" style="background:#ffb77c"></span>Amber</button>
@@ -1439,7 +1480,22 @@
       <button class="ctrl-btn" onclick="openSettingsSub('maps')">Offline Maps</button>
       <button class="ctrl-btn" onclick="openSettingsSub('basemaps')">Basemaps</button>
       <button class="ctrl-btn" onclick="openThemeStudio()">Studio (Pro)</button>
+      <button class="ctrl-btn" onclick="openPlans()">Pro Plans</button>
       <button class="ctrl-btn" onclick="openSettingsSub('dev')">Dev Options</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span class="toolbar-label">Map flow</span>
+      <button class="ctrl-btn" data-scenario="firstRun" onclick="runScenario('firstRun')">1. First run</button>
+      <button class="ctrl-btn" data-scenario="noMap" onclick="runScenario('noMap')">2. No map yet</button>
+      <button class="ctrl-btn" data-scenario="several" onclick="runScenario('several')">3. Several matches</button>
+      <button class="ctrl-btn" data-scenario="limit" onclick="runScenario('limit')">4. Free limit</button>
+      <button class="ctrl-btn" data-scenario="joined" onclick="runScenario('joined')">5. Two regions joined</button>
+      <button class="ctrl-btn" data-scenario="gap" onclick="runScenario('gap')">6. Online fills the gap</button>
+      <button class="ctrl-btn" data-scenario="gapOffline" onclick="runScenario('gapOffline')">7. Gap, no signal</button>
+      <button class="ctrl-btn" id="btnShowSources" onclick="toggleShowSources()">Tint map sources</button>
+      <button class="ctrl-btn" id="btnMobileData" onclick="toggleMobileData()">Mobile data</button>
+      <div class="scenario-note" id="scenarioNote"></div>
     </div>
 
     <div class="toolbar-group">
@@ -1466,7 +1522,6 @@
       <button class="ctrl-btn" data-wmode="HUD_PAUSED" onclick="setWatchOverride('HUD_PAUSED')">HUD Paused</button>
       <button class="ctrl-btn" id="btnWatchNotifs" onclick="toggleWatchNotifications()">Watch Notifs</button>
       <button class="ctrl-btn" id="btnPlanTier" onclick="togglePlanTier()">Plan: Free</button>
-      <button class="ctrl-btn" onclick="simulateMissingOfflineMap()">No Offline Map</button>
       <button class="ctrl-btn" id="btnLockPhone" onclick="togglePhoneLock()">Lock Phone</button>
       <button class="ctrl-btn" id="btnAirplane" onclick="toggleAirplane()">Airplane</button>
     </div>
@@ -1490,7 +1545,7 @@
             <span id="statusAirplane" class="status-pill-mini" style="display:none;background:var(--m3-warn-container);color:var(--m3-warn)">OFFLINE</span>
             <span id="statusFreeRoam" class="status-pill-mini" style="display:none;background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)">FREE ROAM</span>
             <span id="statusFgs" class="status-pill-mini" style="display:none;background:var(--m3-primary-container);color:var(--m3-on-primary-container)">NAV</span>
-            <span>5G</span>
+            <span id="statusNet">Wi-Fi</span>
             <span>88%</span>
           </div>
         </div>
@@ -1530,7 +1585,7 @@
                   </g>
 
                   <g id="layerPmtilesBounds" style="display:none">
-                    <rect x="-40" y="40" width="420" height="660" rx="14" fill="none" stroke="var(--map-major, #647b99)" stroke-width="1.6" stroke-dasharray="8 6" opacity="0.7"/>
+                    <path id="regionBoundsPath" d="" fill="none" stroke="var(--map-major, #647b99)" stroke-width="1.6" stroke-dasharray="8 6" opacity="0.7"/>
                   </g>
 
                   <g id="layerMinorRoads" stroke="var(--map-minor, #222c3a)" stroke-width="1.5" fill="none" stroke-linecap="round">
@@ -1578,6 +1633,17 @@
                     <path d="M 216 258 L 296 290" stroke="#ef4444" opacity="0.9"/>
                   </g>
 
+                  <!-- Area with neither a downloaded region nor signal: plain map background, route still drawn on top -->
+                  <defs>
+                    <clipPath id="clipAcross"><path id="clipAcrossPath" d=""/></clipPath>
+                    <clipPath id="clipHere"><path id="clipHerePath" d=""/></clipPath>
+                  </defs>
+                  <path id="blankAcross" d="" fill="var(--map-bg, #151b24)" style="display:none"/>
+                  <path id="blankHere" d="" fill="var(--map-bg, #151b24)" style="display:none"/>
+
+                  <!-- Workbench annotation only (Tint map sources), never part of the app -->
+                  <g id="layerSourceTint" style="display:none"></g>
+
                   <!-- Active / Preview Route -->
                   <path id="routeLineSvg" d="" fill="none" stroke="#38BDF8" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.38"/>
                   <path id="routeLineInner" d="" fill="none" stroke="#38BDF8" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1608,6 +1674,7 @@
                   </g>
 
                   <!-- Live Current Location Puck (visible on load!) -->
+                  <g id="layerSourceNames" style="display:none"></g>
                   <g id="currentLocationPuck">
                     <circle class="gps-pulse-ring" r="18" fill="var(--map-gps, #38bdf8)"/>
                     <path d="M 0 0 L -15 -26 A 30 30 0 0 1 15 -26 Z" fill="var(--map-gps, #38bdf8)" opacity="0.22"/>
@@ -1635,7 +1702,7 @@
               <div id="exploreIdleHeader" style="display:flex;flex-direction:column;gap:8px">
                 <div class="m3-searchbar">
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m3-on-surface-variant)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <button class="m3-searchbar-btn" onclick="openInlineSearch()">Search here or tap map</button>
+                  <button class="m3-searchbar-btn" onclick="openInlineSearch()">Search places or long-press map</button>
                   <button class="m3-avatar-btn" id="exploreAvatarBtn" onclick="onExploreAvatarTap()" aria-label="Account and cloud sync" title="Account">
                     <span id="exploreAvatarInitials">DR</span>
                     <span class="sync-dot" id="exploreSyncDot"></span>
@@ -1660,6 +1727,12 @@
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 </button>
               </div>
+
+              <!-- Shown when part of the view has no map -->
+              <div class="m3-snackbar" id="noMapNote" role="status"></div>
+
+              <!-- One-line result of the last map action -->
+              <div class="m3-snackbar" id="appToast" role="status"></div>
 
               <!-- Helmet TTS Snackbar -->
               <div class="m3-snackbar" id="ttsToast" style="background:var(--m3-secondary-container);color:var(--m3-on-secondary-container);border-color:transparent">
@@ -1687,8 +1760,8 @@
               </button>
             </div>
 
-            <!-- Missing Offline Map Guided Download Card (#11) -->
-            <div class="explore-bottom-sheet" id="missingMapSheet"></div>
+            <!-- Offline map download prompt and its progress -->
+            <div class="explore-bottom-sheet" id="mapPromptSheet"></div>
 
             <!-- Contextual Route Preview Bottom Sheet (#17 Replay hidden unless Dev Options enabled) -->
             <div class="explore-bottom-sheet" id="routePreviewCard">
@@ -1707,6 +1780,7 @@
                   </button>
                 </div>
               </div>
+              <div id="previewRideStyles"></div>
               <div id="previewActionButtons" style="display:flex;gap:8px"></div>
             </div>
 
@@ -1830,9 +1904,37 @@
               Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds &gt;= 8 km/h.
             </div>
             <div style="display:flex;justify-content:flex-end">
-              <button class="m3-btn filled" onclick="closeModals()">I Understand</button>
+              <button class="m3-btn filled" onclick="acceptSafetyNotice()">I Understand</button>
             </div>
           </div>
+        </div>
+
+        <!-- ANDROID LOCATION PERMISSION (SYSTEM DIALOG STAND-IN) -->
+        <div class="m3-scrim dialog" id="dialogPermission" role="alertdialog" aria-modal="true" aria-labelledby="dialogPermissionTitle">
+          <div class="m3-dialog-box" style="text-align:center">
+            <div id="dialogPermissionTitle" style="font-size:17px;font-weight:600">Allow Radr to access this device's location?</div>
+            <div style="font-size:12px;color:var(--m3-on-surface-variant)">Android system dialog</div>
+            <button class="m3-btn tonal full" onclick="answerLocationPermission(true)">While using the app</button>
+            <button class="m3-btn tonal full" onclick="answerLocationPermission(true)">Only this time</button>
+            <button class="m3-btn tonal full" onclick="answerLocationPermission(false)">Don't allow</button>
+          </div>
+        </div>
+
+        <!-- GUEST TAPPED DOWNLOAD -->
+        <div class="m3-scrim dialog" id="dialogSignInDownload" role="alertdialog" aria-modal="true" aria-labelledby="dialogSignInTitle">
+          <div class="m3-dialog-box">
+            <div id="dialogSignInTitle" style="font-size:18px;font-weight:700">Sign in to download</div>
+            <div id="dialogSignInBody" style="font-size:13px;color:var(--m3-on-surface-variant);line-height:1.5"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px">
+              <button class="m3-btn text" onclick="cancelSignInForDownload()">Not now</button>
+              <button class="m3-btn filled" onclick="signInForDownload()">Sign in</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RADR PRO PLANS -->
+        <div class="m3-scrim dialog" id="dialogPlans" role="dialog" aria-modal="true" aria-labelledby="dialogPlansTitle">
+          <div class="m3-dialog-box" id="dialogPlansBody" style="max-height:92%;overflow-y:auto"></div>
         </div>
 
         <!-- CONFIRM DELETE REGION DIALOG -->
@@ -2063,14 +2165,36 @@ const BUNDLED_REGIONS = [
 ];
 
 const OVERLAY_DEFS = [
-  { key: 'hazards', title: 'Hazards & Cameras', short: 'Speed cams & alerts', offline: true },
-  { key: 'buildings', title: '3D Buildings', short: 'Extruded footprints', offline: true },
-  { key: 'labels', title: 'Street Labels', short: 'Roads & areas', offline: true },
-  { key: 'bikeLanes', title: 'Bike Lanes', short: 'Cycle tracks', offline: true },
-  { key: 'pois', title: 'Fuel & EV Stops', short: 'Offline pit stops', offline: true },
-  { key: 'pmtilesBounds', title: 'Region Bounds', short: 'PMTiles coverage', offline: true },
-  { key: 'traffic', title: 'Live Traffic', short: 'No offline data', offline: false },
-  { key: 'terrain', title: 'Terrain', short: 'No offline data', offline: false }
+  { key: 'traffic', title: 'Live Traffic Flow', short: 'Congestion colouring on major roads. No offline data yet.' },
+  { key: 'hazards', title: 'Speed Cameras & Hazards', short: 'Shown inside your downloaded regions and on the watch radar' },
+  { key: 'buildings', title: '3D Building Footprints', short: 'Extruded footprints in the 3D camera' },
+  { key: 'labels', title: 'Street & Area Labels', short: 'Road and place names' },
+  { key: 'bikeLanes', title: 'Bike Lanes & Scenic Loops', short: 'Cycleways and paths' },
+  { key: 'pois', title: 'Fuel, EV & Water Stops', short: 'Rider stops from the map' },
+  { key: 'terrain', title: 'Terrain Contours', short: 'Elevation contour lines. No offline data yet.' },
+  { key: 'pmtilesBounds', title: 'Offline Region Boundary', short: 'Outline of all your downloaded regions' }
+];
+
+const MAP_PRESETS = [
+  { id: 'STEALTH_HUD', title: 'Stealth HUD', on: ['hazards'] },
+  { id: 'MOTO_TOURING', title: 'Moto Touring', on: ['traffic', 'hazards', 'buildings', 'labels', 'pois'] },
+  { id: 'URBAN_BIKE', title: 'Urban Bike', on: ['buildings', 'labels', 'bikeLanes', 'pois', 'terrain'] },
+  { id: 'DAYLIGHT', title: 'Daylight', on: ['traffic', 'hazards', 'buildings', 'labels'] }
+];
+
+const RIDE_STYLES = [
+  { id: 'BALANCED', label: 'Balanced', pro: false, hint: '' },
+  { id: 'FASTEST', label: 'Fastest', pro: false, hint: 'Favors highways and allows tolls.' },
+  { id: 'CURVY', label: 'Curvy', pro: true, hint: 'Favors paved back roads over highways. Bends vary by area.' },
+  { id: 'SCENIC', label: 'Scenic', pro: true, hint: 'Prefers paved roads with fewer highways and tolls.' }
+];
+
+const OPENFREEMAP_CREDIT = 'OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap';
+
+const TILE_PRESETS = [
+  { label: 'OpenFreeMap Liberty', kind: 'VECTOR', url: 'https://tiles.openfreemap.org/styles/liberty', attribution: OPENFREEMAP_CREDIT },
+  { label: 'OpenStreetMap Standard', kind: 'RASTER', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '(c) OpenStreetMap contributors' },
+  { label: 'OpenTopoMap', kind: 'RASTER', url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', attribution: 'OpenTopoMap (CC-BY-SA) | (c) OpenStreetMap' }
 ];
 
 // Original beginner-friendly Atlas Day/Night phone palettes + 10 OLED HUD themes.
@@ -2257,7 +2381,8 @@ function fmtStorageMb(mb) {
 // APPLICATION STATE
 // =========================================================
 const state = {
-  m3Mode: 'dark',
+  themeMode: 'auto', // auto | light | dark
+  m3Mode: 'dark', // resolved mode; the simulated phone system is dark
   m3Seed: 'EMERALD',
   activeTab: 'explore', // explore | saved | settings
   savedSubTab: 'places', // places | history
@@ -2272,16 +2397,15 @@ const state = {
   customThemes: {},
   studioTarget: 'phone', // phone | watch
   studioFreeHonorUnlocked: false, // Cashew honor-system unlock (#12)
-  cashewSelectedPlan: 'ANNUAL',
 
   // Custom Basemaps (#1)
   basemap: {
-    sourceType: 'OFFLINE_PACK', // OFFLINE_PACK | CUSTOM_PMTILES | TILE_SERVER
+    sourceType: 'AUTO', // AUTO (downloaded regions, then OpenFreeMap) | CUSTOM_PMTILES | TILE_SERVER
     customPmtilesPath: 'pmtiles://file:///data/user/0/com.radr.app/files/maps/custom-south-india.pmtiles',
-    tileServerKind: 'VECTOR', // VECTOR | RASTER
+    tileServerKind: 'VECTOR', // VECTOR | TILEJSON | RASTER
     tileServerUrl: 'https://tiles.openfreemap.org/styles/liberty',
     tileServerLabel: 'OpenFreeMap Liberty',
-    tileServerAttribution: 'OpenFreeMap | (c) OpenStreetMap'
+    tileServerAttribution: OPENFREEMAP_CREDIT
   },
 
   // Map Overlays & Camera (#7, #8, #9)
@@ -2296,7 +2420,18 @@ const state = {
   camY: 488,
   camZoom: 1.55,
   followCamera: true,
-  missingMapDismissed: false,
+  mapPreset: null,
+
+  // Offline map download prompt
+  suggestMaps: true, // off after "Don't remind me"
+  remindAfter: null, // set by "Not now"
+  promptPick: null,
+  progressHidden: false,
+  pendingDownloadId: null, // resumes after sign-in
+  firstRun: null, // null | safety | auth | permission
+
+  // Simulated surroundings, set by the Map flow scenarios
+  sim: { riderRegion: 'in-tamil-nadu', matches: ['in-tamil-nadu'], acrossRegion: null, mobileData: false, showSources: false },
 
   // Rider Preferences & Permissions
   units: 'METRIC',
@@ -2325,7 +2460,9 @@ const state = {
   watchLinkStatus: 'Connected via Wearable Data Layer v1',
 
   // M4 Offline Maps & Entitlements (#11)
-  planTier: 'FREE',
+  planTier: 'FREE', // FREE | PRO
+  proKind: null, // PRO_LIFETIME | PRO_SUBSCRIPTION
+  rideStyle: 'BALANCED',
   freeRegionQuota: 2,
   wifiOnlyDownloads: true,
   catalogFilter: '',
@@ -2334,9 +2471,8 @@ const state = {
   pendingDeleteRegionName: null,
   regions: [
     { name: 'in-tamil-nadu', displayName: 'Tamil Nadu', regionId: 'in-tamil-nadu', source: 'CATALOG_PACK', sizeMb: 265.0, buildDate: '2026-11-20' },
-    { name: 'chennai.pmtiles', displayName: 'chennai.pmtiles', regionId: null, source: 'MANUAL', sizeMb: 5.3, buildDate: null }
+    { name: 'chennai.pmtiles', displayName: 'chennai.pmtiles', regionId: null, covers: 'in-tamil-nadu', source: 'MANUAL', sizeMb: 5.3, buildDate: null }
   ],
-  activeRegion: 'in-tamil-nadu',
   importStatus: '',
   catalogStatus: '',
   gpxStatus: '',
@@ -2344,7 +2480,8 @@ const state = {
   // Firebase Email/Password Auth + Guest Mode (#4 & #15)
   auth: {
     signedIn: false, // Guest mode works cleanly out of the box!
-    mode: 'SIGN_IN', // SIGN_IN | SIGN_UP | RESET
+    mode: 'SIGN_IN', // SIGN_IN | SIGN_UP | VERIFY | RESET | RESET_CONFIRM
+    nameDraft: '',
     uid: null,
     email: 'rider@example.com',
     passwordDraft: '',
@@ -2465,13 +2602,13 @@ function setSavedSubTab(sub) {
 }
 
 function setM3Mode(mode) {
-  state.m3Mode = mode;
-  document.getElementById('phoneScope').dataset.m3mode = mode;
-  document.getElementById('btnM3Dark').classList.toggle('active', mode === 'dark');
-  document.getElementById('btnM3Light').classList.toggle('active', mode === 'light');
-  // Auto-adapt beginner-friendly Atlas phone theme between Day and Night without touching Watch theme.
+  state.themeMode = mode;
+  state.m3Mode = mode === 'auto' ? 'dark' : mode;
+  document.getElementById('phoneScope').dataset.m3mode = state.m3Mode;
+  document.querySelectorAll('[data-mode-btn]').forEach(b => b.classList.toggle('active', b.dataset.modeBtn === mode));
+  // Atlas follows the app mode; other phone themes and the watch theme stay as chosen.
   if (state.phoneThemeId === 'ATLAS_DAY' || state.phoneThemeId === 'ATLAS_NIGHT') {
-    selectPhoneTheme(mode === 'light' ? 'ATLAS_DAY' : 'ATLAS_NIGHT', true);
+    selectPhoneTheme(state.m3Mode === 'light' ? 'ATLAS_DAY' : 'ATLAS_NIGHT', true);
   }
   updateStatusBarStyle();
   if (state.activeTab === 'settings') renderSettingsScreen();
@@ -2500,12 +2637,21 @@ function openAuthScreen() {
   closeModals();
   state.auth.error = '';
   state.auth.notice = '';
+  if (!['SIGN_IN', 'SIGN_UP'].includes(state.auth.mode)) state.auth.mode = 'SIGN_IN';
   document.getElementById('authScreenOverlay').classList.add('open');
   renderAuthScreen();
 }
 
 function closeAuthScreen() {
   document.getElementById('authScreenOverlay').classList.remove('open');
+  if (state.firstRun === 'auth') {
+    state.firstRun = 'permission';
+    document.getElementById('dialogPermission').classList.add('open');
+  }
+  // A guest who tapped Download gets that download as soon as sign-in succeeds, and nothing if they back out.
+  const pending = state.pendingDownloadId;
+  state.pendingDownloadId = null;
+  if (pending && state.auth.signedIn) startRegionDownload(pending);
   renderAll();
 }
 
@@ -2519,130 +2665,148 @@ function setAuthMode(mode) {
 function renderAuthScreen() {
   const a = state.auth;
   const el = document.getElementById('authScreenOverlay');
+  const gate = state.firstRun === 'auth';
   const isSignUp = a.mode === 'SIGN_UP';
-  const isReset = a.mode === 'RESET';
+  const field = (id, label, type, value, bind, extra = '') => `
+    <div>
+      <label for="${id}" style="display:block;font-size:12px;font-weight:600;margin:0 0 4px 2px">${label}</label>
+      <input class="m3-field" id="${id}" type="${type}" value="${escHtml(value)}" oninput="state.auth.${bind}=this.value" ${extra}>
+    </div>`;
+  const banner = `
+    ${a.error ? `<div role="alert" style="padding:10px 12px;border-radius:12px;background:var(--m3-error-container);color:var(--m3-on-error-container);font-size:12px;font-weight:600">${escHtml(a.error)}</div>` : ''}
+    ${a.notice ? `<div role="status" style="padding:10px 12px;border-radius:12px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);font-size:12px;font-weight:600">${escHtml(a.notice)}</div>` : ''}`;
+  const topRight = gate
+    ? `<button class="m3-btn text" onclick="continueAsGuest()">Skip for now</button>`
+    : `<button class="m3-icon-btn" aria-label="Close sign in" onclick="closeAuthScreen()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
 
-  el.innerHTML = `
-    <div style="display:flex;justify-content:flex-end">
-      <button class="m3-icon-btn" aria-label="Close sign in" onclick="closeAuthScreen()">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  let title = gate ? 'Welcome to Radr' : 'Sign in to Radr';
+  let sub = gate ? 'Offline navigation for motorcycles and bikes with a high-contrast Wear OS sidecar HUD.' : 'Link your rider account to download maps and sync.';
+  let form = '';
+
+  if (a.mode === 'VERIFY') {
+    title = 'Verify your email';
+    sub = `We sent a link to ${a.email}`;
+    form = `
+      <div class="sheet-body">Open the verification link in your inbox, or tap it to return straight to Radr. Your account stays locked until your email is verified.</div>
+      ${banner}
+      <button class="m3-btn filled full" onclick="completeSignIn('accounts:lookup')">I've verified my email</button>
+      <div style="display:flex;gap:8px">
+        <button class="m3-btn outlined full" onclick="state.auth.notice='Verification email sent again.';renderAuthScreen()">Resend email</button>
+        <button class="m3-btn outlined full" onclick="setAuthMode('SIGN_UP')">Use another</button>
+      </div>`;
+  } else if (a.mode === 'RESET') {
+    title = 'Reset your password';
+    sub = 'We\'ll email a reset link you can open right back in Radr';
+    form = `
+      ${field('authEmail', 'Email address', 'email', a.email, 'email', 'autocomplete="email" placeholder="rider@example.com"')}
+      ${banner}
+      <button class="m3-btn filled full" onclick="submitFirebaseAuth()">Send reset email</button>
+      <button class="m3-btn text full" onclick="setAuthMode('RESET_CONFIRM')">I have a reset link/code</button>
+      <button class="m3-btn text full" onclick="setAuthMode('SIGN_IN')">Back to Sign In</button>`;
+  } else if (a.mode === 'RESET_CONFIRM') {
+    title = 'Set new password';
+    sub = `Verified reset for ${a.email}`;
+    form = `
+      ${field('authPass', 'New password', 'password', a.passwordDraft, 'passwordDraft', 'autocomplete="new-password" placeholder="At least 6 characters"')}
+      ${field('authConfirm', 'Confirm new password', 'password', a.confirmDraft, 'confirmDraft', 'autocomplete="new-password"')}
+      ${banner}
+      <button class="m3-btn filled full" onclick="submitFirebaseAuth()">Update Password</button>
+      <button class="m3-btn text full" onclick="setAuthMode('SIGN_IN')">Back to Sign In</button>`;
+  } else {
+    form = `
+      <button class="m3-btn outlined full" style="height:46px;color:var(--m3-on-surface)" onclick="completeSignIn('accounts:signInWithIdp', 'Google Rider')">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.2-3.100-.4-4.500H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
+        Continue with Google
       </button>
-    </div>
-
-    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin-top:4px">
-      <div class="apex-footer-badge" style="width:52px;height:52px">${apexLogoSvg(40, 'auth')}</div>
-      <div style="font-size:22px;font-weight:700;letter-spacing:-0.02em">${isReset ? 'Reset password' : (isSignUp ? 'Create Radr account' : 'Sign in to Radr')}</div>
-      <div style="font-size:12.5px;color:var(--m3-on-surface-variant);max-width:290px">
-        ${isReset ? 'We will send a password reset link via Firebase Auth.' : 'Sync saved lists, custom themes, and Pro access across devices.'}
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1;height:1px;background:var(--m3-outline-variant)"></div>
+        <span style="font-size:11px;color:var(--m3-on-surface-variant)">or with email</span>
+        <div style="flex:1;height:1px;background:var(--m3-outline-variant)"></div>
       </div>
-    </div>
-
-    ${!isReset ? `
       <div class="m3-segmented">
         <button class="m3-seg-btn ${!isSignUp ? 'active' : ''}" onclick="setAuthMode('SIGN_IN')">Sign In</button>
         <button class="m3-seg-btn ${isSignUp ? 'active' : ''}" onclick="setAuthMode('SIGN_UP')">Create Account</button>
-      </div>` : ''}
-
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div>
-        <label for="authEmail" style="display:block;font-size:12px;font-weight:600;margin:0 0 4px 2px">Email</label>
-        <input class="m3-field" id="authEmail" type="email" autocomplete="email" value="${escHtml(a.email)}" placeholder="rider@example.com" oninput="state.auth.email=this.value">
       </div>
-      ${!isReset ? `
-        <div>
-          <label for="authPass" style="display:block;font-size:12px;font-weight:600;margin:0 0 4px 2px">Password</label>
-          <div style="position:relative">
-            <input class="m3-field" id="authPass" type="${a.showPassword ? 'text' : 'password'}" autocomplete="${isSignUp ? 'new-password' : 'current-password'}" value="${escHtml(a.passwordDraft)}" placeholder="Minimum 6 characters" style="padding-right:44px" oninput="state.auth.passwordDraft=this.value">
-            <button class="m3-field-clear" style="top:8px;right:8px" aria-label="Toggle password visibility" onclick="state.auth.showPassword=!state.auth.showPassword;renderAuthScreen()">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
-        </div>` : ''}
-      ${isSignUp ? `
-        <div>
-          <label for="authConfirm" style="display:block;font-size:12px;font-weight:600;margin:0 0 4px 2px">Confirm Password</label>
-          <input class="m3-field" id="authConfirm" type="${a.showPassword ? 'text' : 'password'}" autocomplete="new-password" value="${escHtml(a.confirmDraft)}" placeholder="Re-enter password" oninput="state.auth.confirmDraft=this.value">
-        </div>` : ''}
+      ${isSignUp ? field('authName', 'Rider name (optional)', 'text', a.nameDraft, 'nameDraft', 'autocomplete="name"') : ''}
+      ${field('authEmail', 'Email address', 'email', a.email, 'email', 'autocomplete="email" placeholder="rider@example.com"')}
+      <div style="position:relative">
+        ${field('authPass', 'Password', a.showPassword ? 'text' : 'password', a.passwordDraft, 'passwordDraft', `autocomplete="${isSignUp ? 'new-password' : 'current-password'}" placeholder="At least 6 characters" style="padding-right:44px"`)}
+        <button class="m3-field-clear" style="bottom:8px;right:8px" aria-label="${a.showPassword ? 'Hide' : 'Show'} password" onclick="state.auth.showPassword=!state.auth.showPassword;renderAuthScreen()">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      ${isSignUp ? field('authConfirm', 'Confirm password', a.showPassword ? 'text' : 'password', a.confirmDraft, 'confirmDraft', 'autocomplete="new-password"') + '<div style="font-size:11px;color:var(--m3-on-surface-variant);margin-top:-8px">We\'ll email a verification link before activating your account</div>' : ''}
+      ${banner}
+      ${!isSignUp ? '<button class="m3-btn text" style="align-self:flex-end;height:26px" onclick="setAuthMode(\'RESET\')">Forgot password?</button>' : ''}
+      <button class="m3-btn filled full" ${a.busy ? 'disabled' : ''} onclick="submitFirebaseAuth()">${a.busy ? (isSignUp ? 'Creating account...' : 'Signing in...') : (isSignUp ? 'Create Account' : 'Sign In')}</button>
+      <button class="m3-btn tonal full" onclick="continueAsGuest()">Continue as Guest</button>
+      <div style="text-align:center;font-size:11px;color:var(--m3-on-surface-variant);line-height:1.4">The map, saved places and Watch HUD work without an account. Downloading a region needs one.</div>`;
+  }
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:flex-end">${topRight}</div>
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px">
+      <div class="apex-footer-badge" style="width:48px;height:48px;margin:0">${apexLogoSvg(38, 'auth')}</div>
+      ${gate && ['SIGN_IN', 'SIGN_UP'].includes(a.mode) ? '<div style="font-size:11px;font-weight:700;color:var(--m3-primary)">OFFLINE-FIRST RIDER HUD</div>' : ''}
+      <div style="font-size:21px;font-weight:700;letter-spacing:-0.02em">${title}</div>
+      <div class="sheet-body" style="max-width:290px">${escHtml(sub)}</div>
     </div>
-
-    ${a.error ? `<div style="padding:10px 12px;border-radius:12px;background:var(--m3-error-container);color:var(--m3-on-error-container);font-size:12px;font-weight:600">${escHtml(a.error)}</div>` : ''}
-    ${a.notice ? `<div style="padding:10px 12px;border-radius:12px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);font-size:12px;font-weight:600">${escHtml(a.notice)}</div>` : ''}
-
-    <button class="m3-btn filled full" ${a.busy ? 'disabled' : ''} onclick="submitFirebaseAuth()">
-      ${a.busy ? 'Connecting to Firebase Auth...' : (isReset ? 'Send Reset Link' : (isSignUp ? 'Create Account' : 'Sign In'))}
-    </button>
-
-    ${!isReset ? `
-      <button class="m3-btn text full" onclick="setAuthMode('RESET')">Forgot password?</button>
-    ` : `
-      <button class="m3-btn text full" onclick="setAuthMode('SIGN_IN')">Back to Sign In</button>
-    `}
-
-    <div style="display:flex;align-items:center;gap:10px;margin:2px 0">
-      <div style="flex:1;height:1px;background:var(--m3-outline-variant)"></div>
-      <span style="font-size:11px;color:var(--m3-on-surface-variant)">or</span>
-      <div style="flex:1;height:1px;background:var(--m3-outline-variant)"></div>
-    </div>
-
-    <button class="m3-btn tonal full" onclick="continueAsGuest()">Continue as Guest</button>
-    <div style="text-align:center;font-size:11px;color:var(--m3-on-surface-variant);line-height:1.4">
-      Offline maps, routing, saved lists, and Watch Sidecar run 100% locally without an account. Uses Firebase Auth REST API (no proprietary Play Services SDK required).
-    </div>`;
+    ${form}`;
 }
 
 function submitFirebaseAuth() {
   const a = state.auth;
+  const fail = msg => { a.error = msg; a.notice = ''; renderAuthScreen(); };
   const email = (a.email || '').trim();
-  if (!email || !email.includes('@')) {
-    a.error = 'Enter a valid email address.';
-    renderAuthScreen();
-    return;
-  }
+  if (!email || !email.includes('@')) return fail('Enter a valid email address.');
+  if (state.airplane) return fail('Offline: connect to the internet or tap Continue as Guest.');
+  a.error = '';
   if (a.mode === 'RESET') {
-    a.error = '';
-    a.notice = `Password reset email sent to ${email} via Firebase Auth REST API.`;
+    a.notice = `Reset email sent to ${email}.`;
     logWire('cloud', 'POST /v1/accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email: '[redacted]' });
     renderAuthScreen();
     return;
   }
-  if ((a.passwordDraft || '').length < 6) {
-    a.error = 'Password must be at least 6 characters.';
+  if ((a.passwordDraft || '').length < 6) return fail('Password must be at least 6 characters.');
+  if (a.mode !== 'SIGN_IN' && a.passwordDraft !== a.confirmDraft) return fail('Passwords do not match.');
+  if (a.mode === 'RESET_CONFIRM') {
+    logWire('cloud', 'POST /v1/accounts:resetPassword', { oobCode: '[redacted]' });
+    setAuthMode('SIGN_IN');
+    a.notice = 'Password updated. Sign in with your new password.';
     renderAuthScreen();
     return;
   }
-  if (a.mode === 'SIGN_UP' && a.passwordDraft !== a.confirmDraft) {
-    a.error = 'Passwords do not match.';
-    renderAuthScreen();
-    return;
-  }
-  if (state.airplane) {
-    a.error = 'Offline: connect to internet or tap Continue as Guest.';
-    renderAuthScreen();
-    return;
-  }
-
   a.busy = true;
-  a.error = '';
   renderAuthScreen();
-  const endpoint = a.mode === 'SIGN_UP' ? 'accounts:signUp' : 'accounts:signInWithPassword';
   setTimeout(() => {
     a.busy = false;
-    a.signedIn = true;
-    const uidBytes = new Uint8Array(6);
-    crypto.getRandomValues(uidBytes);
-    a.uid = 'fb_' + Array.from(uidBytes, b => b.toString(16).padStart(2, '0')).join('');
-    a.name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    a.initials = a.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RD';
-    a.syncState = 'SYNCED';
-    a.lastSyncedAt = '18:42 (E2EE)';
-    a.passwordDraft = '';
-    a.confirmDraft = '';
-    logWire('cloud', `POST identitytoolkit.googleapis.com/v1/${endpoint}`, { uidPrefix: a.uid.slice(0, 8), returnSecureToken: true, sdk: 'REST/OkHttp' });
-    closeAuthScreen();
-    if (state.activeTab === 'settings') renderSettingsScreen();
-    if (state.activeTab === 'saved') renderSavedTab();
-    renderAll();
+    if (a.mode === 'SIGN_UP') {
+      logWire('cloud', 'POST /v1/accounts:sendOobCode', { requestType: 'VERIFY_EMAIL', email: '[redacted]' });
+      setAuthMode('VERIFY');
+    } else {
+      completeSignIn('accounts:signInWithPassword');
+    }
   }, 420);
+}
+
+function completeSignIn(endpoint, name) {
+  const a = state.auth;
+  const uidBytes = new Uint8Array(6);
+  crypto.getRandomValues(uidBytes);
+  a.signedIn = true;
+  a.uid = 'fb_' + Array.from(uidBytes, b => b.toString(16).padStart(2, '0')).join('');
+  a.name = name || a.nameDraft.trim() || a.email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  a.initials = a.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'RD';
+  a.syncState = 'SYNCED';
+  a.lastSyncedAt = '18:42';
+  a.passwordDraft = '';
+  a.confirmDraft = '';
+  a.mode = 'SIGN_IN';
+  logWire('cloud', `POST identitytoolkit.googleapis.com/v1/${endpoint}`, { uidPrefix: a.uid.slice(0, 8), sdk: 'REST/OkHttp' });
+  closeAuthScreen();
+  if (state.activeTab === 'settings') renderSettingsScreen();
+  if (state.activeTab === 'saved') renderSavedTab();
+  renderAll();
 }
 
 function continueAsGuest() {
@@ -2779,13 +2943,6 @@ function openMapMenuSheet() {
 
 function renderMapMenuSheet() {
   const el = document.getElementById('sheetMapMenuBody');
-  const bm = state.basemap;
-  const bmTitle = bm.sourceType === 'OFFLINE_PACK'
-    ? `Offline Pack: ${getActiveRegionDisplay() || 'None installed'}`
-    : bm.sourceType === 'CUSTOM_PMTILES'
-      ? 'Custom Local .pmtiles'
-      : `Tile Server: ${bm.tileServerLabel} (${bm.tileServerKind})`;
-
   const themeCards = [...PHONE_QUICK_THEME_IDS, ...Object.keys(state.customThemes)].map(id => {
     const t = getThemeById(id);
     const active = state.phoneThemeId === id;
@@ -2806,51 +2963,59 @@ function renderMapMenuSheet() {
   el.innerHTML = `
     <div class="sheet-handle"></div>
     <div style="display:flex;align-items:center;justify-content:space-between">
-      <span style="font-size:17px;font-weight:700">Map Type &amp; Layers</span>
+      <span style="font-size:17px;font-weight:700">Map Options &amp; Layers</span>
       <button class="m3-btn text" onclick="closeModals()">Done</button>
     </div>
 
-    <div class="m3-section-heading" style="margin-top:0">Phone Map Theme (Separate from Watch)</div>
+    <div class="m3-section-heading" style="margin-top:0">Phone Map Theme</div>
     <div class="theme-strip">${themeCards}</div>
 
+    <div class="m3-section-heading">Camera &amp; Basemap</div>
     <div class="m3-surface-group">
+      <div class="m3-list-item">
+        <div class="m3-item-text">
+          <div class="m3-item-title">3D Perspective Camera</div>
+          <div class="m3-item-sub">${state.is3dMode ? 'Tilted 3D horizon with buildings' : 'Flat top-down 2D map'}</div>
+        </div>
+        <button class="m3-switch ${state.is3dMode ? 'on' : ''}" role="switch" aria-checked="${state.is3dMode}" aria-label="3D Perspective Camera" onclick="toggle3dMode();renderMapMenuSheet()"></button>
+      </div>
       <button class="m3-list-item clickable" onclick="closeModals();openSettingsSub('basemaps')">
-        <div class="m3-leading-icon"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
         <div class="m3-item-text">
           <div class="m3-item-title">Basemap Source</div>
-          <div class="m3-item-sub">${escHtml(bmTitle)}</div>
+          <div class="m3-item-sub">${escHtml(basemapSummary())}</div>
         </div>
         ${chevronSvg()}
       </button>
     </div>
 
-    <div class="m3-section-heading">Camera Perspective</div>
-    <div class="m3-segmented">
-      <button class="m3-seg-btn ${!state.is3dMode ? 'active' : ''}" onclick="set3dMode(false);renderMapMenuSheet()">2D Flat</button>
-      <button class="m3-seg-btn ${state.is3dMode ? 'active' : ''}" onclick="set3dMode(true);renderMapMenuSheet()">3D Tilt</button>
+    <div class="m3-section-heading">Quick Presets</div>
+    <div class="m3-chip-row">
+      ${MAP_PRESETS.map(p => `<button class="m3-chip ${state.mapPreset === p.id ? 'selected' : ''}" onclick="applyMapPreset('${p.id}')">${p.title}</button>`).join('')}
     </div>
 
-    <div class="m3-section-heading">Map Details</div>
-    <div class="overlay-grid">
+    <div class="m3-section-heading">Map Overlays</div>
+    <div class="m3-surface-group">
       ${OVERLAY_DEFS.map(d => `
-        <button class="overlay-tile ${state.layers[d.key] ? 'active' : ''}" onclick="toggleMapLayer('${d.key}');renderMapMenuSheet()">
-          <span style="font-size:12px;font-weight:700">${d.title}</span>
-          <span style="font-size:10.5px;opacity:0.78">${d.short}</span>
-        </button>
-      `).join('')}
+        <div class="m3-list-item">
+          <div class="m3-item-text">
+            <div class="m3-item-title">${escHtml(d.title)}</div>
+            <div class="m3-item-sub">${escHtml(d.short)}</div>
+          </div>
+          <button class="m3-switch ${state.layers[d.key] ? 'on' : ''}" role="switch" aria-checked="${state.layers[d.key]}" aria-label="${escHtml(d.title)}" onclick="state.mapPreset=null;toggleMapLayer('${d.key}');renderMapMenuSheet()"></button>
+        </div>`).join('')}
     </div>
 
     <div class="m3-surface-group">
       <div class="m3-list-item">
         <div class="m3-item-text">
           <div class="m3-item-title">Mirror Hazards to Watch</div>
-          <div class="m3-item-sub">Show cameras &amp; alerts on Chase Radar</div>
+          <div class="m3-item-sub">Project hazard blips onto the watch Chase Radar</div>
         </div>
         <button class="m3-switch ${state.watchMirrorHazards ? 'on' : ''}" role="switch" aria-checked="${state.watchMirrorHazards}" aria-label="Mirror Hazards to Watch" onclick="toggleWatchHazards();renderMapMenuSheet()"></button>
       </div>
     </div>
 
-    <button class="m3-btn tonal full" onclick="closeModals();openThemeStudio()">Open Theme Studio (Phone &amp; Watch)</button>`;
+    <button class="m3-btn tonal full" onclick="closeModals();openThemeStudio()">Customize in Theme Studio</button>`;
 }
 
 // =========================================================
@@ -3134,49 +3299,67 @@ function openThemeStudio() {
 }
 
 function renderStudioPaywall() {
-  const el = document.getElementById('sheetStudioPaywallBody');
-  const sel = state.cashewSelectedPlan;
-  el.innerHTML = `
+  document.getElementById('sheetStudioPaywallBody').innerHTML = `
     <div class="sheet-handle"></div>
-    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px">
-      <div class="apex-footer-badge" style="width:46px;height:46px">${apexLogoSvg(36, 'pro')}</div>
-      <div style="font-size:20px;font-weight:700">Support Radr Pro</div>
-      <div style="font-size:12.5px;color:var(--m3-on-surface-variant);max-width:295px">
-        Theme Studio is a Pro perk that helps fund open-source map servers and independent development.
-      </div>
-    </div>
-
+    <div style="font-size:19px;font-weight:700">Support Radr Pro</div>
+    <div class="sheet-body">Theme Studio lets you customize every road layer, route glow, and watch HUD accent independently for phone and watch.</div>
     <div class="m3-surface-group" style="padding:12px 14px;gap:6px;font-size:12px">
-      <div>- Separate per-layer palettes for Phone &amp; Watch HUD</div>
+      <div style="font-weight:600">Radr Pro includes:</div>
       <div>- Unlimited offline regional packs &amp; monthly updates</div>
-      <div>- Encrypted cross-device sync &amp; curvy scenic routing</div>
+      <div>- Full Phone &amp; Watch Theme Studio with custom presets</div>
+      <div>- Funds open-source map hosting &amp; offline routing builds</div>
     </div>
-
-    <div style="display:flex;flex-direction:column;gap:7px">
-      <button class="cashew-plan-card ${sel === 'ANNUAL' ? 'selected' : ''}" onclick="state.cashewSelectedPlan='ANNUAL';renderStudioPaywall()">
-        <div><div style="font-size:13px;font-weight:700">Annual Pro</div><div style="font-size:11px;color:var(--m3-on-surface-variant)">Includes online routing + monthly packs</div></div>
-        <div style="text-align:right"><div style="font-size:14px;font-weight:700">$14.99/yr</div><span class="sync-badge pro" style="font-size:9.5px">Best value</span></div>
-      </button>
-      <button class="cashew-plan-card ${sel === 'LIFETIME' ? 'selected' : ''}" onclick="state.cashewSelectedPlan='LIFETIME';renderStudioPaywall()">
-        <div><div style="font-size:13px;font-weight:700">Lifetime Offline Pro</div><div style="font-size:11px;color:var(--m3-on-surface-variant)">One-time unlock for Studio &amp; offline packs</div></div>
-        <div style="font-size:14px;font-weight:700">$29.99</div>
-      </button>
-    </div>
-
-    <button class="m3-btn filled full" onclick="upgradeFromPaywall()">Upgrade to Radr Pro</button>
-    <button class="m3-btn text full" onclick="continueStudioWithoutUpgrading()">Continue without upgrading</button>
-    <div style="text-align:center;font-size:11px;color:var(--m3-on-surface-variant)">
-      Honor system: if you cannot afford Pro right now, continue for free and upgrade anytime later.
-    </div>`;
+    <div class="sheet-body">We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.</div>
+    <button class="m3-btn filled full" onclick="closeModals();openPlans()">Upgrade to Radr Pro</button>
+    <button class="m3-btn text full" onclick="continueStudioWithoutUpgrading()">Continue without upgrading</button>`;
 }
 
-function upgradeFromPaywall() {
-  state.planTier = 'PRO';
-  const btn = document.getElementById('btnPlanTier');
-  if (btn) { btn.textContent = 'Plan: Pro'; btn.classList.add('active'); }
+function planName() {
+  if (state.planTier !== 'PRO') return 'Free';
+  return state.proKind === 'PRO_LIFETIME' ? 'Lifetime Offline' : 'Pro subscription';
+}
+
+function openPlans() {
   closeModals();
-  logWire('cloud', 'POST /billing/v1/verify', { plan: state.cashewSelectedPlan, tier: 'PRO' });
-  openSettingsSub('studio');
+  const kind = state.planTier === 'PRO' ? state.proKind : null;
+  // Prices are samples; the app shows whatever Google Play returns.
+  document.getElementById('dialogPlansBody').innerHTML = `
+    <div id="dialogPlansTitle" style="font-size:20px;font-weight:700">Radr Pro</div>
+    <div style="font-size:13px;color:var(--m3-primary);font-weight:600">Current plan - ${planName()}</div>
+    <div class="sheet-body">Free includes ${state.freeRegionQuota} regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.</div>
+    <div style="font-size:15px;font-weight:700">Lifetime Offline</div>
+    <div class="sheet-body">Unlimited regional packs, monthly updates, Theme Studio and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</div>
+    ${kind ? '' : `<button class="m3-btn filled full" onclick="choosePlan('PRO_LIFETIME')">Choose $29.99 once</button>`}
+    <div style="font-size:15px;font-weight:700">Pro subscription</div>
+    <div class="sheet-body">All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play.</div>
+    ${kind === 'PRO_SUBSCRIPTION' ? '' : `<button class="m3-btn filled full" onclick="choosePlan('PRO_SUBSCRIPTION')">Choose $14.99 per year</button>`}
+    <button class="m3-btn outlined full" onclick="closeModals()">Restore purchases</button>
+    <button class="m3-btn text" style="align-self:flex-end" onclick="closeModals()">Close</button>`;
+  document.getElementById('dialogPlans').classList.add('open');
+}
+
+function choosePlan(kind) {
+  setPlan('PRO', kind);
+  logWire('cloud', 'POST /billing/v1/verify', { plan: kind });
+  closeModals();
+  renderAll();
+}
+
+function setPlan(tier, kind) {
+  state.planTier = tier;
+  state.proKind = tier === 'PRO' ? (kind || 'PRO_SUBSCRIPTION') : null;
+  if (tier !== 'PRO' && ['CURVY', 'SCENIC'].includes(state.rideStyle)) state.rideStyle = 'BALANCED';
+  const btn = document.getElementById('btnPlanTier');
+  btn.textContent = tier === 'PRO' ? 'Plan: Pro' : 'Plan: Free';
+  btn.classList.toggle('active', tier === 'PRO');
+  if (state.activeTab === 'settings') renderSettingsScreen();
+}
+
+function selectRideStyle(id) {
+  const style = RIDE_STYLES.find(r => r.id === id);
+  if (style.pro && state.planTier !== 'PRO') { openPlans(); return; }
+  state.rideStyle = id;
+  renderAll();
 }
 
 function continueStudioWithoutUpgrading() {
@@ -3208,7 +3391,7 @@ function renderSettingsScreen() {
     renderStudioSub(body);
     return;
   }
-  if (sub === 'watch') { titleEl.textContent = 'Watch & Preferences'; renderWatchSettingsSub(body); return; }
+  if (sub === 'watch') { titleEl.textContent = 'Watch Sidecar & HUD'; renderWatchSettingsSub(body); return; }
   if (sub === 'nav') { titleEl.textContent = 'Navigation & Rider'; renderNavSettingsSub(body); return; }
   if (sub === 'dev') { titleEl.textContent = 'Developer Options'; renderDevOptionsSub(body); return; }
   if (sub === 'attribution') { titleEl.textContent = 'Attribution & Privacy'; renderAttributionSub(body); return; }
@@ -3218,21 +3401,23 @@ function renderSettingsScreen() {
   const a = state.auth;
   const syncCls = !a.signedIn ? 'guest' : (a.syncState === 'QUEUED' ? 'queued' : '');
   const syncTxt = !a.signedIn ? 'Guest' : (a.syncState === 'QUEUED' ? `${a.pendingChanges} queued` : 'Synced');
-  const bmSummary = state.basemap.sourceType === 'OFFLINE_PACK'
-    ? `Offline Pack (${getActiveRegionDisplay() || 'none'})`
-    : state.basemap.sourceType === 'CUSTOM_PMTILES'
-      ? 'Custom .pmtiles'
-      : `Tile Server (${state.basemap.tileServerLabel})`;
-
   body.innerHTML = `
     <div class="m3-surface-group">
       <button class="m3-list-item clickable" onclick="${a.signedIn ? "openSettingsSub('account')" : 'openAuthScreen()'}">
         <div class="m3-avatar-btn ${a.signedIn ? '' : 'guest'}" style="width:42px;height:42px;font-size:14px">${escHtml(a.initials)}</div>
         <div class="m3-item-text">
           <div class="m3-item-title">${a.signedIn ? escHtml(a.name) : 'Sign in or Create Account'}</div>
-          <div class="m3-item-sub">${a.signedIn ? escHtml(a.email) : 'Guest mode active - tap for Firebase login'}</div>
+          <div class="m3-item-sub">${a.signedIn ? escHtml(a.email) : 'Guest mode active - tap to sign in'}</div>
         </div>
         <span class="sync-badge ${syncCls}">${syncTxt}</span>
+      </button>
+      <button class="m3-list-item clickable" onclick="openPlans()">
+        <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.1 8.600 22 9.500 17 14.400 18.200 21.500 12 18 5.800 21.500 7 14.400 2 9.500 8.900 8.600 12 2"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Radr Pro</div>
+          <div class="m3-item-sub">Current plan - ${planName()}</div>
+        </div>
+        ${chevronSvg()}
       </button>
     </div>
 
@@ -3242,7 +3427,7 @@ function renderSettingsScreen() {
         <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
         <div class="m3-item-text">
           <div class="m3-item-title">Offline Maps</div>
-          <div class="m3-item-sub">${state.regions.length} installed | Active: ${escHtml(getActiveRegionDisplay() || 'None')}</div>
+          <div class="m3-item-sub">${escHtml(regionsSummary())}</div>
         </div>
         ${chevronSvg()}
       </button>
@@ -3250,7 +3435,7 @@ function renderSettingsScreen() {
         <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
         <div class="m3-item-text">
           <div class="m3-item-title">Custom Basemaps</div>
-          <div class="m3-item-sub">${escHtml(bmSummary)}</div>
+          <div class="m3-item-sub">${escHtml(basemapSummary())}</div>
         </div>
         ${chevronSvg()}
       </button>
@@ -3263,14 +3448,32 @@ function renderSettingsScreen() {
         ${state.planTier !== 'PRO' ? '<span class="sync-badge pro" style="margin-right:4px">PRO</span>' : ''}
         ${chevronSvg()}
       </button>
+      <div style="padding:12px 14px;border-bottom:1px solid var(--m3-outline-variant);display:flex;flex-direction:column;gap:8px">
+        <div>
+          <div class="m3-item-title">App Theme</div>
+          <div class="m3-item-sub">${state.themeMode === 'auto' ? 'Follows system (Dark) and syncs Atlas Day / Night' : 'Syncs Atlas Day / Night when on Atlas map theme'}</div>
+        </div>
+        <div class="m3-segmented">
+          ${['auto', 'light', 'dark'].map(m => `<button class="m3-seg-btn ${state.themeMode === m ? 'active' : ''}" onclick="setM3Mode('${m}')">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="m3-list-item">
+        <div class="m3-item-text">
+          <div class="m3-item-title">Dynamic Seed Color</div>
+          <div class="m3-item-sub">Adapts buttons, chips &amp; navigation bar</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          ${[['EMERALD', '#6ee79c'], ['CYAN', '#5ce1f6'], ['AMBER', '#ffb77c'], ['VIOLET', '#d0bcff']].map(([id, hex]) => `<button class="swatch-chip ${state.m3Seed === id ? 'selected' : ''}" style="background:${hex}" aria-label="${id.toLowerCase()} seed" onclick="setM3Seed('${id}')"></button>`).join('')}
+        </div>
+      </div>
     </div>
 
-    <div class="m3-section-heading">Riding &amp; Watch Sidecar</div>
+    <div class="m3-section-heading">Riding &amp; Watch</div>
     <div class="m3-surface-group">
       <button class="m3-list-item clickable" onclick="openSettingsSub('watch')">
         <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><polyline points="12 9 12 12 13.5 13.5"/><path d="M16.51 17.35l-.35 3.83a2 2 0 0 1-2 1.82H9.83a2 2 0 0 1-2-1.82l-.35-3.83m.01-10.7l.35-3.83A2 2 0 0 1 9.83 1h4.35a2 2 0 0 1 2 1.82l.35 3.83"/></svg></div>
         <div class="m3-item-text">
-          <div class="m3-item-title">Watch &amp; Preferences</div>
+          <div class="m3-item-title">Watch Sidecar &amp; HUD</div>
           <div class="m3-item-sub">${escHtml(state.watchTokens.label)} | Free-Roam ${state.watchFreeRoamMap ? 'On' : 'Off'}</div>
         </div>
         ${chevronSvg()}
@@ -3285,33 +3488,7 @@ function renderSettingsScreen() {
       </button>
     </div>
 
-    <div class="m3-section-heading">App Appearance</div>
-    <div class="m3-surface-group">
-      <div class="m3-list-item">
-        <div class="m3-item-text">
-          <div class="m3-item-title">App Mode</div>
-          <div class="m3-item-sub">Also adapts Atlas Day / Night phone map</div>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="m3-chip ${state.m3Mode === 'dark' ? 'selected' : ''}" onclick="setM3Mode('dark')">Dark</button>
-          <button class="m3-chip ${state.m3Mode === 'light' ? 'selected' : ''}" onclick="setM3Mode('light')">Light</button>
-        </div>
-      </div>
-      <div class="m3-list-item">
-        <div class="m3-item-text">
-          <div class="m3-item-title">Accent Seed</div>
-          <div class="m3-item-sub">Material You buttons &amp; indicators</div>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button class="swatch-chip ${state.m3Seed === 'EMERALD' ? 'selected' : ''}" style="background:#6ee79c" aria-label="Emerald seed" onclick="setM3Seed('EMERALD')"></button>
-          <button class="swatch-chip ${state.m3Seed === 'CYAN' ? 'selected' : ''}" style="background:#5ce1f6" aria-label="Cyan seed" onclick="setM3Seed('CYAN')"></button>
-          <button class="swatch-chip ${state.m3Seed === 'AMBER' ? 'selected' : ''}" style="background:#ffb77c" aria-label="Amber seed" onclick="setM3Seed('AMBER')"></button>
-          <button class="swatch-chip ${state.m3Seed === 'VIOLET' ? 'selected' : ''}" style="background:#d0bcff" aria-label="Violet seed" onclick="setM3Seed('VIOLET')"></button>
-        </div>
-      </div>
-    </div>
-
-    <div class="m3-section-heading">Advanced &amp; Legal</div>
+    <div class="m3-section-heading">Tools &amp; Advanced</div>
     <div class="m3-surface-group">
       <button class="m3-list-item clickable" onclick="openSettingsSub('dev')">
         <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
@@ -3321,11 +3498,19 @@ function renderSettingsScreen() {
         </div>
         ${chevronSvg()}
       </button>
+      <button class="m3-list-item clickable" onclick="document.getElementById('dialogSafety').classList.add('open')">
+        <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <div class="m3-item-text">
+          <div class="m3-item-title">Rider Safety Notice</div>
+          <div class="m3-item-sub">Review hands-free operating terms</div>
+        </div>
+        ${chevronSvg()}
+      </button>
       <button class="m3-list-item clickable" onclick="openSettingsSub('attribution')">
         <div class="m3-leading-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
         <div class="m3-item-text">
-          <div class="m3-item-title">Attribution, Safety &amp; Privacy</div>
-          <div class="m3-item-sub">OSM, Protomaps, MapLibre, Noto Sans, Ferrostar</div>
+          <div class="m3-item-title">Attribution &amp; Privacy</div>
+          <div class="m3-item-sub">OSM, OpenFreeMap, Protomaps, MapLibre &amp; privacy</div>
         </div>
         ${chevronSvg()}
       </button>
@@ -3340,76 +3525,77 @@ function renderSettingsScreen() {
 // =========================================================
 // SETTINGS SUB: CUSTOM BASEMAPS (PMTILES + TILE SERVER #1)
 // =========================================================
+function basemapSummary() {
+  const bm = state.basemap;
+  if (bm.sourceType === 'AUTO') return 'Automatic: downloaded regions, then OpenFreeMap';
+  if (bm.sourceType === 'CUSTOM_PMTILES') return `Custom .pmtiles: ${bm.customPmtilesPath.split('/').pop()}`;
+  return `Custom Tile Server: ${bm.tileServerLabel}`;
+}
+
 function renderBasemapsSub(body) {
   const bm = state.basemap;
-  const isPack = bm.sourceType === 'OFFLINE_PACK';
-  const isCustomPm = bm.sourceType === 'CUSTOM_PMTILES';
-  const isTileSrv = bm.sourceType === 'TILE_SERVER';
-
+  const sources = [
+    ['AUTO', 'Automatic', 'Your downloaded regions, and OpenFreeMap online everywhere else'],
+    ['CUSTOM_PMTILES', 'Custom .pmtiles', 'Local or remote Protomaps .pmtiles archive'],
+    ['TILE_SERVER', 'Custom Tile Server', 'Vector style JSON, TileJSON, or XYZ raster tile URL']
+  ];
   body.innerHTML = `
-    <div class="m3-section-heading" style="margin-top:0">Active Map Source</div>
-    <div class="m3-surface-group">
-      <button class="m3-list-item clickable" onclick="setBasemapSource('OFFLINE_PACK')">
-        <div class="m3-item-text">
-          <div class="m3-item-title">Offline Regional Pack</div>
-          <div class="m3-item-sub">Uses ${escHtml(getActiveRegionDisplay() || 'installed pack')} | Full offline routing, search &amp; watch corridor</div>
-        </div>
-        <span style="font-size:12px;font-weight:700;color:${isPack ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${isPack ? 'Active' : 'Use'}</span>
-      </button>
-      <button class="m3-list-item clickable" onclick="setBasemapSource('CUSTOM_PMTILES')">
-        <div class="m3-item-text">
-          <div class="m3-item-title">Custom Local .pmtiles</div>
-          <div class="m3-item-sub">Load your own Protomaps v4 PMTiles archive from device storage</div>
-        </div>
-        <span style="font-size:12px;font-weight:700;color:${isCustomPm ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${isCustomPm ? 'Active' : 'Use'}</span>
-      </button>
-      <button class="m3-list-item clickable" onclick="setBasemapSource('TILE_SERVER')">
-        <div class="m3-item-text">
-          <div class="m3-item-title">Custom Tile Server (Online)</div>
-          <div class="m3-item-sub">Vector TileJSON / Style JSON or XYZ Raster {z}/{x}/{y}.png</div>
-        </div>
-        <span style="font-size:12px;font-weight:700;color:${isTileSrv ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)'}">${isTileSrv ? 'Active' : 'Use'}</span>
-      </button>
+    <div class="m3-section-heading" style="margin-top:0">Map Source</div>
+    <div class="m3-surface-group" role="radiogroup" aria-label="Map source">
+      ${sources.map(([id, title, sub]) => `
+        <button class="m3-list-item clickable" role="radio" aria-checked="${bm.sourceType === id}" onclick="setBasemapSource('${id}')">
+          <div class="m3-item-text">
+            <div class="m3-item-title">${title}</div>
+            <div class="m3-item-sub">${sub}</div>
+          </div>
+          <span style="width:20px;height:20px;border-radius:50%;flex-shrink:0;border:${bm.sourceType === id ? '6px solid var(--m3-primary)' : '2px solid var(--m3-outline)'}"></span>
+        </button>`).join('')}
     </div>
 
-    ${isCustomPm ? `
-      <div class="m3-section-heading">PMTiles File Configuration</div>
+    ${bm.sourceType === 'AUTO' ? `
       <div class="m3-surface-group" style="padding:14px;gap:10px">
-        <div style="font-size:12px;color:var(--m3-on-surface-variant)">Active URI (MapLibre pmtiles://file://):</div>
-        <input class="m3-field" value="${escHtml(bm.customPmtilesPath)}" aria-label="PMTiles file path" oninput="state.basemap.customPmtilesPath=this.value">
-        <div style="display:flex;gap:8px">
-          <button class="m3-btn filled sm full" onclick="simulateSafImport();setBasemapSource('CUSTOM_PMTILES')">Pick .pmtiles via SAF</button>
-        </div>
-        <div style="font-size:11px;color:var(--m3-on-surface-variant)">Tip: Protomaps v4 schema preserves all Theme Studio layer colors and Watch Chase Radar corridor extraction.</div>
+        <div style="font-weight:600;font-size:13.5px">How Automatic works</div>
+        <div class="sheet-body">All your downloaded regions show together, so there is nothing to switch. Outside them the map comes from OpenFreeMap when you have signal. Both use your map theme.</div>
+        <div style="font-size:12.5px;font-weight:600;color:var(--m3-primary)">${escHtml(regionsSummary())}</div>
+        <button class="m3-btn tonal sm full" onclick="openSettingsSub('maps')">Manage Offline Maps</button>
       </div>` : ''}
 
-    ${isTileSrv ? `
+    ${bm.sourceType === 'CUSTOM_PMTILES' ? `
+      <div class="m3-section-heading">Custom .pmtiles Archive</div>
+      <div class="m3-surface-group" style="padding:14px;gap:10px">
+        <input class="m3-field" value="${escHtml(bm.customPmtilesPath)}" aria-label="Local file path or https:// URL" oninput="state.basemap.customPmtilesPath=this.value">
+        <div style="display:flex;gap:8px">
+          <button class="m3-btn tonal sm full" onclick="simulateSafImport()">Import Local File</button>
+          <button class="m3-btn filled sm full" onclick="navigateTab('explore')">Apply PMTiles</button>
+        </div>
+        <div class="sheet-body">Custom .pmtiles archives should follow the Protomaps v4 vector schema for full Theme Studio layer coloring.</div>
+      </div>` : ''}
+
+    ${bm.sourceType === 'TILE_SERVER' ? `
+      <div class="m3-section-heading">Curated Presets</div>
+      <div class="m3-chip-row">
+        ${TILE_PRESETS.map((p, i) => `<button class="m3-chip ${bm.tileServerUrl === p.url ? 'selected' : ''}" onclick="applyTilePreset(${i})">${p.label}</button>`).join('')}
+      </div>
       <div class="m3-section-heading">Tile Server Configuration</div>
       <div class="m3-surface-group" style="padding:14px;gap:10px">
-        <div class="m3-segmented">
-          <button class="m3-seg-btn ${bm.tileServerKind === 'VECTOR' ? 'active' : ''}" onclick="setTileServerPreset('VECTOR')">Vector / Style JSON</button>
-          <button class="m3-seg-btn ${bm.tileServerKind === 'RASTER' ? 'active' : ''}" onclick="setTileServerPreset('RASTER')">XYZ Raster</button>
-        </div>
         <div class="m3-chip-row">
-          <button class="m3-chip ${bm.tileServerLabel === 'OpenFreeMap Liberty' ? 'selected' : ''}" onclick="applyTilePreset('OpenFreeMap Liberty','VECTOR','https://tiles.openfreemap.org/styles/liberty','OpenFreeMap | (c) OSM')">OpenFreeMap</button>
-          <button class="m3-chip ${bm.tileServerLabel === 'OSM Standard XYZ' ? 'selected' : ''}" onclick="applyTilePreset('OSM Standard XYZ','RASTER','https://tile.openstreetmap.org/{z}/{x}/{y}.png','(c) OpenStreetMap')">OSM Raster</button>
-          <button class="m3-chip ${bm.tileServerLabel === 'Self-Hosted Martin' ? 'selected' : ''}" onclick="applyTilePreset('Self-Hosted Martin','VECTOR','https://tiles.example.com/catalog.json','Custom Vector Tiles')">Self-Hosted</button>
+          ${[['VECTOR', 'Style JSON / XYZ'], ['TILEJSON', 'Vector TileJSON'], ['RASTER', 'XYZ Raster']].map(([k, t]) => `<button class="m3-chip ${bm.tileServerKind === k ? 'selected' : ''}" onclick="state.basemap.tileServerKind='${k}';setBasemapSource('TILE_SERVER')">${t}</button>`).join('')}
         </div>
         <div>
           <label for="tileSrvUrl" style="display:block;font-size:11.5px;font-weight:600;margin:0 0 4px 2px">Server URL</label>
           <input class="m3-field" id="tileSrvUrl" value="${escHtml(bm.tileServerUrl)}" oninput="state.basemap.tileServerUrl=this.value">
         </div>
         <div>
-          <label for="tileSrvAttrib" style="display:block;font-size:11.5px;font-weight:600;margin:0 0 4px 2px">Attribution</label>
+          <label for="tileSrvAttrib" style="display:block;font-size:11.5px;font-weight:600;margin:0 0 4px 2px">Map attribution</label>
           <input class="m3-field" id="tileSrvAttrib" value="${escHtml(bm.tileServerAttribution)}" oninput="state.basemap.tileServerAttribution=this.value">
         </div>
-        <button class="m3-btn filled sm full" onclick="applyCustomTileServer()">Apply Basemap</button>
-        <div style="font-size:11px;color:var(--m3-on-surface-variant);line-height:1.4">
-          ${bm.tileServerKind === 'RASTER'
-            ? 'Note: Raster XYZ tiles require internet and cannot be recolored per layer in Theme Studio. Watch radar falls back to installed local pack or route ribbon.'
-            : 'Note: Online vector tile servers require connectivity. Keep an offline region installed for zero-signal rides and Watch corridor extraction.'}
-        </div>
-      </div>` : ''}`;
+        <button class="m3-btn filled sm full" onclick="applyCustomTileServer()">Apply Tile Server</button>
+      </div>` : ''}
+
+    <div class="m3-surface-group" style="padding:14px;gap:6px">
+      <div style="font-weight:600;font-size:13px">Offline &amp; Watch Notes</div>
+      <div class="sheet-body">The watch Chase Radar draws roads from your downloaded regions and falls back to the route line elsewhere. Raster tile servers cannot be recolored per layer in Theme Studio.</div>
+    </div>`;
 }
 
 function setBasemapSource(src) {
@@ -3419,20 +3605,10 @@ function setBasemapSource(src) {
   renderAll();
 }
 
-function setTileServerPreset(kind) {
-  if (kind === 'RASTER') applyTilePreset('OSM Standard XYZ', 'RASTER', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', '(c) OpenStreetMap');
-  else applyTilePreset('OpenFreeMap Liberty', 'VECTOR', 'https://tiles.openfreemap.org/styles/liberty', 'OpenFreeMap | (c) OSM');
-}
-
-function applyTilePreset(label, kind, url, attrib) {
-  state.basemap.sourceType = 'TILE_SERVER';
-  state.basemap.tileServerLabel = label;
-  state.basemap.tileServerKind = kind;
-  state.basemap.tileServerUrl = url;
-  state.basemap.tileServerAttribution = attrib;
-  applyPhoneThemeToDom();
-  renderSettingsScreen();
-  renderAll();
+function applyTilePreset(index) {
+  const p = TILE_PRESETS[index];
+  Object.assign(state.basemap, { tileServerLabel: p.label, tileServerKind: p.kind, tileServerUrl: p.url, tileServerAttribution: p.attribution });
+  setBasemapSource('TILE_SERVER');
 }
 
 function applyCustomTileServer() {
@@ -3642,9 +3818,314 @@ function resetStudioTheme() {
 // =========================================================
 // SETTINGS SUB: OFFLINE MAPS (MOVED UNDER SETTINGS #11)
 // =========================================================
-function getActiveRegionDisplay() {
-  const r = state.regions.find(x => x.name === state.activeRegion);
-  return r ? r.displayName : null;
+// Downloaded regions that really cover a place. Every one of them is used, so nothing is ever "active".
+function regionsCovering(regionId) {
+  return state.regions.filter(r => r.regionId === regionId || r.covers === regionId);
+}
+
+function regionsSummary() {
+  const n = state.regions.length;
+  if (n === 0) return 'Nothing downloaded - using the online map';
+  return n === 1 ? '1 region downloaded' : `${n} regions downloaded, used together`;
+}
+
+function catalogEntry(regionId) {
+  return BUNDLED_REGIONS.find(r => r.regionId === regionId);
+}
+
+// Which source draws each side of the simulated state line: PACK, ONLINE or NONE.
+function mapCoverage() {
+  const source = id => regionsCovering(id).length ? 'PACK' : (state.airplane ? 'NONE' : 'ONLINE');
+  const here = source(state.sim.riderRegion);
+  return { here, across: state.sim.acrossRegion ? source(state.sim.acrossRegion) : here };
+}
+
+const ACROSS_PATH = 'M -1200 360 L -40 352 Q 40 336 96 346 T 214 318 T 330 330 L 1600 300 L 1600 -1200 L -1200 -1200 Z';
+const HERE_PATH = 'M -1200 360 L -40 352 Q 40 336 96 346 T 214 318 T 330 330 L 1600 300 L 1600 2000 L -1200 2000 Z';
+const WHOLE_PATH = 'M -1200 -1200 H 1600 V 2000 H -1200 Z';
+const SOURCE_TINTS = { PACK: '#22c55e', PACK_ACROSS: '#a3e635', ONLINE: '#38bdf8', NONE: '#f59e0b' };
+
+function applyMapCoverage() {
+  const auto = state.basemap.sourceType === 'AUTO';
+  const cov = auto ? mapCoverage() : { here: 'PACK', across: 'PACK' };
+  const split = auto && !!state.sim.acrossRegion;
+  const byId = id => document.getElementById(id);
+  const herePath = split ? HERE_PATH : WHOLE_PATH;
+  byId('clipAcrossPath').setAttribute('d', ACROSS_PATH);
+  byId('clipHerePath').setAttribute('d', herePath);
+  byId('blankAcross').setAttribute('d', ACROSS_PATH);
+  byId('blankHere').setAttribute('d', herePath);
+  byId('blankAcross').style.display = split && cov.across === 'NONE' ? 'block' : 'none';
+  byId('blankHere').style.display = cov.here === 'NONE' ? 'block' : 'none';
+
+  const clipTo = (id, allowed) => {
+    const el = byId(id);
+    const here = allowed.includes(cov.here);
+    const across = allowed.includes(cov.across);
+    el.style.visibility = here || across ? 'visible' : 'hidden';
+    if (here === across) el.removeAttribute('clip-path');
+    else el.setAttribute('clip-path', here ? 'url(#clipHere)' : 'url(#clipAcross)');
+  };
+  ['layerBuildings', 'layerPois', 'layerLabels'].forEach(id => clipTo(id, ['PACK', 'ONLINE']));
+  // OpenFreeMap carries no hazards, so they appear only where a downloaded region has them.
+  clipTo('layerHazards', ['PACK']);
+  byId('regionBoundsPath').setAttribute('d', split ? `${cov.here === 'PACK' ? HERE_PATH : ''} ${cov.across === 'PACK' ? ACROSS_PATH : ''}` : '');
+
+  const show = state.sim.showSources && auto ? 'block' : 'none';
+  byId('layerSourceTint').style.display = show;
+  byId('layerSourceNames').style.display = show;
+  const areas = [{ src: cov.here, tint: SOURCE_TINTS[cov.here], path: herePath, regionId: state.sim.riderRegion, y: 452 }];
+  if (split) areas.push({ src: cov.across, tint: cov.across === 'PACK' ? SOURCE_TINTS.PACK_ACROSS : SOURCE_TINTS[cov.across], path: ACROSS_PATH, regionId: state.sim.acrossRegion, y: 256 });
+  const label = a => a.src === 'PACK' ? `${regionNames(a.regionId).toUpperCase()} (DOWNLOADED)` : a.src === 'ONLINE' ? 'OPENFREEMAP (ONLINE)' : 'NO MAP';
+  byId('layerSourceTint').innerHTML = areas.map(a => `<path d="${a.path}" fill="${a.tint}" opacity="0.2"/>`).join('');
+  byId('layerSourceNames').innerHTML = areas.map(a => `<g transform="translate(112,${a.y})"><rect x="-86" y="-10" width="172" height="17" rx="8.5" fill="#0b0e14" opacity="0.9"/><text x="0" y="2.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="${a.tint}">${escHtml(label(a))}</text></g>`).join('');
+}
+
+function regionNames(regionId) {
+  const found = regionsCovering(regionId);
+  const best = found.find(r => r.source === 'CATALOG_PACK') || found[0];
+  return best ? best.displayName : '';
+}
+
+function mapAttribution() {
+  const bm = state.basemap;
+  if (bm.sourceType === 'TILE_SERVER') return bm.tileServerAttribution;
+  if (bm.sourceType === 'CUSTOM_PMTILES') return `${bm.customPmtilesPath.split('/').pop()} | (c) OpenStreetMap`;
+  const cov = mapCoverage();
+  if (cov.here === 'ONLINE' || cov.across === 'ONLINE') return OPENFREEMAP_CREDIT;
+  const ids = [state.sim.riderRegion, state.sim.acrossRegion].filter(Boolean);
+  const names = [...new Set(ids.map(regionNames).filter(Boolean))];
+  return names.length ? `${names.join(' + ')} | (c) OpenStreetMap` : '(c) OpenStreetMap';
+}
+
+function renderNoMapNote() {
+  const note = document.getElementById('noMapNote');
+  const cov = state.basemap.sourceType === 'AUTO' ? mapCoverage() : null;
+  const missing = cov && (cov.here === 'NONE' || cov.across === 'NONE');
+  note.className = 'm3-snackbar' + (missing ? ' visible' : '');
+  note.textContent = !missing ? '' : cov.here === 'NONE'
+    ? 'No map here offline. GPS still works, and the map returns with signal.'
+    : `No map past ${regionNames(state.sim.riderRegion)} until you have signal.`;
+}
+
+let toastTimer = null;
+function showAppToast(text) {
+  const el = document.getElementById('appToast');
+  el.textContent = text;
+  el.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 5000);
+}
+
+function usedRegionSlots() {
+  const pending = Object.keys(state.regionDownloads).filter(id => !state.regions.some(r => r.regionId === id)).length;
+  return getInstalledCatalogCount() + pending;
+}
+
+// Regions worth offering here: the rider has no map for this place, and we can deliver one now.
+function shouldOfferMap() {
+  return state.suggestMaps && !state.remindAfter && !state.firstRun && !state.navActive && !state.previewDest &&
+    !state.airplane && state.phonePerms.fineLocation && state.basemap.sourceType === 'AUTO' &&
+    regionsCovering(state.sim.riderRegion).length === 0 && state.sim.matches.length > 0;
+}
+
+function downloadStatusText(d) {
+  const pct = Math.min(100, Math.round((d.downloadedMb / Math.max(1, d.totalMb)) * 100));
+  switch (d.status) {
+    case 'QUEUED': return 'Waiting for Wi-Fi. It starts by itself.';
+    case 'PAUSED': return `Paused at ${pct}%`;
+    case 'FAILED': return `${d.errorMessage || 'Download failed'}`;
+    case 'VERIFYING': return 'Checking the download...';
+    case 'EXTRACTING': return 'Getting directions and search ready...';
+    default: return `${fmtStorageMb(d.downloadedMb)} of ${fmtStorageMb(d.totalMb)} (${pct}%)`;
+  }
+}
+
+function renderMapPrompt() {
+  const sheet = document.getElementById('mapPromptSheet');
+  const idle = !state.navActive && !state.previewDest && !state.firstRun;
+  const download = state.sim.matches.map(id => state.regionDownloads[id]).find(Boolean);
+  const mode = idle && download && !state.progressHidden ? 'progress' : (!download && shouldOfferMap() ? 'offer' : null);
+  sheet.classList.toggle('visible', !!mode);
+  if (!mode) { sheet.innerHTML = ''; return; }
+
+  if (mode === 'progress') {
+    const pct = Math.min(100, Math.round((download.downloadedMb / Math.max(1, download.totalMb)) * 100));
+    const working = download.status === 'VERIFYING' || download.status === 'EXTRACTING';
+    sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">Downloading ${escHtml(download.displayName)}</div>
+      <div class="sheet-body" role="status">${escHtml(downloadStatusText(download))}</div>
+      <div class="storage-track ${working ? 'indeterminate' : ''}"><div class="storage-fill" style="${working ? '' : `width:${pct}%`}"></div></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="m3-btn text" onclick="cancelRegionDownload('${download.regionId}')">Cancel</button>
+        ${download.status === 'FAILED' || download.status === 'PAUSED' ? `<button class="m3-btn filled sm" onclick="resumeRegionDownload('${download.regionId}')">Resume</button>` : `<button class="m3-btn tonal sm" onclick="hideDownloadProgress()">Hide</button>`}
+      </div>`;
+    return;
+  }
+
+  const entries = state.sim.matches.map(catalogEntry);
+  const footer = `
+      <div style="display:flex;gap:8px">
+        <button class="m3-btn tonal sm full" onclick="remindLater()">Not now</button>
+        <button class="m3-btn text sm full" onclick="stopReminders()">Don't remind me</button>
+      </div>`;
+
+  if (state.planTier !== 'PRO' && usedRegionSlots() >= state.freeRegionQuota) {
+    sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">No offline map for this area</div>
+      <div class="sheet-body">You've used both of your free regions. Delete one to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</div>
+      <div style="display:flex;gap:8px">
+        <button class="m3-btn filled sm full" onclick="openSettingsSub('maps')">Manage maps</button>
+        <button class="m3-btn outlined sm full" onclick="openPlans()">See Radr Pro</button>
+      </div>
+      ${footer}`;
+    return;
+  }
+
+  const single = entries.length === 1;
+  const picked = single ? entries[0] : entries.find(e => e.regionId === state.promptPick);
+  const size = e => `${Math.round(e.downloadMb)} MB download, ${Math.round(e.installMb)} MB on your phone`;
+  sheet.innerHTML = `
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">${single ? `Download ${escHtml(entries[0].displayName)} for offline rides?` : 'Which region do you want offline?'}</div>
+      <div class="sheet-body">You're on the online map now. A download keeps the map, directions and search working without signal.</div>
+      ${single ? `
+        <div class="region-pick"><div class="m3-item-text"><div class="m3-item-title">${escHtml(entries[0].displayName)}</div><div class="m3-item-sub">${size(entries[0])}</div></div></div>`
+      : `<div role="radiogroup" aria-label="Region" style="display:flex;flex-direction:column;gap:6px">${entries.map(e => `
+        <button class="region-pick ${picked === e ? 'selected' : ''}" role="radio" aria-checked="${picked === e}" onclick="state.promptPick='${e.regionId}';renderAll()">
+          <span class="region-radio"></span>
+          <span class="m3-item-text"><span class="m3-item-title" style="display:block">${escHtml(e.displayName)}</span><span class="m3-item-sub" style="display:block">${size(e)}</span></span>
+        </button>`).join('')}</div>`}
+      <button class="m3-btn filled full" ${picked ? '' : 'disabled'} onclick="startRegionDownload('${picked ? picked.regionId : ''}')">${picked ? `Download ${escHtml(picked.displayName)}` : 'Choose a region'}</button>
+      ${state.wifiOnlyDownloads && state.sim.mobileData ? '<div class="sheet-body" style="margin-top:-4px">You\'re on mobile data, so this waits for Wi-Fi.</div>' : ''}
+      ${footer}`;
+}
+
+function remindLater() {
+  state.remindAfter = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  showAppToast('OK. We\'ll ask again in 7 days.');
+  renderAll();
+}
+
+function stopReminders() {
+  state.suggestMaps = false;
+  showAppToast('We won\'t ask again. Turn this back on in Settings > Offline Maps.');
+  renderAll();
+}
+
+function toggleSuggestMaps() {
+  state.suggestMaps = !state.suggestMaps;
+  state.remindAfter = null;
+  renderSettingsScreen();
+  renderAll();
+}
+
+function hideDownloadProgress() {
+  state.progressHidden = true;
+  showAppToast('Still downloading. Check progress in Settings > Offline Maps.');
+  renderAll();
+}
+
+function askSignInToDownload(entry) {
+  state.pendingDownloadId = entry.regionId;
+  document.getElementById('dialogSignInBody').textContent = `Downloading ${entry.displayName} needs a free account. It starts right after you sign in. You can keep riding with the online map as a guest.`;
+  document.getElementById('dialogSignInDownload').classList.add('open');
+}
+
+function signInForDownload() { openAuthScreen(); }
+
+function cancelSignInForDownload() {
+  state.pendingDownloadId = null;
+  closeModals();
+}
+
+function acceptSafetyNotice() {
+  closeModals();
+  if (state.firstRun !== 'safety') return;
+  state.firstRun = 'auth';
+  openAuthScreen();
+}
+
+function answerLocationPermission(granted) {
+  state.phonePerms.fineLocation = granted;
+  state.phonePerms.coarseLocation = granted;
+  state.firstRun = null;
+  closeModals();
+  renderAll();
+}
+
+function applyMapPreset(id) {
+  const preset = MAP_PRESETS.find(p => p.id === id);
+  Object.keys(state.layers).forEach(k => { state.layers[k] = preset.on.includes(k); });
+  state.mapPreset = id;
+  applyMapLayersToSvg();
+  renderMapMenuSheet();
+}
+
+// =========================================================
+// WORKBENCH SCENARIOS FOR THE OFFLINE MAP FLOW
+// =========================================================
+const packOf = id => {
+  const e = catalogEntry(id);
+  return { name: id, displayName: e.displayName, regionId: id, source: 'CATALOG_PACK', sizeMb: e.installMb, buildDate: e.buildDate };
+};
+
+const SCENARIOS = {
+  firstRun: { note: 'A new rider goes through the safety notice, sign-in or guest, and location. The download prompt comes last, once we know where they are.', packs: [], start: 'firstRun' },
+  noMap: { note: 'Nothing is downloaded, so OpenFreeMap draws the map and the prompt offers this region. Guests are asked to sign in when they tap Download.', packs: [] },
+  several: { note: 'Near a state line more than one region can match, so the rider picks. Nothing is chosen for them.', packs: [], rider: 'in-karnataka', matches: ['in-karnataka', 'in-tamil-nadu', 'in-andhra-pradesh'] },
+  limit: { note: 'The rider has used both free regions and is now somewhere else. The online map still works.', packs: ['in-tamil-nadu', 'in-kerala'], rider: 'in-goa', matches: ['in-goa'] },
+  joined: { note: 'Both sides of a simulated state line are downloaded. They draw as one map with nothing to switch and no online requests.', packs: ['in-tamil-nadu', 'in-andhra-pradesh'], across: 'in-andhra-pradesh', tint: true },
+  gap: { note: 'Only the near side is downloaded. OpenFreeMap fills the far side in the same theme. Hazards stop at the line because OpenFreeMap has none.', packs: ['in-tamil-nadu'], across: 'in-andhra-pradesh', tint: true },
+  gapOffline: { note: 'Same place without signal. The downloaded side still works, and a short note explains the empty side.', packs: ['in-tamil-nadu'], across: 'in-andhra-pradesh', airplane: true }
+};
+
+function runScenario(id) {
+  const sc = SCENARIOS[id];
+  if (state.navActive) stopNavigation('phone');
+  closeModals();
+  document.getElementById('authScreenOverlay').classList.remove('open');
+  document.getElementById('appToast').classList.remove('visible');
+  clearPreview();
+  setPlan('FREE');
+  Object.assign(state, { regions: sc.packs.map(packOf), regionDownloads: {}, suggestMaps: true, remindAfter: null, promptPick: null, progressHidden: false, pendingDownloadId: null, firstRun: null, catalogStatus: '', importStatus: '' });
+  state.basemap.sourceType = 'AUTO';
+  state.sim.riderRegion = sc.rider || 'in-tamil-nadu';
+  state.sim.matches = sc.matches || ['in-tamil-nadu'];
+  state.sim.acrossRegion = sc.across || null;
+  state.sim.showSources = !!sc.tint;
+  document.getElementById('btnShowSources').classList.toggle('active', state.sim.showSources);
+  const fresh = sc.start === 'firstRun';
+  if (fresh) Object.assign(state.auth, { signedIn: false, name: 'Guest Rider', initials: 'G', syncState: 'GUEST', mode: 'SIGN_IN' });
+  Object.assign(state.phonePerms, { fineLocation: !fresh, coarseLocation: !fresh });
+  if (state.airplane !== !!sc.airplane) toggleAirplane();
+  applyPhoneThemeToDom();
+  navigateTab('explore');
+  state.camX = sc.across ? 130 : state.riderX;
+  state.camY = sc.across ? 392 : state.riderY + (state.sim.matches.length > 1 ? 110 : 70);
+  state.camZoom = sc.across ? 1.25 : 1.55;
+  updatePhoneCameraTransform();
+  document.querySelectorAll('[data-scenario]').forEach(b => b.classList.toggle('active', b.dataset.scenario === id));
+  document.getElementById('scenarioNote').textContent = sc.note;
+  if (fresh) {
+    state.firstRun = 'safety';
+    document.getElementById('dialogSafety').classList.add('open');
+  }
+  renderAll();
+}
+
+function toggleShowSources() {
+  state.sim.showSources = !state.sim.showSources;
+  document.getElementById('btnShowSources').classList.toggle('active', state.sim.showSources);
+  renderAll();
+}
+
+function toggleMobileData() {
+  state.sim.mobileData = !state.sim.mobileData;
+  document.getElementById('btnMobileData').classList.toggle('active', state.sim.mobileData);
+  renderAll();
 }
 
 function getInstalledCatalogCount() {
@@ -3699,7 +4180,7 @@ function renderOfflineMapsSub(body) {
           : d.status === 'VERIFYING' ? `Verifying SHA-256 for ${d.currentFile}...`
           : d.status === 'EXTRACTING' ? 'Extracting routing and search pack...'
           : d.status === 'PAUSED' ? 'Paused (partial download kept for resume)'
-          : d.status === 'FAILED' ? (d.errorMessage || 'Download failed') : 'Queued';
+          : d.status === 'FAILED' ? (d.errorMessage || 'Download failed') : downloadStatusText(d);
         const btn = d.status === 'DOWNLOADING'
           ? `<button class="m3-icon-btn" aria-label="Pause" onclick="pauseRegionDownload('${d.regionId}')"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>`
           : (d.status === 'PAUSED' || d.status === 'FAILED')
@@ -3742,18 +4223,26 @@ function renderOfflineMapsSub(body) {
       <div class="m3-list-item" style="border-top:1px solid var(--m3-outline-variant)">
         <div class="m3-item-text">
           <div class="m3-item-title">Wi-Fi only downloads</div>
-          <div class="m3-item-sub">Pause large pack downloads on cellular data</div>
+          <div class="m3-item-sub">Hold large pack transfers until connected to unmetered Wi-Fi</div>
         </div>
         <button class="m3-switch ${state.wifiOnlyDownloads ? 'on' : ''}" role="switch" aria-checked="${state.wifiOnlyDownloads}" aria-label="Wi-Fi only downloads" onclick="state.wifiOnlyDownloads=!state.wifiOnlyDownloads;renderSettingsScreen()"></button>
       </div>
+      <div class="m3-list-item" style="border-top:1px solid var(--m3-outline-variant)">
+        <div class="m3-item-text">
+          <div class="m3-item-title">Suggest maps for my area</div>
+          <div class="m3-item-sub">${!state.suggestMaps ? 'Off. We won\'t ask when you have no offline map' : state.remindAfter ? `Next reminder ${state.remindAfter}` : 'Ask when you have no offline map where you are'}</div>
+        </div>
+        <button class="m3-switch ${state.suggestMaps ? 'on' : ''}" role="switch" aria-checked="${state.suggestMaps}" aria-label="Suggest maps for my area" onclick="toggleSuggestMaps()"></button>
+      </div>
     </div>
+    ${isPro ? '' : '<button class="m3-btn tonal sm" style="align-self:flex-start" onclick="openPlans()">Compare Radr Pro plans</button>'}
 
     ${activeDownloadsHtml}
 
-    <div class="m3-section-heading">Installed Regions</div>
+    <div class="m3-section-heading">Downloaded Regions</div>
+    ${state.regions.length ? '<div class="sheet-body" style="padding:0 4px">Radr uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.</div>' : ''}
     <div class="m3-surface-group">
       ${state.regions.map(r => {
-        const active = r.name === state.activeRegion;
         const cat = r.regionId ? BUNDLED_REGIONS.find(c => c.regionId === r.regionId) : null;
         const upd = (r.source === 'CATALOG_PACK' && cat) ? evaluateRegionUpdate(r.buildDate, cat.buildDate) : { type: 'UP_TO_DATE' };
         const sub = r.source !== 'CATALOG_PACK'
@@ -3765,9 +4254,9 @@ function renderOfflineMapsSub(body) {
           ? `<button class="m3-btn tonal sm" style="height:28px;padding:0 10px;font-size:11px" onclick="event.stopPropagation();startRegionDownload('${cat.regionId}')">Update</button>`
           : (cat && upd.type === 'PRO_MONTHLY_LOCKED') ? `<span class="sync-badge queued">Pro Update</span>` : '';
         return `
-          <div class="m3-list-item clickable" onclick="selectRegion('${escHtml(r.name)}')">
+          <div class="m3-list-item">
             <div class="m3-item-text">
-              <div class="m3-item-title" style="${active ? 'color:var(--m3-primary)' : ''}">${escHtml(r.displayName)} ${active ? '(Active)' : ''}</div>
+              <div class="m3-item-title">${escHtml(r.displayName)}</div>
               <div class="m3-item-sub">${escHtml(sub)}</div>
             </div>
             ${trailing}
@@ -3775,7 +4264,7 @@ function renderOfflineMapsSub(body) {
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--m3-error)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
             </button>
           </div>`;
-      }).join('') || '<div style="padding:16px;font-size:13px;color:var(--m3-on-surface-variant)">No offline regions installed. Download a region below or import a .pmtiles file.</div>'}
+      }).join('') || '<div style="padding:16px;font-size:13px;color:var(--m3-on-surface-variant)">Nothing downloaded yet, so Radr uses the online map. Download a region below to ride without signal.</div>'}
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px">
@@ -3826,16 +4315,8 @@ function renderOfflineMapsSub(body) {
     `).join('')}
 
     ${state.importStatus ? `<div style="font-size:12px;color:var(--m3-primary);padding:0 4px">${escHtml(state.importStatus)}</div>` : ''}
-    <button class="m3-btn filled full" onclick="simulateSafImport()">Import Local .pmtiles Region</button>
+    <button class="m3-btn filled full" onclick="simulateSafImport()">Import .pmtiles Region</button>
     <div style="font-size:11px;color:var(--m3-on-surface-variant);padding:0 4px">Manual .pmtiles imports stay local and do not count toward the Free regional pack quota.</div>`;
-}
-
-function simulateMissingOfflineMap() {
-  state.regions = [];
-  state.activeRegion = null;
-  state.missingMapDismissed = false;
-  navigateTab('explore');
-  renderAll();
 }
 
 // =========================================================
@@ -3967,10 +4448,10 @@ function renderDevOptionsSub(body) {
         </div>
         <button class="m3-switch ${state.devOptions.replayEnabled ? 'on' : ''}" role="switch" aria-checked="${state.devOptions.replayEnabled}" aria-label="Enable Route Replay" onclick="toggleDevReplay()"></button>
       </div>
-      <button class="m3-list-item clickable" onclick="simulateMissingOfflineMap()">
+      <button class="m3-list-item clickable" onclick="importSampleGpxFromSaved();navigateTab('saved')">
         <div class="m3-item-text">
-          <div class="m3-item-title">Test Missing Offline Map Flow</div>
-          <div class="m3-item-sub">Clears installed regions to preview the first-run download prompt</div>
+          <div class="m3-item-title">Import GPX Route File</div>
+          <div class="m3-item-sub">Add GPX waypoints and track end points to Saved Places</div>
         </div>
         ${chevronSvg()}
       </button>
@@ -4038,7 +4519,8 @@ function renderAttributionSub(body) {
   body.innerHTML = `
     <div class="m3-surface-group" style="padding:14px;gap:8px;font-size:13px">
       <div><strong>Map Data:</strong> (c) OpenStreetMap contributors (ODbL)</div>
-      <div><strong>Basemap:</strong> Protomaps PMTiles basemap</div>
+      <div><strong>Offline Basemap:</strong> Protomaps PMTiles basemap</div>
+      <div><strong>Online Basemap:</strong> OpenFreeMap (c) OpenMapTiles</div>
       <div><strong>Map Renderer:</strong> MapLibre Native 13.8.0 (BSD-2-Clause)</div>
       <div><strong>Map Font:</strong> Noto Sans glyphs (SIL Open Font License 1.1)</div>
       <div><strong>Navigation Core:</strong> Ferrostar 0.61.0 (BSD-3-Clause)</div>
@@ -4047,7 +4529,8 @@ function renderAttributionSub(body) {
     </div>
     <div class="m3-surface-group" style="padding:14px;gap:6px;font-size:13px">
       <div style="font-weight:700;color:var(--m3-primary)">Privacy Commitment</div>
-      <div style="color:var(--m3-on-surface-variant)">Zero third-party analytics or crash-reporting SDKs. Offline navigation, guest mode, and the watch sidecar run locally on your devices. Location is only used while a ride or free-roam session is active in the foreground service; Radr never requests background location.</div>
+      <div style="color:var(--m3-on-surface-variant)">Zero third-party analytics or crash-reporting SDKs. Offline navigation, guest mode, and the watch sidecar run locally on your devices. Location is only used while the app is open or while a ride or free-roam session is active; Radr never requests background location.</div>
+      <div style="color:var(--m3-on-surface-variant)">Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Inside them, nothing is requested.</div>
     </div>
     <button class="m3-btn tonal full" onclick="document.getElementById('dialogSafety').classList.add('open')">Review Rider Safety Notice</button>`;
 }
@@ -4056,16 +4539,9 @@ function renderAttributionSub(body) {
 // REGION DOWNLOADER & CATALOG ACTIONS
 // =========================================================
 function togglePlanTier() {
-  state.planTier = state.planTier === 'FREE' ? 'PRO' : 'FREE';
-  const btn = document.getElementById('btnPlanTier');
-  if (btn) {
-    btn.textContent = state.planTier === 'PRO' ? 'Plan: Pro' : 'Plan: Free';
-    btn.classList.toggle('active', state.planTier === 'PRO');
-  }
-  state.catalogStatus = state.planTier === 'PRO'
-    ? 'Radr Pro active: unlimited packs, monthly updates & Theme Studio unlocked.'
-    : 'Free plan active: 2 regional packs and quarterly updates.';
-  if (state.activeTab === 'settings') renderSettingsScreen();
+  setPlan(state.planTier === 'PRO' ? 'FREE' : 'PRO');
+  state.catalogStatus = '';
+  renderAll();
 }
 
 function onCatalogFilterInput(val) {
@@ -4098,18 +4574,20 @@ function startRegionDownload(regionId) {
   }
   const activeNew = Object.values(state.regionDownloads).filter(d => !state.regions.some(r => r.regionId === d.regionId)).length;
   if (!installed && state.planTier !== 'PRO' && (getInstalledCatalogCount() + activeNew) >= state.freeRegionQuota) {
-    state.catalogStatus = `Free plan limit reached (${state.freeRegionQuota} regional packs). Delete a pack or switch to Radr Pro.`;
+    state.catalogStatus = `Free plan limit reached (${state.freeRegionQuota} regional packs). Delete one or get Radr Pro.`;
     if (state.activeTab === 'settings') renderSettingsScreen();
     return;
   }
   if (state.airplane) {
-    state.catalogStatus = 'Offline: connect to Wi-Fi or cellular to download.';
+    state.catalogStatus = 'Connect to the internet to download.';
     if (state.activeTab === 'settings') renderSettingsScreen();
     return;
   }
+  if (!state.auth.signedIn) { askSignInToDownload(entry); return; }
   state.catalogStatus = '';
+  state.progressHidden = false;
   state.regionDownloads[regionId] = {
-    regionId, displayName: entry.displayName, status: 'DOWNLOADING',
+    regionId, displayName: entry.displayName, status: 'QUEUED',
     downloadedMb: 0, totalMb: entry.downloadMb, currentFile: 'map.pmtiles', buildDate: entry.buildDate, errorMessage: null
   };
   logWire('cloud', `POST /v1/regions/${regionId}/download-urls`, { tier: state.planTier, files: ['map.pmtiles', 'valhalla_tiles.tar.zst', 'places.sqlite.zst'] });
@@ -4122,7 +4600,7 @@ function resumeRegionDownload(id) {
   const d = state.regionDownloads[id];
   if (!d) return;
   if (state.airplane) { d.status = 'FAILED'; d.errorMessage = 'No network connection'; }
-  else { d.status = 'DOWNLOADING'; d.errorMessage = null; }
+  else { d.status = 'QUEUED'; d.errorMessage = null; }
   if (state.activeTab === 'settings') renderSettingsScreen();
   renderAll();
 }
@@ -4135,8 +4613,14 @@ function tickRegionDownloads() {
   ids.forEach(id => {
     const d = state.regionDownloads[id];
     if (!d) return;
-    if (d.status === 'DOWNLOADING') {
-      if (state.airplane) { d.status = 'FAILED'; d.errorMessage = 'Connection lost - partial kept'; changed = true; return; }
+    const waitForWifi = state.wifiOnlyDownloads && state.sim.mobileData;
+    if (d.status === 'QUEUED') {
+      if (!waitForWifi && !state.airplane) { d.status = 'DOWNLOADING'; changed = true; }
+    } else if (d.status === 'DOWNLOADING' && waitForWifi) {
+      d.status = 'QUEUED';
+      changed = true;
+    } else if (d.status === 'DOWNLOADING') {
+      if (state.airplane) { d.status = 'FAILED'; d.errorMessage = 'Connection lost. Your progress is saved.'; changed = true; return; }
       d.downloadedMb = Math.min(d.totalMb, d.downloadedMb + Math.max(15, d.totalMb * 0.16));
       const f = d.downloadedMb / Math.max(1, d.totalMb);
       d.currentFile = f < 0.55 ? 'map.pmtiles' : (f < 0.85 ? 'valhalla_tiles.tar.zst' : 'places.sqlite.zst');
@@ -4152,8 +4636,8 @@ function tickRegionDownloads() {
         const pack = { name: d.regionId, displayName: d.displayName, regionId: d.regionId, source: 'CATALOG_PACK', sizeMb: d.totalMb, buildDate: d.buildDate };
         const idx = state.regions.findIndex(r => r.regionId === d.regionId);
         if (idx >= 0) state.regions[idx] = pack; else state.regions.unshift(pack);
-        state.activeRegion = pack.name;
-        state.catalogStatus = `Installed ${d.displayName} (SHA-256 verified, Valhalla + SQLite ready).`;
+        state.catalogStatus = `Installed ${d.displayName}.`;
+        showAppToast(`${d.displayName} is ready to use offline.`);
         delete state.regionDownloads[id];
         changed = true;
       }
@@ -4165,7 +4649,6 @@ function tickRegionDownloads() {
   }
 }
 
-function selectRegion(name) { state.activeRegion = name; if (state.activeTab === 'settings') renderSettingsScreen(); renderAll(); }
 function promptDeleteRegion(name) {
   const r = state.regions.find(x => x.name === name);
   if (!r) return;
@@ -4182,8 +4665,6 @@ function confirmDeleteRegion() {
   closeModals();
   if (!name) return;
   state.regions = state.regions.filter(r => r.name !== name);
-  if (state.activeRegion === name) state.activeRegion = state.regions[0] ? state.regions[0].name : null;
-  if (state.regions.length === 0) state.missingMapDismissed = false;
   if (state.activeTab === 'settings') renderSettingsScreen();
   renderAll();
 }
@@ -4195,8 +4676,7 @@ function simulateSafImport() {
     if (!state.regions.some(r => r.name === 'coimbatore.pmtiles')) {
       state.regions.push({ name: 'coimbatore.pmtiles', displayName: 'coimbatore.pmtiles', regionId: null, source: 'MANUAL', sizeMb: 3.8, buildDate: null });
     }
-    state.activeRegion = 'coimbatore.pmtiles';
-    state.importStatus = 'Imported coimbatore.pmtiles (active).';
+    state.importStatus = 'Imported coimbatore.pmtiles. It is now part of your offline map.';
     if (state.activeTab === 'settings') renderSettingsScreen();
     renderAll();
   }, 450);
@@ -4402,6 +4882,7 @@ function recenterCamera() {
 (function initMapPanAndTap() {
   const wrap = document.getElementById('chennaiMapWrap');
   let dragging = false, moved = false, startX = 0, startY = 0, startCamX = 0, startCamY = 0;
+  let holdTimer = null;
 
   wrap.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -4412,6 +4893,8 @@ function recenterCamera() {
     startCamY = state.camY;
     wrap.classList.add('dragging');
     wrap.setPointerCapture(e.pointerId);
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { if (dragging && !moved && !state.navActive) dropPin(startX, startY); }, 450);
   });
 
   wrap.addEventListener('pointermove', (e) => {
@@ -4434,18 +4917,20 @@ function recenterCamera() {
     if (!dragging) return;
     dragging = false;
     wrap.classList.remove('dragging');
-    if (!moved && !state.navActive) {
-      const rect = wrap.getBoundingClientRect();
-      const sx = ((e.clientX - rect.left) / rect.width) * 382;
-      const sy = ((e.clientY - rect.top) / rect.height) * 780;
-      const wx = Math.round(state.camX + (sx - 191) / state.camZoom);
-      const wy = Math.round(state.camY + (sy - 410) / state.camZoom);
-      const distM = Math.max(450, Math.round(Math.hypot(wx - state.riderX, wy - state.riderY) * 14));
-      const lat = (13.095 - (wy / 700) * 0.085).toFixed(4);
-      const lon = (80.215 + (wx / 380) * 0.075).toFixed(4);
-      buildRouteToPoint(wx, wy, `Pinned (${lat}, ${lon})`, distM);
-    }
+    clearTimeout(holdTimer);
   });
+
+  function dropPin(clientX, clientY) {
+    const rect = wrap.getBoundingClientRect();
+    const sx = ((clientX - rect.left) / rect.width) * 382;
+    const sy = ((clientY - rect.top) / rect.height) * 780;
+    const wx = Math.round(state.camX + (sx - 191) / state.camZoom);
+    const wy = Math.round(state.camY + (sy - 410) / state.camZoom);
+    const distM = Math.max(450, Math.round(Math.hypot(wx - state.riderX, wy - state.riderY) * 14));
+    dragging = false;
+    wrap.classList.remove('dragging');
+    buildRouteToPoint(wx, wy, 'Dropped pin', distM);
+  }
 })();
 
 // =========================================================
@@ -5008,8 +5493,9 @@ function renderAll() {
   document.getElementById('exploreQuickChips').innerHTML = `
     <button class="m3-chip elevated" onclick="routeToPinned('home')"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--m3-primary)" stroke-width="2.4"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home</button>
     <button class="m3-chip elevated" onclick="routeToPinned('work')"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--m3-primary)" stroke-width="2.4"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>Work</button>
-    <button class="m3-chip elevated ${state.profile === 'MOTORCYCLE' ? 'selected' : ''}" onclick="setProfile('MOTORCYCLE')">Moto</button>
-    <button class="m3-chip elevated ${state.profile === 'BICYCLE' ? 'selected' : ''}" onclick="setProfile('BICYCLE')">Bike</button>`;
+    <button class="m3-chip elevated ${state.profile === 'MOTORCYCLE' ? 'selected' : ''}" onclick="setProfile('MOTORCYCLE')">Motorcycle</button>
+    <button class="m3-chip elevated ${state.profile === 'BICYCLE' ? 'selected' : ''}" onclick="setProfile('BICYCLE')">Bicycle</button>
+    <button class="m3-chip elevated ${state.layers.hazards ? 'selected' : ''}" onclick="toggleMapLayer('hazards');renderAll()">Hazards</button>`;
 
   // Render pinned Home & Work markers on map
   const markersEl = document.getElementById('layerSavedMarkers');
@@ -5054,36 +5540,10 @@ function renderAll() {
     document.getElementById('lockNotiText').textContent = `${mRoad} (${mDist})`;
   }
 
-  // Missing Offline Map Prompt (#11)
-  const missingSheet = document.getElementById('missingMapSheet');
-  const dlTn = state.regionDownloads['in-tamil-nadu'];
-  const showMissing = !state.navActive && !state.previewDest && state.regions.length === 0 && !state.missingMapDismissed && state.basemap.sourceType === 'OFFLINE_PACK';
-  missingSheet.classList.toggle('visible', showMissing);
-  if (showMissing) {
-    if (dlTn) {
-      const pct = Math.min(100, Math.round((dlTn.downloadedMb / Math.max(1, dlTn.totalMb)) * 100));
-      missingSheet.innerHTML = `
-        <div class="sheet-handle"></div>
-        <div style="font-size:15px;font-weight:700">Downloading Tamil Nadu...</div>
-        <div style="font-size:12px;color:var(--m3-on-surface-variant)">${dlTn.status === 'VERIFYING' ? 'Verifying SHA-256...' : dlTn.status === 'EXTRACTING' ? 'Extracting Valhalla & SQLite...' : `${fmtStorageMb(dlTn.downloadedMb)} / ${fmtStorageMb(dlTn.totalMb)} (${pct}%)`}</div>
-        <div class="storage-track ${dlTn.status !== 'DOWNLOADING' ? 'indeterminate' : ''}"><div class="storage-fill" style="${dlTn.status === 'DOWNLOADING' ? `width:${pct}%` : ''}"></div></div>
-        <button class="m3-btn text sm" style="align-self:flex-end" onclick="cancelRegionDownload('in-tamil-nadu')">Cancel</button>`;
-    } else {
-      missingSheet.innerHTML = `
-        <div class="sheet-handle"></div>
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-          <div>
-            <div style="font-size:15px;font-weight:700">No offline map for your area</div>
-            <div style="font-size:12px;color:var(--m3-on-surface-variant);margin-top:2px">Download Tamil Nadu (265 MB) for offline maps, Valhalla routing &amp; Watch Chase Radar.</div>
-          </div>
-          <button class="m3-icon-btn" style="width:30px;height:30px" aria-label="Dismiss" onclick="state.missingMapDismissed=true;renderAll()"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button class="m3-btn filled sm full" onclick="startRegionDownload('in-tamil-nadu')">Download Tamil Nadu</button>
-          <button class="m3-btn tonal sm" onclick="openSettingsSub('maps')">Browse</button>
-        </div>`;
-    }
-  }
+  applyMapCoverage();
+  renderNoMapNote();
+  renderMapPrompt();
+  document.getElementById('statusNet').textContent = state.airplane ? 'No signal' : (state.sim.mobileData ? '5G' : 'Wi-Fi');
 
   // Route Preview Sheet (#17 Replay only visible when Developer Options -> Route Replay is ON)
   const previewCard = document.getElementById('routePreviewCard');
@@ -5093,8 +5553,13 @@ function renderAll() {
     const mins = Math.max(1, Math.round((state.previewDest.distM / 1000) / (state.profile === 'BICYCLE' ? 18 : 42) * 60));
     document.getElementById('previewDestTitle').textContent = state.previewDest.title;
     document.getElementById('previewMetaText').textContent = `${fmtDist(state.previewDest.distM)} | ${mins} min | ${state.profile === 'BICYCLE' ? 'Bicycle' : 'Motorcycle'}`;
+    const moto = state.profile === 'MOTORCYCLE';
+    const style = RIDE_STYLES.find(r => r.id === state.rideStyle);
+    document.getElementById('previewRideStyles').innerHTML = !moto ? '' : `
+      <div class="m3-chip-row">${RIDE_STYLES.map(r => `<button class="m3-chip ${r === style ? 'selected' : ''}" onclick="selectRideStyle('${r.id}')">${r.label}${r.pro && state.planTier !== 'PRO' ? ' (Pro)' : ''}</button>`).join('')}</div>
+      ${style.hint ? `<div class="sheet-body" style="margin-top:6px">${style.hint}</div>` : ''}`;
     document.getElementById('previewActionButtons').innerHTML = state.devOptions.replayEnabled
-      ? `<button class="m3-btn filled full" onclick="startNavigation(true)">Start GPS</button><button class="m3-btn tonal full" onclick="startNavigation(false)">Replay (Dev)</button>`
+      ? `<button class="m3-btn filled full" onclick="startNavigation(true)">Start Navigation</button><button class="m3-btn tonal full" onclick="startNavigation(false)">Replay</button>`
       : `<button class="m3-btn filled full" onclick="startNavigation(true)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Start Navigation</button>`;
   }
 
@@ -5105,7 +5570,9 @@ function renderAll() {
 
   // Google Maps Pan-to-Unfollow & Recenter Pill (#8)
   const bottomCtrl = document.getElementById('mapBottomControls');
-  bottomCtrl.className = 'map-bottom-controls' + (state.navActive ? ' lifted-nav' : (showPreview ? ' lifted-preview' : (showMissing ? ' lifted-missing' : '')));
+  // Whichever sheet is open sets the height, so the credit and locate button always sit just above it.
+  const openSheet = document.querySelector('#screen-explore .explore-bottom-sheet.visible');
+  bottomCtrl.style.bottom = `${openSheet ? openSheet.offsetHeight + 22 : 16}px`;
   const recenterPill = document.getElementById('btnNavRecenter');
   const locateFab = document.getElementById('btnLocateMe');
   const showRecenterPill = state.navActive && !state.followCamera;
@@ -5116,14 +5583,7 @@ function renderAll() {
   document.getElementById('currentLocationPuck').setAttribute('transform', `translate(${state.riderX.toFixed(1)}, ${state.riderY.toFixed(1)}) rotate(${state.headingDeg.toFixed(1)})`);
   document.getElementById('riderPuckGroup').setAttribute('transform', `translate(${state.riderX.toFixed(1)}, ${state.riderY.toFixed(1)}) rotate(${state.headingDeg.toFixed(1)})`);
 
-  // Attribution Pill reflects active basemap (#1)
-  const bm = state.basemap;
-  const attrib = bm.sourceType === 'TILE_SERVER'
-    ? bm.tileServerAttribution
-    : bm.sourceType === 'CUSTOM_PMTILES'
-      ? 'Custom PMTiles | (c) OpenStreetMap'
-      : `${getActiveRegionDisplay() || 'No offline map'} | (c) OpenStreetMap`;
-  document.getElementById('mapAttribLabel').textContent = attrib;
+  document.getElementById('mapAttribLabel').textContent = mapAttribution();
 
   // =========================================================
   // WATCH HUD RENDERING (INDEPENDENT THEME, FREE-ROAM & PREFS)
@@ -5380,7 +5840,7 @@ applyMapLayersToSvg();
 apply3dModeDom();
 updatePhoneCameraTransform();
 navigateTab('explore');
-renderAll();
+runScenario('noMap');
 </script>
 </body>
 </html>

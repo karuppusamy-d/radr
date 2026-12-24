@@ -42,9 +42,9 @@ interface CorridorSource {
     ): CorridorPayload?
 }
 
-// Reads Protomaps v4 vector tiles straight from the active .pmtiles file so it works with the screen locked.
+// Reads Protomaps v4 vector tiles straight from the .pmtiles region around the rider so it works with the screen locked.
 class PmtilesCorridorExtractor(
-    private val archiveFileProvider: () -> File?,
+    private val archiveFileProvider: (GeoPoint) -> File?,
 ) : CorridorSource, Closeable {
 
     private val lock = Any()
@@ -79,7 +79,7 @@ class PmtilesCorridorExtractor(
         if (radiusMeters <= 0) return null
         if (!center.latitude.isFinite() || !center.longitude.isFinite()) return null
         if (abs(center.latitude) > MAX_MERCATOR_LAT || abs(center.longitude) > 180.0) return null
-        val archive = archiveLocked() ?: return null
+        val archive = archiveLocked(center) ?: return null
         val header = archive.header
         if (header.tileType != PmtilesHeader.TILE_TYPE_MVT) return null
 
@@ -125,8 +125,8 @@ class PmtilesCorridorExtractor(
         return acc.toPayload(sessionId, sequence, originLat, originLon, r, nowEpochMs)
     }
 
-    private fun archiveLocked(): PmtilesArchive? {
-        val file = archiveFileProvider()
+    private fun archiveLocked(center: GeoPoint): PmtilesArchive? {
+        val file = archiveFileProvider(center)
         if (file == null || !file.isFile) {
             closeArchiveLocked()
             return null

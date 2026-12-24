@@ -35,7 +35,6 @@ import com.radr.app.ui.components.SurfaceGroup
 @Composable
 fun CustomBasemapsContent(
     basemap: CustomBasemapConfig,
-    activeRegionName: String?,
     onApply: (CustomBasemapConfig) -> Unit,
     onImportCustomPmtiles: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
@@ -54,27 +53,23 @@ fun CustomBasemapsContent(
             val selected = sourceType == type
             RadrListItem(
                 title = type.title,
-                subtitle = if (type == BasemapSourceType.OFFLINE_PACK) {
-                    activeRegionName?.let { "Active pack: $it" } ?: "No offline region installed yet"
-                } else {
-                    type.description
-                },
+                subtitle = type.description,
                 leadingIcon = when (type) {
-                    BasemapSourceType.OFFLINE_PACK -> RadrIcons.Database
+                    BasemapSourceType.AUTOMATIC -> RadrIcons.Database
                     BasemapSourceType.CUSTOM_PMTILES -> RadrIcons.Map
                     BasemapSourceType.TILE_SERVER -> RadrIcons.Globe
                 },
                 onClick = {
                     sourceType = type
-                    if (type == BasemapSourceType.OFFLINE_PACK) {
-                        onApply(basemap.copy(sourceType = BasemapSourceType.OFFLINE_PACK))
+                    if (type == BasemapSourceType.AUTOMATIC) {
+                        onApply(basemap.copy(sourceType = BasemapSourceType.AUTOMATIC))
                     }
                 },
                 trailing = {
                     RadioButton(selected = selected, onClick = {
                         sourceType = type
-                        if (type == BasemapSourceType.OFFLINE_PACK) {
-                            onApply(basemap.copy(sourceType = BasemapSourceType.OFFLINE_PACK))
+                        if (type == BasemapSourceType.AUTOMATIC) {
+                            onApply(basemap.copy(sourceType = BasemapSourceType.AUTOMATIC))
                         }
                     })
                 },
@@ -83,12 +78,12 @@ fun CustomBasemapsContent(
     }
 
     when (sourceType) {
-        BasemapSourceType.OFFLINE_PACK -> {
+        BasemapSourceType.AUTOMATIC -> {
             SurfaceGroup {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Zero-Signal Vector Maps", fontWeight = FontWeight.SemiBold)
+                    Text("How Automatic works", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Uses your installed regional pack for phone map rendering, offline Valhalla routing, local place search, and watch Chase Radar corridors.",
+                        "All your downloaded regions show together, so there is nothing to switch. Outside them the map comes from OpenFreeMap when you have signal. Both use your map theme.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -235,7 +230,7 @@ fun CustomBasemapsContent(
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Offline & Watch Notes", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Online tile servers require data connectivity and do not feed the local watch road-corridor extractor; the watch Chase Radar uses your installed offline regional pack when available or falls back to the route ribbon. Raster tile servers cannot be recolored per layer in Theme Studio.",
+                "The watch Chase Radar draws roads from your downloaded regions, whichever map the phone shows. Where you have none, it shows the route line only. OpenFreeMap has no speed camera or traffic signal points, so hazards appear only inside downloaded regions. Raster tile servers cannot be recolored in Theme Studio.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

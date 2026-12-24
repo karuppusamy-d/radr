@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -66,7 +69,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.ProFeature
-import com.radr.app.data.map.InstalledRegion
+import com.radr.app.data.map.CoverageLevel
+import com.radr.app.data.map.MapBounds
+import com.radr.app.data.map.download.MapDownloadPrompt
+import com.radr.app.data.map.online.NetworkState
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.navigation.NearbyPlace
@@ -88,6 +94,7 @@ import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.RoutePlanState
 import com.radr.app.ui.SearchState
+import com.radr.app.ui.ViewCoverage
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
@@ -100,6 +107,8 @@ import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.offline.valhalla.RideStyle
+import java.io.File
+import okhttp3.Call
 
 data class ExploreUiState(
     val settings: RadrSettings,
@@ -107,7 +116,11 @@ data class ExploreUiState(
     val activePhoneThemeKey: String,
     val entitlement: EntitlementState,
     val showProBadgeForStudio: Boolean,
-    val region: InstalledRegion?,
+    val regionFiles: List<File>?,
+    val viewCoverage: ViewCoverage? = null,
+    val network: NetworkState = NetworkState(online = true),
+    val mapPrompt: MapDownloadPrompt = MapDownloadPrompt.Hidden,
+    val mapHttpClient: Call.Factory? = null,
     val plan: RoutePlanState,
     val isNavigating: Boolean,
     val isFreeRoamActive: Boolean = false,
@@ -131,7 +144,8 @@ data class ExploreUiState(
 data class ExploreActions(
     val onMapLongPress: (GeoPoint) -> Unit,
     val onOpenAccount: () -> Unit,
-    val onOpenOfflineMaps: () -> Unit,
+    val mapPrompt: MapPromptActions,
+    val onMapViewport: (MapBounds, zoom: Double) -> Unit,
     val onOpenBasemaps: () -> Unit,
     val onOpenSavedPlaces: () -> Unit,
     val onOpenPlans: (() -> Unit)?,
@@ -174,12 +188,14 @@ fun ExploreScreen(
     var showMapOptions by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
-    var missingMapDismissed by rememberSaveable { mutableStateOf(false) }
     var followRider by rememberSaveable { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
+    var promptHeightPx by remember { mutableIntStateOf(0) }
 
     val navigating = state.isNavigating
     val planning = !navigating && (state.plan.destination != null || state.plan.isLocating)
+    // A moving rider should be watching the road, not choosing a download.
+    val showMapPrompt = !navigating && !planning && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
     val destination = if (navigating) state.rideRoute?.geometry?.lastOrNull() else state.plan.destination
     val tick = state.tick
@@ -208,15 +224,24 @@ fun ExploreScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         MapLibreHudView(
-            pmtilesFile = state.region?.file,
+            regionFiles = state.regionFiles,
             spec = state.spec,
             routeGeometry = routeGeometry,
             destinationPin = destination,
             savedPins = state.pins.map { it.point },
             rider = rider,
             followRider = navigating && followRider,
-            // The search bar, quick chips and nearby buttons are taller than the ride banner.
-            cameraPadding = PaddingValues(top = if (navigating) 150.dp else 200.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
+            cameraPadding = PaddingValues(
+                // The search bar, quick chips and nearby buttons are taller than the ride banner.
+                top = if (navigating) 150.dp else 200.dp,
+                bottom = when {
+                    navigating || planning -> 230.dp
+                    // The card's height depends on how many regions it lists, so clear its measured size plus the credit row.
+                    showMapPrompt && promptHeightPx > 0 ->
+                        with(LocalDensity.current) { promptHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 82.dp
+                    else -> 110.dp
+                },
+            ),
             onMapLongClick = actions.onMapLongPress,
             onUserPannedMap = {
                 if (navigating) followRider = false
@@ -224,6 +249,8 @@ fun ExploreScreen(
             navigating = navigating,
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
+            httpClient = state.mapHttpClient,
+            onViewport = actions.onMapViewport,
         )
 
         if (state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
@@ -288,12 +315,6 @@ fun ExploreScreen(
             }
         }
 
-        val showMissingOfflinePrompt = state.region == null &&
-            state.settings.basemap.sourceType == BasemapSourceType.OFFLINE_PACK &&
-            !missingMapDismissed &&
-            !navigating &&
-            !planning
-
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -302,12 +323,7 @@ fun ExploreScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (showMissingOfflinePrompt) {
-                MissingOfflineMapCard(
-                    onDownload = actions.onOpenOfflineMaps,
-                    onDismiss = { missingMapDismissed = true },
-                )
-            }
+            offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 if (navigating && !followRider) {
                     ExtendedFloatingActionButton(
@@ -321,26 +337,28 @@ fun ExploreScreen(
                         icon = { Icon(RadrIcons.Crosshair, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         text = { Text("Recenter", fontWeight = FontWeight.Bold) },
                     )
-                    Spacer(Modifier.weight(1f))
-                } else {
-                    AttributionPill(state.settings.basemap.attributionLabel(state.region?.displayName))
-                    Spacer(Modifier.weight(1f))
-                    if (!navigating) {
-                        SmallFloatingActionButton(
-                            onClick = {
-                                if (!state.permissionState.fineLocationGranted) {
-                                    actions.onRequestLocationPermission()
-                                } else {
-                                    recenterRequests += 1
-                                }
-                            },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Icon(RadrIcons.Crosshair, contentDescription = "Center on my location")
-                        }
+                    Spacer(Modifier.width(8.dp))
+                }
+                // Map credit is a licence term, so it stays on screen in every state.
+                Box(modifier = Modifier.weight(1f), contentAlignment = if (navigating && !followRider) Alignment.BottomEnd else Alignment.BottomStart) {
+                    AttributionPill(state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions()))
+                }
+                if (!navigating) {
+                    Spacer(Modifier.width(8.dp))
+                    SmallFloatingActionButton(
+                        onClick = {
+                            if (!state.permissionState.fineLocationGranted) {
+                                actions.onRequestLocationPermission()
+                            } else {
+                                recenterRequests += 1
+                            }
+                        },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(RadrIcons.Crosshair, contentDescription = "Center on my location")
                     }
                 }
             }
@@ -357,6 +375,12 @@ fun ExploreScreen(
                     onRideStyle = actions.onRideStyle,
                     onOpenPlans = actions.onOpenPlans,
                     onStart = actions.onStart,
+                )
+                showMapPrompt -> MapDownloadPromptCard(
+                    prompt = state.mapPrompt,
+                    waitsForWifi = state.settings.wifiOnlyDownloads && !state.network.unmetered,
+                    actions = actions.mapPrompt,
+                    modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
                 )
             }
         }
@@ -397,7 +421,6 @@ fun ExploreScreen(
         MapOptionsSheet(
             settings = state.settings,
             activePhoneThemeKey = state.activePhoneThemeKey,
-            activeRegionName = state.region?.displayName,
             showProBadgeForStudio = state.showProBadgeForStudio,
             onDismiss = { showMapOptions = false },
             onSelectPhoneTheme = actions.onSelectPhoneTheme,
@@ -429,33 +452,24 @@ fun ExploreScreen(
     }
 }
 
+// Says why part of the map is blank, so a rider without signal does not take it for a fault.
+internal fun offlineGapNote(settings: RadrSettings, online: Boolean, coverage: ViewCoverage?): String? = when {
+    online || coverage == null || settings.basemap.sourceType != BasemapSourceType.AUTOMATIC -> null
+    coverage.level == CoverageLevel.NONE -> "No map here offline. GPS still works, and the map returns with signal."
+    coverage.level == CoverageLevel.PARTIAL -> "No map past ${coverage.regionNames.joinToString(" and ")} until you have signal."
+    else -> null
+}
+
 @Composable
-private fun MissingOfflineMapCard(onDownload: () -> Unit, onDismiss: () -> Unit) {
+private fun OfflineGapNote(text: String) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(RadrIcons.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("No offline map for your area", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Download a regional pack for offline roads, local routing, and zero-signal riding.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onDownload, modifier = Modifier.weight(1f)) {
-                    Text("Download Offline Map")
-                }
-                TextButton(onClick = onDismiss) { Text("Not now") }
-            }
-        }
+        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
     }
 }
 
@@ -684,6 +698,9 @@ fun ManeuverGlyph(type: ManeuverType, color: Color, modifier: Modifier = Modifie
     }
 }
 
+internal fun ViewCoverage?.fullyOfflineRegions(): List<String> =
+    if (this?.level == CoverageLevel.FULL && !showsOnlineRoads) regionNames else emptyList()
+
 @Composable
 private fun AttributionPill(label: String) {
     Text(
@@ -691,17 +708,16 @@ private fun AttributionPill(label: String) {
         color = Color(0xFFE2E8F0),
         fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        lineHeight = 13.sp,
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(10.dp))
             .background(Color(0xB80F141C))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
 @Composable
-private fun BottomCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun BottomCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,

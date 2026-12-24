@@ -77,10 +77,10 @@ class RegionPackStoreAndCryptoTest {
         val allRegions = store.listRegions()
         assertEquals(2, allRegions.size)
         assertEquals(1, store.installedPackCount())
-        val activePackRegion = store.resolveActiveRegion(OfflineRegionStore.packSelectionKey("in-tamil-nadu"))
-        assertEquals(installedV1.mapFile, activePackRegion?.file)
-        assertEquals(installedV1.valhallaTilesFile, activePackRegion?.valhallaTilesFile)
-        assertEquals(installedV1.placesDbFile, activePackRegion?.placesDbFile)
+        val packRegion = allRegions.firstOrNull { it.regionId == "in-tamil-nadu" }
+        assertEquals(installedV1.mapFile, packRegion?.file)
+        assertEquals(installedV1.valhallaTilesFile, packRegion?.valhallaTilesFile)
+        assertEquals(installedV1.placesDbFile, packRegion?.placesDbFile)
 
         // Update to v2 atomically swaps valhalla_tiles.tar and places.sqlite.
         val v2 = stageTestPack(

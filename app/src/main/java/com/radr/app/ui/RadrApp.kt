@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
+import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.NavigationRoute
@@ -47,6 +48,7 @@ import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
 import com.radr.app.ui.explore.ExploreUiState
+import com.radr.app.ui.explore.MapPromptActions
 import com.radr.app.ui.explore.PinUi
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
@@ -95,7 +97,11 @@ fun RadrApp(
     val settingsLoaded by app.settingsLoaded.collectAsStateWithLifecycle()
     val studio by app.studio.collectAsStateWithLifecycle()
     val regions by app.regions.collectAsStateWithLifecycle()
-    val activeRegion by app.activeRegion.collectAsStateWithLifecycle()
+    val regionFiles by app.regionFiles.collectAsStateWithLifecycle()
+    val viewCoverage by app.viewCoverage.collectAsStateWithLifecycle()
+    val network by app.network.collectAsStateWithLifecycle()
+    val mapPrompt by app.mapPrompt.collectAsStateWithLifecycle()
+    val canDownloadRegions by app.canDownloadRegions.collectAsStateWithLifecycle()
     val entitlement by app.entitlement.collectAsStateWithLifecycle()
     val regionCatalog by app.regionCatalog.collectAsStateWithLifecycle()
     val catalogLoading by app.catalogLoading.collectAsStateWithLifecycle()
@@ -138,6 +144,9 @@ fun RadrApp(
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    // The region a guest asked for; the download starts once they are signed in.
+    var pendingDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSignInToDownload by rememberSaveable { mutableStateOf(false) }
     var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
     var permissionState by remember { mutableStateOf(readPhonePermissionState(context)) }
@@ -304,6 +313,29 @@ fun RadrApp(
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
 
+    fun downloadRegion(entry: RegionCatalogEntry) {
+        if (canDownloadRegions || !app.downloadServerConfigured) {
+            app.downloadRegion(entry)
+        } else {
+            pendingDownloadId = entry.regionId
+            showSignInToDownload = true
+        }
+    }
+
+    LaunchedEffect(canDownloadRegions, pendingDownloadId) {
+        val regionId = pendingDownloadId
+        if (canDownloadRegions && regionId != null) {
+            pendingDownloadId = null
+            showSignInToDownload = false
+            app.downloadRegionById(regionId)
+            openTab(RadrTab.EXPLORE)
+        }
+    }
+    // Leaving the sign-in screen drops the request, so a later sign-in never starts a forgotten download.
+    LaunchedEffect(tab, settingsSub, showSignInToDownload) {
+        if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadId = null
+    }
+
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
@@ -397,7 +429,11 @@ fun RadrApp(
                         activePhoneThemeKey = studio.phoneActiveKey,
                         showProBadgeForStudio = showProBadgeForStudio,
                         entitlement = entitlement,
-                        region = activeRegion,
+                        regionFiles = regionFiles,
+                        viewCoverage = viewCoverage,
+                        network = network,
+                        mapPrompt = mapPrompt,
+                        mapHttpClient = app.mapHttpClient,
                         plan = plan,
                         isNavigating = isNavigating,
                         isFreeRoamActive = isFreeRoamActive,
@@ -419,7 +455,17 @@ fun RadrApp(
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
                         onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
-                        onOpenOfflineMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },
+                        mapPrompt = MapPromptActions(
+                            onDownload = ::downloadRegion,
+                            onNotNow = app::snoozeMapPrompt,
+                            onNeverAsk = app::stopMapPrompts,
+                            onManageMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },
+                            onOpenPlans = openPlans,
+                            onCancelDownload = app::cancelRegionDownload,
+                            onResumeDownload = { id -> app.resumeRegionDownload(id, regionCatalog.regions.firstOrNull { it.regionId == id }) },
+                            onHideDownload = app::hideDownloadProgress,
+                        ),
+                        onMapViewport = app::onMapViewport,
                         onOpenBasemaps = { openSettings(SettingsSub.BASEMAPS) },
                         onOpenSavedPlaces = {
                             savedTab = SavedTab.PLACES
@@ -517,7 +563,6 @@ fun RadrApp(
                                 durableSnapshots = app.publishCount(),
                                 cloudEvents = account.lastSyncEpochMs?.let { "Last ${RadrFormat.clock(it)}" } ?: "None (local only)",
                                 regionCount = regions.size,
-                                activeRegionName = activeRegion?.displayName,
                                 phoneThemeLabel = studio.phoneActiveTokens.label,
                                 watchThemeLabel = studio.activeTokens.label,
                                 showProBadgeForStudio = showProBadgeForStudio,
@@ -594,32 +639,32 @@ fun RadrApp(
                                 OfflineMapsContent(
                                     state = OfflineMapsUiState(
                                         regions = regions,
-                                        activeRegionName = activeRegion?.fileName,
                                         catalog = regionCatalog,
                                         catalogLoading = catalogLoading,
                                         downloads = regionDownloads,
                                         entitlement = entitlement,
                                         wifiOnlyDownloads = wifiOnlyDownloads,
+                                        suggestMaps = settings.suggestMaps,
+                                        mapPromptSnoozedUntilMs = settings.mapPromptSnoozedUntilMs,
                                     ),
                                     actions = OfflineMapsActions(
-                                        onSelectRegion = app::selectRegion,
                                         onDeleteRegion = app::deleteRegion,
                                         onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
                                         onRefreshCatalog = app::refreshCatalog,
-                                        onDownloadRegion = app::downloadRegion,
+                                        onDownloadRegion = ::downloadRegion,
                                         onPauseDownload = app::pauseRegionDownload,
                                         onResumeDownload = app::resumeRegionDownload,
                                         onOpenPlans = openPlans,
                                         onRetryDownload = app::retryRegionDownload,
                                         onCancelDownload = app::cancelRegionDownload,
                                         onWifiOnlyDownloads = app::setWifiOnlyDownloads,
+                                        onSuggestMaps = app::setSuggestMaps,
                                     ),
                                 )
                             },
                             basemapsContent = {
                                 CustomBasemapsContent(
                                     basemap = settings.basemap,
-                                    activeRegionName = activeRegion?.displayName,
                                     onApply = app::setBasemap,
                                     onImportCustomPmtiles = {
                                         customBasemapPmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*"))
@@ -667,6 +712,25 @@ fun RadrApp(
                     if (!settings.safetyNoticeAccepted) app.acceptSafetyNotice()
                 }) { Text("I Understand") }
             },
+        )
+    }
+    val signInRegionId = pendingDownloadId
+    if (showSignInToDownload && signInRegionId != null) {
+        AlertDialog(
+            onDismissRequest = { showSignInToDownload = false },
+            title = { Text("Sign in to download") },
+            text = {
+                Text(
+                    "Downloading ${app.regionName(signInRegionId)} needs a free account. It starts right after you sign in. You can keep riding with the online map as a guest.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    openSettings(SettingsSub.ACCOUNT)
+                    showSignInToDownload = false
+                }) { Text("Sign in") }
+            },
+            dismissButton = { TextButton(onClick = { showSignInToDownload = false }) { Text("Not now") } },
         )
     }
     if (showStudioUpgradeDialog && entitlement.hasAccess(ProFeature.THEME_STUDIO)) {

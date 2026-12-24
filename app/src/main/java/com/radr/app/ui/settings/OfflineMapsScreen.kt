@@ -64,11 +64,12 @@ import com.radr.app.ui.components.SyncBadge
 import com.radr.app.ui.components.SyncTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 data class OfflineMapsUiState(
     val regions: List<InstalledRegion>,
-    val activeRegionName: String?,
     val catalog: RegionCatalog = RegionCatalog(),
     val catalogLoading: Boolean = false,
     val downloads: Map<String, RegionDownloadProgress> = emptyMap(),
@@ -78,10 +79,11 @@ data class OfflineMapsUiState(
         billingAvailable = false,
     ),
     val wifiOnlyDownloads: Boolean = true,
+    val suggestMaps: Boolean = true,
+    val mapPromptSnoozedUntilMs: Long = 0L,
 )
 
 data class OfflineMapsActions(
-    val onSelectRegion: (String) -> Unit,
     val onDeleteRegion: (String) -> Unit,
     val onOpenPlans: (() -> Unit)? = null,
     val onImportRegion: () -> Unit,
@@ -92,7 +94,14 @@ data class OfflineMapsActions(
     val onRetryDownload: (String, RegionCatalogEntry?) -> Unit = { _, _ -> },
     val onCancelDownload: (String) -> Unit = {},
     val onWifiOnlyDownloads: (Boolean) -> Unit = {},
+    val onSuggestMaps: (Boolean) -> Unit = {},
 )
+
+internal fun suggestMapsSubtitle(enabled: Boolean, snoozedUntilMs: Long, nowMs: Long): String = when {
+    !enabled -> "Off. We won't ask when you have no offline map"
+    snoozedUntilMs > nowMs -> "Next reminder ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(snoozedUntilMs))}"
+    else -> "Ask when you have no offline map where you are"
+}
 
 // Counts cache the system may clear for us, which plain usable space leaves out.
 private fun allocatableBytes(context: Context): Long = runCatching {
@@ -142,6 +151,9 @@ fun OfflineMapsContent(
         monthlyUpdates = monthlyUpdates,
         wifiOnlyDownloads = state.wifiOnlyDownloads,
         onWifiOnlyDownloads = actions.onWifiOnlyDownloads,
+        suggestMaps = state.suggestMaps,
+        suggestMapsSubtitle = suggestMapsSubtitle(state.suggestMaps, state.mapPromptSnoozedUntilMs, System.currentTimeMillis()),
+        onSuggestMaps = actions.onSuggestMaps,
     )
 
     if (!unlimitedDownloads && actions.onOpenPlans != null) {
@@ -163,11 +175,19 @@ fun OfflineMapsContent(
         }
     }
 
-    SectionHeading("Installed Regions")
+    SectionHeading("Downloaded Regions")
+    if (regions.isNotEmpty()) {
+        Text(
+            "Radr uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
     SurfaceGroup {
         if (regions.isEmpty()) {
             Text(
-                "No offline regions installed yet. Download a regional pack below or import a .pmtiles file.",
+                "Nothing downloaded yet, so Radr uses the online map. Download a region below to ride without signal.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(18.dp),
@@ -175,7 +195,6 @@ fun OfflineMapsContent(
         }
         regions.forEachIndexed { index, region ->
             if (index > 0) GroupDivider()
-            val active = region.fileName == state.activeRegionName
             val catalogEntry = region.regionId?.let { catalogById[it] }
             val updateStatus = if (region.source == RegionSource.CATALOG_PACK && catalogEntry != null) {
                 RegionEntitlementPolicy.evaluateUpdate(region.buildDate, catalogEntry.buildDate, state.entitlement)
@@ -184,11 +203,9 @@ fun OfflineMapsContent(
             }
             val subtitle = buildInstalledRegionSubtitle(region, updateStatus)
             RadrListItem(
-                title = if (active) "${region.displayName} (Active)" else region.displayName,
+                title = region.displayName,
                 subtitle = subtitle,
                 leadingIcon = if (region.source == RegionSource.CATALOG_PACK) RadrIcons.Database else RadrIcons.Map,
-                titleColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                onClick = { actions.onSelectRegion(region.fileName) },
                 trailing = {
                     if (catalogEntry != null && updateStatus is RegionUpdateStatus.UpdateAvailable) {
                         FilledTonalButton(
@@ -258,6 +275,9 @@ private fun StorageAndPlanCard(
     monthlyUpdates: Boolean,
     wifiOnlyDownloads: Boolean,
     onWifiOnlyDownloads: (Boolean) -> Unit,
+    suggestMaps: Boolean,
+    suggestMapsSubtitle: String,
+    onSuggestMaps: (Boolean) -> Unit,
 ) {
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,6 +319,15 @@ private fun StorageAndPlanCard(
             leadingIcon = RadrIcons.Cloud,
             trailing = {
                 Switch(checked = wifiOnlyDownloads, onCheckedChange = onWifiOnlyDownloads)
+            },
+        )
+        GroupDivider()
+        RadrListItem(
+            title = "Suggest maps for my area",
+            subtitle = suggestMapsSubtitle,
+            leadingIcon = RadrIcons.Download,
+            trailing = {
+                Switch(checked = suggestMaps, onCheckedChange = onSuggestMaps)
             },
         )
     }

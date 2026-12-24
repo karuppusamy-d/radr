@@ -85,7 +85,6 @@ data class SettingsDiagnostics(
     val durableSnapshots: Int,
     val cloudEvents: String,
     val regionCount: Int,
-    val activeRegionName: String?,
     val phoneThemeLabel: String = "Atlas Night",
     val watchThemeLabel: String = "Phosphor",
     val planName: String,
@@ -205,17 +204,17 @@ private fun SettingsRoot(
     SurfaceGroup {
         RadrListItem(
             title = "Offline Maps",
-            subtitle = if (diagnostics.regionCount == 0) {
-                "No regions installed - tap to download"
-            } else {
-                "${diagnostics.regionCount} region${if (diagnostics.regionCount == 1) "" else "s"} (${diagnostics.activeRegionName ?: "none active"})"
+            subtitle = when (diagnostics.regionCount) {
+                0 -> "Nothing downloaded - using the online map"
+                1 -> "1 region downloaded"
+                else -> "${diagnostics.regionCount} regions downloaded, used together"
             },
             leadingIcon = RadrIcons.Download,
             onClick = { actions.onOpenSub(SettingsSub.OFFLINE_MAPS) },
         )
         GroupDivider()
         val basemapSubtitle = when (settings.basemap.sourceType) {
-            BasemapSourceType.OFFLINE_PACK -> "Offline Regional Pack"
+            BasemapSourceType.AUTOMATIC -> "Automatic: downloaded regions, then OpenFreeMap"
             BasemapSourceType.CUSTOM_PMTILES -> "Custom .pmtiles"
             BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { "Custom Tile Server" }
         }
@@ -536,7 +535,7 @@ private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagn
             StatRow("Live ticks sent (this ride)", "${diagnostics.liveTicks} RPCs")
             StatRow("Durable snapshots", "${diagnostics.durableSnapshots} DataItems")
             StatRow("Cloud sync events", diagnostics.cloudEvents)
-            StatRow("Installed offline regions", "${diagnostics.regionCount} (${diagnostics.activeRegionName ?: "none"})")
+            StatRow("Downloaded regions", "${diagnostics.regionCount}")
             FilledTonalButton(onClick = actions.onForceResync, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Text("Force Full Watch Resync")
             }
@@ -546,7 +545,8 @@ private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagn
 
 val ATTRIBUTION_LINES: List<Pair<String, String>> = listOf(
     "Map Data" to "(c) OpenStreetMap contributors (ODbL)",
-    "Basemap" to "Protomaps PMTiles basemap",
+    "Offline Basemap" to "Protomaps PMTiles basemap",
+    "Online Basemap" to "OpenFreeMap (c) OpenMapTiles",
     "Map Renderer" to "MapLibre Native 13.8.0 (BSD-2-Clause)",
     "Map Font" to "Noto Sans glyphs (SIL Open Font License 1.1)",
     "Navigation Core" to "Ferrostar 0.61.0 (BSD-3-Clause)",
@@ -570,6 +570,11 @@ private fun AttributionScreen(settings: RadrSettings) {
             Text("Privacy Commitment", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(
                 "Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; Radr never requests background location.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Map tiles that lie fully inside a downloaded region are never requested.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

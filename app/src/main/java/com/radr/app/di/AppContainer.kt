@@ -9,14 +9,19 @@ import com.radr.app.data.account.accountDataStore
 import com.radr.app.data.account.createProxySession
 import com.radr.app.data.entitlement.EntitlementRepository
 import com.radr.app.data.entitlement.EntitlementRepositoryFactory
-import com.radr.app.data.map.InstalledRegionPack
+import com.radr.app.data.map.InstalledRegion
+import com.radr.app.data.map.InstalledRegions
+import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.CachingRegionCatalogClient
 import com.radr.app.data.map.catalog.HttpRegionCatalogClient
 import com.radr.app.data.map.catalog.RegionAuthHeadersProvider
 import com.radr.app.data.map.catalog.RegionCatalogClient
 import com.radr.app.data.map.download.RegionDownloadManager
+import com.radr.app.data.map.online.ConnectivityMonitor
+import com.radr.app.data.map.online.OpenFreeMapTiles
 import com.radr.app.data.map.routing.PmtilesRoutingProvider
+import com.radr.app.data.map.search.InstalledPlacesSearch
 import com.radr.app.data.map.search.PmtilesPlaceSearch
 import com.radr.app.data.navigation.BackendProxyAuthHeaders
 import com.radr.app.data.navigation.BackendProxyAuthProvider
@@ -34,6 +39,7 @@ import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
 import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.navigation.NavigationService
@@ -42,22 +48,23 @@ import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
 import com.radr.offline.valhalla.OfflineValhallaRouter
 import com.radr.offline.valhalla.ValhallaTileSource
-import com.radr.offline.valhalla.search.SqlitePlaceSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+
+private const val MAP_REQUESTS_PER_HOST = 20
 
 internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogClient =
     HttpRegionCatalogClient(
@@ -115,32 +122,30 @@ class AppContainer(context: Context) {
     )
     val sidecarTransport: PhoneSidecarTransport by lazy { WearablePhoneSidecarTransport(appContext) }
 
-    @Volatile
-    private var preferredRegion: String? = null
+    val installedRegions = InstalledRegions(offlineRegionStore)
+    val mapCoverage = OfflineMapCoverage(installedRegions::files)
+    val connectivity = ConnectivityMonitor(appContext)
 
-    // The selected region first, then any other installed region that might cover the trip.
-    fun regionFilesByPreference(): List<File> =
-        offlineRegionStore.listRegions().sortedByDescending { it.fileName == preferredRegion }.map { it.file }
-
-    fun activeValhallaTileSource(): ValhallaTileSource? =
-        preferredInstalledPack()?.valhallaTilesFile
-            ?.takeIf { it.isFile && it.length() > 0L }
-            ?.let { ValhallaTileSource.extract(it) }
-
-    fun activePlacesDbFile(): File? =
-        preferredInstalledPack()?.placesDbFile
-            ?.takeIf { it.isFile && it.length() > 0L }
-
-    private fun preferredInstalledPack(): InstalledRegionPack? {
-        preferredRegion?.let { preferred ->
-            val id = OfflineRegionStore.extractPackRegionId(preferred) ?: preferred
-            offlineRegionStore.getInstalledPack(id)?.let { return it }
-        }
-        return offlineRegionStore.listInstalledPacks().firstOrNull()
+    // MapLibre's own client, plus the gate that keeps tiles inside downloaded regions off the network.
+    val mapHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(Dispatcher().apply { maxRequestsPerHost = MAP_REQUESTS_PER_HOST })
+            .addInterceptor(OpenFreeMapTiles(mapCoverage::coversTile))
+            .build()
     }
 
-    val offlineValhallaRouter = OfflineValhallaRouter(tileSource = ::activeValhallaTileSource)
-    val sqlitePlaceSearch = SqlitePlaceSearch(databaseFile = ::activePlacesDbFile)
+    private fun regionsHoldingBoth(origin: GeoPoint, destination: GeoPoint): List<InstalledRegion> {
+        val files = mapCoverage.filesCovering(origin).intersect(mapCoverage.filesCovering(destination).toSet())
+        return installedRegions.current().filter { it.file in files }
+    }
+
+    // Each call names its own region, so the router needs no default one.
+    val offlineValhallaRouter = OfflineValhallaRouter(tileSource = { null })
+    private val installedPlaces = InstalledPlacesSearch(
+        databaseFiles = { installedRegions.current().mapNotNull { it.placesDbFile } },
+    )
+    private val pmtilesRouting = PmtilesRoutingProvider(mapCoverage, installedRegions::files)
+    private val pmtilesPlaces = PmtilesPlaceSearch(mapCoverage, installedRegions::files)
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
     val routingProvider: RoutingProvider = FallbackRoutingProvider(
@@ -149,15 +154,20 @@ class AppContainer(context: Context) {
             backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
             else -> null
         },
-        native = ValhallaNativeRoutingProvider(offlineValhallaRouter),
-        pmtiles = PmtilesRoutingProvider(::regionFilesByPreference),
+        native = ValhallaNativeRoutingProvider(
+            router = offlineValhallaRouter,
+            tileSourcesFor = { origin, destination ->
+                regionsHoldingBoth(origin, destination).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
+            },
+        ),
+        pmtiles = pmtilesRouting,
         entitlement = { entitlements.state.value },
     )
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
-        primary = SqliteGeocoder(sqlitePlaceSearch),
-        fallback = PmtilesPlaceSearch(::regionFilesByPreference),
+        primary = SqliteGeocoder(installedPlaces::search),
+        fallback = pmtilesPlaces,
     )
-    val nearbyPlaces = NearbyPlaces(sqlitePlaceSearch)
+    val nearbyPlaces = NearbyPlaces(installedPlaces::nearest)
     val geocoder = OfflineFirstGeocoder(
         online = when {
             stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
@@ -168,18 +178,21 @@ class AppContainer(context: Context) {
         bundled = StadiaPeliasGeocoder(apiKey = ""),
     )
 
-    // Closes cached native Valhalla mmap and SQLite handles so replaced or deleted packs reload cleanly.
-    fun invalidateOfflineEngines() {
+    // Closes cached Valhalla, SQLite and tile readers so added, replaced or deleted regions load cleanly.
+    suspend fun reloadInstalledRegions(): List<InstalledRegion> = withContext(Dispatchers.IO) {
+        val regions = installedRegions.refresh()
         offlineValhallaRouter.close()
-        sqlitePlaceSearch.close()
+        installedPlaces.close()
+        pmtilesRouting.reset()
+        pmtilesPlaces.reset()
+        mapCoverage.releaseRemoved()
+        regions
     }
 
     init {
+        appScope.launch(Dispatchers.IO) { installedRegions.current() }
         appScope.launch {
-            settingsRepository.settings.map { it.activeRegionFileName }.distinctUntilChanged().collect { preferredRegion = it }
-        }
-        appScope.launch {
-            regionDownloadManager.completedRegionIds.collect { invalidateOfflineEngines() }
+            regionDownloadManager.completedRegionIds.collect { reloadInstalledRegions() }
         }
     }
 

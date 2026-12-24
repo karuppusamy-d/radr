@@ -50,6 +50,6 @@ class NearbyChipsTest {
         compose.runOnIdle { assertEquals("Found Police", opened?.title) }
 
         compose.onNodeWithText("Toilets").performScrollTo().performClick()
-        compose.onNodeWithText("No toilets within 250 km in your installed map.").assertIsDisplayed()
+        compose.onNodeWithText("No toilets within 250 km in your installed maps.").assertIsDisplayed()
     }
 }

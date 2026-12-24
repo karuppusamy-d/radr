@@ -37,11 +37,12 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 `app/src/main/java/com/radr/app/di/AppContainer.kt` wires `:offline-valhalla`'s native routing and SQLite FTS5 place search into the app's fallback chains:
 
-- `OfflineValhallaRouter` resolves the active or preferred installed pack's `valhallaTilesFile` (`valhalla_tiles.tar`) via `ValhallaTileSource.extract(file)`.
-- `SqlitePlaceSearch` resolves the active or preferred installed pack's `placesDbFile` (`places.sqlite`).
-- Routing chain: online Stadia (with a debug API key or a configured backend proxy) -> `ValhallaNativeRoutingProvider` -> `PmtilesRoutingProvider(::regionFilesByPreference)` fallback when no Valhalla pack is installed, the native engine is unavailable, or routing fails (preserving manual `.pmtiles` support).
-- Search chain: online Stadia (when configured) -> `ChainedOfflineGeocoder(SqliteGeocoder, PmtilesPlaceSearch)` merged with bundled fallback POIs.
-- `AppContainer.invalidateOfflineEngines()` closes `offlineValhallaRouter` and `sqlitePlaceSearch` whenever `regionDownloadManager.completedRegionIds` emits or a region is deleted in `RadrAppViewModel`, forcing replaced packs to reload cleanly.
+- `InstalledRegions` is the single list of what is downloaded, and everything offline reads from it. All regions are used together; there is no active region.
+- `ValhallaNativeRoutingProvider` receives the `valhalla_tiles.tar` of each region that covers both ends of the trip, through `ValhallaTileSource.extract(file)`.
+- `InstalledPlacesSearch` searches the `places.sqlite` of every region and merges the results.
+- Routing chain: online Stadia (with a debug API key or a configured backend proxy) -> `ValhallaNativeRoutingProvider` -> `PmtilesRoutingProvider` across all region files, when no single Valhalla pack covers the trip, the native engine is unavailable, or routing fails (preserving manual `.pmtiles` support).
+- Search chain: online Stadia (when configured) -> `ChainedOfflineGeocoder(SqliteGeocoder(InstalledPlacesSearch), PmtilesPlaceSearch)` merged with bundled fallback POIs.
+- `AppContainer.reloadInstalledRegions()` rereads the list and closes the router, search and tile readers after a download completes, an import, or a delete, so replaced packs load cleanly.
 
 ## Entitlement Gating and Update Cadence
 
@@ -66,8 +67,20 @@ Background transfer components live in `app/src/main/java/com/radr/app/data/map/
 
 - Offline storage bar, Free vs. Pro regional pack quota and update cadence status, and the persisted `Wi-Fi only downloads` switch.
 - Active Downloads section showing per-region progress bar, byte counters, transfer phase (`Downloading`, `Verifying SHA-256`, `Extracting`, `Paused`, `Failed`), and Pause, Resume, Retry, and Cancel controls.
-- Installed Regions list showing both structured region packs and manual `.pmtiles` imports, active selection, update badges (`Update` or `Pro Update`), and delete confirmation.
+- Installed Regions list showing both structured region packs and manual `.pmtiles` imports, update badges (`Update` or `Pro Update`), and delete confirmation.
 - Country/state Regional Catalog browser with text filtering, country filter chips, refresh button, per-region download/update/quota states using `download_bytes`/`install_bytes`, and the preserved manual `Import .pmtiles Region` SAF action.
+
+## Download Prompt on the Map
+
+When the rider is somewhere no downloaded region covers, Explore offers the map for that place. `MapDownloadPromptPolicy` in `app/src/main/java/com/radr/app/data/map/download/MapDownloadPrompt.kt` holds the rules, and `MapDownloadPromptCard` draws the card.
+
+- **Offer**: names the region with its download and installed size. Where several regions' boxes contain the rider, the card lists them and the rider picks one.
+- **Not now** hides it for 7 days. **Don't remind me** turns it off for every region. `Settings -> Offline Maps -> Suggest maps for my area` turns it back on and shows the next reminder date.
+- **Guests** are asked to sign in first, because the download server needs an account. The download starts once they have signed in.
+- **Free limit reached**: the card offers to manage maps or compare plans instead of a download that would fail.
+- **In progress**: the same card shows the download, and can be hidden. A paused or failed download is shown only while suggestions are on.
+- **Never shown** without a location fix, while riding or planning a route, while a fresh GPS fix shows 8 km/h or more, with a custom basemap, or in builds with no download server. The `foss` flavor has none, so it never asks. New offers also need signal.
+- Guests cannot load the server's catalog, so they are offered `BundledRegionCatalog.downloadableRegions`: the bundled regions that the region builder really builds. Keep `PREVIEW_ONLY_IDS` in step with `tools/region-builder/config/regions.json`.
 
 ## Verification
 

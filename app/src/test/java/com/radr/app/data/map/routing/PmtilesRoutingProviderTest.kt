@@ -74,6 +74,61 @@ class PmtilesRoutingProviderTest {
         provider.close()
     }
 
+    private fun land() = MvtTestLayer("earth").apply {
+        polygon(emptyMap(), listOf(-64 to -64, 4160 to -64, 4160 to 4160, -64 to 4160))
+    }
+
+    private fun region(name: String, vararg runs: PmtilesTestWriter.Run): File = tempFolder.newFile(name).also { file ->
+        val boxes = runs.map { PmtilesTestWriter.tileBounds(it.coord) }
+        PmtilesTestWriter.write(
+            file,
+            runs.toList(),
+            minZoom = 14,
+            maxZoom = 15,
+            bounds = doubleArrayOf(boxes.minOf { it[0] }, boxes.minOf { it[1] }, boxes.maxOf { it[2] }, boxes.maxOf { it[3] }),
+        )
+    }
+
+    // The z14 parent carries the land shape, as real packs do at every zoom.
+    private fun parent(tile: TileCoord, vararg halves: List<Pair<Int, Int>>) =
+        PmtilesTestWriter.Run(TileCoord(14, tile.x shr 1, tile.y shr 1), mvtTile(MvtTestLayer("earth").apply { halves.forEach { polygon(emptyMap(), it) } }))
+
+    @Test
+    fun aTripBetweenTwoRegionsUsesBothRoadMaps() = runBlocking {
+        val start = if (west.x % 2 == 0) west else TileCoord(15, west.x + 1, west.y)
+        val end = TileCoord(15, start.x + 1, start.y)
+        val leftHalf = listOf(-64 to -64, 2048 to -64, 2048 to 4160, -64 to 4160)
+        val rightHalf = listOf(2048 to -64, 4160 to -64, 4160 to 4160, 2048 to 4160)
+        val first = region(
+            "first.pmtiles",
+            parent(start, leftHalf),
+            PmtilesTestWriter.Run(start, mvtTile(land(), MvtTestLayer("roads").apply { line(primary, 100 to 2048, 4160 to 2048) })),
+        )
+        val second = region(
+            "second.pmtiles",
+            parent(end, rightHalf),
+            PmtilesTestWriter.Run(
+                end,
+                mvtTile(
+                    land(),
+                    MvtTestLayer("roads").apply {
+                        line(primary, -64 to 2048, 4000 to 2048)
+                        line(residential, 2000 to 100, 2000 to 4000)
+                    },
+                ),
+            ),
+        )
+        val provider = PmtilesRoutingProvider { listOf(first, second) }
+        val route = provider.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
+        assertEquals(listOf("Long Road", "Cross Street"), route.maneuvers.take(2).map { it.roadName })
+        val expected = (3596 + 2000 + 1548) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
+        assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
+        provider.close()
+        val alone = PmtilesRoutingProvider { listOf(first) }
+        assertTrue(alone.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).isFailure)
+        alone.close()
+    }
+
     @Test
     fun pointsOutsideEveryRegionFailWithAReason() = runBlocking {
         val file = archive()

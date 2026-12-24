@@ -17,12 +17,16 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
 | Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
-`AppContainer` wires both fallbacks. The region list passed to the offline providers puts the active region first, so a large regional file and a small city file can both be installed.
+`AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
+
+- **Routes inside one region** use that region's Valhalla tiles. When several regions hold both ends of the trip, each is tried in turn.
+- **Routes across a region border** use `PmtilesRoutingProvider`, which joins the roads of every region the trip touches into one graph. This basic router has no Curvy or Scenic styles, because each Valhalla tile set stops at its own region.
+- **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and lists a place that neighbouring regions share only once. Between two regions, roads with the same name and type count as one when their rows are under 50 km apart, and other places with the same name when they are under 250 m apart. The nearest-place buttons use 50 m instead, so two stations of one brand on either side of a border both show. Imported `.pmtiles` files have no `places.sqlite`; `PmtilesPlaceSearch` searches only one of them, preferring a region that covers the rider.
 
 ## Road graph from tiles
 
 - **Source**: the Protomaps v4 `roads` layer. Routing needs zoom 14 or higher, because `oneway` is not present at zoom 13. The provider reads zoom 15 and drops to zoom 14 when the trip would need more than 1,600 tiles.
-- **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if its bounds cover both points and it has vector tiles to zoom 14 or more.
+- **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if it has vector tiles to zoom 14 or more. Where regions overlap, each tile is read from one region that fills it, so border roads are not doubled.
 - **Coordinates**: everything is converted to web-mercator units at zoom 15 with a 4,096 extent (about 0.29 m per unit at Chennai), so lines from neighbouring tiles share one space.
 - **Attributes**: `kind` and `kind_detail` pick a `RoadClass`; `name` falls back to `ref`; `oneway` (`yes`, `-1`); `is_bridge` or `is_tunnel` marks a line as layered. Roads with `access` `no` or `private`, steps, corridors, platforms, rail, ferries and airport lines are skipped.
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.
@@ -85,14 +89,14 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 ## Nearby buttons
 
-Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the search bar, and again inside search. A button lists the 15 nearest places of that type, nearest first, from the installed region's `places.sqlite`. It needs no typing and never goes online, so it uses no monthly requests.
+Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the search bar, and again inside search. A button lists the 15 nearest places of that type, nearest first, from the `places.sqlite` of every installed region, so a closer place across a border comes first. It needs no typing and never goes online, so it uses no monthly requests.
 
 - **One type only**: `NearbyPlaces` asks `SqlitePlaceSearch.nearest` for an exact `category` and `kind`. The kind alone is not enough, because a shop that sells firewood also has the kind `fuel`. Typed words match a whole category instead, so "hospital" also lists clinics and pharmacies, and "police" also lists fire stations.
 - **Range**: 10 km, then 50 km, then 250 km, stopping once the list is full.
 - **While riding**: the 8 km/h motion lockout covers these lists too, because reading one takes the rider's eyes off the road. With no ride or free roam running, a button checks the speed of the GPS fix it uses instead. A list that is already open stays open, and typing has no such check yet.
 - **Location**: distances are measured from a GPS fix under 30 s old, else a new fix, else the last known location, as for routes.
 - **Missing data**: without a location fix or a downloaded region, the list says what to do. An imported `.pmtiles` file has no `places.sqlite`, so the buttons need a downloaded region.
-- **Markers**: the map draws the same types, plus clinics, pharmacies, railway stations, bus stations and airports, as circles from zoom 13 (`MapTokenPaint.POI_KIND_COLORS`). The dot on each button repeats its marker colour. Food, lodging, ATM and bank markers wait until zoom 15 and are drawn underneath, so a busy street does not hide fuel or a hospital (`OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS`). The "Fuel, Emergency & Rider Stops" layer is on by default; a rider who has already changed a layer or picked a preset keeps that choice (`DEFAULT_MAP_OVERLAYS`). Markers other than fuel, charging, water, repair, parking and hospitals appear only in packs built with those kinds in `tools/region-builder/config/tile-profile.json`.
+- **Markers**: the map draws the same types, plus clinics, pharmacies, railway stations, bus stations and airports, as circles from zoom 13 (`MapTokenPaint.POI_KIND_COLORS`). The dot on each button repeats its marker colour. Food, lodging, ATM and bank markers wait until zoom 15 and are drawn underneath, so a busy street does not hide fuel or a hospital (`OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS`). The "Fuel, Emergency & Rider Stops" layer is on by default; a rider who has already changed a layer or picked a preset keeps that choice (`DEFAULT_MAP_OVERLAYS`). Outside downloaded regions the OpenFreeMap tiles supply the same markers by the same rules, except airports, which they keep in a separate layer, and metro stations, which have their own kind. In downloaded regions, markers other than fuel, charging, water, repair, parking and hospitals appear only in packs built with those kinds in `tools/region-builder/config/tile-profile.json`.
 
 ## Online search
 

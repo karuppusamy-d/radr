@@ -15,6 +15,7 @@ Last updated: 2026-12-21.
 |---|---|---|---|
 | Map data (OpenStreetMap) | ODbL 1.0 | Visible `OpenStreetMap contributors` on the map screen and in the in-app attribution screen | Present in the Explore attribution pill ("<region> \| (c) OpenStreetMap") and Settings > Attribution & Privacy |
 | Basemap archives (Protomaps) | BSD-3-Clause (PMTiles spec/tools) + OSM ODbL (tile data) | Record Protomaps build date (e.g. `20261218.pmtiles`) for any redistributed extract; personal manual SAF imports remain user-supplied | Documented in Settings > Attribution & Privacy and `docs/map-stack.md` |
+| Online map tiles (OpenFreeMap) | OpenMapTiles schema (CC-BY 4.0) + OSM ODbL (tile data) | Visible `OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap` whenever online tiles can be on screen | Present in the Explore attribution pill and Settings > Attribution & Privacy |
 | MapLibre Native Android (`13.8.0`) | BSD-2-Clause | Retain license notice in app attribution screen | Present in Settings > Attribution & Privacy |
 | Ferrostar Core (`0.61.0`) | BSD-3-Clause | Retain license notice in app attribution screen | Present in Settings > Attribution & Privacy |
 | Stadia Maps (Valhalla routing & Pelias search) | Stadia Maps Terms of Service | Retain Stadia Maps attribution; do not redistribute cached responses; dev API keys stay in git-ignored `local.properties` | Verified (`BuildConfig.STADIA_MAPS_API_KEY`, zero keys in git) |

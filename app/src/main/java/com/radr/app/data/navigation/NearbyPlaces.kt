@@ -6,7 +6,6 @@ import com.radr.app.domain.navigation.SearchResult
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.search.PlaceSearchException
 import com.radr.offline.valhalla.search.PlaceSearchResult
-import com.radr.offline.valhalla.search.SqlitePlaceSearch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -21,12 +20,10 @@ enum class NearbyPlace(val category: String, val kind: String, val label: String
 
 class NearbyPlacesException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-// Finds the closest places of one type in the installed region. It never goes online, so it costs no monthly requests.
+// Finds the closest places of one type in the installed regions. It never goes online, so it costs no monthly requests.
 class NearbyPlaces(
     private val nearest: suspend (focus: LatLon, category: String, kind: String, limit: Int) -> Result<List<PlaceSearchResult>>,
 ) {
-    constructor(placeSearch: SqlitePlaceSearch) : this(placeSearch::nearest)
-
     suspend fun find(
         place: NearbyPlace,
         lockWhileMoving: Boolean,
@@ -49,7 +46,7 @@ class NearbyPlaces(
 
     private fun problem(place: NearbyPlace, failure: Throwable): String = when (failure) {
         is PlaceSearchException.NotInstalled -> "Download this region in Offline Maps to find ${place.plural} near you."
-        else -> "Could not read ${place.plural} from your installed map. Try downloading the region again."
+        else -> "Could not read ${place.plural} from your installed maps. Try downloading the region again."
     }
 
     companion object {

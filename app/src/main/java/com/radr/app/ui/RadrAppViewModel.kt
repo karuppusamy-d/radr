@@ -9,12 +9,20 @@ import com.google.android.gms.wearable.Wearable
 import com.radr.app.appContainer
 import com.radr.app.data.account.InvalidSessionException
 import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.map.CoverageLevel
 import com.radr.app.data.map.InstalledRegion
+import com.radr.app.data.map.MapBounds
+import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.BundledRegionCatalog
 import com.radr.app.data.map.catalog.RegionCatalog
 import com.radr.app.data.map.catalog.RegionCatalogEntry
+import com.radr.app.data.map.catalog.RegionCatalogHttpException
+import com.radr.app.data.map.download.MapDownloadPrompt
+import com.radr.app.data.map.download.MapDownloadPromptPolicy
+import com.radr.app.data.map.download.MapPromptInputs
 import com.radr.app.data.map.download.RegionDownloadProgress
+import com.radr.app.data.map.online.NetworkState
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
@@ -49,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -58,15 +67,21 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import java.io.File
 
 data class SearchState(
     val query: String = "",
@@ -78,6 +93,18 @@ data class SearchState(
     // Set when the results come from a nearby button instead of typed text.
     val nearby: NearbyPlace? = null,
 )
+
+// What fills the map view right now; regionNames lists the downloaded regions in it.
+data class ViewCoverage(
+    val level: CoverageLevel,
+    val regionNames: List<String>,
+    // Zoomed out, OpenFreeMap's highways are drawn over the regions too.
+    val showsOnlineRoads: Boolean = false,
+)
+
+// The map draws nothing until it has this list. Drawing before the saved settings are known would send a rider with their own basemap to OpenFreeMap.
+internal fun regionFilesOnceSettingsLoad(installed: Flow<List<InstalledRegion>?>, loadedSpec: Flow<MapRenderSpec?>): Flow<List<File>?> =
+    combine(installed, loadedSpec) { list, spec -> if (spec == null) null else list?.map { it.file } }
 
 data class WatchLinkStatus(
     val checked: Boolean = false,
@@ -121,10 +148,51 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val settingsLoaded: StateFlow<Boolean> = settingsRepo.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val studio: StateFlow<ThemeStudioState> = studioRepo.state.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeStudioState())
 
-    private val _regions = MutableStateFlow(regionStore.listRegions())
-    val regions: StateFlow<List<InstalledRegion>> = _regions.asStateFlow()
-    val activeRegion: StateFlow<InstalledRegion?> = combine(_regions, settings) { _, s -> regionStore.resolveActiveRegion(s.activeRegionFileName) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, regionStore.resolveActiveRegion(null))
+    // Phone map uses its own independent theme tokens and custom basemap configuration. Null until the saved settings are read.
+    private val loadedMapSpec: StateFlow<MapRenderSpec?> = combine(settingsRepo.settings, studio) { s, t ->
+        MapRenderSpec(
+            tokens = t.phoneActiveTokens,
+            overlays = s.mapOverlays,
+            baseStyle = s.mapBaseStyle,
+            camera3d = s.camera3d,
+            basemap = s.basemap,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val mapSpec: StateFlow<MapRenderSpec> = loadedMapSpec.filterNotNull().stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true),
+    )
+
+    // Null until the first disk read.
+    private val installedRegions: StateFlow<List<InstalledRegion>?> = container.installedRegions.regions
+    val regions: StateFlow<List<InstalledRegion>> = installedRegions.map { it.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val regionFiles: StateFlow<List<File>?> = regionFilesOnceSettingsLoad(installedRegions, loadedMapSpec)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val mapHttpClient: Call.Factory get() = container.mapHttpClient
+    val network: StateFlow<NetworkState> = container.connectivity.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetworkState(online = true))
+    // Region downloads need a verified account on the download server.
+    val canDownloadRegions: StateFlow<Boolean> = container.proxySubject.map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val downloadServerConfigured: Boolean get() = catalogClient.isRemoteConfigured
+
+    private val viewport = MutableStateFlow<Pair<MapBounds, Double>?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val viewCoverage: StateFlow<ViewCoverage?> = combine(viewport, installedRegions) { view, list -> view to list }
+        .mapLatest { (view, list) ->
+            if (view == null || list == null) return@mapLatest null
+            val coverage = container.mapCoverage.coverageOf(view.first, view.second)
+            ViewCoverage(
+                level = coverage.level,
+                regionNames = list.filter { it.file in coverage.files }.map { it.displayName }.distinct(),
+                showsOnlineRoads = view.second < OfflineMapCoverage.TRUNK_ROADS_MIN_ZOOM,
+            )
+        }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val entitlement: StateFlow<EntitlementState> = container.entitlements.state
     private val _regionCatalog = MutableStateFlow(BundledRegionCatalog.catalog)
@@ -134,20 +202,54 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val regionDownloads: StateFlow<Map<String, RegionDownloadProgress>> = downloadManager.downloads
     val wifiOnlyDownloads: StateFlow<Boolean> = downloadManager.wifiOnlyDownloads
 
-    // Phone map uses its own independent theme tokens and custom basemap configuration.
-    val mapSpec: StateFlow<MapRenderSpec> = combine(settings, studio) { s, t ->
-        MapRenderSpec(
-            tokens = t.phoneActiveTokens,
-            overlays = s.mapOverlays,
-            baseStyle = s.mapBaseStyle,
-            camera3d = s.camera3d,
-            basemap = s.basemap,
+    private val hiddenDownloadIds = MutableStateFlow<Set<String>>(emptySet())
+
+    // Coverage only changes over kilometres, so GPS jitter must not reread tiles every second.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val riderCoverage = combine(
+        currentFix.map { fix -> fix?.point?.let { GeoPoint(it.latitude.toGrid(), it.longitude.toGrid()) } }.distinctUntilChanged(),
+        installedRegions,
+    ) { point, list -> point to list }
+        .mapLatest { (point, list) -> point to if (point == null || list == null) null else container.mapCoverage.covers(point) }
+        .flowOn(Dispatchers.IO)
+
+    private val riderMoving = currentFix.map { RiderSafetyPolicy.isMoving(it, System.currentTimeMillis()) }.distinctUntilChanged()
+
+    // Guests cannot load the server's catalog, so they are offered the regions we are known to build.
+    private val offeredRegions = combine(_regionCatalog, canDownloadRegions) { catalog, signedIn ->
+        when {
+            !catalogClient.isRemoteConfigured -> emptyList()
+            catalog !== BundledRegionCatalog.catalog -> catalog.regions
+            signedIn -> emptyList()
+            else -> BundledRegionCatalog.downloadableRegions
+        }
+    }
+
+    val mapPrompt: StateFlow<MapDownloadPrompt> = combine(
+        combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
+        combine(settings, settingsLoaded, entitlement, ::Triple),
+        combine(regions, regionDownloads, hiddenDownloadIds, ::Triple),
+    ) { (riderState, net, offered), (prefs, loaded, plan), (installed, downloads, hidden) ->
+        if (!loaded) return@combine MapDownloadPrompt.Hidden
+        val (rider, moving) = riderState
+        MapDownloadPromptPolicy.evaluate(
+            MapPromptInputs(
+                rider = rider.first,
+                riderCovered = rider.second,
+                riderMoving = moving,
+                usesAutomaticMap = prefs.basemap.sourceType == BasemapSourceType.AUTOMATIC,
+                suggestMaps = prefs.suggestMaps,
+                snoozedUntilMs = prefs.mapPromptSnoozedUntilMs,
+                online = net.online,
+                offeredRegions = offered,
+                installedBuildDates = installed.mapNotNull { r -> r.regionId?.let { it to r.buildDate.orEmpty() } }.toMap(),
+                downloads = downloads,
+                hiddenProgressIds = hidden,
+                entitlement = plan,
+                nowMs = System.currentTimeMillis(),
+            ),
         )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.Eagerly,
-        MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true),
-    )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapDownloadPrompt.Hidden)
 
     val isFreeRoamActive: StateFlow<Boolean> = NavigationService.isFreeRoam
     val isNavigating: StateFlow<Boolean> = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { running, freeRoam ->
@@ -187,17 +289,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private var onlineQuery: String? = null
 
     init {
-        refreshCatalog()
+        // The catalog needs an account, so it is worth asking again as soon as the rider signs in.
+        viewModelScope.launch { container.proxySubject.collect { refreshCatalog() } }
         viewModelScope.launch {
             downloadManager.completedRegionIds.collect { regionId ->
-                refreshRegions()
-                val installed = _regions.value.firstOrNull { it.regionId == regionId }
-                if (installed != null) {
-                    if (settings.value.activeRegionFileName == null) {
-                        settingsRepo.setActiveRegion(installed.fileName)
-                    }
-                    notify("Installed ${installed.displayName}")
-                }
+                hiddenDownloadIds.update { it - regionId }
+                val installed = container.reloadInstalledRegions().firstOrNull { it.regionId == regionId }
+                if (installed != null) notify("${installed.displayName} is ready to use offline.")
             }
         }
     }
@@ -406,7 +504,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
             result.onSuccess { imported ->
-                refreshRegions()
+                container.reloadInstalledRegions()
                 settingsRepo.setBasemap(
                     settings.value.basemap.copy(
                         sourceType = BasemapSourceType.CUSTOM_PMTILES,
@@ -477,7 +575,28 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshRegions() {
-        _regions.value = regionStore.listRegions()
+        viewModelScope.launch(Dispatchers.IO) { container.installedRegions.refresh() }
+    }
+
+    fun onMapViewport(bounds: MapBounds, zoom: Double) {
+        viewport.value = bounds to zoom
+    }
+
+    fun setSuggestMaps(enabled: Boolean) = launch { settingsRepo.setSuggestMaps(enabled) }
+
+    fun snoozeMapPrompt() = launch {
+        settingsRepo.snoozeMapPrompt(System.currentTimeMillis() + MapDownloadPromptPolicy.SNOOZE_MS)
+        notify("OK. We'll ask again in 7 days.")
+    }
+
+    fun stopMapPrompts() = launch {
+        settingsRepo.setSuggestMaps(false)
+        notify("We won't ask again. Turn this back on in Settings > Offline Maps.")
+    }
+
+    fun hideDownloadProgress(regionId: String) {
+        hiddenDownloadIds.update { it + regionId }
+        notify("Check progress in Settings > Offline Maps.")
     }
 
     fun refreshCatalog() {
@@ -490,7 +609,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun regionName(regionId: String): String =
+        (_regionCatalog.value.regions + BundledRegionCatalog.catalog.regions).firstOrNull { it.regionId == regionId }?.displayName ?: regionId
+
+    // Used right after sign-in, when the catalog on screen can still be the bundled one.
+    fun downloadRegionById(regionId: String) {
+        val entry = (_regionCatalog.value.regions + BundledRegionCatalog.catalog.regions).firstOrNull { it.regionId == regionId } ?: return
+        downloadRegion(entry)
+    }
+
     fun downloadRegion(entry: RegionCatalogEntry) {
+        hiddenDownloadIds.update { it - entry.regionId }
         viewModelScope.launch {
             downloadManager.enqueueCatalogEntry(entry)
                 .onSuccess {
@@ -498,7 +627,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
                     notify("Queued ${entry.displayName}$hint")
                 }
                 .onFailure { err ->
-                    notify(err.message ?: "Could not start download for ${entry.displayName}")
+                    if (err is RegionCatalogHttpException && err.statusCode == 404) {
+                        notify("${entry.displayName} is not available to download yet.")
+                    } else {
+                        notify(err.message ?: "Could not start download for ${entry.displayName}")
+                    }
                 }
         }
     }
@@ -534,25 +667,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
             result.onSuccess { imported ->
-                refreshRegions()
-                settingsRepo.setActiveRegion(imported.fileName)
+                container.reloadInstalledRegions()
                 notify("Imported ${imported.fileName}")
             }.onFailure { err -> notify("Import failed: ${err.message ?: "invalid file"}") }
         }
     }
-
-    fun selectRegion(fileName: String) = launch { settingsRepo.setActiveRegion(fileName) }
 
     fun deleteRegion(fileName: String) {
         val packId = OfflineRegionStore.extractPackRegionId(fileName)
         if (packId != null) {
             downloadManager.cancelDownload(packId)
         }
-        regionStore.deleteRegion(fileName)
-        container.invalidateOfflineEngines()
-        refreshRegions()
-        if (settings.value.activeRegionFileName == fileName) {
-            launch { settingsRepo.setActiveRegion(_regions.value.firstOrNull()?.fileName) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { regionStore.deleteRegion(fileName) }
+            container.reloadInstalledRegions()
         }
     }
 
@@ -590,9 +718,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { block() }
     }
 
+    private fun Double.toGrid(): Double = Math.round(this / COVERAGE_GRID_DEG) * COVERAGE_GRID_DEG
+
     companion object {
         const val SEARCH_DEBOUNCE_MS = 350L
         private const val IDLE_FIX_INTERVAL_MS = 2_000L
+        private const val COVERAGE_GRID_DEG = 0.01
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
         const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
     }

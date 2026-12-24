@@ -9,9 +9,9 @@ enum class MapOverlay(val title: String, val description: String) {
     BUILDINGS("3D Building Footprints", "Extruded footprints in the 3D camera"),
     LABELS("Street & Area Labels", "Road and place names"),
     BIKE_LANES("Bike Lanes & Scenic Loops", "Cycleways and paths"),
-    POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs from the offline map"),
+    POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs"),
     TERRAIN("Terrain Contours", "Elevation contour lines"),
-    PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of the active offline region"),
+    PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of your downloaded regions"),
 }
 
 // Overlays whose data is not in the offline Protomaps basemap; the UI says so instead of pretending they render.
@@ -89,7 +89,7 @@ enum class AppSeed(val title: String, val swatchHex: Long) {
 }
 
 enum class BasemapSourceType(val title: String, val description: String) {
-    OFFLINE_PACK("Offline Regional Pack", "Installed regional .pmtiles pack with local routing & watch radar"),
+    AUTOMATIC("Automatic", "Your downloaded regions, and OpenFreeMap online everywhere else"),
     CUSTOM_PMTILES("Custom .pmtiles", "Local or remote Protomaps .pmtiles archive"),
     TILE_SERVER("Custom Tile Server", "Vector style JSON, TileJSON, or XYZ raster tile URL"),
 }
@@ -108,13 +108,16 @@ data class TileServerPreset(
     val attribution: String,
 )
 
+// The credit OpenFreeMap asks for, in full: https://openfreemap.org/quick_start/
+const val OPENFREEMAP_ATTRIBUTION: String = "OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap"
+
 val CURATED_TILE_SERVER_PRESETS: List<TileServerPreset> = listOf(
     TileServerPreset(
         id = "openfreemap_liberty",
         label = "OpenFreeMap Liberty",
         kind = TileServerKind.VECTOR,
         url = "https://tiles.openfreemap.org/styles/liberty",
-        attribution = "OpenFreeMap | (c) OpenStreetMap",
+        attribution = OPENFREEMAP_ATTRIBUTION,
     ),
     TileServerPreset(
         id = "osm_standard",
@@ -133,7 +136,7 @@ val CURATED_TILE_SERVER_PRESETS: List<TileServerPreset> = listOf(
 )
 
 data class CustomBasemapConfig(
-    val sourceType: BasemapSourceType = BasemapSourceType.OFFLINE_PACK,
+    val sourceType: BasemapSourceType = BasemapSourceType.AUTOMATIC,
     val customPmtilesPath: String = "",
     val tileServerKind: TileServerKind = TileServerKind.VECTOR,
     val tileServerUrl: String = CURATED_TILE_SERVER_PRESETS.first().url,
@@ -171,8 +174,10 @@ data class CustomBasemapConfig(
         }
     }
 
-    fun attributionLabel(regionDisplayName: String?): String = when (sourceType) {
-        BasemapSourceType.OFFLINE_PACK -> "${regionDisplayName ?: "No offline map"} | (c) OpenStreetMap"
+    // onlyOfflineRegions is non-empty when downloaded regions fill the whole view, so no OpenFreeMap tile is on screen.
+    fun attributionLabel(onlyOfflineRegions: List<String>): String = when (sourceType) {
+        BasemapSourceType.AUTOMATIC ->
+            if (onlyOfflineRegions.isEmpty()) OPENFREEMAP_ATTRIBUTION else "${onlyOfflineRegions.joinToString(" + ")} | (c) OpenStreetMap"
         BasemapSourceType.CUSTOM_PMTILES -> {
             val name = customPmtilesPath.substringAfterLast('/').ifBlank { "Custom PMTiles" }
             "$name | (c) OpenStreetMap"

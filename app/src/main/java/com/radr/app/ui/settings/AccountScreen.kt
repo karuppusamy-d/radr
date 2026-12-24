@@ -419,7 +419,7 @@ fun AuthGateScreen(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Maps, offline routing, saved places, and Watch HUD work without an account.",
+                        text = "The map, saved places and Watch HUD work without an account. Downloading a region needs one.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

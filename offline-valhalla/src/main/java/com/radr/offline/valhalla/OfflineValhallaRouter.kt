@@ -30,10 +30,10 @@ class OfflineValhallaRouter(
     private var stateEpoch: Long = 0L
     private var loaded: Loaded? = null
 
-    /** Raw Valhalla `/route` JSON, the same document the hosted service returns. */
-    suspend fun route(request: ValhallaRouteRequest): Result<String> = routeJson(request.toJson())
+    /** Raw Valhalla `/route` JSON, the same document the hosted service returns. [source] routes on that tile set instead of the default one. */
+    suspend fun route(request: ValhallaRouteRequest, source: ValhallaTileSource? = null): Result<String> = routeJson(request.toJson(), source)
 
-    suspend fun routeJson(requestJson: String): Result<String> = call { it.route(requestJson) }
+    suspend fun routeJson(requestJson: String, source: ValhallaTileSource? = null): Result<String> = call(source) { it.route(requestJson) }
 
     /** Valhalla `/status`; `has_tiles` and `bbox` require `service_limits.status.allow_verbose = true`, left off by default because Valhalla caches the first verbose tile scan statically. */
     suspend fun status(requestJson: String = "{}"): Result<String> = call { it.status(requestJson) }
@@ -49,10 +49,10 @@ class OfflineValhallaRouter(
         closing?.engine?.close()
     }
 
-    private suspend fun call(block: (ValhallaEngine) -> String): Result<String> = withContext(dispatcher) {
+    private suspend fun call(source: ValhallaTileSource? = null, block: (ValhallaEngine) -> String): Result<String> = withContext(dispatcher) {
         try {
             val json = mutex.withLock {
-                val engine = engine()
+                val engine = engine(source ?: tileSource())
                 interruptible(engine) { block(engine) }
             }
             Result.success(json)
@@ -86,9 +86,9 @@ class OfflineValhallaRouter(
         }
     }
 
-    private fun engine(): ValhallaEngine {
+    private fun engine(requested: ValhallaTileSource?): ValhallaEngine {
         if (!engineAvailable()) throw OfflineRoutingException.EngineUnavailable(ValhallaNativeEngine.unavailableReason)
-        val source = tileSource() ?: throw OfflineRoutingException.TilesNotInstalled(null)
+        val source = requested ?: throw OfflineRoutingException.TilesNotInstalled(null)
         if (!source.isInstalled()) throw OfflineRoutingException.TilesNotInstalled(source.path)
         val fingerprint = source.fingerprint()
         val epoch = synchronized(stateLock) {

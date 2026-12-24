@@ -27,7 +27,7 @@ data class PlaceSearchResult(
 )
 
 sealed class PlaceSearchException(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    /** No places database is installed for the active region; search other sources instead. */
+    /** No places database is installed; search other sources instead. */
     class NotInstalled(val path: String?) :
         PlaceSearchException(if (path == null) "No offline places database installed" else "Offline places database not found at $path")
 

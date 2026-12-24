@@ -116,7 +116,6 @@ private val QUICK_PHONE_THEMES: List<ThemeTokens> = listOf(
 fun MapOptionsSheet(
     settings: RadrSettings,
     activePhoneThemeKey: String,
-    activeRegionName: String?,
     showProBadgeForStudio: Boolean,
     onDismiss: () -> Unit,
     onSelectPhoneTheme: (String) -> Unit,
@@ -167,7 +166,7 @@ fun MapOptionsSheet(
                 )
                 GroupDivider()
                 val basemapSummary = when (settings.basemap.sourceType) {
-                    BasemapSourceType.OFFLINE_PACK -> activeRegionName ?: "No offline region installed"
+                    BasemapSourceType.AUTOMATIC -> "downloaded regions, then OpenFreeMap"
                     BasemapSourceType.CUSTOM_PMTILES -> settings.basemap.customPmtilesPath.substringAfterLast('/').ifBlank { "Custom .pmtiles" }
                     BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { settings.basemap.tileServerUrl }
                 }
@@ -442,7 +441,7 @@ fun InlineSearchOverlay(
                     }
                 } else if (!isMotionLocked && search.nearby != null && !search.isSearching && search.error == null) {
                     Text(
-                        "No ${search.nearby.plural} within ${SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM.toInt()} km in your installed map.",
+                        "No ${search.nearby.plural} within ${SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM.toInt()} km in your installed maps.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
