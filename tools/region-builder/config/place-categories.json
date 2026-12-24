@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "settlements": {
     "city":          {"importance": 0.80, "level": "major", "radius_km": 12.0, "ref_population": 1000000},
     "town":          {"importance": 0.62, "level": "major", "radius_km": 4.0, "ref_population": 50000},
@@ -162,6 +162,13 @@
         {"tag": "amenity=college", "kind": "college", "importance": 0.26, "unnamed": false},
         {"tag": "leisure=park", "kind": "park", "importance": 0.22, "unnamed": false},
         {"tag": "amenity=place_of_worship", "kind": "place_of_worship", "importance": 0.22, "unnamed": false}
+      ]
+    },
+    "shop": {
+      "label": "Shop",
+      "keywords": ["shop", "shops", "shopping", "store", "stores"],
+      "rules": [
+        {"tag": "shop=*", "kind": "shop", "importance": 0.14, "unnamed": false, "except": ["no", "vacant"]}
       ]
     }
   }
