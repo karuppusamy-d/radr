@@ -30,6 +30,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -60,12 +61,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
@@ -75,6 +78,7 @@ import com.radr.app.data.settings.OVERLAYS_WITHOUT_OFFLINE_DATA
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.map.MapTokenPaint
 import com.radr.app.ui.SearchState
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
@@ -87,6 +91,7 @@ import com.radr.app.ui.studio.hexColor
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
+import com.radr.offline.valhalla.search.SqlitePlaceSearch
 
 data class PinUi(
     val id: String,
@@ -253,6 +258,27 @@ private fun ThemeThumbCard(theme: ThemeTokens, selected: Boolean, onClick: () ->
     }
 }
 
+// The dot repeats the colour of that place's marker on the map.
+@Composable
+fun NearbyChips(selected: NearbyPlace?, onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NearbyPlace.entries.forEach { place ->
+            ElevatedFilterChip(
+                selected = place == selected,
+                onClick = { onSelect(place) },
+                leadingIcon = {
+                    val color = hexColor(MapTokenPaint.POI_KIND_COLORS[place.kind] ?: MapTokenPaint.POI_DEFAULT_COLOR)
+                    Box(Modifier.size(10.dp).border(2.dp, color, CircleShape))
+                },
+                label = { Text(place.label) },
+            )
+        }
+    }
+}
+
 // Expands inline from the top search bar (Google Maps pattern) instead of opening a separate modal popover.
 @Composable
 fun InlineSearchOverlay(
@@ -264,12 +290,14 @@ fun InlineSearchOverlay(
     onDismiss: () -> Unit,
     onQuery: (String) -> Unit,
     onSearchOnline: (String) -> Unit,
+    onNearby: (NearbyPlace) -> Unit,
     onResult: (SearchResult) -> Unit,
     onPin: (PinUi) -> Unit,
     onSetHomeOrWorkHint: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf(search.query) }
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -340,7 +368,8 @@ fun InlineSearchOverlay(
             }
 
             if (!isMotionLocked) {
-                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                // A nearby button already answers the search, so the keyboard would only cover the results.
+                LaunchedEffect(Unit) { if (search.nearby == null) runCatching { focus.requestFocus() } }
             }
 
             Row(
@@ -361,6 +390,16 @@ fun InlineSearchOverlay(
                     leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
             }
+
+            NearbyChips(
+                selected = search.nearby,
+                onSelect = { place ->
+                    query = ""
+                    keyboard?.hide()
+                    onNearby(place)
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -389,7 +428,7 @@ fun InlineSearchOverlay(
                 search.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
                 if (!isMotionLocked && search.results.isNotEmpty()) {
-                    SectionHeading("Search Results")
+                    SectionHeading(search.nearby?.let { "Nearest ${it.plural}" } ?: "Search Results")
                     SurfaceGroup {
                         search.results.forEachIndexed { index, result ->
                             if (index > 0) GroupDivider()
@@ -401,6 +440,12 @@ fun InlineSearchOverlay(
                             )
                         }
                     }
+                } else if (!isMotionLocked && search.nearby != null && !search.isSearching && search.error == null) {
+                    Text(
+                        "No ${search.nearby.plural} within ${SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM.toInt()} km in your installed map.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else if (!isMotionLocked && query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
                     val empty = if (search.canSearchOnline) "No places found in your installed maps." else "No places found."
                     Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -418,7 +463,7 @@ fun InlineSearchOverlay(
                 }
 
                 // Saved places stay tappable during motion lockout so one tap routes without typing.
-                if (pins.isNotEmpty() && (query.isBlank() || isMotionLocked)) {
+                if (pins.isNotEmpty() && ((query.isBlank() && search.nearby == null) || isMotionLocked)) {
                     SectionHeading("Saved Places")
                     SurfaceGroup {
                         pins.take(10).forEachIndexed { index, pin ->

@@ -69,6 +69,7 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.allowedFor
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
@@ -144,6 +145,7 @@ data class ExploreActions(
     val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
     val onSearchOnline: (String) -> Unit,
+    val onSearchNearby: (NearbyPlace) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
@@ -213,7 +215,8 @@ fun ExploreScreen(
             savedPins = state.pins.map { it.point },
             rider = rider,
             followRider = navigating && followRider,
-            cameraPadding = PaddingValues(top = 150.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
+            // The search bar, quick chips and nearby buttons are taller than the ride banner.
+            cameraPadding = PaddingValues(top = if (navigating) 150.dp else 200.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
             onMapLongClick = actions.onMapLongPress,
             onUserPannedMap = {
                 if (navigating) followRider = false
@@ -251,6 +254,13 @@ fun ExploreScreen(
                     workPin = state.workPin,
                     isFreeRoamActive = state.isFreeRoamActive,
                     actions = actions,
+                )
+                NearbyChips(
+                    selected = null,
+                    onSelect = { place ->
+                        actions.onSearchNearby(place)
+                        showSearch = true
+                    },
                 )
                 PermissionBanner(
                     permissionState = state.permissionState,
@@ -364,12 +374,14 @@ fun ExploreScreen(
                 },
                 onQuery = actions.onSearchQuery,
                 onSearchOnline = actions.onSearchOnline,
+                onNearby = actions.onSearchNearby,
                 onResult = { result ->
                     showSearch = false
                     actions.onSearchResult(result)
                 },
                 onPin = { pin ->
                     showSearch = false
+                    actions.onClearSearch()
                     actions.onPin(pin)
                 },
                 onSetHomeOrWorkHint = {

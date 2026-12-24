@@ -208,6 +208,89 @@ def test_named_shops_of_any_type_are_searchable(con):
     assert con.execute("SELECT count(*) FROM places WHERE category = 'shop'").fetchone()[0] == 1
 
 
+@requires_osmium
+def test_other_named_places_are_searchable_without_mapping_leftovers(con):
+    def kinds(name):
+        return [(r["category"], r["kind"]) for r in rows_named(con, name)]
+
+    assert kinds("Bharathi Matric School") == [("school", "school")]
+    assert kinds("Market Stop") == [("bus_stop", "bus_stop")]
+    assert [(r["kind"], r["is_generic_name"]) for r in rows_named(con, "ATM")] == [("atm", 1)]
+    assert kinds("Unfinished Entry") == kinds("Platform 1") == kinds("Ignored Bench") == []
+
+
+@requires_osmium
+def test_house_numbers_are_searchable_beside_the_place_they_belong_to(con):
+    house = rows_named(con, "12/3 Gandhi Road")
+    assert [(r["category"], r["kind"], r["context"]) for r in house] == [("address", "house", "Anna Nagar, Thirumalai")]
+    assert names(places.search(con, "12/3 gandhi"))[0] == "12/3 Gandhi Road"
+    assert names(places.search(con, "gandhi road"))[0] == "Gandhi Road"
+    # Keywords here would list every house for a search such as "street".
+    assert con.execute("SELECT keywords FROM categories WHERE category = 'address'").fetchone() == ("",)
+
+
+def test_fallback_rules_never_change_an_existing_match():
+    config = places.Config.load()
+
+    def match(**tags):
+        found = config.match(tags)
+        return found and (found[0].category, found[1])
+
+    # A shop or a sight stays one, whatever else is tagged on it.
+    assert match(shop="supermarket", amenity="atm", building="retail") == ("shop", "supermarket")
+    assert match(tourism="attraction", amenity="school", historic="ruins") == ("landmark", "attraction")
+    # The place comes before the ground or building it stands on.
+    assert match(building="yes", landuse="industrial", amenity="bank") == ("bank", "bank")
+    assert match(building="apartments") == ("apartments", "apartments")
+    assert match(building="office") == match(building="yes") == ("building", "building")
+    assert match(amenity="internet_cafe") == ("service", "internet_cafe")
+    assert match(natural="water", water="lake") == ("water", "lake")
+    assert match(natural="water", water="intermittent") == ("water", "water")
+    assert match(natural="water", water="wastewater") is None
+    for leftover in ({"amenity": "fixme"}, {"amenity": "bench"}, {"building": "construction"}, {"railway": "rail"},
+                     {"landuse": "farmland"}, {"power": "substation"}, {"boundary": "administrative"},
+                     {"public_transport": "stop_position"}, {"public_transport": "platform"}):
+        assert match(**leftover) is None, leftover
+
+
+def test_same_name_rows_that_describe_one_place_are_merged():
+    config = places.Config.load()
+
+    def row(name, category, kind, lat, osm_id, **extra):
+        return places.Row(name, category, kind, lat, 80.0, 0.2, "w", osm_id, **extra)
+
+    rows = [
+        row("Apollo", "health", "hospital", 13.000, 1),
+        row("Apollo", "building", "hospital_building", 13.001, 2, is_ground=True),
+        row("Apollo", "building", "building", 13.100, 3, is_ground=True),
+        row("Kaveri", "river", "river", 11.00, 4, merge_km=10),
+        row("Kaveri", "river", "river", 11.05, 5, merge_km=10),
+        row("Kaveri", "river", "river", 11.20, 6, merge_km=10),
+    ]
+    assert [r.osm_id for r in places._dedupe(rows, config)] == [1, 3, 4, 6]
+
+    # A stop or a gate borrows the name of the building beside it.
+    borrowed = [
+        row("Tech Park", "building", "building", 13.000, 1, is_ground=True),
+        row("Tech Park", "bus_stop", "bus_stop", 13.001, 2),
+        row("Tech Park", "service", "gate", 13.001, 3),
+    ]
+    assert {r.osm_id for r in places._dedupe(borrowed, config)} == {1, 2, 3}
+
+    squares = [row("Market Square", "settlement", "square", lat, i) for i, lat in enumerate((13.000, 13.001, 13.010))]
+    assert [r.osm_id for r in places._dedupe(squares, config)] == [0, 2]
+
+
+def test_added_settlement_kinds_give_way_to_existing_places():
+    collector = places._Collector(places.Config.load())
+    tags = [dict(place="farm", tourism="guest_house"), dict(place="square", tourism="attraction"),
+            dict(place="square", amenity="school"), dict(place="village", tourism="attraction")]
+    for i, extra in enumerate(tags):
+        collector.feature("n", i, OsmTags(name=f"Place {i}", **extra), 13.0, 80.0)
+    assert [(r.category, r.kind) for r in collector.rows] == [
+        ("lodging", "guest_house"), ("landmark", "attraction"), ("settlement", "square"), ("settlement", "village")]
+
+
 def test_shops_do_not_decide_the_local_languages():
     config = places.Config.load()
     collector = places._Collector(config)
@@ -233,9 +316,9 @@ def test_shop_rule_yields_to_specific_rules():
     assert match(shop="gift", tourism="museum") == ("landmark", "museum")
     assert match(shop="mobile_phone") == ("shop", "mobile_phone")
     assert match(shop="yes") == match(shop="bakery;dairy") == ("shop", "shop")
+    assert match(shop="tyres;car_repair") == ("vehicle_service", "tyres")
     assert match(shop="no") is None
-    assert match(office="company") is None
-    assert "nwr/shop" in config.filter_expressions()
+    assert ["nwr/shop" in p for p in config.filter_passes()] == [False, True]
 
 
 @requires_osmium

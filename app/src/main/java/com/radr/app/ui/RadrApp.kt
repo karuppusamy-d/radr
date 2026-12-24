@@ -439,6 +439,7 @@ fun RadrApp(
                         onMirrorHazards = app::setMirrorHazards,
                         onSearchQuery = app::search,
                         onSearchOnline = app::searchOnline,
+                        onSearchNearby = app::searchNearby,
                         onSearchResult = app::planRouteTo,
                         onClearSearch = app::clearSearch,
                         onPin = { pin ->

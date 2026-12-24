@@ -58,6 +58,12 @@ object OfflineMapStyleBuilder {
     // Rider stops that exist as Protomaps v4 `pois.kind` values.
     val RIDER_POI_KINDS: List<String> = MapTokenPaint.POI_KIND_COLORS.keys.toList()
 
+    // City streets are full of these, so they wait for street zoom and never cover fuel or a hospital.
+    val STREET_ZOOM_POI_KINDS: List<String> = listOf(
+        "restaurant", "fast_food", "cafe", "food_court", "hotel", "motel", "guest_house", "hostel", "atm", "bank",
+    )
+    const val STREET_POI_MIN_ZOOM: Int = 15
+
     // Real OSM hazard points in the offline data; speed_camera is absent today and is listed only so it renders if an archive carries it.
     val HAZARD_POI_KINDS: List<String> = listOf("speed_camera", "traffic_signals", "level_crossing", "railway_crossing")
 
@@ -245,7 +251,15 @@ object OfflineMapStyleBuilder {
 
         if (hasTiles) {
             out += buildingsLayer(spec.camera3d, visible(BUILDINGS_FLAT), tokens)
-            out += layer(POIS, "circle", visible(POIS), SOURCE_PROTOMAPS, "pois", 13, kindIn(RIDER_POI_KINDS)) {
+            out += layer(
+                POIS, "circle", visible(POIS), SOURCE_PROTOMAPS, "pois", 13,
+                filter = expr(
+                    "all",
+                    kindIn(RIDER_POI_KINDS),
+                    expr("any", expr(">=", expr("zoom"), STREET_POI_MIN_ZOOM), expr("!", kindIn(STREET_ZOOM_POI_KINDS))),
+                ),
+                layout = { put("circle-sort-key", expr("case", kindIn(STREET_ZOOM_POI_KINDS), 0, 1)) },
+            ) {
                 put("circle-radius", zoomInterpolate(13 to 4, 17 to 7))
                 put("circle-color", MapTokenPaint.POI_FILL)
                 put(

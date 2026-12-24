@@ -17,6 +17,8 @@ import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
+import com.radr.app.data.navigation.NearbyPlace
+import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
@@ -73,6 +75,8 @@ data class SearchState(
     val error: String? = null,
     // True while these results cover installed maps only and an online search could add more.
     val canSearchOnline: Boolean = false,
+    // Set when the results come from a nearby button instead of typed text.
+    val nearby: NearbyPlace? = null,
 )
 
 data class WatchLinkStatus(
@@ -239,11 +243,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    private suspend fun freshOrigin(): GeoPoint? {
+    private suspend fun freshOrigin(): GeoPoint? = freshFix()?.point
+
+    private suspend fun freshFix(): LocationFix? {
         val live = currentFix.value
-        if (live != null && System.currentTimeMillis() - live.timestampEpochMs <= FRESH_FIX_MAX_AGE_MS) return live.point
+        if (live != null && System.currentTimeMillis() - live.timestampEpochMs <= FRESH_FIX_MAX_AGE_MS) return live
         if (!locationGranted.value) return null
-        return runCatching { locationProvider.currentLocation()?.point }.getOrNull()
+        return runCatching { locationProvider.currentLocation() }.getOrNull()
     }
 
     fun clearPlan() = planner.clear()
@@ -271,6 +277,23 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun searchNearby(place: NearbyPlace) {
+        searchJob?.cancel()
+        onlineQuery = null
+        if (isMotionLocked.value) {
+            _search.value = SearchState(nearby = place, error = NearbyPlaces.MOVING_MESSAGE)
+            return
+        }
+        _search.value = SearchState(nearby = place, isSearching = true)
+        searchJob = viewModelScope.launch {
+            // Distances from an old location look current, so get a new fix first when the last one is stale.
+            _search.value = container.nearbyPlaces.find(place, settings.value.motionLockout, locate = ::freshFix).fold(
+                onSuccess = { SearchState(nearby = place, results = it) },
+                onFailure = { SearchState(nearby = place, error = it.message) },
+            )
+        }
+    }
+
     private fun startSearch(query: String, find: suspend (String) -> SearchState) {
         val trimmed = query.trim()
         searchJob?.cancel()
@@ -283,7 +306,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             _search.value = SearchState(query = trimmed)
             return
         }
-        _search.value = _search.value.copy(query = trimmed, isSearching = true, error = null)
+        val shown = _search.value.takeIf { it.nearby == null } ?: SearchState()
+        _search.value = shown.copy(query = trimmed, isSearching = true, error = null)
         searchJob = viewModelScope.launch { _search.value = find(trimmed) }
     }
 

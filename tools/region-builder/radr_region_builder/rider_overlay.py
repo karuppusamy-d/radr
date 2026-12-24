@@ -110,7 +110,8 @@ def collect(pbf: Path, mapping: dict, bbox: BBox, clip_geojson: Path | None) -> 
                 return
             # The area callback would force a second PBF scan. Closed ways already carry the ring.
             area = len(coords) >= 4 and coords[0] == coords[-1] and way.tags.get("area") != "no"
-            center = (Polygon(coords) if area else LineString(coords)).centroid
+            # Protomaps marks areas at the same interior point, so append_markers can see that both are one hospital.
+            center = Polygon(coords).representative_point() if area else LineString(coords).centroid
             add(way.tags, matches, center.x, center.y)
 
     Handler().apply_file(str(pbf), locations=True)

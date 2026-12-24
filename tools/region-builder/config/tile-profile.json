@@ -29,11 +29,25 @@
       "bicycle_repair_station": "bicycle_repair_station",
       "parking": "parking",
       "motorcycle_parking": "motorcycle_parking",
-      "bicycle_parking": "bicycle_parking"
+      "bicycle_parking": "bicycle_parking",
+      "hospital": "hospital",
+      "clinic": "clinic",
+      "pharmacy": "pharmacy",
+      "police": "police",
+      "toilets": "toilets",
+      "restaurant": "restaurant",
+      "fast_food": "fast_food",
+      "cafe": "cafe",
+      "food_court": "food_court",
+      "atm": "atm",
+      "bank": "bank",
+      "bus_station": "bus_station"
     },
+    "tourism": {"hotel": "hotel", "motel": "motel", "guest_house": "guest_house", "hostel": "hostel"},
     "shop": {"motorcycle_repair": "motorcycle_repair", "bicycle": "bicycle"},
     "craft": {"motorcycle_repair": "motorcycle_repair"},
     "highway": {"speed_camera": "speed_camera", "traffic_signals": "traffic_signals"},
-    "railway": {"level_crossing": "level_crossing", "crossing": "railway_crossing"}
+    "railway": {"level_crossing": "level_crossing", "crossing": "railway_crossing", "station": "station", "halt": "station"},
+    "aeroway": {"aerodrome": "aerodrome"}
   }
 }

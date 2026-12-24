@@ -23,6 +23,7 @@ import com.radr.app.data.navigation.BackendProxyAuthProvider
 import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
+import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OfflineFirstGeocoder
 import com.radr.app.data.navigation.SqliteGeocoder
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
@@ -156,6 +157,7 @@ class AppContainer(context: Context) {
         primary = SqliteGeocoder(sqlitePlaceSearch),
         fallback = PmtilesPlaceSearch(::regionFilesByPreference),
     )
+    val nearbyPlaces = NearbyPlaces(sqlitePlaceSearch)
     val geocoder = OfflineFirstGeocoder(
         online = when {
             stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
