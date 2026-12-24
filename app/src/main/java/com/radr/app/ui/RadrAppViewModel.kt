@@ -178,7 +178,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private var searchJob: Job? = null
-    private var locateJob: Job? = null
 
     // The text already sent online, so pressing Search twice does not use up a second request.
     private var onlineQuery: String? = null
@@ -203,21 +202,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) {
-        locateJob?.cancel()
+    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
         planner.planRoute(point, label, profile)
-    }
 
     fun planRouteTo(result: SearchResult) {
-        clearSearch()
-        locateJob?.cancel()
-        locateJob = viewModelScope.launch {
+        val shown = _search.value
+        planner.planRoute(result.title, settings.value.riderProfile) {
             geocoder.locate(result)
-                .onSuccess { point ->
+                .onSuccess {
+                    // Cleared only now, so a rider whose lookup fails can tap the same result without paying for another search.
+                    if (_search.value == shown) clearSearch()
                     if (isNavigating.value) stopRide()
-                    planner.planRoute(point, result.title, settings.value.riderProfile)
                 }
                 .onFailure { notify("Could not open ${result.title}. ${onlineProblem(it)}") }
+                .getOrNull()
         }
     }
 

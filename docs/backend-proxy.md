@@ -8,7 +8,7 @@ Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_A
 
 - **Attestation and entitlement middleware**: Requires a verified Firebase ID token and one app attestation (Firebase App Check or raw Play Integrity) alongside optional Google Play Billing receipts (`X-Play-Purchase-Token`), caching verified tiers in `ENTITLEMENT_KV` with a short TTL (default 300 seconds).
 - **Private R2 presigning**: Serves `GET /v1/regions/catalog`, `GET /v1/regions/:regionId/manifest` and `POST /v1/regions/:regionId/download-urls`, issuing short-lived AWS Signature Version 4 (S3v4) presigned GET URLs using Web Crypto (`crypto.subtle`) with read-only bucket credentials.
-- **Stadia Maps proxy**: Proxies `POST /v1/route` (Valhalla) and `GET /v1/search` (Pelias v2 Search and Autocomplete v2) using the server-side `STADIA_MAPS_API_KEY` sent via `Authorization: Stadia-Auth <key>` so the key never appears in upstream URLs.
+- **Stadia Maps proxy**: Proxies `POST /v1/route` (Valhalla), `GET /v1/search` (Pelias v2 Search and Autocomplete v2) and `GET /v1/place` (Place Details v2) using the server-side `STADIA_MAPS_API_KEY` sent via `Authorization: Stadia-Auth <key>` so the key never appears in upstream URLs.
 - **Zero-PII observability**: Logs only request metadata (request ID, method, route pattern, status, duration, tier, 8-char subject hash prefix, and error code). Raw search queries, latitude/longitude coordinates, JWTs, purchase tokens, API keys, and S3v4 signatures are never logged and are actively redacted from error diagnostics.
 
 ## Tier Enforcement Matrix
@@ -17,7 +17,7 @@ Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_A
 |---|---|---|---|
 | Regional R2 pack slots | Max 2 distinct regions (`REGION_QUOTA_EXCEEDED` on 3rd) | Unlimited | Unlimited |
 | Regional R2 update cadence | Quarterly catalog or 90-day pin on the latest catalog | Monthly releases (latest) | Monthly releases (latest) |
-| Online Stadia `/v1/route` + `/v1/search` | 15 requests/month combined trial pool per verified subject | 15 requests/month combined trial pool (Lifetime covers offline/local Pro only) | Unlimited (subject to per-minute abuse rate limit) |
+| Online Stadia `/v1/route` + `/v1/search` + `/v1/place` | 15 requests/month combined trial pool per verified subject | 15 requests/month combined trial pool (Lifetime covers offline/local Pro only) | Unlimited (subject to per-minute abuse rate limit) |
 | Stadia Adaptive Traffic (`ENABLE_STADIA_TRAFFIC`) | Always disabled | Always disabled | Enabled only when `ENABLE_STADIA_TRAFFIC="true"` |
 | Per-minute burst rate limit | `FREE_RATE_LIMIT_PER_MIN` (default `12`) | `PRO_RATE_LIMIT_PER_MIN` (default `60`) | `PRO_RATE_LIMIT_PER_MIN` (default `60`) |
 
@@ -70,7 +70,7 @@ After both checks succeed, `ProductionAttestationVerifier` returns `riderVerifie
 | `R2_PRESIGN_TTL_SECONDS` | `"900"` | Presigned R2 GET URL lifetime in seconds (clamped to `[60, 3600]`). |
 | `ENTITLEMENT_CACHE_TTL_SECONDS` | `"300"` | KV TTL in seconds for verified Play Billing tiers (clamped to `[60, 3600]`). |
 | `FREE_REGION_QUOTA` | `"2"` | Maximum distinct regions allowed on the `FREE` tier. |
-| `FREE_MONTHLY_TRIAL_QUOTA` | `"15"` | Combined monthly `/v1/route` + `/v1/search` requests for `FREE` and `PRO_LIFETIME`. |
+| `FREE_MONTHLY_TRIAL_QUOTA` | `"15"` | Combined monthly `/v1/route` + `/v1/search` + `/v1/place` requests for `FREE` and `PRO_LIFETIME`. |
 | `FREE_RATE_LIMIT_PER_MIN` | `"12"` | Per-minute rate limit for `FREE` subjects. |
 | `PRO_RATE_LIMIT_PER_MIN` | `"60"` | Per-minute rate limit for Pro subjects. |
 | `ANDROID_PACKAGE_NAME` | `com.radr.app` | Android package name verified against Play Integrity and Play Billing APIs. |

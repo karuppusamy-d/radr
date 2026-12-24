@@ -10,6 +10,7 @@ import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,9 @@ data class RoutePlanState(
     val isRouting: Boolean = false,
     val error: String? = null,
 ) {
+    // An online result was opened and its coordinates are still being looked up.
+    val isLocating: Boolean get() = isRouting && destination == null
+
     val usedFallback: Boolean get() = route != null && route.rideStyle != requestedStyle
 
     fun canStart(access: EntitlementState): Boolean =
@@ -56,7 +60,9 @@ internal class RoutePreviewPlanner(
 
     fun changeProfile(profile: RiderProfile) {
         val preview = current.value
-        if (preview.profile == profile) {
+        if (preview.isLocating) {
+            current.value = preview.copy(profile = profile)
+        } else if (preview.profile == profile) {
             changeStyle(preview.requestedStyle)
         } else {
             planRoute(preview.destination ?: return, preview.label, profile)
@@ -104,6 +110,20 @@ internal class RoutePreviewPlanner(
                 },
             )
         }
+    }
+
+    // Shows the new place at once, so Start can never launch the previous preview while [locate] waits for a signal.
+    fun planRoute(label: String, profile: RiderProfile, locate: suspend () -> GeoPoint?) {
+        job?.cancel()
+        current.value = RoutePlanState(label = label, profile = profile, isRouting = true)
+        // An installed place is located without waiting, so planRoute can set its own job before launch returns here. Start only after storing this one.
+        val lookup = scope.launch(start = CoroutineStart.LAZY) {
+            val point = locate()
+            ensureActive()
+            if (point == null) current.value = RoutePlanState() else planRoute(point, label, current.value.profile)
+        }
+        job = lookup
+        lookup.start()
     }
 
     fun clear() {
