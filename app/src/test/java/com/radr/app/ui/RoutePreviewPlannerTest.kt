@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -104,6 +105,55 @@ class RoutePreviewPlannerTest {
         assertEquals(RiderProfile.BICYCLE, planner.plan.value.route?.riderProfile)
         planner.clear()
         assertEquals(RoutePlanState(), planner.plan.value)
+    }
+
+    @Test
+    fun openingAnOnlineResultReplacesThePreviewUntilItIsLocated() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        suspend fun open(answer: CompletableDeferred<GeoPoint?>) {
+            planner.planRoute(point, "Beach", motorcycle)
+            runCurrent()
+            planner.planRoute("Palace", motorcycle) { answer.await() }
+            runCurrent()
+            assertEquals("Palace", planner.plan.value.label)
+            assertTrue(planner.plan.value.isLocating)
+            assertFalse(planner.plan.value.canStart(access.value))
+        }
+
+        val palace = GeoPoint(12.3, 76.6)
+        val found = CompletableDeferred<GeoPoint?>()
+        open(found)
+        planner.changeProfile(RiderProfile.BICYCLE)
+        found.complete(palace)
+        runCurrent()
+        assertEquals(palace, planner.plan.value.destination)
+        assertEquals(RiderProfile.BICYCLE, planner.plan.value.route?.riderProfile)
+
+        val missing = CompletableDeferred<GeoPoint?>()
+        open(missing)
+        missing.complete(null)
+        runCurrent()
+        assertEquals(RoutePlanState(), planner.plan.value)
+
+        // Starting a ride or closing the preview clears the plan, and a late answer must not bring it back.
+        val late = CompletableDeferred<GeoPoint?>()
+        open(late)
+        planner.clear()
+        late.complete(palace)
+        runCurrent()
+        assertEquals(RoutePlanState(), planner.plan.value)
+    }
+
+    @Test
+    fun closingThePreviewCancelsTheRouteToAnInstalledPlace() = runTest(UnconfinedTestDispatcher()) {
+        val origin = CompletableDeferred<GeoPoint?>()
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { origin.await() }
+        planner.planRoute("Beach", motorcycle) { point }
+        assertEquals(point, planner.plan.value.destination)
+        planner.clear()
+        origin.complete(point)
+        assertEquals(RoutePlanState(), planner.plan.value)
+        assertEquals(emptyList<RideStyle>(), requests)
     }
 
     @Test

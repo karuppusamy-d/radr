@@ -15,14 +15,15 @@ class InstalledPlacesSearchTest {
     private class FakeDatabase(var answer: Result<List<PlaceSearchResult>>) : PlacesDatabase {
         var closed = false
         override suspend fun search(query: String, focus: LatLon?, limit: Int) = answer
+        override suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int) = answer
         override fun close() {
             closed = true
         }
     }
 
-    private fun place(name: String, score: Double, lat: Double = 12.0, id: Long = 1) = PlaceSearchResult(
+    private fun place(name: String, score: Double, lat: Double = 12.0, id: Long = 1, meters: Double? = null) = PlaceSearchResult(
         id = id, name = name, nameEn = null, category = "poi", kind = "fuel", location = LatLon(lat, 78.0), context = null,
-        isGenericName = false, importance = 0.5, distanceMeters = null, score = score,
+        isGenericName = false, importance = 0.5, distanceMeters = meters, score = score,
     )
 
     private val north = File("north.sqlite")
@@ -39,6 +40,17 @@ class InstalledPlacesSearchTest {
         assertEquals(listOf("Border Fuel", "South Fuel", "North Fuel"), results.map { it.name })
         assertEquals(results.size, results.map { it.id }.toSet().size)
         assertEquals(2, search.search("fuel", null, 2).getOrThrow().size)
+    }
+
+    @Test
+    fun nearestLooksAcrossTheBorder() = runTest {
+        val databases = mapOf(
+            north to FakeDatabase(Result.success(listOf(place("Far", 0.9, lat = 13.0, meters = 9_000.0)))),
+            south to FakeDatabase(Result.success(listOf(place("Near", 0.1, lat = 11.0, meters = 400.0)))),
+        )
+        val search = InstalledPlacesSearch({ listOf(north, south) }, databases::getValue)
+        assertEquals(listOf("Near", "Far"), search.nearest(LatLon(12.0, 78.0), "health", "hospital", 5).getOrThrow().map { it.name })
+        assertEquals("Near", search.nearest(LatLon(12.0, 78.0), "health", "hospital", 1).getOrThrow().single().name)
     }
 
     @Test

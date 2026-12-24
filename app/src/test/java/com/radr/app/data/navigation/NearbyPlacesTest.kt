@@ -1,0 +1,132 @@
+package com.radr.app.data.navigation
+
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.map.MapTokenPaint
+import com.radr.offline.valhalla.LatLon
+import com.radr.offline.valhalla.search.PlaceSearchException
+import com.radr.offline.valhalla.search.PlaceSearchResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NearbyPlacesTest {
+    private val rider = GeoPoint(9.9252, 78.1198)
+    private val now = 1_000_000L
+
+    private fun fix(kmh: Double = 0.0) = LocationFix(rider, 5.0, kmh / 3.6, null, now)
+
+    private suspend fun NearbyPlaces.find(place: NearbyPlace, fix: LocationFix?, lock: Boolean = true) = find(place, lock, { now }) { fix }
+
+    @Test
+    fun asksForTheExactKindAndKeepsNearestFirstOrder() = runTest {
+        var asked: Triple<LatLon, String, String>? = null
+        val nearby = NearbyPlaces { focus, category, kind, _ ->
+            asked = Triple(focus, category, kind)
+            Result.success(listOf(toilet(1, "Toilets", 400.0), toilet(2, "Bus stand toilets", 2_300.0)))
+        }
+
+        val found = nearby.find(NearbyPlace.TOILETS, fix()).getOrThrow()
+
+        assertEquals(Triple(LatLon(9.9252, 78.1198), "toilets", "toilets"), asked)
+        assertEquals(listOf("Toilets", "Bus stand toilets"), found.map { it.title })
+        assertEquals("Toilets, Madurai - 2.3 km (offline)", found[1].subtitle)
+        assertEquals(GeoPoint(9.92, 78.12), found[0].point)
+    }
+
+    @Test
+    fun explainsAMissingLocationWithoutSearching() = runTest {
+        var asked = false
+        val nearby = NearbyPlaces { _, _, _, _ ->
+            asked = true
+            Result.success(emptyList())
+        }
+
+        val failure = nearby.find(NearbyPlace.FUEL, fix = null).exceptionOrNull()
+
+        assertEquals("Turn on location to find the nearest fuel stations.", failure?.message)
+        assertEquals(false, asked)
+    }
+
+    @Test
+    fun aMovingRiderGetsNoListWithoutARunningRide() = runTest {
+        var searches = 0
+        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList<PlaceSearchResult>()).also { searches += 1 } }
+
+        assertEquals(NearbyPlaces.MOVING_MESSAGE, nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0)).exceptionOrNull()?.message)
+        assertEquals(0, searches)
+        assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0), lock = false).isSuccess)
+        assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 5.0)).isSuccess)
+    }
+
+    @Test
+    fun aCancelledSearchNeverAnswers() = runTest {
+        var answered = false
+        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList()) }
+        val search = launch {
+            nearby.find(NearbyPlace.FUEL, lockWhileMoving = true) { runCatching<LocationFix?> { awaitCancellation() }.getOrNull() }
+            answered = true
+        }
+        runCurrent()
+        search.cancel()
+        runCurrent()
+        assertEquals(false, answered)
+    }
+
+    @Test
+    fun pointsToOfflineMapsWhenNoRegionIsInstalled() = runTest {
+        val nearby = NearbyPlaces { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled(null)) }
+
+        val failure = nearby.find(NearbyPlace.POLICE, fix()).exceptionOrNull()
+
+        assertEquals("Download this region in Offline Maps to find police stations near you.", failure?.message)
+    }
+
+    @Test
+    fun everyButtonMatchesARegionPackRule() {
+        val config = Json.parseToJsonElement(File("../tools/region-builder/config/place-categories.json").readText()).jsonObject
+        val pois = config.getValue("pois").jsonObject
+        for (place in NearbyPlace.entries) {
+            val rules = pois.getValue(place.category).jsonObject.getValue("rules").jsonArray
+            assertTrue("$place", rules.any { it.jsonObject.getValue("kind").jsonPrimitive.content == place.kind })
+        }
+    }
+
+    @Test
+    fun everyButtonHasAMapMarker() {
+        assertTrue(MapTokenPaint.POI_KIND_COLORS.keys.containsAll(NearbyPlace.entries.map { it.kind }))
+    }
+
+    @Test
+    fun labelsAtmsAndHouseNumbersReadably() {
+        val place = toilet(3, "SBI", 500.0)
+
+        assertEquals("ATM, Madurai - 0.5 km (offline)", SqliteGeocoder.formatSubtitle(place.copy(category = "atm", kind = "atm")))
+        assertEquals("Address, Madurai - 0.5 km (offline)", SqliteGeocoder.formatSubtitle(place.copy(category = "address", kind = "house")))
+    }
+
+    private fun toilet(id: Long, name: String, meters: Double) = PlaceSearchResult(
+        id = id,
+        name = name,
+        nameEn = null,
+        category = "toilets",
+        kind = "toilets",
+        location = LatLon(9.92, 78.12),
+        context = "Madurai",
+        isGenericName = id == 1L,
+        importance = 0.12,
+        distanceMeters = meters,
+        score = 0.0,
+    )
+}

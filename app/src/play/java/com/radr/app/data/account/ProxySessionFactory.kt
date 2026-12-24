@@ -22,11 +22,7 @@ internal fun createProxySession(context: Context, auth: FirebaseAuthRestClient):
 
     // Keep Firebase and Play Integrity idle until a signed-in rider actually needs the proxy.
     val appCheck by lazy {
-        val options = FirebaseOptions.Builder()
-            .setProjectId(projectId)
-            .setApplicationId(appId)
-            .setApiKey(BuildConfig.FIREBASE_WEB_API_KEY)
-            .build()
+        val options = proxyFirebaseOptions(projectId, appId, BuildConfig.FIREBASE_WEB_API_KEY)
         val app = FirebaseApp.initializeApp(context, options, "radr-proxy")
         FirebaseAppCheck.getInstance(app).apply {
             installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance(), false)
@@ -40,6 +36,15 @@ internal fun createProxySession(context: Context, auth: FirebaseAuthRestClient):
         appCheck = { appCheck.getAppCheckToken(false).await().token },
     )
 }
+
+internal fun proxyFirebaseOptions(projectId: String, appId: String, apiKey: String): FirebaseOptions =
+    FirebaseOptions.Builder()
+        .setProjectId(projectId)
+        .setApplicationId(appId)
+        .setApiKey(apiKey)
+        // Play Integrity reads the project number from here and fails without it. An app ID is 1:<project number>:android:<suffix>.
+        .setGcmSenderId(appId.split(':').getOrNull(1))
+        .build()
 
 private object KeystoreRefreshTokenCipher : RefreshTokenCipher {
     private const val ALIAS = "radr.proxy.refresh.v1"

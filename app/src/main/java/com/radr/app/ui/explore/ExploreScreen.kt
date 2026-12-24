@@ -75,6 +75,7 @@ import com.radr.app.data.map.download.MapDownloadPrompt
 import com.radr.app.data.map.online.NetworkState
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.allowedFor
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
@@ -157,6 +158,8 @@ data class ExploreActions(
     val onApplyPreset: (MapLayerPreset) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
+    val onSearchOnline: (String) -> Unit,
+    val onSearchNearby: (NearbyPlace) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
@@ -190,7 +193,7 @@ fun ExploreScreen(
     var promptHeightPx by remember { mutableIntStateOf(0) }
 
     val navigating = state.isNavigating
-    val planning = !navigating && state.plan.destination != null
+    val planning = !navigating && (state.plan.destination != null || state.plan.isLocating)
     // A moving rider should be watching the road, not choosing a download.
     val showMapPrompt = !navigating && !planning && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
@@ -229,7 +232,8 @@ fun ExploreScreen(
             rider = rider,
             followRider = navigating && followRider,
             cameraPadding = PaddingValues(
-                top = 150.dp,
+                // The search bar, quick chips and nearby buttons are taller than the ride banner.
+                top = if (navigating) 150.dp else 200.dp,
                 bottom = when {
                     navigating || planning -> 230.dp
                     // The card's height depends on how many regions it lists, so clear its measured size plus the credit row.
@@ -277,6 +281,13 @@ fun ExploreScreen(
                     workPin = state.workPin,
                     isFreeRoamActive = state.isFreeRoamActive,
                     actions = actions,
+                )
+                NearbyChips(
+                    selected = null,
+                    onSelect = { place ->
+                        actions.onSearchNearby(place)
+                        showSearch = true
+                    },
                 )
                 PermissionBanner(
                     permissionState = state.permissionState,
@@ -386,12 +397,15 @@ fun ExploreScreen(
                     actions.onClearSearch()
                 },
                 onQuery = actions.onSearchQuery,
+                onSearchOnline = actions.onSearchOnline,
+                onNearby = actions.onSearchNearby,
                 onResult = { result ->
                     showSearch = false
                     actions.onSearchResult(result)
                 },
                 onPin = { pin ->
                     showSearch = false
+                    actions.onClearSearch()
                     actions.onPin(pin)
                 },
                 onSetHomeOrWorkHint = {
@@ -745,6 +759,7 @@ internal fun RoutePreviewSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val meta = when {
+                    plan.isLocating -> "Finding this place..."
                     plan.isRouting -> "Routing (${RadrFormat.profile(profile).lowercase()})..."
                     plan.error != null -> plan.error
                     plan.route != null -> {
@@ -761,7 +776,7 @@ internal fun RoutePreviewSheet(
                     maxLines = 2,
                 )
             }
-            IconButton(onClick = onSaveClick) {
+            IconButton(onClick = onSaveClick, enabled = plan.destination != null) {
                 Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
             }
             IconButton(onClick = onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }

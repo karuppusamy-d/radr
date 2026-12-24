@@ -1,6 +1,6 @@
 # Offline Routing, Search and Rerouting
 
-Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Stadia Maps (Valhalla and Pelias) is still used first when a `STADIA_MAPS_API_KEY` is configured, and the on-device code takes over when there is no key or the request fails.
+Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
 
 This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview" route that ignored the road network, and the hard-coded Chennai origin used when no GPS fix was available.
 
@@ -13,7 +13,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/com/radr/app/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
 | `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
 | `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
-| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Online first, then offline |
+| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
 | Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
@@ -85,7 +85,28 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 ## Offline search
 
-`PmtilesPlaceSearch` indexes the `places` layer at zoom 12 within 40 km and the `pois` layer at zoom 14 within 6 km of the search focus, cached per archive and 0.05 degree cell. Matches score exact over prefix over word-prefix over contains, plus a bonus by place kind, minus 0.6 points per km. Up to 8 results are returned, de-duplicated by name, with a subtitle like "Suburb - 17 km (offline map)". `OfflineFirstGeocoder` uses Pelias when it returns results, otherwise the offline map results followed by the bundled Chennai list.
+`PmtilesPlaceSearch` indexes the `places` layer at zoom 12 within 40 km and the `pois` layer at zoom 14 within 6 km of the search focus, cached per archive and 0.05 degree cell. Matches score exact over prefix over word-prefix over contains, plus a bonus by place kind, minus 0.6 points per km. Up to 8 results are returned, de-duplicated by name, with a subtitle like "Suburb - 17 km (offline map)". `OfflineFirstGeocoder` returns the offline map results followed by the bundled Chennai list.
+
+## Nearby buttons
+
+Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the search bar, and again inside search. A button lists the 15 nearest places of that type, nearest first, from the `places.sqlite` of every installed region, so a closer place across a border comes first. It needs no typing and never goes online, so it uses no monthly requests.
+
+- **One type only**: `NearbyPlaces` asks `SqlitePlaceSearch.nearest` for an exact `category` and `kind`. The kind alone is not enough, because a shop that sells firewood also has the kind `fuel`. Typed words match a whole category instead, so "hospital" also lists clinics and pharmacies, and "police" also lists fire stations.
+- **Range**: 10 km, then 50 km, then 250 km, stopping once the list is full.
+- **While riding**: the 8 km/h motion lockout covers these lists too, because reading one takes the rider's eyes off the road. With no ride or free roam running, a button checks the speed of the GPS fix it uses instead. A list that is already open stays open, and typing has no such check yet.
+- **Location**: distances are measured from a GPS fix under 30 s old, else a new fix, else the last known location, as for routes.
+- **Missing data**: without a location fix or a downloaded region, the list says what to do. An imported `.pmtiles` file has no `places.sqlite`, so the buttons need a downloaded region.
+- **Markers**: the map draws the same types, plus clinics, pharmacies, railway stations, bus stations and airports, as circles from zoom 13 (`MapTokenPaint.POI_KIND_COLORS`). The dot on each button repeats its marker colour. Food, lodging, ATM and bank markers wait until zoom 15 and are drawn underneath, so a busy street does not hide fuel or a hospital (`OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS`). The "Fuel, Emergency & Rider Stops" layer is on by default; a rider who has already changed a layer or picked a preset keeps that choice (`DEFAULT_MAP_OVERLAYS`). Outside downloaded regions the OpenFreeMap tiles supply the same markers by the same rules, except airports, which they keep in a separate layer, and metro stations, which have their own kind. In downloaded regions, markers other than fuel, charging, water, repair, parking and hospitals appear only in packs built with those kinds in `tools/region-builder/config/tile-profile.json`.
+
+## Online search
+
+Every online request uses up the monthly allowance, so typing never goes online. The rider presses Search on the keyboard or taps "Search online for ..." under the results. Repeating the same text does not send a second request unless the first one failed.
+
+- **Suggestions**: `StadiaPeliasGeocoder` calls [`GET /v1/search`](backend-proxy.md#get-v1search) with `mode=autocomplete` and the phone's language. Online places come first, followed by installed-map places with other names.
+- **Coordinates**: autocomplete results have none, so `SearchResult.point` is null until `Geocoder.locate` calls `GET /v1/place` for the place the rider taps. A search, opening its result and the online route therefore use three requests. The route preview shows the new place while the lookup runs; if it fails, the search results stay so the rider can try again without another search.
+- **Problems**: a used-up allowance, too many requests in a minute, an expired sign-in or no connection each show a message above the installed-map results. A limit never looks like "no places found".
+
+A local debug build with its own `STADIA_MAPS_API_KEY` still calls Geocoding v1 search directly, whose results have coordinates.
 
 ## South India map
 

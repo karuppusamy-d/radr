@@ -173,4 +173,17 @@ class ThemeStudioAndWireSettingsTest {
         // Turning suggestions back on ends the snooze as well.
         assertEquals(0L, repo.settings.first().mapPromptSnoozedUntilMs)
     }
+
+    @Test
+    fun markersAreOnUntilTheRiderTurnsThemOff() = runTest {
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "overlays.preferences_pb") },
+        )
+        val repo = RadrPreferencesRepository(store)
+        assertTrue(MapOverlay.POIS in repo.settings.first().mapOverlays)
+
+        repo.toggleOverlay(MapOverlay.POIS)
+        assertEquals(DEFAULT_MAP_OVERLAYS - MapOverlay.POIS, repo.settings.first().mapOverlays)
+    }
 }

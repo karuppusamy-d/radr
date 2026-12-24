@@ -13,6 +13,8 @@ import kotlin.math.abs
 
 interface PlacesDatabase : Closeable {
     suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>>
+
+    suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int): Result<List<PlaceSearchResult>>
 }
 
 // Asks every downloaded region's place index at once and merges the answers into one ranked list.
@@ -22,10 +24,21 @@ class InstalledPlacesSearch(
 ) : Closeable {
     private val databases = LinkedHashMap<File, PlacesDatabase>()
 
-    suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>> {
+    suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>> =
+        merge(limit, compareByDescending<PlaceSearchResult> { it.score }.thenBy { it.distanceMeters ?: 0.0 }) { it.search(query, focus, limit) }
+
+    // The closest hospital can be across the border, so every region is asked.
+    suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int): Result<List<PlaceSearchResult>> =
+        merge(limit, compareBy { it.distanceMeters ?: Double.MAX_VALUE }) { it.nearest(focus, category, kind, limit) }
+
+    private suspend fun merge(
+        limit: Int,
+        order: Comparator<PlaceSearchResult>,
+        ask: suspend (PlacesDatabase) -> Result<List<PlaceSearchResult>>,
+    ): Result<List<PlaceSearchResult>> {
         val current = databases()
         if (current.isEmpty()) return Result.failure(PlaceSearchException.NotInstalled(null))
-        val answers = coroutineScope { current.map { db -> async { db.search(query, focus, limit) } }.awaitAll() }
+        val answers = coroutineScope { current.map { db -> async { ask(db) } }.awaitAll() }
         // One damaged region must not hide the others' places.
         if (answers.all { it.isFailure }) return answers.first()
         val merged = ArrayList<PlaceSearchResult>()
@@ -33,7 +46,7 @@ class InstalledPlacesSearch(
             val fromOthers = merged.toList()
             answer.getOrDefault(emptyList()).filterTo(merged) { place -> fromOthers.none { it.isSamePlace(place) } }
         }
-        val ranked = merged.sortedWith(compareByDescending<PlaceSearchResult> { it.score }.thenBy { it.distanceMeters ?: 0.0 })
+        val ranked = merged.sortedWith(order)
         // Row ids repeat between databases, and the result list needs unique keys.
         return Result.success(ranked.take(limit).mapIndexed { index, place -> place.copy(id = index.toLong()) })
     }
@@ -62,6 +75,8 @@ class InstalledPlacesSearch(
         private val delegate = SqlitePlaceSearch(databaseFile = { file })
 
         override suspend fun search(query: String, focus: LatLon?, limit: Int) = delegate.search(query, focus, limit)
+
+        override suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int) = delegate.nearest(focus, category, kind, limit)
 
         override fun close() = delegate.close()
     }

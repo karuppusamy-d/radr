@@ -1,10 +1,13 @@
 package com.radr.app.domain.navigation
 
+import kotlin.math.roundToInt
+
 data class SearchResult(
     val id: String,
     val title: String,
     val subtitle: String,
-    val point: GeoPoint,
+    // Null for online suggestions, which carry no coordinates until Geocoder.locate looks them up.
+    val point: GeoPoint?,
 )
 
 interface Geocoder {
@@ -12,12 +15,21 @@ interface Geocoder {
         query: String,
         focusPoint: GeoPoint? = null,
     ): Result<List<SearchResult>>
+
+    suspend fun locate(result: SearchResult): Result<GeoPoint> =
+        result.point?.let { Result.success(it) } ?: Result.failure(IllegalStateException("This place has no coordinates"))
 }
 
 object RiderSafetyPolicy {
+    private const val FIX_MAX_AGE_MS = 30_000L
+
     // Blocks free-text search entry while the rider is moving (>= 8 km/h).
     const val MOTION_LOCKOUT_SPEED_KMH: Int = 8
 
     fun isTextEntryLockedOut(currentSpeedKmh: Int): Boolean =
         currentSpeedKmh >= MOTION_LOCKOUT_SPEED_KMH
+
+    // An old fix says nothing about now: a bike parked under cover keeps the speed it arrived with.
+    fun isMoving(fix: LocationFix?, nowEpochMs: Long): Boolean =
+        fix != null && nowEpochMs - fix.timestampEpochMs <= FIX_MAX_AGE_MS && isTextEntryLockedOut((fix.speedMetersPerSecond * 3.6).roundToInt())
 }

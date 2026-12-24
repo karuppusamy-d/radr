@@ -1,6 +1,8 @@
 package com.radr.app.navigation
 
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverType
@@ -36,8 +38,7 @@ class M2GeocoderAndVoiceTest {
         val parsed = StadiaPeliasGeocoder.parsePeliasGeoJson(sampleGeoJson)
         assertEquals(1, parsed.size)
         assertEquals("Marina Beach", parsed[0].title)
-        assertEquals(13.0500, parsed[0].point.latitude, 1e-4)
-        assertEquals(80.2824, parsed[0].point.longitude, 1e-4)
+        assertEquals(GeoPoint(13.0500, 80.2824), parsed[0].point)
 
         // Blank API key uses deterministic local Chennai POIs.
         val offlineGeocoder = StadiaPeliasGeocoder(apiKey = "")
@@ -52,6 +53,13 @@ class M2GeocoderAndVoiceTest {
         assertFalse(RiderSafetyPolicy.isTextEntryLockedOut(7))
         assertTrue(RiderSafetyPolicy.isTextEntryLockedOut(8))
         assertTrue(RiderSafetyPolicy.isTextEntryLockedOut(54))
+
+        val now = 1_000_000L
+        fun fix(kmh: Double, ageMs: Long) = LocationFix(GeoPoint(13.0, 80.2), 5.0, kmh / 3.6, null, now - ageMs)
+        assertTrue(RiderSafetyPolicy.isMoving(fix(40.0, ageMs = 2_000), now))
+        assertFalse(RiderSafetyPolicy.isMoving(fix(5.0, ageMs = 2_000), now))
+        assertFalse(RiderSafetyPolicy.isMoving(fix(40.0, ageMs = 60_000), now))
+        assertFalse(RiderSafetyPolicy.isMoving(null, now))
     }
 
     @Test

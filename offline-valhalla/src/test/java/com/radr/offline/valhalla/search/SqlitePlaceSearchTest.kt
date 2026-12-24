@@ -207,6 +207,28 @@ class SqlitePlaceSearchTest {
     }
 
     @Test
+    fun nearestReturnsOnlyTheExactKindNearestFirst() = runBlocking {
+        val focus = LatLon(13.0, 80.0)
+        val rows = listOf(
+            Place(1, "Clinic next door", "health", "clinic", 13.001, 80.0, 0.9),
+            Place(2, "Pharmacy next door", "health", "pharmacy", 13.001, 80.001, 0.9),
+            Place(3, "Hospital in the next town", "health", "hospital", 13.4, 80.0, 0.9),
+            Place(4, "Hospital across town", "health", "hospital", 13.05, 80.0, 0.1),
+            Place(5, "Hospital four hours away", "health", "hospital", 15.0, 80.0, 0.9),
+            Place(6, "Hospital out of reach", "health", "hospital", 16.0, 80.0, 0.9),
+            Place(7, "Old hospital ruins", "sight", "hospital", 13.002, 80.0, 0.9),
+        )
+        val db = buildDatabase(File(temp.root, "nearest.sqlite"), rows)
+        for (useRtree in listOf(true, false)) {
+            search(db, useRtree).use { searcher ->
+                assertEquals(listOf(4L, 3L, 5L), searcher.nearest(focus, "health", "hospital").getOrThrow().map { it.id })
+                assertEquals(listOf(4L), searcher.nearest(focus, "health", "hospital", limit = 1).getOrThrow().map { it.id })
+                assertEquals(emptyList<Long>(), searcher.nearest(focus, "toilets", "toilets").getOrThrow().map { it.id })
+            }
+        }
+    }
+
+    @Test
     fun nearbyWrapsLongitudeAndBreaksDistanceTiesById() = runBlocking {
         val rows = listOf(
             Place(1, "First", "fuel", "fuel", 0.0, -179.99, 0.5),

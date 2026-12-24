@@ -32,16 +32,7 @@ class SqliteGeocoder(
         return try {
             val focus = focusPoint?.let { LatLon(it.latitude, it.longitude) }
             val places = searchPlaces(trimmed, focus, limit).getOrElse { return Result.failure(it) }
-            Result.success(
-                places.map { result ->
-                    SearchResult(
-                        id = "sqlite:${result.id}",
-                        title = result.name,
-                        subtitle = formatSubtitle(result),
-                        point = GeoPoint(result.location.latitude, result.location.longitude),
-                    )
-                },
-            )
+            Result.success(places.map(::toSearchResult))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -52,11 +43,19 @@ class SqliteGeocoder(
     companion object {
         private const val MIN_QUERY_LENGTH = 2
 
+        internal fun toSearchResult(result: PlaceSearchResult): SearchResult = SearchResult(
+            id = "sqlite:${result.id}",
+            title = result.name,
+            subtitle = formatSubtitle(result),
+            point = GeoPoint(result.location.latitude, result.location.longitude),
+        )
+
         internal fun formatSubtitle(result: PlaceSearchResult): String {
-            val typeLabel = if (result.category == "street") {
-                "Street"
-            } else {
-                result.kind
+            val typeLabel = when {
+                result.category == "street" -> "Street"
+                result.category == "address" -> "Address"
+                result.kind == "atm" -> "ATM"
+                else -> result.kind
                     .trim()
                     .ifEmpty { result.category.trim() }
                     .ifEmpty { "place" }

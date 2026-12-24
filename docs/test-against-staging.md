@@ -59,10 +59,10 @@ To use another backend for one build without editing the file, add `-PRADR_BACKE
 
 ## 4. Test on the phone
 
-Keep this order. The app falls back to installed maps without saying so when the backend fails, so an online test proves nothing once a map covers the area.
+Keep this order. A failed online search shows a message, but a failed online route falls back to installed maps without saying so, so a route test proves nothing once a map covers the area.
 
 1. **Sign in** with a verified email. Guest mode cannot use the backend, and Google sign-in also needs the debug SHA-1 in Firebase ([step 3 of Firebase setup](firebase-setup.md#3-register-the-android-app-and-sha-fingerprints-required-for-google-sign-in)).
-2. **Test online search and routing with no offline map installed.** This needs the `STADIA_MAPS_API_KEY` secret in the `staging` Environment (not in `local.properties`) before the Worker is deployed. Search for a place outside Chennai, because a few Chennai places are built into the app, then plan a route to it. Confirm that the requests reached the Worker in its metrics or logs under **Workers & Pages > staging** in Cloudflare. A free account gets 15 online requests a month, searches and routes combined.
+2. **Test online search and routing with no offline map installed.** This needs the `STADIA_MAPS_API_KEY` secret in the `staging` Environment (not in `local.properties`) before the Worker is deployed. Type a landmark outside Chennai such as "Mysore Palace", because a few Chennai places are built into the app, and press Search on the keyboard; typing alone only searches installed maps. Open the result and plan a route to it. Confirm that the requests reached the Worker in its metrics or logs under **Workers & Pages > staging** in Cloudflare. A free account gets 15 online requests a month; the search, opening its result and the route each use one. For longer tests, raise `FREE_MONTHLY_TRIAL_QUOTA` in the `staging` Environment (at most 100) and deploy again.
 3. **Download a map.** In **Settings > Offline Maps**, refresh the catalog and download Puducherry (about 6 MB).
 4. **Go offline.** Turn on airplane mode, restart the app, and check that the Puducherry map, search and a route within it still work.
 
