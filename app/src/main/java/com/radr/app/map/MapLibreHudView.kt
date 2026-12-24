@@ -29,6 +29,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.radr.app.data.map.MapBounds
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.SidecarColors
@@ -84,9 +85,22 @@ internal fun shouldAutoFitRoute(
     alreadyFitted: Boolean,
 ): Boolean = routePointCount >= 2 && !navigating && !following && !alreadyFitted
 
+// The map is restyled when this changes. Null means it is too early to draw, so the first real key always starts a style.
+internal fun mapStyleKey(regionFiles: List<File>?, basemap: CustomBasemapConfig, extrudeBuildings: Boolean): List<Any>? = regionFiles?.let { files ->
+    listOf(
+        // Other sources draw nothing from the regions, so a finished download must not restyle them.
+        if (basemap.sourceType == BasemapSourceType.AUTOMATIC) files.map { it.absolutePath } else emptyList(),
+        basemap.sourceType.name,
+        basemap.customPmtilesPath,
+        basemap.tileServerKind.name,
+        basemap.tileServerUrl,
+        extrudeBuildings,
+    )
+}
+
 @Composable
 fun MapLibreHudView(
-    // Null until the first disk read, so the map is not styled twice at start-up.
+    // Null until the saved settings and the region list are read, so the map is not styled twice at start-up.
     regionFiles: List<File>?,
     spec: MapRenderSpec,
     routeGeometry: List<GeoPoint>,
@@ -194,15 +208,7 @@ fun MapLibreHudView(
             basemap.normalizedPmtilesUrl() != null ||
             basemap.tileJsonVectorUrl != null
         )
-    val styleKey = listOf(
-        // Other sources draw nothing from the regions, so a finished download must not restyle them.
-        if (basemap.sourceType == BasemapSourceType.AUTOMATIC) regionFiles?.map { it.absolutePath } else emptyList(),
-        basemap.sourceType.name,
-        basemap.customPmtilesPath,
-        basemap.tileServerKind.name,
-        basemap.tileServerUrl,
-        extrudeBuildings,
-    )
+    val styleKey = mapStyleKey(regionFiles, basemap, extrudeBuildings)
     LaunchedEffect(map, styleKey) {
         val readyMap = map ?: return@LaunchedEffect
         val files = regionFiles ?: return@LaunchedEffect

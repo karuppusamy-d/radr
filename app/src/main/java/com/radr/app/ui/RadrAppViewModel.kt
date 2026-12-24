@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -99,6 +101,10 @@ data class ViewCoverage(
     // Zoomed out, OpenFreeMap's highways are drawn over the regions too.
     val showsOnlineRoads: Boolean = false,
 )
+
+// The map draws nothing until it has this list. Drawing before the saved settings are known would send a rider with their own basemap to OpenFreeMap.
+internal fun regionFilesOnceSettingsLoad(installed: Flow<List<InstalledRegion>?>, loadedSpec: Flow<MapRenderSpec?>): Flow<List<File>?> =
+    combine(installed, loadedSpec) { list, spec -> if (spec == null) null else list?.map { it.file } }
 
 data class WatchLinkStatus(
     val checked: Boolean = false,
@@ -142,11 +148,27 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val settingsLoaded: StateFlow<Boolean> = settingsRepo.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val studio: StateFlow<ThemeStudioState> = studioRepo.state.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeStudioState())
 
+    // Phone map uses its own independent theme tokens and custom basemap configuration. Null until the saved settings are read.
+    private val loadedMapSpec: StateFlow<MapRenderSpec?> = combine(settingsRepo.settings, studio) { s, t ->
+        MapRenderSpec(
+            tokens = t.phoneActiveTokens,
+            overlays = s.mapOverlays,
+            baseStyle = s.mapBaseStyle,
+            camera3d = s.camera3d,
+            basemap = s.basemap,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val mapSpec: StateFlow<MapRenderSpec> = loadedMapSpec.filterNotNull().stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true),
+    )
+
     // Null until the first disk read.
     private val installedRegions: StateFlow<List<InstalledRegion>?> = container.installedRegions.regions
     val regions: StateFlow<List<InstalledRegion>> = installedRegions.map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val regionFiles: StateFlow<List<File>?> = installedRegions.map { list -> list?.map { it.file } }
+    val regionFiles: StateFlow<List<File>?> = regionFilesOnceSettingsLoad(installedRegions, loadedMapSpec)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val mapHttpClient: Call.Factory get() = container.mapHttpClient
     val network: StateFlow<NetworkState> = container.connectivity.state
@@ -191,6 +213,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         .mapLatest { (point, list) -> point to if (point == null || list == null) null else container.mapCoverage.covers(point) }
         .flowOn(Dispatchers.IO)
 
+    private val riderMoving = currentFix.map { RiderSafetyPolicy.isMoving(it, System.currentTimeMillis()) }.distinctUntilChanged()
+
     // Guests cannot load the server's catalog, so they are offered the regions we are known to build.
     private val offeredRegions = combine(_regionCatalog, canDownloadRegions) { catalog, signedIn ->
         when {
@@ -202,15 +226,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     val mapPrompt: StateFlow<MapDownloadPrompt> = combine(
-        combine(riderCoverage, network, offeredRegions, ::Triple),
+        combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
         combine(settings, settingsLoaded, entitlement, ::Triple),
         combine(regions, regionDownloads, hiddenDownloadIds, ::Triple),
-    ) { (rider, net, offered), (prefs, loaded, plan), (installed, downloads, hidden) ->
+    ) { (riderState, net, offered), (prefs, loaded, plan), (installed, downloads, hidden) ->
         if (!loaded) return@combine MapDownloadPrompt.Hidden
+        val (rider, moving) = riderState
         MapDownloadPromptPolicy.evaluate(
             MapPromptInputs(
                 rider = rider.first,
                 riderCovered = rider.second,
+                riderMoving = moving,
                 usesAutomaticMap = prefs.basemap.sourceType == BasemapSourceType.AUTOMATIC,
                 suggestMaps = prefs.suggestMaps,
                 snoozedUntilMs = prefs.mapPromptSnoozedUntilMs,
@@ -224,21 +250,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapDownloadPrompt.Hidden)
-
-    // Phone map uses its own independent theme tokens and custom basemap configuration.
-    val mapSpec: StateFlow<MapRenderSpec> = combine(settings, studio) { s, t ->
-        MapRenderSpec(
-            tokens = t.phoneActiveTokens,
-            overlays = s.mapOverlays,
-            baseStyle = s.mapBaseStyle,
-            camera3d = s.camera3d,
-            basemap = s.basemap,
-        )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.Eagerly,
-        MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, true),
-    )
 
     val isFreeRoamActive: StateFlow<Boolean> = NavigationService.isFreeRoam
     val isNavigating: StateFlow<Boolean> = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { running, freeRoam ->

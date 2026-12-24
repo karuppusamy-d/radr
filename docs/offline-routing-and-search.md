@@ -21,7 +21,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 - **Routes inside one region** use that region's Valhalla tiles. When several regions hold both ends of the trip, each is tried in turn.
 - **Routes across a region border** use `PmtilesRoutingProvider`, which joins the roads of every region the trip touches into one graph. This basic router has no Curvy or Scenic styles, because each Valhalla tile set stops at its own region.
-- **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and drops the copies that neighbouring regions share along a border. `PmtilesPlaceSearch` does the same for imported `.pmtiles` files and reads the region around the rider first.
+- **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and lists a place that neighbouring regions share only once. Between two regions, roads with the same name and type count as one when their rows are under 50 km apart, and other places with the same name when they are under 250 m apart. The nearest-place buttons use 50 m instead, so two stations of one brand on either side of a border both show. Imported `.pmtiles` files have no `places.sqlite`; `PmtilesPlaceSearch` searches only one of them, preferring a region that covers the rider.
 
 ## Road graph from tiles
 

@@ -21,6 +21,7 @@ data class MapPromptInputs(
     val rider: GeoPoint?,
     // Null until the downloaded regions have been checked for this position.
     val riderCovered: Boolean?,
+    val riderMoving: Boolean,
     val usesAutomaticMap: Boolean,
     val suggestMaps: Boolean,
     val snoozedUntilMs: Long,
@@ -39,12 +40,15 @@ object MapDownloadPromptPolicy {
 
     fun evaluate(input: MapPromptInputs): MapDownloadPrompt {
         val rider = input.rider ?: return MapDownloadPrompt.Hidden
-        if (!input.usesAutomaticMap) return MapDownloadPrompt.Hidden
+        // A moving rider should be watching the road, also when no ride is running.
+        if (!input.usesAutomaticMap || input.riderMoving) return MapDownloadPrompt.Hidden
         val here = input.offeredRegions
             .filter { it.bbox.contains(rider) && it.regionId !in input.installedBuildDates }
             // Neighbours' boxes overlap; the smallest one is the likeliest match.
             .sortedBy { (it.bbox.maxLon - it.bbox.minLon) * (it.bbox.maxLat - it.bbox.minLat) }
-        val running = here.mapNotNull { input.downloads[it.regionId] }.firstOrNull { it.status != RegionDownloadStatus.COMPLETED }
+        // A paused or failed download waits for the rider, so it counts as a reminder.
+        val running = here.mapNotNull { input.downloads[it.regionId] }
+            .firstOrNull { it.isActive || (input.suggestMaps && it.status != RegionDownloadStatus.COMPLETED) }
         if (running != null) {
             return if (running.regionId in input.hiddenProgressIds) MapDownloadPrompt.Hidden else MapDownloadPrompt.InProgress(running)
         }

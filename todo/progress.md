@@ -12,6 +12,8 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] With a staging account and a `play` build (`docs/test-against-staging.md`), download two neighbouring region packs from the map prompt. Check the join along the real clipped border, the progress card, the start after sign-in, and the free limit card. So far these ran only on rectangular test extracts and in unit tests.
 - [ ] Offline routes that cross a region border use the basic `PmtilesRoutingProvider`, without Curvy or Scenic. Decide whether to build overlapping or merged Valhalla tiles in `tools/region-builder/`.
 - [x] Show main highways inside downloaded regions when zoomed out below zoom 6. The regions lack most of them there, so the online ones are drawn on top (`OfflineMapStyleBuilder.kt`, `OfflineMapCoverage.kt`).
+- [ ] Put search scores from different regions on one scale. The text part is relative to the best hit in each region's own database, so a weak match far away can outrank a better one nearby (`InstalledPlacesSearch.kt`, `PlaceRanking.kt`, and the same formula in `tools/region-builder/radr_region_builder/places.py`).
+- [ ] Refuse redirects of OpenFreeMap tile requests to another host. The tile list's address is checked, but `mapHttpClient` follows redirects, so OpenFreeMap could pass tile positions on. It sends none today, and custom map sources may need theirs (`OpenFreeMapTiles.kt`, `AppContainer.kt`).
 - [ ] Show those highways with no signal too: add trunk roads at zoom 5 in `tools/region-builder/radr_region_builder/maptiles.py`, then rebuild and publish every pack.
 
 ### M0 - Feasibility Spike

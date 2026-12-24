@@ -56,7 +56,44 @@ class InstalledPlacesSearchTest {
     @Test
     fun namesakesInsideOneRegionStaySeparate() = runTest {
         val db = FakeDatabase(Result.success(listOf(place("Shell", 0.9), place("Shell", 0.8, id = 2))))
-        assertEquals(2, InstalledPlacesSearch({ listOf(north) }, { db }).search("shell", null, 8).getOrThrow().size)
+        val search = InstalledPlacesSearch({ listOf(north) }, { db })
+        assertEquals(2, search.search("shell", null, 8).getOrThrow().size)
+        assertEquals(2, search.nearest(LatLon(12.0, 78.0), "auto", "fuel", 5).getOrThrow().size)
+    }
+
+    @Test
+    fun nearestKeepsSameBrandStationsOnEitherSideOfTheBorder() = runTest {
+        val shared = place("Indian Oil", 0.9, meters = 100.0)
+        val databases = mapOf(
+            north to FakeDatabase(Result.success(listOf(shared))),
+            // About 165 m further on, across the border.
+            south to FakeDatabase(Result.success(listOf(shared, place("Indian Oil", 0.8, lat = 12.0015, id = 2, meters = 265.0)))),
+        )
+        val results = InstalledPlacesSearch({ listOf(north, south) }, databases::getValue).nearest(LatLon(12.0, 78.0), "auto", "fuel", 5)
+        assertEquals(listOf(100.0, 265.0), results.getOrThrow().map { it.distanceMeters })
+    }
+
+    @Test
+    fun aHighwayCrossingTheBorderIsListedOnce() = runTest {
+        fun highway(score: Double, lat: Double) = place("Hosur Road", score, lat).copy(category = "street", kind = "trunk")
+        val databases = mapOf(
+            north to FakeDatabase(Result.success(listOf(highway(0.8, 12.8), place("Border Fuel", 0.6)))),
+            // The same station, mapped 110 m away in the other region's copy.
+            south to FakeDatabase(Result.success(listOf(highway(0.9, 12.7), place("Border Fuel", 0.5, lat = 12.001)))),
+        )
+        val results = InstalledPlacesSearch({ listOf(north, south) }, databases::getValue).search("hosur", null, 8).getOrThrow()
+        assertEquals(listOf("Hosur Road", "Border Fuel"), results.map { it.name })
+        assertEquals(12.7, results.first().location.latitude, 0.0)
+    }
+
+    @Test
+    fun sameNamedRoadsInDifferentCitiesAreBothListed() = runTest {
+        fun road(lat: Double) = place("MG Road", 0.8, lat).copy(category = "street", kind = "primary")
+        val databases = mapOf(
+            north to FakeDatabase(Result.success(listOf(road(12.97)))),
+            south to FakeDatabase(Result.success(listOf(road(9.97)))),
+        )
+        assertEquals(2, InstalledPlacesSearch({ listOf(north, south) }, databases::getValue).search("mg road", null, 8).getOrThrow().size)
     }
 
     @Test

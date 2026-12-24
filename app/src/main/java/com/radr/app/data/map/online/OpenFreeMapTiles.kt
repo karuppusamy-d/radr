@@ -13,6 +13,8 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketException
 
 // OpenFreeMap's tile address carries a build date that changes, so the map style uses a fixed local address and this gate fills in the real one.
 class OpenFreeMapTiles(
@@ -53,8 +55,10 @@ class OpenFreeMapTiles(
         val fetched = try {
             fetchTemplate(chain)
         } catch (e: IOException) {
-            // Yesterday's address usually still works, which beats a blank map.
-            return current ?: throw e
+            // Yesterday's address usually still works, which beats a blank map, unless a tile has just gone missing there.
+            if (current != null && current !== stale) return current
+            // MapLibre never retries a plain IOException, so one bad answer (a busy server, a Wi-Fi sign-in page, a cut-off reply) would leave the map blank.
+            throw if (e is InterruptedIOException) e else SocketException(e.message).apply { initCause(e) }
         }
         Template(fetched, nowMs()).also { template = it }
     }

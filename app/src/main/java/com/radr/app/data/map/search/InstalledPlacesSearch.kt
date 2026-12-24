@@ -1,6 +1,7 @@
 package com.radr.app.data.map.search
 
 import com.radr.offline.valhalla.LatLon
+import com.radr.offline.valhalla.search.PlaceRanking
 import com.radr.offline.valhalla.search.PlaceSearchException
 import com.radr.offline.valhalla.search.PlaceSearchResult
 import com.radr.offline.valhalla.search.SqlitePlaceSearch
@@ -9,7 +10,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.io.Closeable
 import java.io.File
-import kotlin.math.abs
 
 interface PlacesDatabase : Closeable {
     suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>>
@@ -25,14 +25,15 @@ class InstalledPlacesSearch(
     private val databases = LinkedHashMap<File, PlacesDatabase>()
 
     suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>> =
-        merge(limit, compareByDescending<PlaceSearchResult> { it.score }.thenBy { it.distanceMeters ?: 0.0 }) { it.search(query, focus, limit) }
+        merge(limit, SAME_PLACE_METERS, compareByDescending<PlaceSearchResult> { it.score }.thenBy { it.distanceMeters ?: 0.0 }) { it.search(query, focus, limit) }
 
-    // The closest hospital can be across the border, so every region is asked.
+    // The closest hospital can be across the border, so every region is asked. Two pumps of one brand can face each other there, so only exact copies are dropped.
     suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int): Result<List<PlaceSearchResult>> =
-        merge(limit, compareBy { it.distanceMeters ?: Double.MAX_VALUE }) { it.nearest(focus, category, kind, limit) }
+        merge(limit, SAME_SPOT_METERS, compareBy { it.distanceMeters ?: Double.MAX_VALUE }) { it.nearest(focus, category, kind, limit) }
 
     private suspend fun merge(
         limit: Int,
+        samePlaceMeters: Double,
         order: Comparator<PlaceSearchResult>,
         ask: suspend (PlacesDatabase) -> Result<List<PlaceSearchResult>>,
     ): Result<List<PlaceSearchResult>> {
@@ -41,14 +42,15 @@ class InstalledPlacesSearch(
         val answers = coroutineScope { current.map { db -> async { ask(db) } }.awaitAll() }
         // One damaged region must not hide the others' places.
         if (answers.all { it.isFailure }) return answers.first()
-        val merged = ArrayList<PlaceSearchResult>()
-        for (answer in answers) {
-            val fromOthers = merged.toList()
-            answer.getOrDefault(emptyList()).filterTo(merged) { place -> fromOthers.none { it.isSamePlace(place) } }
+        val best = answers.flatMapIndexed { region, answer -> answer.getOrDefault(emptyList()).map { region to it } }
+            .sortedWith(compareBy(order) { it.second })
+        val merged = ArrayList<Pair<Int, PlaceSearchResult>>()
+        for ((region, place) in best) {
+            // Each region has already dropped its own duplicates.
+            if (merged.none { (other, kept) -> other != region && kept.isSamePlace(place, samePlaceMeters) }) merged += region to place
         }
-        val ranked = merged.sortedWith(order)
         // Row ids repeat between databases, and the result list needs unique keys.
-        return Result.success(ranked.take(limit).mapIndexed { index, place -> place.copy(id = index.toLong()) })
+        return Result.success(merged.take(limit).mapIndexed { index, (_, place) -> place.copy(id = index.toLong()) })
     }
 
     override fun close() {
@@ -65,11 +67,11 @@ class InstalledPlacesSearch(
         files.map { file -> databases.getOrPut(file) { open(file) } }
     }
 
-    // Neighbouring regions share a border strip, so both list the places in it.
-    private fun PlaceSearchResult.isSamePlace(other: PlaceSearchResult): Boolean =
+    // Neighbouring regions share a border strip, so both list the places in it. A highway gets one row per region, often far apart, but a namesake in another city is a different road.
+    private fun PlaceSearchResult.isSamePlace(other: PlaceSearchResult, samePlaceMeters: Double): Boolean =
         category == other.category && name.equals(other.name, ignoreCase = true) &&
-            abs(location.latitude - other.location.latitude) < SAME_PLACE_DEG &&
-            abs(location.longitude - other.location.longitude) < SAME_PLACE_DEG
+            (category != CATEGORY_STREET || kind == other.kind) &&
+            PlaceRanking.haversineMeters(location, other.location) < if (category == CATEGORY_STREET) SAME_STREET_METERS else samePlaceMeters
 
     private class SqlitePlacesDatabase(file: File) : PlacesDatabase {
         private val delegate = SqlitePlaceSearch(databaseFile = { file })
@@ -82,6 +84,9 @@ class InstalledPlacesSearch(
     }
 
     private companion object {
-        const val SAME_PLACE_DEG = 0.0005
+        const val CATEGORY_STREET = "street"
+        const val SAME_STREET_METERS = 50_000.0
+        const val SAME_PLACE_METERS = 250.0
+        const val SAME_SPOT_METERS = 50.0
     }
 }

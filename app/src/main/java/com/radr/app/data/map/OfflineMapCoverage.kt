@@ -11,6 +11,7 @@ import java.io.Closeable
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.atan
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
@@ -52,13 +53,7 @@ class OfflineMapCoverage(
         val archives = archives()
         if (archives.isEmpty()) return false
         val n = (1L shl z).toDouble()
-        return SAMPLE_STEPS.all { fy ->
-            SAMPLE_STEPS.all { fx ->
-                val wx = (x + fx) / n
-                val wy = (y + fy) / n
-                archives.any { covers(it, wx, wy, z) }
-            }
-        }
+        return !hasHole(archives, x / n, (x + 1) / n, y / n, (y + 1) / n, z)
     }
 
     // One region when it fills the tile on its own, otherwise every region that touches it.
@@ -76,28 +71,25 @@ class OfflineMapCoverage(
     }
 
     fun coverageOf(bounds: MapBounds, zoom: Double): MapCoverage {
-        val archives = archives()
+        val z = floor(zoom).toInt().coerceIn(0, DETAIL_ZOOM)
+        // MapLibre draws nothing from an archive below its first zoom.
+        val archives = archives().filter { zoom >= it.archive.header.minZoom }
         if (archives.isEmpty()) return MapCoverage.NONE
         val x0 = worldX(bounds.west)
         val x1 = worldX(bounds.east)
         val y0 = worldY(bounds.north)
         val y1 = worldY(bounds.south)
-        val z = floor(zoom).toInt().coerceIn(0, DETAIL_ZOOM)
         val used = LinkedHashSet<File>()
-        var covered = 0
-        var total = 0
         for (fy in SAMPLE_STEPS) {
             for (fx in SAMPLE_STEPS) {
-                total++
                 val hits = archives.filter { covers(it, x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy, z) }
-                if (hits.isNotEmpty()) covered++
                 hits.forEach { used += it.file }
             }
         }
-        val level = when (covered) {
-            0 -> CoverageLevel.NONE
-            total -> CoverageLevel.FULL
-            else -> CoverageLevel.PARTIAL
+        val level = when {
+            used.isEmpty() -> CoverageLevel.NONE
+            hasHole(archives, x0, x1, y0, y1, z) -> CoverageLevel.PARTIAL
+            else -> CoverageLevel.FULL
         }
         return MapCoverage(level, archives.map { it.file }.filter { it in used })
     }
@@ -145,6 +137,59 @@ class OfflineMapCoverage(
         return shape.contains(worldX * n - tx, worldY * n - ty)
     }
 
+    // Scans rows across the area; along a row the covered stretches are exact, so a hole cannot slip between sample points.
+    private fun hasHole(archives: List<OpenArchive>, x0: Double, x1: Double, y0: Double, y1: Double, z: Int): Boolean {
+        val sliver = SLIVER / (1 shl z)
+        for (row in 0 until SCAN_ROWS) {
+            val y = y0 + (y1 - y0) * (row + 0.5) / SCAN_ROWS
+            val spans = ArrayList<Span>()
+            archives.forEach { addSpans(it, y, x0, x1, z, spans) }
+            if (!hasGap(spans, x0, x1, 2 * sliver)) continue
+            // A coast running along the row leaves a long but hairline gap, which the rows just above and below fill.
+            archives.forEach {
+                addSpans(it, y - sliver, x0, x1, z, spans)
+                addSpans(it, y + sliver, x0, x1, z, spans)
+            }
+            if (hasGap(spans, x0, x1, 2 * sliver)) return true
+        }
+        return false
+    }
+
+    private fun hasGap(spans: MutableList<Span>, x0: Double, x1: Double, tolerance: Double): Boolean {
+        spans.sortBy { it.from }
+        var reached = x0
+        for (span in spans) {
+            if (span.from - reached > tolerance) return true
+            reached = maxOf(reached, span.to)
+        }
+        return x1 - reached > tolerance
+    }
+
+    private fun addSpans(open: OpenArchive, worldY: Double, x0: Double, x1: Double, zoom: Int, out: MutableList<Span>) {
+        val header = open.archive.header
+        if (worldY < 0.0 || worldY >= 1.0 || zoom < header.minZoom) return
+        var from = maxOf(x0, 0.0)
+        var to = minOf(x1, 1.0)
+        if (header.hasBounds) {
+            if (worldY < worldY(header.maxLatitude) || worldY > worldY(header.minLatitude)) return
+            from = maxOf(from, worldX(header.minLongitude))
+            to = minOf(to, worldX(header.maxLongitude))
+        }
+        if (from >= to) return
+        val z = minOf(zoom, header.maxZoom)
+        val n = 1 shl z
+        val ty = floor(worldY * n).toInt()
+        for (tx in floor(from * n).toInt()..(ceil(to * n).toInt() - 1)) {
+            shapeOf(open, z, tx, ty).spansAt(worldY * n - ty) { a, b ->
+                val left = maxOf(from, (tx + a) / n)
+                val right = minOf(to, (tx + b) / n)
+                if (left < right) out += Span(left, right)
+            }
+        }
+    }
+
+    private class Span(val from: Double, val to: Double)
+
     private fun shapeOf(open: OpenArchive, z: Int, x: Int, y: Int): TileShape {
         val key = ShapeKey(open.key, z, x, y)
         synchronized(cacheLock) { shapes[key]?.let { return it } }
@@ -163,6 +208,37 @@ class OfflineMapCoverage(
             if (polygons.isEmpty()) return false
             // Land and sea are simplified apart, which leaves hairline gaps along coasts that are not holes in the map.
             return SLIVER_OFFSETS.any { (dx, dy) -> polygons.any { it.contains(fx + dx, fy + dy) } }
+        }
+
+        // Reports the covered stretches of one row, in tile fractions.
+        inline fun spansAt(fy: Double, span: (from: Double, to: Double) -> Unit) {
+            if (whole) return span(0.0, 1.0)
+            for (polygon in polygons) {
+                val crossings = polygon.crossingsAt(fy * polygon.extent)
+                for (i in 0 until crossings.size - 1 step 2) {
+                    val from = (crossings[i] / polygon.extent).coerceIn(0.0, 1.0)
+                    val to = (crossings[i + 1] / polygon.extent).coerceIn(0.0, 1.0)
+                    if (from < to) span(from, to)
+                }
+            }
+        }
+
+        private fun Polygon.crossingsAt(py: Double): List<Double> {
+            val crossings = ArrayList<Double>()
+            for (ring in rings) {
+                var j = ring.size / 2 - 1
+                for (i in 0 until ring.size / 2) {
+                    val yi = ring[i * 2 + 1]
+                    val yj = ring[j * 2 + 1]
+                    if ((yi > py) != (yj > py)) {
+                        val xi = ring[i * 2]
+                        crossings += (ring[j * 2] - xi).toDouble() * (py - yi) / (yj - yi) + xi
+                    }
+                    j = i
+                }
+            }
+            crossings.sort()
+            return crossings
         }
 
         private fun Polygon.contains(fx: Double, fy: Double): Boolean {
@@ -215,6 +291,8 @@ class OfflineMapCoverage(
         // Ends sit just inside the edges so a thin uncovered strip along a border still counts as a hole.
         private val SAMPLE_STEPS = listOf(0.01, 0.13, 0.25, 0.38, 0.5, 0.62, 0.75, 0.87, 0.99)
         private const val SLIVER = 0.004
+        // With the sliver allowance, only flat strips under about 1.2% of a tile (30 m at zoom 14) can pass as covered; a wider one could hide a road.
+        private const val SCAN_ROWS = 256
         private val SLIVER_OFFSETS = listOf(0.0 to 0.0, SLIVER to 0.0, -SLIVER to 0.0, 0.0 to SLIVER, 0.0 to -SLIVER)
 
         private fun worldX(lon: Double): Double = (lon + 180.0) / 360.0
