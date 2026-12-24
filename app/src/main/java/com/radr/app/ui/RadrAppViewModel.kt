@@ -17,6 +17,7 @@ import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
@@ -73,6 +74,8 @@ data class SearchState(
     val error: String? = null,
     // True while these results cover installed maps only and an online search could add more.
     val canSearchOnline: Boolean = false,
+    // Set when the results come from a nearby button instead of typed text.
+    val nearby: NearbyPlace? = null,
 )
 
 data class WatchLinkStatus(
@@ -273,6 +276,22 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun searchNearby(place: NearbyPlace) {
+        searchJob?.cancel()
+        onlineQuery = null
+        if (isMotionLocked.value) {
+            _search.value = SearchState(nearby = place, error = NEARBY_LOCK_MESSAGE)
+            return
+        }
+        _search.value = SearchState(nearby = place, isSearching = true)
+        searchJob = viewModelScope.launch {
+            _search.value = container.nearbyPlaces.find(place, searchFocus()).fold(
+                onSuccess = { SearchState(nearby = place, results = it) },
+                onFailure = { SearchState(nearby = place, error = it.message) },
+            )
+        }
+    }
+
     private fun startSearch(query: String, find: suspend (String) -> SearchState) {
         val trimmed = query.trim()
         searchJob?.cancel()
@@ -285,7 +304,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             _search.value = SearchState(query = trimmed)
             return
         }
-        _search.value = _search.value.copy(query = trimmed, isSearching = true, error = null)
+        val shown = _search.value.takeIf { it.nearby == null } ?: SearchState()
+        _search.value = shown.copy(query = trimmed, isSearching = true, error = null)
         searchJob = viewModelScope.launch { _search.value = find(trimmed) }
     }
 
@@ -572,6 +592,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         const val SEARCH_DEBOUNCE_MS = 350L
         private const val IDLE_FIX_INTERVAL_MS = 2_000L
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
+        const val NEARBY_LOCK_MESSAGE = "Stop riding to see places near you."
         const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
     }
 }

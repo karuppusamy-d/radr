@@ -73,23 +73,23 @@ class SqlitePlaceSearch(
         limit: Int = DEFAULT_LIMIT,
     ): Result<List<PlaceSearchResult>> {
         if (limit <= 0 || radiusKm <= 0.0 || !radiusKm.isFinite()) return Result.success(emptyList())
+        return query { current -> queryNearbyRows(current, focus, radiusKm, category, limit).map { it.toResult() } }
+    }
+
+    /** Finds the [limit] nearest places of one exact [kind], nearest first, up to [NEAREST_MAX_RADIUS_KM] away. */
+    suspend fun nearest(
+        focus: LatLon,
+        kind: String,
+        limit: Int = DEFAULT_LIMIT,
+    ): Result<List<PlaceSearchResult>> {
+        if (limit <= 0) return Result.success(emptyList())
         return query { current ->
-            val rows = queryNearbyRows(current, focus, radiusKm, category, limit)
-            rows.map { (candidate, distance) ->
-                PlaceSearchResult(
-                    id = candidate.id,
-                    name = candidate.name,
-                    nameEn = candidate.nameEn,
-                    category = candidate.category,
-                    kind = candidate.kind,
-                    location = candidate.location,
-                    context = candidate.context,
-                    isGenericName = candidate.isGenericName,
-                    importance = candidate.importance,
-                    distanceMeters = distance,
-                    score = 0.0,
-                )
+            var rows = emptyList<Neighbor>()
+            for (radiusKm in CATEGORY_RADII_KM) {
+                rows = queryNearbyRows(current, focus, radiusKm, category = null, limit = limit, kind = kind)
+                if (rows.size >= limit) break
             }
+            rows.map { it.toResult() }
         }
     }
 
@@ -198,6 +198,7 @@ class SqlitePlaceSearch(
         radiusKm: Double,
         category: String?,
         limit: Int,
+        kind: String? = null,
     ): List<Neighbor> {
         val angle = radiusKm * 1_000 / PlaceRanking.EARTH_RADIUS_METERS
         val dLat = Math.toDegrees(angle)
@@ -217,6 +218,7 @@ class SqlitePlaceSearch(
             statement.bindDouble(3, if (wraps) -180.0 else focus.longitude - dLon)
             statement.bindDouble(4, if (wraps) 180.0 else focus.longitude + dLon)
             if (category != null) statement.bindText(5, category) else statement.bindNull(5)
+            if (kind != null) statement.bindText(6, kind) else statement.bindNull(6)
             while (statement.step()) {
                 val location = LatLon(statement.getDouble(6), statement.getDouble(7))
                 val distance = PlaceRanking.haversineMeters(focus, location)
@@ -230,7 +232,21 @@ class SqlitePlaceSearch(
         return results.sortedWith(nearest)
     }
 
-    private data class Neighbor(val place: PlaceCandidate, val distance: Double)
+    private data class Neighbor(val place: PlaceCandidate, val distance: Double) {
+        fun toResult(): PlaceSearchResult = PlaceSearchResult(
+            id = place.id,
+            name = place.name,
+            nameEn = place.nameEn,
+            category = place.category,
+            kind = place.kind,
+            location = place.location,
+            context = place.context,
+            isGenericName = place.isGenericName,
+            importance = place.importance,
+            distanceMeters = distance,
+            score = 0.0,
+        )
+    }
 
     private suspend fun <T> query(block: (Opened) -> T): Result<T> = withContext(dispatcher) {
         var path: String? = null
@@ -368,10 +384,11 @@ class SqlitePlaceSearch(
     companion object {
         const val DEFAULT_LIMIT: Int = 8
         const val DEFAULT_NEARBY_RADIUS_KM: Double = 10.0
+        const val NEAREST_MAX_RADIUS_KM: Double = 250.0
 
         private const val DEFAULT_POOL_LIMIT = 200
         private const val MIN_CATEGORY_POOL = 24
-        private val CATEGORY_RADII_KM = doubleArrayOf(10.0, 50.0, 250.0)
+        private val CATEGORY_RADII_KM = doubleArrayOf(10.0, 50.0, NEAREST_MAX_RADIUS_KM)
         private val NON_POI_CATEGORIES = setOf("settlement", "street")
 
         private const val PLACE_COLUMNS =
@@ -404,10 +421,10 @@ class SqlitePlaceSearch(
         private const val NEARBY_RTREE_SQL =
             "SELECT $PLACE_COLUMNS FROM places_rtree r JOIN places p ON p.id = r.id " +
                 "WHERE r.max_lat >= ?1 AND r.min_lat <= ?2 AND r.max_lon >= ?3 AND r.min_lon <= ?4 " +
-                "AND (?5 IS NULL OR p.category = ?5)"
+                "AND (?5 IS NULL OR p.category = ?5) AND (?6 IS NULL OR p.kind = ?6)"
 
         private const val NEARBY_INDEX_SQL =
             "SELECT $PLACE_COLUMNS FROM places p WHERE p.lat BETWEEN ?1 AND ?2 AND p.lon BETWEEN ?3 AND ?4 " +
-                "AND (?5 IS NULL OR p.category = ?5)"
+                "AND (?5 IS NULL OR p.category = ?5) AND (?6 IS NULL OR p.kind = ?6)"
     }
 }

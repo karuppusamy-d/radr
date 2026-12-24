@@ -73,6 +73,7 @@ import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
@@ -144,6 +145,7 @@ data class ExploreActions(
     val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
     val onSearchOnline: (String) -> Unit,
+    val onSearchNearby: (NearbyPlace) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
@@ -251,6 +253,13 @@ fun ExploreScreen(
                     workPin = state.workPin,
                     isFreeRoamActive = state.isFreeRoamActive,
                     actions = actions,
+                )
+                NearbyChips(
+                    selected = null,
+                    onSelect = { place ->
+                        actions.onSearchNearby(place)
+                        showSearch = true
+                    },
                 )
                 PermissionBanner(
                     permissionState = state.permissionState,
@@ -364,6 +373,7 @@ fun ExploreScreen(
                 },
                 onQuery = actions.onSearchQuery,
                 onSearchOnline = actions.onSearchOnline,
+                onNearby = actions.onSearchNearby,
                 onResult = { result ->
                     showSearch = false
                     actions.onSearchResult(result)

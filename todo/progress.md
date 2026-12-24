@@ -62,6 +62,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Add a unit test for `NavigationService.watchForReroute` timing (4 s wait, 12 s cooldown); it is only covered on the emulator today.
 - [x] On the first fix, `RouteTracker` could match either leg of a route that goes out and back along the same line and then report arrival at the start; matches are now measured from the start of the route, the same rule that keeps cloverleaf loops on route (`data/navigation/RouteTracker.kt`).
 - [ ] Pass the rider's course when planning from Explore while moving, as rerouting already does (`ui/RadrAppViewModel.kt`).
+- [ ] Make bank short names find their branches and ATMs: "sbi atm" misses nearby ATMs because the map data names them "State Bank of India". Add short names (SBI, IOB, BOB and so on) as `alt_names` in the region builder (`tools/region-builder/radr_region_builder/places.py`).
 
 ### v1 architecture
 - [x] Milestone 1: Lock in v1 open-core architecture (`docs/v1-open-core-architecture.md`), add `LICENSE` (GPLv3), `CLA.md`, `TRADEMARK.md`, split `:app` into `foss` and `play` Gradle flavors, strip `STADIA_MAPS_API_KEY` from release APKs, and introduce the `EntitlementRepository` boundary.

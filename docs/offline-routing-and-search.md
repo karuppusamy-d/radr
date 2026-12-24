@@ -83,6 +83,16 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 `PmtilesPlaceSearch` indexes the `places` layer at zoom 12 within 40 km and the `pois` layer at zoom 14 within 6 km of the search focus, cached per archive and 0.05 degree cell. Matches score exact over prefix over word-prefix over contains, plus a bonus by place kind, minus 0.6 points per km. Up to 8 results are returned, de-duplicated by name, with a subtitle like "Suburb - 17 km (offline map)". `OfflineFirstGeocoder` returns the offline map results followed by the bundled Chennai list.
 
+## Nearby buttons
+
+Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the search bar, and again inside search. A button lists the 15 nearest places of that type, nearest first, from the installed region's `places.sqlite`. It needs no typing and never goes online, so it uses no monthly requests.
+
+- **One type only**: `NearbyPlaces` asks `SqlitePlaceSearch.nearest` for an exact `kind`. Typed words match a whole category instead, so "hospital" also lists clinics and pharmacies, and "police" also lists fire stations.
+- **Range**: 10 km, then 50 km, then 250 km, stopping once the list is full.
+- **While riding**: the 8 km/h motion lockout covers these lists too, because reading one takes the rider's eyes off the road.
+- **Missing data**: without a location fix or a downloaded region, the list says what to do. An imported `.pmtiles` file has no `places.sqlite`, so the buttons need a downloaded region.
+- **Markers**: the map draws the same types, plus clinics and pharmacies, as circles from zoom 13 (`MapTokenPaint.POI_KIND_COLORS`). The dot on each button repeats its marker colour. Food, lodging, ATM and bank markers wait until zoom 15 and are drawn underneath, so a busy street does not hide fuel or a hospital (`OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS`). Markers other than fuel, charging, water, repair, parking and hospitals appear only in packs built with those kinds in `tools/region-builder/config/tile-profile.json`.
+
 ## Online search
 
 Every online request uses up the monthly allowance, so typing never goes online. The rider presses Search on the keyboard or taps "Search online for ..." under the results. Repeating the same text does not send a second request unless the first one failed.
