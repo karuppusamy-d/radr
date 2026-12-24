@@ -50,11 +50,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.io.File
 
 // Foreground service (location type) owning active navigation, route persistence, and Sidecar publishing while locked.
 class NavigationService : Service() {
@@ -76,9 +74,6 @@ class NavigationService : Service() {
     @Volatile private var rerouteNote: String? = null
 
     @Volatile
-    private var activeRegionFile: File? = null
-
-    @Volatile
     private var latestStudio: ThemeStudioState? = null
 
     private val rideRecorder = RideRecorder()
@@ -91,12 +86,6 @@ class NavigationService : Service() {
         themeStudioRepository = container.themeStudioRepository
         wakeLock = NavigationWakeLockController.forContext(applicationContext)
         ensureNotificationChannel()
-        serviceScope.launch {
-            preferencesRepository.settings
-                .map { it.activeRegionFileName }
-                .distinctUntilChanged()
-                .collect { name -> activeRegionFile = container.offlineRegionStore.resolveActiveRegion(name)?.file }
-        }
         serviceScope.launch {
             themeStudioRepository.state.collect { studio ->
                 latestStudio = studio
@@ -223,7 +212,7 @@ class NavigationService : Service() {
         val container = applicationContext.appContainer
         val transport = container.sidecarTransport
         corridorExtractor?.close()
-        val extractor = PmtilesCorridorExtractor { activeRegionFile }
+        val extractor = PmtilesCorridorExtractor { center -> container.mapCoverage.bestFileFor(center) }
         corridorExtractor = extractor
         lateinit var newCoordinator: NavigationSessionCoordinator
         newCoordinator = NavigationSessionCoordinator(
@@ -338,7 +327,7 @@ class NavigationService : Service() {
         val container = applicationContext.appContainer
         val transport = container.sidecarTransport
         corridorExtractor?.close()
-        val extractor = PmtilesCorridorExtractor { activeRegionFile }
+        val extractor = PmtilesCorridorExtractor { center -> container.mapCoverage.bestFileFor(center) }
         corridorExtractor = extractor
 
         lateinit var newCoordinator: NavigationSessionCoordinator

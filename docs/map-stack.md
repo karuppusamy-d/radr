@@ -39,16 +39,29 @@ Phones download only their own ABI from an app bundle, so the store download is 
 - **No caching for remote files.** PMTiles sources get no offline packs and no tile cache. Never stream `pmtiles://https://...` during a ride; download the whole region file first.
 - **Making a region file.** Cut it from a Protomaps basemap build: `pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles region.pmtiles --bbox=MIN_LON,MIN_LAT,MAX_LON,MAX_LAT --maxzoom=15`. Add `--dry-run` to see the size first. Each extra zoom level roughly doubles the file, and MapLibre stretches zoom 15 tiles for the closer navigation zooms.
 - **Fonts and icons.** Load the HUD style's glyphs and sprite from `asset://` or `file://` URLs too, or labels and icons disappear offline. Radr bundles Noto Sans Regular and Medium glyph ranges under `app/src/main/assets/glyphs/` (see its README) and uses no sprite.
-- **Attribution.** Show "OpenStreetMap contributors" on the map screen.
+- **Attribution.** The map screen always shows the credit for the data in view; see [Regions and the online map together](#regions-and-the-online-map-together).
 
 ## HUD style and layers
 
-`OfflineMapStyleBuilder.buildStyleJson(pmtilesFile, spec, glyphsUrl)` builds the whole style from a `MapRenderSpec`: the active Theme Studio tokens, the base style (OLED Stealth, Slate Night, Day Contrast), the enabled overlays and the 2D/3D camera.
+`OfflineMapStyleBuilder.buildStyleJson(regionFiles, spec, glyphsUrl)` builds the whole style from every downloaded region and a `MapRenderSpec`: the active Theme Studio tokens, the base style (OLED Stealth, Slate Night, Day Contrast), the enabled overlays and the 2D/3D camera.
 
 - **Layer ids** (`RadrMapLayers`, bottom to top): `background`, `earth`, `landuse`, `water`, `roads-minor`, `roads-medium`, `roads-major`, `bike-lanes`, `pmtiles-bounds`, `route-glow`, `route-core`, `buildings-flat` or `buildings-3d` (by camera mode), `pois`, `hazards`, `labels-roads`, `labels-places`, `saved-pins`, `destination-pin`, `rider-halo`, `rider`.
 - **Protomaps v4 quirks**: There is no `medium_road` kind; secondary and tertiary roads are `major_road` with that `kind_detail`, so `roads-medium` filters on `kind_detail`. Hazards come from `speed_camera`, `traffic_signals`, `level_crossing` and `railway_crossing` points.
 - **Token paint**: `MapTokenPaint` turns each layer token (color, width, opacity) into paint properties, and `MapStyleRuntime` re-applies paint, overlay visibility, route, pins and the rider marker on the loaded style instead of reloading it, so Studio edits and overlay toggles show instantly.
 - **Missing data**: Live Traffic Flow and Terrain Contours have toggles but draw nothing, because the Protomaps extract carries no traffic or contour layers.
+
+## Regions and the online map together
+
+The default basemap, `BasemapSourceType.AUTOMATIC`, has nothing to switch: every downloaded region is drawn at once, and OpenFreeMap fills in everywhere else while there is signal. Both use the rider's own map theme.
+
+- **Layer order.** The OpenFreeMap ground, roads and buildings sit at the bottom. Each region is drawn above them, and its opaque `earth` and `water` hide the online map underneath, so the join follows the region's real outline. Labels go on top of everything.
+- **Layer ids.** The first region keeps the plain ids listed above. Further regions add `@1`, `@2` and so on, and OpenFreeMap adds `@ofm`. `RadrMapLayers.baseId` strips the suffix, so theme edits and overlay switches reach every copy.
+- **Coverage.** `OfflineMapCoverage` decides what a region really covers by testing the `earth` and `water` polygons in its tiles. State bounding boxes overlap their neighbours, so they are never used for this.
+- **Online tiles.** The style asks for tiles at the made-up host `tiles.radr.invalid`. `OpenFreeMapTiles`, an OkHttp interceptor, answers 204 without touching the network when the regions fill the whole tile, and otherwise fetches it from OpenFreeMap. Tiles that cross a region's edge are fetched, including zoomed-out ones MapLibre loads ahead of time.
+- **Tile address.** OpenFreeMap publishes a dated address in `https://tiles.openfreemap.org/planet`. Radr keeps it for 24 hours, looks it up again when tiles go missing, and refuses an address on another host or without HTTPS. Tiles are cached for 7 days.
+- **Limits of the online map.** OpenFreeMap needs no key and sets no request limit, but it promises no uptime. It stops at zoom 14 and has no speed cameras or hazards. It sees the rider's IP address and the area on screen.
+- **Credit.** The pill reads "OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap" whenever any online map can be in view, and "<regions> | (c) OpenStreetMap" when the regions fill the screen. OpenFreeMap requires that wording, so the pill stays visible in every state.
+- **No signal.** Where the view goes past the downloaded regions, a short note on the map says so.
 
 ## Navigation (planned)
 

@@ -29,6 +29,7 @@ object RadrMapLayers {
     const val RIDER = "rider"
 
     const val SOURCE_PROTOMAPS = "protomaps"
+    const val SOURCE_OPENFREEMAP = "openfreemap"
     const val SOURCE_RASTER = "radr-raster"
     const val SOURCE_ROUTE = "radr-route"
     const val SOURCE_SAVED_PINS = "radr-saved-pins"
@@ -44,6 +45,13 @@ object RadrMapLayers {
     // Folder names double as font-stack names; no spaces because asset:// percent-decoding is not guaranteed.
     const val FONT_REGULAR = "NotoSansRegular"
     const val FONT_MEDIUM = "NotoSansMedium"
+
+    private const val SOURCE_SEPARATOR = '@'
+
+    // One look can be drawn from several tile sources; the part before the separator names the look.
+    fun idFor(baseId: String, sourceTag: String?): String = if (sourceTag == null) baseId else "$baseId$SOURCE_SEPARATOR$sourceTag"
+
+    fun baseId(layerId: String): String = layerId.substringBefore(SOURCE_SEPARATOR)
 
     // Every layer whose paint comes from ThemeTokens, in draw order.
     val TOKEN_LAYERS: List<String> = listOf(
@@ -63,5 +71,5 @@ object RadrMapLayers {
         MapOverlay.TRAFFIC, MapOverlay.TERRAIN -> emptyList()
     }
 
-    fun overlayFor(layerId: String): MapOverlay? = MapOverlay.entries.firstOrNull { layerId in layersFor(it) }
+    fun overlayFor(layerId: String): MapOverlay? = MapOverlay.entries.firstOrNull { baseId(layerId) in layersFor(it) }
 }

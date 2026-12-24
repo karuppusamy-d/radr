@@ -1,9 +1,12 @@
 package com.radr.app.map
 
+import com.radr.app.data.map.online.OpenFreeMapTiles
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
+import com.radr.app.data.settings.OPENFREEMAP_ATTRIBUTION
 import com.radr.app.data.settings.TileServerKind
 import com.radr.app.map.RadrMapLayers.BACKGROUND
 import com.radr.app.map.RadrMapLayers.BIKE_LANES
@@ -27,6 +30,7 @@ import com.radr.app.map.RadrMapLayers.ROUTE_CORE
 import com.radr.app.map.RadrMapLayers.ROUTE_GLOW
 import com.radr.app.map.RadrMapLayers.SAVED_PINS
 import com.radr.app.map.RadrMapLayers.SOURCE_DESTINATION
+import com.radr.app.map.RadrMapLayers.SOURCE_OPENFREEMAP
 import com.radr.app.map.RadrMapLayers.SOURCE_PMTILES_BOUNDS
 import com.radr.app.map.RadrMapLayers.SOURCE_PROTOMAPS
 import com.radr.app.map.RadrMapLayers.SOURCE_RASTER
@@ -73,12 +77,13 @@ object OfflineMapStyleBuilder {
     private val MEDIUM_ROAD_DETAILS = listOf("secondary", "secondary_link", "tertiary", "tertiary_link")
 
     private const val BUILDING_FALLBACK_HEIGHT_M = 8
+    private const val TAG_OPENFREEMAP = "ofm"
 
     fun pmtilesSourceUrl(file: File): String = "pmtiles://file://${file.absolutePath}"
 
     // Legacy entry point kept for existing callers; resolves the theme to its built-in tokens and the default overlays.
     fun buildStyleJson(pmtilesFile: File?, themeId: ThemeId): String = buildStyleJson(
-        pmtilesFile = pmtilesFile,
+        regionFiles = listOfNotNull(pmtilesFile),
         spec = MapRenderSpec(
             tokens = ThemeCatalog.forThemeId(themeId),
             overlays = DEFAULT_MAP_OVERLAYS,
@@ -87,34 +92,12 @@ object OfflineMapStyleBuilder {
         ),
     )
 
-    // MapLibre style v8 supporting offline Protomaps .pmtiles, custom .pmtiles, XYZ vector tiles, and XYZ raster tile servers.
-    fun buildStyleJson(pmtilesFile: File?, spec: MapRenderSpec, glyphsUrl: String? = BUNDLED_GLYPHS_URL): String {
+    // MapLibre style v8. Automatic draws every downloaded region over OpenFreeMap; custom .pmtiles and tile servers stand alone.
+    fun buildStyleJson(regionFiles: List<File>, spec: MapRenderSpec, glyphsUrl: String? = BUNDLED_GLYPHS_URL): String {
         val tokens = spec.effectiveTokens
         val basemap = spec.basemap
-        val rasterUrl = if (basemap.sourceType == BasemapSourceType.TILE_SERVER && basemap.tileServerKind == TileServerKind.RASTER) {
-            basemap.tileServerUrl.trim().takeIf { it.isNotEmpty() }
-        } else {
-            null
-        }
-        val vectorTileTemplate = if (basemap.sourceType == BasemapSourceType.TILE_SERVER &&
-            basemap.tileServerKind == TileServerKind.VECTOR &&
-            basemap.tileServerUrl.contains("{z}")
-        ) {
-            basemap.tileServerUrl.trim()
-        } else {
-            null
-        }
-        val vectorSourceUrl = when (basemap.sourceType) {
-            BasemapSourceType.OFFLINE_PACK -> pmtilesFile?.let(::pmtilesSourceUrl)
-            BasemapSourceType.CUSTOM_PMTILES -> basemap.normalizedPmtilesUrl()
-            BasemapSourceType.TILE_SERVER -> basemap.tileJsonVectorUrl
-        }
-        val vectorAttribution = if (basemap.sourceType == BasemapSourceType.TILE_SERVER) {
-            basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION }
-        } else {
-            OSM_ATTRIBUTION
-        }
-        val hasVectorTiles = vectorSourceUrl != null || vectorTileTemplate != null
+        val rasterUrl = basemap.tileServerUrl.trim().takeIf { basemap.isRasterTileServer && it.isNotEmpty() }
+        val vectorSources = vectorSources(regionFiles, basemap)
         val style = buildJsonObject {
             put("version", 8)
             put("name", "radr-hud-${tokens.id.lowercase()}")
@@ -131,26 +114,14 @@ object OfflineMapStyleBuilder {
                         put("tileSize", 256)
                         put("attribution", basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION })
                     }
-                } else if (vectorSourceUrl != null) {
-                    putJsonObject(SOURCE_PROTOMAPS) {
-                        put("type", "vector")
-                        put("url", vectorSourceUrl)
-                        put("attribution", vectorAttribution)
-                    }
-                    put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
-                } else if (vectorTileTemplate != null) {
-                    putJsonObject(SOURCE_PROTOMAPS) {
-                        put("type", "vector")
-                        put("tiles", JsonArray(listOf(JsonPrimitive(vectorTileTemplate))))
-                        put("attribution", basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION })
-                    }
-                    put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
                 }
+                vectorSources.forEach { put(it.sourceId, it.json) }
+                if (vectorSources.isNotEmpty()) put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
                 listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_DESTINATION, SOURCE_RIDER).forEach {
                     put(it, emptyGeoJsonSource())
                 }
             }
-            put("layers", JsonArray(layers(hasVectorTiles, rasterUrl != null, glyphsUrl != null, spec, tokens)))
+            put("layers", JsonArray(layers(vectorSources, rasterUrl != null, glyphsUrl != null, spec, tokens)))
         }
         return style.toString()
     }
@@ -162,150 +133,327 @@ object OfflineMapStyleBuilder {
             ?.firstOrNull()
     }
 
+    private class VectorSource(val sourceId: String, val tag: String?, val openMapTiles: Boolean, val json: JsonObject)
+
+    // The first Protomaps source keeps the plain layer ids; the rest are tagged so ids stay unique.
+    private fun vectorSources(regionFiles: List<File>, basemap: CustomBasemapConfig): List<VectorSource> {
+        fun protomaps(index: Int = 0, attribution: String = OSM_ATTRIBUTION, location: JsonObjectBuilder.() -> Unit): VectorSource {
+            val tag = if (index == 0) null else index.toString()
+            return VectorSource(RadrMapLayers.idFor(SOURCE_PROTOMAPS, tag), tag, openMapTiles = false, vectorSource(attribution, location))
+        }
+        val serverAttribution = basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION }
+        return when (basemap.sourceType) {
+            BasemapSourceType.AUTOMATIC -> buildList {
+                add(
+                    VectorSource(
+                        SOURCE_OPENFREEMAP,
+                        TAG_OPENFREEMAP,
+                        openMapTiles = true,
+                        vectorSource(OPENFREEMAP_ATTRIBUTION) {
+                            put("tiles", expr(OpenFreeMapTiles.TEMPLATE))
+                            put("minzoom", 0)
+                            put("maxzoom", OpenFreeMapTiles.MAX_ZOOM)
+                        },
+                    ),
+                )
+                regionFiles.forEachIndexed { index, file -> add(protomaps(index) { put("url", pmtilesSourceUrl(file)) }) }
+            }
+            BasemapSourceType.CUSTOM_PMTILES -> listOfNotNull(basemap.normalizedPmtilesUrl()?.let { url -> protomaps { put("url", url) } })
+            BasemapSourceType.TILE_SERVER -> {
+                val tileJson = basemap.tileJsonVectorUrl
+                val template = basemap.tileServerUrl.trim()
+                when {
+                    tileJson != null -> listOf(protomaps(attribution = serverAttribution) { put("url", tileJson) })
+                    basemap.tileServerKind == TileServerKind.VECTOR && "{z}" in template ->
+                        listOf(protomaps(attribution = serverAttribution) { put("tiles", expr(template)) })
+                    else -> emptyList()
+                }
+            }
+        }
+    }
+
+    private fun vectorSource(attribution: String, location: JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject {
+        put("type", "vector")
+        location()
+        put("attribution", attribution)
+    }
+
+    // Filter fill layers to polygons so linear rivers and streams are never closed into wedges over land.
+    private val polygonOnly = expr("==", expr("geometry-type"), "Polygon")
+    private val lineOnly = expr("==", expr("geometry-type"), "LineString")
+
+    private class LayerLook(val spec: MapRenderSpec, val tokens: ThemeTokens) {
+        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RadrMapLayers.baseId(id), tokens)) { "No token paint for $id" }
+        fun visible(id: String) = RadrMapLayers.overlayFor(id)?.let(spec::shows) ?: true
+    }
+
     private fun layers(
-        hasTiles: Boolean,
+        sources: List<VectorSource>,
         hasRaster: Boolean,
         hasGlyphs: Boolean,
         spec: MapRenderSpec,
         tokens: ThemeTokens,
     ): List<JsonObject> {
-        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(id, tokens)) { "No token paint for $id" }
-        fun visible(id: String) = RadrMapLayers.overlayFor(id)?.let(spec::shows) ?: true
+        val look = LayerLook(spec, tokens)
+        val online = sources.filter { it.openMapTiles }
+        val regions = sources.filterNot { it.openMapTiles }
         val out = mutableListOf<JsonObject>()
 
-        out += layer(BACKGROUND, "background", visible = true) { put("background-color", paint(BACKGROUND).color) }
-
+        out += layer(BACKGROUND, "background", visible = true) { put("background-color", look.paint(BACKGROUND).color) }
         if (hasRaster) {
-            out += layer(RASTER_BASEMAP, "raster", visible = true, source = SOURCE_RASTER) {
-                put("raster-opacity", 1.0)
+            out += layer(RASTER_BASEMAP, "raster", visible = true, source = SOURCE_RASTER) { put("raster-opacity", 1.0) }
+        }
+
+        // Each region's opaque land hides whatever lies below it, so overlaps never show a road or building twice.
+        online.forEach { out += openMapTilesGround(it, look) }
+        regions.forEach { out += protomapsGround(it, look) }
+        if (sources.isNotEmpty()) {
+            out += layer(
+                PMTILES_BOUNDS, "line", look.visible(PMTILES_BOUNDS), SOURCE_PMTILES_BOUNDS,
+                layout = { put("line-join", "miter") },
+            ) {
+                line(PMTILES_BOUNDS, look.paint(PMTILES_BOUNDS))
+                put("line-dasharray", expr(4, 3))
             }
         }
 
-        if (hasTiles) {
-            // Filter Protomaps v4 fill layers to polygons so linear rivers/streams in `water` are never closed into wedges over land.
-            val polygonOnly = expr("==", expr("geometry-type"), "Polygon")
-            val lineOnly = expr("==", expr("geometry-type"), "LineString")
-            out += layer(EARTH, "fill", true, SOURCE_PROTOMAPS, "earth", filter = polygonOnly) {
-                put("fill-color", paint(EARTH).color)
-            }
-            out += layer(LANDUSE, "fill", true, SOURCE_PROTOMAPS, "landuse", filter = expr("all", polygonOnly, kindIn(GREEN_LANDUSE_KINDS))) {
-                fill(paint(LANDUSE))
-            }
-            out += layer(WATER, "fill", true, SOURCE_PROTOMAPS, "water", filter = polygonOnly) { fill(paint(WATER)) }
-            out += layer(
-                WATER_LINES, "line", true, SOURCE_PROTOMAPS, "water", filter = lineOnly,
-                layout = {
-                    put("line-cap", "round")
-                    put("line-join", "round")
-                },
-            ) { line(WATER_LINES, paint(WATER_LINES)) }
+        out += routeLayer(ROUTE_GLOW, look.paint(ROUTE_GLOW))
+        out += routeLayer(ROUTE_CORE, look.paint(ROUTE_CORE))
 
-            val roadKind = get("kind")
-            val detail = expr("coalesce", get("kind_detail"), "")
-            out += roadLayer(ROADS_MINOR, paint(ROADS_MINOR), 11, kindIn(listOf("minor_road", "other")))
-            out += roadLayer(
-                ROADS_MEDIUM, paint(ROADS_MEDIUM), null,
+        regions.forEach { out += protomapsDetails(it, look) }
+        if (hasGlyphs) {
+            // Later symbol layers win label collisions, so a downloaded region's names beat the online ones.
+            online.forEach { out += openMapTilesLabels(it, look) }
+            regions.forEach { out += protomapsLabels(it, look) }
+        }
+        out += markerLayers(look)
+        return out
+    }
+
+    private fun protomapsGround(source: VectorSource, look: LayerLook): List<JsonObject> {
+        fun id(base: String) = RadrMapLayers.idFor(base, source.tag)
+        val roadKind = get("kind")
+        val detail = expr("coalesce", get("kind_detail"), "")
+        return listOf(
+            layer(id(EARTH), "fill", true, source.sourceId, "earth", filter = polygonOnly) { put("fill-color", look.paint(EARTH).color) },
+            layer(id(LANDUSE), "fill", true, source.sourceId, "landuse", filter = expr("all", polygonOnly, kindIn(GREEN_LANDUSE_KINDS))) {
+                fill(look.paint(LANDUSE))
+            },
+            layer(id(WATER), "fill", true, source.sourceId, "water", filter = polygonOnly) { fill(look.paint(WATER)) },
+            roundLine(id(WATER_LINES), source, "water", null, lineOnly, look),
+            roundLine(id(ROADS_MINOR), source, "roads", 11, kindIn(listOf("minor_road", "other")), look),
+            roundLine(
+                id(ROADS_MEDIUM), source, "roads", null,
                 expr(
                     "any",
                     expr("==", roadKind, "medium_road"),
                     expr("all", expr("==", roadKind, "major_road"), expr("match", detail, MEDIUM_ROAD_DETAILS, true, false)),
                 ),
-            )
-            out += roadLayer(
-                ROADS_MAJOR, paint(ROADS_MAJOR), null,
+                look,
+            ),
+            roundLine(
+                id(ROADS_MAJOR), source, "roads", null,
                 expr(
                     "any",
                     expr("==", roadKind, "highway"),
                     expr("all", expr("==", roadKind, "major_road"), expr("match", detail, MEDIUM_ROAD_DETAILS, false, true)),
                 ),
-            )
-            out += layer(
-                BIKE_LANES, "line", visible(BIKE_LANES), SOURCE_PROTOMAPS, "roads", minZoom = 13,
-                filter = expr(
+                look,
+            ),
+            bikeLayer(
+                source, "roads",
+                expr(
                     "all",
                     expr("==", roadKind, "path"),
                     expr("match", expr("coalesce", get("kind_detail"), "path"), BIKE_PATH_DETAILS, true, false),
                 ),
-                layout = { put("line-join", "round") },
-            ) {
-                line(BIKE_LANES, paint(BIKE_LANES))
-                put("line-dasharray", expr(2, 1.5))
-            }
-            out += layer(
-                PMTILES_BOUNDS, "line", visible(PMTILES_BOUNDS), SOURCE_PMTILES_BOUNDS,
-                layout = { put("line-join", "miter") },
-            ) {
-                line(PMTILES_BOUNDS, paint(PMTILES_BOUNDS))
-                put("line-dasharray", expr(4, 3))
-            }
-        }
+                look,
+            ),
+        )
+    }
 
-        out += routeLayer(ROUTE_GLOW, paint(ROUTE_GLOW))
-        out += routeLayer(ROUTE_CORE, paint(ROUTE_CORE))
-
-        if (hasTiles) {
-            out += buildingsLayer(spec.camera3d, visible(BUILDINGS_FLAT), tokens)
-            out += layer(POIS, "circle", visible(POIS), SOURCE_PROTOMAPS, "pois", 13, kindIn(RIDER_POI_KINDS)) {
-                put("circle-radius", zoomInterpolate(13 to 4, 17 to 7))
-                put("circle-color", MapTokenPaint.POI_FILL)
-                put(
-                    "circle-stroke-color",
-                    JsonArray(
-                        listOf(JsonPrimitive("match"), get("kind")) +
-                            MapTokenPaint.POI_KIND_COLORS.flatMap { (kind, color) -> listOf(JsonPrimitive(kind), JsonPrimitive(color)) } +
-                            JsonPrimitive(MapTokenPaint.POI_DEFAULT_COLOR),
-                    ),
-                )
-                put("circle-stroke-width", 2)
-                put("circle-pitch-alignment", "map")
-            }
-            out += layer(HAZARDS, "circle", visible(HAZARDS), SOURCE_PROTOMAPS, "pois", 13, kindIn(HAZARD_POI_KINDS)) {
-                val hazard = paint(HAZARDS)
+    private fun protomapsDetails(source: VectorSource, look: LayerLook): List<JsonObject> {
+        fun id(base: String) = RadrMapLayers.idFor(base, source.tag)
+        return listOf(
+            buildingsLayer(source, "buildings", "height", "min_height", null, look),
+            poiLayer(source, "pois", "kind", look),
+            layer(id(HAZARDS), "circle", look.visible(HAZARDS), source.sourceId, "pois", 13, kindIn(HAZARD_POI_KINDS)) {
+                val hazard = look.paint(HAZARDS)
                 put("circle-radius", zoomInterpolate(13 to 3.5, 17 to 6.5))
                 put("circle-color", hazard.color)
                 put("circle-opacity", hazard.opacity)
                 put("circle-stroke-color", hazard.strokeColor)
                 put("circle-stroke-width", 1.5)
                 put("circle-pitch-alignment", "map")
-            }
-            if (hasGlyphs) {
-                out += layer(
-                    LABELS_ROADS, "symbol", visible(LABELS_ROADS), SOURCE_PROTOMAPS, "roads", 13,
-                    filter = expr("all", expr("has", "name"), kindIn(listOf("highway", "major_road", "medium_road", "minor_road"))),
-                    layout = {
-                        put("symbol-placement", "line")
-                        put("text-field", localizedName())
-                        put("text-font", expr(RadrMapLayers.FONT_REGULAR))
-                        put("text-size", zoomInterpolate(13 to 10, 17 to 13))
-                        put("text-max-angle", 30)
-                    },
-                ) { text(paint(LABELS_ROADS), haloWidth = 1.4) }
-                out += layer(
-                    LABELS_PLACES, "symbol", visible(LABELS_PLACES), SOURCE_PROTOMAPS, "places",
-                    filter = expr("<=", expr("coalesce", get("min_zoom"), 0), expr("zoom")),
-                    layout = {
-                        put("text-field", localizedName())
-                        put("text-font", expr(RadrMapLayers.FONT_MEDIUM))
-                        put("text-size", expr("match", get("kind"), "locality", 14, 12))
-                        put("text-max-width", 8)
-                        put("text-padding", 4)
-                    },
-                ) { text(paint(LABELS_PLACES), haloWidth = 1.6) }
-            }
-        }
+            },
+        )
+    }
 
-        out += layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) }
-        out += layer(DESTINATION_PIN, "circle", true, SOURCE_DESTINATION) {
-            marker(paint(DESTINATION_PIN), radius = 8, strokeWidth = 2.5)
+    private fun protomapsLabels(source: VectorSource, look: LayerLook): List<JsonObject> {
+        val name = expr("coalesce", get("name:en"), get("name"))
+        return listOf(
+            roadLabels(
+                source, "roads",
+                expr("all", expr("has", "name"), kindIn(listOf("highway", "major_road", "medium_road", "minor_road"))),
+                name, look,
+            ),
+            placeLabels(
+                source, "places",
+                expr("<=", expr("coalesce", get("min_zoom"), 0), expr("zoom")),
+                name, expr("match", get("kind"), "locality", 14, 12), look,
+            ),
+        )
+    }
+
+    // OpenFreeMap uses the OpenMapTiles schema: no land layer, roads by `class`, and no hazard points at all.
+    private fun openMapTilesGround(source: VectorSource, look: LayerLook): List<JsonObject> {
+        fun id(base: String, part: String = "") = RadrMapLayers.idFor(base, source.tag + part)
+        fun green(part: String, sourceLayer: String, filter: JsonArray) =
+            layer(id(LANDUSE, part), "fill", true, source.sourceId, sourceLayer, filter = filter) { fill(look.paint(LANDUSE)) }
+        fun roads(base: String, minZoom: Int?, classes: List<String>) =
+            roundLine(id(base), source, "transportation", minZoom, expr("all", lineOnly, classIn(classes)), look)
+        return listOf(
+            green("-landcover", "landcover", classIn(listOf("grass", "wood", "wetland"))),
+            green("-landuse", "landuse", classIn(listOf("cemetery", "pitch", "playground"))),
+            green("-park", "park", polygonOnly),
+            layer(id(WATER), "fill", true, source.sourceId, "water", filter = polygonOnly) { fill(look.paint(WATER)) },
+            roundLine(id(WATER_LINES), source, "waterway", null, expr("all", lineOnly, expr("!=", get("brunnel"), "tunnel")), look),
+            roads(ROADS_MINOR, 11, listOf("minor", "service")),
+            roads(ROADS_MEDIUM, null, listOf("secondary", "tertiary")),
+            roads(ROADS_MAJOR, null, listOf("motorway", "trunk", "primary")),
+            bikeLayer(
+                source, "transportation",
+                expr(
+                    "all",
+                    lineOnly,
+                    expr(
+                        "any",
+                        expr("==", get("class"), "track"),
+                        expr(
+                            "all",
+                            expr("==", get("class"), "path"),
+                            expr("match", expr("coalesce", get("subclass"), "path"), BIKE_PATH_DETAILS, true, false),
+                        ),
+                    ),
+                ),
+                look,
+            ),
+            buildingsLayer(source, "building", "render_height", "render_min_height", expr("!=", get("hide_3d"), true), look),
+            poiLayer(source, "poi", "subclass", look),
+        )
+    }
+
+    private fun openMapTilesLabels(source: VectorSource, look: LayerLook): List<JsonObject> {
+        val name = expr("coalesce", get("name:en"), get("name_en"), get("name:latin"), get("name"))
+        val placeClass = get("class")
+        return listOf(
+            roadLabels(
+                source, "transportation_name",
+                expr("all", expr("has", "name"), classIn(listOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"))),
+                name, look,
+            ),
+            // These tiles carry no per-place zoom, so smaller places wait for closer views as they do in the regions.
+            placeLabels(
+                source, "place",
+                expr(
+                    "match", placeClass,
+                    listOf("country", "state"), expr("<", expr("zoom"), 8),
+                    "city", true,
+                    "town", expr(">=", expr("zoom"), 8),
+                    "village", expr(">=", expr("zoom"), 11),
+                    "continent", false,
+                    expr(">=", expr("zoom"), 13),
+                ),
+                name, expr("match", placeClass, listOf("city", "town", "village"), 14, 12), look,
+            ),
+        )
+    }
+
+    private fun roundLine(id: String, source: VectorSource, sourceLayer: String, minZoom: Int?, filter: JsonElement, look: LayerLook): JsonObject =
+        layer(
+            id, "line", true, source.sourceId, sourceLayer, minZoom, filter,
+            layout = {
+                put("line-cap", "round")
+                put("line-join", "round")
+            },
+        ) { line(id, look.paint(id)) }
+
+    private fun bikeLayer(source: VectorSource, sourceLayer: String, filter: JsonElement, look: LayerLook): JsonObject {
+        val id = RadrMapLayers.idFor(BIKE_LANES, source.tag)
+        return layer(
+            id, "line", look.visible(id), source.sourceId, sourceLayer, minZoom = 13, filter = filter,
+            layout = { put("line-join", "round") },
+        ) {
+            line(id, look.paint(id))
+            put("line-dasharray", expr(2, 1.5))
         }
-        out += layer(RIDER_HALO, "circle", true, SOURCE_RIDER) {
-            val halo = paint(RIDER_HALO)
+    }
+
+    private fun poiLayer(source: VectorSource, sourceLayer: String, kindKey: String, look: LayerLook): JsonObject {
+        val id = RadrMapLayers.idFor(POIS, source.tag)
+        val kind = get(kindKey)
+        return layer(id, "circle", look.visible(id), source.sourceId, sourceLayer, 13, expr("match", kind, RIDER_POI_KINDS, true, false)) {
+            put("circle-radius", zoomInterpolate(13 to 4, 17 to 7))
+            put("circle-color", MapTokenPaint.POI_FILL)
+            put(
+                "circle-stroke-color",
+                JsonArray(
+                    listOf(JsonPrimitive("match"), kind) +
+                        MapTokenPaint.POI_KIND_COLORS.flatMap { (value, color) -> listOf(JsonPrimitive(value), JsonPrimitive(color)) } +
+                        JsonPrimitive(MapTokenPaint.POI_DEFAULT_COLOR),
+                ),
+            )
+            put("circle-stroke-width", 2)
+            put("circle-pitch-alignment", "map")
+        }
+    }
+
+    private fun roadLabels(source: VectorSource, sourceLayer: String, filter: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
+        val id = RadrMapLayers.idFor(LABELS_ROADS, source.tag)
+        return layer(
+            id, "symbol", look.visible(id), source.sourceId, sourceLayer, 13, filter,
+            layout = {
+                put("symbol-placement", "line")
+                put("text-field", name)
+                put("text-font", expr(RadrMapLayers.FONT_REGULAR))
+                put("text-size", zoomInterpolate(13 to 10, 17 to 13))
+                put("text-max-angle", 30)
+            },
+        ) { text(look.paint(id), haloWidth = 1.4) }
+    }
+
+    private fun placeLabels(
+        source: VectorSource,
+        sourceLayer: String,
+        filter: JsonElement,
+        name: JsonElement,
+        size: JsonElement,
+        look: LayerLook,
+    ): JsonObject {
+        val id = RadrMapLayers.idFor(LABELS_PLACES, source.tag)
+        return layer(
+            id, "symbol", look.visible(id), source.sourceId, sourceLayer, filter = filter,
+            layout = {
+                put("text-field", name)
+                put("text-font", expr(RadrMapLayers.FONT_MEDIUM))
+                put("text-size", size)
+                put("text-max-width", 8)
+                put("text-padding", 4)
+            },
+        ) { text(look.paint(id), haloWidth = 1.6) }
+    }
+
+    private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
+        layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
+        layer(DESTINATION_PIN, "circle", true, SOURCE_DESTINATION) { marker(look.paint(DESTINATION_PIN), radius = 8, strokeWidth = 2.5) },
+        layer(RIDER_HALO, "circle", true, SOURCE_RIDER) {
+            val halo = look.paint(RIDER_HALO)
             put("circle-radius", 15)
             put("circle-color", halo.color)
             put("circle-opacity", halo.opacity)
             put("circle-pitch-alignment", "map")
-        }
-        out += layer(
+        },
+        layer(
             RIDER, "symbol", true, SOURCE_RIDER,
             layout = {
                 put(
@@ -323,36 +471,35 @@ object OfflineMapStyleBuilder {
                 put("icon-allow-overlap", true)
                 put("icon-ignore-placement", true)
             },
-        ) {}
-        return out
-    }
+        ) {},
+    )
 
-    private fun buildingsLayer(camera3d: Boolean, visible: Boolean, tokens: ThemeTokens): JsonObject {
-        if (!camera3d) {
-            val flat = requireNotNull(MapTokenPaint.paintFor(BUILDINGS_FLAT, tokens))
-            return layer(BUILDINGS_FLAT, "fill", visible, SOURCE_PROTOMAPS, "buildings", 13) {
+    private fun buildingsLayer(
+        source: VectorSource,
+        sourceLayer: String,
+        heightKey: String,
+        baseKey: String,
+        extrudedFilter: JsonElement?,
+        look: LayerLook,
+    ): JsonObject {
+        if (!look.spec.camera3d) {
+            val id = RadrMapLayers.idFor(BUILDINGS_FLAT, source.tag)
+            val flat = look.paint(id)
+            return layer(id, "fill", look.visible(id), source.sourceId, sourceLayer, 13) {
                 fill(flat)
                 put("fill-outline-color", flat.strokeColor)
             }
         }
-        val extruded = requireNotNull(MapTokenPaint.paintFor(BUILDINGS_3D, tokens))
-        return layer(BUILDINGS_3D, "fill-extrusion", visible, SOURCE_PROTOMAPS, "buildings", 13) {
+        val id = RadrMapLayers.idFor(BUILDINGS_3D, source.tag)
+        val extruded = look.paint(id)
+        return layer(id, "fill-extrusion", look.visible(id), source.sourceId, sourceLayer, 13, extrudedFilter) {
             put("fill-extrusion-color", extruded.color)
             put("fill-extrusion-opacity", extruded.opacity)
-            put("fill-extrusion-height", expr("coalesce", get("height"), BUILDING_FALLBACK_HEIGHT_M))
-            put("fill-extrusion-base", expr("coalesce", get("min_height"), 0))
+            put("fill-extrusion-height", expr("coalesce", get(heightKey), BUILDING_FALLBACK_HEIGHT_M))
+            put("fill-extrusion-base", expr("coalesce", get(baseKey), 0))
             put("fill-extrusion-vertical-gradient", true)
         }
     }
-
-    private fun roadLayer(id: String, paint: LayerPaint, minZoom: Int?, filter: JsonElement): JsonObject =
-        layer(
-            id, "line", true, SOURCE_PROTOMAPS, "roads", minZoom, filter,
-            layout = {
-                put("line-cap", "round")
-                put("line-join", "round")
-            },
-        ) { line(id, paint) }
 
     private fun routeLayer(id: String, paint: LayerPaint): JsonObject =
         layer(
@@ -416,7 +563,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun width(id: String, value: Float): JsonElement =
-        if (id in MapTokenPaint.ZOOM_SCALED_LAYERS) {
+        if (RadrMapLayers.baseId(id) in MapTokenPaint.ZOOM_SCALED_LAYERS) {
             zoomInterpolate(*MapTokenPaint.scaledWidthStops(value).toTypedArray())
         } else {
             JsonPrimitive(value)
@@ -425,9 +572,9 @@ object OfflineMapStyleBuilder {
     private fun zoomInterpolate(vararg stops: Pair<Number, Number>): JsonArray =
         expr("interpolate", expr("linear"), expr("zoom"), *stops.flatMap { listOf(it.first, it.second) }.toTypedArray())
 
-    private fun localizedName(): JsonArray = expr("coalesce", get("name:en"), get("name"))
-
     private fun kindIn(kinds: List<String>): JsonArray = expr("match", get("kind"), kinds, true, false)
+
+    private fun classIn(classes: List<String>): JsonArray = expr("match", get("class"), classes, true, false)
 
     private fun get(key: String): JsonArray = expr("get", key)
 

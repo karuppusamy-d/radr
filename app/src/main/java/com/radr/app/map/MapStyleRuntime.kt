@@ -116,8 +116,9 @@ internal object MapStyleRuntime {
 
     fun applyTokens(style: Style, tokens: ThemeTokens) {
         if (!style.isFullyLoaded) return
-        for (id in RadrMapLayers.TOKEN_LAYERS) {
-            val layer = style.getLayer(id) ?: continue
+        for (layer in style.layers) {
+            val id = RadrMapLayers.baseId(layer.id)
+            if (id !in RadrMapLayers.TOKEN_LAYERS) continue
             val paint = MapTokenPaint.paintFor(id, tokens) ?: continue
             when (layer) {
                 is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(paint.color))
@@ -160,11 +161,9 @@ internal object MapStyleRuntime {
 
     fun applyOverlays(style: Style, overlays: Set<MapOverlay>) {
         if (!style.isFullyLoaded) return
-        for (overlay in MapOverlay.entries) {
-            val visibility = if (overlay in overlays) Property.VISIBLE else Property.NONE
-            for (id in RadrMapLayers.layersFor(overlay)) {
-                style.getLayer(id)?.setProperties(PropertyFactory.visibility(visibility))
-            }
+        for (layer in style.layers) {
+            val overlay = RadrMapLayers.overlayFor(layer.id) ?: continue
+            layer.setProperties(PropertyFactory.visibility(if (overlay in overlays) Property.VISIBLE else Property.NONE))
         }
     }
 
@@ -200,13 +199,9 @@ internal object MapStyleRuntime {
         setSource(style, RadrMapLayers.SOURCE_RIDER, features)
     }
 
-    fun setRegionOutline(style: Style, region: PmtilesRegion?) {
-        val features = if (region == null) {
-            FeatureCollection.fromFeatures(emptyList())
-        } else {
-            FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(region.outline.map { it.toPoint() })))
-        }
-        setSource(style, RadrMapLayers.SOURCE_PMTILES_BOUNDS, features)
+    fun setRegionOutlines(style: Style, regions: List<PmtilesRegion>) {
+        val features = regions.map { region -> Feature.fromGeometry(LineString.fromLngLats(region.outline.map { it.toPoint() })) }
+        setSource(style, RadrMapLayers.SOURCE_PMTILES_BOUNDS, FeatureCollection.fromFeatures(features))
     }
 
     private fun setSource(style: Style, sourceId: String, features: FeatureCollection) {

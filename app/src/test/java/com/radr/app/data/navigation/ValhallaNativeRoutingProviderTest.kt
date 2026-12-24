@@ -87,6 +87,35 @@ class ValhallaNativeRoutingProviderTest {
     }
 
     @Test
+    fun routesOnlyOnRegionsHoldingBothEndsAndTriesEachInTurn() = runTest {
+        val first = tempFolder.newFile("first.tar").apply { writeBytes(byteArrayOf(1)) }
+        val second = tempFolder.newFile("second.tar").apply { writeBytes(byteArrayOf(1)) }
+        val opened = ArrayList<String>()
+        val router = OfflineValhallaRouter(
+            tileSource = { null },
+            engineFactory = { config ->
+                val path = config.tiles.path
+                opened += File(path).name
+                FakeValhallaEngine { if (path.endsWith("first.tar")) throw IllegalStateException("no path") else sampleValhallaResponseJson() }
+            },
+            engineAvailable = { true },
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        var sources = listOf(first, second)
+        val provider = ValhallaNativeRoutingProvider(router = router, tileSourcesFor = { _, _ -> sources.map(ValhallaTileSource::extract) })
+        val origin = GeoPoint(13.0580, 80.2540)
+        val destination = GeoPoint(13.0604, 80.2580)
+
+        assertTrue(provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE).isSuccess)
+        assertEquals(listOf("first.tar", "second.tar"), opened)
+
+        sources = emptyList()
+        val outside = provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE)
+        assertTrue(outside.exceptionOrNull()!!.message!!.contains("outside"))
+        assertEquals(2, opened.size)
+    }
+
+    @Test
     fun buildsMotorcycleCurvyAndBicycleRequestsWithCostingOptions() = runTest {
         val tileFile = createTempTileFile()
         val responseJson = sampleValhallaResponseJson()

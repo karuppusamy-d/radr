@@ -1,5 +1,6 @@
 package com.radr.app.data.map.catalog
 
+import com.radr.app.domain.navigation.GeoPoint
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -53,6 +54,8 @@ data class RegionBbox(
     val maxLon: Double,
     val maxLat: Double,
 ) {
+    fun contains(point: GeoPoint): Boolean = point.longitude in minLon..maxLon && point.latitude in minLat..maxLat
+
     fun isValid(): Boolean =
         minLon.isFinite() &&
             minLat.isFinite() &&

@@ -1,5 +1,6 @@
 package com.radr.app.data.map.search
 
+import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.pmtiles.MvtDecoder
 import com.radr.app.data.map.pmtiles.MvtGeomType
 import com.radr.app.data.map.pmtiles.MvtLayer
@@ -32,8 +33,11 @@ import kotlin.math.tan
 
 // Offline place search over the named places and POIs baked into the installed .pmtiles regions.
 class PmtilesPlaceSearch(
+    sharedCoverage: OfflineMapCoverage? = null,
     private val regionFiles: () -> List<File>,
 ) : Geocoder, Closeable {
+
+    private val coverage = sharedCoverage ?: OfflineMapCoverage(regionFiles)
 
     internal class Place(val name: String, val kind: String, val point: GeoPoint, val rank: Int)
 
@@ -54,6 +58,9 @@ class PmtilesPlaceSearch(
             Result.failure(e)
         }
     }
+
+    // Waits for a running scan, which would otherwise keep a half-read index.
+    suspend fun reset() = mutex.withLock { close() }
 
     override fun close() {
         archive?.second?.let { runCatching { it.close() } }
@@ -132,7 +139,9 @@ class PmtilesPlaceSearch(
     }
 
     private fun archiveFor(focus: GeoPoint?): Pair<String, PmtilesArchive>? {
-        for (file in regionFiles()) {
+        // Neighbouring regions' boxes overlap, so the one that really holds the rider goes first.
+        val covering = focus?.let(coverage::filesCovering).orEmpty()
+        for (file in covering + (regionFiles() - covering.toSet())) {
             if (!file.isFile) continue
             val path = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
             val opened = archive?.takeIf { it.first == path }?.second ?: runCatching { PmtilesArchive(file) }.getOrNull()?.also { fresh ->

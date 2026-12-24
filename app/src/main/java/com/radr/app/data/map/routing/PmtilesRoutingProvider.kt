@@ -1,9 +1,12 @@
 package com.radr.app.data.map.routing
 
+import com.radr.app.data.map.OfflineMapCoverage
+import com.radr.app.data.map.pmtiles.ArchiveKey
 import com.radr.app.data.map.pmtiles.MvtDecoder
 import com.radr.app.data.map.pmtiles.MvtGeomType
 import com.radr.app.data.map.pmtiles.MvtLayer
-import com.radr.app.data.map.pmtiles.PmtilesArchive
+import com.radr.app.data.map.pmtiles.OpenArchive
+import com.radr.app.data.map.pmtiles.PmtilesArchivePool
 import com.radr.app.data.map.pmtiles.PmtilesHeader
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
@@ -30,11 +33,13 @@ import kotlin.math.sqrt
 
 // Routes on the road network inside the installed .pmtiles regions, so riders get real streets with no network or API key.
 class PmtilesRoutingProvider(
+    sharedCoverage: OfflineMapCoverage? = null,
     private val regionFiles: () -> List<File>,
 ) : RoutingProvider, Closeable {
 
+    private val coverage = sharedCoverage ?: OfflineMapCoverage(regionFiles)
     private val mutex = Mutex()
-    private val archives = HashMap<String, Pair<ArchiveKey, PmtilesArchive>>()
+    private val pool = PmtilesArchivePool()
     private var cached: CachedGraph? = null
 
     override suspend fun computeRoute(
@@ -54,18 +59,18 @@ class PmtilesRoutingProvider(
         }
     }
 
+    // Waits for a running route, which would otherwise lose its tiles halfway.
+    suspend fun reset() = mutex.withLock { close() }
+
     override fun close() {
-        synchronized(archives) {
-            archives.values.forEach { runCatching { it.second.close() } }
-            archives.clear()
-        }
+        pool.close()
         cached = null
     }
 
     private suspend fun routeLocked(origin: GeoPoint, destination: GeoPoint, label: String, profile: RiderProfile, heading: Double?): NavigationRoute {
-        val (key, archive) = archiveCovering(origin, destination)
-            ?: throw IllegalStateException("Start or destination is outside the installed offline maps")
-        val header = archive.header
+        val archives = archivesFor(origin, destination)
+        if (archives.isEmpty()) throw IllegalStateException("Start or destination is outside the installed offline maps")
+        val key = archives.map { it.key }
         val ox = WorldUnits.x(origin.longitude)
         val oy = WorldUnits.y(origin.latitude)
         val dx = WorldUnits.x(destination.longitude)
@@ -74,25 +79,25 @@ class PmtilesRoutingProvider(
         val marginM = (straightM * MARGIN_FRACTION + MIN_MARGIN_M).coerceAtMost(MAX_MARGIN_M)
         val mpu = WorldUnits.metersPerUnit((oy + dy) / 2)
 
-        var z = min(PREFERRED_ZOOM, header.maxZoom)
+        var z = min(PREFERRED_ZOOM, archives.minOf { it.archive.header.maxZoom })
         var tiles = RoutingCorridor.tiles(z, ox, oy, dx, dy, marginM / mpu)
         while (tiles.size > MAX_TILES && z > MIN_ZOOM) {
             z -= 1
             tiles = RoutingCorridor.tiles(z, ox, oy, dx, dy, marginM / mpu)
         }
-        if (z < max(MIN_ZOOM, header.minZoom) || tiles.size > MAX_TILES) {
+        if (z < max(MIN_ZOOM, archives.maxOf { it.archive.header.minZoom }) || tiles.size > MAX_TILES) {
             throw IllegalStateException("Destination is too far for offline routing")
         }
 
         val graphEntry = cached?.takeIf { it.key == key && it.zoom == z && it.tiles.containsAll(tiles) }
-            ?: buildGraph(key, archive, z, tiles).also { cached = it }
+            ?: buildGraph(key, archives, z, tiles).also { cached = it }
         val router = graphEntry.router
         val legs = router.route(ox, oy, dx, dy, profile, heading)
             ?: throw IllegalStateException("No road route found in the offline map")
         return router.toNavigationRoute(legs, label, profile)
     }
 
-    private suspend fun buildGraph(key: ArchiveKey, archive: PmtilesArchive, z: Int, tiles: Set<Long>): CachedGraph {
+    private suspend fun buildGraph(key: List<ArchiveKey>, archives: List<OpenArchive>, z: Int, tiles: Set<Long>): CachedGraph {
         // Drop the previous graph first; two corridors of a large city do not fit comfortably in memory together.
         cached = null
         val lines = ArrayList<RoadLine>()
@@ -101,10 +106,12 @@ class PmtilesRoutingProvider(
             coroutineContext.ensureActive()
             val x = (tile ushr 32).toInt()
             val y = (tile and 0xFFFFFFFFL).toInt()
-            val bytes = archive.readTile(z, x, y) ?: continue
-            val layer = MvtDecoder.decode(bytes, ROAD_LAYERS).layer(ROAD_LAYER) ?: continue
-            extent = layer.extent
-            PmtilesRoadReader.read(layer, z, x, y, lines)
+            for (open in archivesForTile(archives, z, x, y)) {
+                val bytes = open.archive.readTile(z, x, y) ?: continue
+                val layer = MvtDecoder.decode(bytes, ROAD_LAYERS).layer(ROAD_LAYER) ?: continue
+                extent = layer.extent
+                PmtilesRoadReader.read(layer, z, x, y, lines)
+            }
         }
         coroutineContext.ensureActive()
         val scale = WorldUnits.unitsPerTile(z) / extent
@@ -117,33 +124,28 @@ class PmtilesRoutingProvider(
         return CachedGraph(key, z, tiles, OfflineRouter(graph))
     }
 
-    private fun archiveCovering(a: GeoPoint, b: GeoPoint): Pair<ArchiveKey, PmtilesArchive>? {
-        for (file in regionFiles()) {
-            val (key, archive) = open(file) ?: continue
-            val h = archive.header
-            if (h.tileType != PmtilesHeader.TILE_TYPE_MVT || h.maxZoom < MIN_ZOOM) continue
-            if (h.hasBounds && !(h.contains(a) && h.contains(b))) continue
-            return key to archive
-        }
-        return null
+    // One region that holds both ends is enough; a trip between regions reads every one of them.
+    private fun archivesFor(origin: GeoPoint, destination: GeoPoint): List<OpenArchive> {
+        val atOrigin = coverage.filesCovering(origin)
+        val atDestination = coverage.filesCovering(destination)
+        if (atOrigin.isEmpty() || atDestination.isEmpty()) return emptyList()
+        atOrigin.filter { it in atDestination }.firstNotNullOfOrNull(::openRoads)?.let { return listOf(it) }
+        val all = regionFiles().mapNotNull(::openRoads)
+        val usable = all.map { it.file }
+        return if (atOrigin.any { it in usable } && atDestination.any { it in usable }) all else emptyList()
     }
 
-    private fun open(file: File): Pair<ArchiveKey, PmtilesArchive>? = synchronized(archives) {
-        if (!file.isFile) return null
-        // Imports replace the file in place, so the path alone would keep reading the old inode.
-        val key = ArchiveKey(file.absolutePath, file.length(), file.lastModified())
-        archives[key.path]?.let { entry -> if (entry.first == key) return entry else runCatching { entry.second.close() } }
-        val archive = runCatching { PmtilesArchive(file) }.getOrNull() ?: return null
-        archives[key.path] = key to archive
-        key to archive
+    private fun openRoads(file: File): OpenArchive? =
+        pool.open(file)?.takeIf { it.archive.header.tileType == PmtilesHeader.TILE_TYPE_MVT && it.archive.header.maxZoom >= MIN_ZOOM }
+
+    // Regions overlap by a few kilometres; reading a shared tile twice would lay every road down twice.
+    private fun archivesForTile(archives: List<OpenArchive>, z: Int, x: Int, y: Int): List<OpenArchive> {
+        if (archives.size == 1) return archives
+        val files = coverage.filesForTile(z, x, y)
+        return archives.filter { it.file in files }
     }
 
-    private fun PmtilesHeader.contains(p: GeoPoint): Boolean =
-        p.longitude in minLongitude..maxLongitude && p.latitude in minLatitude..maxLatitude
-
-    private data class ArchiveKey(val path: String, val length: Long, val lastModified: Long)
-
-    private class CachedGraph(val key: ArchiveKey, val zoom: Int, val tiles: Set<Long>, val router: OfflineRouter)
+    private class CachedGraph(val key: List<ArchiveKey>, val zoom: Int, val tiles: Set<Long>, val router: OfflineRouter)
 
     companion object {
         private const val ROAD_LAYER = "roads"

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.radr.core.protocol.RiderProfile
@@ -25,7 +26,6 @@ data class RadrSettings(
     val hapticsEnabled: Boolean = true,
     val ttsEnabled: Boolean = false,
     val safetyNoticeAccepted: Boolean = false,
-    val activeRegionFileName: String? = null,
     val themeMode: AppThemeMode = AppThemeMode.AUTO,
     val darkTheme: Boolean = true,
     val seed: AppSeed = AppSeed.EMERALD,
@@ -40,6 +40,8 @@ data class RadrSettings(
     val locationPermissionPrompted: Boolean = false,
     val notificationPermissionPrompted: Boolean = false,
     val wifiOnlyDownloads: Boolean = true,
+    val suggestMaps: Boolean = true,
+    val mapPromptSnoozedUntilMs: Long = 0L,
     val watchFreeRoamMap: Boolean = false,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
@@ -80,7 +82,6 @@ class RadrPreferencesRepository(
             hapticsEnabled = prefs[KEY_HAPTICS] ?: true,
             ttsEnabled = prefs[KEY_TTS] ?: false,
             safetyNoticeAccepted = prefs[KEY_SAFETY_ACCEPTED] ?: false,
-            activeRegionFileName = prefs[KEY_ACTIVE_REGION],
             themeMode = enumOrNull<AppThemeMode>(prefs[KEY_THEME_MODE])
                 ?: prefs[KEY_DARK]?.let { if (it) AppThemeMode.DARK else AppThemeMode.LIGHT }
                 ?: AppThemeMode.AUTO,
@@ -101,11 +102,13 @@ class RadrPreferencesRepository(
             locationPermissionPrompted = prefs[KEY_LOCATION_PROMPTED] ?: false,
             notificationPermissionPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
             wifiOnlyDownloads = prefs[KEY_WIFI_ONLY_DOWNLOADS] ?: true,
+            suggestMaps = prefs[KEY_SUGGEST_MAPS] ?: true,
+            mapPromptSnoozedUntilMs = prefs[KEY_MAP_PROMPT_SNOOZED_UNTIL] ?: 0L,
             watchFreeRoamMap = prefs[KEY_WATCH_FREE_ROAM] ?: false,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
             basemap = CustomBasemapConfig(
-                sourceType = enumOrNull<BasemapSourceType>(prefs[KEY_BASEMAP_SOURCE]) ?: BasemapSourceType.OFFLINE_PACK,
+                sourceType = enumOrNull<BasemapSourceType>(prefs[KEY_BASEMAP_SOURCE]) ?: BasemapSourceType.AUTOMATIC,
                 customPmtilesPath = prefs[KEY_BASEMAP_PMTILES].orEmpty(),
                 tileServerKind = enumOrNull<TileServerKind>(prefs[KEY_BASEMAP_TILE_KIND]) ?: TileServerKind.VECTOR,
                 tileServerUrl = prefs[KEY_BASEMAP_TILE_URL] ?: CURATED_TILE_SERVER_PRESETS.first().url,
@@ -161,6 +164,18 @@ class RadrPreferencesRepository(
 
     suspend fun setWifiOnlyDownloads(enabled: Boolean) {
         dataStore.edit { it[KEY_WIFI_ONLY_DOWNLOADS] = enabled }
+    }
+
+    // Turning suggestions back on also ends a snooze, so the rider sees the effect right away.
+    suspend fun setSuggestMaps(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_SUGGEST_MAPS] = enabled
+            prefs.remove(KEY_MAP_PROMPT_SNOOZED_UNTIL)
+        }
+    }
+
+    suspend fun snoozeMapPrompt(untilEpochMs: Long) {
+        dataStore.edit { it[KEY_MAP_PROMPT_SNOOZED_UNTIL] = untilEpochMs }
     }
 
     suspend fun setWatchFreeRoamMap(enabled: Boolean) {
@@ -255,12 +270,6 @@ class RadrPreferencesRepository(
         dataStore.edit { it[KEY_SAFETY_ACCEPTED] = accepted }
     }
 
-    suspend fun setActiveRegion(fileName: String?) {
-        dataStore.edit { prefs ->
-            if (fileName == null) prefs.remove(KEY_ACTIVE_REGION) else prefs[KEY_ACTIVE_REGION] = fileName
-        }
-    }
-
     private companion object {
         val KEY_THEME = stringPreferencesKey("theme_id")
         val KEY_UNITS = stringPreferencesKey("unit_system")
@@ -268,7 +277,6 @@ class RadrPreferencesRepository(
         val KEY_HAPTICS = booleanPreferencesKey("haptics_enabled")
         val KEY_TTS = booleanPreferencesKey("tts_enabled")
         val KEY_SAFETY_ACCEPTED = booleanPreferencesKey("safety_notice_accepted")
-        val KEY_ACTIVE_REGION = stringPreferencesKey("active_region_file")
         val KEY_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val KEY_DARK = booleanPreferencesKey("app_dark_theme")
         val KEY_SEED = stringPreferencesKey("app_seed")
@@ -282,6 +290,8 @@ class RadrPreferencesRepository(
         val KEY_LOCATION_PROMPTED = booleanPreferencesKey("location_permission_prompted")
         val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_permission_prompted")
         val KEY_WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
+        val KEY_SUGGEST_MAPS = booleanPreferencesKey("suggest_maps")
+        val KEY_MAP_PROMPT_SNOOZED_UNTIL = longPreferencesKey("map_prompt_snoozed_until")
         val KEY_WATCH_FREE_ROAM = booleanPreferencesKey("watch_free_roam_map")
         val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
         val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")

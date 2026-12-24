@@ -176,7 +176,7 @@ class NavigationSessionCoordinatorTest {
     }
 
     @Test
-    fun offlineStyleBuilderProducesZeroNetworkUrlsAndProperPmtilesUri() {
+    fun offlineStyleBuilderUsesProperPmtilesUriAndNoRemoteHost() {
         val sampleFile = File("/data/user/0/com.radr.app/files/maps/bengaluru.pmtiles")
         val json = OfflineMapStyleBuilder.buildStyleJson(
             pmtilesFile = sampleFile,
@@ -187,7 +187,7 @@ class NavigationSessionCoordinatorTest {
         assertTrue(json.contains("#00F0FF"))
         assertTrue(json.contains(OfflineMapStyleBuilder.OSM_ATTRIBUTION))
         assertFalse(json.contains("http://"))
-        assertFalse(json.contains("https://"))
+        assertFalse(json.replace("https://tiles.radr.invalid/", "").contains("https://"))
     }
 
     @Test

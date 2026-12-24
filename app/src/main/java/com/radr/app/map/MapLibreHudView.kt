@@ -27,8 +27,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
-import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.map.MapBounds
+import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.SidecarColors
@@ -36,6 +36,7 @@ import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -45,6 +46,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.module.http.HttpRequestUtil
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -71,6 +73,8 @@ private class CameraMemory(var handledRecenter: Int) {
     var cameraPlaced = false
     // A region-wide fit is only a placeholder until the first GPS fix arrives.
     var placedOnRegionOnly = false
+    // True while the idle camera still sits where we put it, on the rider.
+    var restingOnRider = false
 }
 
 internal fun shouldAutoFitRoute(
@@ -82,7 +86,8 @@ internal fun shouldAutoFitRoute(
 
 @Composable
 fun MapLibreHudView(
-    pmtilesFile: File?,
+    // Null until the first disk read, so the map is not styled twice at start-up.
+    regionFiles: List<File>?,
     spec: MapRenderSpec,
     routeGeometry: List<GeoPoint>,
     destinationPin: GeoPoint?,
@@ -95,6 +100,8 @@ fun MapLibreHudView(
     recenterRequests: Int = 0,
     onUserPannedMap: () -> Unit = {},
     navigating: Boolean = false,
+    httpClient: Call.Factory? = null,
+    onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -106,10 +113,15 @@ fun MapLibreHudView(
     val tokens = spec.effectiveTokens
     val backgroundArgb = SidecarColors.toArgb(tokens.background)
 
-    remember(context) { MapLibre.getInstance(context) }
+    val latestViewport by rememberUpdatedState(onViewport)
+
+    remember(context) {
+        // The client can only be set once MapLibre knows the app context.
+        MapLibre.getInstance(context).also { httpClient?.let(HttpRequestUtil::setOkHttpClient) }
+    }
 
     val mapView = remember {
-        // The Explore screen shows a persistent "<region> | (c) OpenStreetMap" pill, so the MapLibre logo and attribution button stay off.
+        // The Explore screen shows a persistent map credit pill, so the MapLibre logo and attribution button stay off.
         val options = MapLibreMapOptions.createFromAttributes(context)
             .logoEnabled(false)
             .attributionEnabled(false)
@@ -154,8 +166,21 @@ fun MapLibreHudView(
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     memory.cameraPlaced = true
                     memory.placedOnRegionOnly = false
+                    memory.restingOnRider = false
                     latestUserPanned()
                 }
+            }
+            readyMap.addOnCameraIdleListener {
+                val visible = readyMap.projection.visibleRegion.latLngBounds
+                latestViewport(
+                    MapBounds(
+                        south = visible.latitudeSouth,
+                        west = visible.longitudeWest,
+                        north = visible.latitudeNorth,
+                        east = visible.longitudeEast,
+                    ),
+                    readyMap.cameraPosition.zoom,
+                )
             }
             map = readyMap
         }
@@ -165,12 +190,13 @@ fun MapLibreHudView(
     // Token edits and overlay toggles are applied live below; restyle only when the tile source or flat/extruded building switch changes.
     val basemap = spec.basemap
     val extrudeBuildings = spec.camera3d && (
-        pmtilesFile != null ||
+        basemap.sourceType == BasemapSourceType.AUTOMATIC ||
             basemap.normalizedPmtilesUrl() != null ||
             basemap.tileJsonVectorUrl != null
         )
     val styleKey = listOf(
-        pmtilesFile?.absolutePath,
+        // Other sources draw nothing from the regions, so a finished download must not restyle them.
+        if (basemap.sourceType == BasemapSourceType.AUTOMATIC) regionFiles?.map { it.absolutePath } else emptyList(),
         basemap.sourceType.name,
         basemap.customPmtilesPath,
         basemap.tileServerKind.name,
@@ -179,6 +205,7 @@ fun MapLibreHudView(
     )
     LaunchedEffect(map, styleKey) {
         val readyMap = map ?: return@LaunchedEffect
+        val files = regionFiles ?: return@LaunchedEffect
         val generation = ++memory.styleGeneration
         loadedStyle = null
         val current = latestSpec
@@ -186,7 +213,7 @@ fun MapLibreHudView(
         val builder = if (current.basemap.isExternalStyleJson) {
             Style.Builder().fromUri(current.basemap.tileServerUrl.trim())
         } else {
-            Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(pmtilesFile, current))
+            Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(files, current))
         }
             .withImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accent, density.density))
             .withImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accent, density.density))
@@ -201,9 +228,10 @@ fun MapLibreHudView(
     }
 
     val style = loadedStyle
-    val region by produceState<PmtilesRegion?>(initialValue = null, pmtilesFile?.absolutePath) {
-        value = pmtilesFile?.let { file -> withContext(Dispatchers.IO) { PmtilesRegionCache.regionFor(file) } }
+    val outlines by produceState<List<PmtilesRegion>>(initialValue = emptyList(), regionFiles) {
+        value = withContext(Dispatchers.IO) { regionFiles.orEmpty().mapNotNull(PmtilesRegionCache::regionFor) }
     }
+    val region = outlines.firstOrNull()
     LaunchedEffect(style, tokens) {
         style?.let {
             if (!latestSpec.basemap.isExternalStyleJson) MapStyleRuntime.applyTokens(it, tokens)
@@ -219,7 +247,7 @@ fun MapLibreHudView(
     }
     LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
-    LaunchedEffect(style, region) { style?.let { MapStyleRuntime.setRegionOutline(it, region) } }
+    LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
 
     val insets = with(density) {
         CameraInsets(
@@ -260,6 +288,7 @@ fun MapLibreHudView(
         }
         memory.lastFittedRoute = routeGeometry
         memory.cameraPlaced = true
+        memory.restingOnRider = false
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
     }
 
@@ -278,6 +307,7 @@ fun MapLibreHudView(
                 )
                 memory.cameraPlaced = true
                 memory.placedOnRegionOnly = false
+                memory.restingOnRider = true
             }
             currentRegion != null && (target == null || !currentRegion.contains(GeoPoint(target.latitude, target.longitude))) -> {
                 fitPoints(readyMap, currentRegion.outline, tilt, insets, 0.0, animate = false)
@@ -287,12 +317,23 @@ fun MapLibreHudView(
         }
     }
 
+    // A card opening at the bottom would otherwise cover the rider's own position.
+    LaunchedEffect(map, insets) {
+        val readyMap = map ?: return@LaunchedEffect
+        val currentRider = rider ?: return@LaunchedEffect
+        if (following || !memory.restingOnRider) return@LaunchedEffect
+        val camera = riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = false)
+        val keepZoom = CameraPosition.Builder(camera).zoom(readyMap.cameraPosition.zoom).build()
+        readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(keepZoom), CAMERA_EASE_MS)
+    }
+
     LaunchedEffect(map, recenterRequests) {
         val readyMap = map ?: return@LaunchedEffect
         if (recenterRequests == memory.handledRecenter) return@LaunchedEffect
         memory.handledRecenter = recenterRequests
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
+        memory.restingOnRider = rider != null
         val currentRider = rider
         val currentRegion = region
         when {

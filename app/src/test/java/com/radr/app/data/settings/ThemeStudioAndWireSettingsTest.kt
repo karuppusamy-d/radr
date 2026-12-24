@@ -3,6 +3,7 @@ package com.radr.app.data.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
@@ -151,5 +152,25 @@ class ThemeStudioAndWireSettingsTest {
         repo.setThemeMode(AppThemeMode.DARK)
         assertEquals(AppThemeMode.DARK, repo.settings.first().themeMode)
         assertTrue(repo.settings.first().darkTheme)
+    }
+
+    @Test
+    fun ridersOnTheOldRegionalPackMoveToAutomaticAndReminderChoicesPersist() = runTest {
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "map-settings.preferences_pb") },
+        )
+        val repo = RadrPreferencesRepository(store)
+        store.edit { it[stringPreferencesKey("basemap_source_type")] = "OFFLINE_PACK" }
+        assertEquals(BasemapSourceType.AUTOMATIC, repo.settings.first().basemap.sourceType)
+        assertTrue(repo.settings.first().suggestMaps)
+
+        repo.snoozeMapPrompt(1_234L)
+        assertEquals(1_234L, repo.settings.first().mapPromptSnoozedUntilMs)
+        repo.setSuggestMaps(false)
+        assertFalse(repo.settings.first().suggestMaps)
+        repo.setSuggestMaps(true)
+        // Turning suggestions back on ends the snooze as well.
+        assertEquals(0L, repo.settings.first().mapPromptSnoozedUntilMs)
     }
 }

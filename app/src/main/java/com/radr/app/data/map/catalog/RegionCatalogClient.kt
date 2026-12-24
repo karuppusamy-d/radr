@@ -348,6 +348,11 @@ object BundledRegionCatalog {
         ),
     )
 
+    // Previews that tools/region-builder does not build; suggesting them would end in a failed download.
+    private val PREVIEW_ONLY_IDS = setOf("de-bavaria", "us-california")
+
+    val downloadableRegions: List<RegionCatalogEntry> = catalog.regions.filter { it.regionId !in PREVIEW_ONLY_IDS }
+
     private fun sampleRegion(
         id: String,
         displayName: String,

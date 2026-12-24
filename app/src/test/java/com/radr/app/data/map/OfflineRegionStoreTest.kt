@@ -2,7 +2,6 @@ package com.radr.app.data.map
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,11 +34,9 @@ class OfflineRegionStoreTest {
         assertTrue(imported.file.exists())
         assertFalse(File(mapsDir, "${imported.fileName}.part").exists())
         assertEquals(1, store.listRegions().size)
-        assertEquals(imported.fileName, store.resolveActiveRegion("missing.pmtiles")?.fileName)
 
         assertTrue(store.deleteRegion(imported.fileName))
         assertTrue(store.listRegions().isEmpty())
-        assertNull(store.resolveActiveRegion(imported.fileName))
     }
 
     @Test

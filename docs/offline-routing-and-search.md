@@ -17,12 +17,16 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
 | Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
-`AppContainer` wires both fallbacks. The region list passed to the offline providers puts the active region first, so a large regional file and a small city file can both be installed.
+`AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
+
+- **Routes inside one region** use that region's Valhalla tiles. When several regions hold both ends of the trip, each is tried in turn.
+- **Routes across a region border** use `PmtilesRoutingProvider`, which joins the roads of every region the trip touches into one graph. This basic router has no Curvy or Scenic styles, because each Valhalla tile set stops at its own region.
+- **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and drops the copies that neighbouring regions share along a border. `PmtilesPlaceSearch` does the same for imported `.pmtiles` files and reads the region around the rider first.
 
 ## Road graph from tiles
 
 - **Source**: the Protomaps v4 `roads` layer. Routing needs zoom 14 or higher, because `oneway` is not present at zoom 13. The provider reads zoom 15 and drops to zoom 14 when the trip would need more than 1,600 tiles.
-- **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if its bounds cover both points and it has vector tiles to zoom 14 or more.
+- **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if it has vector tiles to zoom 14 or more. Where regions overlap, each tile is read from one region that fills it, so border roads are not doubled.
 - **Coordinates**: everything is converted to web-mercator units at zoom 15 with a 4,096 extent (about 0.29 m per unit at Chennai), so lines from neighbouring tiles share one space.
 - **Attributes**: `kind` and `kind_detail` pick a `RoadClass`; `name` falls back to `ref`; `oneway` (`yes`, `-1`); `is_bridge` or `is_tunnel` marks a line as layered. Roads with `access` `no` or `private`, steps, corridors, platforms, rail, ferries and airport lines are skipped.
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.

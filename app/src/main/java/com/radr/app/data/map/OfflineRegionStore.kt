@@ -110,16 +110,6 @@ class OfflineRegionStore(
 
     fun totalInstalledBytes(): Long = listRegions().sumOf { it.sizeBytes }
 
-    // Reconciles preferred region key from DataStore with packs and manual files actually present on disk.
-    fun resolveActiveRegion(preferredFileName: String?): InstalledRegion? {
-        val installed = listRegions()
-        if (installed.isEmpty()) return null
-        if (preferredFileName != null) {
-            installed.firstOrNull { it.fileName == preferredFileName || it.regionId == preferredFileName }?.let { return it }
-        }
-        return installed.first()
-    }
-
     fun deleteRegion(fileName: String): Boolean {
         val packId = extractPackRegionId(fileName)
         if (packId != null) {
