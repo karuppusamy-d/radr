@@ -18,6 +18,7 @@ import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
+import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
@@ -242,11 +243,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    private suspend fun freshOrigin(): GeoPoint? {
+    private suspend fun freshOrigin(): GeoPoint? = freshFix()?.point
+
+    private suspend fun freshFix(): LocationFix? {
         val live = currentFix.value
-        if (live != null && System.currentTimeMillis() - live.timestampEpochMs <= FRESH_FIX_MAX_AGE_MS) return live.point
+        if (live != null && System.currentTimeMillis() - live.timestampEpochMs <= FRESH_FIX_MAX_AGE_MS) return live
         if (!locationGranted.value) return null
-        return runCatching { locationProvider.currentLocation()?.point }.getOrNull()
+        return runCatching { locationProvider.currentLocation() }.getOrNull()
     }
 
     fun clearPlan() = planner.clear()
@@ -278,12 +281,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         searchJob?.cancel()
         onlineQuery = null
         if (isMotionLocked.value) {
-            _search.value = SearchState(nearby = place, error = NEARBY_LOCK_MESSAGE)
+            _search.value = SearchState(nearby = place, error = NearbyPlaces.MOVING_MESSAGE)
             return
         }
         _search.value = SearchState(nearby = place, isSearching = true)
         searchJob = viewModelScope.launch {
-            _search.value = container.nearbyPlaces.find(place, searchFocus()).fold(
+            // Distances from an old location look current, so get a new fix first when the last one is stale.
+            _search.value = container.nearbyPlaces.find(place, settings.value.motionLockout, locate = ::freshFix).fold(
                 onSuccess = { SearchState(nearby = place, results = it) },
                 onFailure = { SearchState(nearby = place, error = it.message) },
             )
@@ -590,7 +594,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         const val SEARCH_DEBOUNCE_MS = 350L
         private const val IDLE_FIX_INTERVAL_MS = 2_000L
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
-        const val NEARBY_LOCK_MESSAGE = "Stop riding to see places near you."
         const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
     }
 }

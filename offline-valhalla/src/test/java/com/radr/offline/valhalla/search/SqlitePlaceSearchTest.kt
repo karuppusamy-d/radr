@@ -216,13 +216,14 @@ class SqlitePlaceSearchTest {
             Place(4, "Hospital across town", "health", "hospital", 13.05, 80.0, 0.1),
             Place(5, "Hospital four hours away", "health", "hospital", 15.0, 80.0, 0.9),
             Place(6, "Hospital out of reach", "health", "hospital", 16.0, 80.0, 0.9),
+            Place(7, "Old hospital ruins", "sight", "hospital", 13.002, 80.0, 0.9),
         )
         val db = buildDatabase(File(temp.root, "nearest.sqlite"), rows)
         for (useRtree in listOf(true, false)) {
             search(db, useRtree).use { searcher ->
-                assertEquals(listOf(4L, 3L, 5L), searcher.nearest(focus, "hospital").getOrThrow().map { it.id })
-                assertEquals(listOf(4L), searcher.nearest(focus, "hospital", limit = 1).getOrThrow().map { it.id })
-                assertEquals(emptyList<Long>(), searcher.nearest(focus, "toilets").getOrThrow().map { it.id })
+                assertEquals(listOf(4L, 3L, 5L), searcher.nearest(focus, "health", "hospital").getOrThrow().map { it.id })
+                assertEquals(listOf(4L), searcher.nearest(focus, "health", "hospital", limit = 1).getOrThrow().map { it.id })
+                assertEquals(emptyList<Long>(), searcher.nearest(focus, "toilets", "toilets").getOrThrow().map { it.id })
             }
         }
     }

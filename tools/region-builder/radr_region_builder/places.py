@@ -38,6 +38,8 @@ KM_PER_DEG = 111.32
 # These tags describe the ground or the structure, so such a row gives way to a place of the same name on it.
 GROUND_KEYS = ("building", "landuse")
 GROUND_RADIUS_KM = 0.3
+# These are named after the place beside them, so they must not replace it.
+NAMED_AFTER_NEIGHBOUR = {"atm", "bus_stop", "gate", "junction", "parking", "taxi", "toll"}
 MAX_ALT_NAMES = 12
 # name:xx plus language-tagged alt keys such as alt_name:ta, which is how OSM spells Ooty in Tamil.
 LOCAL_NAME_KEY = re.compile(r"^(name|alt_name|old_name|short_name|official_name|loc_name|int_name|reg_name|nat_name)"
@@ -206,10 +208,12 @@ class Config:
             value = tags.get(key)
             if value is None:
                 continue
-            for rule in (self.rules.get((key, value)), self.rules.get((key, ANY_VALUE))):
+            # OSM lists several values as "tyres;car_repair", and a rule for any of them beats the catch-all.
+            for rule in (*(self.rules.get((key, part)) for part in split_multi(value)), self.rules.get((key, ANY_VALUE))):
                 if rule is not None and value not in rule.ignored and (best is None or rule.order < best[0].order):
                     best = rule, value
-        return (best[0], best[0].kind_for(best[1])) if best else None
+        # A rule with a null kind leaves the object out.
+        return (best[0], best[0].kind_for(best[1])) if best and best[0].kind else None
 
 
 @dataclass(slots=True)
@@ -361,7 +365,9 @@ class _Collector:
         self._address(osm_type, osm_id, tags, lat, lon)
         place = tags.get("place")
         spec = self.config.settlements.get(place) if place else None
-        if spec is not None:
+        matched = self.config.match(tags)
+        # A farm that is also a guest house was a guest house before farms were added, and must stay one.
+        if spec is not None and not (spec.get("yields") and matched and matched[0].order[0] < 2):
             name, name_en, alts, local = self._names(tags)
             name = name or name_en
             if not name:
@@ -375,9 +381,8 @@ class _Collector:
             if ref_pop and pop:
                 radius *= min(3.0, max(1.0, math.sqrt(pop / ref_pop)))
             self._add(Row(name, "settlement", place, lat, lon, importance, osm_type, osm_id, name_en, alts, local,
-                          radius_km=radius), tags)
+                          radius_km=radius, picks_languages=not spec.get("yields")), tags)
             return
-        matched = self.config.match(tags)
         if matched is None:
             return
         rule, kind = matched
@@ -674,7 +679,8 @@ def _dedupe(rows: list[Row], config: Config) -> list[Row]:
             kept.append(row)
             continue
         if row.category == "settlement":
-            radius = max(2.0, float(config.settlements[row.kind].get("radius_km", 2.0)))
+            spec = config.settlements[row.kind]
+            radius = max(0.0 if spec.get("yields") else 2.0, float(spec.get("radius_km", 2.0)))
         else:
             radius = row.merge_km or (0.06 if row.is_generic else 0.15)
         cell = radius / KM_PER_DEG
@@ -696,7 +702,9 @@ def _drop_covered_ground(rows: list[Row]) -> list[Row]:
     wanted = {name_key(r.name) for r in rows if r.is_ground}
     places: dict[str, list[Row]] = defaultdict(list)
     for row in rows:
-        if not row.is_ground and row.category not in ("street", "address") and (key := name_key(row.name)) in wanted:
+        if row.is_ground or row.category in ("street", "address") or not NAMED_AFTER_NEIGHBOUR.isdisjoint((row.category, row.kind)):
+            continue
+        if (key := name_key(row.name)) in wanted:
             places[key].append(row)
     return [r for r in rows if not (r.is_ground and any(
         dist_km(r.lat, r.lon, p.lat, p.lon) <= GROUND_RADIUS_KM for p in places.get(name_key(r.name), ())))]

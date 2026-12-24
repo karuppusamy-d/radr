@@ -69,11 +69,11 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.allowedFor
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
-import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
@@ -215,7 +215,8 @@ fun ExploreScreen(
             savedPins = state.pins.map { it.point },
             rider = rider,
             followRider = navigating && followRider,
-            cameraPadding = PaddingValues(top = 150.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
+            // The search bar, quick chips and nearby buttons are taller than the ride banner.
+            cameraPadding = PaddingValues(top = if (navigating) 150.dp else 200.dp, bottom = if (navigating || planning) 230.dp else 110.dp),
             onMapLongClick = actions.onMapLongPress,
             onUserPannedMap = {
                 if (navigating) followRider = false
@@ -380,6 +381,7 @@ fun ExploreScreen(
                 },
                 onPin = { pin ->
                     showSearch = false
+                    actions.onClearSearch()
                     actions.onPin(pin)
                 },
                 onSetHomeOrWorkHint = {

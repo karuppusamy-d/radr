@@ -13,9 +13,9 @@
     "hamlet":        {"importance": 0.26, "level": "local", "radius_km": 1.0},
     "islet":         {"importance": 0.22, "level": "none", "radius_km": 0.5},
     "locality":      {"importance": 0.20, "level": "local", "radius_km": 0.8},
-    "square":        {"importance": 0.20, "level": "none", "radius_km": 0.3},
-    "isolated_dwelling": {"importance": 0.18, "level": "none", "radius_km": 0.5},
-    "farm":          {"importance": 0.16, "level": "none", "radius_km": 0.5}
+    "square":        {"importance": 0.20, "level": "none", "radius_km": 0.3, "yields": true},
+    "isolated_dwelling": {"importance": 0.18, "level": "none", "radius_km": 0.5, "yields": true},
+    "farm":          {"importance": 0.16, "level": "none", "radius_km": 0.5, "yields": true}
   },
   "context": {"major_fallback_km": 30.0},
   "bonus": {"wikidata": 0.06, "capital": 0.04, "population_max": 0.15, "street_length_max": 0.08, "street_length_km": 10.0},
@@ -428,7 +428,9 @@
       "keywords": ["lake", "lakes", "pond", "ponds"],
       "fallback": true,
       "rules": [
-        {"tag": "water=*", "kind": "water", "importance": 0.18, "except": ["wastewater", "drain", "intermittent"]},
+        {"tag": "water=wastewater", "kind": null, "importance": 0},
+        {"tag": "water=drain", "kind": null, "importance": 0},
+        {"tag": "water=*", "kind": "water", "importance": 0.18, "except": ["intermittent"]},
         {"tag": "natural=water", "kind": "water", "importance": 0.18},
         {"tag": "landuse=reservoir", "kind": "reservoir", "importance": 0.18}
       ]

@@ -76,9 +76,10 @@ class SqlitePlaceSearch(
         return query { current -> queryNearbyRows(current, focus, radiusKm, category, limit).map { it.toResult() } }
     }
 
-    /** Finds the [limit] nearest places of one exact [kind], nearest first, up to [NEAREST_MAX_RADIUS_KM] away. */
+    /** Finds the [limit] nearest places of one exact [kind] within [category], nearest first, up to [NEAREST_MAX_RADIUS_KM] away. */
     suspend fun nearest(
         focus: LatLon,
+        category: String,
         kind: String,
         limit: Int = DEFAULT_LIMIT,
     ): Result<List<PlaceSearchResult>> {
@@ -86,7 +87,7 @@ class SqlitePlaceSearch(
         return query { current ->
             var rows = emptyList<Neighbor>()
             for (radiusKm in CATEGORY_RADII_KM) {
-                rows = queryNearbyRows(current, focus, radiusKm, category = null, limit = limit, kind = kind)
+                rows = queryNearbyRows(current, focus, radiusKm, category, limit, kind)
                 if (rows.size >= limit) break
             }
             rows.map { it.toResult() }

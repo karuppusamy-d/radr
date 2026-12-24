@@ -254,12 +254,16 @@ class OfflineMapStyleBuilderTest {
     @Test
     fun foodLodgingAndMoneyWaitForStreetZoom() {
         val streetKinds = OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS
-        val filter = style(spec()).layer(RadrMapLayers.POIS).getValue("filter").jsonArray
+        val layer = style(spec()).layer(RadrMapLayers.POIS)
+        val filter = layer.getValue("filter").jsonArray
 
         assertTrue(OfflineMapStyleBuilder.RIDER_POI_KINDS.containsAll(streetKinds))
         assertTrue(streetKinds.none { kind -> kind in NearbyPlace.entries.map { it.kind } })
         val listed = streetKinds.joinToString(",") { "\"$it\"" }
         assertEquals("""["any",[">=",["zoom"],15],["!",["match",["get","kind"],[$listed],true,false]]]""", filter[2].toString())
+        // The higher key is drawn on top, so fuel and hospitals stay visible.
+        val sortKey = layer.getValue("layout").jsonObject.getValue("circle-sort-key").toString()
+        assertEquals("""["case",["match",["get","kind"],[$listed],true,false],0,1]""", sortKey)
     }
 
     @Test
