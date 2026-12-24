@@ -4,7 +4,8 @@ data class SearchResult(
     val id: String,
     val title: String,
     val subtitle: String,
-    val point: GeoPoint,
+    // Null for online suggestions, which carry no coordinates until Geocoder.locate looks them up.
+    val point: GeoPoint?,
 )
 
 interface Geocoder {
@@ -12,6 +13,9 @@ interface Geocoder {
         query: String,
         focusPoint: GeoPoint? = null,
     ): Result<List<SearchResult>>
+
+    suspend fun locate(result: SearchResult): Result<GeoPoint> =
+        result.point?.let { Result.success(it) } ?: Result.failure(IllegalStateException("This place has no coordinates"))
 }
 
 object RiderSafetyPolicy {

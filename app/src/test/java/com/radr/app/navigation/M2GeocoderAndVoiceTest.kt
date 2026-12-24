@@ -1,6 +1,7 @@
 package com.radr.app.navigation
 
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
+import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverType
@@ -36,8 +37,7 @@ class M2GeocoderAndVoiceTest {
         val parsed = StadiaPeliasGeocoder.parsePeliasGeoJson(sampleGeoJson)
         assertEquals(1, parsed.size)
         assertEquals("Marina Beach", parsed[0].title)
-        assertEquals(13.0500, parsed[0].point.latitude, 1e-4)
-        assertEquals(80.2824, parsed[0].point.longitude, 1e-4)
+        assertEquals(GeoPoint(13.0500, 80.2824), parsed[0].point)
 
         // Blank API key uses deterministic local Chennai POIs.
         val offlineGeocoder = StadiaPeliasGeocoder(apiKey = "")

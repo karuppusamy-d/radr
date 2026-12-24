@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.appContainer
+import com.radr.app.data.account.InvalidSessionException
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.map.OfflineRegionStore
@@ -16,6 +17,7 @@ import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
+import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
@@ -69,6 +71,8 @@ data class SearchState(
     val results: List<SearchResult> = emptyList(),
     val isSearching: Boolean = false,
     val error: String? = null,
+    // True while these results cover installed maps only and an online search could add more.
+    val canSearchOnline: Boolean = false,
 )
 
 data class WatchLinkStatus(
@@ -175,6 +179,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private var searchJob: Job? = null
 
+    // The text already sent online, so pressing Search twice does not use up a second request.
+    private var onlineQuery: String? = null
+
     init {
         refreshCatalog()
         viewModelScope.launch {
@@ -197,6 +204,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
         planner.planRoute(point, label, profile)
+
+    fun planRouteTo(result: SearchResult) {
+        val shown = _search.value
+        planner.planRoute(result.title, settings.value.riderProfile) {
+            geocoder.locate(result)
+                .onSuccess {
+                    // Cleared only now, so a rider whose lookup fails can tap the same result without paying for another search.
+                    if (_search.value == shown) clearSearch()
+                    if (isNavigating.value) stopRide()
+                }
+                .onFailure { notify("Could not open ${result.title}. ${onlineProblem(it)}") }
+                .getOrNull()
+        }
+    }
 
     fun setRideStyle(style: RideStyle) = planner.changeStyle(style)
 
@@ -232,8 +253,28 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         planner.changeProfile(profile)
     }
 
-    fun search(query: String) {
+    // Runs on every typing pause, so it only looks in installed maps.
+    fun search(query: String) = startSearch(query) { text ->
+        delay(SEARCH_DEBOUNCE_MS)
+        searchState(text, geocoder.search(text, searchFocus())).copy(canSearchOnline = geocoder.hasOnline)
+    }
+
+    // Runs only when the rider asks for it, because each request counts toward the monthly allowance.
+    fun searchOnline(query: String) {
+        if (!geocoder.hasOnline || query.trim() == onlineQuery) return
+        startSearch(query) { text ->
+            onlineQuery = text
+            val answer = geocoder.searchOnline(text, searchFocus())
+            if (answer.failure != null) onlineQuery = null
+            val state = searchState(text, answer.places).copy(canSearchOnline = answer.failure != null)
+            answer.failure?.let { state.copy(error = "${onlineProblem(it)} Showing installed maps only.") } ?: state
+        }
+    }
+
+    private fun startSearch(query: String, find: suspend (String) -> SearchState) {
         val trimmed = query.trim()
+        searchJob?.cancel()
+        onlineQuery = null
         if (isMotionLocked.value) {
             _search.value = SearchState(query = trimmed, error = MOTION_LOCK_MESSAGE)
             return
@@ -243,19 +284,25 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         _search.value = _search.value.copy(query = trimmed, isSearching = true, error = null)
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            // Debounce keystrokes so Pelias sees one request per pause, not per character.
-            delay(SEARCH_DEBOUNCE_MS)
-            val focus = currentFix.value?.point ?: runCatching { locationProvider.lastKnownLocation()?.point }.getOrNull()
-            geocoder.search(trimmed, focus)
-                .onSuccess { results -> _search.value = SearchState(query = trimmed, results = results) }
-                .onFailure { err -> _search.value = SearchState(query = trimmed, error = "Search failed: ${err.message ?: "offline"}") }
-        }
+        searchJob = viewModelScope.launch { _search.value = find(trimmed) }
+    }
+
+    private fun searchState(query: String, places: Result<List<SearchResult>>) = places.fold(
+        onSuccess = { SearchState(query = query, results = it) },
+        onFailure = { SearchState(query = query, error = "Search failed: ${it.message ?: "offline"}") },
+    )
+
+    private suspend fun searchFocus(): GeoPoint? =
+        currentFix.value?.point ?: runCatching { locationProvider.lastKnownLocation()?.point }.getOrNull()
+
+    private fun onlineProblem(failure: Throwable): String = when (failure) {
+        is OnlineSearchException, is InvalidSessionException -> failure.message.orEmpty()
+        else -> "Online search is not available right now."
     }
 
     fun clearSearch() {
         searchJob?.cancel()
+        onlineQuery = null
         _search.value = SearchState()
     }
 

@@ -1,11 +1,13 @@
 package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.SearchResult
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import okio.Buffer
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -67,6 +69,7 @@ class BackendProxySeamTest {
 
     private fun stubClient(
         responseJson: String,
+        code: Int = 200,
         onRequest: (Request) -> Unit,
     ): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
@@ -75,7 +78,7 @@ class BackendProxySeamTest {
             Response.Builder()
                 .request(req)
                 .protocol(Protocol.HTTP_1_1)
-                .code(200)
+                .code(code)
                 .message("OK")
                 .body(responseJson.toResponseBody("application/json; charset=utf-8".toMediaType()))
                 .build()
@@ -224,11 +227,53 @@ class BackendProxySeamTest {
         assertEquals("/v1/search", req.url.encodedPath)
         assertEquals("Marina", req.url.queryParameter("text"))
         assertEquals("6", req.url.queryParameter("size"))
+        assertEquals("autocomplete", req.url.queryParameter("mode"))
+        assertEquals(Locale.getDefault().language, req.url.queryParameter("lang"))
         assertEquals("13.06", req.url.queryParameter("focus.point.lat"))
         assertEquals("80.26", req.url.queryParameter("focus.point.lon"))
         assertNull(req.url.queryParameter("api_key"))
         assertEquals("app-check-search", req.header("X-Firebase-AppCheck"))
         assertEquals("integrity-token-1", req.header("X-Play-Integrity-Token"))
+    }
+
+    private fun proxyGeocoder(responseJson: String, code: Int = 200, onRequest: (Request) -> Unit = {}) = StadiaPeliasGeocoder(
+        apiKey = "",
+        httpClient = stubClient(responseJson, code, onRequest),
+        proxyConfig = BackendProxyConfig("https://proxy.radr.example") { BackendProxyAuthHeaders(appCheckToken = "token") },
+    )
+
+    @Test
+    fun suggestionWithoutCoordinatesIsKeptAndLocatedOnRequest() = runTest {
+        val gid = "openstreetmap:poi:way/656323590"
+        val suggestion = """{"features":[
+            {"properties":{"id":"656323590","gid":"$gid","name":"Mysore Palace","coarse_location":"Mysore, Karnataka, India"}},
+            {"geometry":null,"properties":{"name":"Unreachable"}}
+        ]}"""
+        val palace = proxyGeocoder(suggestion).search("Mysore Palace").getOrThrow().single()
+        assertEquals(SearchResult(gid, "Mysore Palace", "Mysore, Karnataka, India", point = null), palace)
+
+        var captured: Request? = null
+        val details = """{"features":[{"geometry":{"coordinates":[76.6554,12.3052]},"properties":{"gid":"$gid","name":"Mysore Palace"}}]}"""
+        assertEquals(GeoPoint(12.3052, 76.6554), proxyGeocoder(details) { captured = it }.locate(palace).getOrThrow())
+        val req = requireNotNull(captured)
+        assertEquals("/v1/place", req.url.encodedPath)
+        assertEquals(gid, req.url.queryParameter("id"))
+        assertEquals("token", req.header("X-Firebase-AppCheck"))
+
+        assertTrue(proxyGeocoder("""{"features":[]}""").locate(palace).isFailure)
+        val located = palace.copy(point = GeoPoint(1.0, 2.0))
+        assertEquals(located.point, proxyGeocoder("", 500) { error("no request expected") }.locate(located).getOrThrow())
+    }
+
+    @Test
+    fun onlineLimitsReachTheRiderInPlainWords() = runTest {
+        fun failure(code: String, status: Int) = proxyGeocoder("""{"error":{"code":"$code","message":"x"}}""", status)
+        val monthly = failure("TRIAL_QUOTA_EXCEEDED", 429).search("Marina").exceptionOrNull()
+        assertTrue(monthly is OnlineSearchException && monthly.message!!.contains("this month"))
+        val burst = failure("RATE_LIMIT_EXCEEDED", 429).search("Marina").exceptionOrNull()
+        assertTrue(burst is OnlineSearchException && burst.message!!.contains("Wait a minute"))
+        val other = proxyGeocoder("<html>", 502).search("Marina").exceptionOrNull()
+        assertTrue(other !is OnlineSearchException && other!!.message!!.contains("502"))
     }
 
     @Test

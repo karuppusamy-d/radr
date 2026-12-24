@@ -438,10 +438,8 @@ fun RadrApp(
                         onApplyPreset = app::applyPreset,
                         onMirrorHazards = app::setMirrorHazards,
                         onSearchQuery = app::search,
-                        onSearchResult = { result ->
-                            if (isNavigating) app.stopRide()
-                            app.planRouteTo(result.point, result.title)
-                        },
+                        onSearchOnline = app::searchOnline,
+                        onSearchResult = app::planRouteTo,
                         onClearSearch = app::clearSearch,
                         onPin = { pin ->
                             if (isNavigating) app.stopRide()

@@ -156,7 +156,7 @@ class AppContainer(context: Context) {
         primary = SqliteGeocoder(sqlitePlaceSearch),
         fallback = PmtilesPlaceSearch(::regionFilesByPreference),
     )
-    val geocoder: Geocoder = OfflineFirstGeocoder(
+    val geocoder = OfflineFirstGeocoder(
         online = when {
             stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
             backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
