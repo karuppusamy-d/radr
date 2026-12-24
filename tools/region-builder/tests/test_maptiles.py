@@ -5,6 +5,7 @@ import sqlite3
 import subprocess
 
 import pytest
+from shapely.geometry import Polygon
 
 from radr_region_builder import maptiles, mvt, rider_overlay
 from radr_region_builder.common import VerificationError
@@ -20,7 +21,8 @@ def test_profile_matches_hud():
     assert kinds == {
         "fuel", "charging_station", "drinking_water", "motorcycle_repair", "bicycle", "bicycle_repair_station",
         "parking", "motorcycle_parking", "bicycle_parking", "speed_camera", "traffic_signals", "level_crossing",
-        "railway_crossing",
+        "railway_crossing", "hospital", "clinic", "pharmacy", "police", "toilets",
+        "restaurant", "fast_food", "cafe", "food_court", "atm", "bank", "hotel", "motel", "guest_house", "hostel",
     }
     assert kinds <= set(profile["layers"]["pois"]["kinds"])
 
@@ -99,6 +101,25 @@ def test_collect_nodes_and_closed_way_in_clip(tmp_path):
     for z in (13, 14):
         for tile, x, y in rider_overlay.tile_points(1.5, 1.5, z):
             assert rider_overlay.Marker(x, y, "fuel", {"name:en": "Test"}) in result.tiles[tile]
+
+
+def test_area_marker_lies_inside_the_area_and_matches_protomaps(tmp_path):
+    # An L-shaped hospital: its centroid falls in the yard outside the building.
+    corners = [(0, 0), (0.004, 0), (0.004, 0.0004), (0.0004, 0.0004), (0.0004, 0.004), (0, 0.004)]
+    nodes = "".join(f'<node id="{i}" lon="{lon}" lat="{lat}"/>' for i, (lon, lat) in enumerate(corners, start=1))
+    refs = "".join(f'<nd ref="{i}"/>' for i in (1, 2, 3, 4, 5, 6, 1))
+    source = tmp_path / "test.osm"
+    source.write_text(f'<osm version="0.6">{nodes}<way id="10">{refs}<tag k="amenity" v="hospital"/></way></osm>')
+    result = rider_overlay.collect(source, maptiles.load_profile()["overlay"], (-1, -1, 1, 1), None)
+    point = Polygon(corners).representative_point()
+    tile, x, y = next(p for p in rider_overlay.tile_points(point.x, point.y, 14) if p[0] == (14, 8192, 8191))
+    markers = result.tiles[tile]
+    assert [(m.x, m.y, m.kind) for m in markers] == [(x, y, "hospital")]
+
+    layer = mvt.Layer("pois")
+    layer.add_point(x, y, {"kind": "hospital"})
+    rider_overlay.append_markers(layer, tile, markers)
+    assert len(layer.features) == 1
 
 
 @pytest.fixture

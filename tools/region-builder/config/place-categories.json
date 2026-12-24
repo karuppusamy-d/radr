@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 3,
+  "ignored_values": ["no", "fixme", "construction", "proposed", "disused", "abandoned", "vacant", "closed", "demolished", "razed"],
   "settlements": {
     "city":          {"importance": 0.80, "level": "major", "radius_km": 12.0, "ref_population": 1000000},
     "town":          {"importance": 0.62, "level": "major", "radius_km": 4.0, "ref_population": 50000},
@@ -11,7 +12,10 @@
     "neighbourhood": {"importance": 0.32, "level": "local", "radius_km": 1.0},
     "hamlet":        {"importance": 0.26, "level": "local", "radius_km": 1.0},
     "islet":         {"importance": 0.22, "level": "none", "radius_km": 0.5},
-    "locality":      {"importance": 0.20, "level": "local", "radius_km": 0.8}
+    "locality":      {"importance": 0.20, "level": "local", "radius_km": 0.8},
+    "square":        {"importance": 0.20, "level": "none", "radius_km": 0.3},
+    "isolated_dwelling": {"importance": 0.18, "level": "none", "radius_km": 0.5},
+    "farm":          {"importance": 0.16, "level": "none", "radius_km": 0.5}
   },
   "context": {"major_fallback_km": 30.0},
   "bonus": {"wikidata": 0.06, "capital": 0.04, "population_max": 0.15, "street_length_max": 0.08, "street_length_km": 10.0},
@@ -37,6 +41,7 @@
     "merge_distance_m": 200,
     "max_extent_km": 8.0
   },
+  "addresses": {"category": "address", "label": "Address", "keywords": [], "kind": "house", "importance": 0.08},
   "pois": {
     "fuel": {
       "label": "Fuel station",
@@ -78,7 +83,10 @@
       "rules": [
         {"tag": "amenity=hospital", "kind": "hospital", "importance": 0.38, "unnamed": true},
         {"tag": "amenity=clinic", "kind": "clinic", "importance": 0.20, "unnamed": false},
-        {"tag": "amenity=pharmacy", "kind": "pharmacy", "importance": 0.16, "unnamed": false}
+        {"tag": "amenity=pharmacy", "kind": "pharmacy", "importance": 0.16, "unnamed": false},
+        {"tag": "healthcare=hospital", "kind": "hospital", "importance": 0.38, "fallback": true},
+        {"tag": "healthcare=clinic", "kind": "clinic", "importance": 0.20, "fallback": true},
+        {"tag": "healthcare=pharmacy", "kind": "pharmacy", "importance": 0.16, "fallback": true}
       ]
     },
     "emergency": {
@@ -110,7 +118,8 @@
         {"tag": "amenity=restaurant", "kind": "restaurant", "importance": 0.18, "unnamed": false},
         {"tag": "amenity=fast_food", "kind": "fast_food", "importance": 0.16, "unnamed": false},
         {"tag": "amenity=cafe", "kind": "cafe", "importance": 0.16, "unnamed": false},
-        {"tag": "amenity=food_court", "kind": "food_court", "importance": 0.16, "unnamed": false}
+        {"tag": "amenity=food_court", "kind": "food_court", "importance": 0.16, "unnamed": false},
+        {"tag": "amenity=ice_cream", "kind": "ice_cream", "importance": 0.14, "fallback": true}
       ]
     },
     "lodging": {
@@ -121,7 +130,14 @@
         {"tag": "tourism=motel", "kind": "motel", "importance": 0.20, "unnamed": false},
         {"tag": "tourism=guest_house", "kind": "guest_house", "importance": 0.18, "unnamed": false},
         {"tag": "tourism=hostel", "kind": "hostel", "importance": 0.18, "unnamed": false},
-        {"tag": "tourism=camp_site", "kind": "camp_site", "importance": 0.18, "unnamed": false}
+        {"tag": "tourism=camp_site", "kind": "camp_site", "importance": 0.18, "unnamed": false},
+        {"tag": "leisure=resort", "kind": "resort", "importance": 0.20, "fallback": true},
+        {"tag": "leisure=beach_resort", "kind": "resort", "importance": 0.20, "fallback": true},
+        {"tag": "tourism=chalet", "kind": "chalet", "importance": 0.18, "fallback": true},
+        {"tag": "tourism=apartment", "kind": "holiday_apartment", "importance": 0.16, "fallback": true},
+        {"tag": "tourism=alpine_hut", "kind": "mountain_hut", "importance": 0.18, "fallback": true},
+        {"tag": "tourism=wilderness_hut", "kind": "mountain_hut", "importance": 0.18, "fallback": true},
+        {"tag": "tourism=caravan_site", "kind": "caravan_site", "importance": 0.18, "fallback": true}
       ]
     },
     "viewpoint": {
@@ -141,7 +157,10 @@
         {"tag": "railway=station", "kind": "station", "importance": 0.45, "unnamed": false},
         {"tag": "amenity=bus_station", "kind": "bus_station", "importance": 0.36, "unnamed": false},
         {"tag": "amenity=ferry_terminal", "kind": "ferry_terminal", "importance": 0.30, "unnamed": false},
-        {"tag": "railway=halt", "kind": "halt", "importance": 0.26, "unnamed": false}
+        {"tag": "railway=halt", "kind": "halt", "importance": 0.26, "unnamed": false},
+        {"tag": "public_transport=station", "kind": "station", "importance": 0.30, "fallback": true},
+        {"tag": "aeroway=terminal", "kind": "airport_terminal", "importance": 0.30, "fallback": true},
+        {"tag": "aeroway=helipad", "kind": "helipad", "importance": 0.10, "fallback": true}
       ]
     },
     "landmark": {
@@ -161,7 +180,379 @@
         {"tag": "amenity=university", "kind": "university", "importance": 0.34, "unnamed": false},
         {"tag": "amenity=college", "kind": "college", "importance": 0.26, "unnamed": false},
         {"tag": "leisure=park", "kind": "park", "importance": 0.22, "unnamed": false},
-        {"tag": "amenity=place_of_worship", "kind": "place_of_worship", "importance": 0.22, "unnamed": false}
+        {"tag": "amenity=place_of_worship", "kind": "place_of_worship", "importance": 0.22, "unnamed": false},
+        {"tag": "building=temple", "kind": "place_of_worship", "importance": 0.20, "fallback": true},
+        {"tag": "building=church", "kind": "place_of_worship", "importance": 0.20, "fallback": true},
+        {"tag": "building=mosque", "kind": "place_of_worship", "importance": 0.20, "fallback": true}
+      ]
+    },
+    "shop": {
+      "label": "Shop",
+      "keywords": ["shop", "shops", "shopping", "store", "stores"],
+      "rules": [
+        {"tag": "shop=*", "kind": "shop", "importance": 0.14, "unnamed": false},
+        {"tag": "craft=*", "kind": "craft", "importance": 0.12, "fallback": true}
+      ]
+    },
+    "bank": {
+      "label": "Bank",
+      "keywords": ["bank", "banks"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=bank", "kind": "bank", "importance": 0.20}
+      ]
+    },
+    "atm": {
+      "label": "ATM",
+      "keywords": ["atm", "atms", "cash"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=atm", "kind": "atm", "importance": 0.14, "unnamed": true}
+      ]
+    },
+    "dentist": {
+      "label": "Dentist",
+      "keywords": ["dentist", "dentists", "dental"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=dentist", "kind": "dentist", "importance": 0.16},
+        {"tag": "healthcare=dentist", "kind": "dentist", "importance": 0.16}
+      ]
+    },
+    "veterinary": {
+      "label": "Veterinary",
+      "keywords": ["vet", "vets", "veterinary"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=veterinary", "kind": "veterinary", "importance": 0.16}
+      ]
+    },
+    "medical_service": {
+      "label": "Medical service",
+      "keywords": ["doctor", "doctors"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=doctors", "kind": "doctors", "importance": 0.18},
+        {"tag": "amenity=blood_bank", "kind": "blood_bank", "importance": 0.18},
+        {"tag": "amenity=nursing_home", "kind": "nursing_home", "importance": 0.14},
+        {"tag": "emergency=ambulance_station", "kind": "ambulance_station", "importance": 0.20},
+        {"tag": "healthcare=centre", "kind": "health_centre", "importance": 0.18},
+        {"tag": "healthcare=doctor", "kind": "doctors", "importance": 0.18},
+        {"tag": "healthcare=blood_donation", "kind": "blood_bank", "importance": 0.18},
+        {"tag": "healthcare=alternative", "kind": "alternative_medicine", "importance": 0.14},
+        {"tag": "healthcare=*", "kind": "healthcare", "importance": 0.14}
+      ]
+    },
+    "post_office": {
+      "label": "Post office",
+      "keywords": ["post", "office", "postal"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=post_office", "kind": "post_office", "importance": 0.18}
+      ]
+    },
+    "courier": {
+      "label": "Courier",
+      "keywords": ["courier", "couriers"],
+      "fallback": true,
+      "rules": [
+        {"tag": "office=courier", "kind": "courier", "importance": 0.12}
+      ]
+    },
+    "government": {
+      "label": "Government office",
+      "keywords": ["government", "office", "panchayat"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=townhall", "kind": "town_hall", "importance": 0.24},
+        {"tag": "amenity=courthouse", "kind": "court", "importance": 0.24},
+        {"tag": "amenity=public_building", "kind": "public_building", "importance": 0.18},
+        {"tag": "amenity=prison", "kind": "prison", "importance": 0.18},
+        {"tag": "office=government", "kind": "government_office", "importance": 0.18},
+        {"tag": "office=diplomatic", "kind": "embassy", "importance": 0.18},
+        {"tag": "barrier=border_control", "kind": "border_control", "importance": 0.24},
+        {"tag": "military=*", "kind": "military", "importance": 0.16, "kind_from_value": false}
+      ]
+    },
+    "library": {
+      "label": "Library",
+      "keywords": ["library", "libraries"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=library", "kind": "library", "importance": 0.18}
+      ]
+    },
+    "childcare": {
+      "label": "Childcare",
+      "keywords": ["kindergarten", "nursery", "childcare", "creche"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=kindergarten", "kind": "kindergarten", "importance": 0.14},
+        {"tag": "amenity=childcare", "kind": "childcare", "importance": 0.12},
+        {"tag": "building=kindergarten", "kind": "kindergarten", "importance": 0.12}
+      ]
+    },
+    "school": {
+      "label": "School",
+      "keywords": ["school", "schools"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=school", "kind": "school", "importance": 0.18},
+        {"tag": "office=educational_institution", "kind": "educational_institution", "importance": 0.14},
+        {"tag": "education=*", "kind": "education", "importance": 0.14},
+        {"tag": "building=school", "kind": "school", "importance": 0.14}
+      ]
+    },
+    "campus": {
+      "label": "Campus",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=research_institute", "kind": "research_institute", "importance": 0.20},
+        {"tag": "landuse=education", "kind": "campus", "importance": 0.20},
+        {"tag": "landuse=college", "kind": "campus", "importance": 0.18},
+        {"tag": "landuse=institutional", "kind": "campus", "importance": 0.18},
+        {"tag": "building=college", "kind": "college_building", "importance": 0.12},
+        {"tag": "building=university", "kind": "university_building", "importance": 0.12}
+      ]
+    },
+    "cinema": {
+      "label": "Cinema or theatre",
+      "keywords": ["cinema", "cinemas", "movie", "movies", "film", "theatre", "theatres", "theater"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=cinema", "kind": "cinema", "importance": 0.24},
+        {"tag": "amenity=theatre", "kind": "theatre", "importance": 0.24}
+      ]
+    },
+    "event_hall": {
+      "label": "Event hall",
+      "keywords": ["hall", "marriage", "wedding", "mandapam"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=events_venue", "kind": "event_hall", "importance": 0.18},
+        {"tag": "amenity=conference_centre", "kind": "conference_centre", "importance": 0.20},
+        {"tag": "amenity=community_centre", "kind": "community_centre", "importance": 0.16}
+      ]
+    },
+    "market": {
+      "label": "Market",
+      "keywords": ["market", "markets", "bazaar"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=marketplace", "kind": "market", "importance": 0.24}
+      ]
+    },
+    "bar": {
+      "label": "Bar",
+      "keywords": ["bar", "bars", "pub", "pubs"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=bar", "kind": "bar", "importance": 0.14},
+        {"tag": "amenity=pub", "kind": "pub", "importance": 0.14},
+        {"tag": "amenity=biergarten", "kind": "beer_garden", "importance": 0.14}
+      ]
+    },
+    "taxi": {
+      "label": "Taxi stand",
+      "keywords": ["taxi", "taxis", "cab"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=taxi", "kind": "taxi", "importance": 0.14}
+      ]
+    },
+    "bus_stop": {
+      "label": "Bus stop",
+      "keywords": ["bus", "stop", "stops"],
+      "fallback": true,
+      "rules": [
+        {"tag": "highway=bus_stop", "kind": "bus_stop", "importance": 0.14}
+      ]
+    },
+    "toll": {
+      "label": "Toll booth",
+      "keywords": ["toll", "tolls"],
+      "fallback": true,
+      "rules": [
+        {"tag": "barrier=toll_booth", "kind": "toll_booth", "importance": 0.22}
+      ]
+    },
+    "junction": {
+      "label": "Junction",
+      "keywords": ["junction", "signal"],
+      "fallback": true,
+      "rules": [
+        {"tag": "highway=motorway_junction", "kind": "junction", "importance": 0.20},
+        {"tag": "junction=*", "kind": "junction", "importance": 0.20, "kind_from_value": false},
+        {"tag": "highway=traffic_signals", "kind": "junction", "importance": 0.18}
+      ]
+    },
+    "rest_area": {
+      "label": "Rest area",
+      "keywords": ["rest"],
+      "fallback": true,
+      "rules": [
+        {"tag": "highway=services", "kind": "rest_area", "importance": 0.22},
+        {"tag": "highway=rest_area", "kind": "rest_area", "importance": 0.20}
+      ]
+    },
+    "dam": {
+      "label": "Dam",
+      "keywords": ["dam", "dams"],
+      "fallback": true,
+      "rules": [
+        {"tag": "waterway=dam", "kind": "dam", "importance": 0.26}
+      ]
+    },
+    "waterfall": {
+      "label": "Waterfall",
+      "keywords": ["waterfall", "waterfalls", "falls"],
+      "fallback": true,
+      "rules": [
+        {"tag": "waterway=waterfall", "kind": "waterfall", "importance": 0.28}
+      ]
+    },
+    "river": {
+      "label": "River or canal",
+      "keywords": ["river", "rivers", "canal"],
+      "fallback": true,
+      "rules": [
+        {"tag": "waterway=river", "kind": "river", "importance": 0.24, "merge_km": 10},
+        {"tag": "water=river", "kind": "river", "importance": 0.24, "merge_km": 10},
+        {"tag": "waterway=canal", "kind": "canal", "importance": 0.14, "merge_km": 10},
+        {"tag": "water=canal", "kind": "canal", "importance": 0.14, "merge_km": 10}
+      ]
+    },
+    "water": {
+      "label": "Lake or pond",
+      "keywords": ["lake", "lakes", "pond", "ponds"],
+      "fallback": true,
+      "rules": [
+        {"tag": "water=*", "kind": "water", "importance": 0.18, "except": ["wastewater", "drain", "intermittent"]},
+        {"tag": "natural=water", "kind": "water", "importance": 0.18},
+        {"tag": "landuse=reservoir", "kind": "reservoir", "importance": 0.18}
+      ]
+    },
+    "nature": {
+      "label": "Nature",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "boundary=national_park", "kind": "national_park", "importance": 0.32},
+        {"tag": "boundary=protected_area", "kind": "protected_area", "importance": 0.26},
+        {"tag": "leisure=nature_reserve", "kind": "nature_reserve", "importance": 0.26},
+        {"tag": "leisure=garden", "kind": "garden", "importance": 0.18},
+        {"tag": "landuse=forest", "kind": "forest", "importance": 0.18},
+        {"tag": "natural=wood", "kind": "forest", "importance": 0.18},
+        {"tag": "natural=*", "kind": "nature", "importance": 0.18, "except": ["coastline", "tree_row"]}
+      ]
+    },
+    "sight": {
+      "label": "Sight",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "man_made=lighthouse", "kind": "lighthouse", "importance": 0.28},
+        {"tag": "man_made=observatory", "kind": "observatory", "importance": 0.24},
+        {"tag": "man_made=windmill", "kind": "windmill", "importance": 0.18},
+        {"tag": "man_made=tower", "kind": "tower", "importance": 0.16},
+        {"tag": "man_made=bridge", "kind": "bridge", "importance": 0.18},
+        {"tag": "leisure=water_park", "kind": "water_park", "importance": 0.26},
+        {"tag": "amenity=arts_centre", "kind": "arts_centre", "importance": 0.20},
+        {"tag": "tourism=*", "kind": "sight", "importance": 0.18},
+        {"tag": "historic=*", "kind": "historic_site", "importance": 0.20, "except": ["building"]}
+      ]
+    },
+    "gym": {
+      "label": "Gym",
+      "keywords": ["gym", "gyms", "fitness"],
+      "fallback": true,
+      "rules": [
+        {"tag": "leisure=fitness_centre", "kind": "fitness_centre", "importance": 0.16}
+      ]
+    },
+    "sport": {
+      "label": "Sport and leisure",
+      "keywords": ["ground", "grounds", "playground", "sports"],
+      "fallback": true,
+      "rules": [
+        {"tag": "landuse=recreation_ground", "kind": "recreation_ground", "importance": 0.16},
+        {"tag": "leisure=*", "kind": "leisure", "importance": 0.14, "except": ["outdoor_seating", "picnic_table"]}
+      ]
+    },
+    "cemetery": {
+      "label": "Cemetery",
+      "keywords": ["cemetery", "graveyard", "burial"],
+      "fallback": true,
+      "rules": [
+        {"tag": "amenity=grave_yard", "kind": "cemetery", "importance": 0.14},
+        {"tag": "amenity=crematorium", "kind": "crematorium", "importance": 0.14},
+        {"tag": "landuse=cemetery", "kind": "cemetery", "importance": 0.14}
+      ]
+    },
+    "industry": {
+      "label": "Industry",
+      "keywords": ["factory", "industrial"],
+      "fallback": true,
+      "rules": [
+        {"tag": "man_made=works", "kind": "factory", "importance": 0.16},
+        {"tag": "power=plant", "kind": "power_plant", "importance": 0.20},
+        {"tag": "man_made=water_works", "kind": "water_works", "importance": 0.10},
+        {"tag": "man_made=wastewater_plant", "kind": "wastewater_plant", "importance": 0.10},
+        {"tag": "telecom=exchange", "kind": "telephone_exchange", "importance": 0.12},
+        {"tag": "landuse=quarry", "kind": "quarry", "importance": 0.10},
+        {"tag": "landuse=industrial", "kind": "industrial_area", "importance": 0.18}
+      ]
+    },
+    "office": {
+      "label": "Office",
+      "keywords": ["office", "offices", "company"],
+      "fallback": true,
+      "rules": [
+        {"tag": "office=*", "kind": "office", "importance": 0.12, "kind_from_value": false},
+        {"tag": "club=*", "kind": "club", "importance": 0.12, "kind_from_value": false}
+      ]
+    },
+    "service": {
+      "label": "Service",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "barrier=gate", "kind": "gate", "importance": 0.10},
+        {"tag": "amenity=*", "kind": "service", "importance": 0.12, "except": ["bench", "clock", "grit_bin", "hunting_stand", "letter_box", "lounger", "parking_entrance", "parking_space", "post_box", "recycling", "telephone", "vending_machine", "waste_basket", "waste_disposal"]}
+      ]
+    },
+    "area": {
+      "label": "Area",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "landuse=residential", "kind": "residential_area", "importance": 0.18},
+        {"tag": "landuse=commercial", "kind": "commercial_area", "importance": 0.18},
+        {"tag": "landuse=retail", "kind": "shopping_area", "importance": 0.18},
+        {"tag": "landuse=military", "kind": "military", "importance": 0.16},
+        {"tag": "landuse=religious", "kind": "religious_site", "importance": 0.20},
+        {"tag": "landuse=garages", "kind": "depot", "importance": 0.14},
+        {"tag": "landuse=farmyard", "kind": "farm", "importance": 0.12},
+        {"tag": "landuse=orchard", "kind": "farm", "importance": 0.12},
+        {"tag": "landuse=plant_nursery", "kind": "plant_nursery", "importance": 0.12}
+      ]
+    },
+    "apartments": {
+      "label": "Apartments",
+      "keywords": ["apartment", "apartments", "flats"],
+      "fallback": true,
+      "rules": [
+        {"tag": "building=apartments", "kind": "apartments", "importance": 0.12}
+      ]
+    },
+    "building": {
+      "label": "Building",
+      "keywords": [],
+      "fallback": true,
+      "rules": [
+        {"tag": "building=hospital", "kind": "hospital_building", "importance": 0.12},
+        {"tag": "building=*", "kind": "building", "importance": 0.10, "kind_from_value": false}
       ]
     }
   }

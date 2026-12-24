@@ -192,6 +192,90 @@ def test_unnamed_pois_and_context(con):
 
 
 @requires_osmium
+def test_named_shops_of_any_type_are_searchable(con):
+    bakery = rows_named(con, "Sri Ganesh Bakery")
+    assert [(r["category"], r["kind"], r["context"]) for r in bakery] == [("shop", "bakery", "Anna Nagar, Thirumalai")]
+    assert rows_named(con, "Closed Silk House") == []
+    assert con.execute("SELECT count(*) FROM places WHERE category = 'shop'").fetchone()[0] == 1
+
+
+@requires_osmium
+def test_other_named_places_are_searchable_without_mapping_leftovers(con):
+    def kinds(name):
+        return [(r["category"], r["kind"]) for r in rows_named(con, name)]
+
+    assert kinds("Bharathi Matric School") == [("school", "school")]
+    assert kinds("Market Stop") == [("bus_stop", "bus_stop")]
+    assert [(r["kind"], r["is_generic_name"]) for r in rows_named(con, "ATM")] == [("atm", 1)]
+    assert kinds("Unfinished Entry") == kinds("Platform 1") == kinds("Ignored Bench") == []
+
+
+@requires_osmium
+def test_house_numbers_are_searchable_beside_the_place_they_belong_to(con):
+    house = rows_named(con, "12/3 Gandhi Road")
+    assert [(r["category"], r["kind"], r["context"]) for r in house] == [("address", "house", "Anna Nagar, Thirumalai")]
+    assert names(places.search(con, "12/3 gandhi"))[0] == "12/3 Gandhi Road"
+    assert names(places.search(con, "gandhi road"))[0] == "Gandhi Road"
+    # Keywords here would list every house for a search such as "street".
+    assert con.execute("SELECT keywords FROM categories WHERE category = 'address'").fetchone() == ("",)
+
+
+def test_fallback_rules_never_change_an_existing_match():
+    config = places.Config.load()
+
+    def match(**tags):
+        found = config.match(tags)
+        return found and (found[0].category, found[1])
+
+    # A shop or a sight stays one, whatever else is tagged on it.
+    assert match(shop="supermarket", amenity="atm", building="retail") == ("shop", "supermarket")
+    assert match(tourism="attraction", amenity="school", historic="ruins") == ("landmark", "attraction")
+    # The place comes before the ground or building it stands on.
+    assert match(building="yes", landuse="industrial", amenity="bank") == ("bank", "bank")
+    assert match(building="apartments") == ("apartments", "apartments")
+    assert match(building="office") == match(building="yes") == ("building", "building")
+    assert match(amenity="internet_cafe") == ("service", "internet_cafe")
+    assert match(natural="water", water="lake") == ("water", "lake")
+    for leftover in ({"amenity": "fixme"}, {"amenity": "bench"}, {"building": "construction"}, {"railway": "rail"},
+                     {"landuse": "farmland"}, {"power": "substation"}, {"boundary": "administrative"},
+                     {"public_transport": "stop_position"}, {"public_transport": "platform"}):
+        assert match(**leftover) is None, leftover
+
+
+def test_same_name_rows_that_describe_one_place_are_merged():
+    config = places.Config.load()
+
+    def row(name, category, kind, lat, osm_id, **extra):
+        return places.Row(name, category, kind, lat, 80.0, 0.2, "w", osm_id, **extra)
+
+    rows = [
+        row("Apollo", "health", "hospital", 13.000, 1),
+        row("Apollo", "building", "hospital_building", 13.001, 2, is_ground=True),
+        row("Apollo", "building", "building", 13.100, 3, is_ground=True),
+        row("Kaveri", "river", "river", 11.00, 4, merge_km=10),
+        row("Kaveri", "river", "river", 11.05, 5, merge_km=10),
+        row("Kaveri", "river", "river", 11.20, 6, merge_km=10),
+    ]
+    assert [r.osm_id for r in places._dedupe(rows, config)] == [1, 3, 4, 6]
+
+
+def test_shop_rule_yields_to_specific_rules():
+    config = places.Config.load()
+
+    def match(**tags):
+        found = config.match(tags)
+        return found and (found[0].category, found[1])
+
+    assert match(shop="tyres") == ("vehicle_service", "tyres")
+    assert match(shop="mall") == ("landmark", "mall")
+    assert match(shop="coffee", amenity="cafe") == ("food", "cafe")
+    assert match(shop="gift", tourism="museum") == ("landmark", "museum")
+    assert match(shop="mobile_phone") == ("shop", "mobile_phone")
+    assert match(shop="yes") == match(shop="bakery;dairy") == ("shop", "shop")
+    assert match(shop="no") is None
+
+
+@requires_osmium
 def test_exact_lookup(con):
     assert names(places.exact(con, "annanagar")) == ["Anna Nagar"]
     assert sorted(r["kind"] for r in places.exact(con, "Gandhi Road")) == ["residential", "tertiary"]

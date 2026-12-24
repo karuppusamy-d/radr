@@ -31,8 +31,13 @@ from radr_region_builder.common import (
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = PACKAGE_ROOT / "schemas" / "places.sql"
 CATEGORIES_PATH = PACKAGE_ROOT / "config" / "place-categories.json"
+ANY_VALUE = "*"
+KIND_VALUE = re.compile(r"[a-z][a-z0-9_]*")
 DB_FILENAME = "places.sqlite"
 KM_PER_DEG = 111.32
+# These tags describe the ground or the structure, so such a row gives way to a place of the same name on it.
+GROUND_KEYS = ("building", "landuse")
+GROUND_RADIUS_KM = 0.3
 MAX_ALT_NAMES = 12
 # name:xx plus language-tagged alt keys such as alt_name:ta, which is how OSM spells Ooty in Tamil.
 LOCAL_NAME_KEY = re.compile(r"^(name|alt_name|old_name|short_name|official_name|loc_name|int_name|reg_name|nat_name)"
@@ -127,6 +132,16 @@ class PoiRule:
     kind: str
     importance: float
     unnamed: bool
+    # Lower wins when several rules match one object.
+    order: tuple[int, int]
+    ignored: frozenset[str] = frozenset()
+    kind_from_value: bool = False
+    merge_km: float | None = None
+
+    def kind_for(self, value: str) -> str:
+        # The app shows the kind as the result's type, so keep "bakery" but not "yes" or "a;b".
+        named = self.kind_from_value and value != "yes" and KIND_VALUE.fullmatch(value)
+        return value if named else self.kind
 
 
 @dataclass
@@ -142,12 +157,24 @@ class Config:
     @classmethod
     def load(cls, path: Path = CATEGORIES_PATH) -> "Config":
         raw = json.loads(path.read_text(encoding="utf-8"))
+        ignored = frozenset(raw["ignored_values"])
         rules: dict[tuple[str, str], PoiRule] = {}
+        key_order: dict[str, int] = {}
         for category, spec in raw["pois"].items():
             for rule in spec["rules"]:
                 key, value = rule["tag"].split("=", 1)
-                rules[(key, value)] = PoiRule(key, value, category, rule["kind"], float(rule["importance"]),
-                                              bool(rule["unnamed"]))
+                any_value = value == ANY_VALUE
+                # Main rules rank by tag key and before "key=*"; fallback rules rank as listed, after every main rule.
+                if rule.get("fallback", spec.get("fallback", False)):
+                    order = (2, len(rules))
+                else:
+                    order = (1 if any_value else 0, key_order.setdefault(key, len(key_order)))
+                if (key, value) in rules:
+                    raise PipelineError(f"{path.name} lists {rule['tag']} twice")
+                rules[(key, value)] = PoiRule(
+                    key, value, category, rule["kind"], float(rule["importance"]), bool(rule.get("unnamed", False)), order,
+                    ignored=ignored | frozenset(rule.get("except", ())) if any_value else frozenset(),
+                    kind_from_value=any_value and rule.get("kind_from_value", True), merge_km=rule.get("merge_km"))
         return cls(
             raw=raw,
             settlements=raw["settlements"],
@@ -158,13 +185,31 @@ class Config:
             alt_name_keys=tuple(raw["alt_name_keys"]),
         )
 
-    def filter_expressions(self) -> list[str]:
-        exprs = ["nwr/place=" + ",".join(self.settlements), "w/highway=" + ",".join(self.street_classes)]
+    def filter_passes(self) -> list[list[str]]:
+        """Arguments for osmium tags-filter, one list per pass; an object must match every pass."""
+        # Most buildings have no name, and dropping them first keeps the slow Python read short.
+        unnamed = [f"nwr/{r.key}={r.value}" for r in self.rules.values() if r.unnamed]
+        searchable = ["nwr/name,name:en,brand,addr:housenumber", "w/ref", *unnamed]
+        exprs = ["nwr/place=" + ",".join(self.settlements), "w/highway=" + ",".join(self.street_classes),
+                 "nwr/addr:housenumber"]
         by_key: dict[str, list[str]] = defaultdict(list)
         for key, value in self.rules:
             by_key[key].append(value)
-        exprs += [f"nwr/{key}=" + ",".join(values) for key, values in by_key.items()]
-        return exprs
+        exprs += [f"nwr/{key}" if ANY_VALUE in values else f"nwr/{key}=" + ",".join(values)
+                  for key, values in by_key.items()]
+        return [searchable, exprs]
+
+    def match(self, tags) -> tuple[PoiRule, str] | None:
+        """The first rule for these tags and the kind to store."""
+        best: tuple[PoiRule, str] | None = None
+        for key in self.rule_keys:
+            value = tags.get(key)
+            if value is None:
+                continue
+            for rule in (self.rules.get((key, value)), self.rules.get((key, ANY_VALUE))):
+                if rule is not None and value not in rule.ignored and (best is None or rule.order < best[0].order):
+                    best = rule, value
+        return (best[0], best[0].kind_for(best[1])) if best else None
 
 
 @dataclass(slots=True)
@@ -185,6 +230,8 @@ class Row:
     context: str | None = None
     alt_names: str | None = None
     radius_km: float = 0.0
+    merge_km: float | None = None
+    is_ground: bool = False
 
 
 @dataclass(slots=True)
@@ -301,7 +348,16 @@ class _Collector:
             local.setdefault(lang, []).extend(split_multi(value))
         return name, name_en, alts, local
 
+    def _address(self, osm_type: str, osm_id: int, tags, lat: float, lon: float) -> None:
+        number = clean(tags.get("addr:housenumber"))
+        street = clean(tags.get("addr:street")) or clean(tags.get("addr:place"))
+        if number and street:
+            spec = self.config.raw["addresses"]
+            self.rows.append(Row(f"{number} {street}", spec["category"], spec["kind"], lat, lon, float(spec["importance"]),
+                                 osm_type, osm_id, has_osm_name=False))
+
     def feature(self, osm_type: str, osm_id: int, tags, lat: float, lon: float) -> None:
+        self._address(osm_type, osm_id, tags, lat, lon)
         place = tags.get("place")
         spec = self.config.settlements.get(place) if place else None
         if spec is not None:
@@ -320,15 +376,10 @@ class _Collector:
             self._add(Row(name, "settlement", place, lat, lon, importance, osm_type, osm_id, name_en, alts, local,
                           radius_km=radius), tags)
             return
-        rule = None
-        for key in self.config.rule_keys:
-            value = tags.get(key)
-            if value is not None:
-                rule = self.config.rules.get((key, value))
-                if rule is not None:
-                    break
-        if rule is None:
+        matched = self.config.match(tags)
+        if matched is None:
             return
+        rule, kind = matched
         name, name_en, alts, local = self._names(tags)
         brand = clean(tags.get("brand"))
         has_name = bool(name or name_en)
@@ -344,8 +395,9 @@ class _Collector:
         name = name or name_en
         if brand:
             alts.append(brand)
-        self._add(Row(name, rule.category, rule.kind, lat, lon, rule.importance, osm_type, osm_id, name_en, alts,
-                      local, is_generic=generic, has_osm_name=has_name), tags)
+        self._add(Row(name, rule.category, kind, lat, lon, rule.importance, osm_type, osm_id, name_en, alts,
+                      local, is_generic=generic, has_osm_name=has_name, merge_km=rule.merge_km,
+                      is_ground=rule.key in GROUND_KEYS), tags)
 
     def _add(self, row: Row, tags) -> None:
         if tags.get("wikidata"):
@@ -623,7 +675,7 @@ def _dedupe(rows: list[Row], config: Config) -> list[Row]:
         if row.category == "settlement":
             radius = max(2.0, float(config.settlements[row.kind].get("radius_km", 2.0)))
         else:
-            radius = 0.06 if row.is_generic else 0.15
+            radius = row.merge_km or (0.06 if row.is_generic else 0.15)
         cell = radius / KM_PER_DEG
         key = (row.category, row.kind, name_key(row.name))
         cy, cx = math.floor(row.lat / cell), math.floor(row.lon / (cell / max(0.2, math.cos(math.radians(row.lat)))))
@@ -636,7 +688,17 @@ def _dedupe(rows: list[Row], config: Config) -> list[Row]:
         if not duplicate:
             buckets[(key, radius, cy, cx)].append(row)
             kept.append(row)
-    return kept
+    return _drop_covered_ground(kept)
+
+
+def _drop_covered_ground(rows: list[Row]) -> list[Row]:
+    wanted = {name_key(r.name) for r in rows if r.is_ground}
+    places: dict[str, list[Row]] = defaultdict(list)
+    for row in rows:
+        if not row.is_ground and row.category not in ("street", "address") and (key := name_key(row.name)) in wanted:
+            places[key].append(row)
+    return [r for r in rows if not (r.is_ground and any(
+        dist_km(r.lat, r.lon, p.lat, p.lon) <= GROUND_RADIUS_KM for p in places.get(name_key(r.name), ())))]
 
 
 def _select_languages(config: Config, rows: list[Row], region_id: str) -> list[str]:
@@ -687,8 +749,10 @@ def extract_rows(pbf: Path, work_dir: Path, config: Config, region_id: str,
                  clip_geojson: Path | None = None) -> tuple[list[Row], list[str], dict[str, float], int]:
     timings: dict[str, float] = {}
     started = time.monotonic()
-    filtered = work_dir / "places-input.osm.pbf"
-    run(["osmium", "tags-filter", "--overwrite", "-o", filtered, pbf, *config.filter_expressions()])
+    filtered = pbf
+    for number, expressions in enumerate(config.filter_passes(), start=1):
+        source, filtered = filtered, work_dir / f"places-input-{number}.osm.pbf"
+        run(["osmium", "tags-filter", "--overwrite", "-o", filtered, source, *expressions])
     timings["filter_s"] = round(time.monotonic() - started, 2)
 
     started = time.monotonic()
@@ -729,6 +793,8 @@ def _create_db(path: Path, rows: list[Row], config: Config, meta: dict[str, str]
         con.executescript(SCHEMA_SQL)
         categories = [("settlement", "Place", " ".join(config.settlements)),
                       ("street", config.raw["streets"]["label"], " ".join(config.raw["streets"]["keywords"]))]
+        address = config.raw["addresses"]
+        categories.append((address["category"], address["label"], " ".join(address["keywords"])))
         categories += [(cat, spec["label"], " ".join(spec["keywords"])) for cat, spec in config.raw["pois"].items()]
         con.executemany("INSERT INTO categories (category, label, keywords) VALUES (?, ?, ?)", categories)
         # Similar rows next to each other compress better and make the file reproducible for one input.

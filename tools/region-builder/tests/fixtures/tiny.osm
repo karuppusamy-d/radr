@@ -84,6 +84,40 @@
     <tag k="amenity" v="bench"/>
     <tag k="name" v="Ignored Bench"/>
   </node>
+  <node id="1113" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0040" lon="80.2030">
+    <tag k="shop" v="bakery"/>
+    <tag k="name" v="Sri Ganesh Bakery"/>
+  </node>
+  <node id="1114" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0042" lon="80.2032">
+    <tag k="shop" v="vacant"/>
+    <tag k="name" v="Closed Silk House"/>
+  </node>
+  <node id="1115" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0044" lon="80.2034">
+    <tag k="shop" v="clothes"/>
+  </node>
+  <node id="1116" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0036" lon="80.2028">
+    <tag k="amenity" v="school"/>
+    <tag k="name" v="Bharathi Matric School"/>
+    <tag k="addr:housenumber" v="12/3"/>
+    <tag k="addr:street" v="Gandhi Road"/>
+  </node>
+  <node id="1117" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0038" lon="80.2036">
+    <tag k="amenity" v="atm"/>
+  </node>
+  <node id="1118" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0039" lon="80.2037">
+    <tag k="amenity" v="fixme"/>
+    <tag k="name" v="Unfinished Entry"/>
+  </node>
+  <node id="1119" version="1" timestamp="2026-12-01T00:00:00Z" lat="12.9997" lon="80.2103">
+    <tag k="railway" v="platform"/>
+    <tag k="public_transport" v="platform"/>
+    <tag k="name" v="Platform 1"/>
+  </node>
+  <node id="1120" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0035" lon="80.2060">
+    <tag k="highway" v="bus_stop"/>
+    <tag k="public_transport" v="platform"/>
+    <tag k="name" v="Market Stop"/>
+  </node>
   <!-- Settlements -->
   <node id="1201" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0045" lon="80.2040">
     <tag k="place" v="town"/>
