@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import unicodedata
+from types import SimpleNamespace
 
 import pytest
 
@@ -50,6 +51,13 @@ def rows_named(con, name):
 
 def names(results):
     return [r["name"] for r in results]
+
+
+class OsmTags(dict):
+    """osmium's tag list: get() works like a dict, but iterating yields tags with k and v."""
+
+    def __iter__(self):
+        return (SimpleNamespace(k=k, v=v) for k, v in self.items())
 
 
 @requires_osmium
@@ -195,6 +203,7 @@ def test_unnamed_pois_and_context(con):
 def test_named_shops_of_any_type_are_searchable(con):
     bakery = rows_named(con, "Sri Ganesh Bakery")
     assert [(r["category"], r["kind"], r["context"]) for r in bakery] == [("shop", "bakery", "Anna Nagar, Thirumalai")]
+    assert names(places.search(con, "ganesh bakery")) == ["Sri Ganesh Bakery"]
     assert rows_named(con, "Closed Silk House") == []
     assert con.execute("SELECT count(*) FROM places WHERE category = 'shop'").fetchone()[0] == 1
 
@@ -259,6 +268,18 @@ def test_same_name_rows_that_describe_one_place_are_merged():
     assert [r.osm_id for r in places._dedupe(rows, config)] == [1, 3, 4, 6]
 
 
+def test_shops_do_not_decide_the_local_languages():
+    config = places.Config.load()
+    collector = places._Collector(config)
+    for i in range(40):
+        local = {"name:it": f"Borgo {i}"} if i < 4 else {}
+        collector.feature("n", i, OsmTags(place="hamlet", name=f"Hamlet {i}", **local), 43.7, 7.4)
+    before = places._select_languages(config, collector.rows, "mc-monaco")
+    for i in range(100, 200):
+        collector.feature("n", i, OsmTags(shop="bakery", name=f"Bakery {i}"), 43.7, 7.4)
+    assert before == places._select_languages(config, collector.rows, "mc-monaco") == ["it"]
+
+
 def test_shop_rule_yields_to_specific_rules():
     config = places.Config.load()
 
@@ -273,6 +294,7 @@ def test_shop_rule_yields_to_specific_rules():
     assert match(shop="mobile_phone") == ("shop", "mobile_phone")
     assert match(shop="yes") == match(shop="bakery;dairy") == ("shop", "shop")
     assert match(shop="no") is None
+    assert ["nwr/shop" in p for p in config.filter_passes()] == [False, True]
 
 
 @requires_osmium

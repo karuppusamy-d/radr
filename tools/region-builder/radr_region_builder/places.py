@@ -232,6 +232,7 @@ class Row:
     radius_km: float = 0.0
     merge_km: float | None = None
     is_ground: bool = False
+    picks_languages: bool = True
 
 
 @dataclass(slots=True)
@@ -397,7 +398,7 @@ class _Collector:
             alts.append(brand)
         self._add(Row(name, rule.category, kind, lat, lon, rule.importance, osm_type, osm_id, name_en, alts,
                       local, is_generic=generic, has_osm_name=has_name, merge_km=rule.merge_km,
-                      is_ground=rule.key in GROUND_KEYS), tags)
+                      is_ground=rule.key in GROUND_KEYS, picks_languages=rule.order[0] == 0), tags)
 
     def _add(self, row: Row, tags) -> None:
         if tags.get("wikidata"):
@@ -705,7 +706,8 @@ def _select_languages(config: Config, rows: list[Row], region_id: str) -> list[s
     counts: Counter[str] = Counter()
     named = 0
     for row in rows:
-        if row.has_osm_name:
+        # Shops rarely carry name:xx. Counting them would push a local language under the share and drop it from every town.
+        if row.has_osm_name and row.picks_languages:
             named += 1
             counts.update(row.local_names.keys())
     spec = config.raw["local_name_languages"]
