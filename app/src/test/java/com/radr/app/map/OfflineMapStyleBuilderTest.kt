@@ -1,5 +1,6 @@
 package com.radr.app.map
 
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
@@ -243,11 +244,22 @@ class OfflineMapStyleBuilderTest {
         val medium = json.layer(RadrMapLayers.ROADS_MEDIUM).getValue("filter").toString()
 
         assertTrue(hazards.contains("\"traffic_signals\"") && hazards.contains("\"speed_camera\""))
-        listOf("fuel", "charging_station", "drinking_water", "motorcycle_repair", "parking").forEach {
+        (listOf("drinking_water", "motorcycle_repair", "parking", "clinic", "pharmacy") + NearbyPlace.entries.map { it.kind }).forEach {
             assertTrue("$it missing from POI filter", pois.contains("\"$it\""))
         }
         assertTrue(bike.contains("\"path\"") && bike.contains("\"cycleway\""))
         assertTrue(medium.contains("\"tertiary\"") && medium.contains("\"major_road\""))
+    }
+
+    @Test
+    fun foodLodgingAndMoneyWaitForStreetZoom() {
+        val streetKinds = OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS
+        val filter = style(spec()).layer(RadrMapLayers.POIS).getValue("filter").jsonArray
+
+        assertTrue(OfflineMapStyleBuilder.RIDER_POI_KINDS.containsAll(streetKinds))
+        assertTrue(streetKinds.none { kind -> kind in NearbyPlace.entries.map { it.kind } })
+        val listed = streetKinds.joinToString(",") { "\"$it\"" }
+        assertEquals("""["any",[">=",["zoom"],15],["!",["match",["get","kind"],[$listed],true,false]]]""", filter[2].toString())
     }
 
     @Test

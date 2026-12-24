@@ -9,7 +9,7 @@ enum class MapOverlay(val title: String, val description: String) {
     BUILDINGS("3D Building Footprints", "Extruded footprints in the 3D camera"),
     LABELS("Street & Area Labels", "Road and place names"),
     BIKE_LANES("Bike Lanes & Scenic Loops", "Cycleways and paths"),
-    POIS("Fuel, EV & Water Stops", "Rider stops from the offline map"),
+    POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, food, hotels and ATMs from the offline map"),
     TERRAIN("Terrain Contours", "Elevation contour lines"),
     PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of the active offline region"),
 }
