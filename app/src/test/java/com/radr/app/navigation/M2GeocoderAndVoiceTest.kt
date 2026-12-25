@@ -5,6 +5,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.core.protocol.HapticCueStage
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
@@ -84,6 +85,13 @@ class M2GeocoderAndVoiceTest {
             distanceToManeuverMeters = 30,
         )
         assertEquals("Now, turn right onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(imminentTick))
+
+        val slight = advanceTick.copy(maneuverType = ManeuverType.SLIGHT_LEFT, maneuverModifier = ManeuverModifier.SLIGHT_LEFT)
+        assertEquals("In 200 meters, take a slight left onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(slight))
+        val fork = imminentTick.copy(maneuverType = ManeuverType.FORK, maneuverModifier = ManeuverModifier.SLIGHT_LEFT, roadName = null)
+        assertEquals("Now, keep left.", VoiceCueFormatter.formatAnnouncement(fork))
+        val roundabout = advanceTick.copy(maneuverType = ManeuverType.ROUNDABOUT, maneuverModifier = ManeuverModifier.RIGHT)
+        assertEquals("In 200 meters, enter the roundabout.", VoiceCueFormatter.formatAnnouncement(roundabout))
 
         val offRouteTick = advanceTick.copy(
             state = SessionState.OFF_ROUTE,

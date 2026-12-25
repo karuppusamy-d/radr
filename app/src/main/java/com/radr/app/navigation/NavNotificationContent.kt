@@ -8,6 +8,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.withForkSide
 import kotlin.math.roundToInt
 
 enum class NavIcon(@DrawableRes val drawable: Int) {
@@ -25,7 +26,7 @@ enum class NavIcon(@DrawableRes val drawable: Int) {
     ;
 
     companion object {
-        fun of(type: ManeuverType, modifier: ManeuverModifier): NavIcon = when (type) {
+        fun of(type: ManeuverType, modifier: ManeuverModifier): NavIcon = when (type.withForkSide(modifier)) {
             ManeuverType.TURN_LEFT -> LEFT
             ManeuverType.TURN_RIGHT -> RIGHT
             ManeuverType.SLIGHT_LEFT -> SLIGHT_LEFT
@@ -33,7 +34,6 @@ enum class NavIcon(@DrawableRes val drawable: Int) {
             ManeuverType.SHARP_LEFT -> SHARP_LEFT
             ManeuverType.SHARP_RIGHT -> SHARP_RIGHT
             ManeuverType.UTURN -> UTURN
-            ManeuverType.FORK -> if (modifier == ManeuverModifier.LEFT || modifier == ManeuverModifier.SLIGHT_LEFT) SLIGHT_LEFT else SLIGHT_RIGHT
             ManeuverType.ROUNDABOUT, ManeuverType.EXIT_ROUNDABOUT -> ROUNDABOUT
             ManeuverType.ARRIVE -> ARRIVE
             else -> STRAIGHT

@@ -104,10 +104,12 @@ import com.radr.app.ui.title
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.withForkSide
 import com.radr.offline.valhalla.RideStyle
 import java.io.File
 import okhttp3.Call
@@ -685,7 +687,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                ManeuverGlyph(tick?.maneuverType ?: ManeuverType.STRAIGHT, fg, Modifier.size(28.dp))
+                ManeuverGlyph(tick?.maneuverType ?: ManeuverType.STRAIGHT, tick?.maneuverModifier ?: ManeuverModifier.NONE, fg, Modifier.size(28.dp))
             }
             Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
                 Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
@@ -698,8 +700,8 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
 
 // Arrow glyph rotated per maneuver so the phone banner reads like the watch arrow without sharing wear code.
 @Composable
-fun ManeuverGlyph(type: ManeuverType, color: Color, modifier: Modifier = Modifier) {
-    val angle = when (type) {
+fun ManeuverGlyph(type: ManeuverType, side: ManeuverModifier, color: Color, modifier: Modifier = Modifier) {
+    val angle = when (type.withForkSide(side)) {
         ManeuverType.TURN_LEFT -> -90f
         ManeuverType.TURN_RIGHT -> 90f
         ManeuverType.SLIGHT_LEFT -> -45f
@@ -709,7 +711,7 @@ fun ManeuverGlyph(type: ManeuverType, color: Color, modifier: Modifier = Modifie
         ManeuverType.UTURN -> 180f
         else -> 0f
     }
-    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RadrFormat.maneuver(type, com.radr.core.protocol.ManeuverModifier.NONE) }) {
+    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RadrFormat.maneuver(type, side) }) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)

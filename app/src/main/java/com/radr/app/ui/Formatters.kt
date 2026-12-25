@@ -6,6 +6,7 @@ import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import com.radr.core.protocol.withForkSide
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,17 +56,21 @@ object RadrFormat {
         if (bytes >= 1_073_741_824L) String.format(Locale.US, "%.1f GB", bytes / 1_073_741_824.0) else megabytes(bytes)
 
     fun maneuver(type: ManeuverType, modifier: ManeuverModifier): String = when (type) {
-        ManeuverType.DEPART -> "Depart"
+        ManeuverType.DEPART -> "Start"
         ManeuverType.TURN_LEFT -> "Turn left"
         ManeuverType.TURN_RIGHT -> "Turn right"
-        ManeuverType.SLIGHT_LEFT -> "Bear left"
-        ManeuverType.SLIGHT_RIGHT -> "Bear right"
+        ManeuverType.SLIGHT_LEFT -> "Slight left"
+        ManeuverType.SLIGHT_RIGHT -> "Slight right"
         ManeuverType.SHARP_LEFT -> "Sharp left"
         ManeuverType.SHARP_RIGHT -> "Sharp right"
         ManeuverType.UTURN -> "U-turn"
         ManeuverType.MERGE -> "Merge"
-        ManeuverType.FORK -> if (modifier == ManeuverModifier.LEFT || modifier == ManeuverModifier.SLIGHT_LEFT) "Keep left" else "Keep right"
-        ManeuverType.ROUNDABOUT -> "Roundabout"
+        ManeuverType.FORK -> when (type.withForkSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "Keep left"
+            ManeuverType.SLIGHT_RIGHT -> "Keep right"
+            else -> "Fork"
+        }
+        ManeuverType.ROUNDABOUT -> "Enter roundabout"
         ManeuverType.EXIT_ROUNDABOUT -> "Exit roundabout"
         ManeuverType.ARRIVE -> "Arrive"
         else -> "Continue"
@@ -76,8 +81,11 @@ object RadrFormat {
         val name = roadName?.takeIf { it.isNotBlank() } ?: return action
         return when {
             type == ManeuverType.ARRIVE -> "$action at $name"
+            // The road the rider wants comes at the exit, not on the way in.
+            type == ManeuverType.ROUNDABOUT -> action
             // Offline preview routes name their legs "Towards <label>", which reads badly after "onto".
             name.startsWith(TOWARDS_PREFIX, ignoreCase = true) -> "$action towards ${name.substring(TOWARDS_PREFIX.length)}"
+            type == ManeuverType.DEPART -> "$action on $name"
             else -> "$action onto $name"
         }
     }

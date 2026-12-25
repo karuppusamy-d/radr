@@ -52,7 +52,6 @@ object ValhallaRouteCodec {
     @Serializable
     private data class ValhallaManeuver(
         val type: Int,
-        val instruction: String = "",
         @SerialName("street_names") val streetNames: List<String> = emptyList(),
         val length: Double = 0.0,
         @SerialName("begin_shape_index") val beginShapeIndex: Int = 0,
@@ -91,14 +90,13 @@ object ValhallaRouteCodec {
         val maneuvers = leg.maneuvers.mapIndexed { index, m ->
             val pointIndex = m.beginShapeIndex.coerceIn(0, geometry.lastIndex)
             val (type, modifier) = mapValhallaManeuverType(m.type)
-            val road = SidecarJson.truncateRoadName(
-                m.streetNames.firstOrNull() ?: m.instruction.ifBlank { destinationLabel }
-            ) ?: destinationLabel
+            // An unnamed road stays blank; Valhalla's own sentence in its place read as "Bear left onto Bear left".
+            val road = if (type == ManeuverType.ARRIVE) destinationLabel else m.streetNames.firstOrNull().orEmpty()
             val maneuver = RouteManeuver(
                 maneuverId = "v-${index + 1}",
                 maneuverType = type,
                 maneuverModifier = modifier,
-                roadName = road,
+                roadName = SidecarJson.truncateRoadName(road).orEmpty(),
                 location = geometry[pointIndex],
                 distanceFromStartMeters = cumulativeMeters,
             )

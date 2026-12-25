@@ -10,6 +10,7 @@ import com.radr.app.sidecar.WatchHudUiState
 import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchServiceDegradedReason
 import com.radr.core.protocol.FreshnessState
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
@@ -24,6 +25,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchAmbientAndOngoingTest {
+
+    @Test
+    fun forkLabelNamesTheSideToKeepTo() {
+        assertEquals("KEEP L", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
+        assertEquals("KEEP R", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_RIGHT, SessionState.NAVIGATING))
+        assertEquals("FORK", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.NONE, SessionState.NAVIGATING))
+    }
 
     @Test
     fun platformAmbientModeManagerRequiresApi36AndWearSdkAmbientManager() {

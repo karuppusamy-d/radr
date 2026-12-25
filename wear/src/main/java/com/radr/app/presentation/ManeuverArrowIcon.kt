@@ -57,7 +57,7 @@ fun ManeuverArrowIcon(
                 drawPath(shaft, color = color, style = stroke)
                 drawArrowHead(w * 0.18f, h * 0.38f, w * 0.36f, h * 0.20f, w * 0.36f, h * 0.56f)
             }
-            ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK -> {
+            ManeuverType.SLIGHT_RIGHT -> {
                 val shaft = Path().apply {
                     moveTo(w * 0.38f, h * 0.85f)
                     lineTo(w * 0.38f, h * 0.52f)

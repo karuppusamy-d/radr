@@ -1,10 +1,12 @@
 package com.radr.app.presentation
 
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import com.radr.core.protocol.withForkSide
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -12,7 +14,7 @@ import kotlin.math.roundToInt
 
 object HudFormatters {
 
-    fun maneuverLabel(type: ManeuverType, sessionState: SessionState): String = when (type) {
+    fun maneuverLabel(type: ManeuverType, modifier: ManeuverModifier, sessionState: SessionState): String = when (type) {
         ManeuverType.TURN_LEFT -> "LEFT"
         ManeuverType.TURN_RIGHT -> "RIGHT"
         ManeuverType.SLIGHT_LEFT -> "SLIGHT L"
@@ -24,7 +26,11 @@ object HudFormatters {
         ManeuverType.ROUNDABOUT -> "ROUNDABOUT"
         ManeuverType.EXIT_ROUNDABOUT -> "EXIT"
         ManeuverType.MERGE -> "MERGE"
-        ManeuverType.FORK -> "FORK"
+        ManeuverType.FORK -> when (type.withForkSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "KEEP L"
+            ManeuverType.SLIGHT_RIGHT -> "KEEP R"
+            else -> "FORK"
+        }
         ManeuverType.DEPART -> "DEPART"
         ManeuverType.ARRIVE -> if (sessionState == SessionState.ARRIVED) "ARRIVED" else "DEST"
         ManeuverType.UNKNOWN -> "ROUTE"

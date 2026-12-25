@@ -25,6 +25,7 @@ import com.radr.core.protocol.ThemeTokensPayload
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.core.protocol.WatchHudStyle
+import com.radr.core.protocol.withForkSide
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -280,7 +281,7 @@ object WatchSidecarRuntime {
             SidecarPaths.NAV_SNAPSHOT -> runCatching {
                 val tick = SidecarJson.decodeFromString<NavTickPayload>(jsonPayload)
                 val (cue, shouldRun, shouldRequestSync) = applyNavTickAndShouldRunService(store, tick)
-                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
+                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType.withForkSide(tick.maneuverModifier))
                 if (shouldRequestSync) requestRecoverySync(context)
                 syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav_snapshot payload", it) }
@@ -314,7 +315,7 @@ object WatchSidecarRuntime {
             SidecarPaths.NAV -> runCatching {
                 val tick = SidecarJson.decodeFromBytes<NavTickPayload>(data)
                 val (cue, shouldRun, shouldRequestSync) = applyNavTickAndShouldRunService(store, tick, fromLiveMessage = true)
-                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType)
+                if (cue != null) WatchHapticsController(context).play(cue, tick.maneuverType.withForkSide(tick.maneuverModifier))
                 if (shouldRequestSync) requestRecoverySync(context)
                 syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav tick", it) }
@@ -323,7 +324,7 @@ object WatchSidecarRuntime {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
                 val (cue, shouldRun) = applySyncSnapshotAndShouldRunService(store, snapshot)
                 syncRecoveryCoordinator.onSyncSnapshotReceived()
-                val maneuverType = snapshot.nav?.maneuverType ?: ManeuverType.UNKNOWN
+                val maneuverType = snapshot.nav?.let { it.maneuverType.withForkSide(it.maneuverModifier) } ?: ManeuverType.UNKNOWN
                 if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
                 val appContext = context.applicationContext
                 runtimeScope.launch {

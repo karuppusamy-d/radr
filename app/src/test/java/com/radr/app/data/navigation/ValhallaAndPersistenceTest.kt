@@ -62,7 +62,8 @@ class ValhallaAndPersistenceTest {
                     "shape": "$escapedShape",
                     "maneuvers": [
                       { "type": 1, "street_names": ["Anna Salai"], "length": 0.27, "begin_shape_index": 0 },
-                      { "type": 10, "street_names": ["Kamarajar Salai"], "length": 0.45, "begin_shape_index": 1 },
+                      { "type": 10, "street_names": ["Kamarajar Salai"], "length": 0.40, "begin_shape_index": 1 },
+                      { "type": 16, "instruction": "Bear left.", "length": 0.05, "begin_shape_index": 1 },
                       { "type": 4, "instruction": "Arrive at Marina Beach", "length": 0.0, "begin_shape_index": 2 }
                     ]
                   }
@@ -78,11 +79,14 @@ class ValhallaAndPersistenceTest {
             routeId = "r-chennai",
         )
         assertEquals(720, route.totalDistanceMeters)
-        assertEquals(3, route.maneuvers.size)
+        assertEquals(4, route.maneuvers.size)
         assertEquals(ManeuverType.DEPART, route.maneuvers[0].maneuverType)
         assertEquals(ManeuverType.TURN_RIGHT, route.maneuvers[1].maneuverType)
         assertEquals("Kamarajar Salai", route.maneuvers[1].roadName)
-        assertEquals(ManeuverType.ARRIVE, route.maneuvers[2].maneuverType)
+        // An unnamed road must not borrow the server's sentence, which read as "Bear left onto Bear left".
+        assertEquals("", route.maneuvers[2].roadName)
+        assertEquals(ManeuverType.ARRIVE, route.maneuvers[3].maneuverType)
+        assertEquals("Marina Beach", route.maneuvers[3].roadName)
     }
 
     @Test
