@@ -10,6 +10,7 @@ import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.HapticCueStage
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
@@ -19,6 +20,7 @@ import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SyncSnapshotPayload
 import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -509,6 +511,45 @@ class NavigationSessionCoordinatorTest {
         assertEquals(60_000L, transport.ticks.last().timestampMs)
         assertEquals(12, transport.ticks.last().speedKmh)
         assertEquals(1_000L, coordinator.lastFixEpochMs)
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun unitsChangedMidRideReachTheNextTickEvenWithoutAFix() = runTest {
+        val engine = object : NavigationEngine {
+            override val progress = MutableStateFlow(NavigationProgress(state = SessionState.NAVIGATING, speedKmh = 12))
+            override fun startNavigation(route: NavigationRoute) = Unit
+            override fun stopNavigation() = Unit
+        }
+        val transport = FakePhoneSidecarTransport()
+        val coordinator = NavigationSessionCoordinator(engine = engine, transport = transport, scope = this, sessionIdGenerator = { "sid" })
+        coordinator.startSession(ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE), unitSystem = UnitSystem.METRIC)
+        runCurrent()
+        coordinator.syncUnits(UnitSystem.IMPERIAL)
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        assertEquals(UnitSystem.IMPERIAL, transport.ticks.last().unitSystem)
+        assertEquals(UnitSystem.IMPERIAL, coordinator.latestTick.value?.unitSystem)
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun roundaboutsNameTheRoadOnlyAtTheExit() = runTest {
+        val progress = MutableStateFlow(NavigationProgress(state = SessionState.NAVIGATING, maneuverType = ManeuverType.ROUNDABOUT, roadName = "Ring Road"))
+        val engine = object : NavigationEngine {
+            override val progress = progress
+            override fun startNavigation(route: NavigationRoute) = Unit
+            override fun stopNavigation() = Unit
+        }
+        val transport = FakePhoneSidecarTransport()
+        val coordinator = NavigationSessionCoordinator(engine = engine, transport = transport, scope = this, sessionIdGenerator = { "sid" })
+        coordinator.startSession(ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE))
+        runCurrent()
+        assertEquals(null, transport.ticks.last().roadName)
+        progress.value = progress.value.copy(maneuverType = ManeuverType.EXIT_ROUNDABOUT, roadName = "Anna Salai")
+        runCurrent()
+        assertEquals("Anna Salai", transport.ticks.last().roadName)
         coordinator.shutdown()
         runCurrent()
     }

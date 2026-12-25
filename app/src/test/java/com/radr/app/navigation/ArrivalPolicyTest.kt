@@ -13,6 +13,13 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArrivalPolicyTest {
+    @Test
+    fun aLateWatchMapStopDoesNotEndTheRideThatReplacedIt() {
+        assertEquals(WatchMapStop.KEEP_RIDE, watchMapStop(running = true, freeRoam = false))
+        assertEquals(WatchMapStop.STOP_MAP, watchMapStop(running = true, freeRoam = true))
+        assertEquals(WatchMapStop.CLOSE_SERVICE, watchMapStop(running = false, freeRoam = false))
+    }
+
     private fun rodeOn(state: SessionState, speed: Int, remaining: Int?) = ArrivalPolicy.rodeOn(
         NavigationProgress(state = state, speedKmh = speed, remainingDistanceMeters = remaining),
     )

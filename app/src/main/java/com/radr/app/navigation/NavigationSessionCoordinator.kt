@@ -12,6 +12,7 @@ import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.HapticCueStage
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
@@ -250,6 +251,7 @@ class NavigationSessionCoordinator(
                     last.copy(
                         sequenceNumber = sequenceNumber,
                         timestampMs = nowEpochMs(),
+                        unitSystem = currentUnits,
                         hapticCue = HapticCueStage.NONE,
                     ).also { _latestTick.value = it }
                 } else {
@@ -341,6 +343,9 @@ class NavigationSessionCoordinator(
 
     // For theme changes that already originate from the phone's own repository, so they are not echoed back.
     fun syncTheme(themeId: ThemeId) = applyTheme(themeId, notify = false)
+
+    // Units changed in the phone's settings mid-ride; the next tick or heartbeat carries them to the notification and the watch.
+    fun syncUnits(units: UnitSystem) = synchronized(tickStateLock) { currentUnits = units }
 
     private fun applyTheme(themeId: ThemeId, notify: Boolean) {
         if (themeId == ThemeId.UNKNOWN || themeId == currentTheme) return
@@ -461,7 +466,8 @@ class NavigationSessionCoordinator(
                 maneuverType = progress.maneuverType,
                 maneuverModifier = progress.maneuverModifier,
                 distanceToManeuverMeters = progress.distanceToManeuverMeters,
-                roadName = SidecarJson.truncateRoadName(progress.roadName),
+                // The road the rider wants comes at the exit, so no screen names one on the way in.
+                roadName = SidecarJson.truncateRoadName(progress.roadName).takeUnless { progress.maneuverType == ManeuverType.ROUNDABOUT },
                 speedKmh = progress.speedKmh,
                 remainingDistanceMeters = progress.remainingDistanceMeters,
                 etaEpochSeconds = progress.etaEpochSeconds,

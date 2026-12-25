@@ -44,6 +44,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -102,6 +103,9 @@ class NavigationService : Service() {
                 _activeTheme.value = studio.themeId
             }
         }
+        serviceScope.launch {
+            preferencesRepository.settings.map { it.unitSystem }.distinctUntilChanged().collect { coordinator?.syncUnits(it) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -135,7 +139,11 @@ class NavigationService : Service() {
                 // Stop on the notification has to switch the feature off too, or opening Radr starts it again.
                 val container = applicationContext.appContainer
                 container.appScope.launch { runCatching { preferencesRepository.setWatchFreeRoamMap(false) } }
-                stopNavigationAndSelf(clearSavedRoute = false)
+                when (watchMapStop(running = _isRunning.value, freeRoam = _isFreeRoam.value)) {
+                    WatchMapStop.STOP_MAP -> stopNavigationAndSelf(clearSavedRoute = false)
+                    WatchMapStop.KEEP_RIDE -> Unit
+                    WatchMapStop.CLOSE_SERVICE -> stopSelf(startId)
+                }
                 return START_NOT_STICKY
             }
             ACTION_START_FREE_ROAM -> {

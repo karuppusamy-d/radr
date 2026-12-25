@@ -18,3 +18,12 @@ class RideSlot<T : Any>(private val scope: CoroutineScope) {
         }
     }
 }
+
+internal enum class WatchMapStop { STOP_MAP, KEEP_RIDE, CLOSE_SERVICE }
+
+// A tap on the watch map's Stop can arrive after a ride has replaced the map, and must not end that ride.
+internal fun watchMapStop(running: Boolean, freeRoam: Boolean): WatchMapStop = when {
+    !running -> WatchMapStop.CLOSE_SERVICE
+    freeRoam -> WatchMapStop.STOP_MAP
+    else -> WatchMapStop.KEEP_RIDE
+}
