@@ -1,6 +1,7 @@
 package com.radr.app.data.pins
 
 import android.content.Context
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.SidecarJson
 import kotlinx.coroutines.CoroutineDispatcher
@@ -354,7 +355,7 @@ class SavedPinsStore(
         const val MAX_LISTS = 20
         const val MAX_LABEL_CHARS = 60
         const val MAX_LIST_NAME_CHARS = 32
-        const val DEFAULT_LABEL = "Dropped pin"
+        const val DEFAULT_LABEL = DROPPED_PIN
         private const val FILE_NAME = "saved_pins.json"
         private const val MAX_FILE_BYTES = 4L * 1024 * 1024
         private val CONTROL_OR_SPACE = Regex("[\\s\\p{Cc}]+")

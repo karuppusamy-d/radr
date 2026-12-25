@@ -47,6 +47,7 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
@@ -73,7 +74,7 @@ internal fun TripCard(plan: RoutePlanState, motionLocked: Boolean, onOpen: (Rout
                     plan.stops.forEachIndexed { i, stop -> TripRow({ LetterBadge(stopLetter(i)) }, stop.label, { onOpen(stop) }) }
                 }
                 val end = plan.destination?.let { RouteStop(it, plan.label.orEmpty()) }
-                TripRow({ DestinationBadge() }, plan.label ?: "Dropped pin", end?.let { { onOpen(it) } })
+                TripRow({ DestinationBadge() }, plan.label ?: DROPPED_PIN, end?.let { { onOpen(it) } })
             }
             if (plan.stops.isEmpty()) {
                 IconButton(onClick = onAddStop, enabled = plan.canAddStop && !motionLocked) { Icon(RadrIcons.Plus, contentDescription = "Search for a stop") }

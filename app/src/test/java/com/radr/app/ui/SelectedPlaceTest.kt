@@ -53,4 +53,13 @@ class SelectedPlaceTest {
         assertEquals("the shop next door", TripRole.None, role("Bakery", GeoPoint(13.0505, 80.25)))
         assertEquals(TripRole.None, role("Online result", null))
     }
+
+    @Test
+    fun twoPinsCloseTogetherAreDifferentPlaces() {
+        val first = MapTap(here).toDroppedPin()
+        val second = MapTap(GeoPoint(13.0505, 80.25)).toDroppedPin()
+        val end = RouteStop(here, first.name)
+        assertEquals(TripRole.None, tripRole(second, emptyList(), end))
+        assertEquals(TripRole.Destination, tripRole(first, emptyList(), end))
+    }
 }

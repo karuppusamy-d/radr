@@ -3,6 +3,7 @@ package com.radr.app.ui
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.navigation.placeTypeLabel
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
@@ -67,7 +68,7 @@ internal fun MapTap.toSelectedPlace(mine: List<RouteStop>, results: List<NearbyR
     }
 }
 
-internal fun MapTap.toDroppedPin(): SelectedPlace = SelectedPlace("Dropped pin", point, type = roadName?.let { "Near $it" })
+internal fun MapTap.toDroppedPin(): SelectedPlace = SelectedPlace(DROPPED_PIN, point, type = roadName?.let { "Near $it" })
 
 internal fun SearchResult.toSelectedPlace(fromSearch: Boolean = false): SelectedPlace =
     SelectedPlace(title, point, type = subtitle.substringBefore(" (offline)").substringBefore(" - ").ifBlank { null }, result = this, fromSearch = fromSearch)

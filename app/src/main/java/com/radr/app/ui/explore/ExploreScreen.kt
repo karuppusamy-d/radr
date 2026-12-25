@@ -92,6 +92,7 @@ import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedPoint
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
@@ -296,7 +297,7 @@ fun ExploreScreen(
     val destination = if (navigating) {
         state.rideRoute?.let { ride -> ride.geometry.lastOrNull()?.let { RouteStop(it, ride.destinationLabel) } }
     } else {
-        plan.destination?.let { RouteStop(it, plan.label ?: "Dropped pin") }
+        plan.destination?.let { RouteStop(it, plan.label ?: DROPPED_PIN) }
     }
     val tick = state.tick
     val idleFix = state.currentFix
@@ -579,7 +580,7 @@ fun ExploreScreen(
                         planning -> TripCard(
                             plan = plan,
                             motionLocked = state.isMotionLocked,
-                            onOpen = { actions.place.onOpen(SelectedPlace(it.label.ifBlank { "Dropped pin" }, it.point)) },
+                            onOpen = { actions.place.onOpen(SelectedPlace(it.label.ifBlank { DROPPED_PIN }, it.point)) },
                             onEdit = { destination?.let { draft = TripDraft.of(stops, it) } },
                             onAddStop = ::addStop,
                         )

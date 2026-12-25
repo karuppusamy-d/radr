@@ -50,6 +50,7 @@ import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.MAX_STOPS
@@ -587,7 +588,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val trip = plan.value
         planner.clear()
         val end = trip.destination
-        if (end != null && trip.stops.isEmpty() && trip.start == null) openPlace(SelectedPlace(trip.label ?: "Dropped pin", end))
+        if (end != null && trip.stops.isEmpty() && trip.start == null) openPlace(SelectedPlace(trip.label ?: DROPPED_PIN, end))
     }
 
     fun setRiderProfile(profile: RiderProfile) {

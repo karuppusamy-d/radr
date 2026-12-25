@@ -2,6 +2,7 @@ package com.radr.app.data.share
 
 import com.radr.app.data.gpx.GpxCodec
 import com.radr.app.data.gpx.GpxWaypoint
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.RiderProfile
 import java.util.Locale
@@ -13,7 +14,7 @@ sealed interface OutgoingShare {
     val message: String get() = "$title\n$link"
 
     data class Place(val place: SharedPoint) : OutgoingShare {
-        override val title: String get() = place.label ?: "Dropped pin"
+        override val title: String get() = place.label ?: DROPPED_PIN
         override val link: String get() = "https://www.google.com/maps/search/?api=1&query=${coordinates(place.point)}"
     }
 
