@@ -9,6 +9,11 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
+    <!-- The system app that hides the phone's copy of the ride notification. -->
+    <queries>
+        <package android:name="com.google.android.wearable.app" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
