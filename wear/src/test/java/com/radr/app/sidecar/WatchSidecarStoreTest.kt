@@ -371,21 +371,21 @@ class WatchSidecarStoreTest {
     }
 
     @Test
-    fun keepScreenOnDefaultsTrueAndPersistsAcrossSessionTransitions() {
+    fun screenStaysOnByDefaultAndTheChoicePersistsAcrossSessionTransitions() {
         val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
-        assertTrue(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.ALWAYS_ON, store.uiState.value.screenMode)
 
-        store.setKeepScreenOn(false)
-        assertFalse(store.uiState.value.keepScreenOn)
+        store.setScreenMode(WatchScreenMode.WATCH_DECIDES)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
         store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 1L))
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
         store.onSessionState(SessionStatePayload(sessionId = "s-1", routeRevision = 1, state = SessionState.IDLE, timestampMs = 2L))
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
-        store.setKeepScreenOn(true)
-        assertTrue(store.uiState.value.keepScreenOn)
+        store.setScreenMode(WatchScreenMode.ALWAYS_ON)
+        assertEquals(WatchScreenMode.ALWAYS_ON, store.uiState.value.screenMode)
     }
 
     @Test
@@ -398,11 +398,11 @@ class WatchSidecarStoreTest {
         store.applyPersistedSettings(
             settings = SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L),
             themeTokens = null,
-            keepScreenOn = false,
+            screenMode = WatchScreenMode.WATCH_DECIDES,
             notificationPrompted = true,
         )
         assertTrue(store.uiState.value.settingsLoaded)
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
         assertTrue(store.uiState.value.notificationPrompted)
         assertEquals("Voltage", store.uiState.value.themeTokens.label)
 
@@ -467,24 +467,24 @@ class WatchSidecarStoreTest {
     }
 
     @Test
-    fun localKeepScreenOnToggleSurvivesDelayedPersistedLoadAndIncomingPackets() {
+    fun localScreenModeSurvivesDelayedPersistedLoadAndIncomingPackets() {
         val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
-        store.setKeepScreenOn(false)
+        store.setScreenMode(WatchScreenMode.WATCH_DECIDES)
 
         // A delayed initial DataStore load carrying true must not revert the user's toggle.
         store.applyPersistedSettings(
             settings = SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L),
             themeTokens = null,
-            keepScreenOn = true,
+            screenMode = WatchScreenMode.ALWAYS_ON,
             notificationPrompted = false,
         )
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
         store.onSettings(SettingsPayload(themeId = ThemeId.PHOSPHOR, timestampMs = 2L))
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
         store.onNavTick(poseTick("s-keep", 1), fromLiveMessage = true)
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
 
         store.onSyncSnapshot(
             SyncSnapshotPayload(
@@ -493,7 +493,7 @@ class WatchSidecarStoreTest {
                 timestampMs = 3L,
             ),
         )
-        assertFalse(store.uiState.value.keepScreenOn)
+        assertEquals(WatchScreenMode.WATCH_DECIDES, store.uiState.value.screenMode)
     }
 
     @Test

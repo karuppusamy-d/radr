@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
@@ -27,16 +29,21 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
 import com.radr.app.sidecar.WatchNavigationService
+import com.radr.app.sidecar.WatchScreenMode
 import com.radr.app.sidecar.WatchSidecarRuntime
 import com.radr.app.sidecar.hideBridgedRideNotifications
+import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 internal fun shouldAutoPromptNotifications(
@@ -70,6 +77,16 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private val hudPresence = HudPresence()
+    private val turnScreenLock by lazy {
+        TurnScreenLock.create(this) {
+            lifecycleScope.launch {
+                delay(HUD_RETURN_MS)
+                hudPresence.onLit(isScreenOn())
+            }
+        }
+    }
+
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             notificationsGranted = granted || hasNotificationPermission()
@@ -101,6 +118,7 @@ class MainActivity : ComponentActivity() {
         notificationsGranted = hasNotificationPermission()
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
         WatchSidecarRuntime.loadPersistedSettings(applicationContext)
+        lifecycleScope.launch { wakeForTurns() }
 
         setContent {
             // Provided exactly once at the root; screens read LocalAmbientModeManager.current.
@@ -123,6 +141,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        hudPresence.onStart()
         startCount += 1
         WatchSidecarRuntime.requestStartupSync(applicationContext)
     }
@@ -140,10 +159,39 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        hudPresence.onStop(isScreenOn())
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        turnScreenLock.release()
         keepScreenOnController.clear()
         super.onDestroy()
     }
+
+    // Runs outside composition, which may stand still while the screen is in always-on.
+    private suspend fun wakeForTurns() {
+        val turnWake = WatchTurnWake()
+        combine(WatchSidecarRuntime.store.uiState, hudPresence.inFront, ::Pair).collectLatest { (state, inFront) ->
+            if (!inFront || state.screenMode != WatchScreenMode.WAKE_FOR_TURNS) {
+                turnWake.reset()
+                turnScreenLock.release()
+                return@collectLatest
+            }
+            while (true) {
+                val restInMs = turnWake.restInMs(state, SystemClock.elapsedRealtime())
+                if (restInMs <= 0L) {
+                    turnScreenLock.release()
+                    break
+                }
+                turnScreenLock.hold(turnWake.nearTurn, isMoving = state.speedKmh >= SidecarConstants.MOTION_LOCK_SPEED_KMH)
+                delay(restInMs)
+            }
+        }
+    }
+
+    private fun isScreenOn(): Boolean = getSystemService(PowerManager::class.java)?.isInteractive != false
 
     private fun hasNotificationPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -172,6 +220,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "RadrWearMain"
+        // Time for the HUD to come back once the screen is lit.
+        const val HUD_RETURN_MS = 2_000L
     }
 }
 
@@ -250,8 +300,9 @@ private fun RadrWearRoot(
                 val next = HudFormatters.nextHudStyle(WatchSidecarRuntime.store.uiState.value.hudStyle)
                 scope.launch { WatchSidecarRuntime.sendHudStyleCommand(context, next) }
             },
-            onToggleKeepScreenOn = { enabled ->
-                scope.launch { WatchSidecarRuntime.setKeepScreenOn(context, enabled) }
+            onNextScreenMode = {
+                val next = WatchSidecarRuntime.store.uiState.value.screenMode.next()
+                scope.launch { WatchSidecarRuntime.setScreenMode(context, next) }
             },
             onToggleFreeRoam = { enabled ->
                 scope.launch { WatchSidecarRuntime.sendPrefsCommand(context, freeRoamMap = enabled) }

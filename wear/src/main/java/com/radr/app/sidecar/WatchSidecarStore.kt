@@ -67,7 +67,7 @@ data class WatchHudUiState(
     val mirrorHazards: Boolean = true,
     val showBuildings: Boolean = true,
     val freeRoamMap: Boolean = false,
-    val keepScreenOn: Boolean = true,
+    val screenMode: WatchScreenMode = WatchScreenMode.ALWAYS_ON,
     val settingsLoaded: Boolean = false,
     val notificationPrompted: Boolean = false,
     val serviceDegradedReason: WatchServiceDegradedReason? = null,
@@ -98,7 +98,7 @@ class WatchSidecarStore(
     private var pendingRoute: RouteMetadataPayload? = null
     private var pendingCorridor: CorridorPayload? = null
     private var localThemeHoldUntilMs: Long = Long.MIN_VALUE
-    private var keepScreenOnEditedLocally: Boolean = false
+    private var screenModeEditedLocally: Boolean = false
     private var lastNavTickElapsedMs: Long? = null
     private var lastNavTickSessionId: String? = null
 
@@ -173,9 +173,9 @@ class WatchSidecarStore(
     }
 
     @Synchronized
-    fun setKeepScreenOn(enabled: Boolean) {
-        keepScreenOnEditedLocally = true
-        _uiState.value = _uiState.value.copy(keepScreenOn = enabled)
+    fun setScreenMode(mode: WatchScreenMode) {
+        screenModeEditedLocally = true
+        _uiState.value = _uiState.value.copy(screenMode = mode)
     }
 
     @Synchronized
@@ -198,13 +198,13 @@ class WatchSidecarStore(
     fun applyPersistedSettings(
         settings: SettingsPayload,
         themeTokens: ThemeTokensPayload?,
-        keepScreenOn: Boolean,
+        screenMode: WatchScreenMode,
         notificationPrompted: Boolean,
     ) {
         onSettings(settings)
         themeTokens?.let { onThemeTokens(it) }
         _uiState.value = _uiState.value.copy(
-            keepScreenOn = if (keepScreenOnEditedLocally) _uiState.value.keepScreenOn else keepScreenOn,
+            screenMode = if (screenModeEditedLocally) _uiState.value.screenMode else screenMode,
             notificationPrompted = notificationPrompted,
             settingsLoaded = true,
         )

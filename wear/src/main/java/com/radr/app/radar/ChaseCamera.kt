@@ -16,9 +16,10 @@ class ChaseCamera(
     headingDeg: Float,
     val pitchDeg: Float,
     val zoom: Float,
+    riderYFraction: Float = RIDER_Y_FRACTION,
 ) {
     val pivotX: Float = widthPx * 0.5f
-    val pivotY: Float = heightPx * RIDER_Y_FRACTION
+    val pivotY: Float = heightPx * riderYFraction
     private val originX = widthPx * 0.5f
     private val originY = heightPx * 0.5f
     private val perspective = widthPx * PERSPECTIVE_FACTOR
@@ -63,6 +64,8 @@ class ChaseCamera(
 
     companion object {
         const val RIDER_Y_FRACTION = 0.62f
+        // Always-on leaves the lower part of the screen to the next turn.
+        const val AMBIENT_RIDER_Y_FRACTION = 0.56f
         const val PERSPECTIVE_FACTOR = 1.75f
         const val PITCH_3D_DEG = 40f
         const val ZOOM_3D = 1.12f
@@ -73,6 +76,17 @@ class ChaseCamera(
         // Zooms out with speed but stays inside the corridor radius minus the refresh distance even in 3D.
         fun lookaheadMeters(speedKmh: Int): Float =
             (MIN_LOOKAHEAD_M + speedKmh.coerceAtLeast(0) * 2f).coerceIn(MIN_LOOKAHEAD_M, MAX_LOOKAHEAD_M)
+
+        // Flat for both radar styles: thin lines on black read better without perspective.
+        fun ambient(widthPx: Float, heightPx: Float, headingDeg: Float, speedKmh: Int): ChaseCamera = ChaseCamera(
+            widthPx = widthPx,
+            heightPx = heightPx,
+            pixelsPerMeter = heightPx * AMBIENT_RIDER_Y_FRACTION / lookaheadMeters(speedKmh),
+            headingDeg = headingDeg,
+            pitchDeg = 0f,
+            zoom = 1f,
+            riderYFraction = AMBIENT_RIDER_Y_FRACTION,
+        )
 
         fun create(widthPx: Float, heightPx: Float, headingDeg: Float, speedKmh: Int, style: WatchHudStyle): ChaseCamera {
             val is3d = style == WatchHudStyle.CHASE_RADAR_3D

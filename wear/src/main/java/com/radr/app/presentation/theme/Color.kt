@@ -9,7 +9,9 @@ val White = Color(0xFFFFFFFF)
 
 // Ambient is greyscale-only so low-bit and burn-in-protected displays never hold saturated pixels.
 val AmbientInk = Color(0xFFA6A6A6)
-val AmbientRoute = Color(0xFF808080)
+val AmbientRoute = Color(0xFFD9D9D9)
+val AmbientRoad = Color(0xFF7A7A7A)
+val AmbientTrack = Color(0xFF4D4D4D)
 
 val WarnAmber = Color(0xFFFFB77C)
 val DangerRed = Color(0xFFFF5A4F)

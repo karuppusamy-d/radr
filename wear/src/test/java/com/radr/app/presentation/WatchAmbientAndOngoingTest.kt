@@ -8,6 +8,7 @@ import com.radr.app.sidecar.OngoingStatusThrottler
 import com.radr.app.sidecar.StartCommandDecision
 import com.radr.app.sidecar.WatchHudUiState
 import com.radr.app.sidecar.WatchNavigationService
+import com.radr.app.sidecar.WatchScreenMode
 import com.radr.app.sidecar.WatchServiceDegradedReason
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.ManeuverModifier
@@ -51,13 +52,13 @@ class WatchAmbientAndOngoingTest {
 
     @Test
     fun keepScreenOnAppliesOnlyDuringActiveInteractiveRides() {
-        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = false))
-        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.OFF_ROUTE, keepScreenOn = true), isAmbient = false))
-        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false))
-        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, keepScreenOn = true), isAmbient = false))
-        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = true))
-        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = false), isAmbient = false))
-        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true), isAmbient = false, isResumed = false))
+        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false))
+        assertTrue(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.OFF_ROUTE, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = true))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.WATCH_DECIDES), isAmbient = false))
+        assertFalse(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = false))
     }
 
     @Test
@@ -77,13 +78,13 @@ class WatchAmbientAndOngoingTest {
         )
 
         // 3.2: cold start IDLE clears immediately without adding FLAG_KEEP_SCREEN_ON.
-        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
         assertEquals(0, added)
         assertEquals(1, cleared)
 
         // 3.1: entering NAVIGATING adds the flag once across repeated active updates.
-        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true)
+        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.ALWAYS_ON)
         controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
         controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
         assertTrue(windowFlagOn)
@@ -91,25 +92,25 @@ class WatchAmbientAndOngoingTest {
         assertEquals(1, cleared)
 
         // 3.2: transitioning NAVIGATING -> IDLE clears the flag immediately.
-        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
         assertEquals(2, cleared)
 
         // 3.2: transitioning NAVIGATING -> ARRIVED clears the flag immediately.
         controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
         assertTrue(windowFlagOn)
-        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, keepScreenOn = true), isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.ARRIVED, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
         assertEquals(3, cleared)
 
-        // 3.3: toggling keepScreenOn OFF clears immediately; toggling back ON re-adds.
+        // 3.3: leaving Always on clears immediately; toggling back ON re-adds.
         controller.update(shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true))
         assertTrue(windowFlagOn)
-        val toggleOffState = activeState.copy(keepScreenOn = false)
+        val toggleOffState = activeState.copy(screenMode = WatchScreenMode.WATCH_DECIDES)
         controller.update(shouldKeepScreenOn(toggleOffState, isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
         assertEquals(4, cleared)
-        controller.update(shouldKeepScreenOn(toggleOffState.copy(keepScreenOn = true), isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(toggleOffState.copy(screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = true))
         assertTrue(windowFlagOn)
 
         // 3.4: ambient mode and pause clear immediately; exit ambient restores only when active and enabled.
@@ -123,7 +124,7 @@ class WatchAmbientAndOngoingTest {
         assertFalse(windowFlagOn)
         controller.update(shouldKeepScreenOn(toggleOffState, isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
-        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, keepScreenOn = true), isAmbient = false, isResumed = true))
+        controller.update(shouldKeepScreenOn(WatchHudUiState(sessionState = SessionState.IDLE, screenMode = WatchScreenMode.ALWAYS_ON), isAmbient = false, isResumed = true))
         assertFalse(windowFlagOn)
     }
 
@@ -152,7 +153,7 @@ class WatchAmbientAndOngoingTest {
                 windowFlagOn = false
             },
         )
-        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, keepScreenOn = true)
+        val activeState = WatchHudUiState(sessionState = SessionState.NAVIGATING, screenMode = WatchScreenMode.ALWAYS_ON)
         val initialKey = keepScreenOnSyncKey(
             active = shouldKeepScreenOn(activeState, isAmbient = false, isResumed = true),
             resumeGeneration = 1,

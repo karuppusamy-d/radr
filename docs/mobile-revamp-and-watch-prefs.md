@@ -40,6 +40,6 @@ This document captures the implemented mobile app revamp, independent phone/watc
 
 ## 6. Bidirectional Watch Preferences & Free-Roam Minimap (`WatchHudApp.kt`, `WatchSidecarRuntime.kt`, `NavigationService.kt`, `SidecarStatePublisher.kt`)
 
-- Added a Wear Compose M3 `WatchPreferencesScreen` accessible from both `IdleHud` (**PREFS**) and `HudControlsScreen` (**Preferences**) to control **Free-roam map**, **Watch theme**, **HUD style**, **Wrist haptics**, **Units**, **Mirror hazards**, and **Keep screen on**.
+- Added a Wear Compose M3 `WatchPreferencesScreen` accessible from both `IdleHud` (**PREFS**) and `HudControlsScreen` (**Preferences**) to control **Free-roam map**, **Watch theme**, **HUD style**, **Wrist haptics**, **Units**, **Mirror hazards**, and **Screen on rides** ([watch-ride-screen.md](watch-ride-screen.md)).
 - Watch edits apply optimistically, persist locally via `WatchPreferencesRepository`, and send `CommandType.SET_PREFS` over `/radr/v1/cmd`. The phone handles commands both during active sessions (`NavigationSessionCoordinator`) and while idle (`SidecarStatePublisher`), persisting changes to `RadrPreferencesRepository` and echoing them via `/radr/v1/settings`.
 - Enabling **Free-roam map** from either device starts `NavigationService` in `SessionState.FREE_ROAM` when idle, streaming 1 Hz pose + speed ticks and 250 m corridors to the watch radar without a route or turn haptics.

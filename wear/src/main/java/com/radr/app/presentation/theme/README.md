@@ -5,7 +5,7 @@ Defines the Wear OS Compose Material 3 theme for the watch HUD. The color scheme
 
 ## Interface
 - `[Color.kt:Black]`, `[Color.kt:White]` - Base neutral `Color` constants (`0xFF000000`, `0xFFFFFFFF`).
-- `[Color.kt:AmbientInk]`, `[Color.kt:AmbientRoute]` - Greyscale ambient ink (`0xFFA6A6A6`) and route (`0xFF808080`) colors.
+- `[Color.kt:AmbientInk]`, `[Color.kt:AmbientRoute]`, `[Color.kt:AmbientRoad]`, `[Color.kt:AmbientTrack]` - Greyscale ambient ink (`0xFFA6A6A6`), route and next turn (`0xFFD9D9D9`), side roads (`0xFF7A7A7A`) and progress track (`0xFF4D4D4D`).
 - `[Color.kt:WarnAmber]`, `[Color.kt:DangerRed]` - Warning (`0xFFFFB77C`) and danger (`0xFFFF5A4F`) tones.
 - `[Color.kt:tokenColor]` - Converts a theme token hex string and optional alpha to `Color` via `SidecarColors.toArgb`.
 - `[Color.kt:shifted]` - `Color.shifted(step)` lightens (positive) or darkens (negative) RGB by a fixed 0..255 step, matching the prototype's `adjustHex`.
@@ -16,7 +16,7 @@ Defines the Wear OS Compose Material 3 theme for the watch HUD. The color scheme
 ## Invariants
 - `[Theme.kt:radrWearColorScheme]` uses `tokens.hudAccent` as `primary` (or `AmbientInk` when `ambient`) and derives containers and outlines by compositing the accent over `Black` or `White`; `background` is `Black`, surface containers are fixed near-black greys, tertiary is `WarnAmber`, and error is `DangerRed`.
 - `[Theme.kt:RadrWearTheme]` remembers the scheme by `tokens.hudAccent` and `ambient` only, so edits to other token fields do not rebuild it.
-- `[Color.kt:AmbientInk]` and `[Color.kt:AmbientRoute]` are greyscale so low-bit and burn-in protected displays never hold saturated pixels.
+- The `Ambient*` colors are greyscale so low-bit and burn-in protected displays never hold saturated pixels.
 
 ## Side Effects
 - None
