@@ -4,6 +4,7 @@ import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.SidecarJson
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,11 @@ data class RouteManeuver(
     val distanceFromStartMeters: Int,
 )
 
+data class RouteStop(
+    val point: GeoPoint,
+    val label: String,
+)
+
 data class NavigationRoute(
     val routeId: String,
     val destinationLabel: String,
@@ -51,7 +57,34 @@ data class NavigationRoute(
     val rideStyle: RideStyle = RideStyle.BALANCED,
     // A temporary standard route should retry the rider's original choice on the next reroute.
     val fallbackFrom: RideStyle? = null,
+    // Each stop has its own ARRIVE maneuver before the final one, in the same order.
+    val stops: List<RouteStop> = emptyList(),
 )
+
+// Turns one route per leg into a single ride that arrives at each stop on the way.
+internal fun joinLegs(legs: List<NavigationRoute>, stops: List<RouteStop>): NavigationRoute {
+    require(legs.size == stops.size + 1) { "Expected ${stops.size + 1} route legs, got ${legs.size}" }
+    if (stops.isEmpty()) return legs.single()
+    val geometry = ArrayList<GeoPoint>()
+    val maneuvers = ArrayList<RouteManeuver>()
+    var ridden = 0
+    for ((i, leg) in legs.withIndex()) {
+        geometry += if (geometry.isNotEmpty() && geometry.last() == leg.geometry.firstOrNull()) leg.geometry.drop(1) else leg.geometry
+        for (maneuver in leg.maneuvers) {
+            // Setting off again needs no instruction of its own, the next turn is what the rider waits for.
+            if (i > 0 && maneuver.maneuverType == ManeuverType.DEPART) continue
+            // Offline routes give a road without a name the label of the place ahead, and a stop's name must stay off the lock screen.
+            val borrowed = i < stops.size && maneuver.maneuverType != ManeuverType.ARRIVE && maneuver.roadName == SidecarJson.truncateRoadName(leg.destinationLabel)
+            maneuvers += maneuver.copy(
+                roadName = if (borrowed) "" else maneuver.roadName,
+                maneuverId = "s${i + 1}-${maneuver.maneuverId}",
+                distanceFromStartMeters = ridden + maneuver.distanceFromStartMeters,
+            )
+        }
+        ridden += leg.totalDistanceMeters
+    }
+    return legs.last().copy(totalDistanceMeters = ridden, geometry = geometry, maneuvers = maneuvers, stops = stops)
+}
 
 data class NavigationProgress(
     val state: SessionState = SessionState.IDLE,
@@ -69,6 +102,10 @@ data class NavigationProgress(
     val riderLocation: GeoPoint? = null,
     val headingDegrees: Double? = null,
     val legDistanceMeters: Int? = null,
+    // The route this describes, which is still the old one until the first fix after a reroute.
+    val routeId: String? = null,
+    // Stops not reached yet, so a reroute does not send the rider back to one they have been to.
+    val remainingStops: List<RouteStop> = emptyList(),
 )
 
 interface NavigationEngine {

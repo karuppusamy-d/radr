@@ -1,8 +1,11 @@
 package com.radr.app.data
 
 import com.radr.app.data.gpx.GpxCodec
+import com.radr.app.data.gpx.GpxDocument
 import com.radr.app.data.gpx.GpxFormatException
 import com.radr.app.data.gpx.GpxWaypoint
+import com.radr.app.data.gpx.placesToSave
+import com.radr.app.data.gpx.trip
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.RiderProfile
@@ -100,6 +103,32 @@ class GpxCodecTest {
             listOf(GeoPoint(13.1, 80.1), GeoPoint(13.2, 80.2), GeoPoint(13.3, 80.3), GeoPoint(13.4, 80.4)),
             doc.track,
         )
+        assertEquals(listOf(GpxWaypoint("ignored", GeoPoint(13.1, 80.1)), GpxWaypoint(null, GeoPoint(13.2, 80.2))), doc.routePoints)
+    }
+
+    @Test
+    fun aRouteBecomesATripWithStopsAndLongerFilesOnlyTheirEnd() {
+        val names = listOf("Start", "Tea", null, "Hill")
+        val points = names.mapIndexed { i, name -> GpxWaypoint(name, GeoPoint(13.0 + i, 80.0)) }
+        val route = GpxDocument("Loop", emptyList(), points.map { it.point }, points)
+        val trip = route.trip(maxStops = 8)!!
+        assertEquals(listOf("Start", "Tea", "Loop 3"), trip.stops.map { it.label })
+        assertEquals("Hill", trip.destination.label)
+        assertTrue(trip.isExact)
+        val near = { a: GeoPoint, b: GeoPoint -> a == b }
+        assertEquals(listOf("Tea", "Loop 3"), trip.from(GeoPoint(13.0, 80.0), near).stops.map { it.label })
+        assertEquals(trip, trip.from(GeoPoint(14.0, 80.0), near))
+        assertEquals(trip, trip.from(null, near))
+
+        val long = route.trip(maxStops = 2)!!
+        assertEquals(emptyList<Any>() to "Hill", long.stops to long.destination.label)
+        assertFalse(long.isExact)
+
+        val track = GpxDocument(null, emptyList(), listOf(GeoPoint(1.0, 2.0), GeoPoint(3.0, 4.0)))
+        assertEquals("GPX (track end)", track.trip(8)!!.destination.label)
+        assertFalse(track.trip(8)!!.isExact)
+        assertEquals(listOf("GPX (track end)"), track.placesToSave().map { it.label })
+        assertNull(GpxDocument("Empty", emptyList(), emptyList()).trip(8))
     }
 
     @Test

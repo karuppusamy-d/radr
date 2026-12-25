@@ -78,7 +78,7 @@ Every tick is self-contained so the watch can render without depending on earlie
 - `lat`, `lon` (optional): Rider pose quantized to 6 decimals (about 0.1 m) so identical fixes serialize identically. The watch keeps the previous pose of the same session when a tick omits it, so a GPS gap does not blank the radar.
 - `hdg` (optional): Course over ground in whole degrees, normalized to `0..359` (359.7 rounds to 0). The Chase Radar is heading-up, so the map rotates by `-hdg`.
 - `legM` (optional): Length in meters of the leg that ends at the current maneuver. The watch draws the next-turn perimeter bar as `1 - distM / legM`, clamped to `0..1`, and hides it when `legM` is absent or not positive.
-- `mtype` values: `DEPART`, `TURN_LEFT`, `TURN_RIGHT`, `SLIGHT_LEFT`, `SLIGHT_RIGHT`, `SHARP_LEFT`, `SHARP_RIGHT`, `STRAIGHT`, `UTURN`, `MERGE`, `FORK`, `ROUNDABOUT`, `EXIT_ROUNDABOUT`, `ARRIVE`, with `UNKNOWN` as the decode fallback.
+- `mtype` values: `DEPART`, `TURN_LEFT`, `TURN_RIGHT`, `SLIGHT_LEFT`, `SLIGHT_RIGHT`, `SHARP_LEFT`, `SHARP_RIGHT`, `STRAIGHT`, `UTURN`, `MERGE`, `FORK`, `ROUNDABOUT`, `EXIT_ROUNDABOUT`, `ARRIVE`, with `UNKNOWN` as the decode fallback. `ARRIVE` also stands for a stop on the way: it is one when `remM - distM` is more than 30 (`arrivesAtStop`).
 
 ### 4.2 Watch Commands (`/radr/v1/cmd`)
 

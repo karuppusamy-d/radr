@@ -19,6 +19,7 @@ import com.radr.app.map.RadrMapLayers.ROADS_MINOR
 import com.radr.app.map.RadrMapLayers.ROUTE_CORE
 import com.radr.app.map.RadrMapLayers.ROUTE_GLOW
 import com.radr.app.map.RadrMapLayers.SAVED_PINS
+import com.radr.app.map.RadrMapLayers.STOP_PINS
 import com.radr.app.map.RadrMapLayers.WATER
 import com.radr.app.map.RadrMapLayers.WATER_LINES
 import com.radr.core.protocol.LayerStyleToken
@@ -128,6 +129,7 @@ object MapTokenPaint {
         HAZARDS -> LayerPaint(tokens.hazards.color, opacity = tokens.hazards.opacity, strokeColor = MARKER_STROKE)
         LABELS_ROADS, LABELS_PLACES -> LayerPaint(tokens.labels.color, opacity = tokens.labels.opacity, strokeColor = tokens.background)
         SAVED_PINS, DESTINATION_PIN -> LayerPaint(tokens.hudAccent, strokeColor = MARKER_STROKE)
+        STOP_PINS -> LayerPaint(MARKER_STROKE, strokeColor = tokens.hudAccent)
         RIDER_HALO -> LayerPaint(tokens.hudAccent, opacity = RIDER_HALO_OPACITY)
         RIDER -> LayerPaint(tokens.hudAccent)
         else -> null

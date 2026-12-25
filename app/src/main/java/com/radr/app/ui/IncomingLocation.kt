@@ -37,6 +37,20 @@ internal fun awaitingPosition(fix: LocationFix?, sharedAtEpochMs: Long, waited: 
 internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): SharedLocation =
     waiting?.takeIf { next == SharedLocation.Unreadable && (it is SharedLocation.Place || it is SharedLocation.Named) } ?: next
 
+// Null when every shared stop is part of the plan.
+internal fun leftOutStops(place: SharedLocation.Place): String? = when {
+    place.stops.size > MAX_STOPS -> "Radr plans up to $MAX_STOPS stops, so the others were left out."
+    place.skippedStops == 1 -> "One stop was left out, because the link does not say where it is."
+    place.skippedStops > 1 -> "${place.skippedStops} stops were left out, because the link does not say where they are."
+    else -> null
+}
+
+private fun SharedLocation.Place.summary(): String = destination.title() + when (stops.size) {
+    0 -> ""
+    1 -> " with 1 stop"
+    else -> " with ${stops.size} stops"
+}
+
 internal fun SharedPoint.title(): String = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
 
 // Null when the text still has to be looked up.
@@ -95,7 +109,7 @@ internal fun IncomingLocationHandler(
         )
         IncomingStep.ASK_ABOUT_RIDE -> {
             val place = shared as? SharedLocation.Place
-            val name = place?.destination?.title() ?: (shared as? SharedLocation.Named)?.query.orEmpty()
+            val name = place?.summary() ?: (shared as? SharedLocation.Named)?.query.orEmpty()
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text("Shared place") },
@@ -126,7 +140,7 @@ internal fun IncomingLocationHandler(
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text("Shared place") },
-                text = { Text("${place.destination.title()}\n\nPlanning a route can use one of your free online requests for this month.") },
+                text = { Text("${place.summary()}\n\nPlanning a route can use one of your free online requests for this month.") },
                 confirmButton = {
                     Button(onClick = {
                         actions.onOpen(place)

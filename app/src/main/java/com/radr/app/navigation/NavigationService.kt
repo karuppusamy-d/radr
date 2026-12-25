@@ -27,7 +27,6 @@ import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
-import com.radr.app.domain.navigation.reroute
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -41,15 +40,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
-import kotlinx.coroutines.withContext
 
 // Foreground service (location type) owning active navigation, route persistence, and Sidecar publishing while locked.
 class NavigationService : Service() {
@@ -70,6 +71,7 @@ class NavigationService : Service() {
     private var voiceGuidance: VoiceGuidanceController? = null
     private var corridorExtractor: PmtilesCorridorExtractor? = null
     private var rerouteJob: Job? = null
+    private var rerouter: RideRerouter? = null
     private var tickCollectorJob: Job? = null
 
     private val arrival = ArrivalCountdown(mainScope)
@@ -133,6 +135,15 @@ class NavigationService : Service() {
                 voiceMuted = !voiceMuted
                 if (voiceMuted) voiceGuidance?.silence()
                 shownContent?.let { postOngoing(it) }
+                return START_NOT_STICKY
+            }
+            ACTION_SKIP_STOP -> {
+                val current = rerouter
+                if (current == null) {
+                    if (!_isRunning.value) stopSelf(startId)
+                } else {
+                    mainScope.launch { current.skipStop()?.let(_notices::tryEmit) }
+                }
                 return START_NOT_STICKY
             }
             ACTION_STOP_FREE_ROAM -> {
@@ -305,7 +316,8 @@ class NavigationService : Service() {
         rerouteJob?.cancel()
         rerouteNote = null
         // Replays follow their own line, so only live rides can leave the route.
-        rerouteJob = if (useLiveGps) watchForReroute(newCoordinator, engine, route, sid) else null
+        rerouter = if (useLiveGps) rerouterFor(newCoordinator, engine, route, sid) else null
+        rerouteJob = rerouter?.let { mainScope.launch { it.follow() } }
 
         tickCollectorJob?.cancel()
         tickCollectorJob = mainScope.launch {
@@ -329,6 +341,7 @@ class NavigationService : Service() {
                     finishActiveNavigation(newCoordinator)
                 }
                 _liveTick.value = tick
+                _nextStop.value = if (useLiveGps) engine.progress.value.remainingStops.firstOrNull()?.label else null
                 val lat = tick.latitude
                 val lon = tick.longitude
                 // Steps between the bike and the door are not part of the ride.
@@ -368,6 +381,7 @@ class NavigationService : Service() {
         voiceGuidance = null
         rerouteJob?.cancel()
         rerouteJob = null
+        rerouter = null
         rerouteNote = null
 
         val locationProvider = FusedLocationProviderAdapter(applicationContext)
@@ -497,50 +511,31 @@ class NavigationService : Service() {
         }
     }
 
-    private fun watchForReroute(
+    private fun rerouterFor(
         session: NavigationSessionCoordinator,
         engine: ReplayNavigationEngine,
-        initialRoute: NavigationRoute,
+        route: NavigationRoute,
         sessionId: String,
-    ) = mainScope.launch {
-        val routing = applicationContext.appContainer.routingProvider
-        var route = initialRoute
-        var offSince = 0L
-        var lastAttempt = 0L
-        engine.progress.collect { progress ->
-            val here = progress.riderLocation
-            if (progress.state != SessionState.OFF_ROUTE || here == null || arrival.isRunning) {
-                offSince = 0L
-                rerouteNote = null
-                return@collect
-            }
-            val now = SystemClock.elapsedRealtime()
-            if (offSince == 0L) {
-                offSince = now
-                rerouteNote = REROUTING
-            }
-            if (now - offSince < REROUTE_AFTER_MS || (lastAttempt != 0L && now - lastAttempt < REROUTE_COOLDOWN_MS)) return@collect
-            lastAttempt = now
-            rerouteNote = REROUTING
-            _statusSummary.value = "Off route - $REROUTING"
-            // Below walking pace the course is GPS noise, so the router may then start either way.
-            val heading = progress.headingDegrees?.takeIf { progress.speedKmh >= HEADING_MIN_SPEED_KMH }
-            withContext(Dispatchers.Default) { routing.reroute(route, here, heading) }
-                .onSuccess { fresh ->
-                    if (coordinator !== session) return@onSuccess
-                    val revision = session.replaceRoute(fresh) ?: return@onSuccess
-                    route = fresh
-                    offSince = 0L
-                    rerouteNote = null
+    ): RideRerouter {
+        return RideRerouter(
+            routing = applicationContext.appContainer.routingProvider,
+            progress = engine.progress,
+            route = route,
+            elapsedMs = SystemClock::elapsedRealtime,
+            hasArrived = { arrival.isRunning },
+            onNote = { note ->
+                rerouteNote = note
+                if (note != null) _statusSummary.value = "Off route - $note"
+            },
+            replaceRoute = { fresh ->
+                val revision = if (coordinator === session) session.replaceRoute(fresh) else null
+                if (revision != null) {
                     _activeRoute.value = fresh
                     activeRouteStore.save(PersistedActiveRoute.from(sessionId, revision, fresh, useLiveGps = true))
                 }
-                .onFailure { error ->
-                    val note = "no new route yet: ${error.message ?: "no route"}"
-                    rerouteNote = note
-                    _statusSummary.value = "Off route - $note"
-                }
-        }
+                revision != null
+            },
+        )
     }
 
     private fun hasFineLocationPermission(): Boolean =
@@ -585,11 +580,13 @@ class NavigationService : Service() {
     private fun clearLiveState() {
         _currentSpeedKmh.value = 0
         _liveTick.value = null
+        _nextStop.value = null
     }
 
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
         rerouteJob?.cancel()
         rerouteJob = null
+        rerouter = null
         tickCollectorJob?.cancel()
         tickCollectorJob = null
         rerouteNote = null
@@ -648,6 +645,7 @@ class NavigationService : Service() {
         const val ACTION_START_LIVE = "com.radr.app.action.START_LIVE"
         const val ACTION_START_FREE_ROAM = "com.radr.app.action.START_FREE_ROAM"
         const val ACTION_STOP = "com.radr.app.action.STOP"
+        const val ACTION_SKIP_STOP = "com.radr.app.action.SKIP_STOP"
         const val ACTION_STOP_FREE_ROAM = "com.radr.app.action.STOP_FREE_ROAM"
         const val ACTION_TOGGLE_VOICE = "com.radr.app.action.TOGGLE_VOICE"
         const val ACTION_NOTIFICATION_DISMISSED = "com.radr.app.action.NOTIFICATION_DISMISSED"
@@ -681,11 +679,14 @@ class NavigationService : Service() {
         // The line being ridden, including reroutes, so the phone map redraws when the route changes.
         val activeRoute: StateFlow<NavigationRoute?> = _activeRoute.asStateFlow()
 
-        private const val REROUTE_AFTER_MS = 4_000L
-        private const val REROUTE_COOLDOWN_MS = 12_000L
-        private const val REROUTING = "rerouting"
         private const val LOOKING_FOR_ROUTE = "looking for a new route"
-        private const val HEADING_MIN_SPEED_KMH = 8
+
+        // The stop the rider can skip, null when there is none left or the ride is a replay.
+        private val _nextStop = MutableStateFlow<String?>(null)
+        val nextStop: StateFlow<String?> = _nextStop.asStateFlow()
+
+        private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 4)
+        val notices: SharedFlow<String> = _notices.asSharedFlow()
 
         private val _activeTheme = MutableStateFlow<ThemeId?>(null)
         val activeTheme: StateFlow<ThemeId?> = _activeTheme.asStateFlow()
@@ -761,6 +762,10 @@ class NavigationService : Service() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        fun skipStop(context: Context) {
+            context.startService(Intent(context, NavigationService::class.java).apply { action = ACTION_SKIP_STOP })
         }
 
         fun stopFreeRoam(context: Context) {

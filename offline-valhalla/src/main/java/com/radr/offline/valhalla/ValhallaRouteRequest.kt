@@ -123,7 +123,7 @@ data class BicycleCostingOptions(
 }
 
 /**
- * A two-point Valhalla `/route` request. With no options set it serialises to the same JSON as the app's hosted Stadia request (ValhallaRouteCodec.buildRequestJson), so both backends see one contract.
+ * A Valhalla `/route` request. With no options set it serialises to the same JSON as the app's hosted Stadia request (ValhallaRouteCodec.buildRequestJson), so both backends see one contract.
  */
 data class ValhallaRouteRequest(
     val origin: LatLon,
@@ -135,6 +135,8 @@ data class ValhallaRouteRequest(
     val costingOptions: CostingOptions? = null,
     val units: String = "kilometers",
     val language: String? = null,
+    // Visited in this order; the answer has one leg more than there are stops.
+    val stops: List<LatLon> = emptyList(),
 ) {
     init {
         require(costingOptions == null || costingOptions.costing == costing) {
@@ -148,10 +150,8 @@ data class ValhallaRouteRequest(
         put(
             "locations",
             JsonArray(
-                listOf(
-                    location(origin, originHeadingDegrees?.let(::normalizeHeading), headingToleranceDegrees),
-                    location(destination, null, null),
-                ),
+                listOf(location(origin, originHeadingDegrees?.let(::normalizeHeading), headingToleranceDegrees)) +
+                    (stops + destination).map { location(it, null, null) },
             ),
         )
         put("costing", costing.wireName)

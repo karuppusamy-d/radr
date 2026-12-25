@@ -34,6 +34,7 @@ internal object MapStyleRuntime {
         listOf(
             RadrMapLayers.SOURCE_ROUTE,
             RadrMapLayers.SOURCE_SAVED_PINS,
+            RadrMapLayers.SOURCE_STOPS,
             RadrMapLayers.SOURCE_DESTINATION,
             RadrMapLayers.SOURCE_RIDER,
         ).forEach { sourceId ->
@@ -72,6 +73,16 @@ internal object MapStyleRuntime {
                     PropertyFactory.circleColor(tokens.hudAccent),
                     PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
                     PropertyFactory.circleStrokeWidth(1.5f),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.STOP_PINS) == null) {
+            style.addLayer(
+                CircleLayer(RadrMapLayers.STOP_PINS, RadrMapLayers.SOURCE_STOPS).withProperties(
+                    PropertyFactory.circleRadius(5.5f),
+                    PropertyFactory.circleColor(MapTokenPaint.MARKER_STROKE),
+                    PropertyFactory.circleStrokeColor(tokens.hudAccent),
+                    PropertyFactory.circleStrokeWidth(3f),
                 ),
             )
         }

@@ -5,6 +5,7 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.core.protocol.RiderProfile
@@ -20,6 +21,9 @@ internal fun RideStyle.forProfile(profile: RiderProfile): RideStyle =
 internal fun RideStyle.allowedFor(profile: RiderProfile, access: EntitlementState): RideStyle =
     if (requiresPro && !access.hasAccess(ProFeature.CURVY_SCENIC_ROUTING)) RideStyle.BALANCED else forProfile(profile)
 
+// The hosted router takes four places from riders without a subscription: start, two stops and destination.
+internal const val FREE_ONLINE_STOPS = 2
+
 class FallbackRoutingProvider(
     private val online: RoutingProvider?,
     private val native: RoutingProvider,
@@ -33,21 +37,23 @@ class FallbackRoutingProvider(
         profile: RiderProfile,
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
+        stops: List<RouteStop>,
     ): Result<NavigationRoute> {
         val access = entitlement()
         val style = rideStyle.allowedFor(profile, access)
         // Lifetime only covers local presets. Standard routes retain the existing hosted trial and quota checks.
-        if (online != null && (!style.requiresPro || access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
-            val remote = online.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, style)
+        val needsSubscription = style.requiresPro || stops.size > FREE_ONLINE_STOPS
+        if (online != null && (!needsSubscription || access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
+            val remote = online.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, style, stops)
             if (remote.isSuccess && (!style.requiresPro || entitlement().hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
                 return remote
             }
         }
         // Verification can change while either Valhalla request is suspended.
         val localStyle = style.allowedFor(profile, entitlement())
-        val local = native.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, localStyle)
+        val local = native.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, localStyle, stops)
         if (local.isSuccess && localStyle.allowedFor(profile, entitlement()) == localStyle) return local
-        return pmtiles.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees).map { route ->
+        return pmtiles.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, stops = stops).map { route ->
             val retry = localStyle.allowedFor(profile, entitlement()).takeUnless { it == RideStyle.BALANCED }
             route.copy(fallbackFrom = retry)
         }

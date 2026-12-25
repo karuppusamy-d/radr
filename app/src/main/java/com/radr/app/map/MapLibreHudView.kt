@@ -79,6 +79,7 @@ private class CameraMemory(var handledRecenter: Int) {
     var placedOnRegionOnly = false
     // True while the idle camera still sits where we put it, on the rider.
     var restingOnRider = false
+    var restingOnRoute = false
 }
 
 internal fun shouldAutoFitRoute(
@@ -117,6 +118,7 @@ fun MapLibreHudView(
     cameraPadding: PaddingValues,
     onMapLongClick: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
+    stopPins: List<GeoPoint> = emptyList(),
     recenterRequests: Int = 0,
     onUserPannedMap: () -> Unit = {},
     navigating: Boolean = false,
@@ -190,6 +192,7 @@ fun MapLibreHudView(
                     memory.cameraPlaced = true
                     memory.placedOnRegionOnly = false
                     memory.restingOnRider = false
+                    memory.restingOnRoute = false
                     latestUserPanned()
                 }
             }
@@ -263,6 +266,7 @@ fun MapLibreHudView(
     LaunchedEffect(style, destinationPin) {
         style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_DESTINATION, listOfNotNull(destinationPin)) }
     }
+    LaunchedEffect(style, stopPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_STOPS, stopPins) } }
     LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
     LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
@@ -309,6 +313,7 @@ fun MapLibreHudView(
         memory.lastFittedRoute = routeGeometry
         memory.cameraPlaced = true
         memory.restingOnRider = false
+        memory.restingOnRoute = true
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
     }
 
@@ -347,6 +352,15 @@ fun MapLibreHudView(
         readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(keepZoom), CAMERA_EASE_MS)
     }
 
+    // The route card gets its final height only after the route is drawn, and grows with each stop.
+    LaunchedEffect(map, insets) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (!memory.restingOnRoute || !shouldAutoFitRoute(routeGeometry.size, following, navigating, alreadyFitted = false)) {
+            return@LaunchedEffect
+        }
+        fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
+    }
+
     LaunchedEffect(map, recenterRequests) {
         val readyMap = map ?: return@LaunchedEffect
         if (recenterRequests == memory.handledRecenter) return@LaunchedEffect
@@ -354,6 +368,7 @@ fun MapLibreHudView(
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
         memory.restingOnRider = rider != null
+        memory.restingOnRoute = rider == null
         val currentRider = rider
         val currentRegion = region
         when {

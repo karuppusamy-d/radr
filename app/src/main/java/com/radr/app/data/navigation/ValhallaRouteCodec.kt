@@ -3,6 +3,8 @@ package com.radr.app.data.navigation
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteManeuver
+import com.radr.app.domain.navigation.RouteStop
+import com.radr.app.domain.navigation.joinLegs
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
@@ -63,12 +65,14 @@ object ValhallaRouteCodec {
         profile: RiderProfile,
         originHeadingDegrees: Double? = null,
         rideStyle: RideStyle = RideStyle.BALANCED,
+        stops: List<RouteStop> = emptyList(),
     ): String = ValhallaRouteRequest(
         origin = LatLon(origin.latitude, origin.longitude),
         destination = LatLon(destination.latitude, destination.longitude),
         costing = if (profile == RiderProfile.BICYCLE) ValhallaCosting.BICYCLE else ValhallaCosting.MOTORCYCLE,
         originHeadingDegrees = originHeadingDegrees,
         costingOptions = if (profile == RiderProfile.MOTORCYCLE) MotorcycleCostingOptions.forStyle(rideStyle) else null,
+        stops = stops.map { LatLon(it.point.latitude, it.point.longitude) },
     ).toJson()
 
     fun parseValhallaResponse(
@@ -76,16 +80,23 @@ object ValhallaRouteCodec {
         destinationLabel: String,
         profile: RiderProfile,
         routeId: String = UUID.randomUUID().toString(),
+        stops: List<RouteStop> = emptyList(),
     ): NavigationRoute {
-        val response = json.decodeFromString<ValhallaResponse>(rawJson)
-        val leg = response.trip.legs.firstOrNull()
-            ?: throw IllegalArgumentException("Valhalla response contained no route legs")
+        val trip = json.decodeFromString<ValhallaResponse>(rawJson).trip
+        if (trip.legs.size != stops.size + 1) {
+            throw IllegalArgumentException("Valhalla response contained ${trip.legs.size} route legs instead of ${stops.size + 1}")
+        }
+        val labels = stops.map { it.label } + destinationLabel
+        val route = joinLegs(trip.legs.mapIndexed { i, leg -> parseLeg(leg, labels[i], profile, routeId) }, stops)
+        return route.copy(totalDistanceMeters = (trip.summary.length * 1_000.0).roundToInt().coerceAtLeast(0))
+    }
+
+    private fun parseLeg(leg: ValhallaLeg, destinationLabel: String, profile: RiderProfile, routeId: String): NavigationRoute {
         val geometry = decodePolyline6(leg.shape)
         if (geometry.isEmpty()) {
             throw IllegalArgumentException("Valhalla route shape decoded to zero coordinates")
         }
 
-        val totalMeters = (response.trip.summary.length * 1_000.0).roundToInt().coerceAtLeast(0)
         var cumulativeMeters = 0
         val maneuvers = leg.maneuvers.mapIndexed { index, m ->
             val pointIndex = m.beginShapeIndex.coerceIn(0, geometry.lastIndex)
@@ -108,7 +119,7 @@ object ValhallaRouteCodec {
             routeId = routeId,
             destinationLabel = destinationLabel,
             riderProfile = profile,
-            totalDistanceMeters = totalMeters,
+            totalDistanceMeters = cumulativeMeters,
             geometry = geometry,
             maneuvers = maneuvers,
         )

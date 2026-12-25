@@ -140,6 +140,8 @@ fun RadrApp(
     val pendingVerification by library.pendingVerification.collectAsStateWithLifecycle()
     val passwordReset by library.passwordReset.collectAsStateWithLifecycle()
     val incoming by app.incomingLocation.collectAsStateWithLifecycle()
+    val incomingGpx by library.incomingGpx.collectAsStateWithLifecycle()
+    val nextStop by app.nextStop.collectAsStateWithLifecycle()
     val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
@@ -447,6 +449,7 @@ fun RadrApp(
                         isNavigating = isNavigating,
                         isFreeRoamActive = isFreeRoamActive,
                         rideRoute = rideRoute,
+                        nextStop = nextStop,
                         tick = tick,
                         status = status,
                         pins = pinUis,
@@ -512,6 +515,9 @@ fun RadrApp(
                         onSharedRequestHandled = { sharedRequest = null },
                         onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         onEndRide = app::stopRide,
+                        onSkipStop = app::skipStop,
+                        onChooseStop = app::chooseStop,
+                        onRemoveStop = app::removeStop,
                         onResumeRecovered = { recoverable?.let { startWithPermission(it.toNavigationRoute(), it.useLiveGps) } },
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
@@ -723,21 +729,22 @@ fun RadrApp(
             delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
             fixesStopped = true
         }
-        val sharedAt = remember(incoming) { System.currentTimeMillis() }
-        var waitedForFix by remember(incoming) { mutableStateOf(false) }
+        val sharedAt = remember(incoming, incomingGpx) { System.currentTimeMillis() }
+        var waitedForFix by remember(incoming, incomingGpx) { mutableStateOf(false) }
         // Null until checked, so a place is never planned before it is known whether that costs a request.
-        var usesTrial by remember(incoming, entitlement, account) { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(incoming) {
+        var usesTrial by remember(incoming, incomingGpx, entitlement, account) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(incoming, incomingGpx) {
             delay(FIRST_FIX_WAIT_MS)
             waitedForFix = true
         }
-        LaunchedEffect(incoming, entitlement, account) { usesTrial = app.routeUsesTrial() }
+        LaunchedEffect(incoming, incomingGpx, entitlement, account) { usesTrial = app.routeUsesTrial() }
         val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
             awaitingPosition(currentFix, sharedAt, waitedForFix)
+        // Speed from the ride alone misses a rider who is moving without a route.
+        val moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis()))
         IncomingLocationHandler(
             shared = incoming,
-            // Speed from the ride alone misses a rider who is moving without a route.
-            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
+            moving = moving,
             navigating = isNavigating,
             ready = !awaitingPosition && usesTrial != null,
             usesTrial = usesTrial == true,
@@ -763,6 +770,25 @@ fun RadrApp(
                 onDone = app::consumeIncomingLocation,
             ),
         )
+        // One question at a time.
+        if (incoming == null) {
+            IncomingGpxHandler(
+                document = incomingGpx,
+                moving = moving,
+                ready = !awaitingPosition && usesTrial != null,
+                navigating = isNavigating,
+                usesTrial = usesTrial == true,
+                onPlan = { trip ->
+                    openTab(RadrTab.EXPLORE)
+                    if (isNavigating) app.stopRide()
+                    app.planGpx(trip)
+                    sharedRequest = SharedRequest.PLAN
+                },
+                onSave = library::savePlacesFrom,
+                onNotify = app::notify,
+                onDone = library::consumeIncomingGpx,
+            )
+        }
     }
 
     if ((settingsLoaded && !settings.safetyNoticeAccepted) || showSafety) {

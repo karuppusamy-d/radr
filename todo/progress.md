@@ -8,7 +8,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Test on real phones: the lock screen ride view on Samsung, Xiaomi, OPPO, vivo and OnePlus (some need an extra "show on lock screen" permission), Live Updates in Samsung's Now Bar, and battery use with the screen kept on.
 - [ ] Ask Samsung to approve Radr for the Now Bar. One UI shows other apps' Live Updates there only if they are on Samsung's list or the phone's developer option "Live notifications for all apps" is on (reported in https://github.com/nightscout/AndroidAPS/issues/5407). Do not use the hidden `android.ongoingActivityNoti.automation` extra: it skips that list and is reported to label the ride "Gemini Intelligence".
-- [ ] Share a location from WhatsApp, Telegram, Signal and Google Messages on a real phone and compare it with `SharedLocationParserTest`. WhatsApp's format is not confirmed.
+- [ ] Share a location from Telegram, Signal and Google Messages on a real phone and compare it with `SharedLocationParserTest`. WhatsApp is confirmed.
 - [ ] With a paired Wear OS 7 watch, check that the phone's ride notification does not appear next to the watch app's own (`wear/src/main/java/com/radr/app/sidecar/RideNotificationBridging.kt`).
 - [ ] Decide whether to open Google Maps short links after asking the rider. Google's terms leave it unclear, so it is not built.
 - [ ] Test Unlock on the locked ride view on Android 7 (API 25) with a PIN set; it uses other window flags there and has only been unit tested (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
@@ -16,8 +16,10 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Make long offline routes need less memory: Bengaluru to Chennai (339 km by road) now plans on a 128 MB heap, where it used to fail even on 256 MB (`app/src/main/java/com/radr/app/data/map/routing/PmtilesRoutingProvider.kt`).
 - [ ] Give `NavigationService` automated tests. The rules it follows are tested (`watchMapStop`, `syncUnits`), but not that the service applies them (`app/src/main/java/com/radr/app/navigation/NavigationService.kt`).
 - [ ] Lock the search field for a rider who is moving without a ride. The Motion Search Lockout only follows the ride's own speed (`app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `isMotionLocked`).
-- [ ] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxCodec.kt`).
-- [ ] Plan routes with stops, which shared directions with stops need too (`domain/navigation/RoutingProvider.kt`).
+- [x] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxTrip.kt`).
+- [ ] Follow a GPX track exactly. Radr only plans its own route to the end of one (`data/gpx/GpxTrip.kt`).
+- [x] Plan routes with stops, also from shared directions (`docs/offline-routing-and-search.md`, "Routes with stops").
+- [ ] Let riders change the order of stops in the route preview (`ui/explore/ExploreScreen.kt`, `StopList`).
 
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.
@@ -87,7 +89,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Time a long offline trip (100-350 km) on a mid-range phone. Memory was measured on a Mac JVM (`docs/offline-routing-and-search.md`); the time on a phone was not.
 - [ ] Prefer local street names over `ref` codes such as "SHU88" in instructions when a nearby segment carries a name.
 - [ ] Show a distinct rerouting state on the watch; today it sees `OFF_ROUTE` until the new route revision arrives.
-- [ ] Add a unit test for `NavigationService.watchForReroute` timing (4 s wait, 12 s cooldown); it is only covered on the emulator today.
+- [x] Unit test the reroute timing: 4 s wait, 12 s cooldown (`navigation/RideRerouter.kt`, `RideRerouterTest`).
 - [x] On the first fix, `RouteTracker` could match either leg of a route that goes out and back along the same line and then report arrival at the start; matches are now measured from the start of the route, the same rule that keeps cloverleaf loops on route (`data/navigation/RouteTracker.kt`).
 - [ ] Pass the rider's course when planning from Explore while moving, as rerouting already does (`ui/RadrAppViewModel.kt`).
 - [ ] Make bank short names find their branches and ATMs: "sbi atm" misses nearby ATMs because the map data names them "State Bank of India". Add short names (SBI, IOB, BOB and so on) as `alt_names` in the region builder (`tools/region-builder/radr_region_builder/places.py`).

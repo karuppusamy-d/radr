@@ -1,6 +1,7 @@
 package com.radr.app.di
 
 import android.content.Context
+import android.net.Uri
 import com.radr.app.BuildConfig
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.FirebaseAuthRestClient
@@ -94,6 +95,9 @@ class AppContainer(context: Context) {
 
     // Held in memory until the rider can look at it; a share is not worth keeping past a restart.
     val incomingLocation = MutableStateFlow<SharedLocation?>(null)
+
+    // A GPX file another app sent; its permission lasts only as long as the screen it opened.
+    val incomingGpx = MutableStateFlow<Uri?>(null)
     private val firebaseAuth = FirebaseAuthRestClient(
         apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
         googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
@@ -145,8 +149,8 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    private fun regionsHoldingBoth(origin: GeoPoint, destination: GeoPoint): List<InstalledRegion> {
-        val files = mapCoverage.filesCovering(origin).intersect(mapCoverage.filesCovering(destination).toSet())
+    private fun regionsHoldingAll(points: List<GeoPoint>): List<InstalledRegion> {
+        val files = points.map { mapCoverage.filesCovering(it).toSet() }.reduce(Set<File>::intersect)
         return installedRegions.current().filter { it.file in files }
     }
 
@@ -167,8 +171,8 @@ class AppContainer(context: Context) {
         },
         native = ValhallaNativeRoutingProvider(
             router = offlineValhallaRouter,
-            tileSourcesFor = { origin, destination ->
-                regionsHoldingBoth(origin, destination).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
+            tileSourcesFor = { points ->
+                regionsHoldingAll(points).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
             },
         ),
         pmtiles = pmtilesRouting,

@@ -46,6 +46,8 @@ class ReplayNavigationEngine(
         val destination = route.geometry.lastOrNull() ?: route.maneuvers.lastOrNull()?.location
         val loopRoute = destination == null || route.geometry.isEmpty() ||
             haversineMeters(route.geometry.first(), destination) <= 2 * ARRIVAL_RADIUS_M
+        val stopManeuvers = route.maneuvers.indices.filter { it < route.maneuvers.lastIndex && route.maneuvers[it].maneuverType == ManeuverType.ARRIVE }
+        var stopsReached = 0
         var maneuverIndex = 0
         var previousPoint: GeoPoint? = null
         var lastHeading: Double? = null
@@ -77,6 +79,10 @@ class ReplayNavigationEngine(
                 while (maneuverIndex < maneuvers.lastIndex && maneuverAlong[maneuverIndex] <= tracker.alongMeters + PASSED_TOLERANCE_M) {
                     maneuverIndex += 1
                 }
+                stopsReached = maxOf(stopsReached, stopManeuvers.count { it < maneuverIndex })
+                // Someone who parks short of the stop has still been there, even if they ride off another way.
+                val nextStop = stopManeuvers.getOrNull(stopsReached)
+                if (nextStop != null && nextStop == maneuverIndex && haversineMeters(fix.point, maneuvers[nextStop].location) <= ARRIVAL_RADIUS_M) stopsReached += 1
 
                 val current = maneuvers[maneuverIndex]
                 val distToManeuver = if (isOffRoute) {
@@ -90,7 +96,7 @@ class ReplayNavigationEngine(
                     tracker.totalMeters - tracker.alongMeters
                 }
                 // Being at the destination counts even when the route still loops past it, as one-way streets and reroutes can make it do.
-                val atDestination = destination != null && haversineMeters(fix.point, destination) <= ARRIVAL_RADIUS_M &&
+                val atDestination = destination != null && stopsReached >= stopManeuvers.size && haversineMeters(fix.point, destination) <= ARRIVAL_RADIUS_M &&
                     (!loopRoute || tracker.furthestMeters >= tracker.totalMeters / 2)
                 val reachedFinal = atDestination || (
                     maneuverIndex == maneuvers.lastIndex &&
@@ -121,6 +127,8 @@ class ReplayNavigationEngine(
                     riderLocation = fix.point,
                     headingDegrees = heading,
                     legDistanceMeters = legDistance(maneuverAlong, maneuverIndex),
+                    routeId = route.routeId,
+                    remainingStops = route.stops.drop(stopsReached),
                 )
             }
         }

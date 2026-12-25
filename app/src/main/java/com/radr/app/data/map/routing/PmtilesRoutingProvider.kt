@@ -10,7 +10,9 @@ import com.radr.app.data.map.pmtiles.PmtilesArchivePool
 import com.radr.app.data.map.pmtiles.PmtilesHeader
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.joinLegs
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CancellationException
@@ -49,9 +51,20 @@ class PmtilesRoutingProvider(
         profile: RiderProfile,
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
+        stops: List<RouteStop>,
     ): Result<NavigationRoute> = withContext(Dispatchers.Default) {
         try {
-            Result.success(mutex.withLock { routeLocked(origin, destination, destinationLabel, profile, originHeadingDegrees) })
+            Result.success(
+                mutex.withLock {
+                    val ends = stops + RouteStop(destination, destinationLabel)
+                    val legs = ends.mapIndexed { i, end ->
+                        val from = if (i == 0) origin else ends[i - 1].point
+                        // The rider pulls over at a stop, so they can leave it either way.
+                        routeLocked(from, end.point, end.label, profile, originHeadingDegrees.takeIf { i == 0 })
+                    }
+                    joinLegs(legs, stops)
+                },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -7,6 +7,7 @@ import com.radr.app.data.map.mvtTile
 import com.radr.app.data.map.pmtiles.TileCoord
 import com.radr.app.data.map.search.PmtilesPlaceSearch
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import kotlinx.coroutines.runBlocking
@@ -74,6 +75,23 @@ class PmtilesRoutingProviderTest {
         val expected = (3596 + 2000 + 1548) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
         assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
         provider.close()
+    }
+
+    @Test
+    fun aStopSplitsTheTripIntoLegs() = runBlocking {
+        val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
+        val file = archive()
+        val route = PmtilesRoutingProvider { listOf(file) }.use {
+            it.computeRoute(point(west, 500, 2048), point(west, 1500, 2048), "Goal", RiderProfile.MOTORCYCLE, stops = listOf(stop)).getOrThrow()
+        }
+        assertEquals(listOf("Tea Stall", "Goal"), route.maneuvers.filter { it.maneuverType == ManeuverType.ARRIVE }.map { it.roadName })
+        assertEquals(1, route.maneuvers.count { it.maneuverType == ManeuverType.DEPART })
+        // The lock screen hides the last place only, so a stop's name must not stand in for a road without one.
+        assertEquals(1, route.maneuvers.count { it.roadName == "Tea Stall" })
+        assertEquals(listOf(stop), route.stops)
+        // Out to the stop and back past the crossing: (3596 + 2000 + 1548) + (1548 + 2000 + 2596) tile units.
+        val expected = (7144 + 6144) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
+        assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
     }
 
     private fun land() = MvtTestLayer("earth").apply {

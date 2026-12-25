@@ -8,6 +8,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import kotlin.math.roundToInt
 
@@ -81,7 +82,7 @@ object NavNotificationFormatter {
                     ?: return base.copy(title = "Waiting for GPS", text = "Directions start with the first fix", progressPercent = null, subText = null)
                 val shown = steady(meters, units)
                 base.copy(
-                    title = "${RadrFormat.distance(shown, units)} - ${RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)}",
+                    title = "${RadrFormat.distance(shown, units)} - ${if (tick.arrivesAtStop) "Arrive at stop" else RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)}",
                     text = RadrFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
                     chip = chip(shown, units),
                     icon = NavIcon.of(tick.maneuverType, tick.maneuverModifier),

@@ -25,12 +25,14 @@ import com.radr.app.data.map.download.MapDownloadPromptPolicy
 import com.radr.app.data.map.download.MapPromptInputs
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.online.NetworkState
+import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
+import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
@@ -48,6 +50,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
@@ -299,6 +302,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private var onlineQuery: String? = null
 
     init {
+        viewModelScope.launch { NavigationService.notices.collect(::notify) }
         // The catalog needs an account, so it is worth asking again as soon as the rider signs in.
         viewModelScope.launch { container.proxySubject.collect { refreshCatalog() } }
         viewModelScope.launch {
@@ -314,8 +318,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
-        planner.planRoute(point, label, profile)
+    fun planRouteTo(point: GeoPoint, label: String? = null) {
+        if (plan.value.choosingStop) planner.addStop(label) { point } else planner.planRoute(point, label, settings.value.riderProfile)
+    }
+
+    fun chooseStop(choosing: Boolean) = planner.chooseStop(choosing)
+
+    fun removeStop(index: Int) = planner.removeStop(index)
+
+    val nextStop: StateFlow<String?> = NavigationService.nextStop
+
+    fun skipStop() = NavigationService.skipStop(getApplication())
 
     val incomingLocation: StateFlow<SharedLocation?> = container.incomingLocation.asStateFlow()
 
@@ -331,12 +344,26 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.IO) { container.onlineTrial.hasRequestsLeft() }
 
     fun planShared(place: SharedLocation.Place) {
-        planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start)
-        if (place.skippedStops > 0) notify("Radr plans one leg at a time, so the stops in between were left out.")
+        val stops = place.stops.map { RouteStop(it.point, it.title()) }
+        planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start, stops = stops.take(MAX_STOPS))
+        leftOutStops(place)?.let(::notify)
+    }
+
+    fun planGpx(trip: GpxTrip) = launch {
+        val ride = trip.from(freshOrigin()) { a, b -> ReplayNavigationEngine.haversineMeters(a, b) <= NEAR_START_METERS }
+        planner.planRoute(ride.destination.point, ride.destination.label, settings.value.riderProfile, stops = ride.stops)
     }
 
     fun planRouteTo(result: SearchResult) {
         val shown = _search.value
+        if (plan.value.choosingStop) {
+            return planner.addStop(result.title) {
+                geocoder.locate(result)
+                    .onSuccess { if (_search.value == shown) clearSearch() }
+                    .onFailure { notify("Could not add ${result.title}. ${onlineProblem(it)}") }
+                    .getOrNull()
+            }
+        }
         shown.shared?.let { place ->
             clearSearch()
             if (isNavigating.value) stopRide()

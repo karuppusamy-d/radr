@@ -32,6 +32,7 @@ import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarCapabilities
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SidecarPaths
+import com.radr.core.protocol.arrivesAtStop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -443,7 +444,7 @@ class WatchNavigationService : Service() {
             state.sessionState == SessionState.OFF_ROUTE -> "Off route"
             state.sessionState == SessionState.REROUTING -> "Rerouting"
             state.distanceToManeuverMeters != null ->
-                "${HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)} ${HudFormatters.distance(state.distanceToManeuverMeters, state.unitSystem)}"
+                "${HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState, arrivesAtStop(state.maneuverType, state.distanceToManeuverMeters, state.remainingDistanceMeters))} ${HudFormatters.distance(state.distanceToManeuverMeters, state.unitSystem)}"
             else -> "Radr HUD active"
         }
 

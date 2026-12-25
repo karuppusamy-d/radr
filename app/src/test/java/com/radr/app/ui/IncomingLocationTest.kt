@@ -1,10 +1,12 @@
 package com.radr.app.ui
 
+import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteStop
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -53,6 +55,23 @@ class IncomingLocationTest {
         assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(place, moving = false, navigating = true, usesTrial = true))
         // A name is only looked up in the downloaded maps.
         assertEquals(IncomingStep.OPEN, incomingStep(SharedLocation.Named("Marina"), moving = false, navigating = false, usesTrial = true))
+    }
+
+    @Test
+    fun `says which shared stops were left out`() {
+        assertEquals(null, leftOutStops(place.copy(stops = List(8) { place.destination })))
+        assertEquals("One stop was left out, because the link does not say where it is.", leftOutStops(place.copy(skippedStops = 1)))
+        assertEquals("Radr plans up to 8 stops, so the others were left out.", leftOutStops(place.copy(stops = List(9) { place.destination })))
+    }
+
+    @Test
+    fun `a GPX file says that its line is not followed`() {
+        val end = SharedPoint(GeoPoint(13.0827, 80.2707), "Hill")
+        val stop = RouteStop(GeoPoint(13.0, 80.0), "Tea")
+        assertEquals("2 places. Radr can plan its own route through them, ending at Hill.", gpxSummary(GpxTrip(listOf(stop), end, true), navigating = false, usesTrial = false))
+        val track = gpxSummary(GpxTrip(emptyList(), end, false), navigating = true, usesTrial = true)
+        assertEquals(true, track.startsWith("Radr cannot follow this file's exact line."))
+        assertEquals(true, "ends your current ride" in track && "free online requests" in track)
     }
 
     @Test

@@ -15,13 +15,22 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
 | `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
-| Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
+| Rerouting | [RideRerouter.kt](../app/src/main/java/com/radr/app/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
 `AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
 
 - **Routes inside one region** use that region's Valhalla tiles. When several regions hold both ends of the trip, each is tried in turn.
 - **Routes across a region border** use `PmtilesRoutingProvider`, which joins the roads of every region the trip touches into one graph. This basic router has no Curvy or Scenic styles, because each Valhalla tile set stops at its own region.
 - **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and lists a place that neighbouring regions share only once. Between two regions, roads with the same name and type count as one when their rows are under 50 km apart, and other places with the same name when they are under 250 m apart. The nearest-place buttons use 50 m instead, so two stations of one brand on either side of a border both show. Imported `.pmtiles` files have no `places.sqlite`; `PmtilesPlaceSearch` searches only one of them, preferring a region that covers the rider.
+
+## Routes with stops
+
+- A trip can have up to eight stops (`MAX_STOPS`). **Add stop** in the route preview turns the next search result, saved place or long press into a stop. Each new stop goes where it makes the trip longer by the least, measured in straight lines, so riders can add them in any order. Shared directions and GPX files keep their own order.
+- Valhalla gets the stops as extra locations and answers with one leg for each. `PmtilesRoutingProvider` routes leg by leg. `joinLegs` makes one `NavigationRoute` of them, in which every stop has its own ARRIVE maneuver before the final one.
+- The hosted router accepts two stops from riders without a subscription (`backend/worker/src/validation.ts`), so longer trips go straight to the downloaded maps for them.
+- A stop counts as visited once the rider passes it on the route or comes within 25 m of it. A reroute only visits the stops that are left, and the ride cannot end before all of them are visited. **Skip stop** on the ride card replans without the next one.
+- An ARRIVE maneuver with more than 30 m of the trip left after it is a stop (`arrivesAtStop` in `:core:protocol`). Phone, voice and watch then say "stop"; a watch app from before this change says "DEST".
+- An out-and-back trip lies on top of itself. `RouteTracker` keeps the rider on the first pass unless the later one is clearly nearer.
 
 ## Road graph from tiles
 

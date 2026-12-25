@@ -12,11 +12,14 @@ interface RoutingProvider {
         // Rider's course over ground, so a reroute starts the way they are already moving.
         originHeadingDegrees: Double? = null,
         rideStyle: RideStyle = RideStyle.BALANCED,
+        // Places to visit on the way, in riding order.
+        stops: List<RouteStop> = emptyList(),
     ): Result<NavigationRoute>
 }
 
-internal suspend fun RoutingProvider.reroute(route: NavigationRoute, here: GeoPoint, heading: Double?) =
+internal suspend fun RoutingProvider.reroute(route: NavigationRoute, here: GeoPoint, heading: Double?, stops: List<RouteStop> = route.stops) =
     computeRoute(
         here, route.geometry.last(), route.destinationLabel, route.riderProfile, heading,
         rideStyle = route.fallbackFrom ?: route.rideStyle,
+        stops = stops,
     )

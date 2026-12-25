@@ -32,6 +32,9 @@ class WatchAmbientAndOngoingTest {
         assertEquals("KEEP R", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_RIGHT, SessionState.NAVIGATING))
         assertEquals("MERGE L", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
         assertEquals("MERGE", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.STRAIGHT, SessionState.NAVIGATING))
+        assertEquals("DEST", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING))
+        assertEquals("STOP", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING, isStop = true))
+        assertEquals("ARRIVED", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.ARRIVED, isStop = true))
         assertEquals("FORK", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.NONE, SessionState.NAVIGATING))
     }
 

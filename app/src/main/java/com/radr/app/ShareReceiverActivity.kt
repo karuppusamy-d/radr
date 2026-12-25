@@ -1,17 +1,28 @@
 package com.radr.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ContentResolver
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.IntentCompat
+import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.ui.waitingShare
 import kotlinx.coroutines.flow.update
 
-// Shows nothing: reads the shared place, then opens Radr in its own task instead of inside the chat app.
+// Shows nothing: takes the shared place or GPX file, then opens Radr in its own task instead of inside the chat app.
 class ShareReceiverActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) {
+            finish()
+            return
+        }
+        val gpx = runCatching { gpxFile(intent) }.getOrNull()
+        if (gpx != null) {
+            openRadr(gpx)
             finish()
             return
         }
@@ -20,10 +31,33 @@ class ShareReceiverActivity : Activity() {
             if (intent.action == Intent.ACTION_SEND) intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() else intent.dataString
         }.getOrNull()
         applicationContext.appContainer.incomingLocation.update { waitingShare(it, SharedLocationParser.parse(raw)) }
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
+        openRadr()
         finish()
+    }
+
+    // A message sent along with a file is the place; the file is only read when there is no message, or when its type says it is a map file.
+    private fun gpxFile(intent: Intent): Uri? {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            else -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                ?.takeIf { intent.type != "text/plain" || intent.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank() }
+        }
+        // Another app must not make Radr read its own files.
+        return uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.startsWith(packageName) == false }
+    }
+
+    private fun openRadr(gpx: Uri? = null) {
+        val open = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (gpx == null) return startActivity(open)
+        try {
+            // This window closes at once, so the main one has to hold the permission to read the file.
+            startActivity(Intent(open).apply { clipData = ClipData.newRawUri(null, gpx) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            applicationContext.appContainer.incomingGpx.value = gpx
+        } catch (_: SecurityException) {
+            // The sender named a file without letting Radr read it.
+            applicationContext.appContainer.incomingLocation.update { waitingShare(it, SharedLocation.Unreadable) }
+            startActivity(open)
+        }
     }
 }

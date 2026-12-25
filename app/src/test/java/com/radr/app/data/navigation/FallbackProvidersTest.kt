@@ -6,6 +6,7 @@ import com.radr.app.data.entitlement.RadrTier
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.domain.navigation.reroute
@@ -25,6 +26,7 @@ class FallbackProvidersTest {
         var calls = 0
         var style: RideStyle? = null
         var heading: Double? = null
+        var stops = emptyList<RouteStop>()
 
         override suspend fun computeRoute(
             origin: GeoPoint,
@@ -33,11 +35,13 @@ class FallbackProvidersTest {
             profile: RiderProfile,
             originHeadingDegrees: Double?,
             rideStyle: RideStyle,
+            stops: List<RouteStop>,
         ): Result<NavigationRoute> {
             calls += 1
             duringRequest()
             style = rideStyle
             heading = originHeadingDegrees
+            this.stops = stops
             return result.map { it.copy(rideStyle = rideStyle) }
         }
     }
@@ -54,6 +58,27 @@ class FallbackProvidersTest {
     private val offline = online.copy(routeId = "offline")
 
     private fun hit(title: String) = SearchResult(title, title, "", here)
+
+    @Test
+    fun tripsWithManyStopsGoOnlineOnlyWithASubscription() = runBlocking {
+        val remote = FixedRouting(Result.success(online))
+        val local = FixedRouting(Result.failure(IOException("two regions")))
+        val graph = FixedRouting(Result.success(offline))
+        var access = free
+        val provider = FallbackRoutingProvider(remote, local, graph) { access }
+        suspend fun plan(count: Int): NavigationRoute {
+            val stops = List(count) { RouteStop(here, "Stop $it") }
+            return provider.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE, stops = stops).getOrThrow()
+        }
+        assertEquals("online", plan(2).routeId)
+        assertEquals(2, remote.stops.size)
+        assertEquals("offline", plan(3).routeId)
+        assertEquals(1, remote.calls)
+        assertEquals(3, local.stops.size)
+        assertEquals(3, graph.stops.size)
+        access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        assertEquals("online", plan(3).routeId)
+    }
 
     @Test
     fun routingPrefersOnlineAndFallsBackToTheOfflineGraph() = runBlocking {

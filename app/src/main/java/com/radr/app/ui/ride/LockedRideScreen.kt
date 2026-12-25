@@ -52,6 +52,7 @@ fun LockedRideScreen(app: RadrAppViewModel, onUnlock: () -> Unit) {
             routeGeometry = route?.geometry.orEmpty(),
             destinationPin = route?.geometry?.lastOrNull(),
             savedPins = emptyList(),
+            stopPins = route?.stops.orEmpty().map { it.point },
             rider = if (latitude != null && longitude != null) RiderMarker(GeoPoint(latitude, longitude), tick?.headingDeg?.toDouble()) else null,
             followRider = follow,
             cameraPadding = PaddingValues(top = 150.dp, bottom = 230.dp),

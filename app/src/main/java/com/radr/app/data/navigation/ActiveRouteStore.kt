@@ -4,6 +4,7 @@ import android.content.Context
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteManeuver
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
@@ -30,6 +31,12 @@ data class PersistedManeuver(
 )
 
 @Serializable
+data class PersistedStop(
+    val label: String,
+    val location: PersistedGeoPoint,
+)
+
+@Serializable
 data class PersistedActiveRoute(
     val sessionId: String,
     val routeRevision: Int,
@@ -44,6 +51,7 @@ data class PersistedActiveRoute(
     val fallbackFrom: String? = null,
     // Missing in snapshots saved before this field existed, where a real ride is the safe guess.
     val useLiveGps: Boolean = true,
+    val stops: List<PersistedStop> = emptyList(),
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -65,6 +73,7 @@ data class PersistedActiveRoute(
                 distanceFromStartMeters = it.distanceFromStartMeters,
             )
         },
+        stops = stops.map { RouteStop(GeoPoint(it.location.lat, it.location.lon), it.label) },
     )
 
     companion object {
@@ -96,6 +105,7 @@ data class PersistedActiveRoute(
             },
             savedAtEpochMs = savedAtEpochMs,
             useLiveGps = useLiveGps,
+            stops = route.stops.map { PersistedStop(it.label, PersistedGeoPoint(it.point.latitude, it.point.longitude)) },
         )
     }
 }

@@ -36,7 +36,7 @@ The 10 built-in themes are Dusk Slate, Phosphor (default), Voltage, Synthwave, W
 
 - Saved Pins (from the map, search or GPX), Offline Maps (the existing `OfflineRegionStore`: SAF `.pmtiles` import, select, delete, and a storage bar of map space used against free device space) and Ride Log (GPX export and delete).
 - `SavedPinsStore`, `RideLogStore` and `RideRecorder` persist JSON in app storage. Only Start GPS rides are recorded; replays are simulations and are not logged. Fixes closer than 5 m are dropped as jitter, so a ride that never moves produces no entry.
-- `GpxCodec` imports waypoints as pins (a track-only file becomes one "(track end)" pin) and exports rides as GPX 1.1, with an 8 MB input cap.
+- `GpxCodec` imports waypoints as pins (a track-only file becomes one "(track end)" pin) and exports rides as GPX 1.1, with an 8 MB input cap. GPX files can also be sent to Radr from other apps, see `docs/ride-notifications-and-shared-places.md`.
 
 ### Studio
 

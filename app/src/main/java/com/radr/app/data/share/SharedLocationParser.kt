@@ -7,7 +7,13 @@ data class SharedPoint(val point: GeoPoint, val label: String? = null)
 
 sealed interface SharedLocation {
     // start is set only when the sender shared a trip between two places.
-    data class Place(val destination: SharedPoint, val start: SharedPoint? = null, val skippedStops: Int = 0) : SharedLocation
+    data class Place(
+        val destination: SharedPoint,
+        val start: SharedPoint? = null,
+        val stops: List<SharedPoint> = emptyList(),
+        // Stops the link names without saying where they are.
+        val skippedStops: Int = 0,
+    ) : SharedLocation
 
     // A name or address without coordinates, to look up in the installed maps.
     data class Named(val query: String) : SharedLocation
@@ -131,7 +137,7 @@ object SharedLocationParser {
             val stops = legs.takeWhile { !it.startsWith("@") && !LINK_SETTING.matches(it) }.dropLastWhile { it.isBlank() }
             // The first leg is always the start, and an empty one means "from where I am".
             if (stops.size == 1) return SharedLocation.Unreadable
-            if (stops.isNotEmpty()) return trip(stops.first(), stops.last(), stops.size - 2)
+            if (stops.isNotEmpty()) return trip(stops.first(), stops.last(), stops.subList(1, stops.size - 1))
         }
         for (form in listOf("/maps/place/", "/maps/search/")) {
             // A pin without a name has its position in degrees here, which is not a name to search for.
@@ -140,7 +146,7 @@ object SharedLocationParser {
         }
         val end = q["destination"] ?: q["daddr"]
         if (end != null) {
-            val via = q["waypoints"]?.split('|')?.count { it.isNotBlank() } ?: 0
+            val via = q["waypoints"]?.split('|').orEmpty().map { it.removePrefix("via:") }
             return trip(q["origin"] ?: q["saddr"], end, via)
         }
         return target(q["q"]?.removePrefix("loc:") ?: q["query"] ?: q["ll"])
@@ -150,14 +156,18 @@ object SharedLocationParser {
         val name = q["name"] ?: q["q"] ?: q["address"]
         val point = (q["coordinate"] ?: q["ll"])?.let(::pair)
         return when {
-            q["daddr"] != null -> trip(q["saddr"], q.getValue("daddr"), 0)
+            q["daddr"] != null -> trip(q["saddr"], q.getValue("daddr"), emptyList())
             point != null -> SharedLocation.Place(SharedPoint(point, name?.takeIf { labelledPair(it) == null }?.let(::cleanName)))
             else -> target(name)
         }
     }
 
-    private fun trip(start: String?, end: String, skippedStops: Int): SharedLocation = when (val destination = target(end)) {
-        is SharedLocation.Place -> destination.copy(start = start?.let(::labelledPair), skippedStops = skippedStops)
+    private fun trip(start: String?, end: String, via: List<String>): SharedLocation = when (val destination = target(end)) {
+        is SharedLocation.Place -> {
+            val named = via.filter { it.isNotBlank() }
+            val stops = named.mapNotNull(::labelledPair)
+            destination.copy(start = start?.let(::labelledPair), stops = stops, skippedStops = named.size - stops.size)
+        }
         else -> destination
     }
 
