@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -81,6 +83,7 @@ import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
@@ -101,6 +104,10 @@ import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
 import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.title
+import com.radr.app.ui.ride.BatterySaverPolicy
+import com.radr.app.ui.ride.BatterySaverRideOverlay
+import com.radr.app.ui.ride.BatterySaverTone
+import com.radr.app.ui.ride.IdleTouchClock
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
@@ -146,6 +153,11 @@ data class ExploreUiState(
     val permissionState: PhonePermissionState = PhonePermissionState(),
     // Set when a shared place needs this screen, whose own overlays may be in the way.
     val sharedRequest: SharedRequest? = null,
+    val batterySaverActive: Boolean = false,
+    val batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
+    val batterySaverHudAccentHex: String = "#39FF14",
+    val blockingUiOpen: Boolean = false,
+    val onExploreTab: Boolean = true,
 )
 
 data class ExploreActions(
@@ -181,6 +193,8 @@ data class ExploreActions(
     val onRequestLocationPermission: () -> Unit = {},
     val onRequestNotificationPermission: () -> Unit = {},
     val onSearchOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    val onEnterBatterySaver: () -> Unit = {},
+    val onExitBatterySaver: () -> Unit = {},
 )
 
 private val SyncOkDot = Color(0xFF22C55E)
@@ -206,8 +220,10 @@ fun ExploreScreen(
     var followRider by rememberSaveable { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
     var promptHeightPx by remember { mutableIntStateOf(0) }
+    val touchClock = remember { IdleTouchClock() }
 
     val navigating = state.isNavigating
+    val batterySaver = navigating && state.batterySaverActive
     val planning = !navigating && (state.plan.destination != null || state.plan.isLocating)
     // A moving rider should be watching the road, not choosing a download.
     val showMapPrompt = !navigating && !planning && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
@@ -221,6 +237,34 @@ fun ExploreScreen(
         RiderMarker(idleFix.point, idleFix.bearingDegrees)
     } else {
         null
+    }
+
+    val autoDimMs = state.settings.batterySaverDelay.timeoutMs
+    LaunchedEffect(
+        navigating,
+        batterySaver,
+        autoDimMs,
+        showSearch,
+        showMapOptions,
+        showSaveDialog,
+        state.blockingUiOpen,
+        state.onExploreTab,
+    ) {
+        if (!navigating || batterySaver || autoDimMs == null || showSearch || showMapOptions || showSaveDialog ||
+            state.blockingUiOpen || !state.onExploreTab
+        ) {
+            return@LaunchedEffect
+        }
+        touchClock.markTouched()
+        while (true) {
+            val elapsed = android.os.SystemClock.elapsedRealtime() - touchClock.lastTouchElapsedMs
+            val remaining = autoDimMs - elapsed
+            if (remaining <= 0L) {
+                actions.onEnterBatterySaver()
+                return@LaunchedEffect
+            }
+            delay(remaining)
+        }
     }
 
     // Re-engage auto-follow whenever a new turn-by-turn ride begins.
@@ -247,19 +291,45 @@ fun ExploreScreen(
         actions.onClearSearch()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val usesMapInSaver = state.settings.batterySaverLayout != BatterySaverLayout.TURN_ONLY
+    val useRouteOnlyCanvas = state.spec.basemap.isRasterTileServer || state.spec.basemap.isExternalStyleJson
+    val mapOccludedBySaver = batterySaver && (!usesMapInSaver || useRouteOnlyCanvas)
+    val activeSpec = if (batterySaver && !mapOccludedBySaver) {
+        BatterySaverPolicy.wireframeMapSpec(state.spec, state.batterySaverTone, state.batterySaverHudAccentHex)
+    } else {
+        state.spec
+    }
+    val attributionLabel = state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions())
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.pressed }) touchClock.markTouched()
+                    }
+                }
+            },
+    ) {
         MapLibreHudView(
             regionFiles = state.regionFiles,
-            spec = state.spec,
+            spec = activeSpec,
             routeGeometry = routeGeometry,
             destinationPin = destination,
-            savedPins = state.pins.map { it.point },
+            savedPins = if (batterySaver) emptyList() else state.pins.map { it.point },
             rider = rider,
-            followRider = navigating && followRider,
+            followRider = if (batterySaver) true else (navigating && followRider),
             cameraPadding = PaddingValues(
                 // The search bar, quick chips and nearby buttons are taller than the ride banner.
-                top = if (navigating) 150.dp else 200.dp,
+                top = when {
+                    batterySaver -> 140.dp
+                    navigating -> 150.dp
+                    else -> 200.dp
+                },
                 bottom = when {
+                    batterySaver -> 120.dp
                     navigating || planning -> 230.dp
                     // The card's height depends on how many regions it lists, so clear its measured size plus the credit row.
                     showMapPrompt && promptHeightPx > 0 ->
@@ -267,18 +337,20 @@ fun ExploreScreen(
                     else -> 110.dp
                 },
             ),
-            onMapLongClick = actions.onMapLongPress,
+            onMapLongClick = { point -> if (!batterySaver) actions.onMapLongPress(point) },
             onUserPannedMap = {
-                if (navigating) followRider = false
+                if (navigating && !batterySaver) followRider = false
             },
             navigating = navigating,
+            showCompass = !batterySaver,
+            paused = mapOccludedBySaver,
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
             httpClient = state.mapHttpClient,
             onViewport = actions.onMapViewport,
         )
 
-        if (state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
+        if (!batterySaver && state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
             // Blends the tilted camera horizon edge into the active map theme background behind the top chrome.
             val bg = hexColor(state.spec.effectiveTokens.background)
             Box(
@@ -289,6 +361,21 @@ fun ExploreScreen(
             )
         }
 
+        if (batterySaver) {
+            BatterySaverRideOverlay(
+                tick = tick,
+                settings = state.settings,
+                tone = state.batterySaverTone,
+                accentHex = state.batterySaverHudAccentHex,
+                attributionLabel = attributionLabel,
+                useRouteOnlyCanvas = useRouteOnlyCanvas,
+                routeGeometry = routeGeometry,
+                rider = rider,
+                locked = false,
+                hiddenDestination = null,
+                onWake = actions.onExitBatterySaver,
+            )
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -349,6 +436,10 @@ fun ExploreScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
+            if (navigating && !followRider) {
+                // Keep the map credit on its own line when both Recenter and Dim view are shown.
+                AttributionPill(attributionLabel)
+            }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 if (navigating && !followRider) {
                     ExtendedFloatingActionButton(
@@ -362,13 +453,24 @@ fun ExploreScreen(
                         icon = { Icon(RadrIcons.Crosshair, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         text = { Text("Recenter", fontWeight = FontWeight.Bold) },
                     )
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    // Map credit is a licence term, so it stays on screen in every state.
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomStart) {
+                        AttributionPill(attributionLabel)
+                    }
+                }
+                if (navigating) {
                     Spacer(Modifier.width(8.dp))
-                }
-                // Map credit is a licence term, so it stays on screen in every state.
-                Box(modifier = Modifier.weight(1f), contentAlignment = if (navigating && !followRider) Alignment.BottomEnd else Alignment.BottomStart) {
-                    AttributionPill(state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions()))
-                }
-                if (!navigating) {
+                    FilledTonalButton(
+                        onClick = actions.onEnterBatterySaver,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Dim view", fontWeight = FontWeight.Bold)
+                    }
+                } else {
                     Spacer(Modifier.width(8.dp))
                     SmallFloatingActionButton(
                         onClick = {
@@ -409,6 +511,7 @@ fun ExploreScreen(
                     modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
                 )
             }
+        }
         }
 
         if (showSearch) {

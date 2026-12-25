@@ -41,6 +41,7 @@ import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.catalog.RegionCatalogEntry
+import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.data.share.SharedLocation
@@ -53,6 +54,9 @@ import com.radr.app.ui.explore.ExploreUiState
 import com.radr.app.ui.explore.MapPromptActions
 import com.radr.app.ui.explore.PinUi
 import com.radr.app.ui.explore.SharedRequest
+import com.radr.app.ui.ride.BatterySaverPolicy
+import com.radr.app.ui.ride.BatterySaverPromptDialog
+import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -97,6 +101,8 @@ fun RadrApp(
     isDarkTheme: Boolean = true,
     systemDarkTheme: Boolean = true,
     upgrade: UpgradeUiState = UpgradeUiState(),
+    batterySaverActive: Boolean = false,
+    batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -122,6 +128,7 @@ fun RadrApp(
     val plan by app.plan.collectAsStateWithLifecycle()
     val search by app.search.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
+    val rideHasMoved by app.rideHasMoved.collectAsStateWithLifecycle()
     val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
     val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
     val currentFix by app.currentFix.collectAsStateWithLifecycle()
@@ -345,7 +352,38 @@ fun RadrApp(
         if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadId = null
     }
 
+    LaunchedEffect(tab) {
+        if (tab != RadrTab.EXPLORE && batterySaverActive) app.exitBatterySaver()
+    }
+
+    var batterySaverPromptDismissedForRide by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isNavigating) {
+        if (!isNavigating) batterySaverPromptDismissedForRide = false
+    }
+
+    // Gate first-ride setup on actual movement (including movement observed while locked) so it never pops up at a later traffic stop.
+    val actuallyMoving = RiderSafetyPolicy.isTextEntryLockedOut(tick?.speedKmh ?: 0) ||
+        RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())
+    LaunchedEffect(actuallyMoving) {
+        if (isNavigating && actuallyMoving) {
+            batterySaverPromptDismissedForRide = true
+        }
+    }
+
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
+    val showBatterySaverPrompt = !showAuthGate && !showSafety && !showSignInToDownload && !showLocationSettingsDialog &&
+        !showPlans && !showStudioUpgradeDialog && tab == RadrTab.EXPLORE && !exploreSearchOpen && !batterySaverActive &&
+        BatterySaverPolicy.shouldShowFirstRidePrompt(
+            settingsLoaded = settingsLoaded,
+            safetyNoticeAccepted = settings.safetyNoticeAccepted,
+            prompted = settings.batterySaverPrompted,
+            dismissedForRide = rideHasMoved || batterySaverPromptDismissedForRide,
+            isNavigating = isNavigating,
+            isLocked = false,
+            isMoving = actuallyMoving,
+        )
+    val blockingUiOpen = showSafety || showSignInToDownload || showLocationSettingsDialog ||
+        showPlans || showStudioUpgradeDialog || showBatterySaverPrompt
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
         appDarkTheme = isDarkTheme,
@@ -461,6 +499,11 @@ fun RadrApp(
                         currentFix = currentFix,
                         permissionState = permissionState,
                         sharedRequest = sharedRequest,
+                        batterySaverActive = batterySaverActive,
+                        batterySaverTone = batterySaverTone,
+                        batterySaverHudAccentHex = studio.activeTokens.hudAccent,
+                        blockingUiOpen = blockingUiOpen,
+                        onExploreTab = tab == RadrTab.EXPLORE,
                     ),
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
@@ -517,6 +560,8 @@ fun RadrApp(
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
+                        onEnterBatterySaver = app::enterBatterySaver,
+                        onExitBatterySaver = app::exitBatterySaver,
                     ),
                     contentPadding = innerPadding,
                 )
@@ -597,6 +642,8 @@ fun RadrApp(
                                 onMotionLockout = app::setMotionLockout,
                                 onKeepScreenOn = app::setKeepScreenOn,
                                 onRideOnLockScreen = app::setRideOnLockScreen,
+                                onBatterySaverDelay = app::setBatterySaverDelay,
+                                onBatterySaverLayout = app::setBatterySaverLayout,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->
@@ -830,6 +877,13 @@ fun RadrApp(
             dismissButton = {
                 TextButton(onClick = { showLocationSettingsDialog = false }) { Text("Cancel") }
             },
+        )
+    }
+    if (showBatterySaverPrompt) {
+        BatterySaverPromptDialog(
+            initialLayout = settings.batterySaverLayout,
+            onTurnOn = { delay, layout -> app.completeBatterySaverPrompt(delay, layout) },
+            onNotNow = { app.completeBatterySaverPrompt(BatterySaverDelay.OFF, settings.batterySaverLayout) },
         )
     }
 }

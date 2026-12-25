@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -35,6 +36,9 @@ import com.radr.app.ui.LibraryViewModel
 import com.radr.app.ui.RadrApp
 import com.radr.app.ui.RadrAppViewModel
 import com.radr.app.ui.ride.ActivityLockWindow
+import com.radr.app.ui.ride.BatterySaverPolicy
+import com.radr.app.ui.ride.BatterySaverTone
+import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.LockedRideScreen
 import com.radr.app.ui.ride.RideLockScreenController
 import com.radr.app.ui.theme.RadrAppTheme
@@ -49,6 +53,9 @@ class MainActivity : ComponentActivity() {
     private val libraryViewModel: LibraryViewModel by viewModels()
 
     private lateinit var lockScreen: RideLockScreenController
+    // Re-computed from fresh system brightness in onStart so screen-off/wake never applies a stale dim cap.
+    private var lastSaverActive: Boolean = false
+    private var lastSaverTone: BatterySaverTone = BatterySaverTone.DIMMED
 
     // Locking or unlocking an activity that is already in front does not restart it, so listen for it.
     private val screenReceiver = object : BroadcastReceiver() {
@@ -105,31 +112,63 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val riding by appViewModel.isNavigating.collectAsStateWithLifecycle()
+            val liveTick by appViewModel.liveTick.collectAsStateWithLifecycle()
+            val batterySaverActive by appViewModel.batterySaverActive.collectAsStateWithLifecycle()
+            val locked = lockScreen.isLocked
+
+            // Latch the maneuver and distance where pre-turn brightening started so braking never re-dims mid-approach.
+            var brightLatch by remember { mutableStateOf(BrightTurnLatch()) }
+            val batterySaverTone = remember(batterySaverActive, liveTick, settings.riderProfile) {
+                if (!batterySaverActive) {
+                    BatterySaverTone.DIMMED
+                } else {
+                    BatterySaverPolicy.resolveTone(liveTick, settings.riderProfile, brightLatch)
+                }
+            }
+            LaunchedEffect(batterySaverActive, liveTick, batterySaverTone, settings.riderProfile) {
+                brightLatch = BatterySaverPolicy.nextLatch(batterySaverActive, liveTick, batterySaverTone, settings.riderProfile, brightLatch)
+            }
+
             var useDarkStatusBarIcons by remember { mutableStateOf(!isDarkTheme) }
-            // Status bar icon polarity tracks the visible Explore map brightness; nav bar follows app chrome.
-            DisposableEffect(useDarkStatusBarIcons, isDarkTheme) {
-                val statusBarStyle = if (useDarkStatusBarIcons) {
+            val effectiveDarkStatusBarIcons = if (batterySaverActive) false else useDarkStatusBarIcons
+            val effectiveDarkNavBar = isDarkTheme || batterySaverActive
+            // Status bar icon polarity tracks the visible Explore map brightness (or pure black in Battery Saver).
+            DisposableEffect(effectiveDarkStatusBarIcons, effectiveDarkNavBar) {
+                val statusBarStyle = if (effectiveDarkStatusBarIcons) {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 }
-                val navigationBarStyle = if (isDarkTheme) {
+                val navigationBarStyle = if (effectiveDarkNavBar) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = statusBarStyle, navigationBarStyle = navigationBarStyle)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = useDarkStatusBarIcons
-                    isAppearanceLightNavigationBars = !isDarkTheme
+                    isAppearanceLightStatusBars = effectiveDarkStatusBarIcons
+                    isAppearanceLightNavigationBars = !effectiveDarkNavBar
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
                 }
                 onDispose {}
             }
-            val riding by appViewModel.isNavigating.collectAsStateWithLifecycle()
-            val locked = lockScreen.isLocked
+
+            DisposableEffect(batterySaverActive, batterySaverTone) {
+                lastSaverActive = batterySaverActive
+                lastSaverTone = batterySaverTone
+                applyWindowBrightness(
+                    BatterySaverPolicy.windowBrightness(batterySaverActive, batterySaverTone, readSystemBrightnessFraction()),
+                )
+                onDispose {
+                    lastSaverActive = false
+                    lastSaverTone = BatterySaverTone.DIMMED
+                    applyWindowBrightness(BatterySaverPolicy.SYSTEM_SCREEN_BRIGHTNESS)
+                }
+            }
+
             // Above the lock screen the normal timeout applies, so a phone woken in a pocket goes dark again.
             val keepScreenOn = riding && settings.keepScreenOn && !locked
             // Set on the window, because View.keepScreenOn stayed on after the ride ended.
@@ -147,7 +186,14 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             RadrAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
-                    LockedRideScreen(appViewModel, onUnlock = lockScreen::requestUnlock)
+                    LockedRideScreen(
+                        app = appViewModel,
+                        batterySaverActive = batterySaverActive,
+                        batterySaverTone = batterySaverTone,
+                        onEnterBatterySaver = appViewModel::enterBatterySaver,
+                        onExitBatterySaver = appViewModel::exitBatterySaver,
+                        onUnlock = lockScreen::requestUnlock,
+                    )
                 } else {
                     screens.SaveableStateProvider("app") {
                         RadrApp(
@@ -155,6 +201,8 @@ class MainActivity : ComponentActivity() {
                             library = libraryViewModel,
                             isDarkTheme = isDarkTheme,
                             systemDarkTheme = systemDark,
+                            batterySaverActive = batterySaverActive,
+                            batterySaverTone = batterySaverTone,
                             onStatusBarDarkIconsChanged = { useDarkStatusBarIcons = it },
                         )
                     }
@@ -166,6 +214,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lockScreen.onShown()
+        applyWindowBrightness(
+            BatterySaverPolicy.windowBrightness(lastSaverActive, lastSaverTone, readSystemBrightnessFraction()),
+        )
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -175,8 +226,21 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        applyWindowBrightness(BatterySaverPolicy.SYSTEM_SCREEN_BRIGHTNESS)
         lockScreen.onHidden()
         super.onStop()
+    }
+
+    private fun readSystemBrightnessFraction(): Float? {
+        val raw = runCatching { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1) }.getOrDefault(-1)
+        return if (raw in 0..255) raw / 255f else null
+    }
+
+    private fun applyWindowBrightness(brightness: Float) {
+        val params = window.attributes
+        if (params.screenBrightness == brightness) return
+        params.screenBrightness = brightness
+        window.attributes = params
     }
 
     override fun onDestroy() {

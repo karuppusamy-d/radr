@@ -1,0 +1,239 @@
+package com.radr.app.ui.ride
+
+import com.radr.app.data.settings.MapBaseStyle
+import com.radr.app.data.settings.MapRenderSpec
+import com.radr.core.protocol.LayerStyleToken
+import com.radr.core.protocol.ManeuverType
+import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.SidecarColors
+import com.radr.core.protocol.ThemeTokens
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class BatterySaverTone {
+    DIMMED,
+    BRIGHT_TURN,
+    ALERT_REROUTING,
+    WARN_GPS_LOST,
+}
+
+// Tracks the maneuver and distance where pre-turn brightening latched so braking never re-dims mid-approach.
+data class BrightTurnLatch(
+    val maneuverId: String? = null,
+    val latchedDistanceMeters: Int = 0,
+)
+
+// Pure rules for pre-turn brightening, OLED burn-in shift, brightness override, and wireframe map tokens.
+object BatterySaverPolicy {
+    const val DIM_SCREEN_BRIGHTNESS: Float = 0.08f
+    const val SYSTEM_SCREEN_BRIGHTNESS: Float = -1f
+    const val BURN_IN_SHIFT_INTERVAL_MS: Long = 60_000L
+
+    private const val MOTO_LEAD_SECONDS = 14.0
+    private const val MOTO_MIN_LEAD_M = 180
+    private const val MOTO_MAX_LEAD_M = 450
+    private const val BIKE_LEAD_SECONDS = 12.0
+    private const val BIKE_MIN_LEAD_M = 100
+    private const val BIKE_MAX_LEAD_M = 220
+    private const val ARRIVE_LEAD_M = 200
+    private const val HYSTERESIS_METERS = 50
+    private const val DIM_ACCENT_FACTOR = 0.56f
+    private const val DIM_ROUTE_FACTOR = 0.45f
+
+    const val ALERT_COLOR_HEX: String = "#FF6B4A"
+    const val WARN_COLOR_HEX: String = "#FFB77C"
+
+    // 9-point loop within +/- 6 dp so static HUD glyphs never sit on the same OLED subpixels.
+    private val BURN_IN_OFFSETS_DP: List<Pair<Float, Float>> = listOf(
+        0f to 0f,
+        4f to -5f,
+        -5f to -4f,
+        -4f to 5f,
+        5f to 4f,
+        0f to -6f,
+        6f to 0f,
+        0f to 6f,
+        -6f to 0f,
+    )
+
+    fun leadDistanceMeters(speedKmh: Int, profile: RiderProfile, maneuverType: ManeuverType): Int {
+        if (maneuverType == ManeuverType.ARRIVE) return ARRIVE_LEAD_M
+        val speedMps = speedKmh.coerceAtLeast(0) / 3.6
+        return if (profile == RiderProfile.BICYCLE) {
+            (speedMps * BIKE_LEAD_SECONDS).roundToInt().coerceIn(BIKE_MIN_LEAD_M, BIKE_MAX_LEAD_M)
+        } else {
+            (speedMps * MOTO_LEAD_SECONDS).roundToInt().coerceIn(MOTO_MIN_LEAD_M, MOTO_MAX_LEAD_M)
+        }
+    }
+
+    fun resolveTone(
+        tick: NavTickPayload?,
+        profile: RiderProfile,
+        latch: BrightTurnLatch = BrightTurnLatch(),
+    ): BatterySaverTone {
+        if (tick == null) return BatterySaverTone.DIMMED
+        return when (tick.state) {
+            SessionState.OFF_ROUTE, SessionState.REROUTING -> BatterySaverTone.ALERT_REROUTING
+            SessionState.GPS_UNAVAILABLE -> BatterySaverTone.WARN_GPS_LOST
+            SessionState.ARRIVED -> BatterySaverTone.BRIGHT_TURN
+            else -> {
+                val distance = tick.distanceToManeuverMeters ?: return BatterySaverTone.DIMMED
+                val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType)
+                val sameManeuver = latch.maneuverId != null && latch.maneuverId == tick.maneuverId
+                // Keep the latched distance while braking on the same maneuver so slower speed never re-dims the view.
+                val threshold = if (sameManeuver) max(lead, latch.latchedDistanceMeters) + HYSTERESIS_METERS else lead
+                if (distance <= threshold) {
+                    BatterySaverTone.BRIGHT_TURN
+                } else {
+                    BatterySaverTone.DIMMED
+                }
+            }
+        }
+    }
+
+    fun nextLatch(
+        active: Boolean,
+        tick: NavTickPayload?,
+        tone: BatterySaverTone,
+        profile: RiderProfile,
+        previous: BrightTurnLatch,
+    ): BrightTurnLatch {
+        if (!active) return BrightTurnLatch()
+        // Keep the pre-turn latch across brief GPS loss or null-distance ticks so regaining GPS after braking stays bright.
+        if (tick == null || tone == BatterySaverTone.WARN_GPS_LOST) return previous
+        if (tone != BatterySaverTone.BRIGHT_TURN) return BrightTurnLatch()
+        val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType)
+        val distance = tick.distanceToManeuverMeters ?: return previous
+        val anchored = max(lead, distance)
+        return if (previous.maneuverId == tick.maneuverId) {
+            BrightTurnLatch(tick.maneuverId, max(previous.latchedDistanceMeters, anchored))
+        } else {
+            BrightTurnLatch(tick.maneuverId, anchored)
+        }
+    }
+
+    // Returns 0..1 fill progress for the thin pre-turn countdown bar, or null when not approaching a turn.
+    fun turnProgress(tick: NavTickPayload?, profile: RiderProfile, tone: BatterySaverTone): Float? {
+        if (tick == null) return null
+        return when (tone) {
+            BatterySaverTone.BRIGHT_TURN -> {
+                if (tick.state == SessionState.ARRIVED) return 1f
+                val distance = tick.distanceToManeuverMeters ?: return null
+                val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType).toFloat().coerceAtLeast(1f)
+                (1f - distance / lead).coerceIn(0.08f, 1f)
+            }
+            BatterySaverTone.ALERT_REROUTING -> 0.42f
+            else -> null
+        }
+    }
+
+    // Dim only while idle between turns; never raise brightness above a dimmer manual setting on a dark road.
+    fun windowBrightness(active: Boolean, tone: BatterySaverTone, systemBrightnessFraction: Float? = null): Float {
+        if (!active || tone != BatterySaverTone.DIMMED) return SYSTEM_SCREEN_BRIGHTNESS
+        val current = systemBrightnessFraction?.takeIf { it.isFinite() && it >= 0f && it <= 1f }
+        return if (current != null) min(current, DIM_SCREEN_BRIGHTNESS) else DIM_SCREEN_BRIGHTNESS
+    }
+
+    fun burnInOffsetDp(stepIndex: Int): Pair<Float, Float> {
+        val index = Math.floorMod(stepIndex, BURN_IN_OFFSETS_DP.size)
+        return BURN_IN_OFFSETS_DP[index]
+    }
+
+    fun shouldShowFirstRidePrompt(
+        settingsLoaded: Boolean,
+        safetyNoticeAccepted: Boolean,
+        prompted: Boolean,
+        dismissedForRide: Boolean,
+        isNavigating: Boolean,
+        isLocked: Boolean,
+        isMoving: Boolean,
+    ): Boolean = settingsLoaded && safetyNoticeAccepted && !prompted && !dismissedForRide && isNavigating && !isLocked && !isMoving
+
+    // Strips fills, buildings, labels, water, and POIs so MapLibre renders thin grey roads + route on pure #000000.
+    fun wireframeMapSpec(base: MapRenderSpec, tone: BatterySaverTone, hudAccentHex: String? = null): MapRenderSpec {
+        val accentHex = SidecarColors.normalize(hudAccentHex ?: base.effectiveTokens.hudAccent, "#39FF14")
+        val dimAccent = scaleHex(accentHex, DIM_ACCENT_FACTOR)
+        val dimRoute = scaleHex(accentHex, DIM_ROUTE_FACTOR)
+        val invisible = LayerStyleToken("#000000", 0f, 0f)
+
+        val (minor, medium, major, routeCore, routeGlow, hudAccent) = when (tone) {
+            BatterySaverTone.DIMMED -> WireframePalette(
+                minor = LayerStyleToken("#181D20", 0.9f, 0.85f),
+                medium = LayerStyleToken("#232A2E", 1.5f, 0.9f),
+                major = LayerStyleToken("#2C343A", 2.2f, 0.95f),
+                routeCore = LayerStyleToken(dimRoute, 4.2f, 0.95f),
+                routeGlow = invisible,
+                hudAccent = dimAccent,
+            )
+            BatterySaverTone.BRIGHT_TURN -> WireframePalette(
+                minor = LayerStyleToken("#242C31", 1.1f, 0.9f),
+                medium = LayerStyleToken("#364047", 1.8f, 0.95f),
+                major = LayerStyleToken("#47535A", 2.6f, 1.0f),
+                routeCore = LayerStyleToken(accentHex, 5.5f, 1.0f),
+                routeGlow = LayerStyleToken(accentHex, 4.5f, 0.35f),
+                hudAccent = accentHex,
+            )
+            BatterySaverTone.ALERT_REROUTING -> WireframePalette(
+                minor = LayerStyleToken("#242B30", 1.0f, 0.9f),
+                medium = LayerStyleToken("#343D43", 1.6f, 0.95f),
+                major = LayerStyleToken("#454E54", 2.4f, 1.0f),
+                routeCore = LayerStyleToken("#5E4640", 3.2f, 0.7f),
+                routeGlow = invisible,
+                hudAccent = ALERT_COLOR_HEX,
+            )
+            BatterySaverTone.WARN_GPS_LOST -> WireframePalette(
+                minor = LayerStyleToken("#20262B", 1.0f, 0.85f),
+                medium = LayerStyleToken("#2E363C", 1.6f, 0.9f),
+                major = LayerStyleToken("#3B444A", 2.2f, 0.95f),
+                routeCore = LayerStyleToken("#7A5B3A", 4.0f, 0.85f),
+                routeGlow = invisible,
+                hudAccent = WARN_COLOR_HEX,
+            )
+        }
+
+        val tokens = ThemeTokens(
+            id = "BATTERY_SAVER_${tone.name}",
+            label = "Battery Saver",
+            background = "#000000",
+            water = invisible,
+            buildings = invisible,
+            minorRoads = minor,
+            mediumRoads = medium,
+            majorRoads = major,
+            bikeLanes = invisible,
+            routeGlow = routeGlow,
+            routeCore = routeCore,
+            hazards = invisible,
+            labels = invisible,
+            hudAccent = hudAccent,
+        )
+        return base.copy(
+            tokens = tokens,
+            overlays = emptySet(),
+            baseStyle = MapBaseStyle.OLED_STEALTH,
+            camera3d = false,
+        )
+    }
+
+    // Scales each RGB channel downward to dim accent colors without shifting hue.
+    fun scaleHex(hex: String, factor: Float): String {
+        val clamped = factor.coerceIn(0f, 1f)
+        val rgb = SidecarColors.normalize(hex, "#39FF14").substring(1).toInt(16)
+        val r = (((rgb shr 16) and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
+        val g = (((rgb shr 8) and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
+        val b = ((rgb and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
+        return "#%02X%02X%02X".format(r, g, b)
+    }
+
+    private data class WireframePalette(
+        val minor: LayerStyleToken,
+        val medium: LayerStyleToken,
+        val major: LayerStyleToken,
+        val routeCore: LayerStyleToken,
+        val routeGlow: LayerStyleToken,
+        val hudAccent: String,
+    )
+}

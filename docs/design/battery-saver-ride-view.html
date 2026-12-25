@@ -1,0 +1,3365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Radr - Battery Saver Ride View Mockup</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  :root {
+    color-scheme: dark;
+    --page-bg: #0c0f14;
+    --page-surface: #141821;
+    --page-surface-alt: #1a202c;
+    --page-border: #252c3b;
+    --page-text: #e6ebf2;
+    --page-muted: #9aa4b8;
+    --page-accent: #39ff14;
+    --page-emerald: #6ee79c;
+    --page-warn: #ffb77c;
+    --page-error: #ff6b4a;
+
+    --m3-surface: #111318;
+    --m3-surface-low: #171a20;
+    --m3-surface-container: #1d2027;
+    --m3-surface-high: #272b33;
+    --m3-surface-highest: #323640;
+    --m3-on-surface: #e3e5ec;
+    --m3-on-surface-variant: #a6adbd;
+    --m3-outline: #747b8c;
+    --m3-outline-variant: #2e3340;
+    --m3-primary: #6ee79c;
+    --m3-on-primary: #00391b;
+    --m3-primary-container: #0c522a;
+    --m3-on-primary-container: #c7f9d7;
+    --m3-secondary-container: #273730;
+    --m3-on-secondary-container: #c5e8d4;
+    --m3-error: #ffb4ab;
+    --m3-on-error: #690005;
+    --m3-error-container: #93000a;
+    --m3-on-error-container: #ffdad6;
+    --m3-warn: #ffb77c;
+    --m3-warn-container: #5c2d00;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--page-bg);
+    color: var(--page-text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :where(a, button, input, select):focus-visible {
+    outline: 2px solid var(--page-emerald);
+    outline-offset: 2px;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 100;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--page-emerald);
+    color: #00391b;
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-160%);
+  }
+
+  .skip-link:focus-visible {
+    transform: translateY(0);
+  }
+
+  .page-header {
+    border-bottom: 1px solid var(--page-border);
+    background: #10141c;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .header-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--page-accent);
+    box-shadow: 0 0 10px rgba(57, 255, 20, 0.55);
+    flex-shrink: 0;
+  }
+
+  .page-header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #f3f6fb;
+  }
+
+  .page-subtitle {
+    margin: 1px 0 0;
+    font-size: 11.5px;
+    color: var(--page-muted);
+  }
+
+  .header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .toc-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .toc-nav a {
+    color: #d3dbe8;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--page-border);
+    background: var(--page-surface);
+  }
+
+  .toc-nav a:hover {
+    background: var(--page-surface-alt);
+    color: #ffffff;
+  }
+
+  .scale-toggle {
+    display: inline-flex;
+    border: 1px solid var(--page-border);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--page-surface);
+  }
+
+  .scale-toggle button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--page-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+
+  .scale-toggle button[aria-pressed="true"] {
+    background: #143622;
+    color: #c7f9d7;
+  }
+
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 20px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+
+  .intro-strip {
+    background: var(--page-surface);
+    border: 1px solid var(--page-border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px 24px;
+  }
+
+  .intro-item strong {
+    display: block;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--page-emerald);
+    margin-bottom: 4px;
+  }
+
+  .intro-item p {
+    margin: 0;
+    font-size: 13px;
+    color: #cfd7e6;
+  }
+
+  .section-block {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    scroll-margin-top: 84px;
+  }
+
+  .section-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-bottom: 1px solid var(--page-border);
+    padding-bottom: 12px;
+  }
+
+  .section-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--page-emerald);
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: #f4f7fc;
+  }
+
+  .section-head p {
+    margin: 0;
+    color: var(--page-muted);
+    max-width: 82ch;
+    font-size: 13.5px;
+  }
+
+  .rec-banner {
+    background: #111c16;
+    border: 1px solid #244a31;
+    border-radius: 14px;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rec-banner h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--page-emerald);
+  }
+
+  .rec-banner p {
+    margin: 0;
+    font-size: 13px;
+    color: #d6e7dc;
+  }
+
+  /* Scale controls keep exact 360x780 internal dp while fitting 3 phones per row on laptops */
+  :root {
+    --frame-scale: 0.75;
+    --frame-w: calc(376px * var(--frame-scale));
+    --frame-h: calc(796px * var(--frame-scale));
+  }
+
+  body.scale-full {
+    --frame-scale: 1;
+  }
+
+  .phone-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--frame-w), 1fr));
+    gap: 28px 20px;
+    justify-items: center;
+    align-items: start;
+  }
+
+  .phone-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--frame-w), 1fr));
+    gap: 28px 28px;
+    justify-items: center;
+    align-items: start;
+  }
+
+  .frame-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: var(--frame-w);
+    max-width: 100%;
+  }
+
+  .frame-meta {
+    width: 100%;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+
+  .frame-meta h3 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #f0f4fa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .s25-stage {
+    width: var(--frame-w);
+    height: var(--frame-h);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .s25-stage > .s25-bezel {
+    transform: scale(var(--frame-scale));
+    transform-origin: top left;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--page-border);
+    background: var(--page-surface);
+    color: var(--page-muted);
+    white-space: nowrap;
+  }
+
+  .badge.recommended {
+    border-color: #2f7d42;
+    background: #102a18;
+    color: #8bf7a6;
+  }
+
+  .badge.bright {
+    border-color: #396d29;
+    background: #122510;
+    color: #82ff6b;
+  }
+
+  .badge.warn {
+    border-color: #7c4d20;
+    background: #2b1a09;
+    color: #ffb77c;
+  }
+
+  .badge.alert {
+    border-color: #7f2d21;
+    background: #2b120e;
+    color: #ff8c75;
+  }
+
+  .frame-caption {
+    margin: 0;
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--page-muted);
+    padding: 0 4px;
+  }
+
+  /* Galaxy S25 viewport: 1080 x 2340 px = 360 x 780 dp */
+  .s25-bezel {
+    width: 376px;
+    height: 796px;
+    padding: 8px;
+    border-radius: 44px;
+    background: linear-gradient(160deg, #272d38 0%, #161a22 50%, #1f242e 100%);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+
+  .s25-screen {
+    width: 360px;
+    height: 780px;
+    border-radius: 36px;
+    overflow: hidden;
+    position: relative;
+    background: #000000;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  .s25-camera {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #0b0d11;
+    box-shadow: inset 0 0 0 1px #1e232d;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .s25-statusbar {
+    height: 36px;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 25;
+    flex-shrink: 0;
+  }
+
+  .s25-statusbar.overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+  }
+
+  .s25-statusbar.dim-bar {
+    color: #545d58;
+  }
+
+  .s25-statusbar.bright-bar {
+    color: #b5c0b9;
+  }
+
+  .s25-statusbar.m3-bar {
+    color: #e8edf5;
+  }
+
+  .sb-left, .sb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .s25-pill {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 112px;
+    height: 4px;
+    border-radius: 999px;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .s25-pill.dim { background: #262c29; }
+  .s25-pill.bright { background: #4a564f; }
+  .s25-pill.m3 { background: #d2d8e4; }
+
+  /* Battery Saver OLED screen internals */
+  .oled-root {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .oled-shift-layer {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    transition: transform 320ms ease;
+  }
+
+  /* Layout A: Wireframe Map + Floating HUD */
+  .lay-a-header {
+    padding: 44px 20px 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .lay-a-arrow-slot {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .lay-a-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .lay-a-dist {
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+
+  .lay-a-dist.compact {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+
+  .lay-a-road {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .lay-a-turn-progress {
+    height: 2px;
+    margin: 4px 20px 0;
+    background: #161b18;
+    border-radius: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .lay-a-turn-fill {
+    height: 100%;
+    border-radius: 2px;
+  }
+
+  .lay-a-map-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .lay-a-map-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .oled-lock-tag {
+    position: absolute;
+    top: 8px;
+    right: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #6b7670;
+    border: 1px solid #2a312d;
+    border-radius: 999px;
+    padding: 3px 9px;
+    background: #000000;
+  }
+
+  .oled-unlock-outline {
+    position: absolute;
+    right: 18px;
+    bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #8e9b93;
+    border: 1px solid #353f39;
+    border-radius: 999px;
+    padding: 7px 14px;
+    background: #000000;
+  }
+
+  .oled-osm-credit {
+    position: absolute;
+    left: 18px;
+    bottom: 10px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+  }
+
+  .lay-a-footer {
+    padding: 12px 20px 26px;
+    border-top: 1px solid #151a17;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  .lay-a-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    align-items: end;
+  }
+
+  .stat-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-cell.center { align-items: center; text-align: center; }
+  .stat-cell.right { align-items: flex-end; text-align: right; }
+
+  .stat-val {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+
+  .stat-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .oled-tap-hint {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #3d4641;
+  }
+
+  /* Dim vs Bright OLED color tokens */
+  .tone-dim .lay-a-dist { color: #8c9891; }
+  .tone-dim .lay-a-road { color: #67726c; }
+  .tone-dim .stat-val { color: #85918a; }
+  .tone-dim .stat-val.accent { color: #369e24; }
+  .tone-dim .stat-lbl { color: #4a534e; }
+  .tone-dim .oled-osm-credit { color: #4b544f; }
+  .tone-dim .lay-a-footer { border-top-color: #161b18; }
+
+  .tone-bright .lay-a-dist { color: #ffffff; }
+  .tone-bright .lay-a-road { color: #dce7df; }
+  .tone-bright .stat-val { color: #eef4f0; }
+  .tone-bright .stat-val.accent { color: #39ff14; }
+  .tone-bright .stat-lbl { color: #8b9890; }
+  .tone-bright .oled-osm-credit { color: #8c9791; }
+  .tone-bright .lay-a-footer { border-top-color: #26312a; }
+  .tone-bright .oled-tap-hint { color: #69776f; }
+  .tone-bright .lay-b-dist { color: #ffffff; }
+  .tone-bright .lay-b-action { color: #39ff14; }
+  .tone-bright .lay-b-road { color: #dce7df; }
+  .tone-bright .lay-c-top { border-bottom-color: #26312a; }
+  .tone-bright .lay-c-dist { color: #ffffff; }
+  .tone-bright .lay-c-action { color: #dce7df; }
+  .tone-bright .lay-c-speed { color: #39ff14; }
+  .tone-bright .lay-c-unit { color: #8b9890; }
+  .tone-bright .lay-c-street-bar { color: #dce7df; }
+  .tone-bright .lay-c-kv strong { color: #ffffff; }
+  .tone-bright .lay-c-kv span { color: #8b9890; }
+  .tone-bright .lay-c-corridor { border-left-color: #2c3a32; border-right-color: #2c3a32; }
+
+  .tone-alert .lay-a-dist { color: #ff6b4a; }
+  .tone-alert .lay-a-road { color: #ffb3a1; }
+  .tone-alert .stat-val { color: #e2e6ea; }
+  .tone-alert .stat-val.accent { color: #ff6b4a; }
+  .tone-alert .stat-lbl { color: #7e858c; }
+  .tone-alert .oled-osm-credit { color: #7e858c; }
+  .tone-alert .lay-a-footer { border-top-color: #381b15; }
+  .tone-alert .oled-tap-hint { color: #70554f; }
+
+  .tone-warn .lay-a-dist { color: #ffb77c; }
+  .tone-warn .lay-a-road { color: #e2caa9; }
+  .tone-warn .stat-val { color: #e2e6ea; }
+  .tone-warn .stat-val.accent { color: #ffb77c; }
+  .tone-warn .stat-lbl { color: #80868b; }
+  .tone-warn .oled-osm-credit { color: #80868b; }
+  .tone-warn .lay-a-footer { border-top-color: #382716; }
+  .tone-warn .oled-tap-hint { color: #70604e; }
+
+  /* Layout B: Turn-Only Minimal */
+  .lay-b-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 28px 24px;
+    text-align: center;
+    gap: 18px;
+  }
+
+  .lay-b-dist {
+    font-size: 62px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: #919e96;
+  }
+
+  .lay-b-action {
+    font-size: 22px;
+    font-weight: 700;
+    color: #77837c;
+    margin-top: -6px;
+  }
+
+  .lay-b-road {
+    font-size: 16px;
+    font-weight: 600;
+    color: #56605a;
+    max-width: 280px;
+  }
+
+  .lay-b-note {
+    font-size: 11px;
+    color: #3d4641;
+    margin-top: 8px;
+  }
+
+  /* Layout C: Corridor Strip + Speed Cluster */
+  .lay-c-top {
+    padding: 46px 20px 14px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid #161c19;
+  }
+
+  .lay-c-turn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .lay-c-dist {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    color: #8f9b94;
+  }
+
+  .lay-c-action {
+    font-size: 14px;
+    font-weight: 600;
+    color: #636e68;
+    margin-top: 4px;
+  }
+
+  .lay-c-speed-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+
+  .lay-c-speed {
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 0.95;
+    color: #369e24;
+  }
+
+  .lay-c-unit {
+    font-size: 11px;
+    font-weight: 700;
+    color: #4f5953;
+    margin-top: 3px;
+  }
+
+  .lay-c-mid {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 12px 20px;
+    min-height: 0;
+  }
+
+  .lay-c-corridor {
+    width: 196px;
+    height: 100%;
+    border-left: 1px dashed #1d2420;
+    border-right: 1px dashed #1d2420;
+    position: relative;
+  }
+
+  .lay-c-street-bar {
+    padding: 8px 20px 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #6b7670;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lay-c-bottom {
+    padding: 10px 20px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .lay-c-bottom-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .lay-c-kv {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .lay-c-kv strong {
+    font-size: 20px;
+    color: #88948d;
+  }
+
+  .lay-c-kv span {
+    font-size: 11px;
+    font-weight: 600;
+    color: #4b544f;
+  }
+
+  /* Normal M3 Ride Screen (matches locked2.png + ExploreScreen.kt) */
+  .ride-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #101722;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ride-map-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .ride-top-stack {
+    position: relative;
+    z-index: 12;
+    padding: 40px 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .nav-banner {
+    background: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+    border-radius: 22px;
+    padding: 10px 10px 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  .nav-banner-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .nav-banner-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .nav-banner-dist {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.08;
+    color: #ffffff;
+  }
+
+  .nav-banner-road {
+    font-size: 12px;
+    font-weight: 600;
+    color: #d8f8e2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .nav-banner-search {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: #d8f8e2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ride-fab-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .m3-small-fab {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--m3-surface-container);
+    color: var(--m3-on-surface);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .fab-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #d94646;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+  }
+
+  .ride-bottom-stack {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 20px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ride-credit-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .osm-pill {
+    background: rgba(15, 20, 28, 0.78);
+    color: #e2e8f0;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.3;
+    padding: 4px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .dim-trigger-btn {
+    appearance: none;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(110, 231, 156, 0.45);
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .dim-trigger-btn.highlighted {
+    box-shadow: 0 0 0 3px rgba(57, 255, 20, 0.38), 0 4px 16px rgba(0, 0, 0, 0.55);
+  }
+
+  .active-nav-sheet {
+    background: var(--m3-surface-container);
+    border-radius: 24px;
+    padding: 10px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .sheet-handle {
+    width: 34px;
+    height: 4px;
+    border-radius: 999px;
+    background: #4d5464;
+    align-self: center;
+  }
+
+  .tele-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .tele-box {
+    background: var(--m3-surface-high);
+    border-radius: 14px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .tele-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--m3-on-surface);
+  }
+
+  .tele-val.hi {
+    color: var(--m3-primary);
+  }
+
+  .tele-lbl {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .end-ride-btn {
+    height: 42px;
+    border-radius: 999px;
+    border: none;
+    background: var(--m3-error);
+    color: var(--m3-on-error);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    width: 100%;
+  }
+
+  /* Settings > Navigation & Rider M3 screen */
+  .settings-screen {
+    width: 100%;
+    height: 100%;
+    background: var(--m3-surface);
+    color: var(--m3-on-surface);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .m3-topbar {
+    height: 52px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--m3-outline-variant);
+    flex-shrink: 0;
+  }
+
+  .m3-topbar-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--m3-on-surface);
+  }
+
+  .settings-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 14px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .m3-sec-head {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--m3-primary);
+    padding: 2px 4px 0;
+  }
+
+  .m3-group {
+    background: var(--m3-surface-container);
+    border: 1px solid var(--m3-outline-variant);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .m3-group.highlight-group {
+    border-color: rgba(110, 231, 156, 0.5);
+  }
+
+  .m3-row {
+    padding: 9px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--m3-outline-variant);
+  }
+
+  .m3-row:last-child { border-bottom: none; }
+
+  .m3-row-col {
+    padding: 9px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border-bottom: 1px solid var(--m3-outline-variant);
+  }
+
+  .m3-row-col:last-child { border-bottom: none; }
+
+  .m3-sub-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--m3-on-surface-variant);
+    margin-top: 2px;
+  }
+
+  .m3-seg-row.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* First-ride OLED setup modal dialog over active ride screen */
+  .popup-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 22;
+    background: rgba(6, 9, 14, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 44px 14px 24px;
+  }
+
+  .popup-card {
+    width: 100%;
+    background: var(--m3-surface-container);
+    border: 1px solid #353c4c;
+    border-radius: 26px;
+    padding: 18px 15px 15px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--m3-on-surface);
+  }
+
+  .popup-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .popup-eyebrow {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--m3-primary);
+  }
+
+  .popup-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--m3-on-surface);
+  }
+
+  .popup-body {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .popup-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .popup-preview-btn {
+    appearance: none;
+    background: #13171f;
+    border: 1.5px solid #2d3442;
+    border-radius: 14px;
+    padding: 7px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--m3-on-surface-variant);
+  }
+
+  .popup-preview-btn[aria-pressed="true"] {
+    border-color: var(--m3-primary);
+    background: #13251b;
+    color: var(--m3-on-primary-container);
+  }
+
+  .popup-mini-phone {
+    width: 72px;
+    height: 124px;
+    border-radius: 10px;
+    background: #000000;
+    border: 1px solid #252c28;
+    overflow: hidden;
+    display: block;
+  }
+
+  .popup-preview-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .popup-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .popup-btn {
+    appearance: none;
+    height: 40px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+  }
+
+  .popup-btn.secondary {
+    background: transparent;
+    color: var(--m3-primary);
+    border: 1px solid var(--m3-outline);
+  }
+
+  .popup-btn.primary {
+    background: var(--m3-primary);
+    color: var(--m3-on-primary);
+  }
+
+  .popup-status-note {
+    font-size: 11px;
+    color: #93e7ad;
+    text-align: center;
+    min-height: 16px;
+  }
+
+  .m3-row-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .m3-row-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--m3-on-surface);
+    line-height: 1.25;
+  }
+
+  .m3-row-sub {
+    font-size: 11.5px;
+    color: var(--m3-on-surface-variant);
+    line-height: 1.3;
+    margin-top: 2px;
+  }
+
+  .m3-switch {
+    appearance: none;
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    border: 2px solid var(--m3-outline);
+    background: var(--m3-surface-highest);
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .m3-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--m3-outline);
+    transition: transform 140ms ease, background 140ms ease;
+  }
+
+  .m3-switch[aria-checked="true"] {
+    background: var(--m3-primary);
+    border-color: var(--m3-primary);
+  }
+
+  .m3-switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+    background: var(--m3-on-primary);
+  }
+
+  .m3-seg-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--m3-outline);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .m3-seg-item {
+    appearance: none;
+    border: none;
+    border-right: 1px solid var(--m3-outline);
+    background: transparent;
+    color: var(--m3-on-surface-variant);
+    height: 32px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .m3-seg-item:last-child { border-right: none; }
+
+  .m3-seg-item[aria-pressed="true"] {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+  }
+
+  .m3-chip-pair {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .m3-mini-chip {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--m3-outline-variant);
+    color: var(--m3-on-surface-variant);
+  }
+
+  .m3-mini-chip.active {
+    background: var(--m3-secondary-container);
+    color: var(--m3-on-secondary-container);
+    border-color: transparent;
+  }
+
+  /* Interactive stage */
+  .interactive-stage {
+    display: grid;
+    grid-template-columns: var(--frame-w) minmax(300px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .interactive-stage {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+  }
+
+  .control-panel {
+    background: var(--page-surface);
+    border: 1px solid var(--page-border);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .control-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--page-muted);
+  }
+
+  .step-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--page-border);
+    background: var(--page-surface-alt);
+    color: #dbe3f0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ctrl-btn:hover {
+    background: #232b3b;
+    color: #ffffff;
+  }
+
+  .ctrl-btn[aria-pressed="true"] {
+    background: #10331c;
+    border-color: #39a954;
+    color: #c7f9d7;
+  }
+
+  .ctrl-inline-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ctrl-pill {
+    appearance: none;
+    border: 1px solid var(--page-border);
+    background: var(--page-surface-alt);
+    color: #d6dfee;
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ctrl-pill[aria-pressed="true"] {
+    background: #143622;
+    border-color: #42b860;
+    color: #c7f9d7;
+  }
+
+  .live-readout {
+    background: #0e1219;
+    border: 1px solid var(--page-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .live-readout-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--page-emerald);
+  }
+
+  .live-readout-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: #c4cde0;
+  }
+
+  .interactive-screen-btn {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .interactive-screen-btn[hidden] {
+    display: none;
+  }
+
+  .wake-toast {
+    position: absolute;
+    top: 164px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 28;
+    background: rgba(15, 22, 18, 0.94);
+    border: 1px solid #3c7d4d;
+    color: #d7fae0;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+
+  .wake-toast.visible {
+    opacity: 1;
+  }
+
+  .shift-badge {
+    position: absolute;
+    top: 40px;
+    right: 14px;
+    z-index: 28;
+    font-size: 10px;
+    font-weight: 700;
+    color: #7ee787;
+    background: rgba(12, 24, 15, 0.88);
+    border: 1px solid #2b6b38;
+    border-radius: 6px;
+    padding: 2px 6px;
+    pointer-events: none;
+  }
+
+  .shift-badge[hidden] {
+    display: none;
+  }
+
+  .spec-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--page-border);
+    border-radius: 14px;
+    background: var(--page-surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  caption {
+    text-align: left;
+    padding: 12px 16px;
+    font-weight: 700;
+    font-size: 13.5px;
+    color: #edf2fa;
+    border-bottom: 1px solid var(--page-border);
+  }
+
+  th, td {
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid #1e2432;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--page-emerald);
+    font-size: 12px;
+    font-weight: 700;
+    background: #11151d;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .page-footer {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 20px 40px;
+    color: var(--page-muted);
+    font-size: 12px;
+    border-top: 1px solid var(--page-border);
+    padding-top: 18px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oled-shift-layer, .wake-toast, .m3-switch::after {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to mockup</a>
+
+<header class="page-header">
+  <div class="header-inner">
+    <div class="brand-row">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div>
+        <h1>Radr - Battery Saver Ride View Mockup</h1>
+        <p class="page-subtitle">Galaxy S25 viewport (1080 x 2340 px, 360 x 780 dp) | Default Phosphor accent (#39FF14) | Offline self-contained review</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <nav class="toc-nav" aria-label="Mockup sections">
+        <a href="#layouts">1. Layouts</a>
+        <a href="#states">2. States</a>
+        <a href="#interactive">3. Interactive</a>
+        <a href="#entry-settings">4. Button, Popup &amp; Settings</a>
+      </nav>
+      <div class="scale-toggle" role="group" aria-label="Phone frame scale">
+        <button type="button" id="scale-fit-btn" aria-pressed="true">Fit</button>
+        <button type="button" id="scale-full-btn" aria-pressed="false">1:1 dp</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main-content" tabindex="-1">
+  <section class="intro-strip" aria-label="Design constraints summary">
+    <div class="intro-item">
+      <strong>Ordinary Full-Screen View</strong>
+      <p>Radr keeps the screen awake in an ordinary full-screen view with a pure #000000 background and low brightness between turns, then brightens before each turn.</p>
+    </div>
+    <div class="intro-item">
+      <strong>Glanceable on Handlebars</strong>
+      <p>No filled cards, no 3D buildings, no tiny controls. Tapping anywhere wakes the normal ride view; burn-in protection shifts content slightly over time.</p>
+    </div>
+    <div class="intro-item">
+      <strong>Lock Screen &amp; Attribution</strong>
+      <p>Above the lock screen, destination name, saved places, and search stay hidden. Every map frame keeps the OpenStreetMap credit visible.</p>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 1: THREE DIFFERENT LAYOUTS OF THE DIMMED STATE              -->
+  <!-- =================================================================== -->
+  <section id="layouts" class="section-block">
+    <div class="section-head">
+      <span class="section-kicker">Section 1 - Layout Comparison</span>
+      <h2>Three Dimmed-State Layouts</h2>
+      <p>All three options use a pure #000000 background, restrained dim luminance between turns, zero filled cards, and zero 3D buildings. Each shows the same straight approach: 1.4 km before a left turn onto General Hospital Road at 54 km/h, 5.3 km remaining, ETA 04:54.</p>
+    </div>
+
+    <div class="rec-banner">
+      <h3>Approved Direction: All 3 Layouts Available in Settings (Wireframe Map Default)</h3>
+      <p>Riders can pick Wireframe Map, Turn-Only Minimal, or Corridor Strip in Settings or in the one-time first-ride setup popup on OLED devices. Wireframe Map is the pre-selected default because it preserves junction shape and side-street count while stripping fills, 3D buildings, and cards.</p>
+    </div>
+
+    <div class="phone-grid-3">
+      <!-- Layout A -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>Layout A: Wireframe Map</h3>
+          <span class="badge recommended">Default</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-dim">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay dim-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="oled-shift-layer">
+                <div class="lay-a-header">
+                  <div class="lay-a-arrow-slot">
+                    <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div class="lay-a-text">
+                    <div class="lay-a-dist">1.4 km</div>
+                    <div class="lay-a-road">Turn left onto General Hospital Road</div>
+                  </div>
+                </div>
+                <div class="lay-a-map-wrap">
+                  <svg class="lay-a-map-svg" viewBox="0 0 360 470" fill="none" role="img" aria-label="Dimmed wireframe map showing straight road approaching a left turn onto General Hospital Road">
+                    <rect width="360" height="470" fill="#000000"/>
+                    <!-- Dim minor streets -->
+                    <path d="M0 110 H360 M0 205 H360 M0 300 H360 M0 390 H360" stroke="#181D20" stroke-width="1.2"/>
+                    <path d="M72 0 V470 M122 90 V420 M244 0 V470 M298 60 V470" stroke="#181D20" stroke-width="1.2"/>
+                    <!-- Dim arterial roads -->
+                    <path d="M0 155 Q180 148 360 158" stroke="#283035" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M180 0 V470" stroke="#283035" stroke-width="3.5"/>
+                    <!-- Dimmed route line (Phosphor attenuated) -->
+                    <path d="M180 355 V153 H14" stroke="#227A15" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Turn junction tick -->
+                    <circle cx="180" cy="153" r="5" fill="#000000" stroke="#369E24" stroke-width="2.2"/>
+                    <!-- Hollow rider chevron -->
+                    <path d="M180 330 L195 362 L180 354 L165 362 Z" fill="#000000" stroke="#369E24" stroke-width="2.6" stroke-linejoin="round"/>
+                  </svg>
+                  <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+                </div>
+                <div class="lay-a-footer">
+                  <div class="lay-a-stats">
+                    <div class="stat-cell">
+                      <span class="stat-val accent">54 km/h</span>
+                      <span class="stat-lbl">Speed</span>
+                    </div>
+                    <div class="stat-cell center">
+                      <span class="stat-val">5.3 km</span>
+                      <span class="stat-lbl">Remaining</span>
+                    </div>
+                    <div class="stat-cell right">
+                      <span class="stat-val">04:54</span>
+                      <span class="stat-lbl">ETA</span>
+                    </div>
+                  </div>
+                  <div class="oled-tap-hint">Tap anywhere for full view</div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill dim" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Full-width wireframe roads on #000000, borderless top turn header, hollow rider chevron, and single-row telemetry. Keeps junction shape readable with very few lit pixels.</p>
+      </article>
+
+      <!-- Layout B -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>Layout B: Turn-Only Minimal</h3>
+          <span class="badge">Fewest Lit Pixels</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-dim">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay dim-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="oled-shift-layer">
+                <div class="lay-b-body">
+                  <svg width="118" height="118" viewBox="0 0 120 120" fill="none" role="img" aria-label="Large dimmed left-turn outline arrow">
+                    <path d="M74 102V50C74 40 66 34 56 34H24" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M44 16L22 34L44 52" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <div class="lay-b-dist">1.4 km</div>
+                  <div class="lay-b-action">Turn left</div>
+                  <div class="lay-b-road">General Hospital Road</div>
+                  <div class="lay-b-note">No map drawn while dimmed</div>
+                </div>
+                <div class="lay-a-footer">
+                  <div class="lay-a-stats">
+                    <div class="stat-cell">
+                      <span class="stat-val accent">54 km/h</span>
+                      <span class="stat-lbl">Speed</span>
+                    </div>
+                    <div class="stat-cell center">
+                      <span class="stat-val">5.3 km</span>
+                      <span class="stat-lbl">Remaining</span>
+                    </div>
+                    <div class="stat-cell right">
+                      <span class="stat-val">04:54</span>
+                      <span class="stat-lbl">ETA</span>
+                    </div>
+                  </div>
+                  <div class="oled-tap-hint">Tap anywhere for full view</div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill dim" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Almost pure black with a giant hollow arrow and 62 sp distance. Zero map GPU draw while dimmed, but hides upcoming road geometry until the rider wakes it.</p>
+      </article>
+
+      <!-- Layout C -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>Layout C: Corridor Strip + Cockpit</h3>
+          <span class="badge">Split Cluster</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-dim">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay dim-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="oled-shift-layer">
+                <div class="lay-c-top">
+                  <div class="lay-c-turn">
+                    <svg width="42" height="42" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div>
+                      <div class="lay-c-dist">1.4 km</div>
+                      <div class="lay-c-action">Turn left</div>
+                    </div>
+                  </div>
+                  <div class="lay-c-speed-box">
+                    <span class="lay-c-speed">54</span>
+                    <span class="lay-c-unit">km/h</span>
+                  </div>
+                </div>
+                <div class="lay-c-street-bar">General Hospital Road</div>
+                <div class="lay-c-mid">
+                  <div class="lay-c-corridor">
+                    <svg width="196" height="100%" viewBox="0 0 196 470" fill="none" role="img" aria-label="Narrow vertical corridor showing route and nearby cross streets">
+                      <line x1="0" y1="120" x2="196" y2="120" stroke="#222A2E" stroke-width="2.5"/>
+                      <line x1="28" y1="230" x2="168" y2="230" stroke="#181D20" stroke-width="1.4"/>
+                      <line x1="36" y1="325" x2="160" y2="325" stroke="#181D20" stroke-width="1.4"/>
+                      <line x1="98" y1="0" x2="98" y2="470" stroke="#232A2E" stroke-width="3"/>
+                      <path d="M98 370 V120 H14" stroke="#227A15" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="98" cy="120" r="4.5" fill="#000000" stroke="#369E24" stroke-width="2"/>
+                      <path d="M98 345 L112 375 L98 368 L84 375 Z" fill="#000000" stroke="#369E24" stroke-width="2.4" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div class="oled-osm-credit" style="bottom:4px;">(c) OpenStreetMap</div>
+                </div>
+                <div class="lay-c-bottom">
+                  <div class="lay-c-bottom-row">
+                    <div class="lay-c-kv"><strong>5.3 km</strong><span>Remaining</span></div>
+                    <div class="lay-c-kv"><strong>04:54</strong><span>ETA</span></div>
+                  </div>
+                  <div class="oled-tap-hint">Tap anywhere for full view</div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill dim" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Prominent speed readout paired with a narrow Chase-Radar-style corridor leaving wide black margins. Less horizontal look-ahead on wide forks and cramps long street names.</p>
+      </article>
+    </div>
+
+    <div class="spec-table-wrap">
+      <table>
+        <caption>Comparison of the three dimmed layouts</caption>
+        <thead>
+          <tr>
+            <th scope="col">Layout</th>
+            <th scope="col">Lit OLED Area</th>
+            <th scope="col">Junction Context</th>
+            <th scope="col">Handlebar Glanceability</th>
+            <th scope="col">Engineering Reuse</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A. Wireframe Map (Recommended)</strong></td>
+            <td>Very low (hairlines + borderless text on #000000)</td>
+            <td>High: shows side streets, forks, and roundabouts clearly</td>
+            <td>Strong: eye targets match the normal ride screen top-to-bottom</td>
+            <td>High: reuses existing MapLibre view with a stripped black style</td>
+          </tr>
+          <tr>
+            <td><strong>B. Turn-Only Minimal</strong></td>
+            <td>Lowest (arrow + text only, no map)</td>
+            <td>None while dimmed; rider must tap to check complex junctions</td>
+            <td>Very high for distance and arrow at arm's length</td>
+            <td>High: pure Compose canvas, zero MapLibre rendering while dimmed</td>
+          </tr>
+          <tr>
+            <td><strong>C. Corridor Strip + Cockpit</strong></td>
+            <td>Very low (narrow clipped strip + black side margins)</td>
+            <td>Medium: narrow strip clips angled turn exits and wide forks</td>
+            <td>High for speed, tighter for long road names</td>
+            <td>Medium: needs clipped viewport or custom corridor projection</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 2: ALL 7 RIDE STATES FOR THE RECOMMENDED LAYOUT (LAYOUT A)  -->
+  <!-- =================================================================== -->
+  <section id="states" class="section-block">
+    <div class="section-head">
+      <span class="section-kicker">Section 2 - Recommended Layout States</span>
+      <h2>Layout A Across All Seven Ride States</h2>
+      <p>Every operational state for the recommended Wireframe Map + Floating HUD layout: dimmed on a long straight, brightened before a turn, a fork (Keep left), rerouting, GPS signal lost, arriving, and above the lock screen.</p>
+    </div>
+
+    <div class="phone-grid-3">
+      <!-- State 1: Dimmed on a long straight -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>1. Dimmed on a Long Straight</h3>
+          <span class="badge">Dimmed</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-dim">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay dim-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <path d="M36 54V32L18 16" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M16 30L17 15L32 18" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist">4.2 km</div>
+                  <div class="lay-a-road">Slight left onto East Coast Road</div>
+                </div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 470" fill="none" role="img" aria-label="Dimmed wireframe map on a long straight road">
+                  <rect width="360" height="470" fill="#000000"/>
+                  <path d="M0 95 H180 M180 185 H360 M0 275 H180 M180 360 H360" stroke="#181D20" stroke-width="1.2"/>
+                  <path d="M90 0 V470 M274 0 V470" stroke="#15191C" stroke-width="1.1"/>
+                  <path d="M180 0 V470" stroke="#283035" stroke-width="3.5"/>
+                  <path d="M180 365 V20" stroke="#227A15" stroke-width="5.5" stroke-linecap="round"/>
+                  <path d="M180 335 L195 367 L180 359 L165 367 Z" fill="#000000" stroke="#369E24" stroke-width="2.6" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">68 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">14.6 km</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">05:02</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap anywhere for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill dim" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Idle state between maneuvers. Window brightness drops and strokes fall back to muted tones while keeping speed, remaining distance, ETA, and OSM credit readable.</p>
+      </article>
+
+      <!-- State 2: Brightened before a turn -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>2. Brightened Before a Turn</h3>
+          <span class="badge bright">Pre-Turn Bright</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-bright">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay bright-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <path d="M40 54V26C40 21 36 18 31 18H13" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M24 7L11 18L24 29" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist">80 m</div>
+                  <div class="lay-a-road">Turn left onto General Hospital Road</div>
+                </div>
+              </div>
+              <div class="lay-a-turn-progress" aria-hidden="true">
+                <div class="lay-a-turn-fill" style="width:82%; background:#39FF14;"></div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 464" fill="none" role="img" aria-label="Brightened wireframe map 80 meters before a left turn onto General Hospital Road">
+                  <rect width="360" height="464" fill="#000000"/>
+                  <path d="M0 112 H360 M0 230 H360 M0 330 H360" stroke="#242C31" stroke-width="1.4"/>
+                  <path d="M74 0 V464 M254 0 V464 M308 80 V464" stroke="#242C31" stroke-width="1.4"/>
+                  <path d="M0 170 Q180 164 360 172" stroke="#47535A" stroke-width="4.2"/>
+                  <path d="M180 0 V464" stroke="#47535A" stroke-width="4.2"/>
+                  <!-- Bright Phosphor route with white core for sunlight contrast -->
+                  <path d="M180 315 V168 H10" stroke="#39FF14" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M180 315 V168 H10" stroke="#E8FFE2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Turn callout ring -->
+                  <circle cx="180" cy="168" r="10" fill="#000000" stroke="#39FF14" stroke-width="3"/>
+                  <circle cx="180" cy="168" r="3.5" fill="#FFFFFF"/>
+                  <!-- Solid high-contrast rider chevron -->
+                  <path d="M180 286 L197 322 L180 313 L163 322 Z" fill="#39FF14" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">38 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">5.3 km</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">04:54</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap anywhere for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill bright" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Wakes luminance before the maneuver (speed-scaled lead distance). White numerals, bright #39FF14 route with a crisp white core, and a 2 px turn countdown bar stay sunlight-readable without adding filled cards.</p>
+      </article>
+
+      <!-- State 3: Fork (Keep left) -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>3. Fork (Keep Left)</h3>
+          <span class="badge bright">Pre-Turn Bright</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-bright">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay bright-bar">
+              <div class="sb-left"><span>04:49</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <!-- Unchosen right branch dim -->
+                    <path d="M32 36L47 21" stroke="#4D5953" stroke-width="5" stroke-linecap="round"/>
+                    <!-- Chosen Keep Left branch bright -->
+                    <path d="M32 54V36L16 17" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M14 31L15 15L30 19" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist">250 m</div>
+                  <div class="lay-a-road">Keep left onto Anna Salai</div>
+                </div>
+              </div>
+              <div class="lay-a-turn-progress" aria-hidden="true">
+                <div class="lay-a-turn-fill" style="width:58%; background:#39FF14;"></div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 464" fill="none" role="img" aria-label="Brightened wireframe map showing a highway fork keeping left onto Anna Salai">
+                  <rect width="360" height="464" fill="#000000"/>
+                  <path d="M0 340 H360 M0 115 H125 M235 125 H360" stroke="#22292E" stroke-width="1.3"/>
+                  <!-- Forking highway geometry -->
+                  <path d="M180 464 V240 C180 185 215 135 288 18" stroke="#4D5860" stroke-width="5.5" stroke-linecap="round"/>
+                  <path d="M180 464 V240 C180 185 148 135 88 18" stroke="#4D5860" stroke-width="5.5" stroke-linecap="round"/>
+                  <!-- Active Keep Left route -->
+                  <path d="M180 355 V240 C180 185 148 135 88 18" stroke="#39FF14" stroke-width="8" stroke-linecap="round"/>
+                  <path d="M180 355 V240 C180 185 148 135 88 18" stroke="#E8FFE2" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="180" cy="236" r="8" fill="#000000" stroke="#39FF14" stroke-width="2.8"/>
+                  <path d="M180 326 L197 362 L180 353 L163 362 Z" fill="#39FF14" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">62 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">3.8 km</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">04:54</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap anywhere for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill bright" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Uses Radr's exact "Keep left" phrasing. The unchosen right split stays dim grey in both the glyph and the wireframe map so the lane choice is unambiguous at 62 km/h.</p>
+      </article>
+
+      <!-- State 4: Rerouting -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>4. Rerouting</h3>
+          <span class="badge alert">Alert Bright</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-alert">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay bright-bar">
+              <div class="sb-left"><span>04:50</span></div>
+              <div class="sb-right"><span>5G</span><span>83%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <path d="M48 32A16 16 0 1 1 38 17" stroke="#FF6B4A" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M36 9L42 18L31 21" stroke="#FF6B4A" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist compact">Rerouting...</div>
+                  <div class="lay-a-road">Off route - calculating new path</div>
+                </div>
+              </div>
+              <div class="lay-a-turn-progress" aria-hidden="true">
+                <div class="lay-a-turn-fill" style="width:42%; background:#FF6B4A;"></div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 464" fill="none" role="img" aria-label="Wireframe map in rerouting state with dashed previous route and red-orange rider marker">
+                  <rect width="360" height="464" fill="#000000"/>
+                  <path d="M0 140 H360 M0 260 H360 M0 370 H360" stroke="#252B30" stroke-width="1.4"/>
+                  <path d="M90 0 V464 M195 0 V464 M280 0 V464" stroke="#252B30" stroke-width="1.4"/>
+                  <path d="M195 0 V464" stroke="#454E54" stroke-width="4"/>
+                  <!-- Old missed route dashed -->
+                  <path d="M90 380 V140 H15" stroke="#5E4640" stroke-width="5" stroke-dasharray="10 10" stroke-linecap="round"/>
+                  <!-- Off-route rider marker in Neon Red-Orange -->
+                  <circle cx="195" cy="300" r="30" stroke="#FF6B4A" stroke-opacity="0.35" stroke-width="2"/>
+                  <path d="M195 276 L211 312 L195 303 L179 312 Z" fill="#FF6B4A" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">46 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">--</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">--:--</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap anywhere for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill bright" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Brightens immediately in Neon Red/Orange per Radr's error rules so a missed turn is caught right away. The old route drops to a dim dashed line until the new route arrives.</p>
+      </article>
+
+      <!-- State 5: GPS signal lost -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>5. GPS Signal Lost</h3>
+          <span class="badge warn">Warn Bright</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-warn">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay bright-bar">
+              <div class="sb-left"><span>04:51</span></div>
+              <div class="sb-right"><span>5G</span><span>83%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="32" r="18" stroke="#FFB77C" stroke-width="4.5" stroke-dasharray="6 6"/>
+                    <circle cx="32" cy="32" r="4.5" fill="#FFB77C"/>
+                    <line x1="14" y1="50" x2="50" y2="14" stroke="#FFB77C" stroke-width="5" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist compact">GPS signal lost</div>
+                  <div class="lay-a-road">Turn left onto General Hospital Road</div>
+                </div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 470" fill="none" role="img" aria-label="Wireframe map with amber GPS signal lost warning and hollow dashed last known position">
+                  <rect width="360" height="470" fill="#000000"/>
+                  <path d="M0 110 H360 M0 225 H360 M0 340 H360" stroke="#20262B" stroke-width="1.3"/>
+                  <path d="M80 0 V470 M265 0 V470" stroke="#20262B" stroke-width="1.3"/>
+                  <path d="M0 165 H360 M180 0 V470" stroke="#3B444A" stroke-width="3.8"/>
+                  <path d="M180 355 V165 H14" stroke="#7A5B3A" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Stale last-known fix marker -->
+                  <circle cx="180" cy="338" r="24" stroke="#FFB77C" stroke-width="2" stroke-dasharray="5 5"/>
+                  <path d="M180 318 L195 350 L180 342 L165 350 Z" fill="#000000" stroke="#FFB77C" stroke-width="2.6" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">-- km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">5.3 km</span>
+                    <span class="stat-lbl">Last rem.</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">04:54</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Waiting for GPS fix - tap for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill bright" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Uses Radr's warm amber warning tone (#FFB77C). Keeps the last upcoming instruction visible while clearing live speed and marking the last known fix with a dashed ring.</p>
+      </article>
+
+      <!-- State 6: Arriving -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>6. Arriving</h3>
+          <span class="badge bright">Pre-Turn Bright</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-bright">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay bright-bar">
+              <div class="sb-left"><span>04:54</span></div>
+              <div class="sb-right"><span>5G</span><span>82%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <!-- Matches ManeuverGlyph ARRIVE bullseye ring -->
+                  <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="32" r="20" stroke="#39FF14" stroke-width="6"/>
+                    <circle cx="32" cy="32" r="7" fill="#39FF14"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist">40 m</div>
+                  <div class="lay-a-road">Arrive at Egmore Station</div>
+                </div>
+              </div>
+              <div class="lay-a-turn-progress" aria-hidden="true">
+                <div class="lay-a-turn-fill" style="width:94%; background:#39FF14;"></div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <svg class="lay-a-map-svg" viewBox="0 0 360 464" fill="none" role="img" aria-label="Brightened wireframe map showing destination bullseye 40 meters ahead">
+                  <rect width="360" height="464" fill="#000000"/>
+                  <path d="M0 120 H360 M0 235 H360 M0 355 H360" stroke="#242C31" stroke-width="1.4"/>
+                  <path d="M90 0 V464 M270 0 V464" stroke="#242C31" stroke-width="1.4"/>
+                  <path d="M180 0 V464" stroke="#47535A" stroke-width="4.2"/>
+                  <!-- Short final route segment -->
+                  <path d="M180 315 V178" stroke="#39FF14" stroke-width="8" stroke-linecap="round"/>
+                  <path d="M180 315 V178" stroke="#E8FFE2" stroke-width="2" stroke-linecap="round"/>
+                  <!-- Destination bullseye -->
+                  <circle cx="180" cy="172" r="18" stroke="#39FF14" stroke-opacity="0.38" stroke-width="2.5"/>
+                  <circle cx="180" cy="172" r="10" fill="#000000" stroke="#39FF14" stroke-width="3.5"/>
+                  <circle cx="180" cy="172" r="4" fill="#FFFFFF"/>
+                  <path d="M180 288 L197 324 L180 315 L163 324 Z" fill="#39FF14" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">18 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">40 m</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">04:54</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap anywhere for full view</div>
+              </div>
+            </div>
+            <div class="s25-pill bright" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Brightens for final approach using Radr's bullseye arrival glyph. After stopping at arrival, ArrivalPolicy still ends the ride automatically after 30 seconds.</p>
+      </article>
+
+      <!-- State 7: Above the lock screen -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>7. Above the Lock Screen</h3>
+          <span class="badge">Locked Privacy</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen tone-dim">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay dim-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="oled-root">
+              <div class="lay-a-header">
+                <div class="lay-a-arrow-slot">
+                  <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="28" r="11" stroke="#369E24" stroke-width="5"/>
+                    <path d="M32 54V39" stroke="#369E24" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M21 28H11" stroke="#369E24" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M17 21L10 28L17 35" stroke="#369E24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="lay-a-text">
+                  <div class="lay-a-dist">320 m</div>
+                  <div class="lay-a-road">Enter roundabout</div>
+                </div>
+              </div>
+              <div class="lay-a-map-wrap">
+                <div class="oled-lock-tag">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="5" y="11" width="14" height="10" rx="2" stroke="#6B7670" stroke-width="2.2"/>
+                    <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="#6B7670" stroke-width="2.2" stroke-linecap="round"/>
+                  </svg>
+                  <span>Locked</span>
+                </div>
+                <svg class="lay-a-map-svg" viewBox="0 0 360 470" fill="none" role="img" aria-label="Dimmed wireframe map above the lock screen approaching a roundabout with no saved places or destination name">
+                  <rect width="360" height="470" fill="#000000"/>
+                  <path d="M0 190 H144 M216 190 H360 M180 0 V154 M180 226 V470" stroke="#283035" stroke-width="3.5"/>
+                  <circle cx="180" cy="190" r="36" stroke="#283035" stroke-width="3.5"/>
+                  <path d="M0 330 H360 M84 0 V470 M280 0 V470" stroke="#161B1E" stroke-width="1.2"/>
+                  <!-- Route entering roundabout and following the outer ring to left exit -->
+                  <path d="M180 355 V226 A36 36 0 0 1 144 190 H14" stroke="#227A15" stroke-width="5.5" stroke-linecap="round"/>
+                  <path d="M180 332 L195 364 L180 356 L165 364 Z" fill="#000000" stroke="#369E24" stroke-width="2.6" stroke-linejoin="round"/>
+                </svg>
+                <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+                <div class="oled-unlock-outline">Unlock</div>
+              </div>
+              <div class="lay-a-footer">
+                <div class="lay-a-stats">
+                  <div class="stat-cell">
+                    <span class="stat-val accent">48 km/h</span>
+                    <span class="stat-lbl">Speed</span>
+                  </div>
+                  <div class="stat-cell center">
+                    <span class="stat-val">5.3 km</span>
+                    <span class="stat-lbl">Remaining</span>
+                  </div>
+                  <div class="stat-cell right">
+                    <span class="stat-val">04:54</span>
+                    <span class="stat-lbl">ETA</span>
+                  </div>
+                </div>
+                <div class="oled-tap-hint">Tap for locked ride view - Unlock for full app</div>
+              </div>
+            </div>
+            <div class="s25-pill dim" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Follows LockedRideScreen privacy rules: no destination name (shows "Enter roundabout" or bare "Arrive"), no saved pins, and no search. Tapping anywhere wakes LockedRideScreen; Unlock asks for the phone PIN.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 3: INTERACTIVE PREVIEW                                      -->
+  <!-- =================================================================== -->
+  <section id="interactive" class="section-block">
+    <div class="section-head">
+      <span class="section-kicker">Section 3 - Interactive Walkthrough</span>
+      <h2>Step Through the Full Ride Cycle</h2>
+      <p>Switch between Normal ride, Dimmed, Turn coming up, and Tap to return. You can also tap the Dim button inside the phone during Normal ride, tap anywhere on the phone screen while dimmed or brightened to return, and test the burn-in pixel shift.</p>
+    </div>
+
+    <div class="interactive-stage">
+      <div class="frame-card">
+        <div class="s25-bezel">
+          <div class="s25-screen" id="sim-screen">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay m3-bar" id="sim-statusbar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+
+            <div class="shift-badge" id="sim-shift-badge" hidden>Shift: 0px, 0px</div>
+            <div class="wake-toast" id="sim-wake-toast" aria-hidden="true">Returned to normal ride view</div>
+
+            <!-- Interactive: Normal Ride View -->
+            <div class="ride-screen" id="sim-normal">
+              <svg class="ride-map-svg" viewBox="0 0 360 780" fill="none" role="img" aria-label="Normal Radr ride map with dark buildings and route">
+                <rect width="360" height="780" fill="#131b26"/>
+                <!-- Water channel -->
+                <path d="M0 190 Q140 210 360 275 V330 Q150 265 0 242 Z" fill="#0d2438"/>
+                <!-- 3D-style dark building blocks -->
+                <g fill="#263140" stroke="#364355" stroke-width="1">
+                  <rect x="24" y="345" width="96" height="46" rx="2"/>
+                  <rect x="34" y="408" width="84" height="32" rx="2"/>
+                  <rect x="24" y="458" width="94" height="42" rx="2"/>
+                  <rect x="228" y="345" width="52" height="28" rx="2"/>
+                  <rect x="290" y="345" width="48" height="28" rx="2"/>
+                  <rect x="228" y="390" width="60" height="36" rx="2"/>
+                  <rect x="298" y="394" width="44" height="48" rx="2"/>
+                  <rect x="234" y="446" width="54" height="38" rx="2"/>
+                  <rect x="24" y="520" width="110" height="58" rx="18"/>
+                  <rect x="228" y="502" width="108" height="62" rx="4"/>
+                  <rect x="228" y="138" width="76" height="34" rx="2"/>
+                  <rect x="66" y="138" width="66" height="30" rx="2"/>
+                </g>
+                <!-- Minor roads -->
+                <path d="M0 446 H360 M0 510 H360 M220 260 V620 M294 260 V620" stroke="#223042" stroke-width="2.5"/>
+                <!-- Major roads -->
+                <path d="M0 326 Q180 318 360 328" stroke="#3b536b" stroke-width="11"/>
+                <path d="M180 120 V740" stroke="#3b536b" stroke-width="11"/>
+                <!-- Active route line -->
+                <path d="M180 560 V323 H0" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M180 560 V323 H0" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Rider chevron -->
+                <path d="M180 374 L196 408 L180 399 L164 408 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+              </svg>
+
+              <div class="ride-top-stack">
+                <div class="nav-banner">
+                  <div class="nav-banner-icon">
+                    <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#C7F9D7" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M24 8L12 18L24 28" stroke="#C7F9D7" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div class="nav-banner-text">
+                    <div class="nav-banner-dist" id="sim-normal-dist">1.4 km</div>
+                    <div class="nav-banner-road" id="sim-normal-road">Turn left onto General Hospital Road</div>
+                  </div>
+                  <div class="nav-banner-search" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <circle cx="11" cy="11" r="7" stroke="#C7F9D7" stroke-width="2.2"/>
+                      <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="#C7F9D7" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="ride-fab-row">
+                  <div class="m3-small-fab" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3L3 8L12 13L21 8L12 3Z" stroke="#E3E5EC" stroke-width="1.9" stroke-linejoin="round"/>
+                      <path d="M3 13L12 18L21 13" stroke="#E3E5EC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="fab-badge">1</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ride-bottom-stack">
+                <div class="ride-credit-row">
+                  <div class="osm-pill">south-india.pmtiles | (c) OpenStreetMap</div>
+                  <button type="button" class="dim-trigger-btn" id="sim-in-phone-dim-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" stroke="#C5E8D4" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Dim view</span>
+                  </button>
+                </div>
+                <div class="active-nav-sheet">
+                  <div class="sheet-handle" aria-hidden="true"></div>
+                  <div class="tele-row">
+                    <div class="tele-box">
+                      <span class="tele-val hi" id="sim-normal-speed">54 km/h</span>
+                      <span class="tele-lbl">Speed</span>
+                    </div>
+                    <div class="tele-box">
+                      <span class="tele-val">5.3 km</span>
+                      <span class="tele-lbl">Remaining</span>
+                    </div>
+                    <div class="tele-box">
+                      <span class="tele-val">04:54</span>
+                      <span class="tele-lbl">ETA</span>
+                    </div>
+                  </div>
+                  <button type="button" class="end-ride-btn" tabindex="-1">End Ride</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive: Battery Saver View (supports all 3 layouts in Dimmed & Turn Coming Up) -->
+            <div class="oled-root tone-dim" id="sim-oled" hidden>
+              <div class="oled-shift-layer" id="sim-shift-layer">
+                <!-- Interactive Layout A: Wireframe Map -->
+                <div id="sim-lay-a" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+                  <div class="lay-a-header">
+                    <div class="lay-a-arrow-slot" id="sim-oled-arrow">
+                      <svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                        <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </div>
+                    <div class="lay-a-text">
+                      <div class="lay-a-dist" id="sim-oled-dist">1.4 km</div>
+                      <div class="lay-a-road" id="sim-oled-road">Turn left onto General Hospital Road</div>
+                    </div>
+                  </div>
+                  <div class="lay-a-turn-progress" id="sim-progress-wrap" hidden aria-hidden="true">
+                    <div class="lay-a-turn-fill" style="width:82%; background:#39FF14;"></div>
+                  </div>
+                  <div class="lay-a-map-wrap">
+                    <svg class="lay-a-map-svg" id="sim-oled-map-dim" viewBox="0 0 360 470" fill="none" role="img" aria-label="Dimmed wireframe map">
+                      <rect width="360" height="470" fill="#000000"/>
+                      <path d="M0 110 H360 M0 205 H360 M0 300 H360 M0 390 H360" stroke="#181D20" stroke-width="1.2"/>
+                      <path d="M72 0 V470 M244 0 V470 M298 60 V470" stroke="#181D20" stroke-width="1.2"/>
+                      <path d="M0 155 Q180 148 360 158" stroke="#283035" stroke-width="3.5"/>
+                      <path d="M180 0 V470" stroke="#283035" stroke-width="3.5"/>
+                      <path d="M180 355 V153 H14" stroke="#227A15" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="180" cy="153" r="5" fill="#000000" stroke="#369E24" stroke-width="2.2"/>
+                      <path d="M180 330 L195 362 L180 354 L165 362 Z" fill="#000000" stroke="#369E24" stroke-width="2.6" stroke-linejoin="round"/>
+                    </svg>
+                    <svg class="lay-a-map-svg" id="sim-oled-map-bright" viewBox="0 0 360 464" fill="none" style="display:none;" role="img" aria-label="Brightened wireframe map before a left turn">
+                      <rect width="360" height="464" fill="#000000"/>
+                      <path d="M0 112 H360 M0 230 H360 M0 330 H360" stroke="#242C31" stroke-width="1.4"/>
+                      <path d="M74 0 V464 M254 0 V464 M308 80 V464" stroke="#242C31" stroke-width="1.4"/>
+                      <path d="M0 170 Q180 164 360 172" stroke="#47535A" stroke-width="4.2"/>
+                      <path d="M180 0 V464" stroke="#47535A" stroke-width="4.2"/>
+                      <path d="M180 315 V168 H10" stroke="#39FF14" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M180 315 V168 H10" stroke="#E8FFE2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="180" cy="168" r="10" fill="#000000" stroke="#39FF14" stroke-width="3"/>
+                      <circle cx="180" cy="168" r="3.5" fill="#FFFFFF"/>
+                      <path d="M180 286 L197 322 L180 313 L163 322 Z" fill="#39FF14" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div>
+                  </div>
+                  <div class="lay-a-footer">
+                    <div class="lay-a-stats">
+                      <div class="stat-cell">
+                        <span class="stat-val accent" id="sim-oled-speed">54 km/h</span>
+                        <span class="stat-lbl">Speed</span>
+                      </div>
+                      <div class="stat-cell center">
+                        <span class="stat-val">5.3 km</span>
+                        <span class="stat-lbl">Remaining</span>
+                      </div>
+                      <div class="stat-cell right">
+                        <span class="stat-val">04:54</span>
+                        <span class="stat-lbl">ETA</span>
+                      </div>
+                    </div>
+                    <div class="oled-tap-hint">Tap anywhere for full view</div>
+                  </div>
+                </div>
+
+                <!-- Interactive Layout B: Turn-Only Minimal -->
+                <div id="sim-lay-b" style="display:flex; flex-direction:column; flex:1; min-height:0;" hidden>
+                  <div class="lay-b-body">
+                    <div id="sim-b-arrow">
+                      <svg width="118" height="118" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                        <path d="M74 102V50C74 40 66 34 56 34H24" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M44 16L22 34L44 52" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </div>
+                    <div class="lay-b-dist" id="sim-b-dist">1.4 km</div>
+                    <div class="lay-b-action">Turn left</div>
+                    <div class="lay-b-road">General Hospital Road</div>
+                    <div class="lay-b-note" id="sim-b-note">No map drawn while dimmed</div>
+                  </div>
+                  <div class="lay-a-footer">
+                    <div class="lay-a-stats">
+                      <div class="stat-cell">
+                        <span class="stat-val accent" id="sim-b-speed">54 km/h</span>
+                        <span class="stat-lbl">Speed</span>
+                      </div>
+                      <div class="stat-cell center">
+                        <span class="stat-val">5.3 km</span>
+                        <span class="stat-lbl">Remaining</span>
+                      </div>
+                      <div class="stat-cell right">
+                        <span class="stat-val">04:54</span>
+                        <span class="stat-lbl">ETA</span>
+                      </div>
+                    </div>
+                    <div class="oled-tap-hint">Tap anywhere for full view</div>
+                  </div>
+                </div>
+
+                <!-- Interactive Layout C: Corridor Strip + Cockpit -->
+                <div id="sim-lay-c" style="display:flex; flex-direction:column; flex:1; min-height:0;" hidden>
+                  <div class="lay-c-top">
+                    <div class="lay-c-turn">
+                      <div id="sim-c-arrow">
+                        <svg width="42" height="42" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                          <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                          <path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </div>
+                      <div>
+                        <div class="lay-c-dist" id="sim-c-dist">1.4 km</div>
+                        <div class="lay-c-action">Turn left</div>
+                      </div>
+                    </div>
+                    <div class="lay-c-speed-box">
+                      <span class="lay-c-speed" id="sim-c-speed">54</span>
+                      <span class="lay-c-unit">km/h</span>
+                    </div>
+                  </div>
+                  <div class="lay-c-street-bar">General Hospital Road</div>
+                  <div class="lay-c-mid">
+                    <div class="lay-c-corridor">
+                      <svg id="sim-c-map-dim" width="196" height="100%" viewBox="0 0 196 470" fill="none" role="img" aria-label="Dimmed narrow route corridor">
+                        <line x1="0" y1="120" x2="196" y2="120" stroke="#222A2E" stroke-width="2.5"/>
+                        <line x1="28" y1="230" x2="168" y2="230" stroke="#181D20" stroke-width="1.4"/>
+                        <line x1="36" y1="325" x2="160" y2="325" stroke="#181D20" stroke-width="1.4"/>
+                        <line x1="98" y1="0" x2="98" y2="470" stroke="#232A2E" stroke-width="3"/>
+                        <path d="M98 370 V120 H14" stroke="#227A15" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="98" cy="120" r="4.5" fill="#000000" stroke="#369E24" stroke-width="2"/>
+                        <path d="M98 345 L112 375 L98 368 L84 375 Z" fill="#000000" stroke="#369E24" stroke-width="2.4" stroke-linejoin="round"/>
+                      </svg>
+                      <svg id="sim-c-map-bright" width="196" height="100%" viewBox="0 0 196 470" fill="none" style="display:none;" role="img" aria-label="Brightened narrow route corridor before a turn">
+                        <line x1="0" y1="150" x2="196" y2="150" stroke="#47535A" stroke-width="3.5"/>
+                        <line x1="22" y1="265" x2="174" y2="265" stroke="#242C31" stroke-width="1.6"/>
+                        <line x1="98" y1="0" x2="98" y2="470" stroke="#47535A" stroke-width="3.8"/>
+                        <path d="M98 330 V150 H10" stroke="#39FF14" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M98 330 V150 H10" stroke="#E8FFE2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle cx="98" cy="150" r="9" fill="#000000" stroke="#39FF14" stroke-width="3"/>
+                        <circle cx="98" cy="150" r="3" fill="#FFFFFF"/>
+                        <path d="M98 298 L114 334 L98 325 L82 334 Z" fill="#39FF14" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                      </svg>
+                    </div>
+                    <div class="oled-osm-credit" style="bottom:4px;">(c) OpenStreetMap</div>
+                  </div>
+                  <div class="lay-c-bottom">
+                    <div class="lay-c-bottom-row">
+                      <div class="lay-c-kv"><strong>5.3 km</strong><span>Remaining</span></div>
+                      <div class="lay-c-kv"><strong>04:54</strong><span>ETA</span></div>
+                    </div>
+                    <div class="oled-tap-hint">Tap anywhere for full view</div>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="interactive-screen-btn" id="sim-tap-wake" aria-label="Tap anywhere on Battery Saver screen to return to normal ride view" hidden></button>
+            </div>
+
+            <div class="s25-pill m3" id="sim-pill" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="control-group">
+          <span class="control-label">1. Step Through Ride States</span>
+          <div class="step-btn-grid">
+            <button type="button" class="ctrl-btn" data-sim-step="normal" aria-pressed="true">
+              <span>1. Normal ride</span>
+              <span>Full map</span>
+            </button>
+            <button type="button" class="ctrl-btn" data-sim-step="dimmed" aria-pressed="false">
+              <span>2. Dimmed</span>
+              <span>Idle 30 s</span>
+            </button>
+            <button type="button" class="ctrl-btn" data-sim-step="turn" aria-pressed="false">
+              <span>3. Turn coming up</span>
+              <span>80 m bright</span>
+            </button>
+            <button type="button" class="ctrl-btn" data-sim-step="return" aria-pressed="false">
+              <span>4. Tap to return</span>
+              <span>Wake view</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">2. Battery Saver Layout</span>
+          <div class="ctrl-inline-row">
+            <button type="button" class="ctrl-pill" data-sim-layout="a" aria-pressed="true">A. Wireframe Map</button>
+            <button type="button" class="ctrl-pill" data-sim-layout="b" aria-pressed="false">B. Turn-Only</button>
+            <button type="button" class="ctrl-pill" data-sim-layout="c" aria-pressed="false">C. Corridor Strip</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">3. Direct Actions &amp; Burn-In Shift</span>
+          <div class="ctrl-inline-row">
+            <button type="button" class="ctrl-pill" id="sim-next-btn">Next step -></button>
+            <button type="button" class="ctrl-pill" id="sim-shift-btn" aria-pressed="false">Nudge pixel shift (+4 px)</button>
+            <button type="button" class="ctrl-pill" id="sim-shift-reset">Reset shift</button>
+          </div>
+        </div>
+
+        <div class="live-readout" aria-live="polite">
+          <span class="live-readout-title" id="sim-readout-title">State 1: Normal Ride View</span>
+          <p class="live-readout-desc" id="sim-readout-desc">Full Atlas Night map with buildings, search button, layers FAB, and active telemetry sheet. Tap "Dim view" inside the phone or wait 30 seconds without touching the screen to enter Battery Saver Ride View.</p>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Behavior Notes</span>
+          <ul style="margin:0; padding-left:18px; color:#b6c0d3; font-size:12.5px; display:flex; flex-direction:column; gap:6px;">
+            <li>No small exit button is needed while dimmed: a single tap anywhere returns to the normal ride view (or LockedRideScreen if locked) and restarts the idle countdown.</li>
+            <li>Pre-turn brightening triggers automatically as the next maneuver approaches and dims back down shortly after passing the junction.</li>
+            <li>Every 60 seconds in Battery Saver mode, the content shifts smoothly within a small +/- 8 dp box so static digits and lines do not stay on the same OLED subpixels.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 4: RIDE SCREEN BUTTON, FIRST-RIDE POPUP & SETTINGS          -->
+  <!-- =================================================================== -->
+  <section id="entry-settings" class="section-block">
+    <div class="section-head">
+      <span class="section-kicker">Section 4 - Entry Point, First-Ride Popup &amp; Settings</span>
+      <h2>Ride Button, First-Ride OLED Prompt, and Settings</h2>
+      <p>The manual Dim view pill stays in the bottom-right slot above ActiveNavSheet. On the first ride, a one-time popup shows all 3 layouts and lets the rider enable auto-dim or skip it (with a "Best on OLED screens" note); riders can change the delay and layout anytime in Settings &gt; Navigation &amp; Rider.</p>
+    </div>
+
+    <div class="phone-grid-3">
+      <!-- Frame 4A: Ride Screen with approved Dim View button -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>Active Ride Screen</h3>
+          <span class="badge recommended">Approved Pill</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay m3-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="ride-screen">
+              <svg class="ride-map-svg" viewBox="0 0 360 780" fill="none" role="img" aria-label="Active ride screen showing the approved Dim view button above the bottom telemetry sheet">
+                <rect width="360" height="780" fill="#131b26"/>
+                <path d="M0 190 Q140 210 360 275 V330 Q150 265 0 242 Z" fill="#0d2438"/>
+                <g fill="#263140" stroke="#364355" stroke-width="1">
+                  <rect x="24" y="345" width="96" height="46" rx="2"/>
+                  <rect x="34" y="408" width="84" height="32" rx="2"/>
+                  <rect x="24" y="458" width="94" height="42" rx="2"/>
+                  <rect x="228" y="345" width="52" height="28" rx="2"/>
+                  <rect x="290" y="345" width="48" height="28" rx="2"/>
+                  <rect x="228" y="390" width="60" height="36" rx="2"/>
+                  <rect x="298" y="394" width="44" height="48" rx="2"/>
+                  <rect x="234" y="446" width="54" height="38" rx="2"/>
+                  <rect x="24" y="520" width="110" height="58" rx="18"/>
+                  <rect x="228" y="502" width="108" height="62" rx="4"/>
+                </g>
+                <path d="M0 446 H360 M0 510 H360 M220 260 V620 M294 260 V620" stroke="#223042" stroke-width="2.5"/>
+                <path d="M0 326 Q180 318 360 328" stroke="#3b536b" stroke-width="11"/>
+                <path d="M180 120 V740" stroke="#3b536b" stroke-width="11"/>
+                <path d="M180 560 V323 H0" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M180 560 V323 H0" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M180 374 L196 408 L180 399 L164 408 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+              </svg>
+
+              <div class="ride-top-stack">
+                <div class="nav-banner">
+                  <div class="nav-banner-icon">
+                    <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <path d="M40 54V26C40 21 36 18 31 18H14" stroke="#C7F9D7" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M24 8L12 18L24 28" stroke="#C7F9D7" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div class="nav-banner-text">
+                    <div class="nav-banner-dist">80 m</div>
+                    <div class="nav-banner-road">Turn left onto General Hospital Road</div>
+                  </div>
+                  <div class="nav-banner-search" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <circle cx="11" cy="11" r="7" stroke="#C7F9D7" stroke-width="2.2"/>
+                      <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="#C7F9D7" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="ride-fab-row">
+                  <div class="m3-small-fab" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3L3 8L12 13L21 8L12 3Z" stroke="#E3E5EC" stroke-width="1.9" stroke-linejoin="round"/>
+                      <path d="M3 13L12 18L21 13" stroke="#E3E5EC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="fab-badge">1</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ride-bottom-stack">
+                <div class="ride-credit-row">
+                  <div class="osm-pill">south-india.pmtiles | (c) OpenStreetMap</div>
+                  <div class="dim-trigger-btn highlighted" aria-label="Dim view button highlighted">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" stroke="#C5E8D4" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Dim view</span>
+                  </div>
+                </div>
+                <div class="active-nav-sheet">
+                  <div class="sheet-handle" aria-hidden="true"></div>
+                  <div class="tele-row">
+                    <div class="tele-box">
+                      <span class="tele-val hi">54 km/h</span>
+                      <span class="tele-lbl">Speed</span>
+                    </div>
+                    <div class="tele-box">
+                      <span class="tele-val">5.3 km</span>
+                      <span class="tele-lbl">Remaining</span>
+                    </div>
+                    <div class="tele-box">
+                      <span class="tele-val">04:54</span>
+                      <span class="tele-lbl">ETA</span>
+                    </div>
+                  </div>
+                  <div class="end-ride-btn" style="display:flex; align-items:center; justify-content:center;">End Ride</div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill m3" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Approved bottom-right tonal pill ("Dim view", 48 dp touch target) opposite the map credit. Always available even if auto-dim is Off.</p>
+      </article>
+
+      <!-- Frame 4B: First-Ride Setup Popup (Option B: all devices) -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>First-Ride Setup Popup</h3>
+          <span class="badge bright">First Ride</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar overlay m3-bar">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="ride-screen">
+              <svg class="ride-map-svg" viewBox="0 0 360 780" fill="none" aria-hidden="true">
+                <rect width="360" height="780" fill="#131b26"/>
+                <path d="M0 190 Q140 210 360 275 V330 Q150 265 0 242 Z" fill="#0d2438"/>
+                <path d="M0 326 Q180 318 360 328" stroke="#3b536b" stroke-width="11"/>
+                <path d="M180 120 V740" stroke="#3b536b" stroke-width="11"/>
+                <path d="M180 560 V323 H0" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+
+              <div class="popup-scrim">
+                <div class="popup-card" role="dialog" aria-labelledby="popup-dialog-title">
+                  <div class="popup-head">
+                    <span class="popup-eyebrow">First Ride Setup</span>
+                    <div class="popup-title" id="popup-dialog-title">Battery Saver Ride View</div>
+                    <div class="popup-body">Dims to pure black between turns and brightens before maneuvers. Tap anywhere to return. Best on OLED screens.</div>
+                  </div>
+
+                  <div>
+                    <div class="m3-sub-label" style="margin-bottom:6px;">Choose layout</div>
+                    <div class="popup-preview-grid" role="group" aria-label="Choose Battery Saver layout">
+                      <button type="button" class="popup-preview-btn" data-popup-layout="wireframe" aria-pressed="true">
+                        <svg class="popup-mini-phone" viewBox="0 0 72 124" fill="none" aria-hidden="true">
+                          <rect width="72" height="124" fill="#000000"/>
+                          <path d="M16 24V15H9" stroke="#39FF14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                          <rect x="24" y="13" width="26" height="5" rx="2" fill="#8C9891"/>
+                          <rect x="24" y="21" width="38" height="3" rx="1.5" fill="#4D5752"/>
+                          <line x1="0" y1="54" x2="72" y2="54" stroke="#252D32" stroke-width="1.5"/>
+                          <line x1="36" y1="30" x2="36" y2="96" stroke="#252D32" stroke-width="1.5"/>
+                          <path d="M36 86V54H8" stroke="#2AA318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                          <path d="M36 78L42 88L36 85L30 88Z" fill="#000000" stroke="#39FF14" stroke-width="1.4"/>
+                          <line x1="8" y1="103" x2="64" y2="103" stroke="#1C221F" stroke-width="1"/>
+                          <rect x="8" y="109" width="16" height="4" rx="1.5" fill="#369E24"/>
+                          <rect x="29" y="109" width="14" height="4" rx="1.5" fill="#7D8982"/>
+                          <rect x="49" y="109" width="15" height="4" rx="1.5" fill="#7D8982"/>
+                        </svg>
+                        <span class="popup-preview-lbl">Wireframe</span>
+                      </button>
+
+                      <button type="button" class="popup-preview-btn" data-popup-layout="turn" aria-pressed="false">
+                        <svg class="popup-mini-phone" viewBox="0 0 72 124" fill="none" aria-hidden="true">
+                          <rect width="72" height="124" fill="#000000"/>
+                          <path d="M42 54V36C42 32 39 30 35 30H22" stroke="#39FF14" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                          <path d="M29 22L20 30L29 38" stroke="#39FF14" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                          <rect x="16" y="64" width="40" height="8" rx="3" fill="#919E96"/>
+                          <rect x="22" y="77" width="28" height="4" rx="2" fill="#5D6862"/>
+                          <line x1="8" y1="103" x2="64" y2="103" stroke="#1C221F" stroke-width="1"/>
+                          <rect x="8" y="109" width="16" height="4" rx="1.5" fill="#369E24"/>
+                          <rect x="29" y="109" width="14" height="4" rx="1.5" fill="#7D8982"/>
+                          <rect x="49" y="109" width="15" height="4" rx="1.5" fill="#7D8982"/>
+                        </svg>
+                        <span class="popup-preview-lbl">Turn-Only</span>
+                      </button>
+
+                      <button type="button" class="popup-preview-btn" data-popup-layout="corridor" aria-pressed="false">
+                        <svg class="popup-mini-phone" viewBox="0 0 72 124" fill="none" aria-hidden="true">
+                          <rect width="72" height="124" fill="#000000"/>
+                          <path d="M13 22V15H8" stroke="#39FF14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                          <rect x="18" y="13" width="20" height="5" rx="2" fill="#8C9891"/>
+                          <rect x="48" y="11" width="16" height="8" rx="2" fill="#369E24"/>
+                          <line x1="18" y1="32" x2="18" y2="96" stroke="#1D2420" stroke-width="1" stroke-dasharray="2 2"/>
+                          <line x1="54" y1="32" x2="54" y2="96" stroke="#1D2420" stroke-width="1" stroke-dasharray="2 2"/>
+                          <line x1="18" y1="54" x2="54" y2="54" stroke="#252D32" stroke-width="1.5"/>
+                          <path d="M36 86V54H20" stroke="#2AA318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                          <path d="M36 78L41 87L36 84L31 87Z" fill="#000000" stroke="#39FF14" stroke-width="1.3"/>
+                          <rect x="8" y="109" width="22" height="4" rx="1.5" fill="#7D8982"/>
+                          <rect x="42" y="109" width="22" height="4" rx="1.5" fill="#7D8982"/>
+                        </svg>
+                        <span class="popup-preview-lbl">Corridor</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="m3-sub-label" style="margin-bottom:6px;">Auto-dim after</div>
+                    <div class="m3-seg-row cols-3" role="group" aria-label="First-ride auto-dim delay">
+                      <button type="button" class="m3-seg-item" data-popup-delay="15s" aria-pressed="false">15 s</button>
+                      <button type="button" class="m3-seg-item" data-popup-delay="30s" aria-pressed="true">30 s</button>
+                      <button type="button" class="m3-seg-item" data-popup-delay="60s" aria-pressed="false">60 s</button>
+                    </div>
+                  </div>
+
+                  <div class="popup-actions">
+                    <button type="button" class="popup-btn secondary" id="popup-skip-btn">Not now</button>
+                    <button type="button" class="popup-btn primary" id="popup-enable-btn">Turn on</button>
+                  </div>
+                  <div class="popup-status-note" id="popup-status-note" aria-live="polite">You can change or disable this anytime in Settings.</div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill m3" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Shown once when starting the first ride on any phone (interactive above), noting it works best on OLED screens. Riders can turn it on or tap Not now.</p>
+      </article>
+
+      <!-- Frame 4C: Settings > Navigation & Rider -->
+      <article class="frame-card">
+        <div class="frame-meta">
+          <h3>Settings &gt; Navigation &amp; Rider</h3>
+          <span class="badge">All 3 Layouts</span>
+        </div>
+        <div class="s25-bezel">
+          <div class="s25-screen">
+            <div class="s25-camera" aria-hidden="true"></div>
+            <div class="s25-statusbar m3-bar" style="background:var(--m3-surface);">
+              <div class="sb-left"><span>04:48</span></div>
+              <div class="sb-right"><span>5G</span><span>84%</span></div>
+            </div>
+            <div class="settings-screen">
+              <div class="m3-topbar">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M19 12H5M12 19L5 12L12 5" stroke="#E3E5EC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="m3-topbar-title">Navigation &amp; Rider</span>
+              </div>
+              <div class="settings-scroll">
+                <div class="m3-sec-head">Units, Audio &amp; Safety</div>
+                <div class="m3-group">
+                  <div class="m3-row">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Distance Units</div>
+                      <div class="m3-row-sub">Synced live to the watch</div>
+                    </div>
+                    <div class="m3-chip-pair">
+                      <span class="m3-mini-chip active">km</span>
+                      <span class="m3-mini-chip">mi</span>
+                    </div>
+                  </div>
+                  <div class="m3-row">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Helmet Voice TTS</div>
+                      <div class="m3-row-sub">Transient audio ducking for intercoms</div>
+                    </div>
+                    <span class="m3-switch" role="switch" aria-checked="false" aria-label="Helmet Voice TTS" tabindex="-1"></span>
+                  </div>
+                  <div class="m3-row">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Motion Search Lockout</div>
+                      <div class="m3-row-sub">Disable typing at speeds &gt;= 8 km/h</div>
+                    </div>
+                    <span class="m3-switch" role="switch" aria-checked="true" aria-label="Motion Search Lockout" tabindex="-1"></span>
+                  </div>
+                </div>
+
+                <div class="m3-sec-head">Screen During Rides</div>
+                <div class="m3-group highlight-group">
+                  <div class="m3-row">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Keep Screen On</div>
+                      <div class="m3-row-sub">Stops the phone sleeping during a ride; uses more battery</div>
+                    </div>
+                    <span class="m3-switch" role="switch" aria-checked="true" aria-label="Keep Screen On" tabindex="-1"></span>
+                  </div>
+                  <div class="m3-row">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Show Ride on Lock Screen</div>
+                      <div class="m3-row-sub">Anyone holding the phone can see your route or end the ride.</div>
+                    </div>
+                    <span class="m3-switch" role="switch" aria-checked="true" aria-label="Show Ride on Lock Screen" tabindex="-1"></span>
+                  </div>
+                  <div class="m3-row-col">
+                    <div class="m3-row-text">
+                      <div class="m3-row-title">Battery Saver Ride View</div>
+                      <div class="m3-row-sub">Dims to pure black when idle and brightens before turns. Tap anywhere to return.</div>
+                    </div>
+                    <div class="m3-sub-label">Auto-dim delay</div>
+                    <div class="m3-seg-row" role="group" aria-label="Auto-dim delay">
+                      <button type="button" class="m3-seg-item" data-delay="off" aria-pressed="false">Off</button>
+                      <button type="button" class="m3-seg-item" data-delay="15s" aria-pressed="false">15 s</button>
+                      <button type="button" class="m3-seg-item" data-delay="30s" aria-pressed="true">30 s</button>
+                      <button type="button" class="m3-seg-item" data-delay="60s" aria-pressed="false">60 s</button>
+                    </div>
+                    <div class="m3-sub-label">Dimmed layout</div>
+                    <div class="m3-seg-row cols-3" role="group" aria-label="Dimmed layout">
+                      <button type="button" class="m3-seg-item" data-set-layout="wireframe" aria-pressed="true">Wireframe</button>
+                      <button type="button" class="m3-seg-item" data-set-layout="turn" aria-pressed="false">Turn-Only</button>
+                      <button type="button" class="m3-seg-item" data-set-layout="corridor" aria-pressed="false">Corridor</button>
+                    </div>
+                    <div class="m3-row-sub" id="settings-delay-note">Auto-dims after 30 s using Wireframe Map. Available on all screens here.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="s25-pill m3" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="frame-caption">Interactive above: choose auto-dim delay (Off / 15 s / 30 s / 60 s) and layout (Wireframe / Turn-Only / Corridor). Non-OLED users who never see the first-ride popup can enable it here.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="page-footer">
+  Mockup for design review only. No app code has been changed. No battery saving figure is claimed.
+</footer>
+
+<script>
+(() => {
+  const simStatus = document.getElementById("sim-statusbar");
+  const simPill = document.getElementById("sim-pill");
+  const simNormal = document.getElementById("sim-normal");
+  const simOled = document.getElementById("sim-oled");
+  const simOledDist = document.getElementById("sim-oled-dist");
+  const simOledRoad = document.getElementById("sim-oled-road");
+  const simOledSpeed = document.getElementById("sim-oled-speed");
+  const simOledArrow = document.getElementById("sim-oled-arrow");
+  const simProgressWrap = document.getElementById("sim-progress-wrap");
+  const simMapDim = document.getElementById("sim-oled-map-dim");
+  const simMapBright = document.getElementById("sim-oled-map-bright");
+  const simTapWake = document.getElementById("sim-tap-wake");
+  const simWakeToast = document.getElementById("sim-wake-toast");
+  const simReadoutTitle = document.getElementById("sim-readout-title");
+  const simReadoutDesc = document.getElementById("sim-readout-desc");
+  const simShiftLayer = document.getElementById("sim-shift-layer");
+  const simShiftBadge = document.getElementById("sim-shift-badge");
+  const stepButtons = Array.from(document.querySelectorAll("[data-sim-step]"));
+
+  const simLayA = document.getElementById("sim-lay-a");
+  const simLayB = document.getElementById("sim-lay-b");
+  const simLayC = document.getElementById("sim-lay-c");
+  const simBArrow = document.getElementById("sim-b-arrow");
+  const simBDist = document.getElementById("sim-b-dist");
+  const simBSpeed = document.getElementById("sim-b-speed");
+  const simBNote = document.getElementById("sim-b-note");
+  const simCArrow = document.getElementById("sim-c-arrow");
+  const simCDist = document.getElementById("sim-c-dist");
+  const simCSpeed = document.getElementById("sim-c-speed");
+  const simCMapDim = document.getElementById("sim-c-map-dim");
+  const simCMapBright = document.getElementById("sim-c-map-bright");
+  const layoutButtons = Array.from(document.querySelectorAll("[data-sim-layout]"));
+
+  const ARROW_LEFT_DIM = '<svg width="52" height="52" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROW_LEFT_BRIGHT = '<svg width="56" height="56" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M40 54V26C40 21 36 18 31 18H13" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 7L11 18L24 29" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROW_B_DIM = '<svg width="118" height="118" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path d="M74 102V50C74 40 66 34 56 34H24" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 16L22 34L44 52" stroke="#369E24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROW_B_BRIGHT = '<svg width="118" height="118" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path d="M74 102V50C74 40 66 34 56 34H24" stroke="#39FF14" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 16L22 34L44 52" stroke="#39FF14" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROW_C_DIM = '<svg width="42" height="42" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M40 54V26C40 21 36 18 31 18H14" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 8L12 18L24 28" stroke="#369E24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROW_C_BRIGHT = '<svg width="42" height="42" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M40 54V26C40 21 36 18 31 18H14" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 8L12 18L24 28" stroke="#39FF14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const ORDER = ["normal", "dimmed", "turn", "return"];
+  const SHIFT_POINTS = [
+    [0, 0],
+    [4, -5],
+    [-5, -4],
+    [-4, 6],
+    [5, 4]
+  ];
+
+  let currentStep = "normal";
+  let currentLayout = "a";
+  let shiftIdx = 0;
+  let toastTimer = null;
+
+  function applySimLayout(layout) {
+    currentLayout = layout;
+    layoutButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.simLayout === layout)));
+    simLayA.hidden = layout !== "a";
+    simLayB.hidden = layout !== "b";
+    simLayC.hidden = layout !== "c";
+  }
+
+  function showWakeToast() {
+    simWakeToast.classList.add("visible");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      simWakeToast.classList.remove("visible");
+    }, 1800);
+  }
+
+  function applyShift(index) {
+    shiftIdx = index % SHIFT_POINTS.length;
+    const [dx, dy] = SHIFT_POINTS[shiftIdx];
+    simShiftLayer.style.transform = "translate(" + dx + "px, " + dy + "px)";
+    const active = shiftIdx !== 0 && currentStep !== "normal" && currentStep !== "return";
+    simShiftBadge.hidden = !active;
+    simShiftBadge.textContent = "Shift: " + (dx >= 0 ? "+" : "") + dx + "px, " + (dy >= 0 ? "+" : "") + dy + "px";
+    document.getElementById("sim-shift-btn").setAttribute("aria-pressed", String(shiftIdx !== 0));
+  }
+
+  function setStep(step) {
+    currentStep = step;
+    stepButtons.forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.simStep === step));
+    });
+
+    if (step === "normal" || step === "return") {
+      simNormal.hidden = false;
+      simOled.hidden = true;
+      simTapWake.hidden = true;
+      simStatus.className = "s25-statusbar overlay m3-bar";
+      simPill.className = "s25-pill m3";
+      simShiftBadge.hidden = true;
+      if (step === "return") {
+        showWakeToast();
+        simReadoutTitle.textContent = "State 4: Returned to Normal Ride View";
+        simReadoutDesc.textContent = "Tapping anywhere on the Battery Saver screen immediately wakes the full ride view and resets the idle timer.";
+      } else {
+        simWakeToast.classList.remove("visible");
+        simReadoutTitle.textContent = "State 1: Normal Ride View";
+        simReadoutDesc.textContent = "Full Atlas Night map with buildings, search button, layers FAB, and active telemetry sheet. Tap Dim view inside the phone or step to Dimmed.";
+      }
+      return;
+    }
+
+    simNormal.hidden = true;
+    simOled.hidden = false;
+    simTapWake.hidden = false;
+    simWakeToast.classList.remove("visible");
+
+    if (step === "dimmed") {
+      simOled.className = "oled-root tone-dim";
+      simStatus.className = "s25-statusbar overlay dim-bar";
+      simPill.className = "s25-pill dim";
+      simOledArrow.innerHTML = ARROW_LEFT_DIM;
+      simOledDist.textContent = "1.4 km";
+      simOledRoad.textContent = "Turn left onto General Hospital Road";
+      simOledSpeed.textContent = "54 km/h";
+      simProgressWrap.hidden = true;
+      simMapDim.style.display = "block";
+      simMapBright.style.display = "none";
+      simBArrow.innerHTML = ARROW_B_DIM;
+      simBDist.textContent = "1.4 km";
+      simBSpeed.textContent = "54 km/h";
+      simBNote.textContent = "No map drawn while dimmed";
+      simCArrow.innerHTML = ARROW_C_DIM;
+      simCDist.textContent = "1.4 km";
+      simCSpeed.textContent = "54";
+      simCMapDim.style.display = "block";
+      simCMapBright.style.display = "none";
+      simReadoutTitle.textContent = "State 2: Dimmed (Idle 30 s)";
+      simReadoutDesc.textContent = "Pure #000000 dimmed state. Switch between Layouts A, B, and C above, or tap anywhere on the phone screen to return to Normal ride.";
+    } else if (step === "turn") {
+      simOled.className = "oled-root tone-bright";
+      simStatus.className = "s25-statusbar overlay bright-bar";
+      simPill.className = "s25-pill bright";
+      simOledArrow.innerHTML = ARROW_LEFT_BRIGHT;
+      simOledDist.textContent = "80 m";
+      simOledRoad.textContent = "Turn left onto General Hospital Road";
+      simOledSpeed.textContent = "38 km/h";
+      simProgressWrap.hidden = false;
+      simMapDim.style.display = "none";
+      simMapBright.style.display = "block";
+      simBArrow.innerHTML = ARROW_B_BRIGHT;
+      simBDist.textContent = "80 m";
+      simBSpeed.textContent = "38 km/h";
+      simBNote.textContent = "Brightened for upcoming turn";
+      simCArrow.innerHTML = ARROW_C_BRIGHT;
+      simCDist.textContent = "80 m";
+      simCSpeed.textContent = "38";
+      simCMapDim.style.display = "none";
+      simCMapBright.style.display = "block";
+      simReadoutTitle.textContent = "State 3: Turn Coming Up (Brightened)";
+      simReadoutDesc.textContent = "Screen brightens before the turn with crisp white numerals and #39FF14 guidance. Dims again after the turn, or tap anywhere to return.";
+    }
+    applySimLayout(currentLayout);
+    applyShift(shiftIdx);
+  }
+
+  stepButtons.forEach((btn) => {
+    btn.addEventListener("click", () => setStep(btn.dataset.simStep));
+  });
+
+  layoutButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applySimLayout(btn.dataset.simLayout);
+      if (currentStep === "normal" || currentStep === "return") {
+        setStep("dimmed");
+      }
+    });
+  });
+
+  document.getElementById("sim-in-phone-dim-btn").addEventListener("click", () => setStep("dimmed"));
+  simTapWake.addEventListener("click", () => setStep("return"));
+
+  document.getElementById("sim-next-btn").addEventListener("click", () => {
+    const next = ORDER[(ORDER.indexOf(currentStep) + 1) % ORDER.length];
+    setStep(next);
+  });
+
+  document.getElementById("sim-shift-btn").addEventListener("click", () => {
+    if (currentStep === "normal" || currentStep === "return") {
+      setStep("dimmed");
+    }
+    applyShift(shiftIdx + 1);
+  });
+
+  document.getElementById("sim-shift-reset").addEventListener("click", () => applyShift(0));
+
+  // Settings segmented delay & layout preview
+  const delayBtns = Array.from(document.querySelectorAll("[data-delay]"));
+  const setLayoutBtns = Array.from(document.querySelectorAll("[data-set-layout]"));
+  const delayNote = document.getElementById("settings-delay-note");
+  const LAYOUT_NAMES = {
+    wireframe: "Wireframe Map",
+    turn: "Turn-Only Minimal",
+    corridor: "Corridor Strip"
+  };
+  let selectedDelay = "30s";
+  let selectedSetLayout = "wireframe";
+
+  function updateSettingsNote() {
+    if (selectedDelay === "off") {
+      delayNote.textContent = "Auto-dim is off. The Dim view button still opens " + LAYOUT_NAMES[selectedSetLayout] + ".";
+    } else {
+      delayNote.textContent = "Auto-dims after " + selectedDelay + " using " + LAYOUT_NAMES[selectedSetLayout] + ". Available on all screens here.";
+    }
+  }
+
+  delayBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedDelay = btn.dataset.delay;
+      delayBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      updateSettingsNote();
+    });
+  });
+
+  setLayoutBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedSetLayout = btn.dataset.setLayout;
+      setLayoutBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      updateSettingsNote();
+    });
+  });
+
+  // First-ride OLED popup interactions
+  const popupLayoutBtns = Array.from(document.querySelectorAll("[data-popup-layout]"));
+  const popupDelayBtns = Array.from(document.querySelectorAll("[data-popup-delay]"));
+  const popupStatusNote = document.getElementById("popup-status-note");
+  let popupLayout = "wireframe";
+  let popupDelay = "30s";
+
+  popupLayoutBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      popupLayout = btn.dataset.popupLayout;
+      popupLayoutBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      popupStatusNote.textContent = "Preview selected: " + LAYOUT_NAMES[popupLayout] + " (" + popupDelay + ").";
+    });
+  });
+
+  popupDelayBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      popupDelay = btn.dataset.popupDelay;
+      popupDelayBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      popupStatusNote.textContent = "Auto-dim timer set to " + popupDelay + " (" + LAYOUT_NAMES[popupLayout] + ").";
+    });
+  });
+
+  document.getElementById("popup-skip-btn").addEventListener("click", () => {
+    popupStatusNote.textContent = "Skipped: auto-dim stays Off; Dim view button remains on ride screen.";
+  });
+
+  document.getElementById("popup-enable-btn").addEventListener("click", () => {
+    popupStatusNote.textContent = "Enabled: " + LAYOUT_NAMES[popupLayout] + " after " + popupDelay + ".";
+  });
+
+  // Scale toggle between Fit (3 phones per row) and 1:1 (exact 360x780 dp)
+  const scaleFitBtn = document.getElementById("scale-fit-btn");
+  const scaleFullBtn = document.getElementById("scale-full-btn");
+  function setScale(full) {
+    document.body.classList.toggle("scale-full", full);
+    scaleFitBtn.setAttribute("aria-pressed", String(!full));
+    scaleFullBtn.setAttribute("aria-pressed", String(full));
+  }
+  scaleFitBtn.addEventListener("click", () => setScale(false));
+  scaleFullBtn.addEventListener("click", () => setScale(true));
+
+  // Wrap every .s25-bezel in a sized .s25-stage so CSS scale shrinks layout height cleanly
+  document.querySelectorAll(".s25-bezel").forEach((bezel) => {
+    const stage = document.createElement("div");
+    stage.className = "s25-stage";
+    bezel.parentNode.insertBefore(stage, bezel);
+    stage.appendChild(bezel);
+  });
+})();
+</script>
+</body>
+</html>
