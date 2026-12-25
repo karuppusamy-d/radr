@@ -1,0 +1,12 @@
+--- a/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java
++++ b/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java
+@@ -397,7 +397,8 @@
+       // To power better client label collisions
+       .setAttr("min_zoom", minZoom + 1)
+       .setAttrWithMinzoom("ref", sf.getString("ref"), minZoomShieldText)
+-      .setAttrWithMinzoom("oneway", sf.getString("oneway"), 14)
++      // Radr: a roundabout is one way even when nobody tagged it so, and the offline router only sees this attribute.
++      .setAttrWithMinzoom("oneway", sf.hasTag("junction", "roundabout") ? sf.getString("oneway", "yes") : sf.getString("oneway"), 14)
+       .setAttrWithMinzoom("access", sf.getTag("access"), 15)
+       // temporary attribute that gets removed in the post-process step
+       .setAttr("pm:highway", highway)

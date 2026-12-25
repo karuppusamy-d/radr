@@ -15,8 +15,9 @@ def test_profile_matches_hud():
     profile = maptiles.load_profile()
     assert profile["maxzoom"] == 14
     assert list(profile["layers"]) == [
-        "boundaries", "buildings", "earth", "landuse", "places", "pois", "roads", "water"
+        "boundaries", "buildings", "earth", "landuse", "places", "pois", "roads", "restrictions", "water"
     ]
+    assert "restrictions" not in maptiles._planetiler_layers(profile).split(",")
     kinds = {kind for tags in profile["overlay"].values() for kind in tags.values()}
     assert kinds == {
         "fuel", "charging_station", "drinking_water", "motorcycle_repair", "bicycle", "bicycle_repair_station",
@@ -151,6 +152,8 @@ def mbtiles(tmp_path):
     for z in (13, 14):
         mid = 1 << (z - 1)
         overlay.tiles[z, mid, mid].append(rider_overlay.Marker(256, 256, "fuel", {}))
+    # The second tile shares its background blob with the first and has no markers of its own.
+    overlay.restrictions[14, 8193, 8192].append((300, 400, {"kind": "no", "from_bearing": 90, "to_bearing": 0}))
     maptiles.rewrite(db, maptiles.load_profile(), overlay, (-1, -1, 1, 1))
     db.commit()
     db.close()
@@ -162,13 +165,17 @@ def test_rewrite_metadata_and_isolation(mbtiles):
     doc = json.loads(db.execute("SELECT value FROM metadata WHERE name='json'").fetchone()[0])
     assert doc["vector_layers"] == [
         {"id": "pois", "minzoom": 13, "maxzoom": 14, "fields": {"kind": "String", "min_zoom": "Number"}},
+        {"id": "restrictions", "minzoom": 14, "maxzoom": 14,
+         "fields": {"kind": "String", "from_bearing": "Number", "to_bearing": "Number"}},
         {"id": "roads", "minzoom": 0, "maxzoom": 14,
          "fields": {"kind": "String", "name:en": "String", "oneway": "String"}},
     ]
     tiles = {(z, x): mvt.decode(blob) for z, x, blob in db.execute("SELECT zoom_level,tile_column,tile_data FROM tiles")}
     db.close()
     assert set(tiles[14, 8192]) == {"pois", "roads"}
-    assert set(tiles[14, 8193]) == {"roads"}
+    assert set(tiles[14, 8193]) == {"roads", "restrictions"}
+    ban = tiles[14, 8193]["restrictions"].features[0]
+    assert (list(ban.points()), ban.get("kind"), ban.get("to_bearing")) == ([(300, 400)], "no", 0)
     assert set(tiles[13, 4096]) == {"pois"}
     assert set(tiles[0, 0]) == {"roads"}
 

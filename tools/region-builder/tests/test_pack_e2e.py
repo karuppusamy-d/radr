@@ -118,6 +118,7 @@ def test_fixture_pack_build_verify_catalog_and_publish(tmp_path: Path, monkeypat
     assert by_role["search"]["content"]["places_schema_version"] == 1
     assert by_role["search"]["content"]["row_count"] > 0
     assert "fuel" in by_role["map"]["content"]["overlay"]
+    assert "restrictions" in by_role["map"]["content"]["layers"]
 
     # Re-verify the completed pack from scratch via the CLI.
     assert cli.main(["verify", "--pack", str(pack), "--regions-config", str(regions_cfg), "--work", str(work_dir)]) == 0

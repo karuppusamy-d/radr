@@ -10,8 +10,8 @@ ARG PROTOMAPS_COMMIT=42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123
 RUN apt-get update && apt-get install -y --no-install-recommends patch curl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN curl -fsSL "https://codeload.github.com/protomaps/basemaps/tar.gz/${PROTOMAPS_COMMIT}" | tar -xz --strip-components=1
-COPY patches/protomaps-multi-layer.patch /tmp/protomaps-multi-layer.patch
-RUN patch -p1 --forward < /tmp/protomaps-multi-layer.patch
+COPY patches/*.patch /tmp/patches/
+RUN for p in /tmp/patches/*.patch; do patch -p1 --forward < "$p" || exit 1; done
 WORKDIR /src/tiles
 RUN mvn -B -q dependency:go-offline
 RUN mvn -B -q -DskipTests -Dspotless.check.skip=true -Dspotless.apply.skip=true package \

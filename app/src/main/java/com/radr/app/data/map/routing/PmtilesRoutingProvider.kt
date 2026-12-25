@@ -118,6 +118,7 @@ class PmtilesRoutingProvider(
         // Drop the previous graph first; two corridors of a large city do not fit comfortably in memory together.
         cached = null
         val lines = ArrayList<RoadLine>()
+        val restrictions = ArrayList<TurnRestriction>()
         var extent = DEFAULT_EXTENT
         for (tile in tiles) {
             coroutineContext.ensureActive()
@@ -125,7 +126,9 @@ class PmtilesRoutingProvider(
             val y = (tile and 0xFFFFFFFFL).toInt()
             for (open in archivesForTile(archives, z, x, y)) {
                 val bytes = open.archive.readTile(z, x, y) ?: continue
-                val layer = MvtDecoder.decode(bytes, ROAD_LAYERS).layer(ROAD_LAYER) ?: continue
+                val decoded = MvtDecoder.decode(bytes, ROAD_LAYERS)
+                decoded.layer(TurnRestrictionReader.LAYER)?.let { TurnRestrictionReader.read(it, z, x, y, restrictions) }
+                val layer = decoded.layer(ROAD_LAYER) ?: continue
                 extent = layer.extent
                 PmtilesRoadReader.read(layer, z, x, y, lines, throughRoadsOnly = tile !in detailed)
             }
@@ -138,7 +141,7 @@ class PmtilesRoutingProvider(
             endpointTolerance = max(RoadGraphBuilder.DEFAULT_ENDPOINT_TOLERANCE, 4.0 * scale),
             mergeTolerance = RoadGraphBuilder.DEFAULT_MERGE_TOLERANCE * max(1.0, scale),
         ).build()
-        return CachedGraph(key, z, tiles, detailed, OfflineRouter(graph))
+        return CachedGraph(key, z, tiles, detailed, OfflineRouter(graph, restrictions))
     }
 
     // One region that holds both ends is enough; a trip between regions reads every one of them.
@@ -166,7 +169,7 @@ class PmtilesRoutingProvider(
 
     companion object {
         private const val ROAD_LAYER = "roads"
-        private val ROAD_LAYERS = setOf(ROAD_LAYER)
+        private val ROAD_LAYERS = setOf(ROAD_LAYER, TurnRestrictionReader.LAYER)
         private const val DEFAULT_EXTENT = 4096
         // z14 is the lowest Protomaps zoom that still carries oneway and residential streets.
         const val MIN_ZOOM = 14

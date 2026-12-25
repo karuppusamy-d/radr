@@ -177,6 +177,26 @@ class PmtilesRoutingProviderTest {
     }
 
     @Test
+    fun turnBansAreReadFromTheMap() {
+        val ring = MvtTestLayer("roads").apply {
+            line(primary, 0 to 2048, 4096 to 2048)
+            line(residential, 2048 to 100, 2048 to 2048)
+            line(residential, 2048 to 100, 4000 to 100, 4000 to 2048)
+        }
+        val bans = MvtTestLayer("restrictions").apply {
+            point(mapOf("kind" to "no", "from_bearing" to 90L, "to_bearing" to 0L), 2048, 2048)
+        }
+        fun meters(vararg layers: MvtTestLayer): Int = runBlocking {
+            val file = tempFolder.newFile()
+            PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(west, mvtTile(*layers))), minZoom = 15, maxZoom = 15, bounds = PmtilesTestWriter.tileBounds(west))
+            PmtilesRoutingProvider { listOf(file) }.use {
+                it.computeRoute(point(west, 500, 2048), point(west, 2048, 1500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow().totalDistanceMeters
+            }
+        }
+        assertTrue(meters(ring, bans) > meters(ring) + 1000)
+    }
+
+    @Test
     fun pointsOutsideEveryRegionFailWithAReason() = runBlocking {
         val file = archive()
         val provider = PmtilesRoutingProvider { listOf(file) }

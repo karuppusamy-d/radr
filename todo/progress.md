@@ -81,7 +81,8 @@ See `docs/ride-notifications-and-shared-places.md`.
 
 ### Offline routing, search and rerouting
 - [x] On-device router over the PMTiles `roads` layer (graph build, A* per profile, turn instructions), offline place search, online-then-offline fallbacks, distance-along-route progress, live-GPS rerouting with route revisions, and real-location planning with no default origin (`docs/offline-routing-and-search.md`).
-- [ ] Turn restrictions and roundabout direction: Protomaps tiles carry no restriction relations, so a route can use a banned turn (`data/map/routing/OfflineRouter.kt`).
+- [x] Obey banned turns and roundabout direction in the cross-region router (`data/map/routing/TurnRestrictions.kt`, `tools/region-builder/radr_region_builder/turn_restrictions.py`).
+- [ ] Rebuild and publish the region packs so riders get the `restrictions` layer; packs already published do not have it (`docs/region-builder-pipeline.md`).
 - [ ] Make turn costs depend on the driving side (cheaper left turns in India) so loops and left slips are preferred over crossing turns (`data/map/routing/OfflineRouter.kt`).
 - [ ] Time a long offline trip (100-350 km) on a mid-range phone. Memory was measured on a Mac JVM (`docs/offline-routing-and-search.md`); the time on a phone was not.
 - [ ] Prefer local street names over `ref` codes such as "SHU88" in instructions when a nearby segment carries a name.

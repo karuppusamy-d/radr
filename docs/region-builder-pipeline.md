@@ -35,9 +35,10 @@ The first build on a machine also downloads Planetiler's global sources (land an
 | [`config/place-categories.json`](../tools/region-builder/config/place-categories.json) | Search categories, keywords and importance weights |
 | [`schemas/`](../tools/region-builder/schemas/) | JSON Schemas for the manifest, catalog and region config, and `places.sql` for the search database |
 | [`patches/protomaps-multi-layer.patch`](../tools/region-builder/patches/protomaps-multi-layer.patch) | Lets the Protomaps `--layer` flag take a comma-separated list, so unused sources (landcover) are never downloaded |
+| [`patches/protomaps-roundabout-oneway.patch`](../tools/region-builder/patches/protomaps-roundabout-oneway.patch) | Marks untagged roundabouts as one way |
 | `radr_region_builder/cli.py` | Subcommands `build`, `verify`, `catalog`, `fetch-catalog`, `publish`, `publish-catalog`, `check-r2`, `check-storage`, `fetch-sources`, `fetch-extracts`, `list-regions` |
 | `radr_region_builder/source.py` | Download, snapshot time, clip and admin fallback |
-| `radr_region_builder/maptiles.py`, `mvt.py`, `rider_overlay.py` | Map stage |
+| `radr_region_builder/maptiles.py`, `mvt.py`, `rider_overlay.py`, `turn_restrictions.py` | Map stage |
 | `radr_region_builder/routing.py` | Routing stage |
 | `radr_region_builder/places.py` | Search stage |
 | `radr_region_builder/manifest.py`, `publish.py`, `storage.py` | Manifest, catalog, R2 upload and the total storage limit |
@@ -92,9 +93,15 @@ PMTiles v3, MVT tiles gzip-compressed, zoom 0-14, built from Protomaps basemap c
 | `places` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom` |
 | `pois` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom`, only for rider kinds (below) and a few orientation landmarks (station, bus station, aerodrome, hospital, university, stadium, peak, attraction) |
 
+| `restrictions` | `kind`, `profile`, `from_bearing`, `to_bearing`; added by Radr at zoom 14 only (below) |
+
 These are all the attributes the app's style and offline router read. Dropped entirely: Protomaps `transit` and `landcover` (Daylight landcover is never downloaded), every other attribute including the `name:xx` translations, and non-green landuse. [`config/tile-profile.json`](../tools/region-builder/config/tile-profile.json) is the single list; change it there.
 
 Protomaps puts most fuel, parking and charging POIs at zoom 15 or 16 and never emits traffic signals, speed cameras or level crossings, so a zoom 14 cap would lose exactly the points a rider needs. A single pyosmium pass collects them from the clipped extract and writes them into zooms 13 and 14 of the `pois` layer with `kind`, `name`, `name:en` and `min_zoom` 13: `fuel`, `charging_station`, `drinking_water`, `motorcycle_repair`, `bicycle`, `bicycle_repair_station`, `parking`, `motorcycle_parking`, `bicycle_parking`, `speed_camera`, `traffic_signals`, `level_crossing`, `railway_crossing`, `hospital`, `clinic`, `pharmacy`, `police`, `toilets`, `restaurant`, `fast_food`, `cafe`, `food_court`, `atm`, `bank`, `hotel`, `motel`, `guest_house`, `hostel`, `station` (also small railway halts), `bus_station`, `aerodrome`. The app's `RIDER_POI_KINDS` and `HAZARD_POI_KINDS` decide which of them are drawn, and from which zoom. An area gets its marker at the same interior point Protomaps uses, so a hospital that Protomaps already emits is not drawn twice. The archive's metadata records the overlay counts and sample locations under `radr` so verification needs no PBF.
+
+**Turn restrictions.** Protomaps has none, so `turn_restrictions.py` turns OSM `type=restriction` relations into points of a `restrictions` layer at the via node, for the app's cross-region router. `kind` is `no` (this turn is banned) or `only` (every other turn is). `from_bearing` is the course a rider arrives on and `to_bearing` the one they would leave on, in whole degrees, sampled over 15 m like the router's own. `profile` is `motorcycle` or `bicycle` when the ban covers only one of them (from `restriction:motorcycle`, `restriction:bicycle`, `except` and similar tags) and is missing when it covers both. Left out: restrictions through a via way, timed ones, and those whose way passes through the junction, which leaves the arm unclear. The Valhalla tiles read the OSM relations themselves and do not use this layer.
+
+**Roundabouts.** OSM treats `junction=roundabout` as one way even without a `oneway` tag. `patches/protomaps-roundabout-oneway.patch` writes `oneway=yes` for those, so the router does not go round the wrong way.
 
 ### valhalla_tiles.tar.zst
 

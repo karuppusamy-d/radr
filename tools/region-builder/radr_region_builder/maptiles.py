@@ -29,6 +29,10 @@ def load_profile() -> dict:
     return profile
 
 
+def _planetiler_layers(profile: dict) -> str:
+    return ",".join(name for name, rule in profile["layers"].items() if not rule.get("added_by_radr"))
+
+
 def filter_layers(layers: dict[str, mvt.Layer], profile: dict) -> dict[str, mvt.Layer]:
     kept = {}
     for name, layer in layers.items():
@@ -133,19 +137,24 @@ def _blobs(db: sqlite3.Connection):
 
 def rewrite(db: sqlite3.Connection, profile: dict, overlay: Overlay, bbox: BBox) -> dict:
     stats = _Stats()
-    pending = dict(overlay.tiles)
+    pending = overlay.tiles.keys() | overlay.restrictions.keys()
     markers = defaultdict(dict)
     db.execute("CREATE INDEX IF NOT EXISTS by_blob ON tiles_shallow(tile_data_id)")
 
     def with_overlay(base, tile):
         layers = base.copy()
-        # One deduplicated background may be shared by several unrelated locations.
-        pois = base.get("pois", mvt.Layer("pois"))
-        layers["pois"] = mvt.Layer("pois", pois.features.copy(), pois.extent, pois.version)
-        points = pending.pop(tile)
-        rider_overlay.append_markers(layers["pois"], tile, points)
-        for point in points:
-            markers[str(tile[0])].setdefault(point.kind, tile)
+        pending.remove(tile)
+        if points := overlay.tiles.get(tile):
+            # One deduplicated background may be shared by several unrelated locations.
+            pois = base.get("pois", mvt.Layer("pois"))
+            layers["pois"] = mvt.Layer("pois", pois.features.copy(), pois.extent, pois.version)
+            rider_overlay.append_markers(layers["pois"], tile, points)
+            for point in points:
+                markers[str(tile[0])].setdefault(point.kind, tile)
+        if bans := overlay.restrictions.get(tile):
+            layers["restrictions"] = mvt.Layer("restrictions")
+            for x, y, attrs in bans:
+                layers["restrictions"].add_point(x, y, attrs)
         return stats.record(layers, [tile])
 
     for key, data, coords in _blobs(db):
@@ -205,7 +214,7 @@ def fetch_sources(cache_dir: Path, *, java_heap: str = "4g") -> Path:
     cwd.mkdir(parents=True, exist_ok=True)
     # The layer list must match build_map, or Planetiler also downloads the unused landcover source.
     run(["java", f"-Xmx{java_heap}", "-jar", jar, "--only_download", "--download_osm_tile_weights=false",
-         f"--layer={','.join(load_profile()['layers'])}"], cwd=cwd)
+         f"--layer={_planetiler_layers(load_profile())}"], cwd=cwd)
     sources = cwd / "data" / "sources"
     missing = [name for name in GLOBAL_SOURCES if not (sources / name).is_file()]
     if missing:
@@ -232,7 +241,7 @@ def build_map(pbf: Path, out_path: Path, work_dir: Path, cache_dir: Path, *, bbo
     command = [
         "java", f"-Xmx{java_heap}", f"-Djava.io.tmpdir={temp}", "-jar", jar,
         f"--osm_path={pbf.resolve()}", f"--output={mbtiles}", "--force",
-        f"--layer={','.join(profile['layers'])}", f"--maxzoom={profile['maxzoom']}",
+        f"--layer={_planetiler_layers(profile)}", f"--maxzoom={profile['maxzoom']}",
         "--download", "--download_osm_tile_weights=false", f"--bounds={','.join(map(str, bbox))}",
         f"--threads={threads}", f"--tmpdir={temp}",
     ]
@@ -243,7 +252,7 @@ def build_map(pbf: Path, out_path: Path, work_dir: Path, cache_dir: Path, *, bbo
     log(f"Planetiler {time.monotonic() - started:.2f}s, {mbtiles.stat().st_size} bytes")
     started = time.monotonic()
     overlay = rider_overlay.collect(pbf, profile["overlay"], bbox, clip_geojson)
-    log(f"overlay {time.monotonic() - started:.2f}s, {dict(overlay.counts)}")
+    log(f"overlay {time.monotonic() - started:.2f}s, {dict(overlay.counts)}, {sum(map(len, overlay.restrictions.values()))} turn restrictions")
     started = time.monotonic()
     with closing(sqlite3.connect(mbtiles)) as db, db:
         content = rewrite(db, profile, overlay, bbox)

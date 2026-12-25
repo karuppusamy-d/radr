@@ -30,6 +30,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if it has vector tiles to zoom 14 or more. Where regions overlap, each tile is read from one region that fills it, so border roads are not doubled.
 - **Coordinates**: everything is converted to web-mercator units at zoom 15 with a 4,096 extent (about 0.29 m per unit at Chennai), so lines from neighbouring tiles share one space.
 - **Attributes**: `kind` and `kind_detail` pick a `RoadClass`; `name` falls back to `ref`; `oneway` (`yes`, `-1`); `is_bridge` or `is_tunnel` marks a line as layered. Roads with `access` `no` or `private`, steps, corridors, platforms, rail, ferries and airport lines are skipped.
+- **Banned turns**: points of the `restrictions` layer (see [the region builder](region-builder-pipeline.md)) are matched to the nearest junction within 12 m that has a road within 30 degrees of each bearing, and the search then skips that pair of roads (`TurnRestrictions.kt`). A point that matches nothing is ignored.
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.
 - **Junctions**: the tiles are simplified, so roads that meet often have no shared vertex. The builder adds a node where two lines properly cross, snaps vertices within 1.5 units of another line and dangling ends within 8 units (nearest only), and merges points within 1 unit. Bridges and tunnels only join other roads at their own ends, so a flyover does not become a junction with the road below.
 - **Graph**: junction-to-junction edges with length, class, name and oneway, kept in flat arrays with a compressed adjacency list. Built graphs are cached and reused while the next trip falls inside the same tiles.
@@ -138,7 +139,7 @@ Before turn costs, the Vandalur to Guindy route left the recorded one for its la
 
 ## Limitations
 
-- No turn restrictions or roundabout direction beyond what `oneway` encodes, so a route can include a turn that is banned on the ground.
+- Banned turns are known only from Radr's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
 - Turn costs are the same everywhere; they do not yet favour left turns where traffic drives on the left, as in India.
 - Instructions use `ref` when a road has no name, so some read like "SHU88" rather than a local street name.
 - At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Bengaluru to Chennai (339 km) plans within a 128 MB heap, measured on a Mac JVM with an extract of the public Protomaps build; before, it failed on 256 MB. The routes stayed within 2% of the length found with every road loaded. The time on a phone has not been measured.
