@@ -34,6 +34,7 @@ import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
 import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchSidecarRuntime
+import com.radr.app.sidecar.hideBridgedRideNotifications
 import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,6 +81,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // The first ride can reach the watch as a phone notification before the ride service has ever run here.
+        hideBridgedRideNotifications(applicationContext)
 
         // Register before setContent so AmbientLifecycleObserver enables ambient takeover when the platform manager is unavailable.
         val usePlatform = usePlatformAmbientModeManager(

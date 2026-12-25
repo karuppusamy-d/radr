@@ -132,6 +132,7 @@ class WatchNavigationService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureChannel(this)
+        hideBridgedRideNotifications(applicationContext)
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
     }
 
