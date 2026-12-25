@@ -30,12 +30,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.radr.app.data.map.MapBounds
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CustomBasemapConfig
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import org.maplibre.android.MapLibre
@@ -48,6 +50,7 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.style.layers.TransitionOptions
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -59,6 +62,8 @@ private const val TILT_3D_DEGREES = 58.0
 private const val TILT_FIT_ZOOM_OUT = 0.8
 private const val CAMERA_EASE_MS = 650
 private const val FOLLOW_EASE_MS = 900
+private const val FOLLOW_STEPS = 10
+private const val FOLLOW_STEP_MS = 100L
 private const val FIT_MARGIN_DP = 48f
 private const val DEFAULT_ZOOM = 13.0
 private val DEFAULT_TARGET = LatLng(13.0604, 80.2580)
@@ -80,6 +85,9 @@ private class CameraMemory(var handledRecenter: Int) {
     // True while the idle camera still sits where we put it, on the rider.
     var restingOnRider = false
     var restingOnRoute = false
+    // The padding and tilt of the last follow move, which steps need to already be in place.
+    var followFraming: Pair<CameraInsets, Double>? = null
+    var midStep = false
 }
 
 internal fun shouldAutoFitRoute(
@@ -91,6 +99,16 @@ internal fun shouldAutoFitRoute(
 
 // A new map has no view worth gliding from, so it opens on the rider straight away.
 internal fun shouldGlideToRider(cameraPlaced: Boolean, placedOnRegionOnly: Boolean): Boolean = cameraPlaced && !placedOnRegionOnly
+
+// A changed view, such as entering the dim view, still glides into place before the map starts to step.
+internal fun followMotion(chosen: DimMapMotion, glide: Boolean, framingInPlace: Boolean): DimMapMotion? = when {
+    !glide -> null
+    framingInPlace -> chosen
+    else -> DimMapMotion.SMOOTH
+}
+
+internal fun turnToward(from: Double, to: Double, fraction: Double): Double =
+    from + (((to - from) % 360.0 + 540.0) % 360.0 - 180.0) * fraction
 
 // The map is restyled when this changes. Null means it is too early to draw, so the first real key always starts a style.
 internal fun mapStyleKey(regionFiles: List<File>?, basemap: CustomBasemapConfig, extrudeBuildings: Boolean): List<Any>? = regionFiles?.let { files ->
@@ -126,6 +144,7 @@ fun MapLibreHudView(
     showCompass: Boolean = true,
     // Pauses MapLibre GL rendering when fully occluded by Turn-Only or the route-only fallback.
     paused: Boolean = false,
+    followMotion: DimMapMotion = DimMapMotion.SMOOTH,
     httpClient: Call.Factory? = null,
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
@@ -242,6 +261,8 @@ fun MapLibreHudView(
                 }
             }
             readyMap.addOnCameraIdleListener {
+                // Working out the map coverage ten times a second would cost what the steps save.
+                if (memory.midStep) return@addOnCameraIdleListener
                 val visible = readyMap.projection.visibleRegion.latLngBounds
                 latestViewport(
                     MapBounds(
@@ -328,15 +349,44 @@ fun MapLibreHudView(
     val tilt = if (spec.camera3d) TILT_3D_DEGREES else 0.0
     val following = followRider && rider != null && !paused
 
-    LaunchedEffect(map, following, rider, insets, tilt, paused) {
+    // MapLibre keeps redrawing for this fade after every marker move, which would undo the slower redraws.
+    val styleFade = remember(style) { style?.takeIf { it.isFullyLoaded }?.transition }
+    LaunchedEffect(style, followMotion) {
+        val fade = if (followMotion == DimMapMotion.SMOOTH) styleFade else TransitionOptions(0, 0, false)
+        // MapLibre throws on a style that a newer one is already replacing.
+        if (fade != null && style?.isFullyLoaded == true) style.transition = fade
+    }
+
+    LaunchedEffect(map, following, rider, insets, tilt, paused, followMotion) {
         val readyMap = map ?: return@LaunchedEffect
         if (paused || !followRider || rider == null) return@LaunchedEffect
         val glide = shouldGlideToRider(memory.cameraPlaced, memory.placedOnRegionOnly)
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
-        val camera = CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, rider, tilt, insets, alignToHeading = true))
-        // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
-        if (glide) readyMap.easeCamera(camera, FOLLOW_EASE_MS, false) else readyMap.moveCamera(camera)
+        val framing = insets to tilt
+        val framingInPlace = memory.followFraming == framing
+        if (!framingInPlace) memory.followFraming = null
+        val target = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true)
+        val camera = CameraUpdateFactory.newCameraPosition(target)
+        when (followMotion(followMotion, glide, framingInPlace)) {
+            // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
+            DimMapMotion.SMOOTH -> {
+                readyMap.easeCamera(camera, FOLLOW_EASE_MS, false)
+                if (!framingInPlace) delay(FOLLOW_EASE_MS.toLong())
+            }
+            DimMapMotion.TEN_PER_SECOND -> {
+                try {
+                    memory.midStep = true
+                    stepCamera(readyMap, target)
+                } finally {
+                    memory.midStep = false
+                }
+                readyMap.moveCamera(camera)
+            }
+            DimMapMotion.ONCE_PER_SECOND, null -> readyMap.moveCamera(camera)
+        }
+        // Only now, because a new position can cut the glide short.
+        memory.followFraming = framing
     }
 
     LaunchedEffect(map, tilt) {
@@ -459,6 +509,24 @@ private fun riderCamera(
         .tilt(tilt)
         .padding(insets.toArray())
         .build()
+}
+
+// The first nine of ten equal moves that cover the second until the next GPS position.
+private suspend fun stepCamera(map: MapLibreMap, target: CameraPosition) {
+    val start = map.cameraPosition
+    val from = start.target
+    val to = target.target
+    if (from != null && to != null) {
+        for (step in 1 until FOLLOW_STEPS) {
+            val fraction = step / FOLLOW_STEPS.toDouble()
+            val position = CameraPosition.Builder(target)
+                .target(LatLng(from.latitude + (to.latitude - from.latitude) * fraction, from.longitude + (to.longitude - from.longitude) * fraction))
+                .bearing(turnToward(start.bearing, target.bearing, fraction))
+                .build()
+            map.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+            delay(FOLLOW_STEP_MS)
+        }
+    }
 }
 
 private fun fitPoints(

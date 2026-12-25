@@ -38,6 +38,7 @@ import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapLayerPreset
@@ -651,6 +652,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setRideOnLockScreen(enabled: Boolean) = launch { settingsRepo.setRideOnLockScreen(enabled) }
     fun setBatterySaverDelay(delay: BatterySaverDelay) = launch { settingsRepo.setBatterySaverDelay(delay) }
     fun setBatterySaverLayout(layout: BatterySaverLayout) = launch { settingsRepo.setBatterySaverLayout(layout) }
+    fun setDimMapMotion(motion: DimMapMotion) = launch { settingsRepo.setDimMapMotion(motion) }
     fun completeBatterySaverPrompt(delay: BatterySaverDelay, layout: BatterySaverLayout) = launch {
         settingsRepo.completeBatterySaverPrompt(delay, layout)
     }

@@ -8,6 +8,9 @@ object SidecarConstants {
     // Marks the phone's ride notifications, which the watch app replaces with its own.
     const val RIDE_NOTIFICATION_BRIDGE_TAG: String = "radr_ride"
 
+    // From this speed, the phone locks typing and the watch locks its menus.
+    const val MOTION_LOCK_SPEED_KMH: Int = 8
+
     const val HEARTBEAT_INTERVAL_MS: Long = 2_500L
     const val LIVE_THRESHOLD_MS: Long = 4_000L
     const val DELAYED_THRESHOLD_MS: Long = 7_000L

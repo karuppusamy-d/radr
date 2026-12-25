@@ -366,6 +366,7 @@ fun ExploreScreen(
             navigating = navigating,
             showCompass = !batterySaver,
             paused = mapOccludedBySaver,
+            followMotion = BatterySaverPolicy.mapMotion(batterySaver, state.batterySaverTone, state.settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
             httpClient = state.mapHttpClient,

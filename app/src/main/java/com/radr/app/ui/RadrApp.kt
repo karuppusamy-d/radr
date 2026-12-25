@@ -693,6 +693,7 @@ fun RadrApp(
                                 onRideOnLockScreen = app::setRideOnLockScreen,
                                 onBatterySaverDelay = app::setBatterySaverDelay,
                                 onBatterySaverLayout = app::setBatterySaverLayout,
+                                onDimMapMotion = app::setDimMapMotion,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->

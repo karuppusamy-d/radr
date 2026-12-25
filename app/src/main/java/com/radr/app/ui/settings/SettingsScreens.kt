@@ -44,6 +44,7 @@ import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
@@ -112,6 +113,7 @@ data class SettingsActions(
     val onRideOnLockScreen: (Boolean) -> Unit,
     val onBatterySaverDelay: (BatterySaverDelay) -> Unit,
     val onBatterySaverLayout: (BatterySaverLayout) -> Unit,
+    val onDimMapMotion: (DimMapMotion) -> Unit,
     val onHaptics: (Boolean) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onWatchFreeRoamMap: (Boolean) -> Unit,
@@ -467,6 +469,29 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
                     }
                 }
             }
+            Text(
+                text = "Map movement between turns",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                DimMapMotion.entries.forEachIndexed { index, motion ->
+                    SegmentedButton(
+                        selected = settings.dimMapMotion == motion,
+                        onClick = { actions.onDimMapMotion(motion) },
+                        shape = SegmentedButtonDefaults.itemShape(index, DimMapMotion.entries.size),
+                        icon = {},
+                    ) {
+                        Text(motion.label, maxLines = 1)
+                    }
+                }
+            }
+            Text(
+                text = "Fewer updates use less battery. The map always moves smoothly near a turn.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

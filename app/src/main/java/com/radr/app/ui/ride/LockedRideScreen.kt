@@ -121,6 +121,7 @@ fun LockedRideScreen(
             navigating = true,
             showCompass = false,
             paused = mapOccludedBySaver,
+            followMotion = BatterySaverPolicy.mapMotion(batterySaverActive, batterySaverTone, settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
             httpClient = app.mapHttpClient,

@@ -1,5 +1,6 @@
 package com.radr.app.domain.navigation
 
+import com.radr.core.protocol.SidecarConstants
 import kotlin.math.roundToInt
 
 data class SearchResult(
@@ -24,7 +25,7 @@ object RiderSafetyPolicy {
     const val FIX_MAX_AGE_MS = 30_000L
 
     // Blocks free-text search entry while the rider is moving (>= 8 km/h).
-    const val MOTION_LOCKOUT_SPEED_KMH: Int = 8
+    const val MOTION_LOCKOUT_SPEED_KMH: Int = SidecarConstants.MOTION_LOCK_SPEED_KMH
 
     fun isTextEntryLockedOut(currentSpeedKmh: Int): Boolean =
         currentSpeedKmh >= MOTION_LOCKOUT_SPEED_KMH
