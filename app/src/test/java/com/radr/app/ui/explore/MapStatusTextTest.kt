@@ -52,6 +52,14 @@ class MapStatusTextTest {
     }
 
     @Test
+    fun aStoppedDownloadDoesNotClaimToBeRunning() {
+        val running = RegionDownloadProgress("de-berlin", "Berlin", RegionDownloadStatus.DOWNLOADING)
+        assertEquals("Downloading Berlin", progressTitle(running))
+        assertEquals("Berlin download is paused", progressTitle(running.copy(status = RegionDownloadStatus.PAUSED)))
+        assertEquals("Berlin did not download", progressTitle(running.copy(status = RegionDownloadStatus.FAILED)))
+    }
+
+    @Test
     fun aWaitingDownloadNamesItsReason() {
         val queued = RegionDownloadProgress("de-berlin", "Berlin", RegionDownloadStatus.QUEUED)
         assertEquals("Waiting for Wi-Fi. It starts by itself.", statusLine(queued))

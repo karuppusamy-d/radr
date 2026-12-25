@@ -78,8 +78,8 @@ When the rider is somewhere no downloaded region covers, Explore offers the map 
 - **Not now** hides it for 7 days. **Don't remind me** turns it off for every region. `Settings -> Offline Maps -> Suggest maps for my area` turns it back on and shows the next reminder date.
 - **Guests** are asked to sign in first, because the download server needs an account. The download starts once they have signed in.
 - **Free limit reached**: the card offers to manage maps or compare plans instead of a download that would fail.
-- **In progress**: the same card shows the download, and can be hidden.
-- **Never shown** without a location fix, without signal, while riding or planning a route, with a custom basemap, or in builds with no download server. The `foss` flavor has none, so it never asks.
+- **In progress**: the same card shows the download, and can be hidden. A paused or failed download is shown only while suggestions are on.
+- **Never shown** without a location fix, while riding or planning a route, while a fresh GPS fix shows 8 km/h or more, with a custom basemap, or in builds with no download server. The `foss` flavor has none, so it never asks. New offers also need signal.
 - Guests cannot load the server's catalog, so they are offered `BundledRegionCatalog.downloadableRegions`: the bundled regions that the region builder really builds. Keep `PREVIEW_ONLY_IDS` in step with `tools/region-builder/config/regions.json`.
 
 ## Verification

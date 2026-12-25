@@ -92,6 +92,68 @@ class OfflineMapCoverageTest {
     }
 
     @Test
+    fun aSmallHoleInsideATileKeepsItOnline() {
+        // About a tenth of the tile, small enough to sit between the points of a coarse grid.
+        val holed = MvtTestLayer("earth").apply {
+            polygon(emptyMap(), listOf(-64 to -64, 4160 to -64, 4160 to 3130, -64 to 3130))
+            polygon(emptyMap(), listOf(-64 to 3500, 4160 to 3500, 4160 to 4160, -64 to 4160))
+            polygon(emptyMap(), listOf(-64 to 3130, 3130 to 3130, 3130 to 3500, -64 to 3500))
+            polygon(emptyMap(), listOf(3500 to 3130, 4160 to 3130, 4160 to 3500, 3500 to 3500))
+        }
+        val file = archive("holed.pmtiles", holed)
+        val coverage = OfflineMapCoverage { listOf(file) }
+        assertFalse(coverage.coversTile(14, tile.x, tile.y))
+        val b = PmtilesTestWriter.tileBounds(tile)
+        assertEquals(CoverageLevel.PARTIAL, coverage.coverageOf(MapBounds(south = b[1], west = b[0], north = b[3], east = b[2]), 14.0).level)
+        coverage.close()
+    }
+
+    @Test
+    fun aThinStripAcrossATileKeepsItOnline() {
+        // Overzoomed to street level, this strip is wide enough to swallow a road.
+        val split = MvtTestLayer("earth").apply {
+            polygon(emptyMap(), listOf(-64 to -64, 4160 to -64, 4160 to 2017, -64 to 2017))
+            polygon(emptyMap(), listOf(-64 to 2071, 4160 to 2071, 4160 to 4160, -64 to 4160))
+        }
+        val file = archive("split.pmtiles", split)
+        val coverage = OfflineMapCoverage { listOf(file) }
+        assertFalse(coverage.coversTile(14, tile.x, tile.y))
+        coverage.close()
+    }
+
+    @Test
+    fun anArchiveDrawsNothingBelowItsFirstZoom() {
+        val file = archive("detail.pmtiles", land(-64, 4160))
+        val b = PmtilesTestWriter.tileBounds(tile)
+        val coverage = OfflineMapCoverage { listOf(file) }
+        assertEquals(MapCoverage.NONE, coverage.coverageOf(MapBounds(south = b[1], west = b[0], north = b[3], east = b[2]), 12.0))
+        coverage.close()
+    }
+
+    @Test
+    fun anArchiveThatStartsAtStreetLevelStillCountsThere() {
+        val street = TileCoord(15, tile.x * 2, tile.y * 2)
+        val file = tempFolder.newFile("street.pmtiles")
+        val bounds = PmtilesTestWriter.tileBounds(street)
+        PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(street, mvtTile(land(-64, 4160)))), minZoom = 15, maxZoom = 15, bounds = bounds)
+        val coverage = OfflineMapCoverage { listOf(file) }
+        val view = MapBounds(south = bounds[1], west = bounds[0], north = bounds[3], east = bounds[2])
+        assertEquals(listOf(file), coverage.coverageOf(view, 16.0).files)
+        assertEquals(MapCoverage.NONE, coverage.coverageOf(view, 14.5))
+        coverage.close()
+    }
+
+    @Test
+    fun aHairlineCoastAlongTheRowsIsNotAHole() {
+        val coast = MvtTestLayer("earth").apply { polygon(emptyMap(), listOf(-64 to -64, 4160 to -64, 4160 to 2078, -64 to 2078)) }
+        val sea = MvtTestLayer("water").apply { polygon(emptyMap(), listOf(-64 to 2082, 4160 to 2082, 4160 to 4160, -64 to 4160)) }
+        val file = archive("flat-coast.pmtiles", coast, sea)
+        val coverage = OfflineMapCoverage { listOf(file) }
+        assertTrue(coverage.coversTile(14, tile.x, tile.y))
+        coverage.close()
+    }
+
+    @Test
     fun viewportCoverageNamesTheRegionsInView() {
         val west = archive("west.pmtiles", land(-64, 2048))
         val b = PmtilesTestWriter.tileBounds(tile)

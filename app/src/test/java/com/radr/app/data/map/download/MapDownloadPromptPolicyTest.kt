@@ -23,6 +23,7 @@ class MapDownloadPromptPolicyTest {
     private val ready = MapPromptInputs(
         rider = berlin,
         riderCovered = false,
+        riderMoving = false,
         usesAutomaticMap = true,
         suggestMaps = true,
         snoozedUntilMs = 0,
@@ -53,6 +54,8 @@ class MapDownloadPromptPolicyTest {
             "no position" to ready.copy(rider = null),
             "coverage unknown" to ready.copy(riderCovered = null),
             "already covered" to ready.copy(riderCovered = true),
+            "moving" to ready.copy(riderMoving = true),
+            "moving during a download" to ready.copy(riderMoving = true, downloads = download("de-berlin", RegionDownloadStatus.DOWNLOADING)),
             "own map source" to ready.copy(usesAutomaticMap = false),
             "do not remind" to ready.copy(suggestMaps = false),
             "snoozed" to ready.copy(snoozedUntilMs = 1_001),
@@ -83,6 +86,15 @@ class MapDownloadPromptPolicyTest {
         val running = ready.copy(downloads = download("de-berlin", RegionDownloadStatus.DOWNLOADING), suggestMaps = false, online = false)
         assertEquals("de-berlin", (MapDownloadPromptPolicy.evaluate(running) as MapDownloadPrompt.InProgress).progress.regionId)
         assertEquals(MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(running.copy(hiddenProgressIds = setOf("de-berlin"))))
+    }
+
+    @Test
+    fun aStoppedDownloadIsOnlyMentionedWhileRemindersAreOn() {
+        listOf(RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED).forEach { status ->
+            val stopped = ready.copy(downloads = download("de-berlin", status))
+            assertTrue(MapDownloadPromptPolicy.evaluate(stopped) is MapDownloadPrompt.InProgress)
+            assertEquals(MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(stopped.copy(suggestMaps = false)))
+        }
     }
 
     @Test

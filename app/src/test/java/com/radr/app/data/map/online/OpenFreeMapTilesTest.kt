@@ -10,6 +10,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.SocketException
 
 class OpenFreeMapTilesTest {
 
@@ -19,6 +20,8 @@ class OpenFreeMapTilesTest {
     private var online = true
     private var now = 1_000_000_000L
     private var covered = false
+    private var listCode = 200
+    private var list: String? = null
 
     private val client = OkHttpClient.Builder()
         .addInterceptor(OpenFreeMapTiles({ _, _, _ -> covered }, nowMs = { now }))
@@ -27,7 +30,7 @@ class OpenFreeMapTilesTest {
             requested += url
             if (!online) throw IOException("offline")
             val (code, body) = when {
-                url == OpenFreeMapTiles.TILE_JSON_URL -> 200 to """{"tiles":["$tileHost/planet/$build/{z}/{x}/{y}.pbf"]}"""
+                url == OpenFreeMapTiles.TILE_JSON_URL -> listCode to (list ?: """{"tiles":["$tileHost/planet/$build/{z}/{x}/{y}.pbf"]}""")
                 "/$build/" in url -> 200 to "tile"
                 "openfreemap" in url -> 404 to ""
                 else -> 200 to "other"
@@ -97,6 +100,31 @@ class OpenFreeMapTilesTest {
         requested.clear()
         assertThrows(IOException::class.java) { tile() }
         assertEquals("https://tiles.openfreemap.org/planet/20261220_pt/14/11744/7600.pbf", requested.last())
+    }
+
+    @Test
+    fun aBadTileListIsAnErrorMapLibreRetries() {
+        listCode = 503
+        assertThrows(SocketException::class.java) { tile() }
+        listCode = 200
+        list = "<html>Sign in to this Wi-Fi</html>"
+        assertThrows(SocketException::class.java) { tile() }
+        list = null
+        online = false
+        assertThrows(SocketException::class.java) { tile() }
+        online = true
+        tile().use { assertEquals("tile", it.body.string()) }
+    }
+
+    @Test
+    fun aMissingTileIsRetriedWhenTheNewAddressCannotBeRead() {
+        tile().close()
+        build = "20261227_pt"
+        now += 60L * 60 * 1000
+        listCode = 503
+        assertThrows(SocketException::class.java) { tile() }
+        listCode = 200
+        tile().use { assertEquals("tile", it.body.string()) }
     }
 
     @Test

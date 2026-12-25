@@ -143,7 +143,7 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
     val stopped = progress.status == RegionDownloadStatus.PAUSED || progress.status == RegionDownloadStatus.FAILED
     val barModifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
     BottomCard {
-        CardTitle("Downloading ${progress.displayName}")
+        CardTitle(progressTitle(progress))
         CardBody(statusLine(progress), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (progress.status == RegionDownloadStatus.VERIFYING || progress.status == RegionDownloadStatus.EXTRACTING) {
             LinearProgressIndicator(modifier = barModifier)
@@ -178,6 +178,12 @@ private fun CardBody(text: String, modifier: Modifier = Modifier) {
 
 private fun sizeLine(entry: RegionCatalogEntry): String =
     "${RadrFormat.storage(entry.resolvedDownloadBytes)} download, ${RadrFormat.storage(entry.resolvedInstallBytes)} on your phone"
+
+internal fun progressTitle(progress: RegionDownloadProgress): String = when (progress.status) {
+    RegionDownloadStatus.PAUSED -> "${progress.displayName} download is paused"
+    RegionDownloadStatus.FAILED -> "${progress.displayName} did not download"
+    else -> "Downloading ${progress.displayName}"
+}
 
 internal fun statusLine(progress: RegionDownloadProgress): String {
     val percent = (progress.progressFraction * 100).toInt()
