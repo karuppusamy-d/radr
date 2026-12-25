@@ -29,6 +29,7 @@ import com.radr.app.data.navigation.BackendProxyAuthProvider
 import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
+import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OfflineFirstGeocoder
 import com.radr.app.data.navigation.OnlineTrial
@@ -45,6 +46,7 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
+import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.PhoneSidecarTransport
@@ -83,7 +85,12 @@ internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogCl
 private fun EntitlementRepository.purchaseHeaders(expectedSubject: String) = BackendProxyAuthHeaders()
 
 // Manual DI root shared by the activity, view model, and NavigationService (one instance per process).
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    val liveLocations: LocationProvider = FusedLocationProviderAdapter(context.applicationContext),
+    sidecar: PhoneSidecarTransport? = null,
+    routing: RoutingProvider? = null,
+) {
     private val appContext = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -135,7 +142,7 @@ class AppContainer(context: Context) {
         settingsRepository = settingsRepository,
         scope = appScope,
     )
-    val sidecarTransport: PhoneSidecarTransport by lazy { WearablePhoneSidecarTransport(appContext) }
+    val sidecarTransport: PhoneSidecarTransport by lazy { sidecar ?: WearablePhoneSidecarTransport(appContext) }
 
     val installedRegions = InstalledRegions(offlineRegionStore)
     val mapCoverage = OfflineMapCoverage(installedRegions::files)
@@ -163,7 +170,7 @@ class AppContainer(context: Context) {
     private val pmtilesPlaces = PmtilesPlaceSearch(mapCoverage, installedRegions::files)
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
-    val routingProvider: RoutingProvider = FallbackRoutingProvider(
+    val routingProvider: RoutingProvider = routing ?: FallbackRoutingProvider(
         online = when {
             stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
             backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)

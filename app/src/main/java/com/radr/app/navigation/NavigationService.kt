@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import com.radr.app.appContainer
 import com.radr.app.data.map.corridor.PmtilesCorridorExtractor
 import com.radr.app.data.navigation.ActiveRouteStore
-import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.ReplayLocationProvider
 import com.radr.app.data.navigation.ReplayNavigationEngine
@@ -250,8 +249,9 @@ class NavigationService : Service() {
         clearLiveState()
         // Only real GPS rides go into the ride log; replays are simulations.
         if (useLiveGps) rideRecorder.start(route.riderProfile, route.destinationLabel)
+        val container = applicationContext.appContainer
         val locationProvider = if (useLiveGps) {
-            FusedLocationProviderAdapter(applicationContext)
+            container.liveLocations
         } else {
             ReplayLocationProvider(
                 fixes = ReplayNavigationEngine.fixesAlongRoute(route),
@@ -262,7 +262,6 @@ class NavigationService : Service() {
             locationProvider = locationProvider,
             scope = serviceScope,
         )
-        val container = applicationContext.appContainer
         val transport = container.sidecarTransport
         corridorExtractor?.close()
         val extractor = PmtilesCorridorExtractor { center -> container.mapCoverage.bestFileFor(center) }
@@ -384,9 +383,9 @@ class NavigationService : Service() {
         rerouter = null
         rerouteNote = null
 
-        val locationProvider = FusedLocationProviderAdapter(applicationContext)
-        val idleEngine = ReplayNavigationEngine(locationProvider = locationProvider, scope = serviceScope)
         val container = applicationContext.appContainer
+        val locationProvider = container.liveLocations
+        val idleEngine = ReplayNavigationEngine(locationProvider = locationProvider, scope = serviceScope)
         val transport = container.sidecarTransport
         corridorExtractor?.close()
         val extractor = PmtilesCorridorExtractor { center -> container.mapCoverage.bestFileFor(center) }
