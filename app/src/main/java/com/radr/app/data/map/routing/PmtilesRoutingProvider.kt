@@ -10,6 +10,7 @@ import com.radr.app.data.map.pmtiles.PmtilesArchivePool
 import com.radr.app.data.map.pmtiles.PmtilesHeader
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.joinLegs
@@ -52,6 +53,7 @@ class PmtilesRoutingProvider(
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
         stops: List<RouteStop>,
+        avoid: RouteAvoid,
     ): Result<NavigationRoute> = withContext(Dispatchers.Default) {
         try {
             Result.success(
@@ -60,9 +62,9 @@ class PmtilesRoutingProvider(
                     val legs = ends.mapIndexed { i, end ->
                         val from = if (i == 0) origin else ends[i - 1].point
                         // The rider pulls over at a stop, so they can leave it either way.
-                        routeLocked(from, end.point, end.label, profile, originHeadingDegrees.takeIf { i == 0 })
+                        routeLocked(from, end.point, end.label, profile, originHeadingDegrees.takeIf { i == 0 }, avoid.highways)
                     }
-                    joinLegs(legs, stops)
+                    joinLegs(legs, stops).copy(avoid = avoid, tollsUnchecked = avoid.tolls && profile != RiderProfile.BICYCLE)
                 },
             )
         } catch (e: CancellationException) {
@@ -83,7 +85,7 @@ class PmtilesRoutingProvider(
         cached = null
     }
 
-    private suspend fun routeLocked(origin: GeoPoint, destination: GeoPoint, label: String, profile: RiderProfile, heading: Double?): NavigationRoute {
+    private suspend fun routeLocked(origin: GeoPoint, destination: GeoPoint, label: String, profile: RiderProfile, heading: Double?, avoidHighways: Boolean): NavigationRoute {
         val archives = archivesFor(origin, destination)
         if (archives.isEmpty()) throw IllegalStateException("Start or destination is outside the installed offline maps")
         val key = archives.map { it.key }
@@ -111,7 +113,7 @@ class PmtilesRoutingProvider(
         suspend fun routeWith(detail: Set<Long>): NavigationRoute? {
             val graph = cached?.takeIf { it.key == key && it.zoom == z && it.tiles.containsAll(tiles) && it.detailed.containsAll(detail) }
                 ?: buildGraph(key, archives, z, tiles, detail).also { cached = it }
-            return graph.router.route(ox, oy, dx, dy, profile, heading)?.let { graph.router.toNavigationRoute(it, label, profile) }
+            return graph.router.route(ox, oy, dx, dy, profile, heading, avoidHighways)?.let { graph.router.toNavigationRoute(it, label, profile) }
         }
         val route = if (isLong) {
             routeWith(nearEnds) ?: routeWith(tiles)

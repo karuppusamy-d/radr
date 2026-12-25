@@ -13,6 +13,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.sidecar.PhoneSidecarTransport
@@ -100,6 +101,7 @@ class FakeRouting : RoutingProvider {
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
         stops: List<RouteStop>,
+        avoid: RouteAvoid,
     ): Result<NavigationRoute> {
         requestedStops += stops.map { it.label }
         if (fails) return Result.failure(IOException("No road there."))

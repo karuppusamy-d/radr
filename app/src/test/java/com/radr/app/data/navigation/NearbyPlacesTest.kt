@@ -129,4 +129,31 @@ class NearbyPlacesTest {
         distanceMeters = meters,
         score = 0.0,
     )
+
+    private fun pump(id: Long, name: String, lat: Double, lon: Double) = toilet(id, name, 1.0).copy(location = LatLon(lat, lon))
+
+    @Test
+    fun placesAlongTheRouteAreSortedByHowFarOffTheRoadTheyAre() = runTest {
+        val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))
+        val nearby = NearbyPlaces { _, _, _, _ ->
+            Result.success(listOf(pump(1, "Far town", 10.1, 78.2), pump(2, "One km off", 10.02, 78.009), pump(3, "On the road", 10.15, 78.0001)))
+        }
+
+        val found = nearby.findAlong(NearbyPlace.FUEL, road).getOrThrow()
+
+        assertEquals(listOf("On the road", "One km off"), found.map { it.place.title })
+        assertEquals(16_700.0, found[0].offset!!.alongMeters, 100.0)
+        assertEquals(985.0, found[1].offset!!.offMeters, 20.0)
+        assertEquals("every row needs its own key", 2, found.map { it.place.id }.toSet().size)
+    }
+
+    @Test
+    fun oneRegionThatCannotBeReadDoesNotHideTheOthers() = runTest {
+        val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))
+        var asked = 0
+        val partly = NearbyPlaces { _, _, _, _ -> if (asked++ == 0) Result.failure(IllegalStateException()) else Result.success(listOf(pump(1, "Pump", 10.1, 78.0))) }
+        assertEquals(1, partly.findAlong(NearbyPlace.FUEL, road).getOrThrow().size)
+        val none = NearbyPlaces { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled("maps")) }
+        assertEquals("Download this region in Offline Maps to find fuel stations near you.", none.findAlong(NearbyPlace.FUEL, road).exceptionOrNull()?.message)
+    }
 }

@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
@@ -36,6 +37,7 @@ class StadiaValhallaRoutingProvider(
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
         stops: List<RouteStop>,
+        avoid: RouteAvoid,
     ): Result<NavigationRoute> = withContext(Dispatchers.IO) {
         val useDirectDebugKey = apiKey.isNotBlank()
         val activeProxy = proxyConfig?.takeIf { it.isConfigured }
@@ -46,7 +48,7 @@ class StadiaValhallaRoutingProvider(
         }
 
         runCatching {
-            val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees, rideStyle, stops)
+            val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees, rideStyle, stops, avoid)
                 .toRequestBody(JSON_MEDIA_TYPE)
             val requestBuilder = Request.Builder().post(requestBody)
             if (useDirectDebugKey) {
@@ -69,7 +71,7 @@ class StadiaValhallaRoutingProvider(
                     destinationLabel = destinationLabel,
                     profile = profile,
                     stops = stops,
-                ).copy(rideStyle = rideStyle.forProfile(profile))
+                ).copy(rideStyle = rideStyle.forProfile(profile), avoid = avoid)
             }
         }
     }

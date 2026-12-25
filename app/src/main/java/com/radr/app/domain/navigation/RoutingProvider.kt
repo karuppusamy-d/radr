@@ -14,6 +14,7 @@ interface RoutingProvider {
         rideStyle: RideStyle = RideStyle.BALANCED,
         // Places to visit on the way, in riding order.
         stops: List<RouteStop> = emptyList(),
+        avoid: RouteAvoid = RouteAvoid(),
     ): Result<NavigationRoute>
 }
 
@@ -22,4 +23,5 @@ internal suspend fun RoutingProvider.reroute(route: NavigationRoute, here: GeoPo
         here, route.geometry.last(), route.destinationLabel, route.riderProfile, heading,
         rideStyle = route.fallbackFrom ?: route.rideStyle,
         stops = stops,
+        avoid = route.avoid,
     )

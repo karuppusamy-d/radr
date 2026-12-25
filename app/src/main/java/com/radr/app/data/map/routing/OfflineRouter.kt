@@ -88,7 +88,9 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
         return bestPerEdge.filter { it.distanceM <= nearest + SNAP_SLACK_M }.sortedBy { it.distanceM }.take(MAX_SNAP_CANDIDATES)
     }
 
-    fun route(originX: Double, originY: Double, destX: Double, destY: Double, profile: RiderProfile, originHeading: Double? = null): List<Leg>? {
+    fun route(originX: Double, originY: Double, destX: Double, destY: Double, profile: RiderProfile, originHeading: Double? = null, avoidHighways: Boolean = false): List<Leg>? {
+        // Never faster than the real speed, so the straight-line estimate below still holds.
+        fun costSpeed(edge: Int): Double = graph.speedMps(edge, profile) / if (avoidHighways) highwayFactor(graph.edgeClass[edge]) else 1.0
         val origins = snap(originX, originY, profile)
         val targets = snap(destX, destY, profile)
         if (origins.isEmpty() || targets.isEmpty()) return null
@@ -110,7 +112,7 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
         }
 
         for ((i, o) in origins.withIndex()) {
-            val speed = graph.speedMps(o.edge, profile)
+            val speed = costSpeed(o.edge)
             val penalty = o.distanceM * SNAP_PENALTY_S_PER_M
             for (reverse in 0..1) {
                 if (!graph.canTraverse(o.edge, reverse == 1, profile)) continue
@@ -129,7 +131,7 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
         // Ways into each destination snap: from the edge's start walking forward, or from its end walking back.
         val tailsAt = HashMap<Int, MutableList<Triple<Int, Boolean, Double>>>()
         for ((j, t) in targets.withIndex()) {
-            val speed = graph.speedMps(t.edge, profile)
+            val speed = costSpeed(t.edge)
             val penalty = t.distanceM * SNAP_PENALTY_S_PER_M
             if (graph.canTraverse(t.edge, false, profile)) {
                 tailsAt.getOrPut(graph.edgeFrom[t.edge]) { ArrayList() }.add(Triple(j, false, t.alongM / speed + penalty))
@@ -148,7 +150,7 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
             if (o.edge != t.edge) continue
             val reverse = t.alongM < o.alongM
             if (!graph.canTraverse(o.edge, reverse, profile)) continue
-            val cost = abs(t.alongM - o.alongM) / graph.speedMps(o.edge, profile) +
+            val cost = abs(t.alongM - o.alongM) / costSpeed(o.edge) +
                 (o.distanceM + t.distanceM) * SNAP_PENALTY_S_PER_M + startPenalty[i][if (reverse) 1 else 0]
             if (cost < best) {
                 best = cost
@@ -177,7 +179,7 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
                 val next = graph.adjEntry[k]
                 val e = next ushr 1
                 if (!graph.canTraverse(e, (next and 1) == 1, profile) || bannedTurns.isBanned(s, next, profile)) continue
-                val ng = g[s] + turnCost(s, arrival[s], next) + graph.edgeLengthM[e] / graph.speedMps(e, profile)
+                val ng = g[s] + turnCost(s, arrival[s], next) + graph.edgeLengthM[e] / costSpeed(e)
                 if (ng < g[next]) {
                     g[next] = ng
                     prev[next] = s
@@ -210,6 +212,13 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
         for (k in 1 until chain.size) legs.add(fullLeg(chain[k] ushr 1, (chain[k] and 1) == 1))
         legs.add(endLeg(targets[bestTarget], bestTargetReverse))
         return legs.filter { it.xs.size >= 2 }
+    }
+
+    // National highways are mapped as trunk roads in much of India, so they count as well.
+    private fun highwayFactor(road: RoadClass): Double = when (road) {
+        RoadClass.MOTORWAY, RoadClass.MOTORWAY_LINK -> AVOID_MOTORWAY_FACTOR
+        RoadClass.TRUNK, RoadClass.TRUNK_LINK -> AVOID_TRUNK_FACTOR
+        else -> 1.0
     }
 
     private fun head(state: Int): Int = if ((state and 1) == 1) graph.edgeFrom[state ushr 1] else graph.edgeTo[state ushr 1]
@@ -409,6 +418,10 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
         private const val SNAP_SLACK_M = 25.0
         private const val MAX_SNAP_CANDIDATES = 6
         private const val SNAP_PENALTY_S_PER_M = 0.5
+
+        // How much longer an avoided road may count: a detour is taken unless it is far slower than the highway.
+        private const val AVOID_MOTORWAY_FACTOR = 6.0
+        private const val AVOID_TRUNK_FACTOR = 3.0
         // Starting across or against the rider's course costs up to this much, so the route begins on the road and direction they are on.
         private const val HEADING_PENALTY_S = 300.0
         private const val HEADING_FREE_DEG = 30.0

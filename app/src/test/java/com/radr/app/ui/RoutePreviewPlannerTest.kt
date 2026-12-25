@@ -7,6 +7,7 @@ import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
@@ -45,6 +46,7 @@ class RoutePreviewPlannerTest {
             originHeadingDegrees: Double?,
             rideStyle: RideStyle,
             stops: List<RouteStop>,
+            avoid: RouteAvoid,
         ): Result<NavigationRoute> {
             requests += rideStyle
             origins += origin

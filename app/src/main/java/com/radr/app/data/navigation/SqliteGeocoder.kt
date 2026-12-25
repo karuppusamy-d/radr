@@ -10,6 +10,10 @@ import kotlinx.coroutines.CancellationException
 import java.util.Locale
 import kotlin.math.roundToInt
 
+// Turns a map or database kind such as "charging_station" into words.
+internal fun placeTypeLabel(kind: String): String =
+    if (kind == "atm") "ATM" else kind.trim().ifEmpty { "place" }.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
+
 // Adapts the offline SQLite FTS5 place search to the app Geocoder contract; the lambda primary constructor keeps unit tests free of native SQLite loading.
 class SqliteGeocoder(
     private val searchPlaces: suspend (query: String, focus: LatLon?, limit: Int) -> Result<List<PlaceSearchResult>>,
@@ -54,13 +58,7 @@ class SqliteGeocoder(
             val typeLabel = when {
                 result.category == "street" -> "Street"
                 result.category == "address" -> "Address"
-                result.kind == "atm" -> "ATM"
-                else -> result.kind
-                    .trim()
-                    .ifEmpty { result.category.trim() }
-                    .ifEmpty { "place" }
-                    .replace('_', ' ')
-                    .replaceFirstChar { it.titlecase(Locale.ROOT) }
+                else -> placeTypeLabel(result.kind.trim().ifEmpty { result.category.trim() })
             }
             val context = result.context?.trim()?.takeIf { it.isNotEmpty() }
             // Generic POIs already use the category label as their title, so lead with the context instead of repeating it.
