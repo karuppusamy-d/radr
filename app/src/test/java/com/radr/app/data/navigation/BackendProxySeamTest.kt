@@ -67,6 +67,30 @@ class BackendProxySeamTest {
         }
     }
 
+    @Test
+    fun routingAndSearchReportTheFreeRequestsLeft() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/") { exchange ->
+            exchange.requestBody.close()
+            exchange.responseHeaders.add("X-Radr-Quota-Remaining", if (exchange.requestURI.path == "/v1/route") "0" else "4")
+            exchange.responseHeaders.add("X-Radr-Quota-Reset", "2027-01-01T00:00:00.000Z")
+            exchange.sendResponseHeaders(403, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val trial = OnlineTrial(MemoryUsedUpTrialStore(), now = { 0 }) { "rider" }
+            val proxy = BackendProxyConfig("http://127.0.0.1:${server.address.port}", trial = trial)
+            StadiaValhallaRoutingProvider("", proxyConfig = proxy)
+                .computeRoute(GeoPoint(13.058, 80.254), GeoPoint(13.06, 80.258), "Marina", RiderProfile.BICYCLE)
+            assertEquals(false, trial.hasRequestsLeft())
+            StadiaPeliasGeocoder("", proxyConfig = proxy).search("Marina", null)
+            assertEquals(true, trial.hasRequestsLeft())
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private fun stubClient(
         responseJson: String,
         code: Int = 200,

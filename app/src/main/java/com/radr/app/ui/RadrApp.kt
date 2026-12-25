@@ -85,6 +85,9 @@ enum class RadrTab(val title: String, val icon: ImageVector) {
     SETTINGS("Settings", RadrIcons.Settings),
 }
 
+// Long enough for a first fix in the open, short enough not to look stuck under a roof.
+private const val FIRST_FIX_WAIT_MS = 5_000L
+
 private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
 
 @Composable
@@ -720,11 +723,24 @@ fun RadrApp(
             delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
             fixesStopped = true
         }
+        val sharedAt = remember(incoming) { System.currentTimeMillis() }
+        var waitedForFix by remember(incoming) { mutableStateOf(false) }
+        // Null until checked, so a place is never planned before it is known whether that costs a request.
+        var usesTrial by remember(incoming, entitlement, account) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(incoming) {
+            delay(FIRST_FIX_WAIT_MS)
+            waitedForFix = true
+        }
+        LaunchedEffect(incoming, entitlement, account) { usesTrial = app.routeUsesTrial() }
+        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
+            awaitingPosition(currentFix, sharedAt, waitedForFix)
         IncomingLocationHandler(
             shared = incoming,
             // Speed from the ride alone misses a rider who is moving without a route.
             moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
             navigating = isNavigating,
+            ready = !awaitingPosition && usesTrial != null,
+            usesTrial = usesTrial == true,
             actions = IncomingLocationActions(
                 onOpen = { shared ->
                     openTab(RadrTab.EXPLORE)

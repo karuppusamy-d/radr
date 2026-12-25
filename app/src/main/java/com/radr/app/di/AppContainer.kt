@@ -30,6 +30,8 @@ import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OfflineFirstGeocoder
+import com.radr.app.data.navigation.OnlineTrial
+import com.radr.app.data.navigation.PreferencesUsedUpTrialStore
 import com.radr.app.data.navigation.SqliteGeocoder
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.navigation.StadiaValhallaRoutingProvider
@@ -110,8 +112,12 @@ class AppContainer(context: Context) {
     val proxyAuth: BackendProxyAuthProvider = proxySession?.provider()
         ?: BackendProxyAuthProvider { throw IOException("Online access is unavailable in this build.") }
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
+    val onlineTrial = OnlineTrial(
+        store = PreferencesUsedUpTrialStore(lazy { appContext.getSharedPreferences("online_trial", Context.MODE_PRIVATE) }),
+        account = { proxySession?.subjects?.first() },
+    )
     private val backendProxyConfig = proxySession?.let {
-        BackendProxyConfig(baseUrl = proxyUrl.toString(), authProvider = it.provider(entitlements::purchaseHeaders))
+        BackendProxyConfig(baseUrl = proxyUrl.toString(), authProvider = it.provider(entitlements::purchaseHeaders), trial = onlineTrial)
     }
     val regionCatalogClient: RegionCatalogClient = CachingRegionCatalogClient(
         remote = backendProxyConfig?.createRegionCatalogClient(),

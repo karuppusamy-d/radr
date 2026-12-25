@@ -57,6 +57,7 @@ class StadiaValhallaRoutingProvider(
             }
 
             httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (!useDirectDebugKey) activeProxy?.recordTrial(response)
                 val body = response.body.string()
                 if (!response.isSuccessful) {
                     throw IOException("Valhalla routing failed with HTTP ${response.code}")

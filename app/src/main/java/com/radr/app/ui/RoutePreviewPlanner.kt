@@ -7,7 +7,9 @@ import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
@@ -45,9 +47,10 @@ internal enum class SharedStartStep { START, WAIT_FOR_GPS, PLAN_FROM_HERE }
 
 private const val NEAR_START_METERS = 200.0
 
-internal fun sharedStartStep(start: GeoPoint, here: GeoPoint?): SharedStartStep = when {
-    here == null -> SharedStartStep.WAIT_FOR_GPS
-    ReplayNavigationEngine.haversineMeters(here, start) <= NEAR_START_METERS -> SharedStartStep.START
+// Without a new fix the phone answers with its last one, which can be from hours ago and far away.
+internal fun sharedStartStep(start: GeoPoint, here: LocationFix?, nowEpochMs: Long): SharedStartStep = when {
+    here == null || nowEpochMs - here.timestampEpochMs > RiderSafetyPolicy.FIX_MAX_AGE_MS -> SharedStartStep.WAIT_FOR_GPS
+    ReplayNavigationEngine.haversineMeters(here.point, start) <= NEAR_START_METERS -> SharedStartStep.START
     else -> SharedStartStep.PLAN_FROM_HERE
 }
 

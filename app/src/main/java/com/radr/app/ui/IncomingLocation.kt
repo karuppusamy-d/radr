@@ -10,20 +10,28 @@ import androidx.compose.runtime.LaunchedEffect
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.data.share.SharedPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.SearchResult
 import java.util.Locale
 
-internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
+internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
 
 // A share never changes or ends a ride by itself, and waits for a moving rider unless they turned Motion Search Lockout off.
-internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: Boolean): IncomingStep = when {
+internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: Boolean, ready: Boolean = true, usesTrial: Boolean = false): IncomingStep = when {
     shared == null -> IncomingStep.NONE
     moving -> IncomingStep.WAIT_UNTIL_STOPPED
+    !ready -> IncomingStep.NONE
     shared == SharedLocation.Unreadable -> IncomingStep.SAY_UNREADABLE
     shared == SharedLocation.ShortLink -> IncomingStep.EXPLAIN_SHORT_LINK
     navigating -> IncomingStep.ASK_ABOUT_RIDE
+    // Planning spends one of the free online requests, and another app or web page may have sent this.
+    usesTrial && shared is SharedLocation.Place -> IncomingStep.ASK_BEFORE_PLANNING
     else -> IncomingStep.OPEN
 }
+
+// Only a fix taken since the share arrived tells whether the rider is moving now. The wait ends, so a share still opens without GPS.
+internal fun awaitingPosition(fix: LocationFix?, sharedAtEpochMs: Long, waited: Boolean): Boolean =
+    !waited && (fix == null || fix.timestampEpochMs < sharedAtEpochMs)
 
 // A second share Radr cannot read must not cost the rider the place that is still waiting.
 internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): SharedLocation =
@@ -55,8 +63,15 @@ internal class IncomingLocationActions(
 )
 
 @Composable
-internal fun IncomingLocationHandler(shared: SharedLocation?, moving: Boolean, navigating: Boolean, actions: IncomingLocationActions) {
-    val step = incomingStep(shared, moving, navigating)
+internal fun IncomingLocationHandler(
+    shared: SharedLocation?,
+    moving: Boolean,
+    navigating: Boolean,
+    ready: Boolean,
+    usesTrial: Boolean,
+    actions: IncomingLocationActions,
+) {
+    val step = incomingStep(shared, moving, navigating, ready, usesTrial)
     LaunchedEffect(shared, step) {
         when (step) {
             IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify("Shared place received. It opens when you stop.")
@@ -103,6 +118,28 @@ internal fun IncomingLocationHandler(shared: SharedLocation?, moving: Boolean, n
                             }) { Text("Save") }
                         }
                         TextButton(onClick = actions.onDone) { Text("Keep riding") }
+                    }
+                },
+            )
+        }
+        IncomingStep.ASK_BEFORE_PLANNING -> (shared as? SharedLocation.Place)?.let { place ->
+            AlertDialog(
+                onDismissRequest = actions.onDone,
+                title = { Text("Shared place") },
+                text = { Text("${place.destination.title()}\n\nPlanning a route can use one of your free online requests for this month.") },
+                confirmButton = {
+                    Button(onClick = {
+                        actions.onOpen(place)
+                        actions.onDone()
+                    }) { Text("Plan route") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            actions.onSave(place.destination)
+                            actions.onDone()
+                        }) { Text("Save") }
+                        TextButton(onClick = actions.onDone) { Text("Close") }
                     }
                 },
             )

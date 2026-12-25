@@ -6,9 +6,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import com.radr.app.BuildConfig
 import com.radr.app.appContainer
 import com.radr.app.data.account.InvalidSessionException
 import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.CoverageLevel
 import com.radr.app.data.map.InstalledRegion
 import com.radr.app.data.map.MapBounds
@@ -323,6 +325,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun planFromHere() = planner.planFromHere()
 
+    // Debug builds with their own map key go online without the monthly limit.
+    suspend fun routeUsesTrial(): Boolean =
+        BuildConfig.STADIA_MAPS_API_KEY.isBlank() && !entitlement.value.hasAccess(ProFeature.ONLINE_STADIA_ROUTING) &&
+            withContext(Dispatchers.IO) { container.onlineTrial.hasRequestsLeft() }
+
     fun planShared(place: SharedLocation.Place) {
         planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start)
         if (place.skippedStops > 0) notify("Radr plans one leg at a time, so the stops in between were left out.")
@@ -477,7 +484,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val start = plan.value.takeIf { it.route == route }?.start?.point
         if (!useLiveGps || start == null) return launchRide(route, useLiveGps)
         launch {
-            val step = sharedStartStep(start, freshOrigin())
+            val step = sharedStartStep(start, freshFix(), System.currentTimeMillis())
             if (plan.value.route != route) return@launch
             when (step) {
                 SharedStartStep.START -> launchRide(route, useLiveGps)
