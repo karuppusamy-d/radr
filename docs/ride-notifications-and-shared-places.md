@@ -26,7 +26,7 @@ Both switches are in Settings > Navigation & Rider.
 - End Ride needs a second tap in both views, because the screen stays on and one stray touch in a pocket would end the ride.
 - Android keeps the permission to show above the lock screen when the app crashes or the phone rotates. A new controller therefore treats a locked phone as locked until the ride and the setting are known.
 - Android does not always tell an activity in front that the phone was locked or unlocked, so the controller also checks twice a second while Radr is on screen and a ride may show above the lock screen.
-- The activity content is hidden when the screen turns off and shown again after the first new frame, so the full app cannot flash above the lock screen. An open dialog or sheet is a separate window and is not covered; it can show for a moment on waking, until the locked view replaces it.
+- The activity content is hidden when the screen turns off and shown again after the first new frame, so the full app cannot flash above the lock screen. Open dialogs, sheets and menus are separate windows, so they are hidden in the same step.
 - Above the lock screen the phone's own screen timeout applies. Otherwise a message that wakes a phone in a pocket would leave the map lit.
 - Android has no public way to draw a map on the always-on display, and full-screen intents are reserved for calls and alarms.
 

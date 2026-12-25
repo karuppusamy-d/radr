@@ -1,10 +1,12 @@
 package com.radr.app.ui.ride
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
 import android.os.Build
 import android.view.View
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +101,7 @@ class RideLockScreenController(private val window: LockWindow) {
 
 class ActivityLockWindow(private val activity: Activity) : LockWindow {
     private val keyguard = activity.getSystemService(KeyguardManager::class.java)
+    private var hiddenDialogs = emptyList<View>()
 
     override val isKeyguardLocked: Boolean get() = keyguard?.isKeyguardLocked == true
 
@@ -114,6 +117,34 @@ class ActivityLockWindow(private val activity: Activity) : LockWindow {
 
     override fun setContentHidden(hidden: Boolean) {
         activity.findViewById<View>(android.R.id.content)?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        if (hidden) {
+            val open = openDialogs().filter { it.visibility == View.VISIBLE }
+            open.forEach { it.visibility = View.INVISIBLE }
+            hiddenDialogs += open
+        } else {
+            hiddenDialogs.forEach { it.visibility = View.VISIBLE }
+            hiddenDialogs = emptyList()
+        }
+    }
+
+    // Dialogs, sheets and menus are windows of their own, so hiding the activity's content does not hide them.
+    private fun openDialogs(): List<View> {
+        val main = activity.window.decorView
+        val owners = listOfNotNull(main.windowParams?.token, main.windowToken)
+        return allWindows().filter { it !== main && it.windowParams?.token in owners }
+    }
+
+    private val View.windowParams get() = layoutParams as? WindowManager.LayoutParams
+
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun allWindows(): List<View> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return WindowInspector.getGlobalWindowViews()
+        // Android 9 and older have no public way to list windows; without one, only the main content is hidden.
+        return runCatching {
+            val global = Class.forName("android.view.WindowManagerGlobal")
+            val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null))
+            (views as List<*>).filterIsInstance<View>()
+        }.getOrDefault(emptyList())
     }
 
     override fun requestUnlock(onUnlocked: () -> Unit) {
