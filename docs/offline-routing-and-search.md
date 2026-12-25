@@ -26,6 +26,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 ## Road graph from tiles
 
 - **Source**: the Protomaps v4 `roads` layer. Routing needs zoom 14 or higher, because `oneway` is not present at zoom 13. The provider reads zoom 15 and drops to zoom 14 when the trip would need more than 1,600 tiles.
+- **Long trips**: from 30 km in a straight line, tiles more than 5 km from both ends contribute only through roads (tertiary and larger), because every street along the way outgrows a small phone's memory. If those roads do not connect, the provider tries again with every road. A shorter trip that still runs out of memory, for example across a dense city, is retried the same reduced way.
 - **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if it has vector tiles to zoom 14 or more. Where regions overlap, each tile is read from one region that fills it, so border roads are not doubled.
 - **Coordinates**: everything is converted to web-mercator units at zoom 15 with a 4,096 extent (about 0.29 m per unit at Chennai), so lines from neighbouring tiles share one space.
 - **Attributes**: `kind` and `kind_detail` pick a `RoadClass`; `name` falls back to `ref`; `oneway` (`yes`, `-1`); `is_bridge` or `is_tunnel` marks a line as layered. Roads with `access` `no` or `private`, steps, corridors, platforms, rail, ferries and airport lines are skipped.
@@ -140,5 +141,5 @@ Before turn costs, the Vandalur to Guindy route left the recorded one for its la
 - No turn restrictions or roundabout direction beyond what `oneway` encodes, so a route can include a turn that is banned on the ground.
 - Turn costs are the same everywhere; they do not yet favour left turns where traffic drives on the left, as in India.
 - Instructions use `ref` when a road has no name, so some read like "SHU88" rather than a local street name.
-- At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Only trips of about 20 km have been measured; graph build time and memory grow with the tile count, so long trips may be slow on a phone.
+- At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Bengaluru to Chennai (339 km) plans within a 128 MB heap, measured on a Mac JVM with an extract of the public Protomaps build; before, it failed on 256 MB. The routes stayed within 2% of the length found with every road loaded. The time on a phone has not been measured.
 - No live traffic.

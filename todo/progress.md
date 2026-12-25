@@ -13,7 +13,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Decide whether to open Google Maps short links after asking the rider. Google's terms leave it unclear, so it is not built.
 - [ ] Test Unlock on the locked ride view on Android 7 (API 25) with a PIN set; it uses other window flags there and has only been unit tested (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
 - [x] Cover open dialogs and sheets when the phone locks during a ride (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`). Android 9 and older use a private window list that has not been tested.
-- [ ] Make long offline routes need less memory. Bengaluru to Chennai (290 km) runs out on a 192 MB heap and is now refused as too far instead of crashing the app (`app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt`, `PmtilesRoutingProvider.kt`).
+- [x] Make long offline routes need less memory: Bengaluru to Chennai (339 km by road) now plans on a 128 MB heap, where it used to fail even on 256 MB (`app/src/main/java/com/radr/app/data/map/routing/PmtilesRoutingProvider.kt`).
 - [ ] Give `NavigationService` automated tests. The rules it follows are tested (`watchMapStop`, `syncUnits`), but not that the service applies them (`app/src/main/java/com/radr/app/navigation/NavigationService.kt`).
 - [ ] Lock the search field for a rider who is moving without a ride. The Motion Search Lockout only follows the ride's own speed (`app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `isMotionLocked`).
 - [ ] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxCodec.kt`).
@@ -83,7 +83,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] On-device router over the PMTiles `roads` layer (graph build, A* per profile, turn instructions), offline place search, online-then-offline fallbacks, distance-along-route progress, live-GPS rerouting with route revisions, and real-location planning with no default origin (`docs/offline-routing-and-search.md`).
 - [ ] Turn restrictions and roundabout direction: Protomaps tiles carry no restriction relations, so a route can use a banned turn (`data/map/routing/OfflineRouter.kt`).
 - [ ] Make turn costs depend on the driving side (cheaper left turns in India) so loops and left slips are preferred over crossing turns (`data/map/routing/OfflineRouter.kt`).
-- [ ] Measure graph build time and memory for long trips (60-350 km at zoom 14) on a mid-range phone, and add a hierarchical or highway-only pass if it is too slow (`data/map/routing/PmtilesRoutingProvider.kt`).
+- [ ] Time a long offline trip (100-350 km) on a mid-range phone. Memory was measured on a Mac JVM (`docs/offline-routing-and-search.md`); the time on a phone was not.
 - [ ] Prefer local street names over `ref` codes such as "SHU88" in instructions when a nearby segment carries a name.
 - [ ] Show a distinct rerouting state on the watch; today it sees `OFF_ROUTE` until the new route revision arrives.
 - [ ] Add a unit test for `NavigationService.watchForReroute` timing (4 s wait, 12 s cooldown); it is only covered on the emulator today.

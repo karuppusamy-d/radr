@@ -11,11 +11,13 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.floor
 
 class PmtilesRoutingProviderTest {
@@ -127,6 +129,51 @@ class PmtilesRoutingProviderTest {
         val alone = PmtilesRoutingProvider { listOf(first) }
         assertTrue(alone.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).isFailure)
         alone.close()
+    }
+
+    // A 36 km main road over 15 tiles; the middle tile is drawn by the caller.
+    private fun longRoad(middle: MvtTestLayer): Pair<File, List<TileCoord>> {
+        val tiles = List(15) { TileCoord(14, west.x / 2 + it, west.y / 2) }
+        val runs = tiles.mapIndexed { i, tile ->
+            PmtilesTestWriter.Run(tile, mvtTile(if (i == 7) middle else MvtTestLayer("roads").apply { line(primary, -64 to 2048, 4160 to 2048) }))
+        }
+        val file = tempFolder.newFile()
+        val first = PmtilesTestWriter.tileBounds(tiles.first())
+        val last = PmtilesTestWriter.tileBounds(tiles.last())
+        PmtilesTestWriter.write(file, runs, minZoom = 14, maxZoom = 14, bounds = doubleArrayOf(first[0], first[1], last[2], last[3]))
+        return file to tiles
+    }
+
+    private fun passes(file: File, tiles: List<TileCoord>, from: Int, to: Int, y: Int): Boolean = runBlocking {
+        val route = PmtilesRoutingProvider { listOf(file) }.use {
+            it.computeRoute(point(tiles[from], 1000, 2048), point(tiles[to], 3000, 2048), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
+        }
+        val latitude = point(tiles[7], 0, y).latitude
+        route.geometry.any { abs(it.latitude - latitude) < 1e-5 }
+    }
+
+    @Test
+    fun aLongTripReadsOnlyThroughRoadsAwayFromItsEnds() {
+        val (file, tiles) = longRoad(
+            MvtTestLayer("roads").apply {
+                line(primary, -64 to 2048, 500 to 2048, 500 to 100, 3500 to 100, 3500 to 2048, 4160 to 2048)
+                line(residential, 500 to 2048, 3500 to 2048)
+            },
+        )
+        assertTrue(passes(file, tiles, 0, 14, y = 100))
+        assertFalse("a short trip still knows the shortcut", passes(file, tiles, 5, 9, y = 100))
+    }
+
+    @Test
+    fun aLongTripFallsBackToSmallRoadsWhenNothingElseConnects() {
+        val (file, tiles) = longRoad(
+            MvtTestLayer("roads").apply {
+                line(primary, -64 to 2048, 500 to 2048)
+                line(residential, 500 to 2048, 500 to 1000, 3500 to 1000, 3500 to 2048)
+                line(primary, 3500 to 2048, 4160 to 2048)
+            },
+        )
+        assertTrue(passes(file, tiles, 0, 14, y = 1000))
     }
 
     @Test

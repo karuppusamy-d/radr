@@ -393,6 +393,7 @@ internal class RoadGraphBuilder(
         private val originX: Double
         private val originY: Double
         private val entries: LongArray
+        private val entryCount: Int
 
         init {
             var minX = Double.POSITIVE_INFINITY
@@ -434,8 +435,10 @@ internal class RoadGraphBuilder(
                     }
                 }
             }
-            entries = out.toArray()
-            entries.sort()
+            // Sorted where they are: this is the largest array of the build, and a trimmed copy would double it.
+            entries = out.backing
+            entryCount = out.size
+            entries.sort(0, entryCount)
         }
 
         private fun cell(value: Double, origin: Double): Int = floor((value - origin) / CELL).toInt()
@@ -448,11 +451,11 @@ internal class RoadGraphBuilder(
         fun forEachCell(action: (cellKey: Long, segs: IntArray, count: Int) -> Unit) {
             var buf = IntArray(64)
             var i = 0
-            while (i < entries.size) {
+            while (i < entryCount) {
                 val key = entries[i] ushr SEG_BITS
                 var count = 0
                 var last = -1
-                while (i < entries.size && entries[i] ushr SEG_BITS == key) {
+                while (i < entryCount && entries[i] ushr SEG_BITS == key) {
                     val seg = (entries[i] and SEG_MASK).toInt()
                     if (seg != last) {
                         if (count == buf.size) buf = buf.copyOf(count * 2)
@@ -470,14 +473,14 @@ internal class RoadGraphBuilder(
             val key = cellKeyOf(x, y)
             if (key < 0) return
             var lo = 0
-            var hi = entries.size
+            var hi = entryCount
             val target = key shl SEG_BITS
             while (lo < hi) {
                 val mid = (lo + hi) ushr 1
                 if (entries[mid] < target) lo = mid + 1 else hi = mid
             }
             var last = -1
-            while (lo < entries.size && entries[lo] ushr SEG_BITS == key) {
+            while (lo < entryCount && entries[lo] ushr SEG_BITS == key) {
                 val seg = (entries[lo] and SEG_MASK).toInt()
                 if (seg != last) out.add(seg)
                 last = seg
@@ -565,13 +568,12 @@ internal class LongBuilder(capacity: Int = 16) {
     private var data = LongArray(capacity.coerceAtLeast(4))
     var size = 0
         private set
+    val backing: LongArray get() = data
 
     fun add(value: Long) {
         if (size == data.size) data = data.copyOf(size * 2)
         data[size++] = value
     }
-
-    fun toArray(): LongArray = data.copyOf(size)
 }
 
 internal class BoolBuilder(capacity: Int = 16) {

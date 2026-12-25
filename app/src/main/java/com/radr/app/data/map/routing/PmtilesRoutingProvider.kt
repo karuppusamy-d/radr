@@ -92,15 +92,29 @@ class PmtilesRoutingProvider(
             throw IllegalStateException("Destination is too far for offline routing")
         }
 
-        val graphEntry = cached?.takeIf { it.key == key && it.zoom == z && it.tiles.containsAll(tiles) }
-            ?: buildGraph(key, archives, z, tiles).also { cached = it }
-        val router = graphEntry.router
-        val legs = router.route(ox, oy, dx, dy, profile, heading)
-            ?: throw IllegalStateException("No road route found in the offline map")
-        return router.toNavigationRoute(legs, label, profile)
+        // Every street along a long trip outgrows a small phone's memory, and only the ends need them.
+        val nearEnds = RoutingCorridor.near(tiles, z, ox, oy, dx, dy, DETAIL_RADIUS_M / mpu)
+        val isLong = straightM >= THROUGH_ROADS_FROM_M
+        suspend fun routeWith(detail: Set<Long>): NavigationRoute? {
+            val graph = cached?.takeIf { it.key == key && it.zoom == z && it.tiles.containsAll(tiles) && it.detailed.containsAll(detail) }
+                ?: buildGraph(key, archives, z, tiles, detail).also { cached = it }
+            return graph.router.route(ox, oy, dx, dy, profile, heading)?.let { graph.router.toNavigationRoute(it, label, profile) }
+        }
+        val route = if (isLong) {
+            routeWith(nearEnds) ?: routeWith(tiles)
+        } else {
+            try {
+                routeWith(tiles)
+            } catch (e: OutOfMemoryError) {
+                // A dense city can outgrow a small phone well below the long-trip distance.
+                routeWith(nearEnds)
+            }
+        }
+        return route ?: throw IllegalStateException("No road route found in the offline map")
     }
 
-    private suspend fun buildGraph(key: List<ArchiveKey>, archives: List<OpenArchive>, z: Int, tiles: Set<Long>): CachedGraph {
+    // Tiles outside the detailed ones only contribute through roads.
+    private suspend fun buildGraph(key: List<ArchiveKey>, archives: List<OpenArchive>, z: Int, tiles: Set<Long>, detailed: Set<Long>): CachedGraph {
         // Drop the previous graph first; two corridors of a large city do not fit comfortably in memory together.
         cached = null
         val lines = ArrayList<RoadLine>()
@@ -113,7 +127,7 @@ class PmtilesRoutingProvider(
                 val bytes = open.archive.readTile(z, x, y) ?: continue
                 val layer = MvtDecoder.decode(bytes, ROAD_LAYERS).layer(ROAD_LAYER) ?: continue
                 extent = layer.extent
-                PmtilesRoadReader.read(layer, z, x, y, lines)
+                PmtilesRoadReader.read(layer, z, x, y, lines, throughRoadsOnly = tile !in detailed)
             }
         }
         coroutineContext.ensureActive()
@@ -124,7 +138,7 @@ class PmtilesRoutingProvider(
             endpointTolerance = max(RoadGraphBuilder.DEFAULT_ENDPOINT_TOLERANCE, 4.0 * scale),
             mergeTolerance = RoadGraphBuilder.DEFAULT_MERGE_TOLERANCE * max(1.0, scale),
         ).build()
-        return CachedGraph(key, z, tiles, OfflineRouter(graph))
+        return CachedGraph(key, z, tiles, detailed, OfflineRouter(graph))
     }
 
     // One region that holds both ends is enough; a trip between regions reads every one of them.
@@ -148,7 +162,7 @@ class PmtilesRoutingProvider(
         return archives.filter { it.file in files }
     }
 
-    private class CachedGraph(val key: List<ArchiveKey>, val zoom: Int, val tiles: Set<Long>, val router: OfflineRouter)
+    private class CachedGraph(val key: List<ArchiveKey>, val zoom: Int, val tiles: Set<Long>, val detailed: Set<Long>, val router: OfflineRouter)
 
     companion object {
         private const val ROAD_LAYER = "roads"
@@ -158,6 +172,8 @@ class PmtilesRoutingProvider(
         const val MIN_ZOOM = 14
         const val PREFERRED_ZOOM = 15
         const val MAX_TILES = 1_600
+        private const val THROUGH_ROADS_FROM_M = 30_000.0
+        private const val DETAIL_RADIUS_M = 5_000.0
         private const val MARGIN_FRACTION = 0.3
         private const val MIN_MARGIN_M = 2_000.0
         private const val MAX_MARGIN_M = 10_000.0
@@ -194,6 +210,16 @@ internal object RoutingCorridor {
         return out
     }
 
+    // Tiles whose centre lies within the radius of either end.
+    fun near(tiles: Set<Long>, z: Int, ox: Double, oy: Double, dx: Double, dy: Double, radiusUnits: Double): Set<Long> {
+        val size = WorldUnits.unitsPerTile(z)
+        return tiles.filterTo(HashSet()) { tile ->
+            val cx = ((tile ushr 32).toInt() + 0.5) * size
+            val cy = ((tile and 0xFFFFFFFFL).toInt() + 0.5) * size
+            min(hypot(cx - ox, cy - oy), hypot(cx - dx, cy - dy)) <= radiusUnits
+        }
+    }
+
     private fun distanceToSegment(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
         val ex = bx - ax
         val ey = by - ay
@@ -205,7 +231,7 @@ internal object RoutingCorridor {
 
 // Protomaps v4 roads layer to world-unit RoadLines, clipped to the tile's own square so tile buffers do not duplicate roads.
 internal object PmtilesRoadReader {
-    fun read(layer: MvtLayer, z: Int, tileX: Int, tileY: Int, out: MutableList<RoadLine>) {
+    fun read(layer: MvtLayer, z: Int, tileX: Int, tileY: Int, out: MutableList<RoadLine>, throughRoadsOnly: Boolean = false) {
         val keys = layer.keys
         val kindKey = keys.indexOf("kind")
         if (kindKey < 0) return
@@ -245,6 +271,7 @@ internal object PmtilesRoadReader {
                 i += 2
             }
             val roadClass = RoadClass.of(kind as? String, detail as? String) ?: continue
+            if (throughRoadsOnly && !roadClass.isThroughRoad) continue
             if (access == "no" || access == "private") continue
             val direction = when (oneway) {
                 "yes", "true", "1", true -> 1
