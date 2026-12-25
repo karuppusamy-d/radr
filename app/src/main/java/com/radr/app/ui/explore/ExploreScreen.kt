@@ -806,12 +806,12 @@ internal fun RoutePreviewSheet(
     onClearPlan: () -> Unit,
     onRideStyle: (RideStyle) -> Unit,
     onOpenPlans: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     onPlanFromHere: () -> Unit = {},
     onAddStop: () -> Unit = {},
     onCancelStop: () -> Unit = {},
     onRemoveStop: (Int) -> Unit = {},
     onStart: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val profile = plan.profile
     BottomCard(modifier = modifier.verticalScroll(rememberScrollState())) {
