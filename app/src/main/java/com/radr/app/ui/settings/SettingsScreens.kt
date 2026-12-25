@@ -42,6 +42,8 @@ import com.radr.app.R
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.BatterySaverDelay
+import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
@@ -108,6 +110,8 @@ data class SettingsActions(
     val onMotionLockout: (Boolean) -> Unit,
     val onKeepScreenOn: (Boolean) -> Unit,
     val onRideOnLockScreen: (Boolean) -> Unit,
+    val onBatterySaverDelay: (BatterySaverDelay) -> Unit,
+    val onBatterySaverLayout: (BatterySaverLayout) -> Unit,
     val onHaptics: (Boolean) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onWatchFreeRoamMap: (Boolean) -> Unit,
@@ -412,6 +416,58 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
             settings.rideOnLockScreen,
             actions.onRideOnLockScreen,
         )
+        GroupDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Battery Saver Ride View",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Dims to pure black when idle during a ride and brightens before turns. Tap anywhere to return. Best on OLED screens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Auto-dim delay",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                BatterySaverDelay.entries.forEachIndexed { index, delay ->
+                    SegmentedButton(
+                        selected = settings.batterySaverDelay == delay,
+                        onClick = { actions.onBatterySaverDelay(delay) },
+                        shape = SegmentedButtonDefaults.itemShape(index, BatterySaverDelay.entries.size),
+                    ) {
+                        Text(delay.label, maxLines = 1)
+                    }
+                }
+            }
+            Text(
+                text = "Dimmed layout",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                BatterySaverLayout.entries.forEachIndexed { index, layout ->
+                    SegmentedButton(
+                        selected = settings.batterySaverLayout == layout,
+                        onClick = { actions.onBatterySaverLayout(layout) },
+                        shape = SegmentedButtonDefaults.itemShape(index, BatterySaverLayout.entries.size),
+                    ) {
+                        Text(layout.shortLabel, maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 }
 

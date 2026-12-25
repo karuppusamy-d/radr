@@ -122,6 +122,8 @@ fun MapLibreHudView(
     navigating: Boolean = false,
     // Off where nothing covers the corner it draws in.
     showCompass: Boolean = true,
+    // Pauses MapLibre GL rendering when fully occluded by Turn-Only or the route-only fallback.
+    paused: Boolean = false,
     httpClient: Call.Factory? = null,
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
@@ -154,23 +156,66 @@ fun MapLibreHudView(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
 
+    val latestPaused by rememberUpdatedState(paused)
+    var mapStarted by remember { mutableStateOf(false) }
+    var mapResumed by remember { mutableStateOf(false) }
+
+    fun syncMapRenderState() {
+        val state = lifecycleOwner.lifecycle.currentState
+        val shouldStart = state.isAtLeast(Lifecycle.State.STARTED) && !latestPaused
+        val shouldResume = state.isAtLeast(Lifecycle.State.RESUMED) && !latestPaused
+        if (shouldStart && !mapStarted) {
+            mapView.onStart()
+            mapStarted = true
+        }
+        if (shouldResume && !mapResumed) {
+            mapView.onResume()
+            mapResumed = true
+        }
+        if (!shouldResume && mapResumed) {
+            mapView.onPause()
+            mapResumed = false
+        }
+        if (!shouldStart && mapStarted) {
+            mapView.onStop()
+            mapStarted = false
+        }
+    }
+
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
-                else -> Unit
+            if (event == Lifecycle.Event.ON_DESTROY) {
+                if (mapResumed) {
+                    mapView.onPause()
+                    mapResumed = false
+                }
+                if (mapStarted) {
+                    mapView.onStop()
+                    mapStarted = false
+                }
+                mapView.onDestroy()
+            } else {
+                syncMapRenderState()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+        syncMapRenderState()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onStop()
+            if (mapResumed) mapView.onPause()
+            if (mapStarted) mapView.onStop()
+            mapResumed = false
+            mapStarted = false
             mapView.onDestroy()
         }
+    }
+
+    LaunchedEffect(paused) {
+        syncMapRenderState()
+    }
+
+    LaunchedEffect(map, showCompass) {
+        map?.uiSettings?.isCompassEnabled = showCompass
     }
 
     DisposableEffect(mapView) {
@@ -277,11 +322,11 @@ fun MapLibreHudView(
     }
     val fitMarginPx = with(density) { FIT_MARGIN_DP.dp.toPx().toDouble() }
     val tilt = if (spec.camera3d) TILT_3D_DEGREES else 0.0
-    val following = followRider && rider != null
+    val following = followRider && rider != null && !paused
 
-    LaunchedEffect(map, following, rider, insets, tilt) {
+    LaunchedEffect(map, following, rider, insets, tilt, paused) {
         val readyMap = map ?: return@LaunchedEffect
-        if (!followRider || rider == null) return@LaunchedEffect
+        if (paused || !followRider || rider == null) return@LaunchedEffect
         val glide = shouldGlideToRider(memory.cameraPlaced, memory.placedOnRegionOnly)
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false

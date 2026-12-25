@@ -134,4 +134,6 @@ object RadrIcons {
             line(1f, 1f, 23f, 23f),
         )
     }
+    val Moon by lazy { icon("moon", "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z") }
+    val Lock by lazy { icon("lock", "M5 11h14v10H5z", "M7 11V7a5 5 0 0 1 10 0v4") }
 }
