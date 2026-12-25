@@ -6,6 +6,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
@@ -15,6 +16,9 @@ import com.radr.app.domain.navigation.SearchResult
 import java.util.Locale
 
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
+
+internal fun IncomingStep.showsDialog(): Boolean =
+    this == IncomingStep.EXPLAIN_SHORT_LINK || this == IncomingStep.ASK_ABOUT_RIDE || this == IncomingStep.ASK_BEFORE_PLANNING
 
 // A share never changes or ends a ride by itself, and waits for a moving rider unless they turned Motion Search Lockout off.
 internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: Boolean, ready: Boolean = true, usesTrial: Boolean = false): IncomingStep = when {
@@ -70,8 +74,14 @@ internal fun IncomingLocationHandler(
     ready: Boolean,
     usesTrial: Boolean,
     actions: IncomingLocationActions,
+    onDialogVisibleChanged: (Boolean) -> Unit = {},
 ) {
     val step = incomingStep(shared, moving, navigating, ready, usesTrial)
+    val dialogVisible = step.showsDialog()
+    DisposableEffect(dialogVisible) {
+        onDialogVisibleChanged(dialogVisible)
+        onDispose { onDialogVisibleChanged(false) }
+    }
     LaunchedEffect(shared, step) {
         when (step) {
             IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify("Shared place received. It opens when you stop.")

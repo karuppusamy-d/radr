@@ -7,6 +7,10 @@ import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrPreferencesRepository
+import com.radr.app.data.settings.RadrSettings
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.ui.IncomingStep
+import com.radr.app.ui.showsDialog
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
@@ -144,6 +148,88 @@ class BatterySaverPolicyTest {
         assertTrue(near!! in 0.5f..0.8f)
         assertEquals(1f, BatterySaverPolicy.turnProgress(tick(state = SessionState.ARRIVED, distanceMeters = 0), RiderProfile.MOTORCYCLE, BatterySaverTone.BRIGHT_TURN)!!, 0.001f)
         assertNotNull(BatterySaverPolicy.turnProgress(tick(state = SessionState.REROUTING), RiderProfile.MOTORCYCLE, BatterySaverTone.ALERT_REROUTING))
+    }
+
+    @Test
+    fun `turn progress advances monotonically while braking on the same maneuver`() {
+        val fast = tick(distanceMeters = 200, speedKmh = 100, maneuverId = "m-1")
+        val latch = BatterySaverPolicy.nextLatch(true, fast, BatterySaverTone.BRIGHT_TURN, RiderProfile.MOTORCYCLE, BrightTurnLatch())
+        val progressFast = BatterySaverPolicy.turnProgress(fast, RiderProfile.MOTORCYCLE, BatterySaverTone.BRIGHT_TURN, latch)!!
+
+        val slowerCloser = tick(distanceMeters = 150, speedKmh = 40, maneuverId = "m-1")
+        val progressSlower = BatterySaverPolicy.turnProgress(slowerCloser, RiderProfile.MOTORCYCLE, BatterySaverTone.BRIGHT_TURN, latch)!!
+        assertTrue("Expected progress to advance while braking: $progressFast -> $progressSlower", progressSlower > progressFast)
+    }
+
+    @Test
+    fun `merge maneuvers resolve left and right arrow directions`() {
+        assertEquals(ManeuverType.SLIGHT_LEFT, BatterySaverPolicy.resolveGlyphType(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT))
+        assertEquals(ManeuverType.SLIGHT_RIGHT, BatterySaverPolicy.resolveGlyphType(ManeuverType.MERGE, ManeuverModifier.SLIGHT_RIGHT))
+        assertEquals(ManeuverType.FORK, BatterySaverPolicy.resolveGlyphType(ManeuverType.FORK, ManeuverModifier.SLIGHT_LEFT))
+    }
+
+    @Test
+    fun `clipRouteNearAnchor trims distant points and preserves segments near the rider`() {
+        val anchor = GeoPoint(13.0604, 80.2580)
+        val route = listOf(
+            GeoPoint(13.0000, 80.2580),
+            GeoPoint(13.0200, 80.2580),
+            GeoPoint(13.0590, 80.2580),
+            GeoPoint(13.0610, 80.2580),
+            GeoPoint(13.1000, 80.2580),
+            GeoPoint(13.1500, 80.2580),
+        )
+        val runs = BatterySaverPolicy.clipRouteNearAnchor(route, anchor, radiusMeters = 500.0)
+        assertEquals(1, runs.size)
+        assertTrue(runs.first().size < route.size)
+        assertTrue(GeoPoint(13.0590, 80.2580) in runs.first())
+        assertTrue(GeoPoint(13.0610, 80.2580) in runs.first())
+        assertFalse(GeoPoint(13.1500, 80.2580) in runs.first())
+
+        // A long straight segment whose endpoints are both far outside the box must still survive clipped to the window.
+        val longStraight = listOf(GeoPoint(13.0000, 80.2580), GeoPoint(13.1200, 80.2580))
+        val clippedLong = BatterySaverPolicy.clipRouteNearAnchor(longStraight, anchor, radiusMeters = 500.0)
+        assertEquals(1, clippedLong.size)
+        assertEquals(2, clippedLong.first().size)
+        assertTrue(clippedLong.first()[0].latitude > 13.055 && clippedLong.first()[1].latitude < 13.066)
+    }
+
+    @Test
+    fun `incoming share waiting while moving does not report an open dialog`() {
+        assertFalse(IncomingStep.NONE.showsDialog())
+        assertFalse(IncomingStep.WAIT_UNTIL_STOPPED.showsDialog())
+        assertFalse(IncomingStep.OPEN.showsDialog())
+        assertFalse(IncomingStep.SAY_UNREADABLE.showsDialog())
+        assertTrue(IncomingStep.EXPLAIN_SHORT_LINK.showsDialog())
+        assertTrue(IncomingStep.ASK_ABOUT_RIDE.showsDialog())
+        assertTrue(IncomingStep.ASK_BEFORE_PLANNING.showsDialog())
+    }
+
+    @Test
+    fun `locked saver copy redacts destination name on arrival and destination-named roads`() {
+        val arriveTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
+            .copy(roadName = "Home Base")
+        val lockedArrive = buildSaverCopy(arriveTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        assertFalse(lockedArrive.instruction.contains("Home Base", ignoreCase = true))
+        assertFalse(lockedArrive.streetLine.contains("Home Base", ignoreCase = true))
+
+        val streetTick = tick(maneuver = ManeuverType.TURN_LEFT, distanceMeters = 80).copy(roadName = "Home Base")
+        val lockedStreet = buildSaverCopy(streetTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        assertFalse(lockedStreet.instruction.contains("Home Base", ignoreCase = true))
+        assertFalse(lockedStreet.streetLine.contains("Home Base", ignoreCase = true))
+    }
+
+    @Test
+    fun `setting battery saver delay in settings marks first-ride prompt complete`() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
+            File(tmp.root, "battery_saver_settings_only.preferences_pb")
+        }
+        val repo = RadrPreferencesRepository(dataStore)
+        assertFalse(repo.settings.first().batterySaverPrompted)
+        repo.setBatterySaverDelay(BatterySaverDelay.SECONDS_15)
+        val after = repo.settings.first()
+        assertTrue(after.batterySaverPrompted)
+        assertEquals(BatterySaverDelay.SECONDS_15, after.batterySaverDelay)
     }
 
     @Test

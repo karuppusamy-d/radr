@@ -2,13 +2,17 @@ package com.radr.app.ui.ride
 
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
+import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.LayerStyleToken
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.withSide
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -102,7 +106,7 @@ object BatterySaverPolicy {
         previous: BrightTurnLatch,
     ): BrightTurnLatch {
         if (!active) return BrightTurnLatch()
-        // Keep the pre-turn latch across brief GPS loss or null-distance ticks so regaining GPS after braking stays bright.
+        // Keep the pre-turn latch across brief GPS loss so regaining GPS after braking stays bright.
         if (tick == null || tone == BatterySaverTone.WARN_GPS_LOST) return previous
         if (tone != BatterySaverTone.BRIGHT_TURN) return BrightTurnLatch()
         val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType)
@@ -115,19 +119,100 @@ object BatterySaverPolicy {
         }
     }
 
-    // Returns 0..1 fill progress for the thin pre-turn countdown bar, or null when not approaching a turn.
-    fun turnProgress(tick: NavTickPayload?, profile: RiderProfile, tone: BatterySaverTone): Float? {
+    // Returns 0..1 fill progress for the thin pre-turn countdown bar, using latched lead distance so braking never runs it backward.
+    fun turnProgress(
+        tick: NavTickPayload?,
+        profile: RiderProfile,
+        tone: BatterySaverTone,
+        latch: BrightTurnLatch = BrightTurnLatch(),
+    ): Float? {
         if (tick == null) return null
         return when (tone) {
             BatterySaverTone.BRIGHT_TURN -> {
                 if (tick.state == SessionState.ARRIVED) return 1f
                 val distance = tick.distanceToManeuverMeters ?: return null
-                val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType).toFloat().coerceAtLeast(1f)
-                (1f - distance / lead).coerceIn(0.08f, 1f)
+                val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType)
+                val sameManeuver = latch.maneuverId != null && latch.maneuverId == tick.maneuverId
+                val denom = (if (sameManeuver) max(lead, latch.latchedDistanceMeters) else lead).toFloat().coerceAtLeast(1f)
+                (1f - distance / denom).coerceIn(0.08f, 1f)
             }
             BatterySaverTone.ALERT_REROUTING -> 0.42f
             else -> null
         }
+    }
+
+    // Resolves directional merge maneuvers to angled arrows while preserving Fork and other types as-is.
+    fun resolveGlyphType(type: ManeuverType, side: ManeuverModifier): ManeuverType =
+        if (type == ManeuverType.MERGE) type.withSide(side) else type
+
+    // Clips route segments to a bounding box around the rider (Liang-Barsky) so long straight segments stay visible and paths stay small.
+    fun clipRouteNearAnchor(
+        route: List<GeoPoint>,
+        anchor: GeoPoint,
+        radiusMeters: Double = 1_200.0,
+    ): List<List<GeoPoint>> {
+        if (route.size < 2) return emptyList()
+        val metersPerDegLat = 111_320.0
+        val metersPerDegLon = metersPerDegLat * cos(Math.toRadians(anchor.latitude)).coerceAtLeast(0.1)
+        fun toLocal(pt: GeoPoint): Pair<Double, Double> =
+            ((pt.longitude - anchor.longitude) * metersPerDegLon) to ((pt.latitude - anchor.latitude) * metersPerDegLat)
+        fun toGeo(x: Double, y: Double): GeoPoint =
+            GeoPoint(anchor.latitude + y / metersPerDegLat, anchor.longitude + x / metersPerDegLon)
+        fun clipSegment(a: GeoPoint, b: GeoPoint): Pair<GeoPoint, GeoPoint>? {
+            val (x0, y0) = toLocal(a)
+            val (x1, y1) = toLocal(b)
+            val dx = x1 - x0
+            val dy = y1 - y0
+            var t0 = 0.0
+            var t1 = 1.0
+            val edges = arrayOf(
+                -dx to (x0 + radiusMeters),
+                dx to (radiusMeters - x0),
+                -dy to (y0 + radiusMeters),
+                dy to (radiusMeters - y0),
+            )
+            for ((p, q) in edges) {
+                if (p == 0.0) {
+                    if (q < 0.0) return null
+                } else {
+                    val r = q / p
+                    if (p < 0.0) {
+                        if (r > t1) return null
+                        if (r > t0) t0 = r
+                    } else {
+                        if (r < t0) return null
+                        if (r < t1) t1 = r
+                    }
+                }
+            }
+            val start = if (t0 == 0.0) a else toGeo(x0 + t0 * dx, y0 + t0 * dy)
+            val end = if (t1 == 1.0) b else toGeo(x0 + t1 * dx, y0 + t1 * dy)
+            return start to end
+        }
+        val runs = mutableListOf<List<GeoPoint>>()
+        var current = mutableListOf<GeoPoint>()
+        for (i in 0 until route.lastIndex) {
+            val clipped = clipSegment(route[i], route[i + 1])
+            if (clipped != null) {
+                val (start, end) = clipped
+                if (current.isEmpty()) {
+                    current.add(start)
+                    current.add(end)
+                } else if (current.last() == start) {
+                    current.add(end)
+                } else {
+                    if (current.size >= 2) runs.add(current)
+                    current = mutableListOf(start, end)
+                }
+            } else if (current.size >= 2) {
+                runs.add(current)
+                current = mutableListOf()
+            } else {
+                current.clear()
+            }
+        }
+        if (current.size >= 2) runs.add(current)
+        return runs
     }
 
     // Dim only while idle between turns; never raise brightness above a dimmer manual setting on a dark road.

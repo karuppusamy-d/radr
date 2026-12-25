@@ -107,6 +107,7 @@ import com.radr.app.ui.title
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverRideOverlay
 import com.radr.app.ui.ride.BatterySaverTone
+import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.IdleTouchClock
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
@@ -155,6 +156,7 @@ data class ExploreUiState(
     val sharedRequest: SharedRequest? = null,
     val batterySaverActive: Boolean = false,
     val batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
+    val brightLatch: BrightTurnLatch = BrightTurnLatch(),
     val batterySaverHudAccentHex: String = "#39FF14",
     val blockingUiOpen: Boolean = false,
     val onExploreTab: Boolean = true,
@@ -286,6 +288,13 @@ fun ExploreScreen(
         actions.onSearchOverlayVisibilityChanged(showSearch)
     }
 
+    // Exit Battery Saver whenever search, map options, save dialog, or a shared-place/app dialog opens over the ride.
+    LaunchedEffect(batterySaver, showSearch, showMapOptions, showSaveDialog, state.blockingUiOpen) {
+        if (batterySaver && (showSearch || showMapOptions || showSaveDialog || state.blockingUiOpen)) {
+            actions.onExitBatterySaver()
+        }
+    }
+
     BackHandler(enabled = showSearch) {
         showSearch = false
         actions.onClearSearch()
@@ -366,6 +375,7 @@ fun ExploreScreen(
                 tick = tick,
                 settings = state.settings,
                 tone = state.batterySaverTone,
+                brightLatch = state.brightLatch,
                 accentHex = state.batterySaverHudAccentHex,
                 attributionLabel = attributionLabel,
                 useRouteOnlyCanvas = useRouteOnlyCanvas,

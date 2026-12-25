@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
                         app = appViewModel,
                         batterySaverActive = batterySaverActive,
                         batterySaverTone = batterySaverTone,
+                        brightLatch = brightLatch,
                         onEnterBatterySaver = appViewModel::enterBatterySaver,
                         onExitBatterySaver = appViewModel::exitBatterySaver,
                         onUnlock = lockScreen::requestUnlock,
@@ -203,6 +204,7 @@ class MainActivity : ComponentActivity() {
                             systemDarkTheme = systemDark,
                             batterySaverActive = batterySaverActive,
                             batterySaverTone = batterySaverTone,
+                            brightLatch = brightLatch,
                             onStatusBarDarkIconsChanged = { useDarkStatusBarIcons = it },
                         )
                     }

@@ -57,6 +57,7 @@ import com.radr.app.ui.explore.SharedRequest
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
+import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -103,6 +104,7 @@ fun RadrApp(
     upgrade: UpgradeUiState = UpgradeUiState(),
     batterySaverActive: Boolean = false,
     batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
+    brightLatch: BrightTurnLatch = BrightTurnLatch(),
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -160,6 +162,7 @@ fun RadrApp(
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var incomingDialogOpen by remember { mutableStateOf(false) }
     // The region a guest asked for; the download starts once they are signed in.
     var pendingDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     var showSignInToDownload by rememberSaveable { mutableStateOf(false) }
@@ -383,7 +386,7 @@ fun RadrApp(
             isMoving = actuallyMoving,
         )
     val blockingUiOpen = showSafety || showSignInToDownload || showLocationSettingsDialog ||
-        showPlans || showStudioUpgradeDialog || showBatterySaverPrompt
+        showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingDialogOpen
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
         appDarkTheme = isDarkTheme,
@@ -501,6 +504,7 @@ fun RadrApp(
                         sharedRequest = sharedRequest,
                         batterySaverActive = batterySaverActive,
                         batterySaverTone = batterySaverTone,
+                        brightLatch = brightLatch,
                         batterySaverHudAccentHex = studio.activeTokens.hudAccent,
                         blockingUiOpen = blockingUiOpen,
                         onExploreTab = tab == RadrTab.EXPLORE,
@@ -809,6 +813,7 @@ fun RadrApp(
                 onNotify = app::notify,
                 onDone = app::consumeIncomingLocation,
             ),
+            onDialogVisibleChanged = { incomingDialogOpen = it },
         )
     }
 

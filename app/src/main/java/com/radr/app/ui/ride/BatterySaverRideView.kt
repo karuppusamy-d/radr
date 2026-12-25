@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -165,7 +166,7 @@ private fun saverColors(tone: BatterySaverTone, accentHex: String): SaverColors 
     }
 }
 
-private data class SaverCopy(
+internal data class SaverCopy(
     val headline: String,
     val compactHeadline: Boolean,
     val instruction: String,
@@ -180,7 +181,7 @@ private data class SaverCopy(
     val tapHint: String,
 )
 
-private fun buildSaverCopy(
+internal fun buildSaverCopy(
     tick: NavTickPayload?,
     settings: RadrSettings,
     hiddenDestination: String?,
@@ -257,6 +258,7 @@ fun BatterySaverRideOverlay(
     tick: NavTickPayload?,
     settings: RadrSettings,
     tone: BatterySaverTone,
+    brightLatch: BrightTurnLatch = BrightTurnLatch(),
     accentHex: String,
     attributionLabel: String,
     useRouteOnlyCanvas: Boolean,
@@ -285,8 +287,8 @@ fun BatterySaverRideOverlay(
     val copy = remember(tick, settings.unitSystem, hiddenDestination, locked) {
         buildSaverCopy(tick, settings, hiddenDestination, locked)
     }
-    val progress = remember(tick, settings.riderProfile, tone) {
-        BatterySaverPolicy.turnProgress(tick, settings.riderProfile, tone)
+    val progress = remember(tick, settings.riderProfile, tone, brightLatch) {
+        BatterySaverPolicy.turnProgress(tick, settings.riderProfile, tone, brightLatch)
     }
     val wakeInteraction = remember { MutableInteractionSource() }
 
@@ -830,7 +832,8 @@ private fun PureBlackRouteCanvas(
     tone: BatterySaverTone,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.background(Color.Black)) {
+    // clipToBounds prevents heading-up route lines from painting upward over the maneuver header.
+    Canvas(modifier = modifier.clipToBounds().background(Color.Black)) {
         val anchor = rider?.point ?: routeGeometry.firstOrNull() ?: return@Canvas
         val headingRad = Math.toRadians(rider?.headingDegrees ?: 0.0)
         val cosH = cos(headingRad)
@@ -841,29 +844,26 @@ private fun PureBlackRouteCanvas(
         val cx = size.width * 0.5f
         val cy = size.height * 0.72f
 
-        if (routeGeometry.size >= 2) {
+        val runs = BatterySaverPolicy.clipRouteNearAnchor(routeGeometry, anchor)
+        val dash = if (tone == BatterySaverTone.ALERT_REROUTING) PathEffect.dashPathEffect(floatArrayOf(18f, 14f)) else null
+        val routeStroke = Stroke(
+            width = if (tone == BatterySaverTone.BRIGHT_TURN) 12f else 8f,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = dash,
+        )
+        for (run in runs) {
             val path = Path()
-            var started = false
-            for (pt in routeGeometry) {
+            for ((index, pt) in run.withIndex()) {
                 val eastM = (pt.longitude - anchor.longitude) * metersPerDegLon
                 val northM = (pt.latitude - anchor.latitude) * metersPerDegLat
                 val rx = eastM * cosH - northM * sinH
                 val ry = eastM * sinH + northM * cosH
                 val sx = (cx + rx * pixelsPerMeter).toFloat()
                 val sy = (cy - ry * pixelsPerMeter).toFloat()
-                if (!started) {
-                    path.moveTo(sx, sy)
-                    started = true
-                } else {
-                    path.lineTo(sx, sy)
-                }
+                if (index == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
             }
-            val dash = if (tone == BatterySaverTone.ALERT_REROUTING) PathEffect.dashPathEffect(floatArrayOf(18f, 14f)) else null
-            drawPath(
-                path = path,
-                color = accent,
-                style = Stroke(width = if (tone == BatterySaverTone.BRIGHT_TURN) 12f else 8f, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash),
-            )
+            drawPath(path = path, color = accent, style = routeStroke)
         }
         // Only draw the rider chevron once a real position fix exists so we never fabricate position at route start.
         if (rider != null) {
@@ -904,6 +904,7 @@ internal fun BatterySaverManeuverGlyph(
         val h = size.height
         val strokeWidth = (w * 0.1f).coerceAtLeast(4f)
         val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val glyphType = BatterySaverPolicy.resolveGlyphType(type, side)
         val isLeftSide = side == ManeuverModifier.LEFT || side == ManeuverModifier.SLIGHT_LEFT || side == ManeuverModifier.SHARP_LEFT
         val isRightSide = side == ManeuverModifier.RIGHT || side == ManeuverModifier.SLIGHT_RIGHT || side == ManeuverModifier.SHARP_RIGHT
 
@@ -936,11 +937,11 @@ internal fun BatterySaverManeuverGlyph(
                 drawCircle(accent, radius = w * 0.07f)
                 drawLine(accent, Offset(w * 0.2f, h * 0.8f), Offset(w * 0.8f, h * 0.2f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
             }
-            type == ManeuverType.ARRIVE -> {
+            glyphType == ManeuverType.ARRIVE -> {
                 drawCircle(accent, radius = w * 0.32f, style = stroke)
                 drawCircle(accent, radius = w * 0.11f)
             }
-            type == ManeuverType.ROUNDABOUT || type == ManeuverType.EXIT_ROUNDABOUT -> {
+            glyphType == ManeuverType.ROUNDABOUT || glyphType == ManeuverType.EXIT_ROUNDABOUT -> {
                 val r = w * 0.18f
                 val cy = h * 0.44f
                 drawCircle(accent, radius = r, center = Offset(w * 0.5f, cy), style = stroke)
@@ -972,8 +973,8 @@ internal fun BatterySaverManeuverGlyph(
                     drawPath(head, accent, style = stroke)
                 }
             }
-            type == ManeuverType.FORK -> {
-                val resolved = type.withSide(side)
+            glyphType == ManeuverType.FORK -> {
+                val resolved = glyphType.withSide(side)
                 val highlightLeft = resolved == ManeuverType.SLIGHT_LEFT || resolved == ManeuverType.FORK
                 val highlightRight = resolved == ManeuverType.SLIGHT_RIGHT || resolved == ManeuverType.FORK
                 val leftColor = if (highlightLeft) accent else unchosenBranch
@@ -998,7 +999,7 @@ internal fun BatterySaverManeuverGlyph(
                     drawPath(head, accent, style = stroke)
                 }
             }
-            type == ManeuverType.TURN_LEFT || type == ManeuverType.SHARP_LEFT -> {
+            glyphType == ManeuverType.TURN_LEFT || glyphType == ManeuverType.SHARP_LEFT -> {
                 val path = Path().apply {
                     moveTo(w * 0.64f, h * 0.86f)
                     lineTo(w * 0.64f, h * 0.34f)
@@ -1013,7 +1014,7 @@ internal fun BatterySaverManeuverGlyph(
                 }
                 drawPath(head, accent, style = stroke)
             }
-            type == ManeuverType.TURN_RIGHT || type == ManeuverType.SHARP_RIGHT -> {
+            glyphType == ManeuverType.TURN_RIGHT || glyphType == ManeuverType.SHARP_RIGHT -> {
                 val path = Path().apply {
                     moveTo(w * 0.36f, h * 0.86f)
                     lineTo(w * 0.36f, h * 0.34f)
@@ -1028,7 +1029,7 @@ internal fun BatterySaverManeuverGlyph(
                 }
                 drawPath(head, accent, style = stroke)
             }
-            type == ManeuverType.SLIGHT_LEFT -> {
+            glyphType == ManeuverType.SLIGHT_LEFT -> {
                 val path = Path().apply {
                     moveTo(w * 0.58f, h * 0.86f)
                     lineTo(w * 0.58f, h * 0.52f)
@@ -1042,7 +1043,7 @@ internal fun BatterySaverManeuverGlyph(
                 }
                 drawPath(head, accent, style = stroke)
             }
-            type == ManeuverType.SLIGHT_RIGHT -> {
+            glyphType == ManeuverType.SLIGHT_RIGHT -> {
                 val path = Path().apply {
                     moveTo(w * 0.42f, h * 0.86f)
                     lineTo(w * 0.42f, h * 0.52f)
@@ -1056,7 +1057,7 @@ internal fun BatterySaverManeuverGlyph(
                 }
                 drawPath(head, accent, style = stroke)
             }
-            type == ManeuverType.UTURN -> {
+            glyphType == ManeuverType.UTURN -> {
                 val startX = if (isRightSide) w * 0.34f else w * 0.66f
                 val endX = if (isRightSide) w * 0.66f else w * 0.34f
                 val path = Path().apply {

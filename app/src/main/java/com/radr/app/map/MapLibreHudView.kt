@@ -214,6 +214,10 @@ fun MapLibreHudView(
         syncMapRenderState()
     }
 
+    LaunchedEffect(map, showCompass) {
+        map?.uiSettings?.isCompassEnabled = showCompass
+    }
+
     DisposableEffect(mapView) {
         var disposed = false
         mapView.getMapAsync { readyMap ->
