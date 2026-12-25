@@ -1,6 +1,7 @@
 package com.radr.app.di
 
 import android.content.Context
+import android.net.Uri
 import com.radr.app.BuildConfig
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.FirebaseAuthRestClient
@@ -28,6 +29,7 @@ import com.radr.app.data.navigation.BackendProxyAuthProvider
 import com.radr.app.data.navigation.BackendProxyConfig
 import com.radr.app.data.navigation.ChainedOfflineGeocoder
 import com.radr.app.data.navigation.FallbackRoutingProvider
+import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OfflineFirstGeocoder
 import com.radr.app.data.navigation.OnlineTrial
@@ -44,6 +46,7 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
+import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.PhoneSidecarTransport
@@ -82,7 +85,12 @@ internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogCl
 private fun EntitlementRepository.purchaseHeaders(expectedSubject: String) = BackendProxyAuthHeaders()
 
 // Manual DI root shared by the activity, view model, and NavigationService (one instance per process).
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    val liveLocations: LocationProvider = FusedLocationProviderAdapter(context.applicationContext),
+    sidecar: PhoneSidecarTransport? = null,
+    routing: RoutingProvider? = null,
+) {
     private val appContext = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -94,6 +102,9 @@ class AppContainer(context: Context) {
 
     // Held in memory until the rider can look at it; a share is not worth keeping past a restart.
     val incomingLocation = MutableStateFlow<SharedLocation?>(null)
+
+    // A GPX file another app sent; its permission lasts only as long as the screen it opened.
+    val incomingGpx = MutableStateFlow<Uri?>(null)
     private val firebaseAuth = FirebaseAuthRestClient(
         apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
         googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
@@ -131,7 +142,7 @@ class AppContainer(context: Context) {
         settingsRepository = settingsRepository,
         scope = appScope,
     )
-    val sidecarTransport: PhoneSidecarTransport by lazy { WearablePhoneSidecarTransport(appContext) }
+    val sidecarTransport: PhoneSidecarTransport by lazy { sidecar ?: WearablePhoneSidecarTransport(appContext) }
 
     val installedRegions = InstalledRegions(offlineRegionStore)
     val mapCoverage = OfflineMapCoverage(installedRegions::files)
@@ -145,8 +156,8 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    private fun regionsHoldingBoth(origin: GeoPoint, destination: GeoPoint): List<InstalledRegion> {
-        val files = mapCoverage.filesCovering(origin).intersect(mapCoverage.filesCovering(destination).toSet())
+    private fun regionsHoldingAll(points: List<GeoPoint>): List<InstalledRegion> {
+        val files = points.map { mapCoverage.filesCovering(it).toSet() }.reduce(Set<File>::intersect)
         return installedRegions.current().filter { it.file in files }
     }
 
@@ -159,7 +170,7 @@ class AppContainer(context: Context) {
     private val pmtilesPlaces = PmtilesPlaceSearch(mapCoverage, installedRegions::files)
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
-    val routingProvider: RoutingProvider = FallbackRoutingProvider(
+    val routingProvider: RoutingProvider = routing ?: FallbackRoutingProvider(
         online = when {
             stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
             backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
@@ -167,8 +178,8 @@ class AppContainer(context: Context) {
         },
         native = ValhallaNativeRoutingProvider(
             router = offlineValhallaRouter,
-            tileSourcesFor = { origin, destination ->
-                regionsHoldingBoth(origin, destination).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
+            tileSourcesFor = { points ->
+                regionsHoldingAll(points).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
             },
         ),
         pmtiles = pmtilesRouting,

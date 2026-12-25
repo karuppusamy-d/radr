@@ -171,6 +171,16 @@ class LocalDataStoresTest {
         val many = (0 until 600).map { "p$it" to GeoPoint(0.0, it * 0.001) }
         assertEquals(SavedPinsStore.MAX_PINS, bulk.addAll(many, SavedPin.SOURCE_GPX))
         assertEquals(SavedPinsStore.MAX_PINS, bulk.pins.value.size)
+
+        val own = pinsStore(File(tmp.root, "own.json"))
+        own.add("Home", GeoPoint(-10.0, 20.0))
+        assertEquals(SavedPinsStore.MAX_PINS - 1, own.addAll(many, SavedPin.SOURCE_GPX))
+        assertEquals("Home", own.pins.value.last().label)
+        assertEquals(0, own.addAll(listOf("Late" to GeoPoint(-11.0, 20.0)), SavedPin.SOURCE_GPX))
+        own.setPinRole(own.pins.value.last().id, PinRole.HOME)
+        own.add("One more", GeoPoint(-12.0, 20.0))
+        assertEquals(SavedPinsStore.MAX_PINS, own.pins.value.size)
+        assertEquals(listOf("One more", "Home"), own.pins.value.let { listOf(it.first().label, it.last().label) })
     }
 
     @Test

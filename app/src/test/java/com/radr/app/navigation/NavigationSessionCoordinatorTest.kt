@@ -2,6 +2,8 @@ package com.radr.app.navigation
 
 import com.radr.app.data.navigation.ReplayLocationProvider
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationEngine
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
@@ -28,7 +30,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -494,6 +498,23 @@ class NavigationSessionCoordinatorTest {
     }
 
     @Test
+    fun positionsArrivingEverySecondAreNeverRepeated() = runTest {
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val engine = ReplayNavigationEngine(ReplayLocationProvider(ReplayNavigationEngine.fixesAlongRoute(route), emitDelayMs = 1_000L), this)
+        val transport = FakePhoneSidecarTransport()
+        val coordinator = NavigationSessionCoordinator(engine = engine, transport = transport, scope = this, nowEpochMs = { currentTime })
+        coordinator.startSession(route)
+        advanceTimeBy(10_500L)
+        runCurrent()
+
+        // Sending an old position again makes the watch's distance jump back up.
+        assertEquals(11, transport.ticks.size)
+        assertEquals(11, transport.ticks.map { it.latitude to it.longitude }.distinct().size)
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
     fun heartbeatsDoNotMakeAnOldFixLookNew() = runTest {
         var now = 1_000L
         val progress = MutableStateFlow(NavigationProgress(state = SessionState.NAVIGATING, speedKmh = 12))
@@ -509,8 +530,57 @@ class NavigationSessionCoordinatorTest {
         now = 60_000L
         advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS * 2 + 100L)
         assertEquals(60_000L, transport.ticks.last().timestampMs)
-        assertEquals(12, transport.ticks.last().speedKmh)
         assertEquals(1_000L, coordinator.lastFixEpochMs)
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun heartbeatsReportGpsLossOnceNoPositionHasComeForThirtySeconds() = runTest {
+        var now = 1_000L
+        val progress = MutableStateFlow(NavigationProgress(state = SessionState.NAVIGATING, speedKmh = 40, distanceToManeuverMeters = 100))
+        val engine = object : NavigationEngine {
+            override val progress = progress
+            override fun startNavigation(route: NavigationRoute) = Unit
+            override fun stopNavigation() = Unit
+        }
+        val transport = FakePhoneSidecarTransport()
+        val coordinator = NavigationSessionCoordinator(engine = engine, transport = transport, scope = this, nowEpochMs = { now }, sessionIdGenerator = { "sid" })
+        coordinator.startSession(ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE))
+        runCurrent()
+        now = 31_000L
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        assertEquals(SessionState.NAVIGATING, transport.ticks.last().state)
+        assertEquals(40, transport.ticks.last().speedKmh)
+        now = 31_001L
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS)
+        assertEquals(SessionState.GPS_UNAVAILABLE, transport.ticks.last().state)
+        assertEquals(0, transport.ticks.last().speedKmh)
+        progress.value = progress.value.copy(distanceToManeuverMeters = 90)
+        runCurrent()
+        assertEquals(SessionState.NAVIGATING, transport.ticks.last().state)
+        assertEquals(40, transport.ticks.last().speedKmh)
+        coordinator.shutdown()
+        runCurrent()
+    }
+
+    @Test
+    fun freeRoamHeartbeatsDropAnOldSpeedButStayInFreeRoam() = runTest {
+        var now = 1_000L
+        val transport = FakePhoneSidecarTransport()
+        val engine = object : NavigationEngine {
+            override val progress = MutableStateFlow(NavigationProgress())
+            override fun startNavigation(route: NavigationRoute) = Unit
+            override fun stopNavigation() = Unit
+        }
+        val coordinator = NavigationSessionCoordinator(engine = engine, transport = transport, scope = this, nowEpochMs = { now }, sessionIdGenerator = { "sid" })
+        coordinator.startFreeRoamSession(flowOf(LocationFix(GeoPoint(13.0, 80.0), horizontalAccuracyMeters = 5.0, speedMetersPerSecond = 10.0, bearingDegrees = null, timestampEpochMs = now)))
+        runCurrent()
+        assertEquals(36, transport.ticks.last().speedKmh)
+        now = 60_000L
+        advanceTimeBy(SidecarConstants.HEARTBEAT_INTERVAL_MS + 100L)
+        assertEquals(SessionState.FREE_ROAM, transport.ticks.last().state)
+        assertEquals(0, transport.ticks.last().speedKmh)
         coordinator.shutdown()
         runCurrent()
     }

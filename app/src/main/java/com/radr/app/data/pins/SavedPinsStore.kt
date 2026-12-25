@@ -136,7 +136,7 @@ class SavedPinsStore(
             } else {
                 state.value
             }
-            persistLocked((listOf(pin) + base).take(MAX_PINS), listsState.value)
+            persistLocked((listOf(pin) + base).capped(), listsState.value)
             pin
         }
     }
@@ -176,11 +176,15 @@ class SavedPinsStore(
                     role = role,
                 )
                 val cleared = state.value.map { if (it.role == role) it.copy(role = PinRole.NONE) else it }
-                persistLocked((listOf(pin) + cleared).take(MAX_PINS), listsState.value)
+                persistLocked((listOf(pin) + cleared).capped(), listsState.value)
                 pin
             }
         }
     }
+
+    // A full list makes room by dropping the oldest ordinary place, never Home or Work.
+    private fun List<SavedPin>.capped(): List<SavedPin> =
+        if (size <= MAX_PINS) this else indexOfLast { it.role == PinRole.NONE }.let { drop -> filterIndexed { i, _ -> i != drop } }
 
     suspend fun setPinRole(id: String, role: PinRole) {
         mutex.withLock {
@@ -259,9 +263,11 @@ class SavedPinsStore(
                 listId = resolvedListId,
             )
         }
-        if (fresh.isEmpty()) return@withLock 0
-        persistLocked((fresh + state.value).take(MAX_PINS), listsState.value)
-        fresh.size.coerceAtMost(MAX_PINS)
+        // A large file must not push out places the rider saved, such as Home.
+        val added = fresh.take((MAX_PINS - state.value.size).coerceAtLeast(0))
+        if (added.isEmpty()) return@withLock 0
+        persistLocked(added + state.value, listsState.value)
+        added.size
     }
 
     suspend fun remove(id: String) {

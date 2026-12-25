@@ -109,6 +109,10 @@ class RadarScene private constructor(
 ) {
     val hasRoute: Boolean get() = routeXs.size >= 2
 
+    val branches: List<BranchPiece> by lazy(LazyThreadSafetyMode.NONE) {
+        if (hasRoute && corridor != null) RouteBranches.find(routeXs, routeYs, corridor) else emptyList()
+    }
+
     fun riderX(longitude: Double): Float = projection.eastMeters(longitude).toFloat()
 
     fun riderY(latitude: Double): Float = projection.northMeters(latitude).toFloat()
@@ -144,7 +148,7 @@ class RadarScene private constructor(
             xs[k] = routeXs[bestIndex + k]
             ys[k] = routeYs[bestIndex + k]
         }
-        return RouteSlice(xs, ys, kotlin.math.sqrt(bestD))
+        return RouteSlice(xs, ys, kotlin.math.sqrt(bestD), startAt = bestIndex + bestT)
     }
 
     companion object {
@@ -176,7 +180,7 @@ class RadarScene private constructor(
     }
 }
 
-class RouteSlice(val xs: FloatArray, val ys: FloatArray, val offRouteMeters: Float) {
+class RouteSlice(val xs: FloatArray, val ys: FloatArray, val offRouteMeters: Float, val startAt: Float = 0f) {
     val isEmpty: Boolean get() = xs.size < 2
 
     companion object {

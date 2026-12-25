@@ -19,6 +19,7 @@
       "kinds": ["station", "bus_station", "aerodrome", "hospital", "university", "stadium", "peak", "attraction"]
     },
     "roads": {"attributes": ["kind", "kind_detail", "name", "name:en", "ref", "oneway", "access", "is_bridge", "is_tunnel"]},
+    "restrictions": {"attributes": ["kind", "profile", "from_bearing", "to_bearing"], "kinds": ["no", "only"], "added_by_radr": true},
     "water": {"attributes": ["kind"]}
   },
   "overlay": {

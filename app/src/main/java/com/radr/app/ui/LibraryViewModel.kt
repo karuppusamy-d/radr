@@ -18,8 +18,13 @@ import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SignInMethod
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.gpx.GpxCodec
+import com.radr.app.data.gpx.GpxDocument
+import com.radr.app.data.gpx.placesToSave
+import com.radr.app.data.gpx.title
+import com.radr.app.data.gpx.trip
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
+import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
@@ -34,6 +39,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -161,23 +167,49 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun removeRide(id: String) = guarded("Could not remove ride") { container.rideLog.remove(id) }
 
-    fun importGpx(uri: Uri) = guarded("GPX import failed") {
-        val document = withContext(Dispatchers.IO) {
-            getApplication<Application>().contentResolver.openInputStream(uri)?.use { GpxCodec.parse(it) }
-                ?: throw IOException("Unable to open the selected file")
+    fun importGpx(uri: Uri) = guarded("GPX import failed") { savePlaces(readGpx(uri)) }
+
+    fun savePlacesFrom(document: GpxDocument) = guarded("GPX import failed") { savePlaces(document) }
+
+    private suspend fun savePlaces(document: GpxDocument) {
+        val places = document.placesToSave()
+        if (places.isEmpty()) return notify("No waypoints or track points found in that GPX file")
+        val added = container.savedPins.addAll(places.map { it.label.orEmpty() to it.point }, SavedPin.SOURCE_GPX)
+        val full = if (container.savedPins.pins.value.size >= SavedPinsStore.MAX_PINS) ". Your saved places are full." else ""
+        notify("Imported $added place${if (added == 1) "" else "s"} from ${document.title}$full")
+    }
+
+    private suspend fun readGpx(uri: Uri): GpxDocument = withContext(Dispatchers.IO) {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use { GpxCodec.parse(it) }
+            ?: throw IOException("Unable to open the selected file")
+    }
+
+    private val _incomingGpx = MutableStateFlow<GpxDocument?>(null)
+    val incomingGpx: StateFlow<GpxDocument?> = _incomingGpx.asStateFlow()
+
+    // Read at once, even for a moving rider, because the permission to read it may not last.
+    private suspend fun openIncomingGpx(uri: Uri) {
+        val document = try {
+            readGpx(uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return notify("Could not open that file. ${e.message.orEmpty()}".trim())
         }
-        val fallbackName = document.name?.takeIf { it.isNotBlank() } ?: "GPX"
-        val points = document.waypoints.mapIndexed { i, wp -> (wp.name?.takeIf { it.isNotBlank() } ?: "$fallbackName ${i + 1}") to wp.point }
-            .ifEmpty {
-                // Track-only files become one pin at the track end so the rider can route to where it finishes.
-                document.track.lastOrNull()?.let { listOf("$fallbackName (track end)" to it) }.orEmpty()
+        if (document.trip(MAX_STOPS) == null) notify("That GPX file has no places in it.") else _incomingGpx.value = document
+    }
+
+    init {
+        viewModelScope.launch {
+            container.incomingGpx.filterNotNull().collect { uri ->
+                container.incomingGpx.compareAndSet(uri, null)
+                openIncomingGpx(uri)
             }
-        if (points.isEmpty()) {
-            notify("No waypoints or track points found in that GPX file")
-            return@guarded
         }
-        val added = container.savedPins.addAll(points, SavedPin.SOURCE_GPX)
-        notify("Imported $added place${if (added == 1) "" else "s"} from $fallbackName")
+    }
+
+    fun consumeIncomingGpx() {
+        _incomingGpx.value = null
     }
 
     fun prepareExport(rideId: String): String? {

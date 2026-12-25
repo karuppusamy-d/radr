@@ -137,7 +137,7 @@ def test_fetch_sources_uses_the_build_layers_and_requires_every_file(tmp_path: P
     monkeypatch.setattr(maptiles, "run", fake_run)
     assert cli.main(["fetch-sources", "--cache", str(tmp_path / "cache")]) == 0
     assert "--only_download" in commands[0]
-    assert f"--layer={','.join(maptiles.load_profile()['layers'])}" in commands[0]
+    assert f"--layer={maptiles._planetiler_layers(maptiles.load_profile())}" in commands[0]
 
     names.remove("qrank.csv.gz")
     assert cli.main(["fetch-sources", "--cache", str(tmp_path / "cache2")]) == 1

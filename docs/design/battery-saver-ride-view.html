@@ -1649,6 +1649,194 @@
     padding-top: 18px;
   }
 
+  /* Proposals: dim map motion and watch ride mode */
+  #motion, #watch { scroll-margin-top: 124px; }
+  @media (max-width: 860px) { .page-header { position: static; } #motion, #watch { scroll-margin-top: 16px; } }
+  ::selection { background: #1f5c34; color: #ffffff; }
+
+  .motion-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+  }
+
+  .motion-toolbar .ctrl-inline-row { align-items: center; }
+
+  .phone-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--frame-w), 1fr));
+    gap: 28px 16px;
+    justify-items: center;
+    align-items: start;
+  }
+
+  .ctrl-pill:hover { background: #232b3b; color: #ffffff; }
+  .ctrl-pill[aria-pressed="true"]:hover { background: #1a462c; }
+
+  .badge.now { border-color: #4a5670; background: #1b2231; color: #cfd9ec; }
+  .badge.pick { border-color: #2f7d42; background: #102a18; color: #8bf7a6; }
+
+  .motion-map { width: 100%; height: 100%; display: block; }
+
+  .redraw-line {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #edf2fa;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .redraw-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--page-emerald);
+    opacity: 0.2;
+    flex-shrink: 0;
+  }
+
+  .sub-head { margin: 12px 0 -6px; font-size: 16px; font-weight: 700; color: #f4f7fc; }
+  .sub-note { margin: 0; max-width: 75ch; font-size: 13.5px; color: var(--page-muted); }
+
+  .watch-stage-grid {
+    display: grid;
+    grid-template-columns: 340px minmax(300px, 1fr);
+    gap: 28px;
+    align-items: center;
+  }
+
+  @media (max-width: 860px) {
+    .watch-stage-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  }
+
+  .watch-frame { --k: 0.86; width: calc(245px * var(--k)); height: calc(245px * var(--k)); position: relative; flex-shrink: 0; }
+  .watch-frame.large { --k: 1.34; }
+
+  /* Galaxy Watch viewport: 450 x 450 px = 225 x 225 dp */
+  .watch-case {
+    width: 245px;
+    height: 245px;
+    padding: 10px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #2b313c 0%, #161a22 55%, #222732 100%);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    transform: scale(var(--k));
+    transform-origin: top left;
+  }
+
+  .watch-face {
+    position: relative;
+    width: 225px;
+    height: 225px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #000000;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .watch-map { position: absolute; inset: 0; perspective: 420px; }
+  .watch-map canvas { width: 225px; height: 225px; display: block; transform: rotateX(38deg) scale(1.16); transform-origin: 50% 68%; }
+  .watch-face.asleep .watch-map canvas { transform: none; }
+  .watch-face:not(.asleep) .watch-map::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.85) 97%);
+  }
+
+  .watch-ring { position: absolute; inset: 0; width: 225px; height: 225px; }
+  .watch-top { position: absolute; top: 29px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+  .watch-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 150px;
+    padding: 5px 12px 5px 8px;
+    border: 1.5px solid #39ff14;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.88);
+  }
+
+  .watch-pill.warn { border-color: #ffb77c; }
+  .watch-pill svg { flex-shrink: 0; }
+  .watch-pill-text { min-width: 0; display: flex; flex-direction: column; }
+  .watch-pill-text strong { font-size: 17px; line-height: 1.1; }
+  .watch-pill-text span { font-size: 10.5px; font-weight: 600; color: #39ff14; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .watch-tag { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid #ffb77c; color: #ffb77c; background: #000000; }
+
+  .watch-telemetry {
+    position: absolute;
+    bottom: 23px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 3px 11px;
+    border: 1px solid rgba(57, 255, 20, 0.44);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.82);
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Always-on greys are the app's own AmbientInk and AmbientRoute */
+  .aod { position: absolute; inset: 0; color: #a6a6a6; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .aod.big { justify-content: center; gap: 5px; padding: 0 26px; }
+  .aod-turn { position: absolute; top: 144px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 7px; color: #d9d9d9; }
+  .aod-turn span { font-size: 25px; font-weight: 700; line-height: 1; }
+  .aod-turn small { display: block; font-size: 12px; font-weight: 600; line-height: 1.1; }
+  .aod-clock { position: absolute; top: 17px; font-size: 13px; font-weight: 600; }
+  .aod-dist { font-size: 25px; font-weight: 700; line-height: 1.1; }
+  .aod-road { font-size: 14.5px; font-weight: 600; line-height: 1.25; max-width: 100%; }
+
+  .ride-track { position: relative; height: 34px; }
+  .ride-track-bar { position: absolute; left: 8px; right: 8px; top: 12px; height: 10px; border-radius: 5px; background: #2a3242; overflow: hidden; }
+  .ride-track-bar i { position: absolute; top: 0; bottom: 0; background: #39a954; }
+  .ride-track input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+  .ride-track input::-webkit-slider-runnable-track { height: 34px; background: transparent; }
+  .ride-track input::-webkit-slider-thumb { appearance: none; width: 16px; height: 26px; margin-top: 4px; border-radius: 8px; border: 2px solid #0c0f14; background: #f3f6fb; }
+  .ride-track input::-moz-range-track { background: transparent; }
+  .ride-track input::-moz-range-thumb { width: 14px; height: 24px; border-radius: 8px; border: 2px solid #0c0f14; background: #f3f6fb; }
+  .track-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--page-muted); }
+  .track-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: #2a3242; }
+  .track-key span.on::before { background: #39a954; }
+
+  .watch-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: 24px 20px; }
+  .watch-row.looks { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .watch-row.looks .watch-frame { --k: 1; }
+  .watch-row .wide { grid-column: span 2; align-self: center; }
+  @media (max-width: 860px) { .watch-row .wide { grid-column: auto; } }
+  .watch-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .watch-item h4 { margin: 4px 0 0; font-size: 13.5px; font-weight: 700; color: #f0f4fa; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+  .watch-item p { margin: 0; max-width: 34ch; font-size: 12.5px; color: var(--page-muted); text-align: center; }
+
+  .watch-prefs { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .watch-prefs button, .watch-prefs div {
+    width: 176px;
+    min-height: 48px;
+    padding: 7px 16px;
+    border: none;
+    border-radius: 24px;
+    background: #1b222c;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  .watch-prefs button { background: #143622; cursor: pointer; }
+  .watch-prefs button:hover { background: #1a462c; }
+  .watch-prefs small { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: #b8c4bc; }
+
   @media (prefers-reduced-motion: reduce) {
     .oled-shift-layer, .wake-toast, .m3-switch::after {
       transition: none;
@@ -1674,6 +1862,8 @@
         <a href="#states">2. States</a>
         <a href="#interactive">3. Interactive</a>
         <a href="#entry-settings">4. Button, Popup &amp; Settings</a>
+        <a href="#motion">5. Map Motion</a>
+        <a href="#watch">6. Watch</a>
       </nav>
       <div class="scale-toggle" role="group" aria-label="Phone frame scale">
         <button type="button" id="scale-fit-btn" aria-pressed="true">Fit</button>
@@ -3077,10 +3267,211 @@
       </article>
     </div>
   </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 5: HOW OFTEN THE DIM MAP MOVES BETWEEN TURNS                -->
+  <!-- =================================================================== -->
+  <section id="motion" class="section-block">
+    <div class="section-head">
+      <h2>How Often the Dim Map Moves Between Turns</h2>
+      <p>Smooth, 10 a second (the default) and Once a second are built; choose one in Settings &gt; Navigation &amp; Rider &gt; Screen During Rides. Smooth slides for 0.9 seconds after every GPS position, and a position arrives every second, so the map is almost always moving and the screen can never slow down. All four phones below ride the same road at real speed. Close to a turn, every option is smooth.</p>
+    </div>
+
+    <div class="motion-toolbar">
+      <button type="button" class="ctrl-pill" id="motion-play" aria-pressed="true">Pause</button>
+      <div class="ctrl-inline-row" role="group" aria-label="Jump to">
+        <button type="button" class="ctrl-pill" data-motion-jump="0">Between turns</button>
+        <button type="button" class="ctrl-pill" data-motion-jump="195">Turn coming up</button>
+      </div>
+      <div class="ctrl-inline-row" role="group" aria-label="Riding speed">
+        <button type="button" class="ctrl-pill" data-motion-speed="30" aria-pressed="false">30 km/h</button>
+        <button type="button" class="ctrl-pill" data-motion-speed="54" aria-pressed="true">54 km/h</button>
+        <button type="button" class="ctrl-pill" data-motion-speed="80" aria-pressed="false">80 km/h</button>
+      </div>
+      <span class="sub-note" id="motion-phase" role="status"></span>
+    </div>
+
+    <div class="phone-grid-4" id="motion-phones"></div>
+
+    <div class="spec-table-wrap">
+      <table>
+        <caption>Map motion between turns, at <span id="motion-table-speed">54</span> km/h</caption>
+        <thead>
+          <tr>
+            <th scope="col">Option</th>
+            <th scope="col">Map redraws</th>
+            <th scope="col">Each step</th>
+            <th scope="col">What the screen can do</th>
+            <th scope="col">Trade-off</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Smooth</strong></td>
+            <td>Every frame: up to 120 a second on an S25. 60 a second was measured on an emulator, which is its limit.</td>
+            <td>No visible step</td>
+            <td>Has to keep running fast</td>
+            <td>Looks best, uses the most power</td>
+          </tr>
+          <tr>
+            <td><strong>10 a second (default)</strong></td>
+            <td>10 a second; about 11 measured</td>
+            <td data-step-seconds="0.1"></td>
+            <td>Can slow to about 10 Hz</td>
+            <td>Slightly choppy, still reads as movement</td>
+          </tr>
+          <tr>
+            <td><strong>Once a second</strong></td>
+            <td>1 a second, with each GPS position; about 2 measured, as the rider marker and the map are drawn one after the other</td>
+            <td data-step-seconds="1"></td>
+            <td>Can slow to 1 Hz</td>
+            <td>Moves in clear steps, never more than about a second behind</td>
+          </tr>
+          <tr>
+            <td><strong>Every 3 seconds (not built)</strong></td>
+            <td>1 every 3 seconds</td>
+            <td data-step-seconds="3"></td>
+            <td>No slower than 1 Hz, so only the drawing is saved</td>
+            <td>Map and distance can be 3 seconds old, and side streets jump past</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub-note">Android decides the real refresh rate; an app can only stop asking for more. The screen rates above still need checking on a Galaxy S25 with "Show refresh rate" in Developer options. Phones that cannot slow down still save the drawing work.</p>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- SECTION 6: WATCH RIDE MODE                                          -->
+  <!-- =================================================================== -->
+  <section id="watch" class="section-block">
+    <div class="section-head">
+      <h2>Watch: Always-On Between Turns, Awake for Turns</h2>
+      <p>Built as the "Wake for turns" choice under "Screen on rides". The watch rests on its always-on screen, wakes by itself before each turn, and goes back 5 seconds after the turn. Play the ride or drag along it: the third turn is so close to the second that the watch stays awake for both.</p>
+    </div>
+
+    <div class="watch-stage-grid">
+      <div id="watch-live"></div>
+      <div class="control-panel">
+        <div class="control-group">
+          <div class="ctrl-inline-row">
+            <button type="button" class="ctrl-pill" id="watch-play" aria-pressed="true">Pause</button>
+            <button type="button" class="ctrl-pill" data-watch-rate="1" aria-pressed="false">Real speed</button>
+            <button type="button" class="ctrl-pill" data-watch-rate="4" aria-pressed="true">4x faster</button>
+          </div>
+          <div class="ride-track">
+            <div class="ride-track-bar" id="watch-track" aria-hidden="true"></div>
+            <input type="range" id="watch-scrub" min="0" max="1440" value="0" aria-label="Position along the ride">
+          </div>
+          <div class="track-key"><span class="on">Awake</span><span>Always-on</span></div>
+        </div>
+        <div class="live-readout" aria-live="polite">
+          <span class="live-readout-title" id="watch-state"></span>
+          <p class="live-readout-desc" id="watch-why"></p>
+        </div>
+        <div class="control-group">
+          <span class="control-label" id="watch-try">Try an event</span>
+          <div class="ctrl-inline-row" role="group" aria-labelledby="watch-try">
+            <button type="button" class="ctrl-pill" data-watch-event="off">Go off route</button>
+            <button type="button" class="ctrl-pill" data-watch-event="gps">Lose GPS</button>
+            <button type="button" class="ctrl-pill" data-watch-event="wrist">Raise your wrist</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="control-label" id="watch-look-label">Always-on look</span>
+          <div class="ctrl-inline-row" role="group" aria-labelledby="watch-look-label">
+            <button type="button" class="ctrl-pill" data-watch-look="plain" aria-pressed="false">A. Arrow and road</button>
+            <button type="button" class="ctrl-pill" data-watch-look="distance" aria-pressed="false">B. With distance</button>
+            <button type="button" class="ctrl-pill" data-watch-look="outline" aria-pressed="true">C. With route outline</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="control-label" id="watch-refresh-label">If the always-on screen updates</span>
+          <div class="ctrl-inline-row" role="group" aria-labelledby="watch-refresh-label">
+            <button type="button" class="ctrl-pill" data-watch-refresh="1" aria-pressed="false">Every second</button>
+            <button type="button" class="ctrl-pill" data-watch-refresh="60" aria-pressed="true">Once a minute</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="sub-head">One turn, start to finish</h3>
+    <div class="watch-row" id="watch-steps"></div>
+
+    <h3 class="sub-head">Three always-on looks</h3>
+    <p class="sub-note">Android may let an always-on screen update as rarely as once a minute. The distance and position in B and C can then be old, which needs checking on the watch itself.</p>
+    <div class="watch-row looks" id="watch-looks"></div>
+
+    <h3 class="sub-head">When it wakes and rests</h3>
+    <div class="spec-table-wrap">
+      <table>
+        <caption>What wakes the watch in "Wake for turns"</caption>
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Wakes</th>
+            <th scope="col">Back to always-on</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Turn ahead</strong></td>
+            <td>180 to 450 m before on a motorcycle, 100 to 220 m on a bicycle, further out at higher speed. Same as the phone's dim view.</td>
+            <td>5 seconds after the turn, unless the next one is already close</td>
+          </tr>
+          <tr>
+            <td><strong>Arriving</strong></td>
+            <td>200 m before</td>
+            <td>The watch's own screen timeout after arriving</td>
+          </tr>
+          <tr>
+            <td><strong>Off route</strong></td>
+            <td>At once</td>
+            <td>5 seconds after you are back on a route</td>
+          </tr>
+          <tr>
+            <td><strong>GPS lost</strong></td>
+            <td>At once</td>
+            <td>After 5 seconds; the always-on screen then says GPS lost</td>
+          </tr>
+          <tr>
+            <td><strong>Raise your wrist or tap</strong></td>
+            <td>As usual</td>
+            <td>The watch's own screen timeout</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub-note">Turn vibrations stay as they are, also on the always-on screen. After a very short wake, the watch may stay on until its own screen timeout. With Always On Display switched off, the screen goes dark between turns and still wakes for them. Tested on a watch emulator, but not yet on a real watch. While moving at 8 km/h or more, the watch's menus stay closed.</p>
+
+    <h3 class="sub-head">Setting on the watch</h3>
+    <div class="watch-row looks">
+      <div class="watch-item">
+        <div class="watch-frame"><div class="watch-case"><div class="watch-face">
+          <div class="watch-prefs">
+            <div>Mirror hazards<small>Show on radar</small></div>
+            <button type="button" id="watch-pref">Screen on rides<small id="watch-pref-value">Always on</small></button>
+            <div>Units<small>Metric (km)</small></div>
+          </div>
+        </div></div></div>
+        <h4>Screen on rides</h4>
+        <p>Replaces "Keep screen on". Tap it to change.</p>
+      </div>
+      <div class="spec-table-wrap wide">
+        <table>
+          <caption>Choices</caption>
+          <tbody>
+            <tr><td><strong>Always on</strong></td><td>Awake for the whole ride. Same as "Keep screen on" today, and stays the default until the new mode has been tried on a real ride.</td></tr>
+            <tr><td><strong>Wake for turns (new)</strong></td><td>Always-on between turns, awake for turns.</td></tr>
+            <tr><td><strong>Watch decides</strong></td><td>Follows the watch's own screen timeout and never wakes by itself. Same as "Keep screen on" switched off today.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="page-footer">
-  Mockup for design review only. No app code has been changed. No battery saving figure is claimed.
+  Mockup for design review only. All sections are built in the apps, except where marked. No battery saving figure is claimed.
 </footer>
 
 <script>
@@ -3358,6 +3749,409 @@
     stage.className = "s25-stage";
     bezel.parentNode.insertBefore(stage, bezel);
     stage.appendChild(bezel);
+  });
+})();
+
+// Dim map motion between turns, and the watch ride mode, as built in the apps.
+(() => {
+  const METERS_PER_DP = 0.823; // Radr's follow zoom of 16.5 near 13 degrees north.
+  const LEFT = '<path d="M40 54V26C40 21 36 18 31 18H14"/><path d="M24 8L12 18L24 28"/>';
+  const RIGHT = '<path d="M24 54V26C24 21 28 18 33 18H50"/><path d="M40 8L52 18L40 28"/>';
+  const OFF = '<path d="M32 12V36"/><path d="M32 50V51"/>';
+  const arrow = (shape, size, color, width) => `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+  const press = (buttons, chosen) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === chosen)));
+  const all = (selector) => Array.from(document.querySelectorAll(selector));
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function makeRoute(points) {
+    const at = [0];
+    for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    const total = at[at.length - 1];
+    const point = (s) => {
+      const d = Math.max(0, Math.min(total, s));
+      let i = 1;
+      while (i < at.length - 1 && at[i] < d) i++;
+      const f = (d - at[i - 1]) / (at[i] - at[i - 1]);
+      return [points[i - 1][0] + (points[i][0] - points[i - 1][0]) * f, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * f];
+    };
+    // Looking a little behind and ahead rounds the corners, like a real course does.
+    const pose = (s) => {
+      const a = point(s - 9), b = point(s + 9);
+      return { s, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    };
+    return { points, at, total, point, pose };
+  }
+
+  // A made-up street grid, so side streets show how far each step jumps.
+  const STREETS = { minor: [], medium: [] };
+  for (let i = -16; i < 16; i++) {
+    const wobble = ((i * 37) % 23) - 11;
+    STREETS[i % 4 === 0 ? "medium" : "minor"].push([[-1500, i * 72 + wobble], [1200, i * 72 - wobble * 2]]);
+    STREETS[i % 5 === 0 ? "medium" : "minor"].push([[i * 86 + wobble, -900], [i * 86 + wobble * 3, 1600]]);
+  }
+
+  const DIM = { minor: ["#181d20", 0.9], medium: ["#232a2e", 1.5], major: ["#2c343a", 2.2], route: ["#1a7309", 4.2], rider: "#208f0b" };
+  const BRIGHT = { minor: ["#242c31", 1.1], medium: ["#364047", 1.8], major: ["#47535a", 2.6], route: ["#39ff14", 5.5], rider: "#39ff14" };
+  const WATCH = { minor: ["#123a20", 1.2], medium: ["#1b5630", 1.8], major: ["#2b7a47", 3], route: ["#39ff14", 6], rider: "#ffffff" };
+  const AOD = { route: ["#d9d9d9", 4.2], rider: "#a6a6a6", branch: "122,122,122" };
+
+  function crossings(route, [[ax, ay], [bx, by]]) {
+    const found = [], length = Math.hypot(bx - ax, by - ay);
+    for (let i = 1; i < route.points.length; i++) {
+      const [cx, cy] = route.points[i - 1], [dx, dy] = route.points[i];
+      const cross = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+      if (Math.abs(cross) < 0.3 * length * Math.hypot(dx - cx, dy - cy)) continue;
+      const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / cross, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / cross;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) found.push([[ax + (bx - ax) * t, ay + (by - ay) * t], (bx - ax) / length, (by - ay) / length, route.at[i - 1] + u * (route.at[i] - route.at[i - 1])]);
+    }
+    return found;
+  }
+
+  function drawMap(canvas, route, pose, colors, width, height, pivot, metersPerDp) {
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    const c = canvas.getContext("2d");
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.fillStyle = "#000000";
+    c.fillRect(0, 0, width, height);
+    const cos = Math.cos(pose.heading), sin = Math.sin(pose.heading);
+    const place = ([x, y]) => {
+      const dx = (x - pose.x) / metersPerDp, dy = (y - pose.y) / metersPerDp;
+      return [width / 2 + dx * cos - dy * sin, height * pivot - (dx * sin + dy * cos)];
+    };
+    const line = (points, [color, size]) => {
+      c.strokeStyle = color;
+      c.lineWidth = size;
+      c.beginPath();
+      points.map(place).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.stroke();
+    };
+    c.lineJoin = c.lineCap = "round";
+    if (colors.minor) {
+      STREETS.minor.forEach((s) => line(s, colors.minor));
+      STREETS.medium.forEach((s) => line(s, colors.medium));
+      line(route.points, colors.major);
+    }
+    if (colors.branch) {
+      // Only the roads that meet the route, each fading out after a short stub.
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, width, height * pivot);
+      c.clip();
+      [...STREETS.minor, ...STREETS.medium].forEach((street) => crossings(route, street).forEach(([at, ux, uy, s]) => {
+        if (s < pose.s) return;
+        const from = place([at[0] - ux * 110, at[1] - uy * 110]), to = place([at[0] + ux * 110, at[1] + uy * 110]);
+        const fade = c.createLinearGradient(from[0], from[1], to[0], to[1]);
+        [[0, 0], [0.5, 1], [1, 0]].forEach(([stop, alpha]) => fade.addColorStop(stop, `rgba(${colors.branch},${alpha})`));
+        line([[at[0] - ux * 110, at[1] - uy * 110], [at[0] + ux * 110, at[1] + uy * 110]], [fade, 2.1]);
+      }));
+      line([[pose.x, pose.y], ...route.points.filter((_, i) => route.at[i] > pose.s + 6)], ["#000000", 7.7]);
+      c.restore();
+    }
+    line([[pose.x, pose.y], ...route.points.filter((_, i) => route.at[i] > pose.s + 6)], colors.route);
+    const rx = width / 2, ry = height * pivot;
+    c.beginPath();
+    [[0, -11], [8, 9], [0, 4], [-8, 9]].forEach(([x, y], i) => (i ? c.lineTo(rx + x, ry + y) : c.moveTo(rx + x, ry + y)));
+    c.closePath();
+    c.fillStyle = colors.minor ? colors.rider : "#000000";
+    c.fill();
+    c.strokeStyle = colors.minor ? "#000000" : colors.rider;
+    c.lineWidth = 1.5;
+    c.stroke();
+  }
+
+  const km = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m");
+  const nextTurn = (turns, s) => turns.find((t) => t.at > s) || turns[turns.length - 1];
+
+  // ---- Dim map motion ----
+  const ride = makeRoute([[0, -200], [0, 420], [-900, 420], [-900, 1500]]);
+  const RIDE_START = 200, RIDE_LENGTH = 700;
+  const RIDE_TURNS = [
+    { at: 620, shape: LEFT, text: "Turn left onto General Hospital Road" },
+    { at: 1520, shape: RIGHT, text: "Turn right onto Evening Bazaar Road" }
+  ];
+  const OPTIONS = [
+    { name: "Smooth", badge: "", tone: "", every: 0, note: "Slides all the time, as the app did before." },
+    { name: "10 a second", badge: "Default", tone: "pick", every: 0.1, note: "Small, quick steps." },
+    { name: "Once a second", badge: "", tone: "", every: 1, note: "One step with each GPS position." },
+    { name: "Every 3 seconds", badge: "Not built", tone: "now", every: 3, note: "Longest rest, oldest picture." }
+  ];
+
+  const phones = OPTIONS.map((option) => {
+    const card = document.createElement("article");
+    card.className = "frame-card";
+    card.innerHTML = `
+      <div class="frame-meta"><h3>${option.name}</h3>${option.badge ? `<span class="badge ${option.tone}">${option.badge}</span>` : ""}</div>
+      <div class="s25-stage"><div class="s25-bezel"><div class="s25-screen tone-dim">
+        <div class="s25-camera" aria-hidden="true"></div>
+        <div class="oled-root"><div class="oled-shift-layer">
+          <div class="lay-a-header"><div class="lay-a-arrow-slot"></div><div class="lay-a-text"><div class="lay-a-dist"></div><div class="lay-a-road"></div></div></div>
+          <div class="lay-a-map-wrap"><canvas class="motion-map" role="img" aria-label="Dim map moving: ${option.name}"></canvas><div class="oled-osm-credit">south-india.pmtiles | (c) OpenStreetMap</div></div>
+          <div class="lay-a-footer"><div class="lay-a-stats">
+            <div class="stat-cell"><span class="stat-val accent"></span><span class="stat-lbl">Speed</span></div>
+            <div class="stat-cell center"><span class="stat-val" data-left></span><span class="stat-lbl">Remaining</span></div>
+            <div class="stat-cell right"><span class="stat-val">04:54</span><span class="stat-lbl">ETA</span></div>
+          </div><div class="oled-tap-hint">Tap anywhere for full view</div></div>
+        </div></div>
+      </div></div></div>
+      <div class="redraw-line"><span class="redraw-dot" aria-hidden="true"></span><span class="redraw-count"></span></div>
+      <p class="frame-caption">${option.note}</p>`;
+    document.getElementById("motion-phones").appendChild(card);
+    const find = (selector) => card.querySelector(selector);
+    return {
+      option, screen: find(".s25-screen"), canvas: find("canvas"), slot: find(".lay-a-arrow-slot"), dist: find(".lay-a-dist"), road: find(".lay-a-road"),
+      speed: find(".stat-val.accent"), left: find("[data-left]"), dot: find(".redraw-dot"), count: find(".redraw-count"), slotIndex: -1, draws: [], shape: ""
+    };
+  });
+
+  const motion = { clock: 0, meters: 0, speed: 54, playing: !calm };
+  const phaseNote = document.getElementById("motion-phase");
+  const leadMeters = (speed) => Math.min(450, Math.max(180, Math.round((speed / 3.6) * 14)));
+
+  function drawPhones(now, force) {
+    const s = RIDE_START + motion.meters;
+    const turn = nextTurn(RIDE_TURNS, s);
+    const near = turn.at - s <= leadMeters(motion.speed);
+    const phase = near ? "Turn coming up: bright, and smooth in every option" : "Between turns";
+    if (phaseNote.textContent !== phase) phaseNote.textContent = phase;
+    phones.forEach((phone) => {
+      const index = near || !phone.option.every ? now : Math.floor(motion.clock / phone.option.every);
+      if (index !== phone.slotIndex || force) {
+        phone.slotIndex = index;
+        const colors = near ? BRIGHT : DIM;
+        phone.screen.classList.toggle("tone-bright", near);
+        phone.screen.classList.toggle("tone-dim", !near);
+        drawMap(phone.canvas, ride, ride.pose(s), colors, 360, phone.canvas.clientHeight || 480, 0.72, METERS_PER_DP);
+        phone.dist.textContent = km(turn.at - s);
+        phone.speed.textContent = motion.speed + " km/h";
+        phone.left.textContent = km(5300 - motion.meters);
+        const shape = turn.text + near;
+        if (shape !== phone.shape) {
+          phone.shape = shape;
+          phone.slot.innerHTML = arrow(turn.shape, near ? 56 : 52, near ? "#39ff14" : "#369e24", near ? 6.5 : 5.5);
+          phone.road.textContent = turn.text;
+        }
+        phone.draws.push(now);
+      }
+      while (phone.draws.length && now - phone.draws[0] > 3000) phone.draws.shift();
+      phone.dot.style.opacity = now - (phone.draws[phone.draws.length - 1] || 0) < 120 ? 1 : 0.2;
+    });
+  }
+
+  function countRedraws() {
+    phones.forEach((phone) => {
+      const every = phone.option.every;
+      const perSecond = Math.round(phone.draws.length / 3);
+      phone.count.textContent = !motion.playing ? "Paused" : every === 3 && phone.draws.length < 4 ? "1 redraw every 3 seconds" : `${perSecond} redraw${perSecond === 1 ? "" : "s"} a second on this screen`;
+    });
+  }
+
+  function showStepSizes() {
+    document.getElementById("motion-table-speed").textContent = motion.speed;
+    all("[data-step-seconds]").forEach((cell) => {
+      const meters = (motion.speed / 3.6) * Number(cell.dataset.stepSeconds);
+      cell.textContent = (meters < 10 ? meters.toFixed(1) : Math.round(meters)) + " m";
+    });
+  }
+
+  const motionPlay = document.getElementById("motion-play");
+  function playMotion(on) {
+    motion.playing = on;
+    motionPlay.textContent = on ? "Pause" : "Play";
+    motionPlay.setAttribute("aria-pressed", String(on));
+    countRedraws();
+  }
+  motionPlay.addEventListener("click", () => playMotion(!motion.playing));
+  all("[data-motion-jump]").forEach((b) => b.addEventListener("click", () => {
+    motion.meters = Number(b.dataset.motionJump);
+    drawPhones(performance.now(), true);
+  }));
+  const speedButtons = all("[data-motion-speed]");
+  speedButtons.forEach((b) => b.addEventListener("click", () => {
+    motion.speed = Number(b.dataset.motionSpeed);
+    press(speedButtons, b);
+    showStepSizes();
+    drawPhones(performance.now(), true);
+  }));
+
+  // ---- Watch ride mode ----
+  const loop = makeRoute([[0, -300], [0, 500], [-500, 500], [-500, 620], [-1500, 620]]);
+  const LOOP_START = 300, LOOP_LENGTH = 1440, METERS_A_SECOND = 15, WAKE_M = 210, REST_M = 75;
+  const TURNS = [
+    { at: 500, shape: LEFT, road: "General Hospital Road" },
+    { at: 1000, shape: RIGHT, road: "Evening Bazaar Road" },
+    { at: 1120, shape: LEFT, road: "Wall Tax Road" },
+    { at: 2060, shape: RIGHT, road: "Basin Bridge Road" }
+  ];
+  const awakeSpans = TURNS.slice(0, 3).map((t) => [t.at - WAKE_M, t.at + REST_M]).reduce((spans, span) => {
+    const last = spans[spans.length - 1];
+    if (last && span[0] <= last[1]) last[1] = span[1];
+    else spans.push(span);
+    return spans;
+  }, []);
+
+  function makeWatch(large) {
+    const frame = document.createElement("div");
+    frame.className = "watch-frame" + (large ? " large" : "");
+    frame.innerHTML = '<div class="watch-case"><div class="watch-face"><div class="watch-map"><canvas aria-hidden="true"></canvas></div><div class="watch-over"></div></div></div>';
+    const face = frame.querySelector(".watch-face"), map = frame.querySelector(".watch-map"), canvas = frame.querySelector("canvas"), over = frame.querySelector(".watch-over");
+    let shown = "";
+    // m is where the picture was taken, which on an old always-on screen is behind the rider.
+    const show = ({ m, awake, look, event }) => {
+      const turn = nextTurn(TURNS, m), left = turn.at - m, pose = loop.pose(LOOP_START + m);
+      face.classList.toggle("asleep", !awake);
+      const mapped = awake || (look === "outline" && !event);
+      map.hidden = !mapped;
+      if (mapped) drawMap(canvas, loop, pose, awake ? WATCH : AOD, 225, 225, awake ? 0.68 : 0.56, awake ? 0.95 : 1.9);
+      const minute = 48 + Math.floor(m / 900);
+      let html;
+      if (awake && event === "off") {
+        html = `<div class="watch-top"><div class="watch-pill warn">${arrow(OFF, 24, "#ffb77c", 6)}<div class="watch-pill-text"><strong>Off route</strong><span style="color:#ffb77c">Finding a new route</span></div></div></div>`;
+      } else if (awake) {
+        const lead = TURNS[TURNS.indexOf(turn) - 1];
+        const done = 1 - left / (turn.at - (lead ? lead.at : 0));
+        html = `<svg class="watch-ring" viewBox="0 0 225 225" fill="none" aria-hidden="true"><circle cx="112.5" cy="112.5" r="109" stroke="#39ff14" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="${(done * 100).toFixed(1)} 100" transform="rotate(-90 112.5 112.5)"/></svg>
+          <div class="watch-top"><div class="watch-pill">${arrow(turn.shape, 26, "#39ff14", 7)}<div class="watch-pill-text"><strong>${km(left)}</strong><span>${turn.road}</span></div></div>${event === "gps" ? '<span class="watch-tag">GPS lost</span>' : ""}</div>`;
+      } else if (event === "gps") {
+        html = `<div class="aod big"><span class="aod-clock">04:${minute}</span>${arrow(OFF, 60, "#a6a6a6", 3.5)}<span class="aod-road">GPS lost</span></div>`;
+      } else if (look === "outline") {
+        const lead = TURNS[TURNS.indexOf(turn) - 1], done = 1 - left / (turn.at - (lead ? lead.at : 0)), [number, unit] = km(left).split(" ");
+        html = `<svg class="watch-ring" viewBox="0 0 225 225" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M48 190A100 100 0 0 0 177 190" stroke="#4d4d4d"/><path d="M48 190A100 100 0 0 0 177 190" stroke="#d9d9d9" pathLength="100" stroke-dasharray="${(done * 100).toFixed(1)} 200"/></svg>
+          <div class="aod-turn">${arrow(turn.shape, 34, "#d9d9d9", 8)}<span>${number}<small>${unit}</small></span></div>`;
+      } else {
+        html = `<div class="aod big"><span class="aod-clock">04:${minute}</span>${arrow(turn.shape, look === "distance" ? 62 : 78, "#a6a6a6", 3.5)}${look === "distance" ? `<span class="aod-dist">${km(left)}</span>` : ""}<span class="aod-road">${turn.road}</span></div>`;
+      }
+      if (awake) html += '<div class="watch-telemetry">54 km/h | 04:54</div>';
+      if (html !== shown) over.innerHTML = shown = html;
+    };
+    return { frame, show };
+  }
+
+  const live = makeWatch(true);
+  document.getElementById("watch-live").appendChild(live.frame);
+  const track = document.getElementById("watch-track");
+  awakeSpans.forEach(([from, to]) => {
+    const span = document.createElement("i");
+    span.style.left = (from / LOOP_LENGTH) * 100 + "%";
+    span.style.width = ((to - from) / LOOP_LENGTH) * 100 + "%";
+    track.appendChild(span);
+  });
+
+  const watch = { m: 0, rate: 4, playing: !calm, look: "outline", refresh: 60, event: null, eventLeft: 0, drawnAt: 0, wasAwake: true };
+  const scrub = document.getElementById("watch-scrub"), stateLine = document.getElementById("watch-state"), whyLine = document.getElementById("watch-why");
+
+  function watchStatus() {
+    const { m, event, eventLeft } = watch;
+    if (event === "off") return [true, eventLeft > 5 ? "Awake: off route" : "Awake: back on a route", eventLeft > 5 ? "Stays awake until there is a route again." : "Back to always-on in " + Math.ceil(eventLeft) + " s."];
+    if (event === "gps" && eventLeft > 5) return [true, "Awake: GPS lost", "Shows the warning for 5 seconds."];
+    if (event === "gps") return [false, "Always-on: GPS lost", "Stays on this screen until GPS is back."];
+    const turn = nextTurn(TURNS, m), last = [...TURNS].reverse().find((t) => t.at <= m);
+    if (turn.at - m <= WAKE_M) return [true, "Awake: turn in " + km(turn.at - m), last && m - last.at <= REST_M ? "The next turn is close, so the watch did not rest in between." : "Woke by itself 210 m before the turn, for 54 km/h."];
+    if (last && m - last.at <= REST_M) return [true, "Awake: turn done", "Back to always-on in " + Math.ceil((REST_M - (m - last.at)) / METERS_A_SECOND) + " s."];
+    if (event === "wrist") return [true, "Awake: you raised your wrist", "Rests again after the watch's own screen timeout."];
+    return [false, "Always-on", "Wakes by itself in " + km(turn.at - WAKE_M - m) + "."];
+  }
+
+  function drawWatch(force) {
+    const [awake, title, why] = watchStatus();
+    const stale = watch.m - watch.drawnAt;
+    if (awake || watch.wasAwake || force || stale < 0 || stale >= watch.refresh * METERS_A_SECOND) watch.drawnAt = watch.m;
+    watch.wasAwake = awake;
+    live.show({ m: watch.drawnAt, awake, look: watch.look, event: watch.event });
+    scrub.value = Math.round(watch.m);
+    scrub.setAttribute("aria-valuetext", title);
+    if (stateLine.textContent !== title) stateLine.textContent = title;
+    if (whyLine.textContent !== why) whyLine.textContent = why;
+  }
+
+  const watchPlay = document.getElementById("watch-play");
+  function playWatch(on) {
+    watch.playing = on;
+    watchPlay.textContent = on ? "Pause" : "Play";
+    watchPlay.setAttribute("aria-pressed", String(on));
+  }
+  watchPlay.addEventListener("click", () => playWatch(!watch.playing));
+  scrub.addEventListener("input", () => {
+    playWatch(false);
+    watch.event = null;
+    watch.m = Number(scrub.value);
+    drawWatch(true);
+  });
+  const choose = (name, apply) => {
+    const buttons = all(`[data-watch-${name}]`);
+    buttons.forEach((b) => b.addEventListener("click", () => {
+      press(buttons, b);
+      apply(b.getAttribute(`data-watch-${name}`));
+      drawWatch(true);
+    }));
+  };
+  choose("rate", (value) => { watch.rate = Number(value); });
+  choose("look", (value) => { watch.look = value; });
+  choose("refresh", (value) => { watch.refresh = Number(value); });
+  all("[data-watch-event]").forEach((b) => b.addEventListener("click", () => {
+    watch.event = b.dataset.watchEvent;
+    watch.eventLeft = 10;
+    // Start on a stretch where the watch is resting, so the wake is visible.
+    if (awakeSpans.some(([from, to]) => watch.m >= from - 60 && watch.m <= to)) watch.m = 620;
+    drawWatch(true);
+  }));
+
+  const addWatch = (parent, state, title, badge, text) => {
+    const item = document.createElement("div"), one = makeWatch(false);
+    item.className = "watch-item";
+    item.appendChild(one.frame);
+    item.insertAdjacentHTML("beforeend", `<h4>${title}${badge ? `<span class="badge pick">${badge}</span>` : ""}</h4><p>${text}</p>`);
+    document.getElementById(parent).appendChild(item);
+    one.show(state);
+  };
+  addWatch("watch-steps", { m: 60, awake: false, look: "outline" }, "Between turns", "", "Always-on: the route, the roads that meet it, and the next turn.");
+  addWatch("watch-steps", { m: 292, awake: true }, "Turn coming up", "", "Wakes by itself 210 m before, at 54 km/h.");
+  addWatch("watch-steps", { m: 470, awake: true }, "At the turn", "", "Same ride screen as today.");
+  addWatch("watch-steps", { m: 540, awake: true }, "Turn done", "", "Stays awake for 5 seconds.");
+  addWatch("watch-steps", { m: 580, awake: false, look: "outline" }, "Resting again", "", "Back to always-on with the next turn.");
+  addWatch("watch-looks", { m: 60, awake: false, look: "plain" }, "A. Arrow and road", "Not built", "Largest and never out of date.");
+  addWatch("watch-looks", { m: 60, awake: false, look: "distance" }, "B. With distance", "Turn HUD", "Shown when the HUD style is Turn HUD.");
+  addWatch("watch-looks", { m: 60, awake: false, look: "outline" }, "C. With route outline", "Chase Radar", "Shown for Chase Radar 2D and 3D, with the roads that meet the route.");
+
+  const PREFS = ["Always on", "Wake for turns", "Watch decides"];
+  const prefValue = document.getElementById("watch-pref-value");
+  document.getElementById("watch-pref").addEventListener("click", () => {
+    prefValue.textContent = PREFS[(PREFS.indexOf(prefValue.textContent) + 1) % PREFS.length];
+  });
+
+  // ---- One loop for both, only while they are on screen ----
+  const visible = { motion: false, watch: false };
+  const observer = new IntersectionObserver((entries) => entries.forEach((e) => { visible[e.target.id] = e.isIntersecting; }));
+  observer.observe(document.getElementById("motion"));
+  observer.observe(document.getElementById("watch"));
+
+  showStepSizes();
+  playMotion(motion.playing);
+  playWatch(watch.playing);
+  drawPhones(performance.now(), true);
+  drawWatch(true);
+  setInterval(countRedraws, 500);
+  let before = performance.now();
+  requestAnimationFrame(function frame(now) {
+    const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
+    before = now;
+    if (visible.motion && motion.playing) {
+      motion.clock += seconds;
+      motion.meters = (motion.meters + (seconds * motion.speed) / 3.6) % RIDE_LENGTH;
+      drawPhones(now, false);
+    }
+    if (visible.watch) {
+      if (watch.event) {
+        watch.eventLeft -= seconds;
+        if (watch.eventLeft <= 0) watch.event = null;
+      }
+      if (watch.playing) watch.m = (watch.m + seconds * METERS_A_SECOND * watch.rate) % LOOP_LENGTH;
+      if (watch.playing || watch.event || watch.eventLeft <= 0) drawWatch(false);
+    }
+    requestAnimationFrame(frame);
   });
 })();
 </script>

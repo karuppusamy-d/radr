@@ -7,6 +7,7 @@ import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
@@ -31,6 +32,7 @@ class RoutePreviewPlannerTest {
     private val motorcycle = RiderProfile.MOTORCYCLE
     private val requests = mutableListOf<RideStyle>()
     private val origins = mutableListOf<GeoPoint>()
+    private val requestedStops = mutableListOf<List<String>>()
     private var pausePaid: CompletableDeferred<Unit>? = null
     private var fallback = false
     private var fail = false
@@ -42,9 +44,11 @@ class RoutePreviewPlannerTest {
             profile: RiderProfile,
             originHeadingDegrees: Double?,
             rideStyle: RideStyle,
+            stops: List<RouteStop>,
         ): Result<NavigationRoute> {
             requests += rideStyle
             origins += origin
+            requestedStops += stops.map { it.label }
             if (rideStyle == RideStyle.CURVY) pausePaid?.await()
             if (fail) return Result.failure(IllegalStateException("No map"))
             val applied = if (fallback) RideStyle.BALANCED else rideStyle
@@ -305,5 +309,119 @@ class RoutePreviewPlannerTest {
         assertNull(planner.plan.value.error)
         assertEquals(RideStyle.FASTEST, planner.plan.value.route?.rideStyle)
         assertEquals(listOf(RideStyle.FASTEST), requests)
+    }
+
+    private fun north(steps: Int) = GeoPoint(13.0 + steps / 100.0, 80.2)
+
+    @Test
+    fun stopsAreVisitedInRidingOrderHoweverTheyWereAdded() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(north(90), "Hill", motorcycle, start = SharedPoint(north(0)))
+        runCurrent()
+        for ((steps, name) in listOf(60 to "Lunch", 20 to "Tea", 80 to "Fuel")) {
+            planner.chooseStop(true)
+            assertTrue(planner.plan.value.choosingStop)
+            planner.addStop(name) { north(steps) }
+            runCurrent()
+        }
+        assertEquals(listOf("Tea", "Lunch", "Fuel"), requestedStops.last())
+        assertFalse(planner.plan.value.choosingStop)
+        planner.removeStop(1)
+        runCurrent()
+        assertEquals(listOf("Tea", "Fuel"), requestedStops.last())
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        planner.changeProfile(RiderProfile.BICYCLE)
+        runCurrent()
+        planner.planFromHere()
+        runCurrent()
+        assertEquals(List(3) { listOf("Tea", "Fuel") }, requestedStops.takeLast(3))
+        assertEquals("Hill", planner.plan.value.label)
+    }
+
+    @Test
+    fun aStopThatCannotBeFoundLeavesTheRouteAsItWas() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(point, "Hill", motorcycle)
+        runCurrent()
+        val before = planner.plan.value
+        val answer = CompletableDeferred<GeoPoint?>()
+        planner.chooseStop(true)
+        planner.addStop("Lost") { answer.await() }
+        runCurrent()
+        assertFalse(planner.plan.value.canStart(access.value))
+        answer.complete(null)
+        runCurrent()
+        assertEquals(before, planner.plan.value)
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun changingTheVehicleOrStyleWhileAStopIsLookedUpKeepsTheStop() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(north(90), "Hill", motorcycle)
+        runCurrent()
+        fun lookUp(name: String): CompletableDeferred<GeoPoint?> {
+            val answer = CompletableDeferred<GeoPoint?>()
+            planner.addStop(name) { answer.await() }
+            runCurrent()
+            return answer
+        }
+        val tea = lookUp("Tea")
+        planner.changeStyle(RideStyle.FASTEST)
+        runCurrent()
+        tea.complete(north(20))
+        runCurrent()
+        assertEquals(listOf("Tea") to RideStyle.FASTEST, requestedStops.last() to requests.last())
+        val fuel = lookUp("Fuel")
+        planner.changeProfile(RiderProfile.BICYCLE)
+        runCurrent()
+        fuel.complete(north(50))
+        runCurrent()
+        assertEquals(listOf("Tea", "Fuel"), requestedStops.last())
+        assertEquals(RiderProfile.BICYCLE, planner.plan.value.route?.riderProfile)
+        assertEquals(3, requests.size)
+        val lost = lookUp("Lost")
+        planner.changeProfile(motorcycle)
+        lost.complete(null)
+        runCurrent()
+        assertEquals(listOf("Tea", "Fuel"), requestedStops.last())
+        assertEquals(motorcycle, planner.plan.value.route?.riderProfile)
+    }
+
+    @Test
+    fun aFilesTripReplacesThePreviewAtOnceAndLeavesOutTheStartItIsAt() = runTest {
+        var here: CompletableDeferred<GeoPoint?> = CompletableDeferred(point)
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { here.await() }
+        planner.planRoute(north(10), "Old", motorcycle)
+        runCurrent()
+        here = CompletableDeferred()
+        val stops = listOf(RouteStop(north(0), "Start"), RouteStop(north(20), "Tea"))
+        planner.planRoute(north(90), "Hill", motorcycle, stops = stops, skipFirstStopIfNear = true)
+        runCurrent()
+        assertEquals("Hill", planner.plan.value.label)
+        assertFalse(planner.plan.value.canStart(access.value))
+        here.complete(north(0))
+        runCurrent()
+        assertEquals(listOf("Tea"), requestedStops.last())
+        assertEquals(listOf("Tea"), planner.plan.value.stops.map { it.label })
+        here = CompletableDeferred(north(5))
+        planner.planRoute(north(90), "Hill", motorcycle, stops = stops, skipFirstStopIfNear = true)
+        runCurrent()
+        assertEquals(listOf("Start", "Tea"), requestedStops.last())
+    }
+
+    @Test
+    fun onlyEightStopsFitAndAFailureSaysWhatTheTripNeeds() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        fail = true
+        planner.planRoute(north(90), "Hill", motorcycle, stops = List(MAX_STOPS) { RouteStop(north(it), "Stop $it") })
+        runCurrent()
+        assertTrue(planner.plan.value.error!!.contains("more than 2 stops need downloaded maps"))
+        planner.chooseStop(true)
+        planner.addStop("Ninth") { north(50) }
+        runCurrent()
+        assertFalse(planner.plan.value.choosingStop)
+        assertEquals(1, requests.size)
     }
 }

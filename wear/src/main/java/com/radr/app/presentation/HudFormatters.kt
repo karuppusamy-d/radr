@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 
 object HudFormatters {
 
-    fun maneuverLabel(type: ManeuverType, modifier: ManeuverModifier, sessionState: SessionState): String = when (type) {
+    fun maneuverLabel(type: ManeuverType, modifier: ManeuverModifier, sessionState: SessionState, isStop: Boolean = false): String = when (type) {
         ManeuverType.TURN_LEFT -> "LEFT"
         ManeuverType.TURN_RIGHT -> "RIGHT"
         ManeuverType.SLIGHT_LEFT -> "SLIGHT L"
@@ -36,7 +36,11 @@ object HudFormatters {
             else -> "FORK"
         }
         ManeuverType.DEPART -> "DEPART"
-        ManeuverType.ARRIVE -> if (sessionState == SessionState.ARRIVED) "ARRIVED" else "DEST"
+        ManeuverType.ARRIVE -> when {
+            sessionState == SessionState.ARRIVED -> "ARRIVED"
+            isStop -> "STOP"
+            else -> "DEST"
+        }
         ManeuverType.UNKNOWN -> "ROUTE"
     }
 

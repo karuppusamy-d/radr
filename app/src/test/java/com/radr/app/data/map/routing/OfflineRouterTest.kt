@@ -36,8 +36,9 @@ class OfflineRouterTest {
         to: Pair<Double, Double>,
         profile: RiderProfile = RiderProfile.MOTORCYCLE,
         heading: Double? = null,
+        restrictions: List<TurnRestriction> = emptyList(),
     ) =
-        OfflineRouter(RoadGraphBuilder(lines).build()).let { router ->
+        OfflineRouter(RoadGraphBuilder(lines).build(), restrictions).let { router ->
             router.route(baseX + from.first, baseY + from.second, baseX + to.first, baseY + to.second, profile, heading)
                 ?.let { router.toNavigationRoute(it, "Goal", profile) }
         }
@@ -59,6 +60,64 @@ class OfflineRouterTest {
         // 900 units east then 900 north, at roughly 0.29 m per unit.
         assertEquals(1800 * WorldUnits.metersPerUnit(baseY), route.totalDistanceMeters.toDouble(), 5.0)
         assertTrue(route.maneuvers.zipWithNext().all { (a, b) -> a.distanceFromStartMeters <= b.distanceFromStartMeters })
+    }
+
+    private fun ban(x: Double, y: Double, from: Double, to: Double, only: Boolean = false, bicycle: Boolean = true) =
+        TurnRestriction(baseX + x, baseY + y, only, from, to, bicycle = bicycle)
+
+    // Blocks around a crossroads at (1000, 0), so a banned turn still has a way round.
+    private val blocks = listOf(
+        road(0.0 to 0.0, 2000.0 to 0.0, name = "Main"),
+        road(1000.0 to 1000.0, 1000.0 to -1000.0, name = "Cross"),
+        road(2000.0 to 0.0, 2000.0 to -1000.0, name = "East"),
+        road(1000.0 to -1000.0, 2000.0 to -1000.0, name = "North"),
+    )
+
+    @Test
+    fun aBannedTurnIsAvoided() {
+        fun meters(profile: RiderProfile = RiderProfile.MOTORCYCLE, vararg bans: TurnRestriction) =
+            route(blocks, 100.0 to 0.0, 1000.0 to -500.0, profile, restrictions = bans.toList())!!.totalDistanceMeters
+        val direct = meters()
+        // The map's point is a few metres off, and its bearings a few degrees.
+        val noLeft = ban(1010.0, 5.0, from = 92.0, to = 4.0)
+        assertTrue(meters(bans = arrayOf(noLeft)) > direct + 500)
+        assertEquals("another turn at the same junction", direct, meters(bans = arrayOf(ban(1000.0, 0.0, from = 270.0, to = 0.0))))
+        assertEquals("another junction", direct, meters(bans = arrayOf(ban(1200.0, 0.0, from = 90.0, to = 0.0))))
+        val motorcyclesOnly = ban(1000.0, 0.0, from = 90.0, to = 0.0, bicycle = false)
+        assertTrue(meters(bans = arrayOf(motorcyclesOnly)) > direct + 500)
+        assertEquals(direct, meters(RiderProfile.BICYCLE, motorcyclesOnly))
+    }
+
+    @Test
+    fun aFootpathBesideTheRoadDoesNotTakeItsBan() {
+        // Footpaths leave the crossroads closer to the ban's bearings than the roads do.
+        val lines = blocks + listOf(
+            road(1000.0 to 0.0, 1100.0 to -900.0, name = "Exit Path", roadClass = RoadClass.PEDESTRIAN),
+            road(100.0 to 100.0, 1000.0 to 0.0, name = "Entry Path", roadClass = RoadClass.PEDESTRIAN),
+        )
+        fun meters(from: Pair<Double, Double>, to: Pair<Double, Double>, vararg bans: TurnRestriction) =
+            route(lines, from, to, restrictions = bans.toList())!!.totalDistanceMeters
+        val west = 100.0 to 0.0
+        val north = 1000.0 to -500.0
+        assertTrue(meters(west, north, ban(1000.0, 0.0, from = 84.0, to = 6.0)) > meters(west, north) + 500)
+        val onlyLeft = ban(1000.0, 0.0, from = 84.0, to = 6.0, only = true)
+        assertEquals(meters(west, north), meters(west, north, onlyLeft))
+    }
+
+    @Test
+    fun onlyStraightOnBansEveryOtherTurn() {
+        val only = listOf(ban(1000.0, 0.0, from = 90.0, to = 90.0, only = true))
+        assertTrue(route(blocks, 100.0 to 0.0, 1000.0 to -500.0, restrictions = only)!!.totalDistanceMeters > 700)
+        // From the other side the junction is unrestricted.
+        assertTrue(route(blocks, 1900.0 to 0.0, 1000.0 to -500.0, restrictions = only)!!.totalDistanceMeters < 500)
+    }
+
+    @Test
+    fun aBanAppliesToTheLastTurnBeforeTheDestinationToo() {
+        val lines = listOf(road(0.0 to 0.0, 2000.0 to 0.0, name = "Main"), road(1000.0 to 0.0, 1000.0 to -1000.0, name = "Dead End"))
+        // The only legal way in is to pass, turn round and come back.
+        val route = route(lines, 900.0 to 0.0, 1000.0 to -200.0, restrictions = listOf(ban(1000.0, 0.0, from = 90.0, to = 0.0)))!!
+        assertTrue("took ${route.totalDistanceMeters} m", route.totalDistanceMeters > 500)
     }
 
     @Test

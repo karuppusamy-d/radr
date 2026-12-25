@@ -95,6 +95,11 @@ class M2GeocoderAndVoiceTest {
         val roundabout = advanceTick.copy(maneuverType = ManeuverType.ROUNDABOUT, maneuverModifier = ManeuverModifier.RIGHT)
         assertEquals("In 200 meters, enter the roundabout.", VoiceCueFormatter.formatAnnouncement(roundabout))
 
+        val stop = advanceTick.copy(maneuverType = ManeuverType.ARRIVE, roadName = "Cafe", remainingDistanceMeters = 5_000)
+        assertEquals("In 200 meters, arrive at your stop.", VoiceCueFormatter.formatAnnouncement(stop))
+        val destination = stop.copy(remainingDistanceMeters = 200)
+        assertEquals("In 200 meters, arrive at your destination.", VoiceCueFormatter.formatAnnouncement(destination))
+
         val offRouteTick = advanceTick.copy(
             state = SessionState.OFF_ROUTE,
             hapticCue = HapticCueStage.OFF_ROUTE,

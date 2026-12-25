@@ -12,9 +12,11 @@ from shapely.prepared import prep
 
 from .common import BBox
 from .mvt import EXTENT, Layer
+from .turn_restrictions import Collector
 
 Tile = tuple[int, int, int]
 ZOOMS = (13, 14)
+ROUTING_ZOOM = 14
 BUFFER = 8 * EXTENT // 256
 EARTH_CIRCUMFERENCE = 40075016.686
 
@@ -32,6 +34,8 @@ class Overlay:
     tiles: dict[Tile, list[Marker]] = field(default_factory=lambda: defaultdict(list))
     counts: Counter = field(default_factory=Counter)
     has_oneway: bool = False
+    # Points of the restrictions layer, at the zoom the app routes on.
+    restrictions: dict[Tile, list[tuple[int, int, dict]]] = field(default_factory=lambda: defaultdict(list))
 
 
 def tile_points(lon: float, lat: float, z: int) -> Iterator[tuple[Tile, int, int]]:
@@ -74,6 +78,7 @@ def collect(pbf: Path, mapping: dict, bbox: BBox, clip_geojson: Path | None) -> 
             clip = prep(shape(doc.get("geometry", doc)))
 
     result = Overlay()
+    turns = Collector(pbf)
 
     def inside(lon, lat):
         return (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]
@@ -98,6 +103,7 @@ def collect(pbf: Path, mapping: dict, bbox: BBox, clip_geojson: Path | None) -> 
                 add(node.tags, matches, node.location.lon, node.location.lat)
 
         def way(self, way):
+            turns.way(way)
             if not way.tags:
                 return
             if (not result.has_oneway and "highway" in way.tags
@@ -115,4 +121,7 @@ def collect(pbf: Path, mapping: dict, bbox: BBox, clip_geojson: Path | None) -> 
             add(way.tags, matches, center.x, center.y)
 
     Handler().apply_file(str(pbf), locations=True)
+    for item in turns.restrictions(inside):
+        for tile, x, y in tile_points(item.lon, item.lat, ROUTING_ZOOM):
+            result.restrictions[tile].append((x, y, item.attrs))
     return result

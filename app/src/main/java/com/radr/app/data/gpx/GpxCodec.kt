@@ -21,6 +21,8 @@ data class GpxDocument(
     val name: String?,
     val waypoints: List<GpxWaypoint>,
     val track: List<GeoPoint>,
+    // The planned route's own points, which [track] also holds.
+    val routePoints: List<GpxWaypoint> = emptyList(),
 )
 
 data class GpxWaypoint(
@@ -196,6 +198,7 @@ object GpxCodec {
         private val path = ArrayList<String>()
         private val waypoints = ArrayList<GpxWaypoint>()
         private val track = ArrayList<GeoPoint>()
+        private val routePoints = ArrayList<GpxWaypoint>()
         private var metadataName: String? = null
         private var rootName: String? = null
         private var firstRouteName: String? = null
@@ -207,6 +210,7 @@ object GpxCodec {
             name = metadataName ?: rootName ?: firstRouteName,
             waypoints = waypoints.toList(),
             track = track.toList(),
+            routePoints = routePoints.toList(),
         )
 
         override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
@@ -218,11 +222,12 @@ object GpxCodec {
             val parent = path.lastOrNull()
             path += name
             when (name) {
-                "wpt" -> {
+                "wpt", "rtept" -> {
                     waypointPoint = readPoint(attributes)
                     waypointName = null
+                    if (name == "rtept") waypointPoint?.let(track::add)
                 }
-                "rtept", "trkpt" -> readPoint(attributes)?.let(track::add)
+                "trkpt" -> readPoint(attributes)?.let(track::add)
                 "name" -> if (parent in NAMED_PARENTS) text = StringBuilder()
             }
         }
@@ -244,11 +249,11 @@ object GpxCodec {
                         "metadata" -> if (path.size == 2 && metadataName == null) metadataName = value
                         "gpx" -> if (rootName == null) rootName = value
                         "trk", "rte" -> if (firstRouteName == null) firstRouteName = value
-                        "wpt" -> waypointName = value
+                        "wpt", "rtept" -> waypointName = value
                     }
                 }
-                "wpt" -> {
-                    waypointPoint?.let { waypoints += GpxWaypoint(waypointName, it) }
+                "wpt", "rtept" -> {
+                    waypointPoint?.let { (if (name == "wpt") waypoints else routePoints) += GpxWaypoint(waypointName, it) }
                     waypointPoint = null
                     waypointName = null
                 }
@@ -259,7 +264,7 @@ object GpxCodec {
             localName?.takeIf { it.isNotEmpty() } ?: qName.orEmpty().substringAfter(':')
 
         companion object {
-            private val NAMED_PARENTS = setOf("metadata", "gpx", "trk", "rte", "wpt")
+            private val NAMED_PARENTS = setOf("metadata", "gpx", "trk", "rte", "wpt", "rtept")
         }
     }
 }

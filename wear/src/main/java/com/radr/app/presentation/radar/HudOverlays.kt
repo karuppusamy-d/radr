@@ -16,10 +16,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -31,11 +36,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.AmbientTickEffect
+import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import com.radr.app.presentation.ManeuverArrowIcon
+import com.radr.app.presentation.theme.AmbientRoute
+import com.radr.app.presentation.theme.AmbientTrack
 import com.radr.app.presentation.theme.Black
 import com.radr.app.presentation.theme.DangerRed
 import com.radr.app.presentation.theme.WarnAmber
@@ -97,6 +106,41 @@ fun PerimeterProgress(progress: () -> Float, isRound: Boolean, color: Color, mod
         }
     }
 }
+
+// Leg progress on the always-on screen: a short arc under the next turn, filling from left to right.
+@Composable
+fun AmbientLegProgress(progress: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) {
+        val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+        val inset = size.minDimension * 0.055f
+        val topLeft = Offset(inset, inset)
+        val arcSize = Size(size.width - 2 * inset, size.height - 2 * inset)
+        drawArc(AmbientTrack, AMBIENT_ARC_START_DEG, -AMBIENT_ARC_SWEEP_DEG, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        val filled = AMBIENT_ARC_SWEEP_DEG * progress.coerceIn(0f, 1f)
+        if (filled > 0f) {
+            drawArc(AmbientRoute, AMBIENT_ARC_START_DEG, -filled, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        }
+    }
+}
+
+private const val AMBIENT_ARC_START_DEG = 130f
+private const val AMBIENT_ARC_SWEEP_DEG = 80f
+
+// Moves the always-on picture a little every minute, so nothing stays on the same OLED pixels for a whole ride.
+@Composable
+fun Modifier.ambientShift(enabled: Boolean): Modifier {
+    if (!enabled) return this
+    // While the rider stands still nothing else redraws, so the minute tick has to.
+    var ticks by remember { mutableIntStateOf(0) }
+    LocalAmbientModeManager.current?.AmbientTickEffect { ticks += 1 }
+    val (x, y) = remember(ticks, this) { ambientShiftDp(System.currentTimeMillis()) }
+    return offset(x.dp, y.dp)
+}
+
+internal fun ambientShiftDp(epochMs: Long): Pair<Int, Int> =
+    AMBIENT_SHIFTS_DP[Math.floorMod(epochMs / 60_000L, AMBIENT_SHIFTS_DP.size)]
+
+private val AMBIENT_SHIFTS_DP = listOf(0 to 0, 2 to -2, -2 to -1, -1 to 2, 2 to 1, 0 to -3, 3 to 0, 0 to 2, -3 to 0)
 
 // Edge-hugging north pip that orbits the bezel as the heading-up map rotates.
 @Composable

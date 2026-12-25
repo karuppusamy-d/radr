@@ -149,6 +149,8 @@ fun RadrApp(
     val pendingVerification by library.pendingVerification.collectAsStateWithLifecycle()
     val passwordReset by library.passwordReset.collectAsStateWithLifecycle()
     val incoming by app.incomingLocation.collectAsStateWithLifecycle()
+    val incomingGpx by library.incomingGpx.collectAsStateWithLifecycle()
+    val nextStop by app.nextStop.collectAsStateWithLifecycle()
     val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
@@ -421,35 +423,36 @@ fun RadrApp(
     }
 
     // A share that arrives before the first-run notice waits behind it.
-    val activeIncomingStep = if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
+    val shareChecks = if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
         // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
         var fixesStopped by remember(currentFix) { mutableStateOf(false) }
         LaunchedEffect(currentFix) {
             delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
             fixesStopped = true
         }
-        val sharedAt = remember(incoming) { System.currentTimeMillis() }
-        var waitedForFix by remember(incoming) { mutableStateOf(false) }
+        val sharedAt = remember(incoming, incomingGpx) { System.currentTimeMillis() }
+        var waitedForFix by remember(incoming, incomingGpx) { mutableStateOf(false) }
         // Null until checked, so a place is never planned before it is known whether that costs a request.
-        var usesTrial by remember(incoming, entitlement, account) { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(incoming) {
+        var usesTrial by remember(incoming, incomingGpx, entitlement, account) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(incoming, incomingGpx) {
             delay(FIRST_FIX_WAIT_MS)
             waitedForFix = true
         }
-        LaunchedEffect(incoming, entitlement, account) { usesTrial = app.routeUsesTrial() }
+        LaunchedEffect(incoming, incomingGpx, entitlement, account) { usesTrial = app.routeUsesTrial() }
         val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
             awaitingPosition(currentFix, sharedAt, waitedForFix)
-        incomingStep(
-            shared = incoming,
+        ShareChecks(
             // Speed from the ride alone misses a rider who is moving without a route.
             moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
-            navigating = isNavigating,
             ready = !awaitingPosition && usesTrial != null,
             usesTrial = usesTrial == true,
         )
     } else {
-        IncomingStep.NONE
+        null
     }
+    val activeIncomingStep = shareChecks?.let { incomingStep(incoming, it.moving, isNavigating, it.ready, it.usesTrial) } ?: IncomingStep.NONE
+    // One question at a time.
+    val asksAboutGpx = incoming == null && incomingGpx != null && shareChecks?.mayAsk == true
     val blockingUiOpen = isBlockingUiOpen(
         showSafety = showSafety,
         showSignInToDownload = showSignInToDownload,
@@ -458,6 +461,7 @@ fun RadrApp(
         showStudioUpgradeDialog = showStudioUpgradeDialog,
         showBatterySaverPrompt = showBatterySaverPrompt,
         incomingStep = activeIncomingStep,
+        asksAboutGpx = asksAboutGpx,
     )
 
     BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
@@ -525,6 +529,7 @@ fun RadrApp(
                         isNavigating = isNavigating,
                         isFreeRoamActive = isFreeRoamActive,
                         rideRoute = rideRoute,
+                        nextStop = nextStop,
                         tick = tick,
                         status = status,
                         pins = pinUis,
@@ -596,6 +601,9 @@ fun RadrApp(
                         onSharedRequestHandled = { sharedRequest = null },
                         onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         onEndRide = app::stopRide,
+                        onSkipStop = app::skipStop,
+                        onChooseStop = app::chooseStop,
+                        onRemoveStop = app::removeStop,
                         onResumeRecovered = { recoverable?.let { startWithPermission(it.toNavigationRoute(), it.useLiveGps) } },
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
@@ -685,6 +693,7 @@ fun RadrApp(
                                 onRideOnLockScreen = app::setRideOnLockScreen,
                                 onBatterySaverDelay = app::setBatterySaverDelay,
                                 onBatterySaverLayout = app::setBatterySaverLayout,
+                                onDimMapMotion = app::setDimMapMotion,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->
@@ -803,7 +812,7 @@ fun RadrApp(
         }
     }
 
-    if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
+    if (shareChecks != null) {
         IncomingLocationHandler(
             shared = incoming,
             step = activeIncomingStep,
@@ -829,6 +838,22 @@ fun RadrApp(
                 onDone = app::consumeIncomingLocation,
             ),
         )
+        if (incoming == null) {
+            IncomingGpxHandler(
+                document = incomingGpx,
+                checks = shareChecks,
+                navigating = isNavigating,
+                onPlan = { trip ->
+                    openTab(RadrTab.EXPLORE)
+                    if (isNavigating) app.stopRide()
+                    app.planGpx(trip)
+                    sharedRequest = SharedRequest.PLAN
+                },
+                onSave = library::savePlacesFrom,
+                onNotify = app::notify,
+                onDone = library::consumeIncomingGpx,
+            )
+        }
     }
 
     if ((settingsLoaded && !settings.safetyNoticeAccepted) || showSafety) {
@@ -915,5 +940,6 @@ internal fun isBlockingUiOpen(
     showStudioUpgradeDialog: Boolean = false,
     showBatterySaverPrompt: Boolean = false,
     incomingStep: IncomingStep = IncomingStep.NONE,
+    asksAboutGpx: Boolean = false,
 ): Boolean = showSafety || showSignInToDownload || showLocationSettingsDialog ||
-    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog()
+    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog() || asksAboutGpx

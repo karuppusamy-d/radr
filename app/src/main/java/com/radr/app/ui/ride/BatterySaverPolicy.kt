@@ -1,5 +1,6 @@
 package com.radr.app.ui.ride
 
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
@@ -11,6 +12,7 @@ import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.TurnLead
 import com.radr.core.protocol.withSide
 import kotlin.math.cos
 import kotlin.math.max
@@ -36,14 +38,6 @@ object BatterySaverPolicy {
     const val SYSTEM_SCREEN_BRIGHTNESS: Float = -1f
     const val BURN_IN_SHIFT_INTERVAL_MS: Long = 60_000L
 
-    private const val MOTO_LEAD_SECONDS = 14.0
-    private const val MOTO_MIN_LEAD_M = 180
-    private const val MOTO_MAX_LEAD_M = 450
-    private const val BIKE_LEAD_SECONDS = 12.0
-    private const val BIKE_MIN_LEAD_M = 100
-    private const val BIKE_MAX_LEAD_M = 220
-    private const val ARRIVE_LEAD_M = 200
-    private const val HYSTERESIS_METERS = 50
     private const val DIM_ACCENT_FACTOR = 0.56f
     private const val DIM_ROUTE_FACTOR = 0.45f
 
@@ -63,15 +57,8 @@ object BatterySaverPolicy {
         -6f to 0f,
     )
 
-    fun leadDistanceMeters(speedKmh: Int, profile: RiderProfile, maneuverType: ManeuverType): Int {
-        if (maneuverType == ManeuverType.ARRIVE) return ARRIVE_LEAD_M
-        val speedMps = speedKmh.coerceAtLeast(0) / 3.6
-        return if (profile == RiderProfile.BICYCLE) {
-            (speedMps * BIKE_LEAD_SECONDS).roundToInt().coerceIn(BIKE_MIN_LEAD_M, BIKE_MAX_LEAD_M)
-        } else {
-            (speedMps * MOTO_LEAD_SECONDS).roundToInt().coerceIn(MOTO_MIN_LEAD_M, MOTO_MAX_LEAD_M)
-        }
-    }
+    fun leadDistanceMeters(speedKmh: Int, profile: RiderProfile, maneuverType: ManeuverType): Int =
+        TurnLead.meters(speedKmh, profile, maneuverType)
 
     fun resolveTone(
         tick: NavTickPayload?,
@@ -88,7 +75,7 @@ object BatterySaverPolicy {
                 val lead = leadDistanceMeters(tick.speedKmh, profile, tick.maneuverType)
                 val sameManeuver = latch.maneuverId != null && latch.maneuverId == tick.maneuverId
                 // Keep the latched distance while braking on the same maneuver so slower speed never re-dims the view.
-                val threshold = if (sameManeuver) max(lead, latch.latchedDistanceMeters) + HYSTERESIS_METERS else lead
+                val threshold = if (sameManeuver) max(lead, latch.latchedDistanceMeters) + TurnLead.HYSTERESIS_METERS else lead
                 if (distance <= threshold) {
                     BatterySaverTone.BRIGHT_TURN
                 } else {
@@ -237,12 +224,18 @@ object BatterySaverPolicy {
         return runs
     }
 
-    // Dim only while idle between turns; never raise brightness above a dimmer manual setting on a dark road.
-    fun windowBrightness(active: Boolean, tone: BatterySaverTone, systemBrightnessFraction: Float? = null): Float {
+    // Dim only while idle between turns; never raise brightness above what the rider set by hand.
+    fun windowBrightness(active: Boolean, tone: BatterySaverTone, manualBrightness: Float? = null, ambientBrightness: Float? = null): Float {
         if (!active || tone != BatterySaverTone.DIMMED) return SYSTEM_SCREEN_BRIGHTNESS
-        val current = systemBrightnessFraction?.takeIf { it.isFinite() && it >= 0f && it <= 1f }
-        return if (current != null) min(current, DIM_SCREEN_BRIGHTNESS) else DIM_SCREEN_BRIGHTNESS
+        val dim = ambientBrightness ?: DIM_SCREEN_BRIGHTNESS
+        if (dim == SYSTEM_SCREEN_BRIGHTNESS) return dim
+        val limit = manualBrightness?.takeIf { it.isFinite() && it >= 0f && it <= 1f }
+        return if (limit != null) min(limit, dim) else dim
     }
+
+    // Every option glides near a turn; between turns the rider's choice decides how often the map redraws.
+    fun mapMotion(active: Boolean, tone: BatterySaverTone, chosen: DimMapMotion): DimMapMotion =
+        if (active && tone == BatterySaverTone.DIMMED) chosen else DimMapMotion.SMOOTH
 
     fun burnInOffsetDp(stepIndex: Int): Pair<Float, Float> {
         val index = Math.floorMod(stepIndex, BURN_IN_OFFSETS_DP.size)

@@ -38,6 +38,8 @@ import com.radr.app.map.RadrMapLayers.SOURCE_RASTER
 import com.radr.app.map.RadrMapLayers.SOURCE_RIDER
 import com.radr.app.map.RadrMapLayers.SOURCE_ROUTE
 import com.radr.app.map.RadrMapLayers.SOURCE_SAVED_PINS
+import com.radr.app.map.RadrMapLayers.SOURCE_STOPS
+import com.radr.app.map.RadrMapLayers.STOP_PINS
 import com.radr.app.map.RadrMapLayers.WATER
 import com.radr.app.map.RadrMapLayers.WATER_LINES
 import com.radr.core.protocol.ThemeCatalog
@@ -124,7 +126,7 @@ object OfflineMapStyleBuilder {
                 }
                 vectorSources.forEach { put(it.sourceId, it.json) }
                 if (vectorSources.isNotEmpty()) put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
-                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_DESTINATION, SOURCE_RIDER).forEach {
+                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_STOPS, SOURCE_DESTINATION, SOURCE_RIDER).forEach {
                     put(it, emptyGeoJsonSource())
                 }
             }
@@ -479,6 +481,7 @@ object OfflineMapStyleBuilder {
 
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
+        layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 5.5, strokeWidth = 3) },
         layer(DESTINATION_PIN, "circle", true, SOURCE_DESTINATION) { marker(look.paint(DESTINATION_PIN), radius = 8, strokeWidth = 2.5) },
         layer(RIDER_HALO, "circle", true, SOURCE_RIDER) {
             val halo = look.paint(RIDER_HALO)

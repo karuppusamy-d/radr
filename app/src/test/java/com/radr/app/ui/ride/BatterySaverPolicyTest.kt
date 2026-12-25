@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.DEFAULT_MAP_OVERLAYS
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrPreferencesRepository
@@ -119,27 +120,27 @@ class BatterySaverPolicyTest {
     fun `brightness dims in idle state without brightening past darker manual settings`() {
         assertEquals(
             BatterySaverPolicy.DIM_SCREEN_BRIGHTNESS,
-            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, systemBrightnessFraction = 0.7f),
+            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, manualBrightness = 0.7f),
             0.001f,
         )
         assertEquals(
             0.004f,
-            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, systemBrightnessFraction = 0.004f),
+            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, manualBrightness = 0.004f),
             0.0001f,
         )
         assertEquals(
             0f,
-            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, systemBrightnessFraction = 0f),
+            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.DIMMED, manualBrightness = 0f),
             0.0001f,
         )
         assertEquals(
             BatterySaverPolicy.SYSTEM_SCREEN_BRIGHTNESS,
-            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.BRIGHT_TURN, systemBrightnessFraction = 0.03f),
+            BatterySaverPolicy.windowBrightness(active = true, tone = BatterySaverTone.BRIGHT_TURN, manualBrightness = 0.03f),
             0.001f,
         )
         assertEquals(
             BatterySaverPolicy.SYSTEM_SCREEN_BRIGHTNESS,
-            BatterySaverPolicy.windowBrightness(active = false, tone = BatterySaverTone.DIMMED, systemBrightnessFraction = 0.7f),
+            BatterySaverPolicy.windowBrightness(active = false, tone = BatterySaverTone.DIMMED, manualBrightness = 0.7f),
             0.001f,
         )
     }
@@ -230,7 +231,23 @@ class BatterySaverPolicyTest {
         assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.OPEN))
         assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.SAY_UNREADABLE))
         assertTrue(isBlockingUiOpen(showBatterySaverPrompt = true))
+        assertTrue(isBlockingUiOpen(asksAboutGpx = true))
         assertTrue(IncomingStep.EXPLAIN_SHORT_LINK.showsDialog())
+    }
+
+    @Test
+    fun `a stop reads as a stop, and a locked phone does not name it`() {
+        val stopTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
+            .copy(roadName = "Tea stall", remainingDistanceMeters = 5_000)
+
+        val open = buildSaverCopy(stopTick, RadrSettings(), hiddenDestination = null, locked = false)
+        assertEquals("Arrive at stop", open.shortAction)
+        assertEquals("Tea stall", open.streetLine)
+
+        val locked = buildSaverCopy(stopTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        assertEquals("Arrive at stop", locked.shortAction)
+        assertEquals("Arrive at stop", locked.instruction)
+        assertEquals("Arrive at stop", locked.streetLine)
     }
 
     @Test
@@ -258,6 +275,25 @@ class BatterySaverPolicyTest {
         val after = repo.settings.first()
         assertTrue(after.batterySaverPrompted)
         assertEquals(BatterySaverDelay.SECONDS_15, after.batterySaverDelay)
+    }
+
+    @Test
+    fun `dim map moves ten times a second unless the rider picks another speed`() = runTest {
+        val repo = RadrPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "dim_motion.preferences_pb") })
+        assertEquals(DimMapMotion.TEN_PER_SECOND, repo.settings.first().dimMapMotion)
+        repo.setDimMapMotion(DimMapMotion.ONCE_PER_SECOND)
+        assertEquals(DimMapMotion.ONCE_PER_SECOND, repo.settings.first().dimMapMotion)
+    }
+
+    @Test
+    fun `map only steps while the dim view is between turns`() {
+        for (chosen in DimMapMotion.entries) {
+            assertEquals(chosen, BatterySaverPolicy.mapMotion(active = true, tone = BatterySaverTone.DIMMED, chosen = chosen))
+            assertEquals(DimMapMotion.SMOOTH, BatterySaverPolicy.mapMotion(active = false, tone = BatterySaverTone.DIMMED, chosen = chosen))
+            for (tone in BatterySaverTone.entries - BatterySaverTone.DIMMED) {
+                assertEquals(DimMapMotion.SMOOTH, BatterySaverPolicy.mapMotion(active = true, tone = tone, chosen = chosen))
+            }
+        }
     }
 
     @Test

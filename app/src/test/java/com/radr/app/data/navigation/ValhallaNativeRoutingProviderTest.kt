@@ -102,7 +102,7 @@ class ValhallaNativeRoutingProviderTest {
             dispatcher = StandardTestDispatcher(testScheduler),
         )
         var sources = listOf(first, second)
-        val provider = ValhallaNativeRoutingProvider(router = router, tileSourcesFor = { _, _ -> sources.map(ValhallaTileSource::extract) })
+        val provider = ValhallaNativeRoutingProvider(router = router, tileSourcesFor = { _ -> sources.map(ValhallaTileSource::extract) })
         val origin = GeoPoint(13.0580, 80.2540)
         val destination = GeoPoint(13.0604, 80.2580)
 

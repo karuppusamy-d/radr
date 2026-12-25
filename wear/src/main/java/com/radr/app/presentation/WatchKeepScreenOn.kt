@@ -1,12 +1,13 @@
 package com.radr.app.presentation
 
 import com.radr.app.sidecar.WatchHudUiState
+import com.radr.app.sidecar.WatchScreenMode
 
 internal fun shouldKeepScreenOn(
     state: WatchHudUiState,
     isAmbient: Boolean,
     isResumed: Boolean = true,
-): Boolean = isResumed && state.keepScreenOn && state.sessionState.isActiveSession() && !isAmbient
+): Boolean = isResumed && state.screenMode == WatchScreenMode.ALWAYS_ON && state.sessionState.isActiveSession() && !isAmbient
 
 internal data class KeepScreenOnSyncKey(
     val active: Boolean,

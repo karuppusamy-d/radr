@@ -18,6 +18,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.LockedRideScreen
 import com.radr.app.ui.ride.RideLockScreenController
+import com.radr.app.ui.ride.rememberDimViewBrightness
+import com.radr.app.ui.ride.setSystemBarsHidden
 import com.radr.app.ui.theme.RadrAppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
     // Re-computed from fresh system brightness in onStart so screen-off/wake never applies a stale dim cap.
     private var lastSaverActive: Boolean = false
     private var lastSaverTone: BatterySaverTone = BatterySaverTone.DIMMED
+    private var lastAmbientBrightness: Float? = null
 
     // Locking or unlocking an activity that is already in front does not restart it, so listen for it.
     private val screenReceiver = object : BroadcastReceiver() {
@@ -134,7 +138,7 @@ class MainActivity : ComponentActivity() {
             val effectiveDarkStatusBarIcons = if (batterySaverActive) false else useDarkStatusBarIcons
             val effectiveDarkNavBar = isDarkTheme || batterySaverActive
             // Status bar icon polarity tracks the visible Explore map brightness (or pure black in Battery Saver).
-            DisposableEffect(effectiveDarkStatusBarIcons, effectiveDarkNavBar) {
+            DisposableEffect(effectiveDarkStatusBarIcons, effectiveDarkNavBar, batterySaverActive) {
                 val statusBarStyle = if (effectiveDarkStatusBarIcons) {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 } else {
@@ -153,15 +157,20 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
                 }
+                // After enableEdgeToEdge, which sets the bars up afresh.
+                window.setSystemBarsHidden(batterySaverActive)
                 onDispose {}
             }
 
-            DisposableEffect(batterySaverActive, batterySaverTone) {
+            val ambientBrightness = rememberDimViewBrightness(batterySaverActive)
+            // Separate from the reset below, so following the light never flashes the full brightness.
+            SideEffect {
                 lastSaverActive = batterySaverActive
                 lastSaverTone = batterySaverTone
-                applyWindowBrightness(
-                    BatterySaverPolicy.windowBrightness(batterySaverActive, batterySaverTone, readSystemBrightnessFraction()),
-                )
+                lastAmbientBrightness = ambientBrightness
+                applyDimViewBrightness()
+            }
+            DisposableEffect(Unit) {
                 onDispose {
                     lastSaverActive = false
                     lastSaverTone = BatterySaverTone.DIMMED
@@ -216,15 +225,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lockScreen.onShown()
-        applyWindowBrightness(
-            BatterySaverPolicy.windowBrightness(lastSaverActive, lastSaverTone, readSystemBrightnessFraction()),
-        )
+        applyDimViewBrightness()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // The unlock broadcast can come before the keyguard reports itself gone; focus returns after.
         if (hasFocus) lockScreen.refresh()
+        // Waking above the lock screen can bring the bars back.
+        if (hasFocus && lastSaverActive) window.setSystemBarsHidden(true)
     }
 
     override fun onStop() {
@@ -233,7 +242,14 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    private fun readSystemBrightnessFraction(): Float? {
+    private fun applyDimViewBrightness() = applyWindowBrightness(
+        BatterySaverPolicy.windowBrightness(lastSaverActive, lastSaverTone, readManualBrightness(), lastAmbientBrightness),
+    )
+
+    // Null with adaptive brightness, where the stored value is only the phone's last automatic pick.
+    private fun readManualBrightness(): Float? {
+        val mode = runCatching { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE) }.getOrNull()
+        if (mode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) return null
         val raw = runCatching { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, -1) }.getOrDefault(-1)
         return if (raw in 0..255) raw / 255f else null
     }

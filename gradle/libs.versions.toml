@@ -35,12 +35,16 @@ work = "2.12.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
 firebaseAppCheck = "20.1.1"
+robolectric = "4.18.1"
+robolectricAndroidAll = "16-robolectric-13921718-2-i7"
 
 [libraries]
 play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAll" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleRuntimeKtx" }

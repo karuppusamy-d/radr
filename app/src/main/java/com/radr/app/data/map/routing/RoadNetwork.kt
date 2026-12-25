@@ -51,6 +51,8 @@ enum class RoadClass(val motorcycleKmh: Double, val bicycleKmh: Double, val isLi
     PEDESTRIAN(0.0, 5.0),
     ;
 
+    val isThroughRoad: Boolean get() = this <= TERTIARY_LINK
+
     fun speedKmh(profile: RiderProfile): Double = when (profile) {
         RiderProfile.BICYCLE -> bicycleKmh
         RiderProfile.MOTORCYCLE, RiderProfile.UNKNOWN -> motorcycleKmh

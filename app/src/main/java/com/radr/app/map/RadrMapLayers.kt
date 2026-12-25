@@ -24,6 +24,7 @@ object RadrMapLayers {
     const val LABELS_ROADS = "labels-roads"
     const val LABELS_PLACES = "labels-places"
     const val SAVED_PINS = "saved-pins"
+    const val STOP_PINS = "stop-pins"
     const val DESTINATION_PIN = "destination-pin"
     const val RIDER_HALO = "rider-halo"
     const val RIDER = "rider"
@@ -33,6 +34,7 @@ object RadrMapLayers {
     const val SOURCE_RASTER = "radr-raster"
     const val SOURCE_ROUTE = "radr-route"
     const val SOURCE_SAVED_PINS = "radr-saved-pins"
+    const val SOURCE_STOPS = "radr-stops"
     const val SOURCE_DESTINATION = "radr-destination"
     const val SOURCE_RIDER = "radr-rider"
     const val SOURCE_PMTILES_BOUNDS = "radr-pmtiles-bounds"
@@ -57,7 +59,7 @@ object RadrMapLayers {
     val TOKEN_LAYERS: List<String> = listOf(
         BACKGROUND, EARTH, LANDUSE, WATER, WATER_LINES, ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, PMTILES_BOUNDS,
         ROUTE_GLOW, ROUTE_CORE, BUILDINGS_FLAT, BUILDINGS_3D, HAZARDS, LABELS_ROADS, LABELS_PLACES,
-        SAVED_PINS, DESTINATION_PIN, RIDER_HALO,
+        SAVED_PINS, STOP_PINS, DESTINATION_PIN, RIDER_HALO,
     )
 
     // TRAFFIC and TERRAIN have no offline source, so they map to no layer rather than to invented data.

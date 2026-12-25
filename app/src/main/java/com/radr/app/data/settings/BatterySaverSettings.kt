@@ -12,3 +12,10 @@ enum class BatterySaverLayout(val title: String, val shortLabel: String) {
     TURN_ONLY("Turn-Only Minimal", "Turn-Only"),
     CORRIDOR_STRIP("Corridor Strip", "Corridor"),
 }
+
+// How the dim map moves between turns: fewer redraws let the screen slow down and save battery.
+enum class DimMapMotion(val label: String) {
+    SMOOTH("Smooth"),
+    TEN_PER_SECOND("10 a second"),
+    ONCE_PER_SECOND("Once a second"),
+}

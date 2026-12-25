@@ -22,13 +22,25 @@ class SharedLocationParserTest {
     }
 
     @Test
+    fun `reads the link WhatsApp sends for a location`() {
+        // The shape was copied from a message a rider received; these coordinates are made up.
+        assertEquals(SharedLocation.Place(SharedPoint(chennai)), place("https://maps.google.com/?q=13.082700,80.270700"))
+    }
+
+    @Test
     fun `reads start and destination when both are coordinates`() {
         val path = place("https://www.google.com/maps/dir/12.9716,77.5946/13.0827,80.2707/@13.0,79.0,8z/data=!4m2!4m1!3e0")
         assertEquals(bengaluru, path.start?.point)
         assertEquals(chennai, path.destination.point)
         val params = place("https://www.google.com/maps/dir/?api=1&origin=12.9716,77.5946&destination=13.0827,80.2707&waypoints=12.9,79.1%7C12.8,79.7")
         assertEquals(bengaluru, params.start?.point)
-        assertEquals(2, params.skippedStops)
+        assertEquals(listOf(GeoPoint(12.9, 79.1), GeoPoint(12.8, 79.7)), params.stops.map { it.point })
+        assertEquals(0, params.skippedStops)
+        val mixed = place("https://www.google.com/maps/dir/12.9716,77.5946/12.9,79.1/Vellore/13.0827,80.2707")
+        assertEquals(listOf(GeoPoint(12.9, 79.1)), mixed.stops.map { it.point })
+        assertEquals(1, mixed.skippedStops)
+        val via = place("https://www.google.com/maps/dir/?api=1&destination=13.0827,80.2707&waypoints=via:12.9,79.1%7Cplace_id:abc")
+        assertEquals(listOf(GeoPoint(12.9, 79.1)) to 1, via.stops.map { it.point } to via.skippedStops)
         assertEquals(bengaluru, place("https://maps.apple.com/?saddr=12.9716,77.5946&daddr=13.0827,80.2707").start?.point)
     }
 

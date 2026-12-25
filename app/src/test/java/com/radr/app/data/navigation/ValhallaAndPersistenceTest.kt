@@ -2,13 +2,21 @@ package com.radr.app.data.navigation
 
 import com.radr.app.data.settings.defaultUnitSystemForLocale
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.RideStyle
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -88,6 +96,39 @@ class ValhallaAndPersistenceTest {
         assertEquals("", route.maneuvers[2].roadName)
         assertEquals(ManeuverType.ARRIVE, route.maneuvers[3].maneuverType)
         assertEquals("Marina Beach", route.maneuvers[3].roadName)
+    }
+
+    @Test
+    fun aTripWithAStopIsAskedForAndReadAsTwoLegs() {
+        val stop = RouteStop(GeoPoint(13.0604, 80.2540), "Tea Stall")
+        val request = ValhallaRouteCodec.buildRequestJson(
+            GeoPoint(13.0580, 80.2540), GeoPoint(13.0604, 80.2580), RiderProfile.BICYCLE, stops = listOf(stop),
+        )
+        val latitudes = Json.parseToJsonElement(request).jsonObject.getValue("locations").jsonArray.map { it.jsonObject.getValue("lat").jsonPrimitive.double }
+        assertEquals(listOf(13.0580, 13.0604, 13.0604), latitudes)
+
+        fun leg(shape: String, road: String, km: Double) = """
+            { "shape": ${JsonPrimitive(shape)}, "maneuvers": [
+              { "type": 1, "street_names": ["$road"], "length": $km, "begin_shape_index": 0 },
+              { "type": 4, "length": 0.0, "begin_shape_index": 1 } ] }
+        """
+        val north = encodePolyline6(listOf(GeoPoint(13.0580, 80.2540), stop.point))
+        val east = encodePolyline6(listOf(stop.point, GeoPoint(13.0604, 80.2580)))
+        val answer = """{ "trip": { "summary": { "length": 0.7, "time": 90 }, "legs": [${leg(north, "Anna Salai", 0.27)}, ${leg(east, "Beach Road", 0.43)}] } }"""
+        val route = ValhallaRouteCodec.parseValhallaResponse(answer, "Marina Beach", RiderProfile.BICYCLE, stops = listOf(stop))
+        assertEquals(3, route.geometry.size)
+        assertEquals(700, route.totalDistanceMeters)
+        assertEquals(listOf("Anna Salai" to 0, "Tea Stall" to 270, "Marina Beach" to 700), route.maneuvers.map { it.roadName to it.distanceFromStartMeters })
+        assertEquals(listOf(stop), route.stops)
+        assertThrows(IllegalArgumentException::class.java) { ValhallaRouteCodec.parseValhallaResponse(answer, "Marina Beach", RiderProfile.BICYCLE) }
+
+        val file = File(tempFolder.root, "active_route.json")
+        val store = ActiveRouteStore(file)
+        store.save(PersistedActiveRoute.from("ride", 1, route))
+        assertEquals(listOf(stop), store.load()!!.toNavigationRoute().stops)
+        // Rides saved by an older Radr have no stops.
+        file.writeText(file.readText().replace(Regex(",\"stops\":\\[.*?\\]"), ""))
+        assertEquals(emptyList<RouteStop>(), store.load()!!.toNavigationRoute().stops)
     }
 
     @Test

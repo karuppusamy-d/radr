@@ -7,15 +7,18 @@ import com.radr.app.data.map.mvtTile
 import com.radr.app.data.map.pmtiles.TileCoord
 import com.radr.app.data.map.search.PmtilesPlaceSearch
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.floor
 
 class PmtilesRoutingProviderTest {
@@ -74,6 +77,23 @@ class PmtilesRoutingProviderTest {
         provider.close()
     }
 
+    @Test
+    fun aStopSplitsTheTripIntoLegs() = runBlocking {
+        val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
+        val file = archive()
+        val route = PmtilesRoutingProvider { listOf(file) }.use {
+            it.computeRoute(point(west, 500, 2048), point(west, 1500, 2048), "Goal", RiderProfile.MOTORCYCLE, stops = listOf(stop)).getOrThrow()
+        }
+        assertEquals(listOf("Tea Stall", "Goal"), route.maneuvers.filter { it.maneuverType == ManeuverType.ARRIVE }.map { it.roadName })
+        assertEquals(1, route.maneuvers.count { it.maneuverType == ManeuverType.DEPART })
+        // The lock screen hides the last place only, so a stop's name must not stand in for a road without one.
+        assertEquals(1, route.maneuvers.count { it.roadName == "Tea Stall" })
+        assertEquals(listOf(stop), route.stops)
+        // Out to the stop and back past the crossing: (3596 + 2000 + 1548) + (1548 + 2000 + 2596) tile units.
+        val expected = (7144 + 6144) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
+        assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
+    }
+
     private fun land() = MvtTestLayer("earth").apply {
         polygon(emptyMap(), listOf(-64 to -64, 4160 to -64, 4160 to 4160, -64 to 4160))
     }
@@ -127,6 +147,71 @@ class PmtilesRoutingProviderTest {
         val alone = PmtilesRoutingProvider { listOf(first) }
         assertTrue(alone.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).isFailure)
         alone.close()
+    }
+
+    // A 36 km main road over 15 tiles; the middle tile is drawn by the caller.
+    private fun longRoad(middle: MvtTestLayer): Pair<File, List<TileCoord>> {
+        val tiles = List(15) { TileCoord(14, west.x / 2 + it, west.y / 2) }
+        val runs = tiles.mapIndexed { i, tile ->
+            PmtilesTestWriter.Run(tile, mvtTile(if (i == 7) middle else MvtTestLayer("roads").apply { line(primary, -64 to 2048, 4160 to 2048) }))
+        }
+        val file = tempFolder.newFile()
+        val first = PmtilesTestWriter.tileBounds(tiles.first())
+        val last = PmtilesTestWriter.tileBounds(tiles.last())
+        PmtilesTestWriter.write(file, runs, minZoom = 14, maxZoom = 14, bounds = doubleArrayOf(first[0], first[1], last[2], last[3]))
+        return file to tiles
+    }
+
+    private fun passes(file: File, tiles: List<TileCoord>, from: Int, to: Int, y: Int): Boolean = runBlocking {
+        val route = PmtilesRoutingProvider { listOf(file) }.use {
+            it.computeRoute(point(tiles[from], 1000, 2048), point(tiles[to], 3000, 2048), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
+        }
+        val latitude = point(tiles[7], 0, y).latitude
+        route.geometry.any { abs(it.latitude - latitude) < 1e-5 }
+    }
+
+    @Test
+    fun aLongTripReadsOnlyThroughRoadsAwayFromItsEnds() {
+        val (file, tiles) = longRoad(
+            MvtTestLayer("roads").apply {
+                line(primary, -64 to 2048, 500 to 2048, 500 to 100, 3500 to 100, 3500 to 2048, 4160 to 2048)
+                line(residential, 500 to 2048, 3500 to 2048)
+            },
+        )
+        assertTrue(passes(file, tiles, 0, 14, y = 100))
+        assertFalse("a short trip still knows the shortcut", passes(file, tiles, 5, 9, y = 100))
+    }
+
+    @Test
+    fun aLongTripFallsBackToSmallRoadsWhenNothingElseConnects() {
+        val (file, tiles) = longRoad(
+            MvtTestLayer("roads").apply {
+                line(primary, -64 to 2048, 500 to 2048)
+                line(residential, 500 to 2048, 500 to 1000, 3500 to 1000, 3500 to 2048)
+                line(primary, 3500 to 2048, 4160 to 2048)
+            },
+        )
+        assertTrue(passes(file, tiles, 0, 14, y = 1000))
+    }
+
+    @Test
+    fun turnBansAreReadFromTheMap() {
+        val ring = MvtTestLayer("roads").apply {
+            line(primary, 0 to 2048, 4096 to 2048)
+            line(residential, 2048 to 100, 2048 to 2048)
+            line(residential, 2048 to 100, 4000 to 100, 4000 to 2048)
+        }
+        val bans = MvtTestLayer("restrictions").apply {
+            point(mapOf("kind" to "no", "from_bearing" to 90L, "to_bearing" to 0L), 2048, 2048)
+        }
+        fun meters(vararg layers: MvtTestLayer): Int = runBlocking {
+            val file = tempFolder.newFile()
+            PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(west, mvtTile(*layers))), minZoom = 15, maxZoom = 15, bounds = PmtilesTestWriter.tileBounds(west))
+            PmtilesRoutingProvider { listOf(file) }.use {
+                it.computeRoute(point(west, 500, 2048), point(west, 2048, 1500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow().totalDistanceMeters
+            }
+        }
+        assertTrue(meters(ring, bans) > meters(ring) + 1000)
     }
 
     @Test

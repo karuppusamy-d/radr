@@ -1,0 +1,465 @@
+package com.radr.app.navigation
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.os.Looper
+import com.radr.app.RadrApplication
+import com.radr.app.data.navigation.ActiveRouteStore
+import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.di.AppContainer
+import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.LocationProvider
+import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
+import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.sidecar.PhoneSidecarTransport
+import com.radr.core.protocol.CommandAckPayload
+import com.radr.core.protocol.CommandType
+import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.RouteMetadataPayload
+import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.SessionStatePayload
+import com.radr.core.protocol.SettingsPayload
+import com.radr.core.protocol.SyncSnapshotPayload
+import com.radr.core.protocol.ThemeId
+import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.WatchCommandPayload
+import com.radr.offline.valhalla.RideStyle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import java.io.IOException
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+
+class FakeGps : LocationProvider {
+    private val fixes = MutableSharedFlow<LocationFix>(replay = 1)
+
+    override suspend fun lastKnownLocation(): LocationFix? = fixes.replayCache.lastOrNull()
+    override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = fixes
+
+    fun at(point: GeoPoint, speedMps: Double = 10.0) {
+        fixes.tryEmit(LocationFix(point, 5.0, speedMps, null, System.currentTimeMillis()))
+    }
+}
+
+class FakeWatch : PhoneSidecarTransport {
+    private val commands = MutableSharedFlow<WatchCommandPayload>(extraBufferCapacity = 8)
+    override val incomingCommands: Flow<WatchCommandPayload> = commands
+    val ticks = CopyOnWriteArrayList<NavTickPayload>()
+
+    val isListenedTo get() = commands.subscriptionCount.value > 0
+    val acks = CopyOnWriteArrayList<CommandAckPayload>()
+
+    fun stopRide(sessionId: String) {
+        commands.tryEmit(
+            WatchCommandPayload(commandId = "stop-$sessionId", type = CommandType.STOP_NAV, sessionId = sessionId, timestampMs = System.currentTimeMillis()),
+        )
+    }
+
+    override suspend fun putRoute(payload: RouteMetadataPayload) = Unit
+    override suspend fun putSession(payload: SessionStatePayload) = Unit
+    override suspend fun putNavSnapshot(payload: NavTickPayload) = Unit
+    override suspend fun putSettings(payload: SettingsPayload) = Unit
+    override suspend fun sendNavTick(payload: NavTickPayload) { ticks += payload }
+    override suspend fun sendCommandAck(payload: CommandAckPayload) { acks += payload }
+    override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) = Unit
+}
+
+// Answers every request with the same line under a new id, keeping the stops it was asked for.
+class FakeRouting : RoutingProvider {
+    val requestedStops = CopyOnWriteArrayList<List<String>>()
+
+    @Volatile var fails = false
+
+    override suspend fun computeRoute(
+        origin: GeoPoint,
+        destination: GeoPoint,
+        destinationLabel: String,
+        profile: RiderProfile,
+        originHeadingDegrees: Double?,
+        rideStyle: RideStyle,
+        stops: List<RouteStop>,
+    ): Result<NavigationRoute> {
+        requestedStops += stops.map { it.label }
+        if (fails) return Result.failure(IOException("No road there."))
+        return Result.success(ReplayNavigationEngine.sampleRoute(profile).copy(routeId = "new-${requestedStops.size}", stops = stops))
+    }
+}
+
+class TestRadrApplication : RadrApplication() {
+    val gps = FakeGps()
+    val watch = FakeWatch()
+    val routing = FakeRouting()
+
+    override fun createContainer() = AppContainer(this, liveLocations = gps, sidecar = watch, routing = routing)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestRadrApplication::class)
+class NavigationServiceTest {
+    private val app get() = RuntimeEnvironment.getApplication() as TestRadrApplication
+    private val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+    private val start = route.geometry.first()
+    private val end = route.geometry.last()
+    private val farAway = GeoPoint(13.0700, 80.2400)
+    private lateinit var controller: ServiceController<NavigationService>
+    private var startId = 0
+
+    private val savedRoute get() = ActiveRouteStore(app).load()
+    private val notifications get() = shadowOf(app.getSystemService(NotificationManager::class.java))
+    private val ongoing: Notification? get() = notifications.getNotification(RideNotifications.ONGOING_ID)
+    private val stopped get() = shadowOf(controller.get()).isStoppedBySelf
+
+    @Before
+    fun setUp() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        // The settings file outlives a test, so each one starts from known values.
+        runBlocking {
+            app.container.settingsRepository.setWatchFreeRoamMap(false)
+            app.container.settingsRepository.setUnitSystem(UnitSystem.METRIC)
+        }
+        controller = Robolectric.buildService(NavigationService::class.java).create()
+    }
+
+    @After
+    fun tearDown() {
+        controller.destroy()
+    }
+
+    @Test
+    fun `a ride shows its next turn on the phone, the notification and the watch`() {
+        startRide()
+        assertTrue(NavigationService.isRunning.value)
+
+        app.gps.at(start)
+        await("the first turn") { NavigationService.liveTick.value?.distanceToManeuverMeters != null }
+
+        await("the notification") { ongoing?.title?.contains("Right") == true || ongoing?.title?.contains("right") == true }
+        await("the watch") { app.watch.ticks.any { it.state == SessionState.NAVIGATING && it.distanceToManeuverMeters != null } }
+        assertEquals(route.routeId, savedRoute?.routeId)
+    }
+
+    @Test
+    fun `End ride on the notification stops the service, forgets the route and logs the ride`() {
+        startRide()
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value?.latitude == start.latitude }
+        app.gps.at(route.geometry[1])
+        await("the rider to move") { NavigationService.liveTick.value?.latitude == route.geometry[1].latitude }
+
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+
+        assertTrue(stopped)
+        assertNull(savedRoute)
+        assertNull(NavigationService.activeRoute.value)
+        assertEquals("Idle", NavigationService.statusSummary.value)
+        await("the ride log") { app.container.rideLog.entries.value.any { it.destinationLabel == route.destinationLabel } }
+    }
+
+    @Test
+    fun `a late End ride tap keeps the route of a ride about to start`() {
+        val pendingStart = startIntent()
+
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP))
+
+        assertNotNull(savedRoute)
+        deliver(pendingStart)
+        assertTrue(NavigationService.isRunning.value)
+    }
+
+    @Test
+    fun `without location permission a ride does not start`() {
+        val intent = startIntent()
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+        deliver(intent)
+
+        assertFalse(NavigationService.isRunning.value)
+        assertTrue(stopped)
+        assertNull(savedRoute)
+        assertEquals("Fine location permission required", NavigationService.statusSummary.value)
+    }
+
+    @Test
+    fun `losing location permission during a ride ends it`() {
+        startRide()
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        app.gps.at(route.geometry[1])
+
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertNull(savedRoute)
+    }
+
+    @Test
+    fun `Mute and Unmute change the button on the notification`() {
+        startRide(voice = true)
+        assertEquals(listOf("End ride", "Mute"), ongoing?.buttons)
+
+        tap("Mute")
+        assertEquals(listOf("End ride", "Unmute"), ongoing?.buttons)
+
+        tap("Unmute")
+        assertEquals(listOf("End ride", "Mute"), ongoing?.buttons)
+    }
+
+    @Test
+    fun `a ride without spoken directions has no Mute button`() {
+        startRide()
+        assertEquals(listOf("End ride"), ongoing?.buttons)
+    }
+
+    @Test
+    fun `a dismissed notification returns at the next turn, not before`() {
+        startRide()
+        app.gps.at(start)
+        await("the first turn") { ongoing?.title?.contains("right", ignoreCase = true) == true }
+
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val dismissed = ongoing!!.deleteIntent
+        manager.cancel(RideNotifications.ONGOING_ID)
+        dismissed.send()
+        deliver(shadowOf(app).nextStartedService)
+
+        val closer = GeoPoint(13.0590, 80.2540)
+        app.gps.at(closer)
+        await("the rider to move") { NavigationService.liveTick.value?.latitude == closer.latitude }
+        assertNull(ongoing)
+
+        app.gps.at(GeoPoint(13.0604, 80.2560))
+        await("the notification to return") { ongoing != null }
+    }
+
+    @Test
+    fun `leaving the route brings a new one that is saved and shown`() {
+        startRide()
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+
+        app.gps.at(farAway)
+        await("the ride to be off the route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        assertTrue(app.routing.requestedStops.isEmpty())
+        idleFor(RideRerouter.REROUTE_AFTER_MS + 1_000)
+        app.gps.at(GeoPoint(13.0701, 80.2401))
+
+        await("the new route") { NavigationService.activeRoute.value?.routeId == "new-1" }
+        assertEquals("new-1", savedRoute?.routeId)
+        assertEquals(2, savedRoute?.routeRevision)
+    }
+
+    @Test
+    fun `Skip stop drops the next stop, and says so when it cannot`() {
+        startRide(route.copy(stops = listOf(RouteStop(route.geometry[1], "Cafe"), RouteStop(farAway, "Fuel"))))
+        app.gps.at(start)
+        await("the next stop") { NavigationService.nextStop.value == "Cafe" }
+
+        skipStop()
+        await("the stop to be gone") { NavigationService.activeRoute.value?.stops?.map { it.label } == listOf("Fuel") }
+        assertEquals(listOf("Fuel"), savedRoute?.stops?.map { it.label })
+        app.gps.at(start)
+        await("the stop after it") { NavigationService.nextStop.value == "Fuel" }
+
+        app.routing.fails = true
+        val notices = CopyOnWriteArrayList<String>()
+        val listening = Thread { runBlocking { notices += NavigationService.notices.first() } }.apply { start() }
+        await("a listener") { listening.state == Thread.State.WAITING || listening.state == Thread.State.TIMED_WAITING }
+        skipStop()
+        await("the reason") { notices.isNotEmpty() }
+        assertEquals("Could not skip Fuel. No road there.", notices.single())
+        assertEquals(listOf("Fuel"), NavigationService.activeRoute.value?.stops?.map { it.label })
+    }
+
+    @Test
+    fun `a ride ends itself 30 seconds after arriving and leaves an arrival notification`() {
+        startRide()
+        arrive()
+
+        idleFor(ArrivalCountdown.LINGER_MS - 2_000)
+        assertTrue(NavigationService.isRunning.value)
+
+        idleFor(4_000)
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertTrue(notifications.allNotifications.any { it.title == "You have arrived" })
+        assertNull(savedRoute)
+    }
+
+    @Test
+    fun `riding away after arriving keeps the ride going, even at a red light`() {
+        startRide()
+        arrive()
+
+        app.gps.at(farAway)
+        await("the rider to leave") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        app.gps.at(farAway, speedMps = 0.0)
+        await("the rider to stop") { NavigationService.currentSpeedKmh.value == 0 }
+        idleFor(ArrivalCountdown.LINGER_MS + 2_000)
+
+        // Posted at once when the countdown ends, before the ride itself is closed.
+        assertFalse(notifications.allNotifications.any { it.title == "You have arrived" })
+        assertTrue(NavigationService.isRunning.value)
+    }
+
+    @Test
+    fun `walking away from the parked bike still ends the ride`() {
+        startRide()
+        arrive()
+
+        app.gps.at(farAway, speedMps = 1.0)
+        await("the walk") { app.watch.ticks.last().speedKmh == 4 }
+        idleFor(ArrivalCountdown.LINGER_MS + 2_000)
+
+        await("the ride to end") { !NavigationService.isRunning.value }
+    }
+
+    @Test
+    fun `ending a ride returns to the watch map when the rider has it on`() {
+        runBlocking { app.container.settingsRepository.setWatchFreeRoamMap(true) }
+        startRide()
+
+        tap("End ride")
+        await("the watch map") { NavigationService.isFreeRoam.value }
+
+        assertTrue(NavigationService.isRunning.value)
+        assertFalse(stopped)
+        assertNull(savedRoute)
+        assertEquals("Watch map is on", ongoing?.title)
+        assertEquals(listOf("Stop"), ongoing?.buttons)
+    }
+
+    @Test
+    fun `Stop on the watch map also turns its setting off`() {
+        runBlocking { app.container.settingsRepository.setWatchFreeRoamMap(true) }
+        startFreeRoam()
+        assertTrue(NavigationService.isFreeRoam.value)
+
+        tap("Stop")
+
+        assertFalse(NavigationService.isRunning.value)
+        assertTrue(stopped)
+        await("the setting") { !runBlocking { app.container.settingsRepository.settings.first() }.watchFreeRoamMap }
+    }
+
+    @Test
+    fun `a late Stop from the watch map does not end the ride that replaced it`() {
+        startFreeRoam()
+        val lateStop = ongoing!!.actions.single { it.title == "Stop" }.actionIntent
+        startRide()
+
+        lateStop.send()
+        deliver(shadowOf(app).nextStartedService)
+
+        assertTrue(NavigationService.isRunning.value)
+        assertFalse(NavigationService.isFreeRoam.value)
+        assertFalse(stopped)
+    }
+
+    @Test
+    fun `turning on the watch map leaves a ride alone`() {
+        startRide()
+
+        startFreeRoam()
+
+        assertFalse(NavigationService.isFreeRoam.value)
+        assertEquals(route.routeId, NavigationService.activeRoute.value?.routeId)
+    }
+
+    @Test
+    fun `the watch can end the ride it shows, but not a later one`() {
+        startRide()
+        await("the watch link") { app.watch.isListenedTo }
+
+        app.watch.stopRide("an-older-ride")
+        await("the refusal") { app.watch.acks.any { !it.accepted } }
+        assertTrue(NavigationService.isRunning.value)
+
+        app.watch.stopRide(savedRoute!!.sessionId)
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertNull(savedRoute)
+    }
+
+    @Test
+    fun `changing units in Settings changes the ride`() {
+        startRide()
+        app.gps.at(start)
+        await("kilometres") { NavigationService.liveTick.value?.unitSystem == UnitSystem.METRIC }
+
+        runBlocking { app.container.settingsRepository.setUnitSystem(UnitSystem.IMPERIAL) }
+
+        await("miles") { NavigationService.liveTick.value?.unitSystem == UnitSystem.IMPERIAL }
+    }
+
+    private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false): Intent {
+        NavigationService.startNavigation(app, ride, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true, ttsEnabled = voice, useLiveGps = true)
+        return shadowOf(app).nextStartedService
+    }
+
+    private fun startRide(ride: NavigationRoute = route, voice: Boolean = false) = deliver(startIntent(ride, voice))
+
+    private fun arrive() {
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+        app.gps.at(end, speedMps = 0.0)
+        await("arrival") { NavigationService.liveTick.value?.state == SessionState.ARRIVED }
+    }
+
+    private fun startFreeRoam() {
+        assertTrue(NavigationService.startFreeRoam(app, RiderProfile.MOTORCYCLE, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true))
+        deliver(shadowOf(app).nextStartedService)
+    }
+
+    private fun skipStop() {
+        NavigationService.skipStop(app)
+        deliver(shadowOf(app).nextStartedService)
+    }
+
+    private fun tap(button: String) {
+        ongoing!!.actions.single { it.title == button }.actionIntent.send()
+        deliver(shadowOf(app).nextStartedService)
+    }
+
+    // Robolectric records a started service instead of running it.
+    private fun deliver(intent: Intent) {
+        controller.get().onStartCommand(intent, 0, ++startId)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    // The service works on background threads too, so give them real time to catch up.
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            check(System.nanoTime() < deadline) { "Timed out waiting for $what" }
+            Thread.sleep(5)
+        }
+    }
+
+    private val Notification.title: String? get() = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+    private val Notification.buttons: List<String> get() = actions.orEmpty().map { it.title.toString() }
+}

@@ -60,6 +60,14 @@ class NavNotificationContentTest {
     }
 
     @Test
+    fun `tells a stop from the destination without naming it`() {
+        val stop = content(tick(type = ManeuverType.ARRIVE, road = "Asha's place"))
+        assertEquals("280 m - Arrive at stop", stop.title)
+        assertNull(stop.text)
+        assertEquals("280 m - Arrive", content(tick(type = ManeuverType.ARRIVE).copy(remainingDistanceMeters = 280)).title)
+    }
+
+    @Test
     fun `explains why there is no turn`() {
         assertEquals("Waiting for GPS", content(tick(meters = null)).title)
         assertEquals("GPS signal lost", content(tick(state = SessionState.GPS_UNAVAILABLE)).title)

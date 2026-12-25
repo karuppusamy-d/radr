@@ -255,7 +255,7 @@ object WatchSidecarRuntime {
                     store.applyPersistedSettings(
                         settings = persisted.settings,
                         themeTokens = persisted.themeTokens,
-                        keepScreenOn = persisted.keepScreenOn,
+                        screenMode = persisted.screenMode,
                         notificationPrompted = persisted.notificationPrompted,
                     )
                 }
@@ -422,10 +422,10 @@ object WatchSidecarRuntime {
         )
     }
 
-    suspend fun setKeepScreenOn(context: Context, enabled: Boolean) {
-        store.setKeepScreenOn(enabled)
-        runCatching { WatchPreferencesRepository(context.applicationContext).saveKeepScreenOn(enabled) }
-            .onFailure { Log.w(TAG, "Failed to persist keepScreenOn", it) }
+    suspend fun setScreenMode(context: Context, mode: WatchScreenMode) {
+        store.setScreenMode(mode)
+        runCatching { WatchPreferencesRepository(context.applicationContext).saveScreenMode(mode) }
+            .onFailure { Log.w(TAG, "Failed to persist screenMode", it) }
     }
 
     fun markNotificationPrompted(context: Context) {

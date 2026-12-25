@@ -15,7 +15,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
 | `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
-| Rerouting | [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
+| Rerouting | [RideRerouter.kt](../app/src/main/java/com/radr/app/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
 `AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
 
@@ -23,12 +23,23 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - **Routes across a region border** use `PmtilesRoutingProvider`, which joins the roads of every region the trip touches into one graph. This basic router has no Curvy or Scenic styles, because each Valhalla tile set stops at its own region.
 - **Search** goes through `InstalledPlacesSearch`, which asks every region's `places.sqlite`, merges the results and lists a place that neighbouring regions share only once. Between two regions, roads with the same name and type count as one when their rows are under 50 km apart, and other places with the same name when they are under 250 m apart. The nearest-place buttons use 50 m instead, so two stations of one brand on either side of a border both show. Imported `.pmtiles` files have no `places.sqlite`; `PmtilesPlaceSearch` searches only one of them, preferring a region that covers the rider.
 
+## Routes with stops
+
+- A trip can have up to eight stops (`MAX_STOPS`). **Add stop** in the route preview turns the next search result, saved place or long press into a stop. Each new stop goes where it makes the trip longer by the least, measured in straight lines, so riders can add them in any order. Shared directions and GPX files keep their own order.
+- Valhalla gets the stops as extra locations and answers with one leg for each. `PmtilesRoutingProvider` routes leg by leg. `joinLegs` makes one `NavigationRoute` of them, in which every stop has its own ARRIVE maneuver before the final one.
+- The hosted router accepts two stops from riders without a subscription (`backend/worker/src/validation.ts`), so longer trips go straight to the downloaded maps for them.
+- A stop counts as visited once the rider passes it on the route or comes within 25 m of it. A reroute only visits the stops that are left, and the ride cannot end before all of them are visited. **Skip stop** on the ride card replans without the stop it names; tapping again before the ride card shows the next stop does nothing.
+- An ARRIVE maneuver with more than 30 m of the trip left after it is a stop (`arrivesAtStop` in `:core:protocol`). Phone, voice and watch then say "stop"; a watch app from before this change says "DEST".
+- An out-and-back trip lies on top of itself. `RouteTracker` keeps the rider on the first pass unless the later one is clearly nearer.
+
 ## Road graph from tiles
 
 - **Source**: the Protomaps v4 `roads` layer. Routing needs zoom 14 or higher, because `oneway` is not present at zoom 13. The provider reads zoom 15 and drops to zoom 14 when the trip would need more than 1,600 tiles.
+- **Long trips**: from 30 km in a straight line, tiles more than 5 km from both ends contribute only through roads (tertiary and larger), because every street along the way outgrows a small phone's memory. If those roads do not connect, the provider tries again with every road. A shorter trip that still runs out of memory, for example across a dense city, is retried the same reduced way.
 - **Tile set**: a capsule around the straight line from start to destination, with a margin of 30% of the distance plus 2 km, capped at 10 km. An archive is used only if it has vector tiles to zoom 14 or more. Where regions overlap, each tile is read from one region that fills it, so border roads are not doubled.
 - **Coordinates**: everything is converted to web-mercator units at zoom 15 with a 4,096 extent (about 0.29 m per unit at Chennai), so lines from neighbouring tiles share one space.
 - **Attributes**: `kind` and `kind_detail` pick a `RoadClass`; `name` falls back to `ref`; `oneway` (`yes`, `-1`); `is_bridge` or `is_tunnel` marks a line as layered. Roads with `access` `no` or `private`, steps, corridors, platforms, rail, ferries and airport lines are skipped.
+- **Banned turns**: points of the `restrictions` layer (see [the region builder](region-builder-pipeline.md)) are matched to the nearest junction within 12 m that has a road within 30 degrees of each bearing, counting only roads the rider's vehicle may use, and the search then skips that pair of roads (`TurnRestrictions.kt`). A point that matches nothing is ignored.
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.
 - **Junctions**: the tiles are simplified, so roads that meet often have no shared vertex. The builder adds a node where two lines properly cross, snaps vertices within 1.5 units of another line and dangling ends within 8 units (nearest only), and merges points within 1 unit. Bridges and tunnels only join other roads at their own ends, so a flyover does not become a junction with the road below.
 - **Graph**: junction-to-junction edges with length, class, name and oneway, kept in flat arrays with a compressed adjacency list. Built graphs are cached and reused while the next trip falls inside the same tiles.
@@ -137,8 +148,8 @@ Before turn costs, the Vandalur to Guindy route left the recorded one for its la
 
 ## Limitations
 
-- No turn restrictions or roundabout direction beyond what `oneway` encodes, so a route can include a turn that is banned on the ground.
+- Banned turns are known only from Radr's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
 - Turn costs are the same everywhere; they do not yet favour left turns where traffic drives on the left, as in India.
 - Instructions use `ref` when a road has no name, so some read like "SHU88" rather than a local street name.
-- At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Only trips of about 20 km have been measured; graph build time and memory grow with the tile count, so long trips may be slow on a phone.
+- At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Bengaluru to Chennai (339 km) plans within a 128 MB heap, measured on a Mac JVM with an extract of the public Protomaps build; before, it failed on 256 MB. The routes stayed within 2% of the length found with every road loaded. The time on a phone has not been measured.
 - No live traffic.

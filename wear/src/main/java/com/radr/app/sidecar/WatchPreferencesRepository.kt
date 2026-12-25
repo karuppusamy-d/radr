@@ -22,7 +22,7 @@ private val Context.wearSettingsDataStore: DataStore<Preferences> by preferences
 data class PersistedWatchState(
     val settings: SettingsPayload,
     val themeTokens: ThemeTokensPayload?,
-    val keepScreenOn: Boolean = true,
+    val screenMode: WatchScreenMode = WatchScreenMode.ALWAYS_ON,
     val notificationPrompted: Boolean = false,
 )
 
@@ -55,7 +55,7 @@ class WatchPreferencesRepository(
         return PersistedWatchState(
             settings = settings,
             themeTokens = tokens,
-            keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
+            screenMode = WatchScreenMode.fromStored(prefs[KEY_SCREEN_MODE], prefs[KEY_KEEP_SCREEN_ON]),
             notificationPrompted = prefs[KEY_NOTIFICATION_PROMPTED] ?: false,
         )
     }
@@ -96,8 +96,8 @@ class WatchPreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_TOKENS] = SidecarJson.encodeToString(payload) }
     }
 
-    suspend fun saveKeepScreenOn(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[KEY_KEEP_SCREEN_ON] = enabled }
+    suspend fun saveScreenMode(mode: WatchScreenMode) {
+        dataStore.edit { prefs -> prefs[KEY_SCREEN_MODE] = mode.name }
     }
 
     suspend fun saveNotificationPrompted(prompted: Boolean) {
@@ -117,7 +117,9 @@ class WatchPreferencesRepository(
         val KEY_BUILDINGS = booleanPreferencesKey("show_buildings")
         val KEY_FREE_ROAM = booleanPreferencesKey("free_roam_map")
         val KEY_TOKENS = stringPreferencesKey("theme_tokens_json")
+        // Only read, for riders who set it before the screen modes existed.
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_SCREEN_MODE = stringPreferencesKey("screen_mode")
         val KEY_NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_prompted")
     }
 }

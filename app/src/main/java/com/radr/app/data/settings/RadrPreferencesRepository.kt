@@ -48,6 +48,7 @@ data class RadrSettings(
     val batterySaverDelay: BatterySaverDelay = BatterySaverDelay.OFF,
     val batterySaverLayout: BatterySaverLayout = BatterySaverLayout.WIREFRAME_MAP,
     val batterySaverPrompted: Boolean = false,
+    val dimMapMotion: DimMapMotion = DimMapMotion.TEN_PER_SECOND,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
     val basemap: CustomBasemapConfig = CustomBasemapConfig(),
@@ -115,6 +116,7 @@ class RadrPreferencesRepository(
             batterySaverDelay = enumOrNull<BatterySaverDelay>(prefs[KEY_BATTERY_SAVER_DELAY]) ?: BatterySaverDelay.OFF,
             batterySaverLayout = enumOrNull<BatterySaverLayout>(prefs[KEY_BATTERY_SAVER_LAYOUT]) ?: BatterySaverLayout.WIREFRAME_MAP,
             batterySaverPrompted = prefs[KEY_BATTERY_SAVER_PROMPTED] ?: false,
+            dimMapMotion = enumOrNull<DimMapMotion>(prefs[KEY_DIM_MAP_MOTION]) ?: DimMapMotion.TEN_PER_SECOND,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
             basemap = CustomBasemapConfig(
@@ -210,6 +212,10 @@ class RadrPreferencesRepository(
 
     suspend fun setBatterySaverLayout(layout: BatterySaverLayout) {
         dataStore.edit { it[KEY_BATTERY_SAVER_LAYOUT] = layout.name }
+    }
+
+    suspend fun setDimMapMotion(motion: DimMapMotion) {
+        dataStore.edit { it[KEY_DIM_MAP_MOTION] = motion.name }
     }
 
     suspend fun completeBatterySaverPrompt(delay: BatterySaverDelay, layout: BatterySaverLayout) {
@@ -336,6 +342,7 @@ class RadrPreferencesRepository(
         val KEY_BATTERY_SAVER_DELAY = stringPreferencesKey("battery_saver_delay")
         val KEY_BATTERY_SAVER_LAYOUT = stringPreferencesKey("battery_saver_layout")
         val KEY_BATTERY_SAVER_PROMPTED = booleanPreferencesKey("battery_saver_prompted")
+        val KEY_DIM_MAP_MOTION = stringPreferencesKey("dim_map_motion")
         val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
         val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")
         val KEY_BASEMAP_SOURCE = stringPreferencesKey("basemap_source_type")

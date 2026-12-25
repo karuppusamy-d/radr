@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import com.radr.app.presentation.theme.AmbientInk
+import com.radr.app.presentation.theme.AmbientRoad
 import com.radr.app.presentation.theme.AmbientRoute
 import com.radr.app.presentation.theme.Black
 import com.radr.app.presentation.theme.over
@@ -78,10 +80,10 @@ fun ChaseRadarCanvas(
     val scratch = remember { Scratch() }
     Canvas(modifier = modifier) {
         val p = pose()
-        val camera = ChaseCamera.create(size.width, size.height, p.headingDeg, speedKmh, style)
         if (ambient) {
-            drawAmbientRadar(scene, camera, p, scratch)
+            drawAmbientRadar(scene, ChaseCamera.ambient(size.width, size.height, p.headingDeg, speedKmh), p, scratch)
         } else {
+            val camera = ChaseCamera.create(size.width, size.height, p.headingDeg, speedKmh, style)
             drawInteractiveRadar(scene, camera, p, palette, scratch, showBuildings, showHazards, dimmed, isRound)
         }
     }
@@ -202,15 +204,32 @@ private fun DrawScope.drawInteractiveRadar(
 
 private fun DrawScope.drawAmbientRadar(scene: RadarScene, camera: ChaseCamera, pose: RadarPose, scratch: Scratch) {
     drawRect(Black)
-    val remaining = scene.remainingRoute(pose.x, pose.y)
-    val stroke = size.width / PROTOTYPE_VIEWPORT * 2.2f
-    if (!remaining.isEmpty && buildPath(scratch.path, remaining.xs, remaining.ys, pose, camera, scratch.a, close = false)) {
-        drawPath(scratch.path, AmbientRoute, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val last = remaining.xs.size - 1
-        camera.project(remaining.xs[last] - pose.x, remaining.ys[last] - pose.y, 0f, scratch.a)
-        drawCircle(AmbientRoute, radius = stroke * 3f, center = Offset(scratch.a[0], scratch.a[1]), style = Stroke(stroke))
+    val unit = size.width / PROTOTYPE_VIEWPORT
+    // The next turn is written below the rider, so nothing is drawn there.
+    clipRect(bottom = camera.pivotY) {
+        val remaining = scene.remainingRoute(pose.x, pose.y)
+        for (piece in scene.branches) {
+            // Junctions already ridden would hang in the air, because the route behind the rider is not drawn.
+            if (piece.routeAt < remaining.startAt) continue
+            camera.project(piece.x1 - pose.x, piece.y1 - pose.y, 0f, scratch.a)
+            camera.project(piece.x2 - pose.x, piece.y2 - pose.y, 0f, scratch.b)
+            drawLine(
+                color = AmbientRoad.copy(alpha = piece.alpha),
+                start = Offset(scratch.a[0], scratch.a[1]),
+                end = Offset(scratch.b[0], scratch.b[1]),
+                strokeWidth = unit * 3f,
+            )
+        }
+        if (!remaining.isEmpty && buildPath(scratch.path, remaining.xs, remaining.ys, pose, camera, scratch.a, close = false)) {
+            // A black edge keeps the route apart from the side roads it crosses.
+            drawPath(scratch.path, Black, style = Stroke(unit * 11f, join = StrokeJoin.Round))
+            drawPath(scratch.path, AmbientRoute, style = Stroke(unit * 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val last = remaining.xs.size - 1
+            camera.project(remaining.xs[last] - pose.x, remaining.ys[last] - pose.y, 0f, scratch.a)
+            drawCircle(AmbientRoute, radius = unit * 7f, center = Offset(scratch.a[0], scratch.a[1]), style = Stroke(unit * 2.2f))
+        }
     }
-    drawRiderChevron(Offset(camera.pivotX, camera.pivotY), size.width / PROTOTYPE_VIEWPORT, AmbientInk, filled = false)
+    drawRiderChevron(Offset(camera.pivotX, camera.pivotY), unit, AmbientInk, filled = false)
 }
 
 private fun DrawScope.drawGroundPolyline(
@@ -335,6 +354,7 @@ private fun DrawScope.drawRiderChevron(center: Offset, unit: Float, color: Color
         drawPath(path, color)
         drawPath(path, Black, style = Stroke(2f * s, join = StrokeJoin.Round))
     } else {
-        drawPath(path, color, style = Stroke(1.6f * s, join = StrokeJoin.Round))
+        drawPath(path, Black)
+        drawPath(path, color, style = Stroke(2.4f * s, join = StrokeJoin.Round))
     }
 }

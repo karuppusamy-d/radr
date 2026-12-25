@@ -65,6 +65,8 @@ data class AccountState(
     val backendConfigured: Boolean = false,
     val firebaseConfigured: Boolean = false,
     val googleSignInConfigured: Boolean = false,
+    // The account is still known, but online requests fail until the rider signs in again.
+    val onlineSessionEnded: Boolean = false,
 ) {
     val initials: String
         get() {
@@ -78,6 +80,7 @@ data class AccountState(
 
     val syncBadge: String
         get() = when {
+            onlineSessionEnded -> "Sign In Again"
             isSignedIn && backendConfigured && lastSyncEpochMs != null -> "Synced"
             isSignedIn -> "Signed In"
             isGuest -> "Guest"
@@ -563,6 +566,7 @@ class LocalFirstAccountRepository(
             backendConfigured = syncConfigured,
             firebaseConfigured = firebaseReady,
             googleSignInConfigured = firebaseAuth.isGoogleSignInConfigured,
+            onlineSessionEnded = signedIn && isFirebaseSession && proxySession != null && this[FirebaseProxySession.ENCRYPTED_TOKEN] == null,
         )
     }
 

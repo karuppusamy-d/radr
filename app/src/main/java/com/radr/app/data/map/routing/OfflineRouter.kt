@@ -16,7 +16,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 // A* over a RoadGraph plus turn-by-turn generation; world coordinates in, a NavigationRoute out.
-internal class OfflineRouter(private val graph: RoadGraph) {
+internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<TurnRestriction> = emptyList()) {
 
     internal class Snap(
         val edge: Int,
@@ -33,6 +33,7 @@ internal class OfflineRouter(private val graph: RoadGraph) {
 
     private val mpuMin: Double
     private val bearingCache = DoubleArray(graph.edgeCount * 4) { Double.NaN }
+    private val bannedTurns = BannedTurns(graph, restrictions, ::directedBearing)
 
     init {
         var minY = Double.POSITIVE_INFINITY
@@ -162,8 +163,9 @@ internal class OfflineRouter(private val graph: RoadGraph) {
             val u = head(s)
             if (f > g[s] + heuristic(u) + 1e-9) continue
             tailsAt[u]?.forEach { (j, reverse, tail) ->
-                val total = g[s] + turnCost(s, arrival[s], targets[j].edge * 2 + if (reverse) 1 else 0) + tail
-                if (total < best) {
+                val last = targets[j].edge * 2 + if (reverse) 1 else 0
+                val total = g[s] + turnCost(s, arrival[s], last) + tail
+                if (total < best && !bannedTurns.isBanned(s, last, profile)) {
                     best = total
                     bestDirect = null
                     bestEndState = s
@@ -174,7 +176,7 @@ internal class OfflineRouter(private val graph: RoadGraph) {
             for (k in graph.adjStart[u] until graph.adjStart[u + 1]) {
                 val next = graph.adjEntry[k]
                 val e = next ushr 1
-                if (!graph.canTraverse(e, (next and 1) == 1, profile)) continue
+                if (!graph.canTraverse(e, (next and 1) == 1, profile) || bannedTurns.isBanned(s, next, profile)) continue
                 val ng = g[s] + turnCost(s, arrival[s], next) + graph.edgeLengthM[e] / graph.speedMps(e, profile)
                 if (ng < g[next]) {
                     g[next] = ng

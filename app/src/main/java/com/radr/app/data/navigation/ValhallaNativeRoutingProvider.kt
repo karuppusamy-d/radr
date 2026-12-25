@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.BicycleCostingOptions
@@ -24,8 +25,8 @@ class ValhallaNativeRoutingProvider(
     private val motorcycleOptions: () -> MotorcycleCostingOptions? = { null },
     private val bicycleOptions: () -> BicycleCostingOptions? = { null },
     private val routeIdFactory: () -> String = { "offline-valhalla-${UUID.randomUUID()}" },
-    // Blocking; tile sets that hold both ends of the trip. Null leaves the choice to the router's own source.
-    private val tileSourcesFor: ((GeoPoint, GeoPoint) -> List<ValhallaTileSource>)? = null,
+    // Blocking; tile sets that hold every point of the trip. Null leaves the choice to the router's own source.
+    private val tileSourcesFor: ((List<GeoPoint>) -> List<ValhallaTileSource>)? = null,
 ) : RoutingProvider {
 
     override suspend fun computeRoute(
@@ -35,6 +36,7 @@ class ValhallaNativeRoutingProvider(
         profile: RiderProfile,
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
+        stops: List<RouteStop>,
     ): Result<NavigationRoute> {
         return try {
             val style = rideStyle.forProfile(profile)
@@ -45,13 +47,16 @@ class ValhallaNativeRoutingProvider(
                 costing = costing,
                 originHeadingDegrees = originHeadingDegrees,
                 costingOptions = costingOptions,
+                stops = stops.map { LatLon(it.point.latitude, it.point.longitude) },
             )
-            val rawJson = routeOnInstalledTiles(request, origin, destination).getOrElse { return Result.failure(it) }
+            val points = listOf(origin) + stops.map { it.point } + destination
+            val rawJson = routeOnInstalledTiles(request, points).getOrElse { return Result.failure(it) }
             val route = ValhallaRouteCodec.parseValhallaResponse(
                 rawJson = rawJson,
                 destinationLabel = destinationLabel,
                 profile = profile,
                 routeId = routeIdFactory(),
+                stops = stops,
             )
             Result.success(route.copy(rideStyle = style))
         } catch (e: CancellationException) {
@@ -61,11 +66,11 @@ class ValhallaNativeRoutingProvider(
         }
     }
 
-    // Each region is its own road graph, so a trip runs on one that holds both ends; Valhalla would otherwise snap a far end to the nearest border road.
-    private suspend fun routeOnInstalledTiles(request: ValhallaRouteRequest, origin: GeoPoint, destination: GeoPoint): Result<String> {
+    // Each region is its own road graph, so a trip runs on one that holds all of it; Valhalla would otherwise snap a far point to the nearest border road.
+    private suspend fun routeOnInstalledTiles(request: ValhallaRouteRequest, points: List<GeoPoint>): Result<String> {
         val sourcesFor = tileSourcesFor ?: return router.route(request)
-        val sources = withContext(Dispatchers.IO) { sourcesFor(origin, destination) }
-        var last: Result<String> = Result.failure(IllegalStateException("Start or destination is outside the downloaded regions"))
+        val sources = withContext(Dispatchers.IO) { sourcesFor(points) }
+        var last: Result<String> = Result.failure(IllegalStateException("Part of the trip is outside the downloaded regions"))
         for (source in sources) {
             last = router.route(request, source)
             if (last.isSuccess) return last

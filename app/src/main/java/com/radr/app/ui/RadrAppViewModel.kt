@@ -25,6 +25,7 @@ import com.radr.app.data.map.download.MapDownloadPromptPolicy
 import com.radr.app.data.map.download.MapPromptInputs
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.online.NetworkState
+import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
@@ -36,6 +37,7 @@ import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
+import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapLayerPreset
@@ -50,6 +52,7 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
@@ -310,6 +313,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private var onlineQuery: String? = null
 
     init {
+        viewModelScope.launch { NavigationService.notices.collect(::notify) }
         // Clear any manual or idle Battery Saver state as soon as a ride stops so the next ride starts normally.
         viewModelScope.launch {
             combine(isNavigating, NavigationService.currentSpeedKmh) { riding, speed -> riding to speed }
@@ -337,8 +341,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
-        planner.planRoute(point, label, profile)
+    fun planRouteTo(point: GeoPoint, label: String? = null) {
+        if (plan.value.choosingStop) planner.addStop(label) { point } else planner.planRoute(point, label, settings.value.riderProfile)
+    }
+
+    fun chooseStop(choosing: Boolean) = planner.chooseStop(choosing)
+
+    fun removeStop(index: Int) = planner.removeStop(index)
+
+    val nextStop: StateFlow<String?> = NavigationService.nextStop
+
+    fun skipStop() = NavigationService.skipStop(getApplication())
 
     val incomingLocation: StateFlow<SharedLocation?> = container.incomingLocation.asStateFlow()
 
@@ -354,12 +367,24 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.IO) { container.onlineTrial.hasRequestsLeft() }
 
     fun planShared(place: SharedLocation.Place) {
-        planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start)
-        if (place.skippedStops > 0) notify("Radr plans one leg at a time, so the stops in between were left out.")
+        val stops = place.stops.map { RouteStop(it.point, it.title()) }
+        planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start, stops = stops.take(MAX_STOPS))
+        leftOutStops(place)?.let(::notify)
     }
+
+    fun planGpx(trip: GpxTrip) =
+        planner.planRoute(trip.destination.point, trip.destination.label, settings.value.riderProfile, stops = trip.stops, skipFirstStopIfNear = true)
 
     fun planRouteTo(result: SearchResult) {
         val shown = _search.value
+        if (plan.value.choosingStop) {
+            return planner.addStop(result.title) {
+                geocoder.locate(result)
+                    .onSuccess { if (_search.value == shown) clearSearch() }
+                    .onFailure { notify("Could not add ${result.title}. ${onlineProblem(it)}") }
+                    .getOrNull()
+            }
+        }
         shown.shared?.let { place ->
             clearSearch()
             if (isNavigating.value) stopRide()
@@ -624,6 +649,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setRideOnLockScreen(enabled: Boolean) = launch { settingsRepo.setRideOnLockScreen(enabled) }
     fun setBatterySaverDelay(delay: BatterySaverDelay) = launch { settingsRepo.setBatterySaverDelay(delay) }
     fun setBatterySaverLayout(layout: BatterySaverLayout) = launch { settingsRepo.setBatterySaverLayout(layout) }
+    fun setDimMapMotion(motion: DimMapMotion) = launch { settingsRepo.setDimMapMotion(motion) }
     fun completeBatterySaverPrompt(delay: BatterySaverDelay, layout: BatterySaverLayout) = launch {
         settingsRepo.completeBatterySaverPrompt(delay, layout)
     }

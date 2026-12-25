@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -86,6 +84,7 @@ import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -207,12 +206,13 @@ internal fun buildSaverCopy(
         SessionState.OFF_ROUTE, SessionState.REROUTING -> "Off route"
         SessionState.GPS_UNAVAILABLE -> "No GPS"
         null -> "Starting"
-        else -> RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)
+        else -> if (tick.arrivesAtStop) "Arrive at stop" else RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)
     }
     val instruction = when {
         tick == null -> "Waiting for first fix"
         state == SessionState.REROUTING -> "Off route - calculating new path"
         state == SessionState.OFF_ROUTE -> "Off route - return to path"
+        safeRoad == null && tick.arrivesAtStop -> "Arrive at stop"
         else -> RadrFormat.instruction(tick.maneuverType, tick.maneuverModifier, safeRoad)
     }
     val streetLine = safeRoad?.takeIf { it.isNotBlank() } ?: instruction
@@ -296,6 +296,7 @@ fun BatterySaverRideOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .ignoreBarSwipes()
             .clickable(
                 interactionSource = wakeInteraction,
                 indication = null,
@@ -369,7 +370,7 @@ private fun WireframeMapLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .statusBarsPadding()
+                .hiddenStatusBarPadding()
                 .offset(x = shiftX, y = shiftY)
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
         ) {
@@ -480,7 +481,7 @@ private fun TurnOnlyLayout(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .hiddenStatusBarPadding()
                 .offset(x = shiftX, y = shiftY)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
         ) {
@@ -577,7 +578,7 @@ private fun CorridorStripLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .statusBarsPadding()
+                .hiddenStatusBarPadding()
                 .offset(x = shiftX, y = shiftY),
         ) {
             Row(
@@ -695,7 +696,7 @@ private fun CorridorStripLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.Black)
-                .navigationBarsPadding()
+                .hiddenNavigationBarPadding()
                 .offset(x = shiftX, y = shiftY)
                 .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -770,7 +771,7 @@ private fun SaverFooter(copy: SaverCopy, colors: SaverColors, shiftX: Dp, shiftY
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.Black)
-            .navigationBarsPadding(),
+            .hiddenNavigationBarPadding(),
     ) {
         HorizontalDivider(color = colors.divider, thickness = 1.dp, modifier = Modifier.offset(x = shiftX, y = shiftY))
         Column(

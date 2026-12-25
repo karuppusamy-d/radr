@@ -16,6 +16,11 @@ import java.util.Locale
 
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
 
+// What has to be known before something another app sent may ask the rider anything.
+internal data class ShareChecks(val moving: Boolean, val ready: Boolean, val usesTrial: Boolean) {
+    val mayAsk: Boolean get() = ready && !moving
+}
+
 internal fun IncomingStep.showsDialog(): Boolean =
     this == IncomingStep.EXPLAIN_SHORT_LINK || this == IncomingStep.ASK_ABOUT_RIDE || this == IncomingStep.ASK_BEFORE_PLANNING
 
@@ -39,6 +44,20 @@ internal fun awaitingPosition(fix: LocationFix?, sharedAtEpochMs: Long, waited: 
 // A second share Radr cannot read must not cost the rider the place that is still waiting.
 internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): SharedLocation =
     waiting?.takeIf { next == SharedLocation.Unreadable && (it is SharedLocation.Place || it is SharedLocation.Named) } ?: next
+
+// Null when every shared stop is part of the plan.
+internal fun leftOutStops(place: SharedLocation.Place): String? = when {
+    place.stops.size > MAX_STOPS -> "Radr plans up to $MAX_STOPS stops, so the others were left out."
+    place.skippedStops == 1 -> "One stop was left out, because the link does not say where it is."
+    place.skippedStops > 1 -> "${place.skippedStops} stops were left out, because the link does not say where they are."
+    else -> null
+}
+
+private fun SharedLocation.Place.summary(): String = destination.title() + when (stops.size) {
+    0 -> ""
+    1 -> " with 1 stop"
+    else -> " with ${stops.size} stops"
+}
 
 internal fun SharedPoint.title(): String = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
 
@@ -94,7 +113,7 @@ internal fun IncomingLocationHandler(
         )
         IncomingStep.ASK_ABOUT_RIDE -> {
             val place = shared as? SharedLocation.Place
-            val name = place?.destination?.title() ?: (shared as? SharedLocation.Named)?.query.orEmpty()
+            val name = place?.summary() ?: (shared as? SharedLocation.Named)?.query.orEmpty()
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text("Shared place") },
@@ -125,7 +144,7 @@ internal fun IncomingLocationHandler(
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text("Shared place") },
-                text = { Text("${place.destination.title()}\n\nPlanning a route can use one of your free online requests for this month.") },
+                text = { Text("${place.summary()}\n\nPlanning a route can use one of your free online requests for this month.") },
                 confirmButton = {
                     Button(onClick = {
                         actions.onOpen(place)

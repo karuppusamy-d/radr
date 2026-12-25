@@ -15,6 +15,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import java.util.Locale
 
@@ -27,8 +28,9 @@ object VoiceCueFormatter {
             SessionState.OFF_ROUTE -> "Off route. Looking for a new route."
             SessionState.ARRIVED -> "You have arrived at your destination."
             SessionState.NAVIGATING -> {
-                val action = maneuverPhrase(tick.maneuverType, tick.maneuverModifier) ?: return null
-                val road = tick.roadName?.takeIf { it.isNotBlank() && tick.maneuverType != ManeuverType.ROUNDABOUT }?.let { " onto $it" } ?: ""
+                val action = if (tick.arrivesAtStop) "arrive at your stop" else maneuverPhrase(tick.maneuverType, tick.maneuverModifier) ?: return null
+                val hasRoad = tick.maneuverType != ManeuverType.ROUNDABOUT && tick.maneuverType != ManeuverType.ARRIVE
+                val road = tick.roadName?.takeIf { it.isNotBlank() && hasRoad }?.let { " onto $it" } ?: ""
                 val distPhrase = tick.distanceToManeuverMeters?.let { dist ->
                     if (tick.hapticCue == HapticCueStage.IMMINENT) {
                         "Now, $action$road."
@@ -63,7 +65,7 @@ object VoiceCueFormatter {
             ManeuverType.SLIGHT_RIGHT -> "keep right"
             else -> "take the fork"
         }
-        ManeuverType.ARRIVE -> "arrive at destination"
+        ManeuverType.ARRIVE -> "arrive at your destination"
         ManeuverType.DEPART, ManeuverType.UNKNOWN -> null
     }
 

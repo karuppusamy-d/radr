@@ -293,6 +293,7 @@ fun InlineSearchOverlay(
     onResult: (SearchResult) -> Unit,
     onPin: (PinUi) -> Unit,
     onSetHomeOrWorkHint: () -> Unit,
+    choosingStop: Boolean = false,
 ) {
     var query by rememberSaveable { mutableStateOf(search.query) }
     val focus = remember { FocusRequester() }
@@ -327,7 +328,11 @@ fun InlineSearchOverlay(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = if (isMotionLocked) "Search locked while riding" else "Search places, addresses, POIs...",
+                                text = when {
+                                    isMotionLocked -> "Search locked while riding"
+                                    choosingStop -> "Search for a stop..."
+                                    else -> "Search places, addresses, POIs..."
+                                },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,

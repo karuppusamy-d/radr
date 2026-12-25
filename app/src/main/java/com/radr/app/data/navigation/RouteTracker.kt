@@ -96,7 +96,9 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
             val along = cumulative[i] + t * (cumulative[i + 1] - cumulative[i])
             val inside = offset <= offRouteMeters
             val score = if (inside) offset + max(0.0, along - aheadLimit) else offset
-            if (best == null || (inside && !bestInside) || (inside == bestInside && score < bestScore)) {
+            // A road ridden out and back lies on top of itself, and rounding must not decide that the rider is already returning.
+            val margin = if (best != null && along - best.along > SAME_PLACE_M) OVERLAP_MARGIN_M else 0.0
+            if (best == null || (inside && !bestInside) || (inside == bestInside && score < bestScore - margin)) {
                 best = Projection(along, offset)
                 bestInside = inside
                 bestScore = score
@@ -111,5 +113,7 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
         const val AHEAD_WINDOW_M = 2_000.0
         const val MANEUVER_SNAP_M = 40.0
         const val FREE_AHEAD_M = 50.0
+        const val SAME_PLACE_M = 20.0
+        const val OVERLAP_MARGIN_M = 1.0
     }
 }

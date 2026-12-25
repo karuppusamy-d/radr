@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -117,6 +119,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import com.radr.offline.valhalla.RideStyle
 import java.io.File
@@ -138,6 +141,7 @@ data class ExploreUiState(
     val isNavigating: Boolean,
     val isFreeRoamActive: Boolean = false,
     val rideRoute: NavigationRoute?,
+    val nextStop: String? = null,
     val tick: NavTickPayload?,
     val status: String,
     val pins: List<PinUi>,
@@ -190,6 +194,9 @@ data class ExploreActions(
     val onSharedRequestHandled: () -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
     val onEndRide: () -> Unit,
+    val onSkipStop: () -> Unit = {},
+    val onChooseStop: (Boolean) -> Unit = {},
+    val onRemoveStop: (Int) -> Unit = {},
     val onResumeRecovered: () -> Unit,
     val onDiscardRecovered: () -> Unit,
     val onRequestLocationPermission: () -> Unit = {},
@@ -222,6 +229,7 @@ fun ExploreScreen(
     var followRider by rememberSaveable { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
     var promptHeightPx by remember { mutableIntStateOf(0) }
+    var planHeightPx by remember { mutableIntStateOf(0) }
     val touchClock = remember { IdleTouchClock() }
 
     val navigating = state.isNavigating
@@ -231,6 +239,7 @@ fun ExploreScreen(
     val showMapPrompt = !navigating && !planning && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
     val destination = if (navigating) state.rideRoute?.geometry?.lastOrNull() else state.plan.destination
+    val stops = if (navigating) state.rideRoute?.stops.orEmpty() else state.plan.stops
     val tick = state.tick
     val idleFix = state.currentFix
     val rider = if (navigating && tick?.latitude != null && tick.longitude != null) {
@@ -310,7 +319,7 @@ fun ExploreScreen(
     }
     val attributionLabel = state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions())
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
@@ -328,6 +337,7 @@ fun ExploreScreen(
             routeGeometry = routeGeometry,
             destinationPin = destination,
             savedPins = if (batterySaver) emptyList() else state.pins.map { it.point },
+            stopPins = stops.map { it.point },
             rider = rider,
             followRider = if (batterySaver) true else (navigating && followRider),
             cameraPadding = PaddingValues(
@@ -339,7 +349,10 @@ fun ExploreScreen(
                 },
                 bottom = when {
                     batterySaver -> 120.dp
-                    navigating || planning -> 230.dp
+                    navigating -> 230.dp
+                    // Capped so a strip of map is left to fit the route into on a short screen.
+                    planning -> (with(LocalDensity.current) { planHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 8.dp)
+                        .coerceIn(230.dp, (maxHeight - 340.dp).coerceAtLeast(230.dp))
                     // The card's height depends on how many regions it lists, so clear its measured size plus the credit row.
                     showMapPrompt && promptHeightPx > 0 ->
                         with(LocalDensity.current) { promptHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 82.dp
@@ -353,6 +366,7 @@ fun ExploreScreen(
             navigating = navigating,
             showCompass = !batterySaver,
             paused = mapOccludedBySaver,
+            followMotion = BatterySaverPolicy.mapMotion(batterySaver, state.batterySaverTone, state.settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
             httpClient = state.mapHttpClient,
@@ -500,8 +514,16 @@ fun ExploreScreen(
                 }
             }
             when {
-                navigating -> ActiveNavSheet(tick = tick, settings = state.settings, status = state.status, onEndRide = actions.onEndRide)
+                navigating -> ActiveNavSheet(
+                    tick = tick,
+                    settings = state.settings,
+                    status = state.status,
+                    onEndRide = actions.onEndRide,
+                    nextStop = state.nextStop,
+                    onSkipStop = actions.onSkipStop,
+                )
                 planning -> RoutePreviewSheet(
+                    modifier = Modifier.onSizeChanged { planHeightPx = it.height },
                     plan = state.plan,
                     entitlement = state.entitlement,
                     motionLocked = state.isMotionLocked,
@@ -512,6 +534,13 @@ fun ExploreScreen(
                     onRideStyle = actions.onRideStyle,
                     onOpenPlans = actions.onOpenPlans,
                     onPlanFromHere = actions.onPlanFromHere,
+                    onAddStop = {
+                        actions.onChooseStop(true)
+                        searchSession += 1
+                        showSearch = true
+                    },
+                    onCancelStop = { actions.onChooseStop(false) },
+                    onRemoveStop = actions.onRemoveStop,
                     onStart = actions.onStart,
                 )
                 showMapPrompt -> MapDownloadPromptCard(
@@ -529,6 +558,7 @@ fun ExploreScreen(
                 InlineSearchOverlay(
                     search = state.search,
                     isMotionLocked = state.isMotionLocked,
+                    choosingStop = state.plan.choosingStop,
                     pins = state.pins,
                     homePin = state.homePin,
                     workPin = state.workPin,
@@ -792,7 +822,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
     }
     val road = tick?.let {
         val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
-        RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
+        if (name == null && it.arrivesAtStop) "Arrive at stop" else RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
     } ?: "Waiting for first fix"
     Surface(shape = RoundedCornerShape(22.dp), color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -890,11 +920,15 @@ internal fun RoutePreviewSheet(
     onClearPlan: () -> Unit,
     onRideStyle: (RideStyle) -> Unit,
     onOpenPlans: (() -> Unit)?,
+    modifier: Modifier = Modifier,
     onPlanFromHere: () -> Unit = {},
+    onAddStop: () -> Unit = {},
+    onCancelStop: () -> Unit = {},
+    onRemoveStop: (Int) -> Unit = {},
     onStart: (Boolean) -> Unit,
 ) {
     val profile = plan.profile
-    BottomCard(modifier = Modifier.verticalScroll(rememberScrollState())) {
+    BottomCard(modifier = modifier.verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -939,6 +973,7 @@ internal fun RoutePreviewSheet(
                 TextButton(onClick = onPlanFromHere) { Text("Start from here") }
             }
         }
+        if (plan.destination != null) StopList(plan, motionLocked, onAddStop, onCancelStop, onRemoveStop)
         if (profile == RiderProfile.MOTORCYCLE) {
             RideStylePicker(plan, entitlement, motionLocked, onRideStyle, onOpenPlans)
         }
@@ -960,6 +995,37 @@ internal fun RoutePreviewSheet(
                     Text("Replay")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StopList(plan: RoutePlanState, motionLocked: Boolean, onAdd: () -> Unit, onCancel: () -> Unit, onRemove: (Int) -> Unit) {
+    Column {
+        // Three and a half rows, so a longer list shows it scrolls and still leaves room for the map.
+        Column(modifier = Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
+            plan.stops.forEachIndexed { i, stop ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Stop ${i + 1}: ${stop.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { onRemove(i) }, enabled = !motionLocked) {
+                        Icon(RadrIcons.Close, contentDescription = "Remove stop ${stop.label}", modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+        if (plan.choosingStop) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Search, or press and hold the map, to add a stop.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = onCancel) { Text("Cancel") }
+            }
+        } else if (plan.canAddStop) {
+            TextButton(onClick = onAdd, enabled = !motionLocked) { Text("Add stop") }
         }
     }
 }
@@ -1014,6 +1080,8 @@ internal fun ActiveNavSheet(
     settings: RadrSettings,
     status: String,
     onEndRide: () -> Unit,
+    nextStop: String? = null,
+    onSkipStop: () -> Unit = {},
 ) {
     // The screen stays on during a ride, so one stray touch in a pocket must not end it.
     var confirmEnd by remember { mutableStateOf(false) }
@@ -1032,6 +1100,12 @@ internal fun ActiveNavSheet(
         // Once ticks flow the banner carries guidance; the service line only matters for start-up and permission errors.
         if (tick == null && status.isNotBlank()) {
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (nextStop != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Next stop: $nextStop", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                TextButton(onClick = onSkipStop) { Text("Skip stop") }
+            }
         }
         Button(
             onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },

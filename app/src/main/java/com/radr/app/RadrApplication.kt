@@ -4,9 +4,12 @@ import android.app.Application
 import android.content.Context
 import com.radr.app.di.AppContainer
 
-class RadrApplication : Application() {
+open class RadrApplication : Application() {
 
-    val container: AppContainer by lazy { AppContainer(this) }
+    val container: AppContainer by lazy { createContainer() }
+
+    // Tests replace GPS, routing and the watch link here.
+    protected open fun createContainer(): AppContainer = AppContainer(this)
 
     override fun onCreate() {
         super.onCreate()

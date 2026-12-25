@@ -81,7 +81,7 @@ class OfflineMapStyleBuilderTest {
                 RadrMapLayers.BIKE_LANES, RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE,
                 RadrMapLayers.BUILDINGS_FLAT, RadrMapLayers.POIS, RadrMapLayers.HAZARDS,
                 RadrMapLayers.LABELS_ROADS, RadrMapLayers.LABELS_PLACES, RadrMapLayers.SAVED_PINS,
-                RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
+                RadrMapLayers.STOP_PINS, RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
             ),
             ids,
         )

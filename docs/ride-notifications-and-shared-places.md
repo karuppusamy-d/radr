@@ -33,21 +33,32 @@ Both switches are in Settings > Navigation & Rider.
 
 ## Shared places
 
-`ShareReceiverActivity` accepts shared text, `geo:` links and `google.navigation:` links. `SharedLocationParser` reads them on the phone without any network request, and the result waits in `AppContainer.incomingLocation` until the rider can look at it.
+`ShareReceiverActivity` accepts shared text, `geo:` links, `google.navigation:` links and GPX files. `SharedLocationParser` reads them on the phone without any network request, and the result waits in `AppContainer.incomingLocation` until the rider can look at it.
 
 | Input | Result |
 |---|---|
 | `geo:` links (Telegram, Element and others) | The place |
-| Map links with written coordinates: Google, Apple, OpenStreetMap, OsmAnd, Waze (Signal sends a Google one) | The place, and the start when a directions link gives it as coordinates |
+| Map links with written coordinates: Google, Apple, OpenStreetMap, OsmAnd, Waze (WhatsApp and Signal send a Google one) | The place, and the start and stops when a directions link gives them as coordinates |
 | Coordinates with at least four decimals in a message, or pasted into search | The place |
 | A name or address, with or without a link | A search of the downloaded maps, for the rider to pick from |
+| A GPX file, sent to Radr or opened with it | A question: plan a route through its places, or save them |
 | Only a short link such as `maps.app.goo.gl` | An explanation of what to copy instead |
 
 - Opening a shared place plans a route at once, unless that would use one of the rider's free online requests: a signed-in rider without the subscription, whose limit for the month is not used up. Radr then asks first, because another app or a web page may have sent the place. `OnlineTrial` learns that the limit is used up from the server's `X-Radr-Quota-*` headers and keeps that until the limit resets. When it does not know, Radr asks. A shared name is only looked up in the downloaded maps, so it opens without asking.
 - A share that opens Radr waits up to 5 seconds for a GPS fix taken after it arrived, because until then a moving rider can look parked.
 - A share never starts, changes or ends a ride by itself. During a ride it asks first; a shared name only opens a search, and the ride goes on until the rider picks a result. While the rider is moving it waits until they stop. After 30 seconds without a new GPS fix, as in a car park, the last speed no longer counts, which also lifts the Motion Search Lockout. A rider who turned Motion Search Lockout off gets it at once.
+- A stop that a directions link only names is left out, because Radr has no coordinates for it, and the rider is told.
 - A live ride needs the rider near its first point. If a shared start is more than 200 m away, Start Navigation first plans the route again from where the rider is. A GPS fix older than 30 seconds does not count, so Radr asks the rider to try again.
 - All input is untrusted: it is cut to 4 KB, coordinates are range checked, links must match a known host exactly, and control and text-direction characters are removed from names.
+
+### GPX files
+
+- Chat and file apps often send a GPX file as XML or as unknown data, so Radr is offered for those types too and says so when the file is not GPX. File managers can also use a type of their own or none, so when opening a file Radr goes by a name ending in `.gpx` as well. The file is read at once, because the permission to read it may not last; a moving rider sees the question when they stop.
+- **Plan route** visits the points of the file's route, or its waypoints when it has neither a route nor a track, in file order. The first one is left out when the rider is already within 200 m of it.
+- Radr always picks its own roads. A recorded track, or a list of more than nine places, cannot be followed exactly, so the question says that Radr only plans a route to its end.
+- **Save places** does the same as Saved > Import GPX Waypoints. It never replaces places already saved; when the list of 500 is full, the rest are left out and the message says so.
+
+A GPX file that arrives while Battery Saver Ride View is showing closes that view once the rider has stopped, so the question can be read.
 
 ### Why short links are not opened
 
