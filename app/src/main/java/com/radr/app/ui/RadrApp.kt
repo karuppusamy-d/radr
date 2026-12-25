@@ -162,7 +162,6 @@ fun RadrApp(
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
-    var incomingDialogOpen by remember { mutableStateOf(false) }
     // The region a guest asked for; the download starts once they are signed in.
     var pendingDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
     var showSignInToDownload by rememberSaveable { mutableStateOf(false) }
@@ -385,8 +384,6 @@ fun RadrApp(
             isLocked = false,
             isMoving = actuallyMoving,
         )
-    val blockingUiOpen = showSafety || showSignInToDownload || showLocationSettingsDialog ||
-        showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingDialogOpen
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
         appDarkTheme = isDarkTheme,
@@ -422,6 +419,46 @@ fun RadrApp(
         )
         return
     }
+
+    // A share that arrives before the first-run notice waits behind it.
+    val activeIncomingStep = if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
+        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
+        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
+        LaunchedEffect(currentFix) {
+            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
+            fixesStopped = true
+        }
+        val sharedAt = remember(incoming) { System.currentTimeMillis() }
+        var waitedForFix by remember(incoming) { mutableStateOf(false) }
+        // Null until checked, so a place is never planned before it is known whether that costs a request.
+        var usesTrial by remember(incoming, entitlement, account) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(incoming) {
+            delay(FIRST_FIX_WAIT_MS)
+            waitedForFix = true
+        }
+        LaunchedEffect(incoming, entitlement, account) { usesTrial = app.routeUsesTrial() }
+        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
+            awaitingPosition(currentFix, sharedAt, waitedForFix)
+        incomingStep(
+            shared = incoming,
+            // Speed from the ride alone misses a rider who is moving without a route.
+            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
+            navigating = isNavigating,
+            ready = !awaitingPosition && usesTrial != null,
+            usesTrial = usesTrial == true,
+        )
+    } else {
+        IncomingStep.NONE
+    }
+    val blockingUiOpen = isBlockingUiOpen(
+        showSafety = showSafety,
+        showSignInToDownload = showSignInToDownload,
+        showLocationSettingsDialog = showLocationSettingsDialog,
+        showPlans = showPlans,
+        showStudioUpgradeDialog = showStudioUpgradeDialog,
+        showBatterySaverPrompt = showBatterySaverPrompt,
+        incomingStep = activeIncomingStep,
+    )
 
     BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
         if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
@@ -766,32 +803,10 @@ fun RadrApp(
         }
     }
 
-    // A share that arrives before the first-run notice waits behind it.
     if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
-        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
-        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
-        LaunchedEffect(currentFix) {
-            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
-            fixesStopped = true
-        }
-        val sharedAt = remember(incoming) { System.currentTimeMillis() }
-        var waitedForFix by remember(incoming) { mutableStateOf(false) }
-        // Null until checked, so a place is never planned before it is known whether that costs a request.
-        var usesTrial by remember(incoming, entitlement, account) { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(incoming) {
-            delay(FIRST_FIX_WAIT_MS)
-            waitedForFix = true
-        }
-        LaunchedEffect(incoming, entitlement, account) { usesTrial = app.routeUsesTrial() }
-        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
-            awaitingPosition(currentFix, sharedAt, waitedForFix)
         IncomingLocationHandler(
             shared = incoming,
-            // Speed from the ride alone misses a rider who is moving without a route.
-            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
-            navigating = isNavigating,
-            ready = !awaitingPosition && usesTrial != null,
-            usesTrial = usesTrial == true,
+            step = activeIncomingStep,
             actions = IncomingLocationActions(
                 onOpen = { shared ->
                     openTab(RadrTab.EXPLORE)
@@ -813,7 +828,6 @@ fun RadrApp(
                 onNotify = app::notify,
                 onDone = app::consumeIncomingLocation,
             ),
-            onDialogVisibleChanged = { incomingDialogOpen = it },
         )
     }
 
@@ -892,3 +906,14 @@ fun RadrApp(
         )
     }
 }
+
+internal fun isBlockingUiOpen(
+    showSafety: Boolean = false,
+    showSignInToDownload: Boolean = false,
+    showLocationSettingsDialog: Boolean = false,
+    showPlans: Boolean = false,
+    showStudioUpgradeDialog: Boolean = false,
+    showBatterySaverPrompt: Boolean = false,
+    incomingStep: IncomingStep = IncomingStep.NONE,
+): Boolean = showSafety || showSignInToDownload || showLocationSettingsDialog ||
+    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog()

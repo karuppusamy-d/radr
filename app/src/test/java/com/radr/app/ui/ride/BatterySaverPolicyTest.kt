@@ -8,8 +8,12 @@ import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrPreferencesRepository
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.share.SharedLocation
+import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.ui.IncomingStep
+import com.radr.app.ui.incomingStep
+import com.radr.app.ui.isBlockingUiOpen
 import com.radr.app.ui.showsDialog
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -192,17 +196,41 @@ class BatterySaverPolicyTest {
         assertEquals(1, clippedLong.size)
         assertEquals(2, clippedLong.first().size)
         assertTrue(clippedLong.first()[0].latitude > 13.055 && clippedLong.first()[1].latitude < 13.066)
+
+        // A route that leaves and re-enters the box must split into two runs without a false connecting line.
+        val reentering = listOf(
+            GeoPoint(13.0595, 80.2580),
+            GeoPoint(13.0700, 80.2580),
+            GeoPoint(13.0700, 80.2595),
+            GeoPoint(13.0605, 80.2595),
+        )
+        val splitRuns = BatterySaverPolicy.clipRouteNearAnchor(reentering, anchor, radiusMeters = 500.0)
+        assertEquals(2, splitRuns.size)
+        assertTrue(BatterySaverPolicy.clipRouteNearAnchor(longStraight, anchor, radiusMeters = 0.0).isEmpty())
     }
 
     @Test
-    fun `incoming share waiting while moving does not report an open dialog`() {
-        assertFalse(IncomingStep.NONE.showsDialog())
-        assertFalse(IncomingStep.WAIT_UNTIL_STOPPED.showsDialog())
-        assertFalse(IncomingStep.OPEN.showsDialog())
-        assertFalse(IncomingStep.SAY_UNREADABLE.showsDialog())
+    fun `incoming share waiting while moving does not report blocking ui open`() {
+        val place = SharedLocation.Place(SharedPoint(GeoPoint(13.06, 80.26), "Cafe"))
+        val waitingStep = incomingStep(shared = place, moving = true, navigating = true)
+        assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, waitingStep)
+        assertFalse(isBlockingUiOpen(incomingStep = waitingStep))
+
+        val stoppedStep = incomingStep(shared = place, moving = false, navigating = true)
+        assertEquals(IncomingStep.ASK_ABOUT_RIDE, stoppedStep)
+        assertTrue(isBlockingUiOpen(incomingStep = stoppedStep))
+
+        val shortLinkStep = incomingStep(shared = SharedLocation.ShortLink, moving = false, navigating = true)
+        assertTrue(isBlockingUiOpen(incomingStep = shortLinkStep))
+
+        val trialStep = incomingStep(shared = place, moving = false, navigating = false, usesTrial = true)
+        assertTrue(isBlockingUiOpen(incomingStep = trialStep))
+
+        assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.NONE))
+        assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.OPEN))
+        assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.SAY_UNREADABLE))
+        assertTrue(isBlockingUiOpen(showBatterySaverPrompt = true))
         assertTrue(IncomingStep.EXPLAIN_SHORT_LINK.showsDialog())
-        assertTrue(IncomingStep.ASK_ABOUT_RIDE.showsDialog())
-        assertTrue(IncomingStep.ASK_BEFORE_PLANNING.showsDialog())
     }
 
     @Test

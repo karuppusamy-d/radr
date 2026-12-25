@@ -151,50 +151,70 @@ object BatterySaverPolicy {
         anchor: GeoPoint,
         radiusMeters: Double = 1_200.0,
     ): List<List<GeoPoint>> {
-        if (route.size < 2) return emptyList()
+        if (route.size < 2 || radiusMeters <= 0.0) return emptyList()
         val metersPerDegLat = 111_320.0
         val metersPerDegLon = metersPerDegLat * cos(Math.toRadians(anchor.latitude)).coerceAtLeast(0.1)
-        fun toLocal(pt: GeoPoint): Pair<Double, Double> =
-            ((pt.longitude - anchor.longitude) * metersPerDegLon) to ((pt.latitude - anchor.latitude) * metersPerDegLat)
-        fun toGeo(x: Double, y: Double): GeoPoint =
-            GeoPoint(anchor.latitude + y / metersPerDegLat, anchor.longitude + x / metersPerDegLon)
-        fun clipSegment(a: GeoPoint, b: GeoPoint): Pair<GeoPoint, GeoPoint>? {
-            val (x0, y0) = toLocal(a)
-            val (x1, y1) = toLocal(b)
-            val dx = x1 - x0
-            val dy = y1 - y0
+        val runs = mutableListOf<List<GeoPoint>>()
+        var current = mutableListOf<GeoPoint>()
+        var x0 = (route[0].longitude - anchor.longitude) * metersPerDegLon
+        var y0 = (route[0].latitude - anchor.latitude) * metersPerDegLat
+        for (i in 0 until route.lastIndex) {
+            val a = route[i]
+            val b = route[i + 1]
+            val x1 = (b.longitude - anchor.longitude) * metersPerDegLon
+            val y1 = (b.latitude - anchor.latitude) * metersPerDegLat
+            // Reject segments entirely outside one side of the box without running clipping or allocating objects.
+            val trivialReject = (x0 < -radiusMeters && x1 < -radiusMeters) ||
+                (x0 > radiusMeters && x1 > radiusMeters) ||
+                (y0 < -radiusMeters && y1 < -radiusMeters) ||
+                (y0 > radiusMeters && y1 > radiusMeters)
+            var visible = !trivialReject
             var t0 = 0.0
             var t1 = 1.0
-            val edges = arrayOf(
-                -dx to (x0 + radiusMeters),
-                dx to (radiusMeters - x0),
-                -dy to (y0 + radiusMeters),
-                dy to (radiusMeters - y0),
-            )
-            for ((p, q) in edges) {
-                if (p == 0.0) {
-                    if (q < 0.0) return null
-                } else {
-                    val r = q / p
-                    if (p < 0.0) {
-                        if (r > t1) return null
-                        if (r > t0) t0 = r
+            val dx = x1 - x0
+            val dy = y1 - y0
+            if (visible) {
+                for (edge in 0..3) {
+                    val p: Double
+                    val q: Double
+                    when (edge) {
+                        0 -> { p = -dx; q = x0 + radiusMeters }
+                        1 -> { p = dx; q = radiusMeters - x0 }
+                        2 -> { p = -dy; q = y0 + radiusMeters }
+                        else -> { p = dy; q = radiusMeters - y0 }
+                    }
+                    if (p == 0.0) {
+                        if (q < 0.0) {
+                            visible = false
+                            break
+                        }
                     } else {
-                        if (r < t0) return null
-                        if (r < t1) t1 = r
+                        val r = q / p
+                        if (p < 0.0) {
+                            if (r > t1) {
+                                visible = false
+                                break
+                            }
+                            if (r > t0) t0 = r
+                        } else {
+                            if (r < t0) {
+                                visible = false
+                                break
+                            }
+                            if (r < t1) t1 = r
+                        }
                     }
                 }
             }
-            val start = if (t0 == 0.0) a else toGeo(x0 + t0 * dx, y0 + t0 * dy)
-            val end = if (t1 == 1.0) b else toGeo(x0 + t1 * dx, y0 + t1 * dy)
-            return start to end
-        }
-        val runs = mutableListOf<List<GeoPoint>>()
-        var current = mutableListOf<GeoPoint>()
-        for (i in 0 until route.lastIndex) {
-            val clipped = clipSegment(route[i], route[i + 1])
-            if (clipped != null) {
-                val (start, end) = clipped
+            if (visible) {
+                val start = if (t0 == 0.0) a else GeoPoint(
+                    anchor.latitude + (y0 + t0 * dy) / metersPerDegLat,
+                    anchor.longitude + (x0 + t0 * dx) / metersPerDegLon,
+                )
+                val end = if (t1 == 1.0) b else GeoPoint(
+                    anchor.latitude + (y0 + t1 * dy) / metersPerDegLat,
+                    anchor.longitude + (x0 + t1 * dx) / metersPerDegLon,
+                )
                 if (current.isEmpty()) {
                     current.add(start)
                     current.add(end)
@@ -207,9 +227,11 @@ object BatterySaverPolicy {
             } else if (current.size >= 2) {
                 runs.add(current)
                 current = mutableListOf()
-            } else {
+            } else if (current.isNotEmpty()) {
                 current.clear()
             }
+            x0 = x1
+            y0 = y1
         }
         if (current.size >= 2) runs.add(current)
         return runs

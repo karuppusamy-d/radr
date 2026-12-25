@@ -6,7 +6,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
@@ -69,19 +68,9 @@ internal class IncomingLocationActions(
 @Composable
 internal fun IncomingLocationHandler(
     shared: SharedLocation?,
-    moving: Boolean,
-    navigating: Boolean,
-    ready: Boolean,
-    usesTrial: Boolean,
+    step: IncomingStep,
     actions: IncomingLocationActions,
-    onDialogVisibleChanged: (Boolean) -> Unit = {},
 ) {
-    val step = incomingStep(shared, moving, navigating, ready, usesTrial)
-    val dialogVisible = step.showsDialog()
-    DisposableEffect(dialogVisible) {
-        onDialogVisibleChanged(dialogVisible)
-        onDispose { onDialogVisibleChanged(false) }
-    }
     LaunchedEffect(shared, step) {
         when (step) {
             IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify("Shared place received. It opens when you stop.")

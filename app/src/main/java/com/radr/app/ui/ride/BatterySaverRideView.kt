@@ -832,9 +832,13 @@ private fun PureBlackRouteCanvas(
     tone: BatterySaverTone,
     modifier: Modifier = Modifier,
 ) {
+    val anchor = rider?.point ?: routeGeometry.firstOrNull()
+    val runs = remember(routeGeometry, anchor) {
+        if (anchor != null) BatterySaverPolicy.clipRouteNearAnchor(routeGeometry, anchor) else emptyList()
+    }
     // clipToBounds prevents heading-up route lines from painting upward over the maneuver header.
     Canvas(modifier = modifier.clipToBounds().background(Color.Black)) {
-        val anchor = rider?.point ?: routeGeometry.firstOrNull() ?: return@Canvas
+        if (anchor == null) return@Canvas
         val headingRad = Math.toRadians(rider?.headingDegrees ?: 0.0)
         val cosH = cos(headingRad)
         val sinH = sin(headingRad)
@@ -844,7 +848,6 @@ private fun PureBlackRouteCanvas(
         val cx = size.width * 0.5f
         val cy = size.height * 0.72f
 
-        val runs = BatterySaverPolicy.clipRouteNearAnchor(routeGeometry, anchor)
         val dash = if (tone == BatterySaverTone.ALERT_REROUTING) PathEffect.dashPathEffect(floatArrayOf(18f, 14f)) else null
         val routeStroke = Stroke(
             width = if (tone == BatterySaverTone.BRIGHT_TURN) 12f else 8f,
