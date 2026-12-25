@@ -12,6 +12,8 @@
 /build
 # The CycloneDX plugin writes an SBOM for the :core container project too.
 /core/build
+# IDE copies of the compiled module
+/core/protocol/bin/
 /captures
 .externalNativeBuild
 .cxx
