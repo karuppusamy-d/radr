@@ -353,11 +353,21 @@ class FirebaseProxySessionTest {
     fun refreshErrorWithDetailStillEndsTheSession() = runTest {
         createStore()
         val session = session()
-        account(session).signInWithGoogleIdToken("google")
+        val account = account(session)
+        account.signInWithGoogleIdToken("google")
+        assertFalse(account.state.first().onlineSessionEnded)
         status = 400
         refreshError = "INVALID_REFRESH_TOKEN : revoked"
         assertTrue(runCatching { session.provider().getHeaders() }.exceptionOrNull() is InvalidSessionException)
         assertNull(session.subjects.first())
+        val ended = account.state.first()
+        assertTrue(ended.isSignedIn && ended.onlineSessionEnded)
+        assertEquals("Sign In Again", ended.syncBadge)
+
+        account.signInWithGoogleIdToken("google")
+        assertFalse(account.state.first().onlineSessionEnded)
+        account.signOut()
+        assertFalse(account.state.first().onlineSessionEnded)
     }
 
     @Test

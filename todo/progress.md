@@ -118,7 +118,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Connect `BackendProxyConfig.authProvider` to `RegionAuthHeadersProvider` in `AppContainer` and align catalog and storage HTTP retry handling.
 - [x] M6A connects verified Firebase REST sessions and Play App Check to region and Stadia requests, with per-rider quotas in `backend/worker/src/attestation.ts`. See `docs/firebase-setup.md`.
 - [ ] Before rollout, validate the configured Play-signed build on a device against a staging Worker, including Keystore restoration after process restart, sign-out, token renewal and separate rider quotas (`docs/firebase-setup.md`).
-- [ ] Ask a signed-in rider to sign in again when their online session has ended. Today the account screen still shows them signed in while online requests fail (`AppContainer.kt` `proxySubject`, `FirebaseProxySession.kt`).
+- [x] Ask a signed-in rider to sign in again when their online session has ended (`AccountState.onlineSessionEnded`, `ui/settings/AccountScreen.kt`).
 - [ ] Before production, test separate quotas for two installations of the same app and fresh live headers from `AppContainer.kt` with the M6 identity provider.
 - [ ] Configure Cloudflare bindings, a dedicated read-only R2 signing token and service secrets, then deploy and verify the private bucket and Stadia endpoints using `docs/backend-proxy.md` and `docs/github-workflows-infra.md`.
 - [ ] After deploying `GET /v1/place` to staging, search for "Mysore Palace" on a phone, open it, and check that Stadia's real `place_details` reply has coordinates and that `lang` gives English names (`backend/worker/src/handlers/stadia.ts`). Local tests use made-up replies.

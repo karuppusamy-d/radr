@@ -168,11 +168,41 @@ fun AccountScreen(
                 Button(onClick = actions.onSyncNow, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (account.lastSyncEpochMs != null) "Sync Now" else "Sync") }
                 OutlinedButton(onClick = actions.onSignOut, modifier = Modifier.weight(1f)) { Text("Sign Out") }
             }
-            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            status?.let {
-                AuthStatusBanner(message = it, isInfo = statusIsInfo)
+            if (account.onlineSessionEnded) {
+                Text(
+                    "Your online sign-in has ended. Sign in again to use online search, online routes and map downloads. Everything on this phone still works.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                status?.let { AuthStatusBanner(message = it, isInfo = statusIsInfo) }
             }
         }
+    }
+
+    if (account.onlineSessionEnded) {
+        AuthMethodsPanel(
+            firebaseConfigured = account.firebaseConfigured,
+            googleSignInConfigured = account.googleSignInConfigured,
+            pendingVerification = pendingVerification,
+            passwordReset = passwordReset,
+            status = status,
+            statusIsInfo = statusIsInfo,
+            busy = busy,
+            onSignInWithGoogle = actions.onSignInWithGoogle,
+            onSignIn = actions.onSignInEmailPassword,
+            onSignUp = actions.onSignUpEmailPassword,
+            onResendVerification = actions.onResendVerification,
+            onCheckVerification = actions.onCheckVerification,
+            onApplyVerificationCode = actions.onApplyVerificationCode,
+            onCancelVerification = actions.onCancelVerification,
+            onOpenPasswordReset = actions.onOpenPasswordReset,
+            onClosePasswordReset = actions.onClosePasswordReset,
+            onSendPasswordReset = actions.onSendPasswordReset,
+            onVerifyPasswordResetCode = actions.onVerifyPasswordResetCode,
+            onConfirmPasswordReset = actions.onConfirmPasswordReset,
+        )
     }
 
     SectionHeading("Sync Controls")
