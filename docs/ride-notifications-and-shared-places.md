@@ -58,6 +58,8 @@ Both switches are in Settings > Navigation & Rider.
 - Radr always picks its own roads. A recorded track, or a list of more than nine places, cannot be followed exactly, so the question says that Radr only plans a route to its end.
 - **Save places** does the same as Saved > Import GPX Waypoints.
 
+A GPX file that arrives while Battery Saver Ride View is showing closes that view once the rider has stopped, so the question can be read.
+
 ### Why short links are not opened
 
 A short link can only be resolved by asking Google. Google's Maps terms do not allow using "any part of Google Maps with other people's products or services for or in connection with real-time navigation" (https://maps.google.com/help/terms_maps/, section 2, read 2026-12-25). Whether that covers a place the rider shares is unclear, so Radr does not contact Google. It also does not read the data block or the `@` map position in full Google links. Google's official APIs cannot be used with a non-Google map.

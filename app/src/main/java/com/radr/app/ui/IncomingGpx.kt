@@ -30,24 +30,22 @@ internal fun gpxSummary(trip: GpxTrip, navigating: Boolean, usesTrial: Boolean):
 @Composable
 internal fun IncomingGpxHandler(
     document: GpxDocument?,
-    moving: Boolean,
-    ready: Boolean,
+    checks: ShareChecks,
     navigating: Boolean,
-    usesTrial: Boolean,
     onPlan: (GpxTrip) -> Unit,
     onSave: (GpxDocument) -> Unit,
     onNotify: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     val trip = document?.trip(MAX_STOPS) ?: return
-    LaunchedEffect(document, moving) {
-        if (moving) onNotify("GPX file received. It opens when you stop.")
+    LaunchedEffect(document, checks.moving) {
+        if (checks.moving) onNotify("GPX file received. It opens when you stop.")
     }
-    if (moving || !ready) return
+    if (!checks.mayAsk) return
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(document.title) },
-        text = { Text(gpxSummary(trip, navigating, usesTrial)) },
+        text = { Text(gpxSummary(trip, navigating, checks.usesTrial)) },
         confirmButton = {
             Button(onClick = {
                 onPlan(trip)

@@ -5,14 +5,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,77 +25,161 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.map.MapLibreHudView
 import com.radr.app.map.RiderMarker
 import com.radr.app.ui.RadrAppViewModel
+import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ActiveNavSheet
 import com.radr.app.ui.explore.AttributionPill
 import com.radr.app.ui.explore.NavBanner
 import com.radr.app.ui.explore.fullyOfflineRegions
+import kotlinx.coroutines.delay
 
 // All a locked phone may show: this ride, without search, saved places, account or the destination's name.
 @Composable
-fun LockedRideScreen(app: RadrAppViewModel, onUnlock: () -> Unit) {
+fun LockedRideScreen(
+    app: RadrAppViewModel,
+    batterySaverActive: Boolean = false,
+    batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
+    brightLatch: BrightTurnLatch = BrightTurnLatch(),
+    onEnterBatterySaver: () -> Unit = {},
+    onExitBatterySaver: () -> Unit = {},
+    onUnlock: () -> Unit,
+) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val spec by app.mapSpec.collectAsStateWithLifecycle()
+    val studio by app.studio.collectAsStateWithLifecycle()
     val regionFiles by app.regionFiles.collectAsStateWithLifecycle()
     val coverage by app.viewCoverage.collectAsStateWithLifecycle()
     val route by app.rideRoute.collectAsStateWithLifecycle()
     val tick by app.liveTick.collectAsStateWithLifecycle()
     var follow by remember { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
+    val touchClock = remember { IdleTouchClock() }
+
+    val delayMs = settings.batterySaverDelay.timeoutMs
+    LaunchedEffect(batterySaverActive, delayMs) {
+        if (batterySaverActive || delayMs == null) return@LaunchedEffect
+        touchClock.markTouched()
+        while (true) {
+            val elapsed = android.os.SystemClock.elapsedRealtime() - touchClock.lastTouchElapsedMs
+            val remaining = delayMs - elapsed
+            if (remaining <= 0L) {
+                onEnterBatterySaver()
+                return@LaunchedEffect
+            }
+            delay(remaining)
+        }
+    }
 
     val latitude = tick?.latitude
     val longitude = tick?.longitude
-    Box(modifier = Modifier.fillMaxSize()) {
+    val rider = if (latitude != null && longitude != null) RiderMarker(GeoPoint(latitude, longitude), tick?.headingDeg?.toDouble()) else null
+    val routeGeometry = route?.geometry.orEmpty()
+    val usesMapInSaver = settings.batterySaverLayout != BatterySaverLayout.TURN_ONLY
+    val useRouteOnlyCanvas = spec.basemap.isRasterTileServer || spec.basemap.isExternalStyleJson
+    val mapOccludedBySaver = batterySaverActive && (!usesMapInSaver || useRouteOnlyCanvas)
+    val activeSpec = if (batterySaverActive && !mapOccludedBySaver) {
+        BatterySaverPolicy.wireframeMapSpec(spec, batterySaverTone, studio.activeTokens.hudAccent)
+    } else {
+        spec
+    }
+    val attribution = settings.basemap.attributionLabel(coverage.fullyOfflineRegions())
+    val safeTick = tick.takeIf { route != null }
+    val hiddenDestination = route?.destinationLabel.orEmpty()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any { it.pressed }) touchClock.markTouched()
+                    }
+                }
+            },
+    ) {
         MapLibreHudView(
             regionFiles = regionFiles,
-            spec = spec,
-            routeGeometry = route?.geometry.orEmpty(),
-            destinationPin = route?.geometry?.lastOrNull(),
+            spec = activeSpec,
+            routeGeometry = routeGeometry,
+            destinationPin = routeGeometry.lastOrNull(),
             savedPins = emptyList(),
             stopPins = route?.stops.orEmpty().map { it.point },
-            rider = if (latitude != null && longitude != null) RiderMarker(GeoPoint(latitude, longitude), tick?.headingDeg?.toDouble()) else null,
-            followRider = follow,
-            cameraPadding = PaddingValues(top = 150.dp, bottom = 230.dp),
+            rider = rider,
+            followRider = if (batterySaverActive) true else follow,
+            cameraPadding = if (batterySaverActive) PaddingValues(top = 140.dp, bottom = 120.dp) else PaddingValues(top = 150.dp, bottom = 230.dp),
             onMapLongClick = {},
-            onUserPannedMap = { follow = false },
+            onUserPannedMap = { if (!batterySaverActive) follow = false },
             navigating = true,
             showCompass = false,
+            paused = mapOccludedBySaver,
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
             httpClient = app.mapHttpClient,
             onViewport = app::onMapViewport,
         )
-        Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            // Until the route is known, there is no telling which road name is really the destination.
-            NavBanner(tick = tick.takeIf { route != null }, settings = settings, onSearch = null, hiddenDestination = route?.destinationLabel.orEmpty())
-        }
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    AttributionPill(settings.basemap.attributionLabel(coverage.fullyOfflineRegions()))
-                }
-                if (!follow) {
-                    FilledTonalButton(onClick = {
-                        follow = true
-                        recenterRequests += 1
-                    }) { Text("Recenter") }
-                }
-                FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
-            }
-            ActiveNavSheet(
-                tick = tick,
+        if (batterySaverActive) {
+            BatterySaverRideOverlay(
+                tick = safeTick,
                 settings = settings,
-                status = "",
-                onEndRide = app::stopRide,
+                tone = batterySaverTone,
+                brightLatch = brightLatch,
+                accentHex = studio.activeTokens.hudAccent,
+                attributionLabel = attribution,
+                useRouteOnlyCanvas = useRouteOnlyCanvas,
+                routeGeometry = routeGeometry,
+                rider = rider,
+                locked = true,
+                hiddenDestination = hiddenDestination,
+                onWake = onExitBatterySaver,
+                onUnlock = onUnlock,
             )
+        } else {
+            Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                // Until the route is known, there is no telling which road name is really the destination.
+                NavBanner(tick = safeTick, settings = settings, onSearch = null, hiddenDestination = hiddenDestination)
+            }
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!follow) {
+                    AttributionPill(attribution)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (follow) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            AttributionPill(attribution)
+                        }
+                    } else {
+                        FilledTonalButton(onClick = {
+                            follow = true
+                            recenterRequests += 1
+                        }) { Text("Recenter") }
+                        Spacer(Modifier.weight(1f))
+                    }
+                    FilledTonalButton(onClick = onEnterBatterySaver, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Dim")
+                    }
+                    FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+                }
+                ActiveNavSheet(
+                    tick = tick,
+                    settings = settings,
+                    status = "",
+                    onEndRide = app::stopRide,
+                )
+            }
         }
     }
 }

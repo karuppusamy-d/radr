@@ -41,6 +41,7 @@ import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.catalog.RegionCatalogEntry
+import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.data.share.SharedLocation
@@ -53,6 +54,10 @@ import com.radr.app.ui.explore.ExploreUiState
 import com.radr.app.ui.explore.MapPromptActions
 import com.radr.app.ui.explore.PinUi
 import com.radr.app.ui.explore.SharedRequest
+import com.radr.app.ui.ride.BatterySaverPolicy
+import com.radr.app.ui.ride.BatterySaverPromptDialog
+import com.radr.app.ui.ride.BatterySaverTone
+import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -97,6 +102,9 @@ fun RadrApp(
     isDarkTheme: Boolean = true,
     systemDarkTheme: Boolean = true,
     upgrade: UpgradeUiState = UpgradeUiState(),
+    batterySaverActive: Boolean = false,
+    batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
+    brightLatch: BrightTurnLatch = BrightTurnLatch(),
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -122,6 +130,7 @@ fun RadrApp(
     val plan by app.plan.collectAsStateWithLifecycle()
     val search by app.search.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
+    val rideHasMoved by app.rideHasMoved.collectAsStateWithLifecycle()
     val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
     val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
     val currentFix by app.currentFix.collectAsStateWithLifecycle()
@@ -347,7 +356,36 @@ fun RadrApp(
         if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadId = null
     }
 
+    LaunchedEffect(tab) {
+        if (tab != RadrTab.EXPLORE && batterySaverActive) app.exitBatterySaver()
+    }
+
+    var batterySaverPromptDismissedForRide by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isNavigating) {
+        if (!isNavigating) batterySaverPromptDismissedForRide = false
+    }
+
+    // Gate first-ride setup on actual movement (including movement observed while locked) so it never pops up at a later traffic stop.
+    val actuallyMoving = RiderSafetyPolicy.isTextEntryLockedOut(tick?.speedKmh ?: 0) ||
+        RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())
+    LaunchedEffect(actuallyMoving) {
+        if (isNavigating && actuallyMoving) {
+            batterySaverPromptDismissedForRide = true
+        }
+    }
+
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
+    val showBatterySaverPrompt = !showAuthGate && !showSafety && !showSignInToDownload && !showLocationSettingsDialog &&
+        !showPlans && !showStudioUpgradeDialog && tab == RadrTab.EXPLORE && !exploreSearchOpen && !batterySaverActive &&
+        BatterySaverPolicy.shouldShowFirstRidePrompt(
+            settingsLoaded = settingsLoaded,
+            safetyNoticeAccepted = settings.safetyNoticeAccepted,
+            prompted = settings.batterySaverPrompted,
+            dismissedForRide = rideHasMoved || batterySaverPromptDismissedForRide,
+            isNavigating = isNavigating,
+            isLocked = false,
+            isMoving = actuallyMoving,
+        )
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
         onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
         appDarkTheme = isDarkTheme,
@@ -383,6 +421,48 @@ fun RadrApp(
         )
         return
     }
+
+    // A share that arrives before the first-run notice waits behind it.
+    val shareChecks = if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
+        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
+        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
+        LaunchedEffect(currentFix) {
+            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
+            fixesStopped = true
+        }
+        val sharedAt = remember(incoming, incomingGpx) { System.currentTimeMillis() }
+        var waitedForFix by remember(incoming, incomingGpx) { mutableStateOf(false) }
+        // Null until checked, so a place is never planned before it is known whether that costs a request.
+        var usesTrial by remember(incoming, incomingGpx, entitlement, account) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(incoming, incomingGpx) {
+            delay(FIRST_FIX_WAIT_MS)
+            waitedForFix = true
+        }
+        LaunchedEffect(incoming, incomingGpx, entitlement, account) { usesTrial = app.routeUsesTrial() }
+        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
+            awaitingPosition(currentFix, sharedAt, waitedForFix)
+        ShareChecks(
+            // Speed from the ride alone misses a rider who is moving without a route.
+            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
+            ready = !awaitingPosition && usesTrial != null,
+            usesTrial = usesTrial == true,
+        )
+    } else {
+        null
+    }
+    val activeIncomingStep = shareChecks?.let { incomingStep(incoming, it.moving, isNavigating, it.ready, it.usesTrial) } ?: IncomingStep.NONE
+    // One question at a time.
+    val asksAboutGpx = incoming == null && incomingGpx != null && shareChecks?.mayAsk == true
+    val blockingUiOpen = isBlockingUiOpen(
+        showSafety = showSafety,
+        showSignInToDownload = showSignInToDownload,
+        showLocationSettingsDialog = showLocationSettingsDialog,
+        showPlans = showPlans,
+        showStudioUpgradeDialog = showStudioUpgradeDialog,
+        showBatterySaverPrompt = showBatterySaverPrompt,
+        incomingStep = activeIncomingStep,
+        asksAboutGpx = asksAboutGpx,
+    )
 
     BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
         if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
@@ -464,6 +544,12 @@ fun RadrApp(
                         currentFix = currentFix,
                         permissionState = permissionState,
                         sharedRequest = sharedRequest,
+                        batterySaverActive = batterySaverActive,
+                        batterySaverTone = batterySaverTone,
+                        brightLatch = brightLatch,
+                        batterySaverHudAccentHex = studio.activeTokens.hudAccent,
+                        blockingUiOpen = blockingUiOpen,
+                        onExploreTab = tab == RadrTab.EXPLORE,
                     ),
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
@@ -523,6 +609,8 @@ fun RadrApp(
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
+                        onEnterBatterySaver = app::enterBatterySaver,
+                        onExitBatterySaver = app::exitBatterySaver,
                     ),
                     contentPadding = innerPadding,
                 )
@@ -603,6 +691,8 @@ fun RadrApp(
                                 onMotionLockout = app::setMotionLockout,
                                 onKeepScreenOn = app::setKeepScreenOn,
                                 onRideOnLockScreen = app::setRideOnLockScreen,
+                                onBatterySaverDelay = app::setBatterySaverDelay,
+                                onBatterySaverLayout = app::setBatterySaverLayout,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->
@@ -721,33 +811,10 @@ fun RadrApp(
         }
     }
 
-    // A share that arrives before the first-run notice waits behind it.
-    if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
-        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
-        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
-        LaunchedEffect(currentFix) {
-            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
-            fixesStopped = true
-        }
-        val sharedAt = remember(incoming, incomingGpx) { System.currentTimeMillis() }
-        var waitedForFix by remember(incoming, incomingGpx) { mutableStateOf(false) }
-        // Null until checked, so a place is never planned before it is known whether that costs a request.
-        var usesTrial by remember(incoming, incomingGpx, entitlement, account) { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(incoming, incomingGpx) {
-            delay(FIRST_FIX_WAIT_MS)
-            waitedForFix = true
-        }
-        LaunchedEffect(incoming, incomingGpx, entitlement, account) { usesTrial = app.routeUsesTrial() }
-        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
-            awaitingPosition(currentFix, sharedAt, waitedForFix)
-        // Speed from the ride alone misses a rider who is moving without a route.
-        val moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis()))
+    if (shareChecks != null) {
         IncomingLocationHandler(
             shared = incoming,
-            moving = moving,
-            navigating = isNavigating,
-            ready = !awaitingPosition && usesTrial != null,
-            usesTrial = usesTrial == true,
+            step = activeIncomingStep,
             actions = IncomingLocationActions(
                 onOpen = { shared ->
                     openTab(RadrTab.EXPLORE)
@@ -770,14 +837,11 @@ fun RadrApp(
                 onDone = app::consumeIncomingLocation,
             ),
         )
-        // One question at a time.
         if (incoming == null) {
             IncomingGpxHandler(
                 document = incomingGpx,
-                moving = moving,
-                ready = !awaitingPosition && usesTrial != null,
+                checks = shareChecks,
                 navigating = isNavigating,
-                usesTrial = usesTrial == true,
                 onPlan = { trip ->
                     openTab(RadrTab.EXPLORE)
                     if (isNavigating) app.stopRide()
@@ -858,4 +922,23 @@ fun RadrApp(
             },
         )
     }
+    if (showBatterySaverPrompt) {
+        BatterySaverPromptDialog(
+            initialLayout = settings.batterySaverLayout,
+            onTurnOn = { delay, layout -> app.completeBatterySaverPrompt(delay, layout) },
+            onNotNow = { app.completeBatterySaverPrompt(BatterySaverDelay.OFF, settings.batterySaverLayout) },
+        )
+    }
 }
+
+internal fun isBlockingUiOpen(
+    showSafety: Boolean = false,
+    showSignInToDownload: Boolean = false,
+    showLocationSettingsDialog: Boolean = false,
+    showPlans: Boolean = false,
+    showStudioUpgradeDialog: Boolean = false,
+    showBatterySaverPrompt: Boolean = false,
+    incomingStep: IncomingStep = IncomingStep.NONE,
+    asksAboutGpx: Boolean = false,
+): Boolean = showSafety || showSignInToDownload || showLocationSettingsDialog ||
+    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog() || asksAboutGpx

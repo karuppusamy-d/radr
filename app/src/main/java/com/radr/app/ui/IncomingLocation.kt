@@ -16,6 +16,14 @@ import java.util.Locale
 
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
 
+// What has to be known before something another app sent may ask the rider anything.
+internal data class ShareChecks(val moving: Boolean, val ready: Boolean, val usesTrial: Boolean) {
+    val mayAsk: Boolean get() = ready && !moving
+}
+
+internal fun IncomingStep.showsDialog(): Boolean =
+    this == IncomingStep.EXPLAIN_SHORT_LINK || this == IncomingStep.ASK_ABOUT_RIDE || this == IncomingStep.ASK_BEFORE_PLANNING
+
 // A share never changes or ends a ride by itself, and waits for a moving rider unless they turned Motion Search Lockout off.
 internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: Boolean, ready: Boolean = true, usesTrial: Boolean = false): IncomingStep = when {
     shared == null -> IncomingStep.NONE
@@ -79,13 +87,9 @@ internal class IncomingLocationActions(
 @Composable
 internal fun IncomingLocationHandler(
     shared: SharedLocation?,
-    moving: Boolean,
-    navigating: Boolean,
-    ready: Boolean,
-    usesTrial: Boolean,
+    step: IncomingStep,
     actions: IncomingLocationActions,
 ) {
-    val step = incomingStep(shared, moving, navigating, ready, usesTrial)
     LaunchedEffect(shared, step) {
         when (step) {
             IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify("Shared place received. It opens when you stop.")

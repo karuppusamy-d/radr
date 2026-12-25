@@ -163,7 +163,10 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Publish signed `foss` builds and evaluate alternatives to Play Services for F-Droid distribution (`app/build.gradle.kts`).
 
 ### Deferred (v2+)
-- [ ] Phone-as-HUD mode with OLED Auto-Dim ("Pseudo-AOD"): pure `#000000` keep-screen-on riding mode that dims brightness and strips to burn-in-safe wireframe/text between turns (since Android phones do not expose hardware AOD / `AmbientLifecycleObserver` to third-party apps), with selectable layouts (Chase Radar HUD, Cockpit Cluster, Minimal Turn OLED).
+- [x] Phone-as-HUD mode with OLED Auto-Dim: implemented as Battery Saver Ride View (pure `#000000` full-screen view with Wireframe Map, Turn-Only Minimal, and Corridor Strip layouts, pre-turn brightening, burn-in shift, lock-screen privacy, and first-ride setup popup; see `docs/battery-saver-ride-view.md`).
+- [ ] Validate Battery Saver Ride View on a physical OLED phone (Galaxy S25): check dimmed brightness legibility at night vs sunlight pre-turn brightening, MapLibre wireframe restyle timing on 3D->2D transitions, and lock-screen tap-to-wake / Unlock flow (`docs/battery-saver-ride-view.md`).
+- [ ] Emit `GPS_UNAVAILABLE` after a fix-staleness timeout when GPS fixes stop completely (for example inside a tunnel), not only on poor-accuracy fixes, so both the normal banner and Battery Saver warn on frozen fixes (`NavigationSessionCoordinator.kt`, `ReplayNavigationEngine.kt`).
+- [ ] Persist or hold `rideHasMoved` inside `NavigationService` so the first-ride Battery Saver setup popup still stays suppressed at a red light even if the activity is killed and recreated mid-ride (`RadrAppViewModel.kt`, `NavigationService.kt`).
 - [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).
 
 ## Done

@@ -36,6 +36,8 @@ import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
+import com.radr.app.data.settings.BatterySaverDelay
+import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapLayerPreset
@@ -288,6 +290,15 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private val _rideRoute = MutableStateFlow<NavigationRoute?>(null)
 
+    private val _batterySaverRequested = MutableStateFlow(false)
+    val batterySaverActive: StateFlow<Boolean> = combine(isNavigating, _batterySaverRequested) { riding, requested ->
+        riding && requested
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Latches true once a ride reaches moving speed (even while locked) so the first-ride setup popup never interrupts a traffic stop.
+    private val _rideHasMoved = MutableStateFlow(false)
+    val rideHasMoved: StateFlow<Boolean> = _rideHasMoved.asStateFlow()
+
     // The route being ridden; reloaded from the service's snapshot when the activity is recreated mid-ride.
     val rideRoute: StateFlow<NavigationRoute?> = combine(NavigationService.activeRoute, _rideRoute, isNavigating) { live, cached, running ->
         if (!running) null else live ?: cached ?: activeRouteStore.load()?.toNavigationRoute()
@@ -303,6 +314,18 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch { NavigationService.notices.collect(::notify) }
+        // Clear any manual or idle Battery Saver state as soon as a ride stops so the next ride starts normally.
+        viewModelScope.launch {
+            combine(isNavigating, NavigationService.currentSpeedKmh) { riding, speed -> riding to speed }
+                .collect { (riding, speed) ->
+                    if (!riding) {
+                        _batterySaverRequested.value = false
+                        _rideHasMoved.value = false
+                    } else if (RiderSafetyPolicy.isTextEntryLockedOut(speed)) {
+                        _rideHasMoved.value = true
+                    }
+                }
+        }
         // The catalog needs an account, so it is worth asking again as soon as the rider signs in.
         viewModelScope.launch { container.proxySubject.collect { refreshCatalog() } }
         viewModelScope.launch {
@@ -626,6 +649,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setTts(enabled: Boolean) = launch { settingsRepo.setTtsEnabled(enabled) }
     fun setKeepScreenOn(enabled: Boolean) = launch { settingsRepo.setKeepScreenOn(enabled) }
     fun setRideOnLockScreen(enabled: Boolean) = launch { settingsRepo.setRideOnLockScreen(enabled) }
+    fun setBatterySaverDelay(delay: BatterySaverDelay) = launch { settingsRepo.setBatterySaverDelay(delay) }
+    fun setBatterySaverLayout(layout: BatterySaverLayout) = launch { settingsRepo.setBatterySaverLayout(layout) }
+    fun completeBatterySaverPrompt(delay: BatterySaverDelay, layout: BatterySaverLayout) = launch {
+        settingsRepo.completeBatterySaverPrompt(delay, layout)
+    }
+    fun enterBatterySaver() {
+        if (isNavigating.value) _batterySaverRequested.value = true
+    }
+    fun exitBatterySaver() {
+        _batterySaverRequested.value = false
+    }
     fun setHudStyle(style: WatchHudStyle) = launch { settingsRepo.setHudStyle(style) }
     // One 3D switch drives both the phone camera and the watch chase camera, as in the prototype.
     fun setCamera3d(enabled: Boolean) = launch {
