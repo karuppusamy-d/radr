@@ -11,6 +11,7 @@ import com.radr.app.data.gpx.GpxDocument
 import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.data.gpx.title
 import com.radr.app.data.gpx.trip
+import com.radr.app.domain.navigation.MAX_STOPS
 
 // Says what planning this file does, because Radr picks its own roads and never follows a recorded line.
 internal fun gpxSummary(trip: GpxTrip, navigating: Boolean, usesTrial: Boolean): String {

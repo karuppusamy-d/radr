@@ -28,6 +28,7 @@ import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.settings.AccountSummary
 import kotlinx.coroutines.CancellationException

@@ -21,7 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class RoutePreviewSheetTest {
+class TripSummaryTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
@@ -30,21 +30,16 @@ class RoutePreviewSheetTest {
         val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
         compose.setContent {
             Box(Modifier.size(width = 480.dp, height = 136.dp)) {
-                RoutePreviewSheet(
+                TripSummary(
                     plan = RoutePlanState(label = "Beach", route = route, requestedStyle = RideStyle.CURVY),
                     entitlement = EntitlementState(RadrTier.PRO_LIFETIME, DistributionChannel.PLAY, true),
                     motionLocked = false,
                     settings = RadrSettings(developerReplayEnabled = true),
-                    isSaved = false,
-                    onSaveClick = {},
-                    onClearPlan = {},
-                    onRideStyle = {},
-                    onOpenPlans = null,
-                    onStart = { started = it },
+                    actions = TripActions({}, {}, {}, null, {}, {}, {}, {}, onStart = { started = it }),
                 )
             }
         }
-        compose.onNodeWithText("Start Navigation").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Start").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(started) }
     }
 }

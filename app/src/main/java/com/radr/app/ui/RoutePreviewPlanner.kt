@@ -9,18 +9,26 @@ import com.radr.app.data.navigation.requiresPro
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.samePlace
+import com.radr.app.domain.navigation.stopLetter
+import com.radr.app.domain.navigation.withStop
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -36,8 +44,7 @@ data class RoutePlanState(
     // Null plans from the rider's own position; a shared trip can start somewhere else.
     val start: SharedPoint? = null,
     val stops: List<RouteStop> = emptyList(),
-    // The next place the rider picks becomes a stop instead of a new destination.
-    val choosingStop: Boolean = false,
+    val avoid: RouteAvoid = RouteAvoid(),
 ) {
     val canAddStop: Boolean get() = destination != null && stops.size < MAX_STOPS
 
@@ -50,17 +57,13 @@ data class RoutePlanState(
         route != null && requestedStyle.allowedFor(profile, access) == requestedStyle
 }
 
-internal const val MAX_STOPS = 8
-
-// Riders add stops in any order, so each goes where it lengthens the trip least.
-internal fun List<RouteStop>.withStop(stop: RouteStop, origin: GeoPoint?, destination: GeoPoint): List<RouteStop> {
-    if (origin == null) return this + stop
-    val points = listOf(origin) + map { it.point } + destination
-    val at = (0..size).minBy { i ->
-        ReplayNavigationEngine.haversineMeters(points[i], stop.point) + ReplayNavigationEngine.haversineMeters(stop.point, points[i + 1]) -
-            ReplayNavigationEngine.haversineMeters(points[i], points[i + 1])
+internal fun addedStopMessage(index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
+    val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(afterMeters, profile) - RadrFormat.previewMinutes(beforeMeters, profile)
+    return "Added as stop ${stopLetter(index)}" + when {
+        extra == null -> ""
+        extra > 0 -> ", +$extra min"
+        else -> ", no extra time"
     }
-    return take(at) + stop + drop(at)
 }
 
 internal enum class SharedStartStep { START, WAIT_FOR_GPS, PLAN_FROM_HERE }
@@ -78,12 +81,20 @@ internal class RoutePreviewPlanner(
     private val scope: CoroutineScope,
     private val routing: RoutingProvider,
     private val entitlement: StateFlow<EntitlementState>,
+    private val preferredAvoid: () -> RouteAvoid = { RouteAvoid() },
     private val freshOrigin: suspend () -> GeoPoint?,
 ) {
     private val current = MutableStateFlow(RoutePlanState())
     val plan = current.asStateFlow()
     private var job: Job? = null
     private var stopLookup: Job? = null
+
+    // The plan before the last stop change. Putting it back needs no new request.
+    private var undoPlan: RoutePlanState? = null
+    private val changes = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    // What the last stop change did. [undo] reverses it.
+    val tripChanges: SharedFlow<String> = changes.asSharedFlow()
 
     init {
         scope.launch {
@@ -103,7 +114,7 @@ internal class RoutePreviewPlanner(
         } else if (preview.profile == profile) {
             changeStyle(preview.requestedStyle)
         } else {
-            planRoute(preview.destination ?: return, preview.label, profile, start = preview.start, stops = preview.stops)
+            planRoute(preview.destination ?: return, preview.label, profile, start = preview.start, stops = preview.stops, avoid = preview.avoid)
         }
     }
 
@@ -111,7 +122,7 @@ internal class RoutePreviewPlanner(
         if (route.rideStyle.allowedFor(route.riderProfile, entitlement.value) == route.rideStyle) return false
         clearRecovery()
         val start = current.value.takeIf { it.route == route }?.start
-        route.geometry.lastOrNull()?.let { planRoute(it, route.destinationLabel, route.riderProfile, start = start, stops = route.stops) }
+        route.geometry.lastOrNull()?.let { planRoute(it, route.destinationLabel, route.riderProfile, start = start, stops = route.stops, avoid = route.avoid) }
         return true
     }
 
@@ -125,27 +136,63 @@ internal class RoutePreviewPlanner(
             current.value = preview.copy(requestedStyle = style)
             return
         }
-        planRoute(point, preview.label, preview.profile, style, preview.start, preview.stops)
+        planRoute(point, preview.label, preview.profile, style, preview.start, preview.stops, preview.avoid)
     }
 
     fun planFromHere() {
         val preview = current.value
-        planRoute(preview.destination ?: return, preview.label, preview.profile, preview.requestedStyle, stops = preview.stops)
+        planRoute(preview.destination ?: return, preview.label, preview.profile, preview.requestedStyle, stops = preview.stops, avoid = preview.avoid)
     }
 
-    fun chooseStop(choosing: Boolean) {
+    fun changeAvoid(avoid: RouteAvoid) {
         val preview = current.value
-        if (!choosing || preview.canAddStop) current.value = preview.copy(choosingStop = choosing)
+        if (preview.avoid == avoid) return
+        if (preview.isLocating || stopLookup?.isActive == true) current.value = preview.copy(avoid = avoid) else replan(preview.copy(avoid = avoid))
     }
 
     fun removeStop(index: Int) {
         val preview = current.value
-        if (index in preview.stops.indices) replan(preview.copy(stops = preview.stops.filterIndexed { i, _ -> i != index }))
+        val removed = preview.stops.getOrNull(index) ?: return
+        change(preview, preview.copy(stops = preview.stops - removed)) { "Removed ${removed.label}" }
+    }
+
+    // Takes the whole new order at once, so moving several stops costs one request. The last place is the destination.
+    fun editTrip(places: List<RouteStop>) {
+        val preview = current.value
+        val end = places.lastOrNull() ?: return
+        val stops = places.dropLast(1)
+        val destination = preview.destination ?: return
+        if (stops == preview.stops && end.point == destination) return
+        change(preview, preview.copy(destination = end.point, label = end.label, stops = stops)) { "Route updated" }
+    }
+
+    // Keeps the other stops, because only the end of the trip changes.
+    fun goInstead(point: GeoPoint, label: String?) {
+        val preview = current.value
+        if (preview.destination == null) return
+        val stops = preview.stops.filterNot { samePlace(it.point, it.label, point, label) }
+        change(preview, preview.copy(destination = point, label = label ?: coordinates(point), stops = stops)) { "Going to ${it.destinationLabel}" }
+    }
+
+    val canUndo: Boolean get() = undoPlan != null
+
+    fun undo() {
+        val before = undoPlan ?: return
+        job?.cancel()
+        undoPlan = null
+        current.value = before
+    }
+
+    private fun change(before: RoutePlanState, next: RoutePlanState, done: (NavigationRoute) -> String) {
+        replan(next) { result ->
+            changes.tryEmit(result.fold(done) { "No route found for that change" })
+        }
+        undoPlan = before.takeIf { it.route != null }
     }
 
     // Keeps the old route when the place cannot be found, so a failed lookup costs the rider nothing.
     fun addStop(label: String?, locate: suspend () -> GeoPoint?) {
-        val before = current.value.copy(choosingStop = false)
+        val before = current.value
         val destination = before.destination ?: return
         if (!before.canAddStop) return
         job?.cancel()
@@ -153,14 +200,19 @@ internal class RoutePreviewPlanner(
         val lookup = scope.launch(start = CoroutineStart.LAZY) {
             val point = locate()
             ensureActive()
-            // The rider can switch the vehicle or the route style while the lookup runs.
+            // The rider can switch the vehicle, the route style or what to avoid while the lookup runs.
             val now = current.value
             when {
                 point != null -> {
                     val origin = before.start?.point ?: before.route?.geometry?.firstOrNull()
-                    replan(now.copy(stops = before.stops.withStop(RouteStop(point, label ?: coordinates(point)), origin, destination)))
+                    val stop = RouteStop(point, label ?: coordinates(point))
+                    val stops = before.stops.withStop(stop, origin, destination)
+                    val beforeMeters = before.route?.totalDistanceMeters?.takeIf { now.profile == before.profile }
+                    change(before, now.copy(stops = stops)) {
+                        addedStopMessage(stops.indexOf(stop), beforeMeters, it.totalDistanceMeters, now.profile)
+                    }
                 }
-                before.route == null || now.profile != before.profile || now.requestedStyle != before.requestedStyle -> replan(now)
+                before.route == null || now.profile != before.profile || now.requestedStyle != before.requestedStyle || now.avoid != before.avoid -> replan(now)
                 else -> current.value = before
             }
         }
@@ -169,8 +221,9 @@ internal class RoutePreviewPlanner(
         lookup.start()
     }
 
-    private fun replan(preview: RoutePlanState) {
-        planRoute(preview.destination ?: return, preview.label, preview.profile, preview.requestedStyle, preview.start, preview.stops)
+    private fun replan(preview: RoutePlanState, onResult: (Result<NavigationRoute>) -> Unit = {}) {
+        val destination = preview.destination ?: return
+        planRoute(destination, preview.label, preview.profile, preview.requestedStyle, preview.start, preview.stops, preview.avoid, onResult)
     }
 
     fun planRoute(
@@ -180,13 +233,16 @@ internal class RoutePreviewPlanner(
         style: RideStyle = RideStyle.BALANCED,
         start: SharedPoint? = null,
         stops: List<RouteStop> = emptyList(),
+        avoid: RouteAvoid = preferredAvoid(),
+        onResult: (Result<NavigationRoute>) -> Unit = {},
         // A route in a file usually begins with the place its rider sets off from.
         skipFirstStopIfNear: Boolean = false,
     ) {
         job?.cancel()
+        undoPlan = null
         val title = label ?: coordinates(point)
         val requested = style.allowedFor(profile, entitlement.value)
-        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops)
+        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops, avoid = avoid)
         current.value = preview
         job = scope.launch {
             val origin = start?.point ?: freshOrigin()
@@ -198,7 +254,7 @@ internal class RoutePreviewPlanner(
             }
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
             val planned = if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview
-            val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops)
+            val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops, avoid = avoid)
             ensureActive()
             current.value = result.fold(
                 onSuccess = { planned.copy(route = it, isRouting = false) },
@@ -212,18 +268,20 @@ internal class RoutePreviewPlanner(
                     planned.copy(isRouting = false, error = "No route found. $reason")
                 },
             )
+            onResult(result)
         }
     }
 
     // Shows the new place at once, so Start can never launch the previous preview while [locate] waits for a signal.
-    fun planRoute(label: String, profile: RiderProfile, locate: suspend () -> GeoPoint?) {
+    fun planRoute(label: String, profile: RiderProfile, onResult: (Result<NavigationRoute>) -> Unit = {}, locate: suspend () -> GeoPoint?) {
         job?.cancel()
-        current.value = RoutePlanState(label = label, profile = profile, isRouting = true)
+        undoPlan = null
+        current.value = RoutePlanState(label = label, profile = profile, isRouting = true, avoid = preferredAvoid())
         // An installed place is located without waiting, so planRoute can set its own job before launch returns here. Start only after storing this one.
         val lookup = scope.launch(start = CoroutineStart.LAZY) {
             val point = locate()
             ensureActive()
-            if (point == null) current.value = RoutePlanState() else planRoute(point, label, current.value.profile)
+            if (point == null) current.value = RoutePlanState() else planRoute(point, label, current.value.profile, avoid = current.value.avoid, onResult = onResult)
         }
         job = lookup
         lookup.start()
@@ -233,6 +291,7 @@ internal class RoutePreviewPlanner(
 
     fun clear() {
         job?.cancel()
+        undoPlan = null
         current.value = RoutePlanState()
     }
 }

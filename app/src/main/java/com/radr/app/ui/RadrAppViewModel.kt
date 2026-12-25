@@ -30,8 +30,10 @@ import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyPlaces
+import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
+import com.radr.app.data.navigation.aheadOf
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
@@ -50,10 +52,13 @@ import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.map.MapTap
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
@@ -99,8 +104,6 @@ data class SearchState(
     val error: String? = null,
     // True while these results cover installed maps only and an online search could add more.
     val canSearchOnline: Boolean = false,
-    // Set when the results come from a nearby button instead of typed text.
-    val nearby: NearbyPlace? = null,
     // The pasted place behind the only result, which can bring its own start.
     val shared: SharedLocation.Place? = null,
 )
@@ -276,7 +279,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         s.motionLockout && RiderSafetyPolicy.isTextEntryLockedOut(speed)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val planner = RoutePreviewPlanner(viewModelScope, container.routingProvider, entitlement, ::freshOrigin)
+    private val planner = RoutePreviewPlanner(viewModelScope, container.routingProvider, entitlement, { settings.value.routeAvoid }, ::freshOrigin)
     val plan = planner.plan
 
     private val _search = MutableStateFlow(SearchState())
@@ -341,13 +344,141 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    fun planRouteTo(point: GeoPoint, label: String? = null) {
-        if (plan.value.choosingStop) planner.addStop(label) { point } else planner.planRoute(point, label, settings.value.riderProfile)
+    private val _place = MutableStateFlow<SelectedPlace?>(null)
+    val place: StateFlow<SelectedPlace?> = _place.asStateFlow()
+
+    private val _nearby = MutableStateFlow<NearbyState?>(null)
+    val nearby: StateFlow<NearbyState?> = _nearby.asStateFlow()
+    private var nearbyJob: Job? = null
+
+    // The next search result becomes a stop straight away instead of opening its sheet.
+    private val _choosingStop = MutableStateFlow(false)
+    val choosingStop: StateFlow<Boolean> = _choosingStop.asStateFlow()
+
+    // Routes planned by the Start button, which ride off as soon as they are ready.
+    private val _readyToStart = MutableSharedFlow<NavigationRoute>(extraBufferCapacity = 1)
+    val readyToStart: SharedFlow<NavigationRoute> = _readyToStart.asSharedFlow()
+
+    val tripChanges: SharedFlow<String> = planner.tripChanges
+    val canUndoTrip: Boolean get() = planner.canUndo
+
+    fun undoTrip() = planner.undo()
+
+    fun planRouteTo(point: GeoPoint, label: String? = null, startNow: Boolean = false) {
+        if (isNavigating.value) stopRide()
+        closeSheets()
+        planner.planRoute(point, label, settings.value.riderProfile, onResult = { startWhenReady(it, startNow) })
     }
 
-    fun chooseStop(choosing: Boolean) = planner.chooseStop(choosing)
+    private fun startWhenReady(route: Result<NavigationRoute>, startNow: Boolean) {
+        if (startNow) route.onSuccess(_readyToStart::tryEmit)
+    }
 
-    fun removeStop(index: Int) = planner.removeStop(index)
+    private fun closeSheets() {
+        _place.value = null
+        closeNearby()
+        _choosingStop.value = false
+        clearSearch()
+    }
+
+    // A place cannot be read safely while riding. The ride's own speed is gone when no ride is running, so the last fix counts too.
+    private fun isRiding(): Boolean =
+        isMotionLocked.value || (settings.value.motionLockout && RiderSafetyPolicy.isMoving(currentFix.value, System.currentTimeMillis()))
+
+    fun openPlace(selected: SelectedPlace) {
+        if (isRiding()) {
+            // During a ride the message would cover the next turn.
+            if (!isNavigating.value) notify("Stop riding to open a place.")
+            return
+        }
+        _place.value = selected
+        val point = selected.point ?: return
+        if (selected.area != null || selected.type == AREA_TYPE) return
+        launch {
+            val area = container.placeAreas(point)
+            _place.update { if (it?.point == point && area != null && it.name != area && area !in it.detail) it.copy(area = area) else it }
+        }
+    }
+
+    fun onMapTap(tap: MapTap, saved: List<RouteStop>) {
+        val opened = tap.toSelectedPlace(tripPlaces() + saved, _nearby.value?.results.orEmpty())
+        if (opened != null) openPlace(opened) else closePlace()
+    }
+
+    fun onMapLongPress(tap: MapTap) = openPlace(tap.toDroppedPin())
+
+    // Stops then destination, of the ride if there is one.
+    private fun tripPlaces(): List<RouteStop> {
+        val ride = rideRoute.value
+        if (ride != null) return ride.stops + listOfNotNull(ride.geometry.lastOrNull()?.let { RouteStop(it, ride.destinationLabel) })
+        val trip = plan.value
+        return trip.stops + listOfNotNull(trip.destination?.let { RouteStop(it, trip.label.orEmpty()) })
+    }
+
+    fun closePlace() {
+        _place.value = null
+    }
+
+    // Looks an online result up once, however many buttons need its position.
+    private suspend fun locatePlace(selected: SelectedPlace): GeoPoint? {
+        selected.point?.let { return it }
+        val result = selected.result ?: return null
+        _place.update { if (it?.result == result) it.copy(isLocating = true) else it }
+        val point = geocoder.locate(result)
+            .onFailure { notify("Could not open ${result.title}. ${onlineProblem(it)}") }
+            .getOrNull()
+        _place.update { if (it?.result == result) it.copy(isLocating = false, point = point) else it }
+        return point
+    }
+
+    fun withLocatedPlace(use: (SelectedPlace) -> Unit) {
+        val selected = _place.value ?: return
+        if (selected.isLocating) return
+        if (selected.point != null) return use(selected)
+        launch { locatePlace(selected)?.let { use(selected.copy(point = it)) } }
+    }
+
+    fun directionsToPlace(startNow: Boolean) = withLocatedPlace { planRouteTo(it.point!!, it.name, startNow) }
+
+    fun addPlaceAsStop() = withLocatedPlace { selected ->
+        closeSheets()
+        addStop(RouteStop(selected.point!!, selected.name))
+    }
+
+    fun goToPlaceInstead() = withLocatedPlace { selected ->
+        if (isNavigating.value) return@withLocatedPlace planRouteTo(selected.point!!, selected.name)
+        closeSheets()
+        planner.goInstead(selected.point!!, selected.name)
+    }
+
+    private fun addStop(stop: RouteStop) {
+        val destination = tripPlaces().lastOrNull()
+        when {
+            tripRole(SelectedPlace(stop.label, stop.point), tripPlaces().dropLast(1), destination) != TripRole.None -> notify("${stop.label} is already on this trip.")
+            isNavigating.value -> NavigationService.addStop(getApplication(), stop)
+            else -> planner.addStop(stop.label) { stop.point }
+        }
+    }
+
+    fun chooseStop(choosing: Boolean) {
+        _choosingStop.value = choosing
+    }
+
+    fun removeStop(index: Int) {
+        closePlace()
+        planner.removeStop(index)
+    }
+
+    fun editTrip(places: List<RouteStop>) = planner.editTrip(places)
+
+    fun setRouteAvoid(avoid: RouteAvoid) {
+        launch { settingsRepo.setRouteAvoid(avoid) }
+        planner.changeAvoid(avoid)
+    }
+
+    val voiceOn: StateFlow<Boolean> = NavigationService.voiceOn
+
+    fun toggleVoice() = NavigationService.toggleVoice(getApplication())
 
     val nextStop: StateFlow<String?> = NavigationService.nextStop
 
@@ -367,39 +498,57 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.IO) { container.onlineTrial.hasRequestsLeft() }
 
     fun planShared(place: SharedLocation.Place) {
+        closeSheets()
         val stops = place.stops.map { RouteStop(it.point, it.title()) }
         planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start, stops = stops.take(MAX_STOPS))
         leftOutStops(place)?.let(::notify)
     }
 
-    fun planGpx(trip: GpxTrip) =
+    fun planGpx(trip: GpxTrip) {
+        closeSheets()
         planner.planRoute(trip.destination.point, trip.destination.label, settings.value.riderProfile, stops = trip.stops, skipFirstStopIfNear = true)
+    }
 
-    fun planRouteTo(result: SearchResult) {
-        val shown = _search.value
-        if (plan.value.choosingStop) {
-            return planner.addStop(result.title) {
-                geocoder.locate(result)
-                    .onSuccess { if (_search.value == shown) clearSearch() }
-                    .onFailure { notify("Could not add ${result.title}. ${onlineProblem(it)}") }
-                    .getOrNull()
+    fun openSearchResult(result: SearchResult) {
+        if (_choosingStop.value) {
+            _choosingStop.value = false
+            if (isNavigating.value || result.point != null) {
+                launch { locateForStop(result)?.let { addStop(RouteStop(it, result.title)) } }
+            } else {
+                planner.addStop(result.title) { locateForStop(result) }
             }
+            return
         }
-        shown.shared?.let { place ->
-            clearSearch()
+        _search.value.shared?.let { shared ->
+            closeSheets()
             if (isNavigating.value) stopRide()
-            return planShared(place)
+            return planShared(shared)
         }
-        planner.planRoute(result.title, settings.value.riderProfile) {
-            geocoder.locate(result)
-                .onSuccess {
-                    // Cleared only now, so a rider whose lookup fails can tap the same result without paying for another search.
-                    if (_search.value == shown) clearSearch()
-                    if (isNavigating.value) stopRide()
-                }
-                .onFailure { notify("Could not open ${result.title}. ${onlineProblem(it)}") }
-                .getOrNull()
+        openPlace(result.toSelectedPlace(fromSearch = true))
+    }
+
+    // For the stop editor, which plans nothing until the rider taps Done.
+    fun findStop(result: SearchResult, onFound: (RouteStop) -> Unit) {
+        launch { locateForStop(result)?.let { onFound(RouteStop(it, result.title)) } }
+    }
+
+    // While moving, a saved place still starts directions with one tap, because its sheet cannot be read safely.
+    fun openSaved(point: GeoPoint, label: String) = when {
+        _choosingStop.value -> {
+            _choosingStop.value = false
+            addStop(RouteStop(point, label))
         }
+        isRiding() -> planRouteTo(point, label)
+        else -> openPlace(SelectedPlace(label, point))
+    }
+
+    private suspend fun locateForStop(result: SearchResult): GeoPoint? {
+        val shown = _search.value
+        return geocoder.locate(result)
+            // Cleared only now, so a rider whose lookup fails can tap the same result without paying for another search.
+            .onSuccess { if (_search.value == shown) clearSearch() }
+            .onFailure { notify("Could not add ${result.title}. ${onlineProblem(it)}") }
+            .getOrNull()
     }
 
     fun setRideStyle(style: RideStyle) = planner.changeStyle(style)
@@ -433,6 +582,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearPlan() = planner.clear()
 
+    // Back from a new route returns to the place it was planned to, so a rider can pick something else to do with it.
+    fun leaveDirections() {
+        val trip = plan.value
+        planner.clear()
+        val end = trip.destination
+        if (end != null && trip.stops.isEmpty() && trip.start == null) openPlace(SelectedPlace(trip.label ?: "Dropped pin", end))
+    }
+
     fun setRiderProfile(profile: RiderProfile) {
         launch { settingsRepo.setRiderProfile(profile) }
         planner.changeProfile(profile)
@@ -456,21 +613,37 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun searchNearby(place: NearbyPlace) {
-        searchJob?.cancel()
-        onlineQuery = null
-        if (isMotionLocked.value) {
-            _search.value = SearchState(nearby = place, error = NearbyPlaces.MOVING_MESSAGE)
+    // With a route open, what is near the road ahead matters more than what is near the rider.
+    fun openNearby(kind: NearbyPlace) {
+        nearbyJob?.cancel()
+        val ride = rideRoute.value
+        val line = ride?.geometry?.let { road -> currentPosition()?.let { aheadOf(road, it) } ?: road } ?: plan.value.route?.geometry
+        val along = line != null && line.size >= 2
+        _place.value = null
+        if (isRiding()) {
+            _nearby.value = NearbyState(kind, along, isSearching = false, error = NearbyPlaces.MOVING_MESSAGE)
             return
         }
-        _search.value = SearchState(nearby = place, isSearching = true)
-        searchJob = viewModelScope.launch {
-            // Distances from an old location look current, so get a new fix first when the last one is stale.
-            _search.value = container.nearbyPlaces.find(place, settings.value.motionLockout, locate = ::freshFix).fold(
-                onSuccess = { SearchState(nearby = place, results = it) },
-                onFailure = { SearchState(nearby = place, error = it.message) },
+        _nearby.value = NearbyState(kind, along)
+        nearbyJob = viewModelScope.launch {
+            val found = if (along) {
+                container.nearbyPlaces.findAlong(kind, line.orEmpty())
+            } else {
+                // Distances from an old location look current, so get a new fix first when the last one is stale.
+                container.nearbyPlaces.find(kind, settings.value.motionLockout, locate = ::freshFix).map { places -> places.map { NearbyResult(it) } }
+            }
+            _nearby.value = found.fold(
+                onSuccess = { NearbyState(kind, along, isSearching = false, results = it) },
+                onFailure = { NearbyState(kind, along, isSearching = false, error = it.message) },
             )
         }
+    }
+
+    private fun currentPosition(): GeoPoint? = liveTick.value?.let { tick -> tick.latitude?.let { lat -> tick.longitude?.let { GeoPoint(lat, it) } } }
+
+    fun closeNearby() {
+        nearbyJob?.cancel()
+        _nearby.value = null
     }
 
     private fun startSearch(query: String, find: suspend (text: String, words: String) -> SearchState) {
@@ -492,8 +665,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         val words = searchWords(trimmed, pasted)
-        val shown = _search.value.takeIf { it.nearby == null } ?: SearchState()
-        _search.value = shown.copy(query = trimmed, isSearching = true, error = null, shared = null)
+        _search.value = _search.value.copy(query = trimmed, isSearching = true, error = null, shared = null)
         searchJob = viewModelScope.launch { _search.value = find(trimmed, words) }
     }
 
@@ -549,6 +721,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val s = settings.value
         _recoverable.value = null
         _rideRoute.value = route
+        closeSheets()
         clearPlan()
         NavigationService.startNavigation(
             context = getApplication(),

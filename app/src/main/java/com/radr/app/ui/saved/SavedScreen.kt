@@ -56,6 +56,7 @@ enum class SavedTab(val title: String) { PLACES("Places"), RIDES("Ride Log") }
 
 data class SavedActions(
     val onTab: (SavedTab) -> Unit,
+    val onOpenPin: (SavedPin) -> Unit,
     val onRouteToPin: (SavedPin) -> Unit,
     val onSetPinRole: (String, PinRole) -> Unit,
     val onMovePinToList: (String, String) -> Unit,
@@ -138,7 +139,7 @@ private fun PlacesTab(
             subtitle = homePin?.label ?: "Not set - long-press map or tap a saved place to pin",
             leadingIcon = RadrIcons.Home,
             titleColor = if (homePin != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            onClick = { if (homePin != null) actions.onRouteToPin(homePin) else actions.onDropPin() },
+            onClick = { if (homePin != null) actions.onOpenPin(homePin) else actions.onDropPin() },
             trailing = {
                 if (homePin != null) {
                     IconButton(onClick = { actions.onSetPinRole(homePin.id, PinRole.NONE) }) {
@@ -153,7 +154,7 @@ private fun PlacesTab(
             subtitle = workPin?.label ?: "Not set - long-press map or tap a saved place to pin",
             leadingIcon = RadrIcons.Briefcase,
             titleColor = if (workPin != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            onClick = { if (workPin != null) actions.onRouteToPin(workPin) else actions.onDropPin() },
+            onClick = { if (workPin != null) actions.onOpenPin(workPin) else actions.onDropPin() },
             trailing = {
                 if (workPin != null) {
                     IconButton(onClick = { actions.onSetPinRole(workPin.id, PinRole.NONE) }) {
@@ -211,7 +212,7 @@ private fun PlacesTab(
         if (filteredPins.isEmpty()) {
             EmptyText(
                 if (activeSelectedList == null) {
-                    "No saved places yet. Long-press the Explore map, then tap the bookmark to save a place."
+                    "No saved places yet. Tap a place on the Explore map, then tap the bookmark to save it."
                 } else {
                     "No places in ${activeSelectedList.name} yet."
                 },
@@ -234,7 +235,7 @@ private fun PlacesTab(
                 title = pin.label,
                 subtitle = String.format(Locale.US, "%s | %s | %.4f, %.4f", listName, source, pin.latitude, pin.longitude),
                 leadingIcon = icon,
-                onClick = { actions.onRouteToPin(pin) },
+                onClick = { actions.onOpenPin(pin) },
                 trailing = {
                     if (pin.role == PinRole.HOME) SyncBadge("Home", SyncTone.OK)
                     if (pin.role == PinRole.WORK) SyncBadge("Work", SyncTone.OK)

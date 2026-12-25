@@ -35,6 +35,12 @@ object RadrFormat {
         return ((meters / 1000.0) / kmh * 60.0).roundToInt().coerceAtLeast(1)
     }
 
+    fun duration(minutes: Int): String = when {
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0 -> "${minutes / 60} hr"
+        else -> "${minutes / 60} hr ${minutes % 60} min"
+    }
+
     fun clock(epochMs: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(epochMs))
 
     fun rideDate(epochMs: Long): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(epochMs))

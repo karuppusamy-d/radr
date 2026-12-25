@@ -2,6 +2,7 @@ package com.radr.app.navigation
 
 import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteAvoid
@@ -225,5 +226,29 @@ class RideRerouterTest {
         runCurrent()
         assertEquals(listOf(listOf("Cafe", "Fuel"), listOf("Fuel")), requests.map { it.stops })
         assertEquals(listOf("r1", "r2"), ridden.map { it.routeId })
+    }
+
+    @Test
+    fun aStopIsAddedWhereItFitsTheRideAndStopsAlreadyPassedStayGone() = runTest {
+        progress.value = progress.value.copy(remainingStops = stops.drop(1), remainingDistanceMeters = 0)
+        val message = rerouter.addStop(RouteStop(planned.geometry.last(), "Lunch"))
+        assertTrue(message, message.startsWith("Added as stop B"))
+        assertEquals(listOf("Fuel", "Lunch"), requests.single().stops)
+        assertEquals("r1", ridden.single().routeId)
+    }
+
+    @Test
+    fun aStopThatCannotBeAddedLeavesTheRideAloneAndSaysWhy() = runTest {
+        val lunch = RouteStop(GeoPoint(13.08, 80.27), "Lunch")
+        answer = Result.failure(IOException("no signal"))
+        assertEquals("Could not add Lunch. no signal", rerouter.addStop(lunch))
+        progress.value = progress.value.copy(remainingStops = List(MAX_STOPS) { stops[0] })
+        assertEquals("A trip can have up to 8 stops.", rerouter.addStop(lunch))
+        progress.value = progress.value.copy(remainingStops = stops, riderLocation = null)
+        assertEquals("Radr needs a GPS fix before it can add a stop.", rerouter.addStop(lunch))
+        arrived = true
+        assertEquals("This ride has already arrived.", rerouter.addStop(lunch))
+        assertEquals(1, requests.size)
+        assertTrue(ridden.isEmpty())
     }
 }
