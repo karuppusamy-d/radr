@@ -14,6 +14,8 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Test Unlock on the locked ride view on Android 7 (API 25) with a PIN set; it uses other window flags there and has only been unit tested (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
 - [x] Cover open dialogs and sheets when the phone locks during a ride (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`). Android 9 and older use a private window list that has not been tested.
 - [ ] Make long offline routes need less memory. Bengaluru to Chennai (290 km) runs out on a 192 MB heap and is now refused as too far instead of crashing the app (`app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt`, `PmtilesRoutingProvider.kt`).
+- [ ] Give `NavigationService` automated tests. The rules it follows are tested (`watchMapStop`, `syncUnits`), but not that the service applies them (`app/src/main/java/com/radr/app/navigation/NavigationService.kt`).
+- [ ] Lock the search field for a rider who is moving without a ride. The Motion Search Lockout only follows the ride's own speed (`app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `isMotionLocked`).
 - [ ] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxCodec.kt`).
 - [ ] Plan routes with stops, which shared directions with stops need too (`domain/navigation/RoutingProvider.kt`).
 

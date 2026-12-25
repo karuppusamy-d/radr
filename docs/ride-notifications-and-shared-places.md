@@ -10,7 +10,7 @@ How a ride shows outside the app, and how places from other apps get in.
 - Samsung shows a Live Update in its Now Bar only for apps on its own list. Until Radr is on it, riders have to turn on Developer options > Live notifications for all apps; with that on, the ride shows there, checked on a Galaxy phone on 2026-12-25.
 - Rides use the `radr_ride` channel at normal importance with sound and vibration off. Android 17 hides low-importance notifications from the lock screen by default, checked on an emulator. The watch-only map stays on the older low-importance channel `radr_navigation`.
 - The ride notification is visible on a locked phone, so it never names the destination, even when a router uses that name for an unnamed road. The arrival notification names it only where the phone allows private content.
-- The watch app shows the ride itself. The phone tags its notifications with `RIDE_NOTIFICATION_BRIDGE_TAG` and the watch app excludes that tag, so a Wear OS 7 watch should not show the same ride twice.
+- The watch app shows the ride itself. The phone tags its notifications with `RIDE_NOTIFICATION_BRIDGE_TAG` and the watch app excludes that tag, so a Wear OS 7 watch should not show the same ride twice. If the watch's system service for this is missing, the watch app still starts and the notification may show twice.
 - Thirty seconds after arriving the ride ends by itself, which stops the GPS. Parking, walking away or losing GPS does not stop that countdown; riding on past the destination does (`ArrivalPolicy`), and the ride never ends while the rider is still moving at 8 km/h or more. Until then the phone and the watch both keep showing the arrival. Riding on raises the route revision, because the watch treats an arrival as final for its revision.
 - `NavigationService` starts, changes and ends rides on the main thread, and every delayed stop names the ride it belongs to (`RideSlot`), so a finished ride cannot end the one that replaced it.
 
@@ -26,7 +26,7 @@ Both switches are in Settings > Navigation & Rider.
 - `RideLockScreenController` allows `MainActivity` above the lock screen only while a ride runs and the setting is on. While the phone is locked, `MainActivity` composes `LockedRideScreen` instead of the app: map, next turn, speed, remaining distance, arrival time, Unlock and End Ride. Saved places, search, account and the destination name are not there.
 - End Ride needs a second tap in both views, because the screen stays on and one stray touch in a pocket would end the ride.
 - Android keeps the permission to show above the lock screen when the app crashes or the phone rotates. A new controller therefore treats a locked phone as locked until the ride and the setting are known.
-- Android does not always tell an activity in front that the phone was locked or unlocked, so the controller also checks twice a second while Radr is on screen and a ride may show above the lock screen.
+- Android does not always tell an activity in front that the phone was locked or unlocked, so the controller also checks twice a second while Radr is on screen and a ride may show above the lock screen. It checks right before showing the content again and every 50 ms for the first second after that, because some phones report their lock late.
 - The activity content is hidden when the screen turns off and shown again after the first new frame, so the full app cannot flash above the lock screen. Open dialogs, sheets and menus are separate windows, so they are hidden in the same step.
 - Above the lock screen the phone's own screen timeout applies. Otherwise a message that wakes a phone in a pocket would leave the map lit.
 - Android has no public way to draw a map on the always-on display, and full-screen intents are reserved for calls and alarms.
@@ -43,8 +43,10 @@ Both switches are in Settings > Navigation & Rider.
 | A name or address, with or without a link | A search of the downloaded maps, for the rider to pick from |
 | Only a short link such as `maps.app.goo.gl` | An explanation of what to copy instead |
 
+- Opening a shared place plans a route at once, unless that would use one of the rider's free online requests: a signed-in rider without the subscription, whose limit for the month is not used up. Radr then asks first, because another app or a web page may have sent the place. `OnlineTrial` learns that the limit is used up from the server's `X-Radr-Quota-*` headers and keeps that until the limit resets. When it does not know, Radr asks. A shared name is only looked up in the downloaded maps, so it opens without asking.
+- A share that opens Radr waits up to 5 seconds for a GPS fix taken after it arrived, because until then a moving rider can look parked.
 - A share never starts, changes or ends a ride by itself. During a ride it asks first; a shared name only opens a search, and the ride goes on until the rider picks a result. While the rider is moving it waits until they stop. After 30 seconds without a new GPS fix, as in a car park, the last speed no longer counts, which also lifts the Motion Search Lockout. A rider who turned Motion Search Lockout off gets it at once.
-- A live ride needs the rider near its first point. If a shared start is more than 200 m away, Start Navigation first plans the route again from where the rider is.
+- A live ride needs the rider near its first point. If a shared start is more than 200 m away, Start Navigation first plans the route again from where the rider is. A GPS fix older than 30 seconds does not count, so Radr asks the rider to try again.
 - All input is untrusted: it is cut to 4 KB, coordinates are range checked, links must match a known host exactly, and control and text-direction characters are removed from names.
 
 ### Why short links are not opened
