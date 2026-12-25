@@ -21,15 +21,25 @@ class ReplayPoseTest {
     fun replayFixturesCarryEachSegmentsCourseAtSteadySpacing() {
         val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
         val fixes = ReplayNavigationEngine.fixesAlongRoute(route)
-        val corner = route.geometry[1]
-        val cornerIndex = fixes.indexOfFirst { it.point == corner }
+        val cornerMeters = ReplayNavigationEngine.haversineMeters(route.geometry[0], route.geometry[1])
         // The sample route runs north to the corner, then east.
-        assertTrue(cornerIndex > 1)
-        fixes.take(cornerIndex).forEach { assertEquals(0.0, it.bearingDegrees!!, 0.5) }
-        fixes.drop(cornerIndex).forEach { assertEquals(90.0, it.bearingDegrees!!, 0.5) }
+        fixes.forEachIndexed { i, fix -> assertEquals(if (i * 15 < cornerMeters) 0.0 else 90.0, fix.bearingDegrees!!, 0.5) }
         assertEquals(route.geometry.last(), fixes.last().point)
-        // One replay step at 15 m/s is 30 m; no jump between consecutive fixes may exceed it.
-        fixes.zipWithNext().forEach { (a, b) -> assertTrue(ReplayNavigationEngine.haversineMeters(a.point, b.point) <= 30.5) }
+        // One replay step at 15 m/s is 15 m, apart from the last one and the one that cuts the corner.
+        val steps = fixes.zipWithNext { a, b -> ReplayNavigationEngine.haversineMeters(a.point, b.point) }.dropLast(1)
+        assertTrue(steps.all { it <= 15.1 })
+        assertEquals(1, steps.count { it < 14.9 })
+    }
+
+    @Test
+    fun replayCoversTheDistanceItsSpeedPromisesOnBendyRoads() {
+        // Real roads have a point every few metres; the watch counts down with the reported speed, so slower progress makes it jump back.
+        val bend = List(200) { GeoPoint(13.0 + it * 0.00004, 80.0 + (it % 2) * 0.00002) }
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(geometry = bend)
+        val length = bend.zipWithNext { a, b -> ReplayNavigationEngine.haversineMeters(a, b) }.sum()
+        val fixes = ReplayNavigationEngine.fixesAlongRoute(route)
+        val rideSeconds = (fixes.size - 1) * ReplayNavigationEngine.REPLAY_STEP_SECONDS
+        assertEquals(length / 15.0, rideSeconds, ReplayNavigationEngine.REPLAY_STEP_SECONDS)
     }
 
     @Test

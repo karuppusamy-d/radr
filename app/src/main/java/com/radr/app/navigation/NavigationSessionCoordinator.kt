@@ -6,6 +6,7 @@ import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationEngine
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
 import kotlinx.coroutines.flow.Flow
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.core.protocol.CommandAckPayload
@@ -36,13 +37,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.hypot
@@ -104,6 +107,7 @@ class NavigationSessionCoordinator(
     private val processedCommandIds = LinkedHashSet<String>()
     private val tickStateLock = Any()
     private var sessionGeneration: Long = 0L
+    private val positionsSent = MutableStateFlow(0L)
     private var progressJob: Job? = null
     private var heartbeatJob: Job? = null
     private var commandJob: Job? = null
@@ -240,17 +244,28 @@ class NavigationSessionCoordinator(
     }
 
     private fun startHeartbeatJob(sid: String, gen: Long, initialState: SessionState): Job = scope.launch {
+        var seen = positionsSent.value
         while (isActive && activeSessionId == sid) {
-            delay(SidecarConstants.HEARTBEAT_INTERVAL_MS)
+            // Only fill silence: repeating an old position between two new ones makes the watch's countdown jump back.
+            val fresh = withTimeoutOrNull(SidecarConstants.HEARTBEAT_INTERVAL_MS) { positionsSent.first { it != seen } }
+            if (fresh != null) {
+                seen = fresh
+                continue
+            }
             val heartbeatTick = synchronized(tickStateLock) {
                 if (sessionGeneration != gen || activeSessionId != sid) return@synchronized null
                 val last = _latestTick.value?.takeIf { it.sessionId == sid }
                 if (last != null) {
                     if (!last.state.isActiveSession()) return@synchronized null
                     sequenceNumber += 1
+                    val now = nowEpochMs()
+                    // In a tunnel or a basement no positions come at all, not even inaccurate ones.
+                    val positionIsOld = now - lastFixEpochMs > RiderSafetyPolicy.FIX_MAX_AGE_MS
                     last.copy(
                         sequenceNumber = sequenceNumber,
-                        timestampMs = nowEpochMs(),
+                        timestampMs = now,
+                        state = if (positionIsOld && last.state != SessionState.FREE_ROAM) SessionState.GPS_UNAVAILABLE else last.state,
+                        speedKmh = if (positionIsOld) 0 else last.speedKmh,
                         unitSystem = currentUnits,
                         hapticCue = HapticCueStage.NONE,
                     ).also { _latestTick.value = it }
@@ -303,6 +318,7 @@ class NavigationSessionCoordinator(
                 headingDeg = fix.bearingDegrees?.let { SidecarGeometry.normalizeHeading(it).roundToInt() % 360 },
             ).also { _latestTick.value = it }
         } ?: return
+        positionsSent.update { it + 1 }
 
         transport.sendNavTick(tick)
         val stillActive = synchronized(tickStateLock) {
@@ -480,6 +496,7 @@ class NavigationSessionCoordinator(
                 legDistanceMeters = progress.legDistanceMeters,
             ).also { _latestTick.value = it }
         } ?: return
+        positionsSent.update { it + 1 }
 
         resumedRoute?.let { transport.putRoute(it) }
         transport.sendNavTick(tick)

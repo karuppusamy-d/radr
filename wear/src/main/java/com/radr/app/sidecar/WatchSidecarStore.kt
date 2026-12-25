@@ -345,6 +345,9 @@ class WatchSidecarStore(
         val idle = tick.state == SessionState.IDLE
         val previous = _uiState.value
         val sameSession = previous.activeSessionId == tick.sessionId
+        val sameTurn = sameSession && previous.sessionState == tick.state && previous.routeRevision == tick.routeRevision &&
+            tick.maneuverId != null && previous.maneuverId == tick.maneuverId
+        val shownMeters = previous.distanceToManeuverMeters.takeIf { sameTurn }
 
         _uiState.value = previous.copy(
             activeSessionId = if (idle) null else tick.sessionId,
@@ -362,7 +365,7 @@ class WatchSidecarStore(
             maneuverType = if (tick.state == SessionState.IDLE) ManeuverType.UNKNOWN else tick.maneuverType,
             maneuverModifier = if (tick.state == SessionState.IDLE) ManeuverModifier.NONE else tick.maneuverModifier,
             maneuverId = if (idle) null else tick.maneuverId,
-            distanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters,
+            distanceToManeuverMeters = if (tick.state == SessionState.IDLE) null else tick.distanceToManeuverMeters?.let { steadyCountdown(it, shownMeters, tick.speedKmh) },
             roadName = if (idle) null else tick.roadName,
             speedKmh = if (tick.state == SessionState.IDLE) 0 else tick.speedKmh,
             remainingDistanceMeters = if (tick.state == SessionState.IDLE) null else tick.remainingDistanceMeters,
@@ -461,7 +464,7 @@ class WatchSidecarStore(
             val interpolatedDistance = if (eval.allowDistanceInterpolation && baseDist != null && ageMs != null) {
                 val speedMps = current.speedKmh.coerceAtLeast(0) / 3.6
                 val traveledMeters = (speedMps * (ageMs / 1000.0)).roundToInt()
-                (baseDist - traveledMeters).coerceAtLeast(0)
+                steadyCountdown((baseDist - traveledMeters).coerceAtLeast(0), current.distanceToManeuverMeters, current.speedKmh)
             } else {
                 // Freeze countdown on DELAYED/STALE/DISCONNECTED rather than advancing blindly.
                 current.distanceToManeuverMeters
@@ -475,6 +478,12 @@ class WatchSidecarStore(
                 clearGuidance = eval.clearGuidance,
             )
         }
+
+    // The countdown runs ahead when a position arrives late, so wait for the rider to catch up instead of counting up again.
+    private fun steadyCountdown(meters: Int, shown: Int?, speedKmh: Int): Int {
+        val furthestAhead = (speedKmh.coerceAtLeast(0) / 3.6 * SidecarConstants.LIVE_THRESHOLD_MS / 1000.0).roundToInt()
+        return if (shown != null && meters - shown in 1..furthestAhead) shown else meters
+    }
 
     private companion object {
         const val LOCAL_THEME_HOLD_MS = 4_000L

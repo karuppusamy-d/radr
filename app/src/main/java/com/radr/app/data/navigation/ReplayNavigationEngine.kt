@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.atan2
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -243,9 +242,9 @@ class ReplayNavigationEngine(
             fixesAlongRoute(sampleRoute(profile))
 
         // Seconds of travel between replay fixes; matches the service's replay emit cadence so replays run in real time.
-        const val REPLAY_STEP_SECONDS: Double = 2.0
+        const val REPLAY_STEP_SECONDS: Double = 1.0
 
-        // Deterministic fixes every replay step along the geometry, so the replayed rider glides instead of jumping vertex to vertex.
+        // Evenly spaced across bends, so the distance covered matches the speed each fix reports; the watch counts down with that speed.
         fun fixesAlongRoute(route: NavigationRoute, stepSeconds: Double = REPLAY_STEP_SECONDS): List<LocationFix> {
             val speedMps = if (route.riderProfile == RiderProfile.BICYCLE) 5.0 else 15.0
             val geom = route.geometry
@@ -258,20 +257,22 @@ class ReplayNavigationEngine(
             val result = mutableListOf<LocationFix>()
             var ts = 1_000L
             var course = bearingDegrees(geom[0], geom[1])
+            var untilNext = 0.0
             for (i in 0 until geom.lastIndex) {
                 val a = geom[i]
                 val b = geom[i + 1]
                 val length = haversineMeters(a, b)
-                if (length < 0.5) continue
+                if (length <= 0.0) continue
                 // Real course per segment so the heading-up watch radar turns with the replayed route.
                 course = bearingDegrees(a, b)
-                val steps = ceil(length / stepMeters).toInt().coerceAtLeast(1)
-                for (step in 0 until steps) {
-                    val f = step.toDouble() / steps
+                while (untilNext < length) {
+                    val f = untilNext / length
                     val point = GeoPoint(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f)
                     result.add(LocationFix(point, 5.0, speedMps, course, ts))
                     ts += stepMs
+                    untilNext += stepMeters
                 }
+                untilNext -= length
             }
             result.add(LocationFix(geom.last(), 5.0, 0.0, course, ts))
             return result

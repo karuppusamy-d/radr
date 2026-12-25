@@ -210,6 +210,38 @@ class WatchSidecarStoreTest {
     }
 
     @Test
+    fun countdownNeverJumpsBackWhenAPositionArrivesLate() {
+        var nowMs = 10_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        fun shown() = store.uiState.value.distanceToManeuverMeters
+        fun tick(seq: Long, meters: Int, speedKmh: Int = 54, turn: String = "m-1") =
+            store.onNavTick(poseTick("s-1", seq).copy(maneuverId = turn, distanceToManeuverMeters = meters, speedKmh = speedKmh), fromLiveMessage = true)
+
+        tick(1, 560)
+        nowMs += 2_000
+        store.evaluateFreshness()
+        assertEquals(530, shown())
+
+        // 15 m/s from 560 m, but the late position is only 15 m on: hold until the rider catches up.
+        tick(2, 545)
+        assertEquals(530, shown())
+        nowMs += 1_000
+        store.evaluateFreshness()
+        assertEquals(530, shown())
+        nowMs += 1_000
+        store.evaluateFreshness()
+        assertEquals(515, shown())
+
+        // A rider who stopped short, turned back a long way, or has a new turn ahead sees the real distance at once.
+        tick(3, 525, speedKmh = 0)
+        assertEquals(525, shown())
+        tick(4, 700)
+        assertEquals(700, shown())
+        tick(5, 710, turn = "m-2")
+        assertEquals(710, shown())
+    }
+
+    @Test
     fun directionalHapticPatternsDifferentiateLeftRightAndOffRoute() {
         val leftAdv = WatchHapticsController.patternFor(HapticCueStage.ADVANCE, ManeuverType.TURN_LEFT)!!
         val rightAdv = WatchHapticsController.patternFor(HapticCueStage.ADVANCE, ManeuverType.TURN_RIGHT)!!

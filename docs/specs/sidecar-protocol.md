@@ -168,15 +168,15 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 
 Never subtract `ts` generated on the phone from the watch's wall clock (device clocks can skew). Measure freshness exclusively using the **watch's monotonic `SystemClock.elapsedRealtime()`** at packet receipt:
 
-- **Heartbeat**: While `state` is `NAVIGATING`, `OFF_ROUTE`, or `REROUTING`, the phone sends `/radr/v1/nav` at least every **2.5 seconds** even when speed and distance are unchanged (for example, stopped at a traffic light or cruising on a long straight road).
+- **Heartbeat**: While `state` is `NAVIGATING`, `OFF_ROUTE`, or `REROUTING`, the phone sends `/radr/v1/nav` at least every **2.5 seconds** even when speed and distance are unchanged (for example, stopped at a traffic light or cruising on a long straight road). It only fills silence: 2.5 seconds after the last tick, never between two new positions, because repeating an old position would make the watch's countdown jump back.
 - **Watch freshness states**:
-  - `LIVE`: Valid tick received within `<= 4s` on the watch monotonic clock; local distance countdown may interpolate smoothly using `spdKmh` between ticks.
+  - `LIVE`: Valid tick received within `<= 4s` on the watch monotonic clock; local distance countdown may interpolate smoothly using `spdKmh` between ticks. A tick for the same turn that is only a little behind the countdown (at most 4s of riding) holds the shown distance until the rider catches up, so it never counts back up.
   - `DELAYED`: `4s < age <= 7s` (or `CapabilityClient` node still reachable with missed tick): freeze distance interpolation and show subtle latency warning.
   - `STALE` / `DISCONNECTED`: `age > 7s` or reachable phone node lost:
     1. Immediately suppress all turn haptics.
     2. Show `Reconnecting...` in Neon Red/Orange.
     3. Stop displaying distance as live and visually dim the last maneuver; after an additional bounded grace window (e.g. `15s` total age), clear actionable turn instructions so a moving rider is never guided by a passed junction.
     4. On node reconnect, send `REQUEST_SYNC` and converge strictly to the phone's authoritative `/radr/v1/session` + `/radr/v1/nav_snapshot`.
-  - `GPS_UNAVAILABLE`: Reported explicitly by the phone when location accuracy degrades or GPS fix is lost; watch displays `GPS lost` without firing haptics.
+  - `GPS_UNAVAILABLE`: Reported explicitly by the phone when location accuracy degrades, or in the heartbeat once no position has come for 30 s (with speed 0; a `FREE_ROAM` heartbeat keeps its state and only drops the speed); watch displays `GPS lost` without firing haptics.
   - `OFF_ROUTE` / `REROUTING`: Reported by the phone; if offline, displays `Off route - waiting for signal` and suspends obsolete maneuver instructions.
 - **Chase Radar under degraded freshness**: The next-turn perimeter bar is drawn only while `LIVE`. The radar map dims when guidance is dimmed (stale or disconnected), when GPS is lost, or when the rider is off route, and once the 15 s grace window passes the radar is replaced by a signal-lost screen so a stale map never guides a moving rider.
