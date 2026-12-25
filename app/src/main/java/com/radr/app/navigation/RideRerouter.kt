@@ -57,18 +57,22 @@ internal class RideRerouter(
     }
 
     // Returns why the stop could not be skipped, or null when there is nothing to tell the rider.
-    suspend fun skipStop(): String? = requests.withLock {
-        val stops = remainingStops()
-        if (stops.isEmpty() || hasArrived()) return null
-        val latest = progress.value
-        val here: GeoPoint = latest.riderLocation ?: return "Radr needs a GPS fix before it can skip a stop."
-        findRoute(here, latest, stops.drop(1)).fold(
-            onSuccess = {
-                ride(it)
-                null
-            },
-            onFailure = { "Could not skip ${stops.first().label}. ${it.message ?: "No route found."}" },
-        )
+    suspend fun skipStop(): String? {
+        // The screen names the old stop until the first fix on the new route, and a second tap must not drop the one after it.
+        val shown = progress.value.remainingStops.firstOrNull()
+        return requests.withLock {
+            val stops = remainingStops()
+            if (stops.isEmpty() || stops.first() != shown || hasArrived()) return null
+            val latest = progress.value
+            val here: GeoPoint = latest.riderLocation ?: return "Radr needs a GPS fix before it can skip a stop."
+            findRoute(here, latest, stops.drop(1)).fold(
+                onSuccess = {
+                    ride(it)
+                    null
+                },
+                onFailure = { "Could not skip ${stops.first().label}. ${it.message ?: "No route found."}" },
+            )
+        }
     }
 
     private suspend fun findRoute(here: GeoPoint, latest: NavigationProgress, stops: List<RouteStop>) =

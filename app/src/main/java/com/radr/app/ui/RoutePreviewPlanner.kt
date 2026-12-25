@@ -83,6 +83,7 @@ internal class RoutePreviewPlanner(
     private val current = MutableStateFlow(RoutePlanState())
     val plan = current.asStateFlow()
     private var job: Job? = null
+    private var stopLookup: Job? = null
 
     init {
         scope.launch {
@@ -97,7 +98,7 @@ internal class RoutePreviewPlanner(
 
     fun changeProfile(profile: RiderProfile) {
         val preview = current.value
-        if (preview.isLocating) {
+        if (preview.isLocating || stopLookup?.isActive == true) {
             current.value = preview.copy(profile = profile)
         } else if (preview.profile == profile) {
             changeStyle(preview.requestedStyle)
@@ -120,6 +121,10 @@ internal class RoutePreviewPlanner(
         if (style.allowedFor(preview.profile, entitlement.value) != style) return
         // Retapping a failed or fallback request retries it. A matching result would spend another trial request.
         if (style == preview.requestedStyle && (preview.isRouting || preview.route?.rideStyle == style)) return
+        if (stopLookup?.isActive == true) {
+            current.value = preview.copy(requestedStyle = style)
+            return
+        }
         planRoute(point, preview.label, preview.profile, style, preview.start, preview.stops)
     }
 
@@ -148,18 +153,19 @@ internal class RoutePreviewPlanner(
         val lookup = scope.launch(start = CoroutineStart.LAZY) {
             val point = locate()
             ensureActive()
-            // The rider can switch between bicycle and motorcycle while the lookup runs.
+            // The rider can switch the vehicle or the route style while the lookup runs.
             val now = current.value
             when {
                 point != null -> {
                     val origin = before.start?.point ?: before.route?.geometry?.firstOrNull()
                     replan(now.copy(stops = before.stops.withStop(RouteStop(point, label ?: coordinates(point)), origin, destination)))
                 }
-                before.route == null || now.profile != before.profile -> replan(now)
+                before.route == null || now.profile != before.profile || now.requestedStyle != before.requestedStyle -> replan(now)
                 else -> current.value = before
             }
         }
         job = lookup
+        stopLookup = lookup
         lookup.start()
     }
 
@@ -174,6 +180,8 @@ internal class RoutePreviewPlanner(
         style: RideStyle = RideStyle.BALANCED,
         start: SharedPoint? = null,
         stops: List<RouteStop> = emptyList(),
+        // A route in a file usually begins with the place its rider sets off from.
+        skipFirstStopIfNear: Boolean = false,
     ) {
         job?.cancel()
         val title = label ?: coordinates(point)
@@ -188,18 +196,20 @@ internal class RoutePreviewPlanner(
                 current.value = preview.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
                 return@launch
             }
-            val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = stops)
+            val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
+            val planned = if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview
+            val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops)
             ensureActive()
             current.value = result.fold(
-                onSuccess = { preview.copy(route = it, isRouting = false) },
+                onSuccess = { planned.copy(route = it, isRouting = false) },
                 onFailure = {
                     val subscribed = entitlement.value.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
                     val reason = when {
                         requested.requiresPro && !subscribed -> "Check offline map coverage or try Balanced."
-                        stops.size > FREE_ONLINE_STOPS && !subscribed -> "Trips with more than $FREE_ONLINE_STOPS stops need downloaded maps for the whole way."
+                        planned.stops.size > FREE_ONLINE_STOPS && !subscribed -> "Trips with more than $FREE_ONLINE_STOPS stops need downloaded maps for the whole way."
                         else -> it.message ?: "Try again offline."
                     }
-                    preview.copy(isRouting = false, error = "No route found. $reason")
+                    planned.copy(isRouting = false, error = "No route found. $reason")
                 },
             )
         }

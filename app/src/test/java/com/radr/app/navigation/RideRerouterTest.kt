@@ -175,12 +175,28 @@ class RideRerouterTest {
         follow()
         assertNull(rerouter.skipStop())
         assertEquals(listOf("Fuel"), requests.single().stops)
-        // The progress still describes the old route, whose list holds the stop that was just skipped.
+        // The progress still describes the old route, so the screen still names the stop that was just skipped.
+        assertNull(rerouter.skipStop())
+        assertEquals(1, requests.size)
+        progress.value = progress.value.copy(routeId = "r1", remainingStops = stops.drop(1))
         assertNull(rerouter.skipStop())
         assertEquals(emptyList<String>(), requests.last().stops)
+        progress.value = progress.value.copy(routeId = "r2", remainingStops = emptyList())
         assertNull(rerouter.skipStop())
         assertEquals(2, requests.size)
         assertEquals(2, ridden.size)
+    }
+
+    @Test
+    fun aSecondTapWhileTheNewRouteIsLookedUpSkipsNothingMore() = runTest {
+        follow()
+        pause = CompletableDeferred()
+        repeat(2) { backgroundScope.launch { rerouter.skipStop() } }
+        runCurrent()
+        pause!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(listOf("Fuel")), requests.map { it.stops })
+        assertEquals("r1", ridden.single().routeId)
     }
 
     @Test

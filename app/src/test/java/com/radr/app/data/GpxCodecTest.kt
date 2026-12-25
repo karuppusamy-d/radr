@@ -115,10 +115,6 @@ class GpxCodecTest {
         assertEquals(listOf("Start", "Tea", "Loop 3"), trip.stops.map { it.label })
         assertEquals("Hill", trip.destination.label)
         assertTrue(trip.isExact)
-        val near = { a: GeoPoint, b: GeoPoint -> a == b }
-        assertEquals(listOf("Tea", "Loop 3"), trip.from(GeoPoint(13.0, 80.0), near).stops.map { it.label })
-        assertEquals(trip, trip.from(GeoPoint(14.0, 80.0), near))
-        assertEquals(trip, trip.from(null, near))
 
         val long = route.trip(maxStops = 2)!!
         assertEquals(emptyList<Any>() to "Hill", long.stops to long.destination.label)
@@ -128,6 +124,12 @@ class GpxCodecTest {
         assertEquals("GPX (track end)", track.trip(8)!!.destination.label)
         assertFalse(track.trip(8)!!.isExact)
         assertEquals(listOf("GPX (track end)"), track.placesToSave().map { it.label })
+
+        val marked = track.copy(waypoints = points)
+        assertEquals(track.trip(8), marked.trip(8))
+        assertEquals(4, marked.placesToSave().size)
+        val waypointsOnly = GpxDocument("Places", points, emptyList())
+        assertEquals(3 to "Hill", waypointsOnly.trip(8)!!.let { it.stops.size to it.destination.label })
         assertNull(GpxDocument("Empty", emptyList(), emptyList()).trip(8))
     }
 

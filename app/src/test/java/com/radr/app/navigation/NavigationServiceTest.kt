@@ -280,6 +280,8 @@ class NavigationServiceTest {
         skipStop()
         await("the stop to be gone") { NavigationService.activeRoute.value?.stops?.map { it.label } == listOf("Fuel") }
         assertEquals(listOf("Fuel"), savedRoute?.stops?.map { it.label })
+        app.gps.at(start)
+        await("the stop after it") { NavigationService.nextStop.value == "Fuel" }
 
         app.routing.fails = true
         val notices = CopyOnWriteArrayList<String>()

@@ -54,9 +54,9 @@ Both switches are in Settings > Navigation & Rider.
 ### GPX files
 
 - Chat and file apps often send a GPX file as XML or as unknown data, so Radr is offered for those types too and says so when the file is not GPX. File managers can also use a type of their own or none, so when opening a file Radr goes by a name ending in `.gpx` as well. The file is read at once, because the permission to read it may not last; a moving rider sees the question when they stop.
-- **Plan route** visits the points of the file's route, or its waypoints when it has no route, in file order. The first one is left out when the rider is already within 200 m of it.
+- **Plan route** visits the points of the file's route, or its waypoints when it has neither a route nor a track, in file order. The first one is left out when the rider is already within 200 m of it.
 - Radr always picks its own roads. A recorded track, or a list of more than nine places, cannot be followed exactly, so the question says that Radr only plans a route to its end.
-- **Save places** does the same as Saved > Import GPX Waypoints.
+- **Save places** does the same as Saved > Import GPX Waypoints. It never replaces places already saved; when the list of 500 is full, the rest are left out and the message says so.
 
 A GPX file that arrives while Battery Saver Ride View is showing closes that view once the rider has stopped, so the question can be read.
 

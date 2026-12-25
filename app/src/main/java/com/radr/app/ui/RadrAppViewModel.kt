@@ -32,7 +32,6 @@ import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.OnlineSearchException
 import com.radr.app.data.navigation.PersistedActiveRoute
-import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.settings.AppSeed
 import com.radr.app.data.settings.AppThemeMode
 import com.radr.app.data.settings.BasemapSourceType
@@ -373,10 +372,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         leftOutStops(place)?.let(::notify)
     }
 
-    fun planGpx(trip: GpxTrip) = launch {
-        val ride = trip.from(freshOrigin()) { a, b -> ReplayNavigationEngine.haversineMeters(a, b) <= NEAR_START_METERS }
-        planner.planRoute(ride.destination.point, ride.destination.label, settings.value.riderProfile, stops = ride.stops)
-    }
+    fun planGpx(trip: GpxTrip) =
+        planner.planRoute(trip.destination.point, trip.destination.label, settings.value.riderProfile, stops = trip.stops, skipFirstStopIfNear = true)
 
     fun planRouteTo(result: SearchResult) {
         val shown = _search.value

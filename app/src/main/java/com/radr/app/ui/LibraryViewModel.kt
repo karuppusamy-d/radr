@@ -24,6 +24,7 @@ import com.radr.app.data.gpx.title
 import com.radr.app.data.gpx.trip
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
+import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
@@ -174,7 +175,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val places = document.placesToSave()
         if (places.isEmpty()) return notify("No waypoints or track points found in that GPX file")
         val added = container.savedPins.addAll(places.map { it.label.orEmpty() to it.point }, SavedPin.SOURCE_GPX)
-        notify("Imported $added place${if (added == 1) "" else "s"} from ${document.title}")
+        val full = if (container.savedPins.pins.value.size >= SavedPinsStore.MAX_PINS) ". Your saved places are full." else ""
+        notify("Imported $added place${if (added == 1) "" else "s"} from ${document.title}$full")
     }
 
     private suspend fun readGpx(uri: Uri): GpxDocument = withContext(Dispatchers.IO) {

@@ -42,8 +42,7 @@ class ShareReceiverActivity : Activity() {
             else -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                 ?.takeIf { intent.type != "text/plain" || intent.getCharSequenceExtra(Intent.EXTRA_TEXT).isNullOrBlank() }
         }
-        // Another app must not make Radr read its own files.
-        return uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.startsWith(packageName) == false }
+        return uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && isFromAnotherApp(it.authority, packageName) }
     }
 
     private fun openRadr(gpx: Uri? = null) {
@@ -61,3 +60,7 @@ class ShareReceiverActivity : Activity() {
         }
     }
 }
+
+// Another app must not make Radr read its own files. Android ignores a user id before the @, as in 0@com.radr.app.
+internal fun isFromAnotherApp(authority: String?, packageName: String): Boolean =
+    authority != null && !authority.substringAfterLast('@').startsWith(packageName, ignoreCase = true)

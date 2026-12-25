@@ -1,6 +1,7 @@
 package com.radr.app.ui
 
 import com.radr.app.data.gpx.GpxTrip
+import com.radr.app.isFromAnotherApp
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
@@ -72,6 +73,14 @@ class IncomingLocationTest {
         val track = gpxSummary(GpxTrip(emptyList(), end, false), navigating = true, usesTrial = true)
         assertEquals(true, track.startsWith("Radr cannot follow this file's exact line."))
         assertEquals(true, "ends your current ride" in track && "free online requests" in track)
+    }
+
+    @Test
+    fun `Radr's own files are never read for another app`() {
+        val own = listOf(null, "com.radr.app", "com.radr.app.files", "0@com.radr.app.files", "COM.RADR.APP.files")
+        assertEquals(emptyList<String?>(), own.filter { isFromAnotherApp(it, "com.radr.app") })
+        assertEquals(true, isFromAnotherApp("com.whatsapp.provider.media", "com.radr.app"))
+        assertEquals(true, isFromAnotherApp("0@com.android.externalstorage.documents", "com.radr.app"))
     }
 
     @Test
