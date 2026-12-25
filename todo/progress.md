@@ -17,9 +17,9 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Give `NavigationService` automated tests: `NavigationServiceTest` runs the real service with made-up GPS, routing and watch link (`app/src/test/java/com/radr/app/navigation/NavigationServiceTest.kt`).
 - [ ] Lock the search field for a rider who is moving without a ride. The Motion Search Lockout only follows the ride's own speed (`app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `isMotionLocked`).
 - [x] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxTrip.kt`).
-- [ ] Check on the Galaxy S25 that Solid Explorer opens a `.gpx` file in Radr. The file name match was only checked against Android's own app matching on an emulator (`app/src/main/AndroidManifest.xml`).
 - [ ] Follow a GPX track exactly. Radr only plans its own route to the end of one (`data/gpx/GpxTrip.kt`).
 - [x] Plan routes with stops, also from shared directions (`docs/offline-routing-and-search.md`, "Routes with stops").
+- [ ] Remember which stops were visited when a ride is resumed after Android closed Radr. The saved route keeps all its stops, so a reroute right after resuming away from the line can go back to one already visited (`navigation/NavigationService.kt`, `data/navigation/ActiveRouteStore.kt`).
 - [ ] Let riders change the order of stops in the route preview (`ui/explore/ExploreScreen.kt`, `StopList`).
 
 ### Combined offline maps and download prompt
@@ -169,7 +169,6 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Phone-as-HUD mode with OLED Auto-Dim: implemented as Battery Saver Ride View (pure `#000000` full-screen view with Wireframe Map, Turn-Only Minimal, and Corridor Strip layouts, pre-turn brightening, burn-in shift, lock-screen privacy, and first-ride setup popup; see `docs/battery-saver-ride-view.md`).
 - [ ] Validate Battery Saver Ride View on a physical OLED phone (Galaxy S25): check dimmed brightness legibility at night vs sunlight pre-turn brightening, MapLibre wireframe restyle timing on 3D->2D transitions, lock-screen tap-to-wake / Unlock flow, and that the hidden status bar and navigation pill stay hidden after waking on One UI (`docs/battery-saver-ride-view.md`).
 - [ ] Decide how to keep Android's own one-time "Viewing full screen" panel from covering the next turn. It appears the first time any app on the phone hides the navigation bar, and stays until the rider taps Got it, which auto-dim can trigger while moving (`app/src/main/java/com/radr/app/ui/ride/ImmersiveBars.kt`).
-- [ ] Emit `GPS_UNAVAILABLE` after a fix-staleness timeout when GPS fixes stop completely (for example inside a tunnel), not only on poor-accuracy fixes, so both the normal banner and Battery Saver warn on frozen fixes (`NavigationSessionCoordinator.kt`, `ReplayNavigationEngine.kt`).
 - [ ] Persist or hold `rideHasMoved` inside `NavigationService` so the first-ride Battery Saver setup popup still stays suppressed at a red light even if the activity is killed and recreated mid-ride (`RadrAppViewModel.kt`, `NavigationService.kt`).
 - [x] Optional watch mini-polyline preview after M1 maneuver HUD and battery targets pass (superseded by the M3 Chase Radar, which draws the route line and corridor).
 

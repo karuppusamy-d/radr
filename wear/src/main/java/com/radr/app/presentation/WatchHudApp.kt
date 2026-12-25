@@ -76,7 +76,6 @@ import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 import com.radr.core.protocol.withSide
-import com.radr.core.protocol.arrivesAtStop
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -283,7 +282,7 @@ private fun isDimmed(state: WatchHudUiState): Boolean =
 
 private fun distanceText(state: WatchHudUiState): String =
     state.distanceToManeuverMeters?.let { HudFormatters.distance(it, state.unitSystem) }
-        ?: HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState, arrivesAtStop(state.maneuverType, state.distanceToManeuverMeters, state.remainingDistanceMeters))
+        ?: HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)
 
 @Composable
 private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boolean, isRound: Boolean) {
