@@ -1,9 +1,6 @@
 package com.radr.app.presentation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -251,35 +248,6 @@ private fun distanceText(state: WatchHudUiState): String =
     state.distanceToManeuverMeters?.let { HudFormatters.distance(it, state.unitSystem) }
         ?: HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)
 
-// Interpolates between 1 Hz Sidecar poses so the heading-up map glides instead of jumping each tick.
-private class PoseAnimator(initial: RadarPose) {
-    private val progress = Animatable(1f)
-    private var from by mutableStateOf(initial)
-    private var to by mutableStateOf(initial)
-
-    val current: RadarPose
-        get() {
-            val t = progress.value
-            return RadarPose(
-                x = from.x + (to.x - from.x) * t,
-                y = from.y + (to.y - from.y) * t,
-                headingDeg = RadarScene.smoothHeading(from.headingDeg, to.headingDeg, t),
-            )
-        }
-
-    suspend fun animateTo(target: RadarPose, durationMs: Int) {
-        if (target == to) return
-        from = current
-        to = target
-        if (durationMs <= 0) {
-            progress.snapTo(1f)
-            return
-        }
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(durationMs, easing = LinearOutSlowInEasing))
-    }
-}
-
 @Composable
 private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boolean, isRound: Boolean) {
     val lat = state.riderLatitude ?: return
@@ -290,11 +258,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
     val heading = state.riderHeadingDeg?.toFloat() ?: scene.remainingRoute(riderX, riderY).let { slice ->
         if (slice.isEmpty) 0f else Math.toDegrees(atan2((slice.xs[1] - slice.xs[0]).toDouble(), (slice.ys[1] - slice.ys[0]).toDouble())).toFloat()
     }
-    val target = RadarPose(riderX, riderY, heading)
-    val animator = remember(scene) { PoseAnimator(target) }
-    LaunchedEffect(animator, target, isAmbient) {
-        animator.animateTo(target, if (shouldSnapPose(animator.current, target, isAmbient)) 0 else 450)
-    }
+    val animator = rememberPoseAnimator(scene, RiderPosition(lat, lon, heading), isAmbient)
 
     val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
@@ -306,7 +270,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
     BoxWithConstraints(Modifier.fillMaxSize()) {
         ChaseRadarCanvas(
             scene = scene,
-            pose = { animator.current },
+            pose = { animator.current.inScene(scene) },
             speedKmh = state.speedKmh,
             style = state.hudStyle,
             tokens = state.themeTokens,
