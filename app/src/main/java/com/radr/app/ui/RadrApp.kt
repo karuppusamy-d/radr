@@ -43,13 +43,16 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.data.share.SharedLocation
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
 import com.radr.app.ui.explore.ExploreUiState
 import com.radr.app.ui.explore.MapPromptActions
 import com.radr.app.ui.explore.PinUi
+import com.radr.app.ui.explore.SharedRequest
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -72,6 +75,7 @@ import com.radr.app.ui.upgrade.UpgradeUiState
 import com.radr.app.ui.upgrade.canEnterStudio
 import com.radr.app.ui.upgrade.planName
 import com.radr.core.protocol.UnitSystem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
 import java.util.Locale
 
@@ -132,12 +136,14 @@ fun RadrApp(
     val accountBusy by library.busy.collectAsStateWithLifecycle()
     val pendingVerification by library.pendingVerification.collectAsStateWithLifecycle()
     val passwordReset by library.passwordReset.collectAsStateWithLifecycle()
+    val incoming by app.incomingLocation.collectAsStateWithLifecycle()
     val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
     var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var sharedRequest by rememberSaveable { mutableStateOf<SharedRequest?>(null) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
     var showPlans by rememberSaveable { mutableStateOf(false) }
     val play = entitlement.channel == DistributionChannel.PLAY
@@ -451,6 +457,7 @@ fun RadrApp(
                         isPlanSaved = library.isSaved(plan.destination),
                         currentFix = currentFix,
                         permissionState = permissionState,
+                        sharedRequest = sharedRequest,
                     ),
                     actions = ExploreActions(
                         onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
@@ -498,9 +505,11 @@ fun RadrApp(
                                 library.savePin(label = label, point = point, listId = listId, role = role)
                             }
                         },
+                        onPlanFromHere = app::planFromHere,
+                        onSharedRequestHandled = { sharedRequest = null },
                         onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         onEndRide = app::stopRide,
-                        onResumeRecovered = { app.resumeRecovered()?.let { startWithPermission(it, false) } },
+                        onResumeRecovered = { recoverable?.let { startWithPermission(it.toNavigationRoute(), it.useLiveGps) } },
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
@@ -583,6 +592,8 @@ fun RadrApp(
                                 onUnits = app::setUnitSystem,
                                 onTts = app::setTts,
                                 onMotionLockout = app::setMotionLockout,
+                                onKeepScreenOn = app::setKeepScreenOn,
+                                onRideOnLockScreen = app::setRideOnLockScreen,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->
@@ -699,6 +710,43 @@ fun RadrApp(
                 }
             }
         }
+    }
+
+    // A share that arrives before the first-run notice waits behind it.
+    if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
+        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
+        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
+        LaunchedEffect(currentFix) {
+            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
+            fixesStopped = true
+        }
+        IncomingLocationHandler(
+            shared = incoming,
+            // Speed from the ride alone misses a rider who is moving without a route.
+            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
+            navigating = isNavigating,
+            actions = IncomingLocationActions(
+                onOpen = { shared ->
+                    openTab(RadrTab.EXPLORE)
+                    when (shared) {
+                        is SharedLocation.Place -> {
+                            if (isNavigating) app.stopRide()
+                            app.planShared(shared)
+                            sharedRequest = SharedRequest.PLAN
+                        }
+                        is SharedLocation.Named -> {
+                            app.clearPlan()
+                            app.search(shared.query)
+                            sharedRequest = SharedRequest.SEARCH
+                        }
+                        else -> Unit
+                    }
+                },
+                onSave = { library.savePin(label = it.title(), point = it.point) },
+                onNotify = app::notify,
+                onDone = app::consumeIncomingLocation,
+            ),
+        )
     }
 
     if ((settingsLoaded && !settings.safetyNoticeAccepted) || showSafety) {

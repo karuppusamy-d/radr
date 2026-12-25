@@ -89,7 +89,7 @@ class M2GeocoderAndVoiceTest {
             state = SessionState.OFF_ROUTE,
             hapticCue = HapticCueStage.OFF_ROUTE,
         )
-        assertEquals("Off route. Waiting for signal.", VoiceCueFormatter.formatAnnouncement(offRouteTick))
+        assertEquals("Off route. Looking for a new route.", VoiceCueFormatter.formatAnnouncement(offRouteTick))
 
         val silentTick = advanceTick.copy(hapticCue = HapticCueStage.NONE)
         assertNull(VoiceCueFormatter.formatAnnouncement(silentTick))

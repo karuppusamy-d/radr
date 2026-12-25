@@ -106,6 +106,8 @@ data class SettingsActions(
     val onUnits: (UnitSystem) -> Unit,
     val onTts: (Boolean) -> Unit,
     val onMotionLockout: (Boolean) -> Unit,
+    val onKeepScreenOn: (Boolean) -> Unit,
+    val onRideOnLockScreen: (Boolean) -> Unit,
     val onHaptics: (Boolean) -> Unit,
     val onMirrorHazards: (Boolean) -> Unit,
     val onWatchFreeRoamMap: (Boolean) -> Unit,
@@ -398,6 +400,18 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
         SwitchRow("Helmet Voice TTS", "Transient audio ducking for Bluetooth helmet intercoms", settings.ttsEnabled, actions.onTts)
         GroupDivider()
         SwitchRow("Motion Search Lockout", "Disable keyboard address entry at speeds >= 8 km/h", settings.motionLockout, actions.onMotionLockout)
+    }
+
+    SectionHeading("Screen During Rides")
+    SurfaceGroup {
+        SwitchRow("Keep Screen On", "Stops the phone sleeping during a ride; uses more battery", settings.keepScreenOn, actions.onKeepScreenOn)
+        GroupDivider()
+        SwitchRow(
+            "Show Ride on Lock Screen",
+            "Anyone holding the phone can see your route or end the ride.",
+            settings.rideOnLockScreen,
+            actions.onRideOnLockScreen,
+        )
     }
 }
 

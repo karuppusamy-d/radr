@@ -40,6 +40,8 @@ import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.data.share.SharedLocation
+import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
@@ -90,6 +92,8 @@ data class SearchState(
     val canSearchOnline: Boolean = false,
     // Set when the results come from a nearby button instead of typed text.
     val nearby: NearbyPlace? = null,
+    // The pasted place behind the only result, which can bring its own start.
+    val shared: SharedLocation.Place? = null,
 )
 
 // What fills the map view right now; regionNames lists the downloaded regions in it.
@@ -296,8 +300,26 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun planRouteTo(point: GeoPoint, label: String? = null, profile: RiderProfile = settings.value.riderProfile) =
         planner.planRoute(point, label, profile)
 
+    val incomingLocation: StateFlow<SharedLocation?> = container.incomingLocation.asStateFlow()
+
+    fun consumeIncomingLocation() {
+        container.incomingLocation.value = null
+    }
+
+    fun planFromHere() = planner.planFromHere()
+
+    fun planShared(place: SharedLocation.Place) {
+        planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start)
+        if (place.skippedStops > 0) notify("Radr plans one leg at a time, so the stops in between were left out.")
+    }
+
     fun planRouteTo(result: SearchResult) {
         val shown = _search.value
+        shown.shared?.let { place ->
+            clearSearch()
+            if (isNavigating.value) stopRide()
+            return planShared(place)
+        }
         planner.planRoute(result.title, settings.value.riderProfile) {
             geocoder.locate(result)
                 .onSuccess {
@@ -347,17 +369,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Runs on every typing pause, so it only looks in installed maps.
-    fun search(query: String) = startSearch(query) { text ->
+    fun search(query: String) = startSearch(query) { text, words ->
         delay(SEARCH_DEBOUNCE_MS)
-        searchState(text, geocoder.search(text, searchFocus())).copy(canSearchOnline = geocoder.hasOnline)
+        searchState(text, geocoder.search(words, searchFocus())).copy(canSearchOnline = geocoder.hasOnline)
     }
 
     // Runs only when the rider asks for it, because each request counts toward the monthly allowance.
     fun searchOnline(query: String) {
         if (!geocoder.hasOnline || query.trim() == onlineQuery) return
-        startSearch(query) { text ->
+        startSearch(query) { text, words ->
             onlineQuery = text
-            val answer = geocoder.searchOnline(text, searchFocus())
+            val answer = geocoder.searchOnline(words, searchFocus())
             if (answer.failure != null) onlineQuery = null
             val state = searchState(text, answer.places).copy(canSearchOnline = answer.failure != null)
             answer.failure?.let { state.copy(error = "${onlineProblem(it)} Showing installed maps only.") } ?: state
@@ -381,7 +403,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun startSearch(query: String, find: suspend (String) -> SearchState) {
+    private fun startSearch(query: String, find: suspend (text: String, words: String) -> SearchState) {
         val trimmed = query.trim()
         searchJob?.cancel()
         onlineQuery = null
@@ -393,9 +415,16 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             _search.value = SearchState(query = trimmed)
             return
         }
+        // Pasted coordinates and map links need no lookup, and must not use up an online search.
+        val pasted = SharedLocationParser.parse(trimmed)
+        pastedResult(trimmed, pasted)?.let {
+            _search.value = it
+            return
+        }
+        val words = searchWords(trimmed, pasted)
         val shown = _search.value.takeIf { it.nearby == null } ?: SearchState()
-        _search.value = shown.copy(query = trimmed, isSearching = true, error = null)
-        searchJob = viewModelScope.launch { _search.value = find(trimmed) }
+        _search.value = shown.copy(query = trimmed, isSearching = true, error = null, shared = null)
+        searchJob = viewModelScope.launch { _search.value = find(trimmed, words) }
     }
 
     private fun searchState(query: String, places: Result<List<SearchResult>>) = places.fold(
@@ -427,8 +456,26 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         return needsNewPlan
     }
 
+    // A ride started away from its first point is off route at once, so a shared start is compared with the rider first.
     fun startRide(route: NavigationRoute, useLiveGps: Boolean) {
         if (replanIfUnavailable(route)) return
+        val start = plan.value.takeIf { it.route == route }?.start?.point
+        if (!useLiveGps || start == null) return launchRide(route, useLiveGps)
+        launch {
+            val step = sharedStartStep(start, freshOrigin())
+            if (plan.value.route != route) return@launch
+            when (step) {
+                SharedStartStep.START -> launchRide(route, useLiveGps)
+                SharedStartStep.WAIT_FOR_GPS -> notify("Waiting for your position. Try again in a moment.")
+                SharedStartStep.PLAN_FROM_HERE -> {
+                    planFromHere()
+                    notify("You are not at the shared start, so the route now begins where you are.")
+                }
+            }
+        }
+    }
+
+    private fun launchRide(route: NavigationRoute, useLiveGps: Boolean) {
         val s = settings.value
         _recoverable.value = null
         _rideRoute.value = route
@@ -505,8 +552,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun resumeRecovered(): NavigationRoute? = _recoverable.value?.toNavigationRoute()
-
     fun discardRecovered() {
         activeRouteStore.clear()
         _recoverable.value = null
@@ -530,6 +575,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setUnitSystem(units: UnitSystem) = launch { settingsRepo.setUnitSystem(units) }
     fun setHaptics(enabled: Boolean) = launch { settingsRepo.setHapticsEnabled(enabled) }
     fun setTts(enabled: Boolean) = launch { settingsRepo.setTtsEnabled(enabled) }
+    fun setKeepScreenOn(enabled: Boolean) = launch { settingsRepo.setKeepScreenOn(enabled) }
+    fun setRideOnLockScreen(enabled: Boolean) = launch { settingsRepo.setRideOnLockScreen(enabled) }
     fun setHudStyle(style: WatchHudStyle) = launch { settingsRepo.setHudStyle(style) }
     // One 3D switch drives both the phone camera and the watch chase camera, as in the prototype.
     fun setCamera3d(enabled: Boolean) = launch {

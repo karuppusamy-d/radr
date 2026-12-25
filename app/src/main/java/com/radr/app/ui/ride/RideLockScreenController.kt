@@ -1,0 +1,142 @@
+package com.radr.app.ui.ride
+
+import android.app.Activity
+import android.app.KeyguardManager
+import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+// The parts of the activity window the lock screen rules act on.
+interface LockWindow {
+    val isKeyguardLocked: Boolean
+    fun setShowWhenLocked(show: Boolean)
+    fun setContentHidden(hidden: Boolean)
+    fun requestUnlock(onUnlocked: () -> Unit)
+    fun clearUnlockRequest()
+}
+
+// Lets a running ride show above the lock screen, and makes sure nothing but the ride shows there.
+class RideLockScreenController(private val window: LockWindow) {
+    // Null until the setting is known: Android keeps an earlier permission through a crash or rotation, so assume it may still apply.
+    private var allowed: Boolean? = null
+    private var covered = false
+
+    // Null while the screen is off, when no frame may lift the cover.
+    private var liftedBy: Int? = 0
+
+    // Compose shows only LockedRideScreen while this is true.
+    var isLocked by mutableStateOf(window.isKeyguardLocked)
+        private set
+
+    // Bumped whenever the content is hidden for a redraw; the new frame lifts the cover.
+    var coverGeneration by mutableIntStateOf(0)
+        private set
+
+    // Android can lock or unlock without telling an activity that is already in front, so such a screen has to check.
+    val needsChecking: Boolean get() = allowed != false || isLocked
+
+    fun setAllowed(allow: Boolean) {
+        if (allow == allowed) return
+        allowed = allow
+        // Swap the full app out before the window may show above the lock screen, not after.
+        refresh()
+        window.setShowWhenLocked(allow)
+    }
+
+    fun refresh() {
+        // Stays true after the ride ends, so the full app cannot appear before the keyguard returns.
+        val locked = needsChecking && window.isKeyguardLocked
+        if (locked && !isLocked) hideUntilRedrawn()
+        if (!locked && isLocked) restoreShowWhenLocked()
+        isLocked = locked
+        if (!locked) window.clearUnlockRequest()
+    }
+
+    // Compose cannot redraw while the screen is off, so the last frame of the full app is hidden before it can wake.
+    fun onHidden() {
+        if (!needsChecking) return
+        covered = true
+        liftedBy = null
+        window.setContentHidden(true)
+        window.clearUnlockRequest()
+    }
+
+    fun onScreenOff() {
+        onHidden()
+        restoreShowWhenLocked()
+    }
+
+    // Asking for the PIN on Android 7 gives up the place above the lock screen.
+    private fun restoreShowWhenLocked() {
+        if (allowed == true) window.setShowWhenLocked(true)
+    }
+
+    fun onShown() {
+        refresh()
+        if (covered) hideUntilRedrawn()
+    }
+
+    // A frame requested before the latest cover may still show the old content.
+    fun uncover(generation: Int) {
+        if (generation != liftedBy) return
+        covered = false
+        window.setContentHidden(false)
+    }
+
+    fun requestUnlock() = window.requestUnlock(::refresh)
+
+    private fun hideUntilRedrawn() {
+        covered = true
+        window.setContentHidden(true)
+        coverGeneration += 1
+        liftedBy = coverGeneration
+    }
+}
+
+class ActivityLockWindow(private val activity: Activity) : LockWindow {
+    private val keyguard = activity.getSystemService(KeyguardManager::class.java)
+
+    override val isKeyguardLocked: Boolean get() = keyguard?.isKeyguardLocked == true
+
+    override fun setShowWhenLocked(show: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            activity.setShowWhenLocked(show)
+        } else {
+            @Suppress("DEPRECATION")
+            val flag = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+            if (show) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+        }
+    }
+
+    override fun setContentHidden(hidden: Boolean) {
+        activity.findViewById<View>(android.R.id.content)?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+    }
+
+    override fun requestUnlock(onUnlocked: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            keyguard?.requestDismissKeyguard(
+                activity,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() = onUnlocked()
+                },
+            )
+        } else {
+            // Android acts only when the flag is newly set, so a second tap has to clear it first.
+            clearUnlockRequest()
+            // Above a PIN lock Android 7 ignores the request, so step below the lock screen first.
+            if (keyguard?.isKeyguardSecure == true) setShowWhenLocked(false)
+            @Suppress("DEPRECATION")
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+        }
+    }
+
+    override fun clearUnlockRequest() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return
+        @Suppress("DEPRECATION")
+        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+    }
+}

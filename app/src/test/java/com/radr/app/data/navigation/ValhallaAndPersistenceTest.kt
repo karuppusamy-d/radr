@@ -113,6 +113,34 @@ class ValhallaAndPersistenceTest {
     }
 
     @Test
+    fun endingARideKeepsTheRouteOfTheRideThatReplacedIt() {
+        val store = ActiveRouteStore(File(tempFolder.root, "active_route.json"))
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.BICYCLE)
+        store.save(PersistedActiveRoute.from("new-ride", 1, route))
+        store.clearSession("old-ride")
+        assertEquals("new-ride", store.load()?.sessionId)
+        store.clearSession("new-ride")
+        assertNull(store.load())
+        store.save(PersistedActiveRoute.from("any", 1, route))
+        store.clearSession(null)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun resumeRemembersWhetherTheRideUsedLiveGps() {
+        val file = File(tempFolder.root, "active_route.json")
+        val store = ActiveRouteStore(file)
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.BICYCLE)
+        for (live in listOf(true, false)) {
+            store.save(PersistedActiveRoute.from("sid-1", 1, route, useLiveGps = live))
+            assertEquals(live, store.load()!!.useLiveGps)
+        }
+        // Snapshots from older versions lack the field and were most likely real rides.
+        file.writeText(file.readText().replace(Regex(",\"useLiveGps\":false"), ""))
+        assertTrue(store.load()!!.useLiveGps)
+    }
+
+    @Test
     fun unitSystemDefaultsFromLocale() {
         assertEquals(UnitSystem.IMPERIAL, defaultUnitSystemForLocale(Locale.US))
         assertEquals(UnitSystem.METRIC, defaultUnitSystemForLocale(Locale.GERMANY))

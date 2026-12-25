@@ -22,7 +22,7 @@ object VoiceCueFormatter {
             return null
         }
         return when (tick.state) {
-            SessionState.OFF_ROUTE -> "Off route. Waiting for signal."
+            SessionState.OFF_ROUTE -> "Off route. Looking for a new route."
             SessionState.ARRIVED -> "You have arrived at your destination."
             SessionState.NAVIGATING -> {
                 val action = maneuverPhrase(tick.maneuverType) ?: return null
@@ -83,6 +83,7 @@ class VoiceGuidanceController(
     private var tts: TextToSpeech? = null
     @Volatile
     private var isReady = false
+    // Ticks, the Mute button and the speech engine all change this from different threads.
     private var activeFocusRequest: AudioFocusRequest? = null
 
     init {
@@ -116,6 +117,11 @@ class VoiceGuidanceController(
         tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
     }
 
+    fun silence() {
+        tts?.stop()
+        abandonAudioFocus()
+    }
+
     fun shutdown() {
         isReady = false
         deduplicator.clear()
@@ -125,6 +131,7 @@ class VoiceGuidanceController(
         abandonAudioFocus()
     }
 
+    @Synchronized
     private fun requestDuckingAudioFocus() {
         val manager = audioManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -144,6 +151,7 @@ class VoiceGuidanceController(
         }
     }
 
+    @Synchronized
     private fun abandonAudioFocus() {
         val manager = audioManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

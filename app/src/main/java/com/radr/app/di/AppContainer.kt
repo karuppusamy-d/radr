@@ -37,6 +37,7 @@ import com.radr.app.data.navigation.ValhallaNativeRoutingProvider
 import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
+import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.GeoPoint
@@ -51,6 +52,7 @@ import com.radr.offline.valhalla.ValhallaTileSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -87,6 +89,9 @@ class AppContainer(context: Context) {
     val offlineRegionStore = OfflineRegionStore(appContext)
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
+
+    // Held in memory until the rider can look at it; a share is not worth keeping past a restart.
+    val incomingLocation = MutableStateFlow<SharedLocation?>(null)
     private val firebaseAuth = FirebaseAuthRestClient(
         apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
         googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,

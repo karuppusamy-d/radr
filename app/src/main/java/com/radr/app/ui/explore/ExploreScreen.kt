@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +100,7 @@ import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.title
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
@@ -109,6 +111,7 @@ import com.radr.core.protocol.SessionState
 import com.radr.offline.valhalla.RideStyle
 import java.io.File
 import okhttp3.Call
+import kotlinx.coroutines.delay
 
 data class ExploreUiState(
     val settings: RadrSettings,
@@ -139,6 +142,8 @@ data class ExploreUiState(
     // Live GPS while idle; navigation ticks take over once a ride starts.
     val currentFix: LocationFix? = null,
     val permissionState: PhonePermissionState = PhonePermissionState(),
+    // Set when a shared place needs this screen, whose own overlays may be in the way.
+    val sharedRequest: SharedRequest? = null,
 )
 
 data class ExploreActions(
@@ -165,6 +170,8 @@ data class ExploreActions(
     val onPin: (PinUi) -> Unit,
     val onClearPlan: () -> Unit,
     val onSavePlace: (label: String, listId: String, role: PinRole) -> Unit,
+    val onPlanFromHere: () -> Unit,
+    val onSharedRequestHandled: () -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
     val onEndRide: () -> Unit,
     val onResumeRecovered: () -> Unit,
@@ -178,6 +185,10 @@ private val SyncOkDot = Color(0xFF22C55E)
 private val SyncQueuedDot = Color(0xFFF59E0B)
 private val SyncGuestDot = Color(0xFF6B7280)
 
+enum class SharedRequest { SEARCH, PLAN }
+
+private const val END_RIDE_CONFIRM_MS = 4_000L
+
 @Composable
 fun ExploreScreen(
     state: ExploreUiState,
@@ -188,6 +199,8 @@ fun ExploreScreen(
     var showMapOptions by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    // An open overlay keeps its own text, so a shared name needs a new one.
+    var searchSession by rememberSaveable { mutableIntStateOf(0) }
     var followRider by rememberSaveable { mutableStateOf(true) }
     var recenterRequests by remember { mutableIntStateOf(0) }
     var promptHeightPx by remember { mutableIntStateOf(0) }
@@ -211,6 +224,16 @@ fun ExploreScreen(
     // Re-engage auto-follow whenever a new turn-by-turn ride begins.
     LaunchedEffect(navigating) {
         if (navigating) followRider = true
+    }
+
+    LaunchedEffect(state.sharedRequest) {
+        val request = state.sharedRequest ?: return@LaunchedEffect
+        showMapOptions = false
+        showSaveDialog = false
+        showSearch = request == SharedRequest.SEARCH
+        if (!showSearch) actions.onClearSearch()
+        searchSession += 1
+        actions.onSharedRequestHandled()
     }
 
     LaunchedEffect(showSearch) {
@@ -374,6 +397,7 @@ fun ExploreScreen(
                     onClearPlan = actions.onClearPlan,
                     onRideStyle = actions.onRideStyle,
                     onOpenPlans = actions.onOpenPlans,
+                    onPlanFromHere = actions.onPlanFromHere,
                     onStart = actions.onStart,
                 )
                 showMapPrompt -> MapDownloadPromptCard(
@@ -386,34 +410,36 @@ fun ExploreScreen(
         }
 
         if (showSearch) {
-            InlineSearchOverlay(
-                search = state.search,
-                isMotionLocked = state.isMotionLocked,
-                pins = state.pins,
-                homePin = state.homePin,
-                workPin = state.workPin,
-                onDismiss = {
-                    showSearch = false
-                    actions.onClearSearch()
-                },
-                onQuery = actions.onSearchQuery,
-                onSearchOnline = actions.onSearchOnline,
-                onNearby = actions.onSearchNearby,
-                onResult = { result ->
-                    showSearch = false
-                    actions.onSearchResult(result)
-                },
-                onPin = { pin ->
-                    showSearch = false
-                    actions.onClearSearch()
-                    actions.onPin(pin)
-                },
-                onSetHomeOrWorkHint = {
-                    showSearch = false
-                    actions.onClearSearch()
-                    actions.onOpenSavedPlaces()
-                },
-            )
+            key(searchSession) {
+                InlineSearchOverlay(
+                    search = state.search,
+                    isMotionLocked = state.isMotionLocked,
+                    pins = state.pins,
+                    homePin = state.homePin,
+                    workPin = state.workPin,
+                    onDismiss = {
+                        showSearch = false
+                        actions.onClearSearch()
+                    },
+                    onQuery = actions.onSearchQuery,
+                    onSearchOnline = actions.onSearchOnline,
+                    onNearby = actions.onSearchNearby,
+                    onResult = { result ->
+                        showSearch = false
+                        actions.onSearchResult(result)
+                    },
+                    onPin = { pin ->
+                        showSearch = false
+                        actions.onClearSearch()
+                        actions.onPin(pin)
+                    },
+                    onSetHomeOrWorkHint = {
+                        showSearch = false
+                        actions.onClearSearch()
+                        actions.onOpenSavedPlaces()
+                    },
+                )
+            }
         }
     }
 
@@ -632,8 +658,9 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitleme
     }
 }
 
+// The lock screen passes no onSearch, and names the destination here so that it is never shown.
 @Composable
-private fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: () -> Unit) {
+internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: (() -> Unit)?, hiddenDestination: String? = null) {
     val radr = LocalRadrColors.current
     val (bg, fg) = when (tick?.state) {
         SessionState.GPS_UNAVAILABLE -> radr.warnContainer to radr.warn
@@ -648,7 +675,10 @@ private fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: (
         SessionState.ARRIVED -> "Arrived"
         else -> RadrFormat.distance(tick.distanceToManeuverMeters, settings.unitSystem)
     }
-    val road = tick?.let { RadrFormat.instruction(it.maneuverType, it.maneuverModifier, it.roadName) } ?: "Waiting for first fix"
+    val road = tick?.let {
+        val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
+        RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
+    } ?: "Waiting for first fix"
     Surface(shape = RoundedCornerShape(22.dp), color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
@@ -661,7 +691,7 @@ private fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: (
                 Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
                 Text(road, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = "Search") }
+            if (onSearch != null) IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = "Search") }
         }
     }
 }
@@ -702,7 +732,7 @@ internal fun ViewCoverage?.fullyOfflineRegions(): List<String> =
     if (this?.level == CoverageLevel.FULL && !showsOnlineRoads) regionNames else emptyList()
 
 @Composable
-private fun AttributionPill(label: String) {
+internal fun AttributionPill(label: String) {
     Text(
         text = label,
         color = Color(0xFFE2E8F0),
@@ -745,6 +775,7 @@ internal fun RoutePreviewSheet(
     onClearPlan: () -> Unit,
     onRideStyle: (RideStyle) -> Unit,
     onOpenPlans: (() -> Unit)?,
+    onPlanFromHere: () -> Unit = {},
     onStart: (Boolean) -> Unit,
 ) {
     val profile = plan.profile
@@ -780,6 +811,18 @@ internal fun RoutePreviewSheet(
                 Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
             }
             IconButton(onClick = onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }
+        }
+        plan.start?.let { start ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "From ${start.title()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onPlanFromHere) { Text("Start from here") }
+            }
         }
         if (profile == RiderProfile.MOTORCYCLE) {
             RideStylePicker(plan, entitlement, motionLocked, onRideStyle, onOpenPlans)
@@ -851,7 +894,20 @@ private fun RideStylePicker(
 }
 
 @Composable
-private fun ActiveNavSheet(tick: NavTickPayload?, settings: RadrSettings, status: String, onEndRide: () -> Unit) {
+internal fun ActiveNavSheet(
+    tick: NavTickPayload?,
+    settings: RadrSettings,
+    status: String,
+    onEndRide: () -> Unit,
+) {
+    // The screen stays on during a ride, so one stray touch in a pocket must not end it.
+    var confirmEnd by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmEnd) {
+        if (confirmEnd) {
+            delay(END_RIDE_CONFIRM_MS)
+            confirmEnd = false
+        }
+    }
     BottomCard {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TeleBox("Speed", RadrFormat.speed(tick?.speedKmh ?: 0, settings.unitSystem), highlight = true, modifier = Modifier.weight(1f))
@@ -863,10 +919,10 @@ private fun ActiveNavSheet(tick: NavTickPayload?, settings: RadrSettings, status
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Button(
-            onClick = onEndRide,
+            onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("End Ride") }
+        ) { Text(if (confirmEnd) "Tap again to end ride" else "End Ride") }
     }
 }
 

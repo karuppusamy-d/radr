@@ -100,6 +100,8 @@ fun MapLibreHudView(
     recenterRequests: Int = 0,
     onUserPannedMap: () -> Unit = {},
     navigating: Boolean = false,
+    // Off where nothing covers the corner it draws in.
+    showCompass: Boolean = true,
     httpClient: Call.Factory? = null,
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
@@ -157,6 +159,7 @@ fun MapLibreHudView(
             if (disposed) return@getMapAsync
             readyMap.uiSettings.isLogoEnabled = false
             readyMap.uiSettings.isAttributionEnabled = false
+            readyMap.uiSettings.isCompassEnabled = showCompass
             readyMap.cameraPosition = CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
                 latestLongClick(GeoPoint(latLng.latitude, latLng.longitude))

@@ -2,6 +2,7 @@ package com.radr.app.ui
 
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
+import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
@@ -79,6 +80,13 @@ object RadrFormat {
             name.startsWith(TOWARDS_PREFIX, ignoreCase = true) -> "$action towards ${name.substring(TOWARDS_PREFIX.length)}"
             else -> "$action onto $name"
         }
+    }
+
+    // Arrival legs and unnamed roads carry the destination's name, which must stay off the lock screen.
+    fun publicRoadName(type: ManeuverType, roadName: String?, destination: String?): String? = roadName?.takeIf {
+        val named = listOfNotNull(destination?.trim(), SidecarJson.truncateRoadName(destination))
+        it.isNotBlank() && type != ManeuverType.ARRIVE && !it.startsWith(TOWARDS_PREFIX, ignoreCase = true) &&
+            named.none { name -> name.equals(it.trim(), ignoreCase = true) }
     }
 
     private const val TOWARDS_PREFIX = "Towards "
