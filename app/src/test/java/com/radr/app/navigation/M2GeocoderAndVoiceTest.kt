@@ -90,6 +90,8 @@ class M2GeocoderAndVoiceTest {
         assertEquals("In 200 meters, take a slight left onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(slight))
         val fork = imminentTick.copy(maneuverType = ManeuverType.FORK, maneuverModifier = ManeuverModifier.SLIGHT_LEFT, roadName = null)
         assertEquals("Now, keep left.", VoiceCueFormatter.formatAnnouncement(fork))
+        val merge = imminentTick.copy(maneuverType = ManeuverType.MERGE, maneuverModifier = ManeuverModifier.SLIGHT_RIGHT, roadName = null)
+        assertEquals("Now, merge right.", VoiceCueFormatter.formatAnnouncement(merge))
         val roundabout = advanceTick.copy(maneuverType = ManeuverType.ROUNDABOUT, maneuverModifier = ManeuverModifier.RIGHT)
         assertEquals("In 200 meters, enter the roundabout.", VoiceCueFormatter.formatAnnouncement(roundabout))
 

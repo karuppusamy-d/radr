@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.data.settings.defaultUnitSystemForLocale
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
@@ -87,6 +88,13 @@ class ValhallaAndPersistenceTest {
         assertEquals("", route.maneuvers[2].roadName)
         assertEquals(ManeuverType.ARRIVE, route.maneuvers[3].maneuverType)
         assertEquals("Marina Beach", route.maneuvers[3].roadName)
+    }
+
+    @Test
+    fun mergesKeepTheirSide() {
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.STRAIGHT, ValhallaRouteCodec.mapValhallaManeuverType(25))
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.SLIGHT_RIGHT, ValhallaRouteCodec.mapValhallaManeuverType(37))
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.SLIGHT_LEFT, ValhallaRouteCodec.mapValhallaManeuverType(38))
     }
 
     @Test

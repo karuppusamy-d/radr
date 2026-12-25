@@ -30,6 +30,8 @@ class RadrFormatTest {
         assertEquals("Slight left", RadrFormat.instruction(ManeuverType.SLIGHT_LEFT, ManeuverModifier.SLIGHT_LEFT, null))
         assertEquals("Slight right onto Anna Salai", RadrFormat.instruction(ManeuverType.SLIGHT_RIGHT, ManeuverModifier.SLIGHT_RIGHT, "Anna Salai"))
         assertEquals("Keep right onto Anna Salai", RadrFormat.instruction(ManeuverType.FORK, ManeuverModifier.RIGHT, "Anna Salai"))
+        assertEquals("Merge left", RadrFormat.instruction(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT, null))
+        assertEquals("Merge", RadrFormat.instruction(ManeuverType.MERGE, ManeuverModifier.STRAIGHT, null))
         // Without a side, naming one would be a guess.
         assertEquals("Fork", RadrFormat.instruction(ManeuverType.FORK, ManeuverModifier.NONE, null))
         assertEquals("Enter roundabout", RadrFormat.instruction(ManeuverType.ROUNDABOUT, ManeuverModifier.RIGHT, "Anna Salai"))

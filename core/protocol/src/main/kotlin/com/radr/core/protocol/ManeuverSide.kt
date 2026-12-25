@@ -1,8 +1,8 @@
 package com.radr.core.protocol
 
-// A fork names its side only in the modifier, so arrows, words and vibrations have to ask for it. Without a side it stays a fork.
-fun ManeuverType.withForkSide(modifier: ManeuverModifier): ManeuverType = when {
-    this != ManeuverType.FORK -> this
+// Forks and merges name their side only in the modifier, so arrows, words and vibrations have to ask for it. Without a side they stay as they are.
+fun ManeuverType.withSide(modifier: ManeuverModifier): ManeuverType = when {
+    this != ManeuverType.FORK && this != ManeuverType.MERGE -> this
     modifier in LEFT_SIDE -> ManeuverType.SLIGHT_LEFT
     modifier in RIGHT_SIDE -> ManeuverType.SLIGHT_RIGHT
     else -> this

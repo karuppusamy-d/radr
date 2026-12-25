@@ -6,7 +6,7 @@ import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
-import com.radr.core.protocol.withForkSide
+import com.radr.core.protocol.withSide
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,8 +64,12 @@ object RadrFormat {
         ManeuverType.SHARP_LEFT -> "Sharp left"
         ManeuverType.SHARP_RIGHT -> "Sharp right"
         ManeuverType.UTURN -> "U-turn"
-        ManeuverType.MERGE -> "Merge"
-        ManeuverType.FORK -> when (type.withForkSide(modifier)) {
+        ManeuverType.MERGE -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "Merge left"
+            ManeuverType.SLIGHT_RIGHT -> "Merge right"
+            else -> "Merge"
+        }
+        ManeuverType.FORK -> when (type.withSide(modifier)) {
             ManeuverType.SLIGHT_LEFT -> "Keep left"
             ManeuverType.SLIGHT_RIGHT -> "Keep right"
             else -> "Fork"

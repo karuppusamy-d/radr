@@ -15,7 +15,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
-import com.radr.core.protocol.withForkSide
+import com.radr.core.protocol.withSide
 import java.util.Locale
 
 object VoiceCueFormatter {
@@ -53,8 +53,12 @@ object VoiceCueFormatter {
         ManeuverType.UTURN -> "make a U-turn"
         ManeuverType.ROUNDABOUT -> "enter the roundabout"
         ManeuverType.EXIT_ROUNDABOUT -> "exit the roundabout"
-        ManeuverType.MERGE -> "merge"
-        ManeuverType.FORK -> when (type.withForkSide(modifier)) {
+        ManeuverType.MERGE -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "merge left"
+            ManeuverType.SLIGHT_RIGHT -> "merge right"
+            else -> "merge"
+        }
+        ManeuverType.FORK -> when (type.withSide(modifier)) {
             ManeuverType.SLIGHT_LEFT -> "keep left"
             ManeuverType.SLIGHT_RIGHT -> "keep right"
             else -> "take the fork"

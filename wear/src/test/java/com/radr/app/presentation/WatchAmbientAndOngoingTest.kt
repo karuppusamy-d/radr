@@ -27,9 +27,11 @@ import org.junit.Test
 class WatchAmbientAndOngoingTest {
 
     @Test
-    fun forkLabelNamesTheSideToKeepTo() {
+    fun forkAndMergeLabelsNameTheSide() {
         assertEquals("KEEP L", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
         assertEquals("KEEP R", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_RIGHT, SessionState.NAVIGATING))
+        assertEquals("MERGE L", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
+        assertEquals("MERGE", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.STRAIGHT, SessionState.NAVIGATING))
         assertEquals("FORK", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.NONE, SessionState.NAVIGATING))
     }
 

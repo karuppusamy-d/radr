@@ -109,7 +109,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
-import com.radr.core.protocol.withForkSide
+import com.radr.core.protocol.withSide
 import com.radr.offline.valhalla.RideStyle
 import java.io.File
 import okhttp3.Call
@@ -701,7 +701,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
 // Arrow glyph rotated per maneuver so the phone banner reads like the watch arrow without sharing wear code.
 @Composable
 fun ManeuverGlyph(type: ManeuverType, side: ManeuverModifier, color: Color, modifier: Modifier = Modifier) {
-    val angle = when (type.withForkSide(side)) {
+    val angle = when (type.withSide(side)) {
         ManeuverType.TURN_LEFT -> -90f
         ManeuverType.TURN_RIGHT -> 90f
         ManeuverType.SLIGHT_LEFT -> -45f

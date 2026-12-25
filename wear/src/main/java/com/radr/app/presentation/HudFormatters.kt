@@ -6,7 +6,7 @@ import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
-import com.radr.core.protocol.withForkSide
+import com.radr.core.protocol.withSide
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,8 +25,12 @@ object HudFormatters {
         ManeuverType.UTURN -> "U-TURN"
         ManeuverType.ROUNDABOUT -> "ROUNDABOUT"
         ManeuverType.EXIT_ROUNDABOUT -> "EXIT"
-        ManeuverType.MERGE -> "MERGE"
-        ManeuverType.FORK -> when (type.withForkSide(modifier)) {
+        ManeuverType.MERGE -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "MERGE L"
+            ManeuverType.SLIGHT_RIGHT -> "MERGE R"
+            else -> "MERGE"
+        }
+        ManeuverType.FORK -> when (type.withSide(modifier)) {
             ManeuverType.SLIGHT_LEFT -> "KEEP L"
             ManeuverType.SLIGHT_RIGHT -> "KEEP R"
             else -> "FORK"

@@ -8,7 +8,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
-import com.radr.core.protocol.withForkSide
+import com.radr.core.protocol.withSide
 import kotlin.math.roundToInt
 
 enum class NavIcon(@DrawableRes val drawable: Int) {
@@ -26,7 +26,7 @@ enum class NavIcon(@DrawableRes val drawable: Int) {
     ;
 
     companion object {
-        fun of(type: ManeuverType, modifier: ManeuverModifier): NavIcon = when (type.withForkSide(modifier)) {
+        fun of(type: ManeuverType, modifier: ManeuverModifier): NavIcon = when (type.withSide(modifier)) {
             ManeuverType.TURN_LEFT -> LEFT
             ManeuverType.TURN_RIGHT -> RIGHT
             ManeuverType.SLIGHT_LEFT -> SLIGHT_LEFT
