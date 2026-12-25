@@ -63,6 +63,9 @@ private const val FIT_MARGIN_DP = 48f
 private const val DEFAULT_ZOOM = 13.0
 private val DEFAULT_TARGET = LatLng(13.0604, 80.2580)
 
+// Locking and unlocking replace the map view, so the next one opens where the last one was. Main thread only.
+private var lastCamera: CameraPosition? = null
+
 private data class CameraInsets(val left: Double, val top: Double, val right: Double, val bottom: Double) {
     fun toArray(): DoubleArray = doubleArrayOf(left, top, right, bottom)
 }
@@ -84,6 +87,9 @@ internal fun shouldAutoFitRoute(
     navigating: Boolean,
     alreadyFitted: Boolean,
 ): Boolean = routePointCount >= 2 && !navigating && !following && !alreadyFitted
+
+// A new map has no view worth gliding from, so it opens on the rider straight away.
+internal fun shouldGlideToRider(cameraPlaced: Boolean, placedOnRegionOnly: Boolean): Boolean = cameraPlaced && !placedOnRegionOnly
 
 // The map is restyled when this changes. Null means it is too early to draw, so the first real key always starts a style.
 internal fun mapStyleKey(regionFiles: List<File>?, basemap: CustomBasemapConfig, extrudeBuildings: Boolean): List<Any>? = regionFiles?.let { files ->
@@ -174,7 +180,7 @@ fun MapLibreHudView(
             readyMap.uiSettings.isLogoEnabled = false
             readyMap.uiSettings.isAttributionEnabled = false
             readyMap.uiSettings.isCompassEnabled = showCompass
-            readyMap.cameraPosition = CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
+            readyMap.cameraPosition = lastCamera ?: CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
                 latestLongClick(GeoPoint(latLng.latitude, latLng.longitude))
                 true
@@ -201,7 +207,10 @@ fun MapLibreHudView(
             }
             map = readyMap
         }
-        onDispose { disposed = true }
+        onDispose {
+            disposed = true
+            map?.let { lastCamera = it.cameraPosition }
+        }
     }
 
     // Token edits and overlay toggles are applied live below; restyle only when the tile source or flat/extruded building switch changes.
@@ -273,10 +282,12 @@ fun MapLibreHudView(
     LaunchedEffect(map, following, rider, insets, tilt) {
         val readyMap = map ?: return@LaunchedEffect
         if (!followRider || rider == null) return@LaunchedEffect
+        val glide = shouldGlideToRider(memory.cameraPlaced, memory.placedOnRegionOnly)
         memory.cameraPlaced = true
-        val camera = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true)
+        memory.placedOnRegionOnly = false
+        val camera = CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, rider, tilt, insets, alignToHeading = true))
         // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
-        readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(camera), FOLLOW_EASE_MS, false)
+        if (glide) readyMap.easeCamera(camera, FOLLOW_EASE_MS, false) else readyMap.moveCamera(camera)
     }
 
     LaunchedEffect(map, tilt) {
