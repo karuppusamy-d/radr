@@ -41,6 +41,7 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.LockedRideScreen
 import com.radr.app.ui.ride.RideLockScreenController
+import com.radr.app.ui.ride.setSystemBarsHidden
 import com.radr.app.ui.theme.RadrAppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -134,7 +135,7 @@ class MainActivity : ComponentActivity() {
             val effectiveDarkStatusBarIcons = if (batterySaverActive) false else useDarkStatusBarIcons
             val effectiveDarkNavBar = isDarkTheme || batterySaverActive
             // Status bar icon polarity tracks the visible Explore map brightness (or pure black in Battery Saver).
-            DisposableEffect(effectiveDarkStatusBarIcons, effectiveDarkNavBar) {
+            DisposableEffect(effectiveDarkStatusBarIcons, effectiveDarkNavBar, batterySaverActive) {
                 val statusBarStyle = if (effectiveDarkStatusBarIcons) {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 } else {
@@ -153,6 +154,8 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
                 }
+                // After enableEdgeToEdge, which sets the bars up afresh.
+                window.setSystemBarsHidden(batterySaverActive)
                 onDispose {}
             }
 
@@ -225,6 +228,8 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // The unlock broadcast can come before the keyguard reports itself gone; focus returns after.
         if (hasFocus) lockScreen.refresh()
+        // Waking above the lock screen can bring the bars back.
+        if (hasFocus && lastSaverActive) window.setSystemBarsHidden(true)
     }
 
     override fun onStop() {

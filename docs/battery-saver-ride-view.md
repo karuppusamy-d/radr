@@ -19,6 +19,7 @@ When a custom raster tile server or external MapLibre Style JSON basemap is acti
 - **First-ride setup popup:** Shown once on the first ride while unlocked and stationary (`BatterySaverPromptDialog`), displaying miniature visual previews of all three layouts and delay options (`15 s`, `30 s`, `60 s`) with a "Best on OLED screens" note. Choosing `Turn on` or `Not now` (or changing the delay in Settings) marks the prompt complete so it never repeats.
 - **Pre-turn brightening:** `BatterySaverPolicy` raises the view to high-contrast colors on `#000000` and restores system/adaptive brightness (`BRIGHTNESS_OVERRIDE_NONE`) before turns using speed-scaled lead distance (180-450 m for motorcycle, 100-220 m for bicycle, 200 m for arrival) with 50 m hysteresis on the same maneuver. Rerouting (`OFF_ROUTE` / `REROUTING`) brightens in Neon Red/Orange (`#FF6B4A`), and `GPS_UNAVAILABLE` brightens in warm amber (`#FFB77C`).
 - **Tap to return:** Tapping anywhere (or pressing Back) exits Battery Saver and returns to the normal ride view (or `LockedRideScreen` when locked).
+- **Hidden system bars:** The status bar and the navigation pill are hidden while the dim view is showing, also above the lock screen, and return with the normal ride view. A swipe from the top or bottom edge shows them for a moment without leaving the dim view. The layouts keep the bars' space, so the turn header stays clear of the camera and nothing jumps. Banners from other apps still appear, because Radr does not ask for Do Not Disturb access. The first time any app on the phone hides the navigation bar, Android shows its own "Viewing full screen" panel, which covers the turn header until the rider taps Got it.
 - **OLED burn-in shift:** HUD text and glyphs shift smoothly every 60 seconds through a 9-point loop within `+/- 6 dp`.
 
 ## Lock Screen Privacy
@@ -28,7 +29,7 @@ Above the lock screen (`LockedRideScreen`), Battery Saver follows the same priva
 ## Files
 
 - Settings and DataStore: `app/src/main/java/com/radr/app/data/settings/BatterySaverSettings.kt`, `app/src/main/java/com/radr/app/data/settings/RadrPreferencesRepository.kt`
-- Policy and UI: `app/src/main/java/com/radr/app/ui/ride/BatterySaverPolicy.kt`, `app/src/main/java/com/radr/app/ui/ride/BatterySaverRideView.kt`
+- Policy and UI: `app/src/main/java/com/radr/app/ui/ride/BatterySaverPolicy.kt`, `app/src/main/java/com/radr/app/ui/ride/BatterySaverRideView.kt`, `app/src/main/java/com/radr/app/ui/ride/ImmersiveBars.kt`
 - Integration: `app/src/main/java/com/radr/app/MainActivity.kt`, `app/src/main/java/com/radr/app/ui/RadrApp.kt`, `app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `app/src/main/java/com/radr/app/ui/explore/ExploreScreen.kt`, `app/src/main/java/com/radr/app/ui/ride/LockedRideScreen.kt`, `app/src/main/java/com/radr/app/ui/settings/SettingsScreens.kt`
 - Mockup: `docs/design/battery-saver-ride-view.html`
-- Tests: `app/src/test/java/com/radr/app/ui/ride/BatterySaverPolicyTest.kt`
+- Tests: `app/src/test/java/com/radr/app/ui/ride/BatterySaverPolicyTest.kt`, `app/src/test/java/com/radr/app/ui/ride/ImmersiveBarsTest.kt`
