@@ -440,6 +440,13 @@ class OfflineMapStyleBuilderTest {
     }
 
     @Test
+    fun newMapOpensOnTheRiderAndOnlyThenGlidesAlong() {
+        assertFalse(shouldGlideToRider(cameraPlaced = false, placedOnRegionOnly = false))
+        assertFalse(shouldGlideToRider(cameraPlaced = true, placedOnRegionOnly = true))
+        assertTrue(shouldGlideToRider(cameraPlaced = true, placedOnRegionOnly = false))
+    }
+
+    @Test
     fun shouldAutoFitRouteSuppressesAutoFitDuringActiveNavigation() {
         assertTrue(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = false, alreadyFitted = false))
         assertFalse(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = true, alreadyFitted = false))

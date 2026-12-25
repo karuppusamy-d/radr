@@ -21,7 +21,7 @@ interface Geocoder {
 }
 
 object RiderSafetyPolicy {
-    private const val FIX_MAX_AGE_MS = 30_000L
+    const val FIX_MAX_AGE_MS = 30_000L
 
     // Blocks free-text search entry while the rider is moving (>= 8 km/h).
     const val MOTION_LOCKOUT_SPEED_KMH: Int = 8
@@ -31,5 +31,8 @@ object RiderSafetyPolicy {
 
     // An old fix says nothing about now: a bike parked under cover keeps the speed it arrived with.
     fun isMoving(fix: LocationFix?, nowEpochMs: Long): Boolean =
-        fix != null && nowEpochMs - fix.timestampEpochMs <= FIX_MAX_AGE_MS && isTextEntryLockedOut((fix.speedMetersPerSecond * 3.6).roundToInt())
+        fix != null && isTextEntryLockedOut(currentSpeedKmh((fix.speedMetersPerSecond * 3.6).roundToInt(), fix.timestampEpochMs, nowEpochMs))
+
+    fun currentSpeedKmh(speedKmh: Int, fixAtEpochMs: Long, nowEpochMs: Long): Int =
+        if (nowEpochMs - fixAtEpochMs <= FIX_MAX_AGE_MS) speedKmh else 0
 }

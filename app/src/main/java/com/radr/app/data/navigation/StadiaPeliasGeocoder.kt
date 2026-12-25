@@ -82,6 +82,7 @@ class StadiaPeliasGeocoder(
         val request = Request.Builder().url(url).get()
         proxy?.authProvider?.getHeaders()?.toHeaderMap()?.forEach { (name, value) -> request.header(name, value) }
         return httpClient.newCall(request.build()).execute().use { response ->
+            proxy?.recordTrial(response)
             val body = response.body.string()
             if (!response.isSuccessful) {
                 riderMessage(body)?.let { throw OnlineSearchException(it) }

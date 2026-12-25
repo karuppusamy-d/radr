@@ -4,6 +4,7 @@ import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.RadrTier
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RoutingProvider
@@ -29,6 +30,7 @@ class RoutePreviewPlannerTest {
     private val point = GeoPoint(13.0, 80.2)
     private val motorcycle = RiderProfile.MOTORCYCLE
     private val requests = mutableListOf<RideStyle>()
+    private val origins = mutableListOf<GeoPoint>()
     private var pausePaid: CompletableDeferred<Unit>? = null
     private var fallback = false
     private var fail = false
@@ -42,11 +44,40 @@ class RoutePreviewPlannerTest {
             rideStyle: RideStyle,
         ): Result<NavigationRoute> {
             requests += rideStyle
+            origins += origin
             if (rideStyle == RideStyle.CURVY) pausePaid?.await()
             if (fail) return Result.failure(IllegalStateException("No map"))
             val applied = if (fallback) RideStyle.BALANCED else rideStyle
             return Result.success(ReplayNavigationEngine.sampleRoute(profile).copy(rideStyle = applied))
         }
+    }
+
+    @Test
+    fun sharedStartIsKeptUntilTheRiderPlansFromHere() = runTest {
+        val shared = SharedPoint(GeoPoint(12.9, 77.5), "Bengaluru")
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(GeoPoint(13.1, 80.3), "Beach", motorcycle, start = shared)
+        runCurrent()
+        planner.changeProfile(RiderProfile.BICYCLE)
+        runCurrent()
+        assertEquals(shared, planner.plan.value.start)
+        planner.planFromHere()
+        runCurrent()
+        assertNull(planner.plan.value.start)
+        assertEquals(listOf(shared.point, shared.point, point), origins)
+    }
+
+    @Test
+    fun sharedStartSurvivesAReplanAtStart() = runTest {
+        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        val shared = SharedPoint(GeoPoint(12.9, 77.5), "Bengaluru")
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(GeoPoint(13.1, 80.3), "Beach", motorcycle, RideStyle.SCENIC, shared)
+        runCurrent()
+        val route = planner.plan.value.route!!
+        access.value = free
+        assertTrue(planner.replanIfUnavailable(route) {})
+        assertEquals(shared, planner.plan.value.start)
     }
 
     @Test

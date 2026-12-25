@@ -1,5 +1,7 @@
 package com.radr.app.data.navigation
 
+import okhttp3.Response
+
 // Attestation, bearer, and Play Billing headers sent to the Radr backend proxy in release builds.
 data class BackendProxyAuthHeaders(
     val bearerToken: String? = null,
@@ -28,6 +30,7 @@ fun interface BackendProxyAuthProvider {
 // Configuration seam allowing Stadia adapters to route via the backend Worker when no local debug key is present.
 data class BackendProxyConfig(
     val baseUrl: String,
+    val trial: OnlineTrial? = null,
     val authProvider: BackendProxyAuthProvider = BackendProxyAuthProvider { BackendProxyAuthHeaders() },
 ) {
     val normalizedBaseUrl: String
@@ -35,6 +38,10 @@ data class BackendProxyConfig(
 
     val isConfigured: Boolean
         get() = normalizedBaseUrl.isNotEmpty()
+
+    suspend fun recordTrial(response: Response) {
+        trial?.record(response.header("X-Radr-Quota-Remaining"), response.header("X-Radr-Quota-Reset"))
+    }
 
     fun routeEndpoint(): String = "$normalizedBaseUrl/v1/route"
 

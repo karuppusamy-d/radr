@@ -5,6 +5,9 @@ object SidecarConstants {
     const val DATA_KEY_PAYLOAD: String = "payload"
     const val MAX_ROAD_NAME_CHARS: Int = 48
 
+    // Marks the phone's ride notifications, which the watch app replaces with its own.
+    const val RIDE_NOTIFICATION_BRIDGE_TAG: String = "radr_ride"
+
     const val HEARTBEAT_INTERVAL_MS: Long = 2_500L
     const val LIVE_THRESHOLD_MS: Long = 4_000L
     const val DELAYED_THRESHOLD_MS: Long = 7_000L

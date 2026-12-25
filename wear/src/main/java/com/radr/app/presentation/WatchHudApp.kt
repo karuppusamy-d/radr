@@ -72,6 +72,7 @@ import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
+import com.radr.core.protocol.withSide
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -248,7 +249,7 @@ private fun isDimmed(state: WatchHudUiState): Boolean =
 
 private fun distanceText(state: WatchHudUiState): String =
     state.distanceToManeuverMeters?.let { HudFormatters.distance(it, state.unitSystem) }
-        ?: HudFormatters.maneuverLabel(state.maneuverType, state.sessionState)
+        ?: HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)
 
 // Interpolates between 1 Hz Sidecar poses so the heading-up map glides instead of jumping each tick.
 private class PoseAnimator(initial: RadarPose) {
@@ -340,7 +341,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
                 isAmbient -> AmbientManeuver(state)
                 else -> {
                     ManeuverPill(
-                        maneuverType = state.maneuverType,
+                        maneuverType = state.maneuverType.withSide(state.maneuverModifier),
                         distanceText = distanceText(state),
                         roadName = state.roadName,
                         accent = accent,
@@ -410,7 +411,7 @@ private fun FreeRoamFallbackHud(
 @Composable
 private fun AmbientManeuver(state: WatchHudUiState) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ManeuverArrowIcon(state.maneuverType, color = AmbientInk, isAmbient = true, modifier = Modifier.size(26.dp))
+        ManeuverArrowIcon(state.maneuverType.withSide(state.maneuverModifier), color = AmbientInk, isAmbient = true, modifier = Modifier.size(26.dp))
         Text(distanceText(state), color = AmbientInk, style = MaterialTheme.typography.titleMedium, maxLines = 1)
     }
     state.roadName?.let {
@@ -432,7 +433,7 @@ private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, onNextTheme:
     ) {
         if (!isAmbient) status?.let { (text, tone) -> StatusPill(text, tone) }
         ManeuverArrowIcon(
-            maneuverType = state.maneuverType,
+            maneuverType = state.maneuverType.withSide(state.maneuverModifier),
             color = accent.copy(alpha = alpha),
             isAmbient = isAmbient,
             modifier = Modifier.size(if (isAmbient) 40.dp else 52.dp),

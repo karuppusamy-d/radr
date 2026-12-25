@@ -12,6 +12,7 @@ import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.HapticCueStage
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
@@ -81,6 +82,10 @@ class NavigationSessionCoordinator(
 
     private val _latestTick = MutableStateFlow<NavTickPayload?>(null)
     val latestTick: StateFlow<NavTickPayload?> = _latestTick.asStateFlow()
+
+    // Heartbeats repeat the last tick, so only this tells how old its position and speed really are.
+    @Volatile var lastFixEpochMs: Long = 0L
+        private set
 
     private var activeSessionId: String? = null
     private var activeRoute: RouteMetadataPayload? = null
@@ -246,6 +251,7 @@ class NavigationSessionCoordinator(
                     last.copy(
                         sequenceNumber = sequenceNumber,
                         timestampMs = nowEpochMs(),
+                        unitSystem = currentUnits,
                         hapticCue = HapticCueStage.NONE,
                     ).also { _latestTick.value = it }
                 } else {
@@ -277,6 +283,7 @@ class NavigationSessionCoordinator(
 
     private suspend fun publishFreeRoamFix(sessionId: String, generation: Long, fix: LocationFix) {
         val now = nowEpochMs()
+        lastFixEpochMs = now
         val speedKmh = ((fix.speedMetersPerSecond ?: 0.0) * 3.6).roundToInt().coerceAtLeast(0)
         val tick = synchronized(tickStateLock) {
             if (sessionGeneration != generation || activeSessionId != sessionId) return@synchronized null
@@ -307,31 +314,38 @@ class NavigationSessionCoordinator(
 
     // Swaps in a rerouted line mid-session; the bumped revision tells the watch to drop its old polyline.
     fun replaceRoute(route: NavigationRoute): Int? {
-        val sid = activeSessionId ?: return null
-        routeRevision += 1
-        lastSnapshotManeuverId = null
-        val routeMeta = RouteMetadataPayload(
-            sessionId = sid,
-            routeId = route.routeId,
-            routeRevision = routeRevision,
-            destinationLabel = route.destinationLabel,
-            riderProfile = route.riderProfile,
-            totalDistanceMeters = route.totalDistanceMeters,
-            timestampMs = nowEpochMs(),
-            encodedPolyline = SidecarGeometry.encodeRoute(
-                SidecarGeometry.simplifyRoute(route.geometry.map { SidecarGeoPoint(it.latitude, it.longitude) }),
-            ),
+        val polyline = SidecarGeometry.encodeRoute(
+            SidecarGeometry.simplifyRoute(route.geometry.map { SidecarGeoPoint(it.latitude, it.longitude) }),
         )
-        activeRoute = routeMeta
-        scope.launch { transport.putRoute(routeMeta) }
-        engine.startNavigation(route)
-        return routeRevision
+        // Ticks and a stop from the watch run on other threads, and must see either the old route or the whole new one.
+        return synchronized(tickStateLock) {
+            val sid = activeSessionId ?: return null
+            routeRevision += 1
+            lastSnapshotManeuverId = null
+            val routeMeta = RouteMetadataPayload(
+                sessionId = sid,
+                routeId = route.routeId,
+                routeRevision = routeRevision,
+                destinationLabel = route.destinationLabel,
+                riderProfile = route.riderProfile,
+                totalDistanceMeters = route.totalDistanceMeters,
+                timestampMs = nowEpochMs(),
+                encodedPolyline = polyline,
+            )
+            activeRoute = routeMeta
+            scope.launch { transport.putRoute(routeMeta) }
+            engine.startNavigation(route)
+            routeRevision
+        }
     }
 
     fun updateTheme(themeId: ThemeId) = applyTheme(themeId, notify = true)
 
     // For theme changes that already originate from the phone's own repository, so they are not echoed back.
     fun syncTheme(themeId: ThemeId) = applyTheme(themeId, notify = false)
+
+    // Units changed in the phone's settings mid-ride; the next tick or heartbeat carries them to the notification and the watch.
+    fun syncUnits(units: UnitSystem) = synchronized(tickStateLock) { currentUnits = units }
 
     private fun applyTheme(themeId: ThemeId, notify: Boolean) {
         if (themeId == ThemeId.UNKNOWN || themeId == currentTheme) return
@@ -360,7 +374,6 @@ class NavigationSessionCoordinator(
         heartbeatJob = null
         corridorJob?.cancel()
         corridorJob = null
-        engine.stopNavigation()
 
         val previousSid: String?
         val idleSession: SessionStatePayload?
@@ -394,6 +407,8 @@ class NavigationSessionCoordinator(
                 idleTick = null
             }
         }
+        // After the session is closed, so a reroute that just finished cannot start the engine again.
+        engine.stopNavigation()
 
         if (idleSession != null && idleTick != null) {
             scope.launch {
@@ -404,9 +419,25 @@ class NavigationSessionCoordinator(
         }
     }
 
-    private suspend fun publishProgress(sessionId: String, generation: Long, progress: NavigationProgress) {
+    private suspend fun publishProgress(sessionId: String, generation: Long, latest: NavigationProgress) {
         val now = nowEpochMs()
-        val cue = when (progress.state) {
+        lastFixEpochMs = now
+        val arrival = _latestTick.value?.takeIf { it.sessionId == sessionId && it.state == SessionState.ARRIVED }
+        val leftArrival = arrival != null && latest.state != SessionState.ARRIVED
+        val resumes = leftArrival && ArrivalPolicy.rodeOn(latest)
+        // Phone and watch keep showing the arrival, instead of buzzing a parked rider for walking off the route.
+        val held = arrival.takeIf { leftArrival && !resumes }
+        val progress = if (held == null) latest else latest.copy(
+            state = SessionState.ARRIVED,
+            maneuverId = held.maneuverId,
+            maneuverType = held.maneuverType,
+            maneuverModifier = held.maneuverModifier,
+            distanceToManeuverMeters = held.distanceToManeuverMeters,
+            roadName = held.roadName,
+            remainingDistanceMeters = held.remainingDistanceMeters,
+            etaEpochSeconds = held.etaEpochSeconds,
+        )
+        val cue = if (held != null) HapticCueStage.NONE else when (progress.state) {
             SessionState.NAVIGATING -> progress.distanceToManeuverMeters?.let { dist ->
                 SpeedAwareHapticPolicy.computeCueStage(dist, progress.speedKmh, activeProfile)
             } ?: HapticCueStage.NONE
@@ -415,8 +446,15 @@ class NavigationSessionCoordinator(
             else -> HapticCueStage.NONE
         }
 
+        var resumedRoute: RouteMetadataPayload? = null
         val tick = synchronized(tickStateLock) {
             if (sessionGeneration != generation || activeSessionId != sessionId) return@synchronized null
+            if (resumes) {
+                // The watch treats an arrival as final for its revision, so riding on needs a new one.
+                routeRevision += 1
+                resumedRoute = activeRoute?.copy(routeRevision = routeRevision, timestampMs = now)
+                activeRoute = resumedRoute ?: activeRoute
+            }
             sequenceNumber += 1
             NavTickPayload(
                 sessionId = sessionId,
@@ -428,7 +466,8 @@ class NavigationSessionCoordinator(
                 maneuverType = progress.maneuverType,
                 maneuverModifier = progress.maneuverModifier,
                 distanceToManeuverMeters = progress.distanceToManeuverMeters,
-                roadName = SidecarJson.truncateRoadName(progress.roadName),
+                // The road the rider wants comes at the exit, so no screen names one on the way in.
+                roadName = SidecarJson.truncateRoadName(progress.roadName).takeUnless { progress.maneuverType == ManeuverType.ROUNDABOUT },
                 speedKmh = progress.speedKmh,
                 remainingDistanceMeters = progress.remainingDistanceMeters,
                 etaEpochSeconds = progress.etaEpochSeconds,
@@ -442,6 +481,7 @@ class NavigationSessionCoordinator(
             ).also { _latestTick.value = it }
         } ?: return
 
+        resumedRoute?.let { transport.putRoute(it) }
         transport.sendNavTick(tick)
         val stillActive = synchronized(tickStateLock) {
             sessionGeneration == generation &&

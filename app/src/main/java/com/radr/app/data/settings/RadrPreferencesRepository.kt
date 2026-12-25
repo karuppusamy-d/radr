@@ -43,6 +43,8 @@ data class RadrSettings(
     val suggestMaps: Boolean = true,
     val mapPromptSnoozedUntilMs: Long = 0L,
     val watchFreeRoamMap: Boolean = false,
+    val keepScreenOn: Boolean = true,
+    val rideOnLockScreen: Boolean = true,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
     val basemap: CustomBasemapConfig = CustomBasemapConfig(),
@@ -105,6 +107,8 @@ class RadrPreferencesRepository(
             suggestMaps = prefs[KEY_SUGGEST_MAPS] ?: true,
             mapPromptSnoozedUntilMs = prefs[KEY_MAP_PROMPT_SNOOZED_UNTIL] ?: 0L,
             watchFreeRoamMap = prefs[KEY_WATCH_FREE_ROAM] ?: false,
+            keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
+            rideOnLockScreen = prefs[KEY_RIDE_ON_LOCK_SCREEN] ?: true,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
             basemap = CustomBasemapConfig(
@@ -180,6 +184,14 @@ class RadrPreferencesRepository(
 
     suspend fun setWatchFreeRoamMap(enabled: Boolean) {
         dataStore.edit { it[KEY_WATCH_FREE_ROAM] = enabled }
+    }
+
+    suspend fun setKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { it[KEY_KEEP_SCREEN_ON] = enabled }
+    }
+
+    suspend fun setRideOnLockScreen(enabled: Boolean) {
+        dataStore.edit { it[KEY_RIDE_ON_LOCK_SCREEN] = enabled }
     }
 
     // Persists a combined watch SET_PREFS patch atomically in one DataStore transaction.
@@ -293,6 +305,8 @@ class RadrPreferencesRepository(
         val KEY_SUGGEST_MAPS = booleanPreferencesKey("suggest_maps")
         val KEY_MAP_PROMPT_SNOOZED_UNTIL = longPreferencesKey("map_prompt_snoozed_until")
         val KEY_WATCH_FREE_ROAM = booleanPreferencesKey("watch_free_roam_map")
+        val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_RIDE_ON_LOCK_SCREEN = booleanPreferencesKey("ride_on_lock_screen")
         val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
         val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")
         val KEY_BASEMAP_SOURCE = stringPreferencesKey("basemap_source_type")

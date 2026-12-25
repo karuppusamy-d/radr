@@ -192,9 +192,8 @@ class RideRecorder(
     }
 
     @Synchronized
-    fun finish(): RideLogEntry? {
+    fun finish(endedAt: Long = now()): RideLogEntry? {
         if (!recording) return null
-        val endedAt = now()
         val entry = if (points.size < 2 || distanceMeters < MIN_RIDE_METERS) {
             null
         } else {

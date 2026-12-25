@@ -42,6 +42,8 @@ data class PersistedActiveRoute(
     val savedAtEpochMs: Long,
     val rideStyle: String = RideStyle.BALANCED.name,
     val fallbackFrom: String? = null,
+    // Missing in snapshots saved before this field existed, where a real ride is the safe guess.
+    val useLiveGps: Boolean = true,
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -71,6 +73,7 @@ data class PersistedActiveRoute(
             routeRevision: Int,
             route: NavigationRoute,
             savedAtEpochMs: Long = System.currentTimeMillis(),
+            useLiveGps: Boolean = true,
         ): PersistedActiveRoute = PersistedActiveRoute(
             sessionId = sessionId,
             routeRevision = routeRevision,
@@ -92,6 +95,7 @@ data class PersistedActiveRoute(
                 )
             },
             savedAtEpochMs = savedAtEpochMs,
+            useLiveGps = useLiveGps,
         )
     }
 }
@@ -120,6 +124,12 @@ class ActiveRouteStore(
     fun load(): PersistedActiveRoute? {
         if (!snapshotFile.isFile) return null
         return runCatching { json.decodeFromString<PersistedActiveRoute>(snapshotFile.readText()) }.getOrNull()
+    }
+
+    // A ride that is ending must not delete the route a new ride has already saved.
+    @Synchronized
+    fun clearSession(sessionId: String?) {
+        if (sessionId == null || load()?.sessionId == sessionId) clear()
     }
 
     @Synchronized

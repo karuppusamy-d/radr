@@ -56,6 +56,9 @@ class PmtilesRoutingProvider(
             throw e
         } catch (e: Exception) {
             Result.failure(e)
+        } catch (e: OutOfMemoryError) {
+            // Dense roads can outgrow memory below the tile limit; the half-built graph is already unreachable here.
+            Result.failure(IllegalStateException("Destination is too far for offline routing", e))
         }
     }
 

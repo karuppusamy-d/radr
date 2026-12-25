@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.data.settings.defaultUnitSystemForLocale
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
@@ -62,7 +63,8 @@ class ValhallaAndPersistenceTest {
                     "shape": "$escapedShape",
                     "maneuvers": [
                       { "type": 1, "street_names": ["Anna Salai"], "length": 0.27, "begin_shape_index": 0 },
-                      { "type": 10, "street_names": ["Kamarajar Salai"], "length": 0.45, "begin_shape_index": 1 },
+                      { "type": 10, "street_names": ["Kamarajar Salai"], "length": 0.40, "begin_shape_index": 1 },
+                      { "type": 16, "instruction": "Bear left.", "length": 0.05, "begin_shape_index": 1 },
                       { "type": 4, "instruction": "Arrive at Marina Beach", "length": 0.0, "begin_shape_index": 2 }
                     ]
                   }
@@ -78,11 +80,21 @@ class ValhallaAndPersistenceTest {
             routeId = "r-chennai",
         )
         assertEquals(720, route.totalDistanceMeters)
-        assertEquals(3, route.maneuvers.size)
+        assertEquals(4, route.maneuvers.size)
         assertEquals(ManeuverType.DEPART, route.maneuvers[0].maneuverType)
         assertEquals(ManeuverType.TURN_RIGHT, route.maneuvers[1].maneuverType)
         assertEquals("Kamarajar Salai", route.maneuvers[1].roadName)
-        assertEquals(ManeuverType.ARRIVE, route.maneuvers[2].maneuverType)
+        // An unnamed road must not borrow the server's sentence, which read as "Bear left onto Bear left".
+        assertEquals("", route.maneuvers[2].roadName)
+        assertEquals(ManeuverType.ARRIVE, route.maneuvers[3].maneuverType)
+        assertEquals("Marina Beach", route.maneuvers[3].roadName)
+    }
+
+    @Test
+    fun mergesKeepTheirSide() {
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.STRAIGHT, ValhallaRouteCodec.mapValhallaManeuverType(25))
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.SLIGHT_RIGHT, ValhallaRouteCodec.mapValhallaManeuverType(37))
+        assertEquals(ManeuverType.MERGE to ManeuverModifier.SLIGHT_LEFT, ValhallaRouteCodec.mapValhallaManeuverType(38))
     }
 
     @Test
@@ -110,6 +122,34 @@ class ValhallaAndPersistenceTest {
 
         store.clear()
         assertNull(store.load())
+    }
+
+    @Test
+    fun endingARideKeepsTheRouteOfTheRideThatReplacedIt() {
+        val store = ActiveRouteStore(File(tempFolder.root, "active_route.json"))
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.BICYCLE)
+        store.save(PersistedActiveRoute.from("new-ride", 1, route))
+        store.clearSession("old-ride")
+        assertEquals("new-ride", store.load()?.sessionId)
+        store.clearSession("new-ride")
+        assertNull(store.load())
+        store.save(PersistedActiveRoute.from("any", 1, route))
+        store.clearSession(null)
+        assertNull(store.load())
+    }
+
+    @Test
+    fun resumeRemembersWhetherTheRideUsedLiveGps() {
+        val file = File(tempFolder.root, "active_route.json")
+        val store = ActiveRouteStore(file)
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.BICYCLE)
+        for (live in listOf(true, false)) {
+            store.save(PersistedActiveRoute.from("sid-1", 1, route, useLiveGps = live))
+            assertEquals(live, store.load()!!.useLiveGps)
+        }
+        // Snapshots from older versions lack the field and were most likely real rides.
+        file.writeText(file.readText().replace(Regex(",\"useLiveGps\":false"), ""))
+        assertTrue(store.load()!!.useLiveGps)
     }
 
     @Test

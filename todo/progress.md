@@ -4,6 +4,21 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ## Open
 
+### Ride notifications, lock screen and shared places
+See `docs/ride-notifications-and-shared-places.md`.
+- [ ] Test on real phones: the lock screen ride view on Samsung, Xiaomi, OPPO, vivo and OnePlus (some need an extra "show on lock screen" permission), Live Updates in Samsung's Now Bar, and battery use with the screen kept on.
+- [ ] Ask Samsung to approve Radr for the Now Bar. One UI shows other apps' Live Updates there only if they are on Samsung's list or the phone's developer option "Live notifications for all apps" is on (reported in https://github.com/nightscout/AndroidAPS/issues/5407). Do not use the hidden `android.ongoingActivityNoti.automation` extra: it skips that list and is reported to label the ride "Gemini Intelligence".
+- [ ] Share a location from WhatsApp, Telegram, Signal and Google Messages on a real phone and compare it with `SharedLocationParserTest`. WhatsApp's format is not confirmed.
+- [ ] With a paired Wear OS 7 watch, check that the phone's ride notification does not appear next to the watch app's own (`wear/src/main/java/com/radr/app/sidecar/RideNotificationBridging.kt`).
+- [ ] Decide whether to open Google Maps short links after asking the rider. Google's terms leave it unclear, so it is not built.
+- [ ] Test Unlock on the locked ride view on Android 7 (API 25) with a PIN set; it uses other window flags there and has only been unit tested (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
+- [x] Cover open dialogs and sheets when the phone locks during a ride (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`). Android 9 and older use a private window list that has not been tested.
+- [ ] Make long offline routes need less memory. Bengaluru to Chennai (290 km) runs out on a 192 MB heap and is now refused as too far instead of crashing the app (`app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt`, `PmtilesRoutingProvider.kt`).
+- [ ] Give `NavigationService` automated tests. The rules it follows are tested (`watchMapStop`, `syncUnits`), but not that the service applies them (`app/src/main/java/com/radr/app/navigation/NavigationService.kt`).
+- [ ] Lock the search field for a rider who is moving without a ride. The Motion Search Lockout only follows the ride's own speed (`app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `isMotionLocked`).
+- [ ] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxCodec.kt`).
+- [ ] Plan routes with stops, which shared directions with stops need too (`domain/navigation/RoutingProvider.kt`).
+
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.
 - [x] Get the prototype flow approved, then build it in the app: use every downloaded region together, use OpenFreeMap where nothing is downloaded, and add the download prompt with "Not now" (7 days) and "Don't remind me". See `docs/map-stack.md` and `docs/region-catalog-downloader.md`.
@@ -46,9 +61,9 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 - [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`. Firebase sign-in works independently of sync (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
 - [ ] Find offline data sources for the Live Traffic Flow and Terrain Contours overlays, or hide those toggles (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
 - [ ] Add a `TEST_HAPTIC` sidecar command for the prototype's Test Buzz button on the Watch Sidecar screen (`core/protocol`, `ui/settings/SettingsScreens.kt`).
-- [ ] Persist whether a recovered ride used live GPS so Resume restarts it the same way; today Resume always replays, as in M2 (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
+- [x] Persist whether a recovered ride used live GPS so Resume restarts it the same way (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
 - [x] Pause the follow camera when the rider pans the map during a ride; `MapLibreHudView` now notifies `onUserPannedMap` and pauses follow mode until the rider taps Recenter.
-- [ ] Format the navigation notification with `RadrFormat.instruction` and the rider's units instead of the raw `TURN_RIGHT in 1026m` text (`navigation/NavigationService.kt`).
+- [x] Format the navigation notification in the rider's units instead of the raw `TURN_RIGHT in 1026m` text (`navigation/NavNotificationContent.kt`).
 - [x] Decide the release `versionName`: both apps read `version.properties` (baseline 0.1.0, pre-1.0 until GA), and the release flow derives each version from the release notes (`docs/release-process.md`). The prototype footer now matches `v0.1.0`.
 - [ ] Validate on real hardware: Chase Radar 3D frame time and battery on a physical watch, corridor refresh on real rides, and `radr_watch_v1` capability replication on paired devices.
 - [ ] Validate Wear OS 6 keep-awake and AOD fixes on hardware: active-ride `KEEP_SCREEN_ON`, idle and arrived screen sleep, AOD > 25 s with `POST_NOTIFICATIONS` granted vs denied plus Settings recovery, `onTimeout()` / background-start resume notification, and verifying `vis only` / `doLaunchHomeActivity` is cleared when granted (`wear/src/main/java/com/radr/app/presentation/MainActivity.kt`, `WatchHudApp.kt`, `WatchNavigationService.kt`). Hardware run 2026-12-20 on the review build: active-ride keep-awake, toggle, idle/arrived sleep, AOD in and out with notifications granted, Bluetooth drop recovery (also in AOD) and arrival under Bluetooth flaps all passed; with notifications denied, AOD sends the watch to the watch face as expected. Still to check: Settings recovery after re-granting notifications, and the `onTimeout()` / background-start resume notification.

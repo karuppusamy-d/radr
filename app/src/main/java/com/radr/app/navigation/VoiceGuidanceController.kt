@@ -10,10 +10,12 @@ import android.speech.tts.UtteranceProgressListener
 import com.radr.core.protocol.HapticCueDeduplicator
 import com.radr.core.protocol.HapticCueKey
 import com.radr.core.protocol.HapticCueStage
+import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.UnitSystem
+import com.radr.core.protocol.withSide
 import java.util.Locale
 
 object VoiceCueFormatter {
@@ -22,11 +24,11 @@ object VoiceCueFormatter {
             return null
         }
         return when (tick.state) {
-            SessionState.OFF_ROUTE -> "Off route. Waiting for signal."
+            SessionState.OFF_ROUTE -> "Off route. Looking for a new route."
             SessionState.ARRIVED -> "You have arrived at your destination."
             SessionState.NAVIGATING -> {
-                val action = maneuverPhrase(tick.maneuverType) ?: return null
-                val road = tick.roadName?.takeIf { it.isNotBlank() }?.let { " onto $it" } ?: ""
+                val action = maneuverPhrase(tick.maneuverType, tick.maneuverModifier) ?: return null
+                val road = tick.roadName?.takeIf { it.isNotBlank() && tick.maneuverType != ManeuverType.ROUNDABOUT }?.let { " onto $it" } ?: ""
                 val distPhrase = tick.distanceToManeuverMeters?.let { dist ->
                     if (tick.hapticCue == HapticCueStage.IMMINENT) {
                         "Now, $action$road."
@@ -40,19 +42,27 @@ object VoiceCueFormatter {
         }
     }
 
-    private fun maneuverPhrase(type: ManeuverType): String? = when (type) {
+    private fun maneuverPhrase(type: ManeuverType, modifier: ManeuverModifier): String? = when (type) {
         ManeuverType.TURN_LEFT -> "turn left"
         ManeuverType.TURN_RIGHT -> "turn right"
-        ManeuverType.SLIGHT_LEFT -> "keep slight left"
-        ManeuverType.SLIGHT_RIGHT -> "keep slight right"
+        ManeuverType.SLIGHT_LEFT -> "take a slight left"
+        ManeuverType.SLIGHT_RIGHT -> "take a slight right"
         ManeuverType.SHARP_LEFT -> "take a sharp left"
         ManeuverType.SHARP_RIGHT -> "take a sharp right"
         ManeuverType.STRAIGHT -> "continue straight"
         ManeuverType.UTURN -> "make a U-turn"
         ManeuverType.ROUNDABOUT -> "enter the roundabout"
         ManeuverType.EXIT_ROUNDABOUT -> "exit the roundabout"
-        ManeuverType.MERGE -> "merge"
-        ManeuverType.FORK -> "take the fork"
+        ManeuverType.MERGE -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "merge left"
+            ManeuverType.SLIGHT_RIGHT -> "merge right"
+            else -> "merge"
+        }
+        ManeuverType.FORK -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> "keep left"
+            ManeuverType.SLIGHT_RIGHT -> "keep right"
+            else -> "take the fork"
+        }
         ManeuverType.ARRIVE -> "arrive at destination"
         ManeuverType.DEPART, ManeuverType.UNKNOWN -> null
     }
@@ -83,6 +93,7 @@ class VoiceGuidanceController(
     private var tts: TextToSpeech? = null
     @Volatile
     private var isReady = false
+    // Ticks, the Mute button and the speech engine all change this from different threads.
     private var activeFocusRequest: AudioFocusRequest? = null
 
     init {
@@ -116,6 +127,11 @@ class VoiceGuidanceController(
         tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
     }
 
+    fun silence() {
+        tts?.stop()
+        abandonAudioFocus()
+    }
+
     fun shutdown() {
         isReady = false
         deduplicator.clear()
@@ -125,6 +141,7 @@ class VoiceGuidanceController(
         abandonAudioFocus()
     }
 
+    @Synchronized
     private fun requestDuckingAudioFocus() {
         val manager = audioManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -144,6 +161,7 @@ class VoiceGuidanceController(
         }
     }
 
+    @Synchronized
     private fun abandonAudioFocus() {
         val manager = audioManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

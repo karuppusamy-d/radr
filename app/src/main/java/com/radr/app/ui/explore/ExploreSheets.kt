@@ -338,7 +338,8 @@ fun InlineSearchOverlay(
                             value = query,
                             onValueChange = { next ->
                                 if (!isMotionLocked) {
-                                    query = next.take(120)
+                                    // Long enough for a pasted map link.
+                                    query = next.take(500)
                                     onQuery(query)
                                 }
                             },

@@ -36,7 +36,7 @@ Because riders pocket the phone while watching the wrist HUD, active navigation 
 - **Service declaration**: `<service android:name=".navigation.NavigationService" android:exported="false" android:foregroundServiceType="location" />`.
 - **Start and stop rules**:
   1. Rider opens `:app`, grants fine location (handle approximate-only explicitly by blocking turn-by-turn start with a clear prompt), and taps Start Navigation while the activity is in the foreground.
-  2. `:app` starts `NavigationService` and immediately calls `startForeground()` with a persistent navigation notification and a Stop action (handle denied `POST_NOTIFICATIONS` gracefully without crashing).
+  2. `:app` starts `NavigationService` and immediately calls `startForeground()` with a persistent navigation notification and an End ride action, described in [ride-notifications-and-shared-places.md](ride-notifications-and-shared-places.md) (handle denied `POST_NOTIFICATIONS` gracefully without crashing).
   3. `NavigationService` owns `FusedLocationProviderClient` updates, Ferrostar route progression, active route snapshot persistence, phone TTS (if enabled), and Sidecar publishing.
   4. Watch commands (`STOP_NAV`, `SET_THEME`) only control an already-running session; a watch message must never attempt to cold-start a `location` foreground service from the background (blocked on Android 14+).
   5. Stop, arrival, permission revocation, or unrecoverable failure releases location subscriptions, publishes terminal session state to the watch, and stops the service.

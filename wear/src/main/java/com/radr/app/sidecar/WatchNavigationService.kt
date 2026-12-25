@@ -132,6 +132,7 @@ class WatchNavigationService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureChannel(this)
+        hideBridgedRideNotifications(applicationContext)
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
     }
 
@@ -442,7 +443,7 @@ class WatchNavigationService : Service() {
             state.sessionState == SessionState.OFF_ROUTE -> "Off route"
             state.sessionState == SessionState.REROUTING -> "Rerouting"
             state.distanceToManeuverMeters != null ->
-                "${HudFormatters.maneuverLabel(state.maneuverType, state.sessionState)} ${HudFormatters.distance(state.distanceToManeuverMeters, state.unitSystem)}"
+                "${HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)} ${HudFormatters.distance(state.distanceToManeuverMeters, state.unitSystem)}"
             else -> "Radr HUD active"
         }
 
