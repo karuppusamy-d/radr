@@ -150,6 +150,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val settings: StateFlow<RadrSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, RadrSettings())
     // False until DataStore has emitted once, so first-run UI (safety notice) never flashes for returning riders.
     val settingsLoaded: StateFlow<Boolean> = settingsRepo.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Null until read, because the default is on and a rider who turned it off must never see the ride above their lock screen.
+    val rideOnLockScreen: StateFlow<Boolean?> = settingsRepo.settings.map { it.rideOnLockScreen }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val studio: StateFlow<ThemeStudioState> = studioRepo.state.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeStudioState())
 
     // Phone map uses its own independent theme tokens and custom basemap configuration. Null until the saved settings are read.

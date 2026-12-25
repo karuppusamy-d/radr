@@ -70,8 +70,8 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, screenReceiver, screenEvents, ContextCompat.RECEIVER_NOT_EXPORTED)
         // Outside Compose, which pauses with the screen off, so a ride that ends then still gives up the lock screen.
         lifecycleScope.launch {
-            combine(appViewModel.isNavigating, appViewModel.settingsLoaded, appViewModel.settings) { riding, loaded, settings ->
-                if (loaded) riding && settings.rideOnLockScreen else null
+            combine(appViewModel.isNavigating, appViewModel.rideOnLockScreen) { riding, onLockScreen ->
+                onLockScreen?.let { riding && it }
             }.filterNotNull().collect(lockScreen::setAllowed)
         }
         lifecycleScope.launch {

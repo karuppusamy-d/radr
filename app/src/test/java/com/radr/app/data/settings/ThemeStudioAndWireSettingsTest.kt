@@ -186,4 +186,17 @@ class ThemeStudioAndWireSettingsTest {
         repo.toggleOverlay(MapOverlay.POIS)
         assertEquals(DEFAULT_MAP_OVERLAYS - MapOverlay.POIS, repo.settings.first().mapOverlays)
     }
+
+    @Test
+    fun rideShowsOnTheLockScreenUntilTheRiderTurnsItOff() = runTest {
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "lock-screen.preferences_pb") },
+        )
+        val repo = RadrPreferencesRepository(store)
+        assertTrue(repo.settings.first().rideOnLockScreen)
+
+        repo.setRideOnLockScreen(false)
+        assertFalse(repo.settings.first().rideOnLockScreen)
+    }
 }

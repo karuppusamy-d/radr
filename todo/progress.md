@@ -11,7 +11,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] With a paired Wear OS 7 watch, check that the phone's ride notification does not appear next to the watch app's own (`wear/src/main/java/com/radr/app/sidecar/RideNotificationBridging.kt`).
 - [ ] Decide whether to open Google Maps short links after asking the rider. Google's terms leave it unclear, so it is not built.
 - [ ] Test Unlock on the locked ride view on Android 7 (API 25) with a PIN set; it uses other window flags there and has only been unit tested (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
-- [ ] Cover open dialogs and sheets when the phone locks during a ride; they are separate windows, so one can show for a moment on waking (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
+- [ ] Cover open dialogs and sheets when the phone locks during a ride; they are separate windows, so one can show for a moment on waking, and the lock screen view is on by default (`app/src/main/java/com/radr/app/ui/ride/RideLockScreenController.kt`).
 - [ ] Make long offline routes need less memory. Bengaluru to Chennai (290 km) runs out on a 192 MB heap and is now refused as too far instead of crashing the app (`app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt`, `PmtilesRoutingProvider.kt`).
 - [ ] Open GPX files sent from other apps (`ShareReceiverActivity.kt`, `data/gpx/GpxCodec.kt`).
 - [ ] Plan routes with stops, which shared directions with stops need too (`domain/navigation/RoutingProvider.kt`).

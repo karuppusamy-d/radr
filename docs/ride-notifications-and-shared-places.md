@@ -20,7 +20,7 @@ Both switches are in Settings > Navigation & Rider.
 | Setting | Default | Effect |
 |---|---|---|
 | Keep Screen On | On | The phone does not sleep during a ride while Radr is open and unlocked |
-| Show Ride on Lock Screen | Off | If Radr was open when the phone was locked, waking it shows the ride above the lock screen |
+| Show Ride on Lock Screen | On | If Radr was open when the phone was locked, waking it shows the ride above the lock screen |
 
 - `RideLockScreenController` allows `MainActivity` above the lock screen only while a ride runs and the setting is on. While the phone is locked, `MainActivity` composes `LockedRideScreen` instead of the app: map, next turn, speed, remaining distance, arrival time, Unlock and End Ride. Saved places, search, account and the destination name are not there.
 - End Ride needs a second tap in both views, because the screen stays on and one stray touch in a pocket would end the ride.

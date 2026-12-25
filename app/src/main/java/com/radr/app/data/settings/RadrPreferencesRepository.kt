@@ -44,7 +44,7 @@ data class RadrSettings(
     val mapPromptSnoozedUntilMs: Long = 0L,
     val watchFreeRoamMap: Boolean = false,
     val keepScreenOn: Boolean = true,
-    val rideOnLockScreen: Boolean = false,
+    val rideOnLockScreen: Boolean = true,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
     val basemap: CustomBasemapConfig = CustomBasemapConfig(),
@@ -108,7 +108,7 @@ class RadrPreferencesRepository(
             mapPromptSnoozedUntilMs = prefs[KEY_MAP_PROMPT_SNOOZED_UNTIL] ?: 0L,
             watchFreeRoamMap = prefs[KEY_WATCH_FREE_ROAM] ?: false,
             keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: true,
-            rideOnLockScreen = prefs[KEY_RIDE_ON_LOCK_SCREEN] ?: false,
+            rideOnLockScreen = prefs[KEY_RIDE_ON_LOCK_SCREEN] ?: true,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
             basemap = CustomBasemapConfig(
