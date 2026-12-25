@@ -1,6 +1,6 @@
 # Ride Notifications, Lock Screen and Shared Places
 
-How a ride shows outside the app, and how places from other apps get in.
+How a ride shows outside the app, and how places from other apps get in. Sending places and trips out is in [map-controls-revamp.md](map-controls-revamp.md#sharing).
 
 ## Ride notification
 
@@ -24,7 +24,7 @@ Both switches are in Settings > Navigation & Rider.
 | Show Ride on Lock Screen | On | If Radr was open when the phone was locked, waking it shows the ride above the lock screen |
 
 - `RideLockScreenController` allows `MainActivity` above the lock screen only while a ride runs and the setting is on. While the phone is locked, `MainActivity` composes `LockedRideScreen` instead of the app: map, next turn, speed, remaining distance, arrival time, Unlock and End Ride. Saved places, search, account and the destination name are not there.
-- End Ride needs a second tap in both views, because the screen stays on and one stray touch in a pocket would end the ride.
+- End Ride needs a second step, because the screen stays on and one stray touch in a pocket would end the ride: a second tap above the lock screen, and a sheet with End ride and Keep riding in the open app.
 - Android keeps the permission to show above the lock screen when the app crashes or the phone rotates. A new controller therefore treats a locked phone as locked until the ride and the setting are known.
 - Android does not always tell an activity in front that the phone was locked or unlocked, so the controller also checks twice a second while Radr is on screen and a ride may show above the lock screen. It checks right before showing the content again and every 50 ms for the first second after that, because some phones report their lock late.
 - The activity content is hidden when the screen turns off and shown again after the first new frame, so the full app cannot flash above the lock screen. Open dialogs, sheets and menus are separate windows, so they are hidden in the same step.
@@ -48,7 +48,7 @@ Both switches are in Settings > Navigation & Rider.
 - A share that opens Radr waits up to 5 seconds for a GPS fix taken after it arrived, because until then a moving rider can look parked.
 - A share never starts, changes or ends a ride by itself. During a ride it asks first; a shared name only opens a search, and the ride goes on until the rider picks a result. While the rider is moving it waits until they stop. After 30 seconds without a new GPS fix, as in a car park, the last speed no longer counts, which also lifts the Motion Search Lockout. A rider who turned Motion Search Lockout off gets it at once.
 - A stop that a directions link only names is left out, because Radr has no coordinates for it, and the rider is told.
-- A live ride needs the rider near its first point. If a shared start is more than 200 m away, Start Navigation first plans the route again from where the rider is. A GPS fix older than 30 seconds does not count, so Radr asks the rider to try again.
+- A live ride needs the rider near its first point. If a shared start is more than 200 m away, Start first plans the route again from where the rider is. A GPS fix older than 30 seconds does not count, so Radr asks the rider to try again.
 - All input is untrusted: it is cut to 4 KB, coordinates are range checked, links must match a known host exactly, and control and text-direction characters are removed from names.
 
 ### GPX files

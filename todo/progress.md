@@ -20,7 +20,12 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Follow a GPX track exactly. Radr only plans its own route to the end of one (`data/gpx/GpxTrip.kt`).
 - [x] Plan routes with stops, also from shared directions (`docs/offline-routing-and-search.md`, "Routes with stops").
 - [ ] Remember which stops were visited when a ride is resumed after Android closed Radr. The saved route keeps all its stops, so a reroute right after resuming away from the line can go back to one already visited (`navigation/NavigationService.kt`, `data/navigation/ActiveRouteStore.kt`).
-- [ ] Let riders change the order of stops in the route preview (`ui/explore/ExploreScreen.kt`, `StopList`).
+- [x] Let riders change the order of stops (`ui/explore/StopEditor.kt`).
+- [x] Build phase 1 of the map controls: tap a place, place sheet, add stop by tapping, edit stops, share, layers tiles, compass (`docs/map-controls-revamp.md`).
+- [x] Build phase 2: ride controls, leave ride sheet, route options, nearby along the route (`docs/map-controls-revamp.md`).
+- [ ] Check the new map controls on a real phone: tapping small names with gloves, the ride buttons in sunlight, TalkBack with speech, sending a trip to WhatsApp, and Skip next stop and Go here instead during a ride. So far they ran only on a Pixel 10 emulator, without a Pro account or online routing.
+- [ ] Show search result distances in the rider's units. They are always in km, while the place and nearby sheets follow the setting (`data/navigation/SqliteGeocoder.kt`).
+- [ ] Offer Undo when Back or the cross closes a route with stops. The whole trip is dropped at once (`RadrAppViewModel.leaveDirections`).
 
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.
@@ -113,7 +118,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] M6C: Add plan comparison, Studio honor access and motorcycle preview presets with offline fallback and rerouting. See [Pro plans and ride styles](../docs/pro-plans-and-ride-styles.md).
 - [ ] Retry on-device Balanced when a downgrade lands during a native reroute; today that one reroute falls through to PMTiles and can fail without its coverage, and the next one recovers (`FallbackProviders.kt`).
 - [ ] Bind M6B purchases to `RadrApp(upgrade = ...)` per `docs/pro-plans-and-ride-styles.md`. Check pricing, pending, cancellation, restore and verified access changes with the combined implementation.
-- [ ] Check the Explore preview and Studio dialog on small screens (`RoutePreviewSheetTest` passes on a Pixel 10 emulator), and compare Curvy and Scenic on installed regional routes, including PMTiles fallback (`ui/explore/ExploreScreen.kt`, `ValhallaRouteRequest.kt`).
+- [ ] Check the Explore preview and Studio dialog on small screens (`TripSummaryTest` passes on a Pixel 10 emulator), and compare Curvy and Scenic on installed regional routes, including PMTiles fallback (`ui/explore/ExploreScreen.kt`, `ValhallaRouteRequest.kt`).
 - [ ] Milestone 6: Implement opt-in encrypted sync.
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
 - [x] Exercise publisher keys, private bucket emulation, host-only signed grants, 206 resume, expiry, a changed build, failed verification and offline routing from the installed pack with `tools/region-builder/infra/staging/smoke.sh` (see `docs/region-staging.md`).
