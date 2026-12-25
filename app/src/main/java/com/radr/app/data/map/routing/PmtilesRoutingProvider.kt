@@ -119,7 +119,8 @@ class PmtilesRoutingProvider(
             try {
                 routeWith(tiles)
             } catch (e: OutOfMemoryError) {
-                // A dense city can outgrow a small phone well below the long-trip distance.
+                // A dense city can outgrow a small phone well below the long-trip distance. The full graph would also pass for the smaller one.
+                cached = null
                 routeWith(nearEnds)
             }
         }

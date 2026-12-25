@@ -85,15 +85,18 @@ internal class BannedTurns(
         }
         for ((restriction, near) in nodes) {
             // Carriageways of one junction lie close together, so the nearest node may not have both roads.
-            for (node in near.sortedBy { distance(it, restriction) }) if (apply(restriction, node)) break
+            val nearest = near.sortedBy { distance(it, restriction) }
+            if (restriction.motorcycle) nearest.any { apply(restriction, it, RiderProfile.MOTORCYCLE) }
+            if (restriction.bicycle) nearest.any { apply(restriction, it, RiderProfile.BICYCLE) }
         }
     }
 
-    private fun apply(restriction: TurnRestriction, node: Int): Boolean {
+    // Each profile matches only roads it can use, or a footpath beside the road would take its ban.
+    private fun apply(restriction: TurnRestriction, node: Int, profile: RiderProfile): Boolean {
         val leaving = graph.adjEntry.copyOfRange(graph.adjStart[node], graph.adjStart[node + 1])
-        val from = closest(leaving.map { it xor 1 }, restriction.fromBearing, leaving = false) ?: return false
-        val to = closest(leaving.toList(), restriction.toBearing, leaving = true) ?: return false
-        val profiles = (if (restriction.motorcycle) MOTORCYCLE else 0) or (if (restriction.bicycle) BICYCLE else 0)
+        val from = closest(leaving.map { it xor 1 }, restriction.fromBearing, leaving = false, profile) ?: return false
+        val to = closest(leaving.toList(), restriction.toBearing, leaving = true, profile) ?: return false
+        val profiles = if (profile == RiderProfile.BICYCLE) BICYCLE else MOTORCYCLE
         for (exit in leaving) {
             if ((exit == to) == restriction.onlyThisTurn) continue
             fromAny[from] = true
@@ -102,14 +105,9 @@ internal class BannedTurns(
         return true
     }
 
-    private fun closest(states: List<Int>, wanted: Double, leaving: Boolean): Int? {
+    private fun closest(states: List<Int>, wanted: Double, leaving: Boolean, profile: RiderProfile): Int? {
         fun off(state: Int) = abs(ManeuverPlanner.normalize(bearing(state, leaving) - wanted))
-        return states.filter { graph.allows(it) && off(it) <= MATCH_BEARING_DEG }.minByOrNull(::off)
-    }
-
-    private fun RoadGraph.allows(state: Int): Boolean {
-        val oneway = edgeOneway[state ushr 1].toInt()
-        return oneway == 0 || (oneway > 0) == (state and 1 == 0)
+        return states.filter { graph.canTraverse(it ushr 1, it and 1 == 1, profile) && off(it) <= MATCH_BEARING_DEG }.minByOrNull(::off)
     }
 
     private fun distance(node: Int, r: TurnRestriction) = hypot(graph.nodeX[node] - r.x, graph.nodeY[node] - r.y)

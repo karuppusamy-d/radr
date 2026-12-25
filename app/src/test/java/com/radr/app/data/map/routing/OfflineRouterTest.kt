@@ -89,6 +89,22 @@ class OfflineRouterTest {
     }
 
     @Test
+    fun aFootpathBesideTheRoadDoesNotTakeItsBan() {
+        // Footpaths leave the crossroads closer to the ban's bearings than the roads do.
+        val lines = blocks + listOf(
+            road(1000.0 to 0.0, 1100.0 to -900.0, name = "Exit Path", roadClass = RoadClass.PEDESTRIAN),
+            road(100.0 to 100.0, 1000.0 to 0.0, name = "Entry Path", roadClass = RoadClass.PEDESTRIAN),
+        )
+        fun meters(from: Pair<Double, Double>, to: Pair<Double, Double>, vararg bans: TurnRestriction) =
+            route(lines, from, to, restrictions = bans.toList())!!.totalDistanceMeters
+        val west = 100.0 to 0.0
+        val north = 1000.0 to -500.0
+        assertTrue(meters(west, north, ban(1000.0, 0.0, from = 84.0, to = 6.0)) > meters(west, north) + 500)
+        val onlyLeft = ban(1000.0, 0.0, from = 84.0, to = 6.0, only = true)
+        assertEquals(meters(west, north), meters(west, north, onlyLeft))
+    }
+
+    @Test
     fun onlyStraightOnBansEveryOtherTurn() {
         val only = listOf(ban(1000.0, 0.0, from = 90.0, to = 90.0, only = true))
         assertTrue(route(blocks, 100.0 to 0.0, 1000.0 to -500.0, restrictions = only)!!.totalDistanceMeters > 700)

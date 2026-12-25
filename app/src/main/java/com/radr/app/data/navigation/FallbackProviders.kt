@@ -45,7 +45,7 @@ class FallbackRoutingProvider(
         val needsSubscription = style.requiresPro || stops.size > FREE_ONLINE_STOPS
         if (online != null && (!needsSubscription || access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
             val remote = online.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, style, stops)
-            if (remote.isSuccess && (!style.requiresPro || entitlement().hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
+            if (remote.isSuccess && (!needsSubscription || entitlement().hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
                 return remote
             }
         }

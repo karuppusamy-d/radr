@@ -264,6 +264,16 @@ class FallbackProvidersTest {
     }
 
     @Test
+    fun lossOfOnlineAccessDuringAHostedTripWithManyStopsUsesTheOfflineRoute() = runBlocking {
+        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        val hosted = FixedRouting(Result.success(online)) { access = free }
+        val native = FixedRouting(Result.success(offline))
+        val stops = List(FREE_ONLINE_STOPS + 1) { RouteStop(here, "Stop $it") }
+        val result = FallbackRoutingProvider(hosted, native, native) { access }.computeRoute(here, here, "Goal", RiderProfile.MOTORCYCLE, stops = stops).getOrThrow()
+        assertEquals("offline", result.routeId)
+    }
+
+    @Test
     fun downgradeDuringNativeRequestDiscardsPaidResult() = runBlocking {
         var access = free.copy(tier = RadrTier.PRO_LIFETIME)
         val native = FixedRouting(Result.success(online)) { access = free }
