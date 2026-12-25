@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -22,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -130,11 +130,12 @@ class MainActivity : ComponentActivity() {
             }
             val riding by appViewModel.isNavigating.collectAsStateWithLifecycle()
             val locked = lockScreen.isLocked
-            val view = LocalView.current
             // Above the lock screen the normal timeout applies, so a phone woken in a pocket goes dark again.
-            DisposableEffect(view, riding, settings.keepScreenOn, locked) {
-                view.keepScreenOn = riding && settings.keepScreenOn && !locked
-                onDispose { view.keepScreenOn = false }
+            val keepScreenOn = riding && settings.keepScreenOn && !locked
+            // Set on the window, because View.keepScreenOn stayed on after the ride ended.
+            DisposableEffect(keepScreenOn) {
+                if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             }
             val cover = lockScreen.coverGeneration
             LaunchedEffect(cover) {
