@@ -7,6 +7,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 ### Ride notifications, lock screen and shared places
 See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Test on real phones: the lock screen ride view on Samsung, Xiaomi, OPPO, vivo and OnePlus (some need an extra "show on lock screen" permission), Live Updates in Samsung's Now Bar, and battery use with the screen kept on.
+- [ ] On a real phone, check that the locked ride view stays on in a handlebar mount with Keep Screen On, and goes dark in a pocket (`app/src/main/java/com/radr/app/ui/ride/PocketSensor.kt`). A rider confirmed the fix on a Galaxy S25; a mount, rain on the sensor and other phones are still open.
 - [ ] Ask Samsung to approve Radr for the Now Bar. One UI shows other apps' Live Updates there only if they are on Samsung's list or the phone's developer option "Live notifications for all apps" is on (reported in https://github.com/nightscout/AndroidAPS/issues/5407). Do not use the hidden `android.ongoingActivityNoti.automation` extra: it skips that list and is reported to label the ride "Gemini Intelligence".
 - [ ] Share a location from Telegram, Signal and Google Messages on a real phone and compare it with `SharedLocationParserTest`. WhatsApp is confirmed.
 - [ ] With a paired Wear OS 7 watch, check that the phone's ride notification does not appear next to the watch app's own (`wear/src/main/java/com/radr/app/sidecar/RideNotificationBridging.kt`).

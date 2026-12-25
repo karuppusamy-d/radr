@@ -20,7 +20,7 @@ Both switches are in Settings > Navigation & Rider.
 
 | Setting | Default | Effect |
 |---|---|---|
-| Keep Screen On | On | The phone does not sleep during a ride while Radr is open and unlocked |
+| Keep Screen On | On | The phone does not sleep during a ride while Radr is open. Above the lock screen this needs the phone to be in the open, not in a pocket |
 | Show Ride on Lock Screen | On | If Radr was open when the phone was locked, waking it shows the ride above the lock screen |
 
 - `RideLockScreenController` allows `MainActivity` above the lock screen only while a ride runs and the setting is on. While the phone is locked, `MainActivity` composes `LockedRideScreen` instead of the app: map, next turn, speed, remaining distance, arrival time, Unlock and End Ride. Saved places, search, account and the destination name are not there.
@@ -28,7 +28,7 @@ Both switches are in Settings > Navigation & Rider.
 - Android keeps the permission to show above the lock screen when the app crashes or the phone rotates. A new controller therefore treats a locked phone as locked until the ride and the setting are known.
 - Android does not always tell an activity in front that the phone was locked or unlocked, so the controller also checks twice a second while Radr is on screen and a ride may show above the lock screen. It checks right before showing the content again and every 50 ms for the first second after that, because some phones report their lock late.
 - The activity content is hidden when the screen turns off and shown again after the first new frame, so the full app cannot flash above the lock screen. Open dialogs, sheets and menus are separate windows, so they are hidden in the same step.
-- Above the lock screen the phone's own screen timeout applies. Otherwise a message that wakes a phone in a pocket would leave the map lit.
+- Above the lock screen the proximity sensor decides (`PocketSensor.kt`). With nothing in front of it the screen stays on, as on a handlebar. Once it has been covered for five seconds the phone's own timeout applies, so a message that wakes a phone in a pocket does not leave the map lit. The timeout also applies on phones without that sensor, and when a case, a mount or water covers it.
 - Android has no public way to draw a map on the always-on display, and full-screen intents are reserved for calls and alarms.
 
 ## Shared places

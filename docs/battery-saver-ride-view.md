@@ -26,12 +26,12 @@ When a custom raster tile server or external MapLibre Style JSON basemap is acti
 
 ## Lock Screen Privacy
 
-Above the lock screen (`LockedRideScreen`), Battery Saver follows the same privacy rules as the locked ride view: destination names are stripped via `RadrFormat.publicRoadName`, saved pins and search stay hidden, and the first-ride setup dialog never opens above the keyguard. Tapping anywhere wakes `LockedRideScreen`; the outlined `Unlock` button requests the phone keyguard unlock. Above the lock screen, `FLAG_KEEP_SCREEN_ON` stays off so the phone's normal timeout still applies in a pocket.
+Above the lock screen (`LockedRideScreen`), Battery Saver follows the same privacy rules as the locked ride view: destination names are stripped via `RadrFormat.publicRoadName`, saved pins and search stay hidden, and the first-ride setup dialog never opens above the keyguard. Tapping anywhere wakes `LockedRideScreen`; the outlined `Unlock` button requests the phone keyguard unlock. With Keep Screen On, the screen also stays on above the lock screen while the phone is in the open; in a pocket its normal timeout applies ([ride-notifications-and-shared-places.md](ride-notifications-and-shared-places.md#screen-and-lock-screen)).
 
 ## Files
 
 - Settings and DataStore: `app/src/main/java/com/radr/app/data/settings/BatterySaverSettings.kt`, `app/src/main/java/com/radr/app/data/settings/RadrPreferencesRepository.kt`
-- Policy and UI: `app/src/main/java/com/radr/app/ui/ride/BatterySaverPolicy.kt`, `app/src/main/java/com/radr/app/ui/ride/BatterySaverRideView.kt`, `app/src/main/java/com/radr/app/ui/ride/ImmersiveBars.kt`, `app/src/main/java/com/radr/app/ui/ride/DimViewBrightness.kt`, `app/src/main/java/com/radr/app/map/MapLibreHudView.kt` (map movement)
+- Policy and UI: `app/src/main/java/com/radr/app/ui/ride/BatterySaverPolicy.kt`, `app/src/main/java/com/radr/app/ui/ride/BatterySaverRideView.kt`, `app/src/main/java/com/radr/app/ui/ride/ImmersiveBars.kt`, `app/src/main/java/com/radr/app/ui/ride/DimViewBrightness.kt`, `app/src/main/java/com/radr/app/ui/ride/PocketSensor.kt`, `app/src/main/java/com/radr/app/map/MapLibreHudView.kt` (map movement)
 - Integration: `app/src/main/java/com/radr/app/MainActivity.kt`, `app/src/main/java/com/radr/app/ui/RadrApp.kt`, `app/src/main/java/com/radr/app/ui/RadrAppViewModel.kt`, `app/src/main/java/com/radr/app/ui/explore/ExploreScreen.kt`, `app/src/main/java/com/radr/app/ui/ride/LockedRideScreen.kt`, `app/src/main/java/com/radr/app/ui/settings/SettingsScreens.kt`
 - Mockup: `docs/design/battery-saver-ride-view.html`
 - Tests: `app/src/test/java/com/radr/app/ui/ride/BatterySaverPolicyTest.kt`, `app/src/test/java/com/radr/app/ui/ride/ImmersiveBarsTest.kt`, `app/src/test/java/com/radr/app/ui/ride/DimViewBrightnessTest.kt`, `app/src/test/java/com/radr/app/map/FollowMotionTest.kt`
