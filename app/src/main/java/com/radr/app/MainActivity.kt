@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
             val cover = lockScreen.coverGeneration
             LaunchedEffect(cover) {
                 withFrameNanos {}
-                lockScreen.uncover(cover)
+                lockScreen.uncoverAndWatch(cover)
             }
 
             // Keeps the open tab and search across a lock, while the full app is off screen entirely.

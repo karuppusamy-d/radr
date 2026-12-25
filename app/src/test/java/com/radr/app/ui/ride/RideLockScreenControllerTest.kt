@@ -1,10 +1,16 @@
 package com.radr.app.ui.ride
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RideLockScreenControllerTest {
     // Like Android, keeps this permission when the app's own objects are gone.
     private class FakeWindow(override var isKeyguardLocked: Boolean = false, var aboveLock: Boolean = false) : LockWindow {
@@ -68,6 +74,35 @@ class RideLockScreenControllerTest {
         window.isKeyguardLocked = false
         controller.refresh()
         assertFalse(controller.isLocked || window.hidden)
+    }
+
+    @Test
+    fun `a lock reported just before the frame keeps the full app hidden`() {
+        val window = FakeWindow()
+        val controller = RideLockScreenController(window)
+        controller.setAllowed(true)
+        controller.onScreenOff()
+        controller.onShown()
+        window.isKeyguardLocked = true
+        controller.drawFrame()
+        assertTrue(controller.isLocked && window.hidden)
+        controller.drawFrame()
+        assertFalse(window.hidden)
+    }
+
+    @Test
+    fun `a lock reported just after the frame is noticed at once`() = runTest {
+        val window = FakeWindow()
+        val controller = RideLockScreenController(window)
+        controller.setAllowed(true)
+        controller.onScreenOff()
+        controller.onShown()
+        backgroundScope.launch { controller.uncoverAndWatch(controller.coverGeneration) }
+        runCurrent()
+        assertFalse(window.hidden)
+        window.isKeyguardLocked = true
+        advanceTimeBy(51)
+        assertTrue(controller.isLocked && window.hidden)
     }
 
     @Test

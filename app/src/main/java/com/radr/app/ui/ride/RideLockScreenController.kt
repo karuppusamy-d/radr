@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 
 // The parts of the activity window the lock screen rules act on.
 interface LockWindow {
@@ -85,8 +86,20 @@ class RideLockScreenController(private val window: LockWindow) {
     // A frame requested before the latest cover may still show the old content.
     fun uncover(generation: Int) {
         if (generation != liftedBy) return
+        // The phone may have locked since the cover came down, which needs a new cover and a new frame.
+        refresh()
+        if (generation != liftedBy) return
         covered = false
         window.setContentHidden(false)
+    }
+
+    // Some phones report their lock only after the screen is back on, so the first second is checked more closely.
+    suspend fun uncoverAndWatch(generation: Int) {
+        uncover(generation)
+        repeat(LATE_LOCK_CHECKS) {
+            delay(LATE_LOCK_CHECK_MS)
+            refresh()
+        }
     }
 
     fun requestUnlock() = window.requestUnlock(::refresh)
@@ -96,6 +109,11 @@ class RideLockScreenController(private val window: LockWindow) {
         window.setContentHidden(true)
         coverGeneration += 1
         liftedBy = coverGeneration
+    }
+
+    private companion object {
+        const val LATE_LOCK_CHECKS = 20
+        const val LATE_LOCK_CHECK_MS = 50L
     }
 }
 
