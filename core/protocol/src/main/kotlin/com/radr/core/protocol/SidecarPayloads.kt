@@ -65,6 +65,8 @@ data class SettingsPayload(
     @SerialName("hazards") val mirrorHazards: Boolean = true,
     @SerialName("bldg") val showBuildings: Boolean = true,
     @SerialName("freeRoam") val freeRoamMap: Boolean = false,
+    // BCP-47 per-app language override from the phone; null follows the watch system locale.
+    @SerialName("lang") val languageTag: String? = null,
 )
 
 @Serializable

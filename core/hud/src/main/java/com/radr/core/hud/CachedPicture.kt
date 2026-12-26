@@ -20,7 +20,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
@@ -30,7 +33,7 @@ import kotlinx.coroutines.withContext
 private const val CACHE_BYTES = 16 * 1024 * 1024
 private const val BYTES_PER_PIXEL = 4
 
-private data class PictureSlot(val key: Any, val size: IntSize)
+private data class PictureSlot(val key: Any, val size: IntSize, val layoutDirection: LayoutDirection, val locales: LocaleList)
 
 private val pictures = object : LruCache<PictureSlot, ImageBitmap>(CACHE_BYTES) {
     override fun sizeOf(key: PictureSlot, value: ImageBitmap): Int = value.width * value.height * BYTES_PER_PIXEL
@@ -40,18 +43,25 @@ private val pictures = object : LruCache<PictureSlot, ImageBitmap>(CACHE_BYTES) 
 @Composable
 fun CachedPicture(key: Any, placeholder: Color, modifier: Modifier = Modifier, draw: DrawScope.(TextMeasurer) -> Unit) {
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val slot = PictureSlot(key, size)
-    var picture by remember(slot) { mutableStateOf(pictures.get(slot)) }
     val density = LocalDensity.current
     val fonts = LocalFontFamilyResolver.current
+    val layoutDirection = LocalLayoutDirection.current
+    val locales = LocalLocaleList.current
+    val slot = PictureSlot(key, size, layoutDirection, locales)
+    var picture by remember(slot) { mutableStateOf(pictures.get(slot)) }
     val latestDraw by rememberUpdatedState(draw)
     LaunchedEffect(slot) {
         if (picture != null || size.width <= 0 || size.height <= 0) return@LaunchedEffect
         val drawing = latestDraw
         picture = withContext(Dispatchers.Default) {
             ImageBitmap(size.width, size.height).also { bitmap ->
-                val text = TextMeasurer(fonts, density, LayoutDirection.Ltr)
-                CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), size.toSize()) { drawing(text) }
+                val text = TextMeasurer(
+                    defaultFontFamilyResolver = fonts,
+                    defaultDensity = density,
+                    defaultLayoutDirection = layoutDirection,
+                    defaultLocaleList = locales,
+                )
+                CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), size.toSize()) { drawing(text) }
             }
         }.also { pictures.put(slot, it) }
     }
