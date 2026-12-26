@@ -78,7 +78,8 @@ class PlayEntitlementRepositoryTest {
             tokens += token
             verify(rider, token)
         }, cache,
-    ) { testScheduler.currentTime / 1000 }
+        now = { testScheduler.currentTime / 1000 },
+    )
 
     @Test
     fun pendingThenPurchasedVerifiesBeforeUnlockAndRefreshesToken() = runTest {

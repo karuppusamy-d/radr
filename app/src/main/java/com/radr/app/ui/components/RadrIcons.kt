@@ -10,8 +10,8 @@ import androidx.compose.ui.graphics.Color
 
 // Stroke icons transcribed from the prototype's 24px line icons, so no icon library dependency is needed.
 object RadrIcons {
-    private fun icon(name: String, vararg paths: String): ImageVector =
-        ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+    private fun icon(name: String, vararg paths: String, autoMirror: Boolean = false): ImageVector =
+        ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = autoMirror)
             .apply {
                 paths.forEach { d ->
                     addPath(
@@ -54,7 +54,7 @@ object RadrIcons {
     val Navigation by lazy { icon("navigation", poly("3 11 22 2 13 21 11 13 3 11", true)) }
     val Bookmark by lazy { icon("bookmark", "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z") }
     val Close by lazy { icon("close", line(18f, 6f, 6f, 18f), line(6f, 6f, 18f, 18f)) }
-    val Back by lazy { icon("back", line(19f, 12f, 5f, 12f), poly("12 19 5 12 12 5")) }
+    val Back by lazy { icon("back", line(19f, 12f, 5f, 12f), poly("12 19 5 12 12 5"), autoMirror = true) }
     val Map by lazy { icon("map", poly("1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6", true), line(8f, 2f, 8f, 18f), line(16f, 6f, 16f, 22f)) }
     val Settings by lazy {
         icon(
@@ -65,7 +65,7 @@ object RadrIcons {
     }
     val Trash by lazy { icon("trash", poly("3 6 5 6 21 6"), "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6", "M9 6V4h6v2") }
     val Clock by lazy { icon("clock", circle(12f, 12f, 10f), poly("12 6 12 12 16 14")) }
-    val ChevronRight by lazy { icon("chevron", poly("9 18 15 12 9 6")) }
+    val ChevronRight by lazy { icon("chevron", poly("9 18 15 12 9 6"), autoMirror = true) }
     val Upload by lazy { icon("upload", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", poly("17 8 12 3 7 8"), line(12f, 3f, 12f, 15f)) }
     val Download by lazy { icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", poly("7 10 12 15 17 10"), line(12f, 15f, 12f, 3f)) }
     val Database by lazy { icon("database", ellipse(12f, 5f, 9f, 3f), "M21 12c0 1.66-4 3-9 3s-9-1.34-9-3", "M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5") }
@@ -108,7 +108,7 @@ object RadrIcons {
         icon("key", "M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4")
     }
     val Mail by lazy { icon("mail", "M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", poly("22 6 12 13 2 6")) }
-    val LogOut by lazy { icon("logout", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", poly("16 17 21 12 16 7"), line(21f, 12f, 9f, 12f)) }
+    val LogOut by lazy { icon("logout", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", poly("16 17 21 12 16 7"), line(21f, 12f, 9f, 12f), autoMirror = true) }
     val Cloud by lazy { icon("cloud", "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z") }
     val Globe by lazy { icon("globe", circle(12f, 12f, 10f), line(2f, 12f, 22f, 12f), "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z") }
     val Edit by lazy { icon("edit", "M12 20h9", "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z") }
@@ -136,15 +136,15 @@ object RadrIcons {
     }
     val Moon by lazy { icon("moon", "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z") }
     val Share by lazy { icon("share", circle(18f, 5f, 3f), circle(6f, 12f, 3f), circle(18f, 19f, 3f), "M8.6 13.5l6.8 4", "M15.4 6.5l-6.8 4") }
-    val Directions by lazy { icon("directions", "M12 2l10 10-10 10L2 12z", "M9 15v-3a1 1 0 0 1 1-1h5", "M13 8.5l2.5 2.5L13 13.5") }
+    val Directions by lazy { icon("directions", "M12 2l10 10-10 10L2 12z", "M9 15v-3a1 1 0 0 1 1-1h5", "M13 8.5l2.5 2.5L13 13.5", autoMirror = true) }
     val Grip by lazy { icon("grip", line(5f, 9f, 19f, 9f), line(5f, 15f, 19f, 15f)) }
     val Options by lazy { icon("options", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6") }
     val Copy by lazy { icon("copy", "M9 9h12v12H9z", "M5 15H3V3h12v2") }
     val File by lazy { icon("file", "M14 2H6v20h12V6z", "M14 2v4h4") }
-    val Send by lazy { icon("send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4z") }
+    val Send by lazy { icon("send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4z", autoMirror = true) }
     val VolumeOff by lazy { icon("volume_off", poly("11 5 6 9 2 9 2 15 6 15 11 19 11 5", true), line(22f, 9f, 16f, 15f), line(16f, 9f, 22f, 15f)) }
     val Overview by lazy { icon("overview", circle(6f, 18.5f, 2.5f), circle(18f, 5.5f, 2.5f), "M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5") }
-    val Skip by lazy { icon("skip", poly("5 4 15 12 5 20 5 4", true), line(19f, 5f, 19f, 19f)) }
+    val Skip by lazy { icon("skip", poly("5 4 15 12 5 20 5 4", true), line(19f, 5f, 19f, 19f), autoMirror = true) }
     val ChevronUp by lazy { icon("chevron_up", poly("18 15 12 9 6 15")) }
     val ChevronDown by lazy { icon("chevron_down", poly("6 9 12 15 18 9")) }
     val Cube by lazy { icon("cube", "M12 2L3 7v10l9 5 9-5V7z", "M3 7l9 5 9-5", "M12 12v10") }

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
@@ -36,12 +37,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.radr.app.R
+import com.radr.app.data.account.AccountSyncBadge
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
@@ -54,6 +61,9 @@ import com.radr.app.data.share.SharedLocation
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteStop
+import com.radr.app.i18n.AppLanguage
+import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.LibraryViewModel.Companion.toSummary
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
@@ -90,9 +100,9 @@ import com.radr.app.ui.studio.StudioScreen
 import com.radr.app.ui.studio.StudioUpgradeDialog
 import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.upgrade.UpgradeDialog
+import com.radr.app.ui.i18n.planNameRes
 import com.radr.app.ui.upgrade.UpgradeUiState
 import com.radr.app.ui.upgrade.canEnterStudio
-import com.radr.app.ui.upgrade.planName
 import com.radr.core.protocol.UnitSystem
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -100,15 +110,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
-enum class RadrTab(val title: String, val icon: ImageVector) {
-    EXPLORE("Explore", RadrIcons.Map),
-    SAVED("Saved", RadrIcons.Bookmark),
-    SETTINGS("Settings", RadrIcons.Settings),
+enum class RadrTab(@StringRes val titleRes: Int, val icon: ImageVector) {
+    EXPLORE(R.string.tab_explore, RadrIcons.Map),
+    SAVED(R.string.tab_saved, RadrIcons.Bookmark),
+    SETTINGS(R.string.tab_settings, RadrIcons.Settings),
 }
 
 private const val WATCH_CHECK_MS = 5_000L
-
-private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; distracting controls lock during navigation at 8 km/h or more, unless a passenger unlocks them for that ride."
 
 @Composable
 fun RadrApp(
@@ -123,6 +131,7 @@ fun RadrApp(
     onStatusBarDarkIconsChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settings by app.settings.collectAsStateWithLifecycle()
     val settingsLoaded by app.settingsLoaded.collectAsStateWithLifecycle()
     val studio by app.studio.collectAsStateWithLifecycle()
@@ -141,7 +150,12 @@ fun RadrApp(
     val isNavigating by app.isNavigating.collectAsStateWithLifecycle()
     val isFreeRoamActive by app.isFreeRoamActive.collectAsStateWithLifecycle()
     val tick by app.liveTick.collectAsStateWithLifecycle()
-    val status by app.statusSummary.collectAsStateWithLifecycle()
+    val statusText by app.statusSummaryText.collectAsStateWithLifecycle()
+    val status = statusText.asString()
+    val overrideTag by AppLocales.overrideTag.collectAsStateWithLifecycle()
+    val currentLanguage = remember(overrideTag, context) {
+        AppLanguage.fromTag(overrideTag ?: AppLocales.currentOverrideTag(context))
+    }
     val plan by app.plan.collectAsStateWithLifecycle()
     val search by app.search.collectAsStateWithLifecycle()
     val place by app.place.collectAsStateWithLifecycle()
@@ -163,7 +177,7 @@ fun RadrApp(
     val rides by library.rides.collectAsStateWithLifecycle()
     val account by library.account.collectAsStateWithLifecycle()
     val accountLoaded by library.accountLoaded.collectAsStateWithLifecycle()
-    val accountSummary by library.accountSummary.collectAsStateWithLifecycle()
+    val accountSummary = remember(account, overrideTag, context) { account.toSummary(context) }
     val accountStatus by library.accountStatus.collectAsStateWithLifecycle()
     val accountStatusIsInfo by library.accountStatusIsInfo.collectAsStateWithLifecycle()
     val accountBusy by library.busy.collectAsStateWithLifecycle()
@@ -203,8 +217,12 @@ fun RadrApp(
     LaunchedEffect(Unit) { app.lockedPrompts.collect { lockedPromptTick += 1 } }
     LaunchedEffect(Unit) {
         // Undo only covers the last change, so a newer one replaces the offer.
-        app.tripChanges.collectLatest { change ->
-            val answer = snackbar.showSnackbar(change, actionLabel = "Undo".takeIf { app.canUndoTrip }, duration = SnackbarDuration.Long)
+        app.tripChangesText.collectLatest { change ->
+            val answer = snackbar.showSnackbar(
+                change.resolve(context),
+                actionLabel = resources.getString(R.string.app_undo).takeIf { app.canUndoTrip },
+                duration = SnackbarDuration.Long,
+            )
             if (answer == SnackbarResult.ActionPerformed) app.undoTrip()
         }
     }
@@ -249,18 +267,18 @@ fun RadrApp(
             pending != null && updated.fineLocationGranted -> {
                 app.startRide(pending.first, pending.second)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !updated.notificationsGranted) {
-                    app.notify("Notifications are off; active ride status may be hidden.")
+                    app.notify(resources.getString(R.string.app_notifications_off_notice))
                 }
             }
             pending != null -> {
                 if (resolvePermissionAction(false, true, fineLocationRationale()) == PermissionAction.OPEN_SETTINGS) {
                     showLocationSettingsDialog = true
                 } else {
-                    app.notify("Precise location is required for your position and turn-by-turn navigation.")
+                    app.notify(resources.getString(R.string.app_location_required_notice))
                 }
             }
             locationRequested && !updated.fineLocationGranted -> {
-                app.notify("Precise location is required for your position and turn-by-turn navigation.")
+                app.notify(resources.getString(R.string.app_location_required_notice))
             }
         }
     }
@@ -341,7 +359,7 @@ fun RadrApp(
     fun copyText(text: String) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Radr", text))
         // Newer Android versions show their own confirmation.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) app.notify("Copied")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) app.notify(resources.getString(R.string.app_copied))
     }
 
     LifecycleResumeEffect(Unit) {
@@ -506,7 +524,7 @@ fun RadrApp(
         if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
     }
 
-    val listNameById = remember(placeLists) { placeLists.associate { it.id to it.name } }
+    val listNameById = remember(placeLists, context, overrideTag) { placeLists.associate { it.id to it.displayName(context) } }
     val pinUis = pins.map { pin ->
         PinUi(
             id = pin.id,
@@ -543,7 +561,7 @@ fun RadrApp(
                                 openTab(item)
                             },
                             icon = { Icon(item.icon, contentDescription = null) },
-                            label = { Text(item.title) },
+                            label = { Text(stringResource(item.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -638,9 +656,9 @@ fun RadrApp(
                             onPassengerUnlock = app::setPassengerUnlocked,
                         ),
                         share = ShareActions(
-                            onSend = { if (!shareText(context, it)) app.notify("No app on this phone can send it.") },
-                            onCopy = { copyText(it.message) },
-                            onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify("Could not send the GPX file.") } },
+                            onSend = { if (!shareText(context, it)) app.notify(resources.getString(R.string.app_no_share_app)) },
+                            onCopy = { copyText(it.message(context)) },
+                            onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify(resources.getString(R.string.app_gpx_send_failed)) } },
                         ),
                         layers = MapLayerActions(
                             onSelectTheme = ::useTheme,
@@ -695,7 +713,11 @@ fun RadrApp(
                             workPin = workPin,
                             rides = rides,
                             units = settings.unitSystem,
-                            syncLabel = if (account.isSignedIn) account.syncBadge else if (account.isGuest) "Guest" else "Local Only",
+                            syncLabel = if (account.isSignedIn || account.isGuest) {
+                                account.syncBadge(context)
+                            } else {
+                                stringResource(R.string.account_badge_local_only)
+                            },
                             actions = SavedActions(
                                 onTab = { savedTab = it },
                                 onOpenPin = { pin ->
@@ -728,12 +750,14 @@ fun RadrApp(
                             diagnostics = SettingsDiagnostics(
                                 liveTicks = tick?.sequenceNumber ?: 0L,
                                 durableSnapshots = app.publishCount(),
-                                cloudEvents = account.lastSyncEpochMs?.let { "Last ${RadrFormat.clock(it)}" } ?: "None (local only)",
+                                cloudEvents = account.lastSyncEpochMs?.let {
+                                    stringResource(R.string.app_cloud_events_last, RadrFormat.clock(context, it))
+                                } ?: stringResource(R.string.app_cloud_events_none),
                                 regionCount = regions.size,
                                 phoneThemeLabel = studio.phoneActiveTokens.label,
                                 watchThemeLabel = studio.activeTokens.label,
                                 showProBadgeForStudio = showProBadgeForStudio,
-                                planName = entitlement.tier.planName,
+                                planName = stringResource(entitlement.tier.planNameRes()),
                             ),
                             actions = SettingsActions(
                                 onOpenSub = { settingsSub = it },
@@ -769,19 +793,34 @@ fun RadrApp(
                                 onRequestLocationPermission = ::requestLocationPermission,
                                 onRequestNotificationPermission = ::requestNotificationPermission,
                                 onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
+                                onLanguage = { language -> AppLocales.apply(context, language, activity) },
                             ),
                             contentPadding = innerPadding,
                             permissionState = permissionState,
+                            currentLanguage = currentLanguage,
                             accountContent = {
+                                val savedPlacesText = pluralStringResource(R.plurals.app_saved_places_count, pins.size, pins.size)
+                                val savedListsText = pluralStringResource(R.plurals.app_saved_lists_count, placeLists.size, placeLists.size)
+                                val unitsLabel = stringResource(
+                                    if (settings.unitSystem == UnitSystem.IMPERIAL) R.string.settings_units_imperial else R.string.settings_units_metric,
+                                )
                                 AccountScreen(
                                     account = account,
                                     pendingVerification = pendingVerification,
                                     passwordReset = passwordReset,
                                     scopeDetails = mapOf(
-                                        SyncScope.SAVED_PINS_ROUTES to "${pins.size} saved places in ${placeLists.size} lists",
-                                        SyncScope.THEMES_LAYERS to "Phone: ${studio.phoneActiveTokens.label} | Watch: ${studio.activeTokens.label}",
-                                        SyncScope.RIDER_WATCH_PREFS to "${RadrFormat.hudStyle(settings.hudStyle)}, ${if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial" else "Metric"}",
-                                        SyncScope.RIDE_HISTORY to "Optional private trip archive",
+                                        SyncScope.SAVED_PINS_ROUTES to stringResource(R.string.app_scope_saved_detail, savedPlacesText, savedListsText),
+                                        SyncScope.THEMES_LAYERS to stringResource(
+                                            R.string.app_scope_themes_detail,
+                                            studio.phoneActiveTokens.label,
+                                            studio.activeTokens.label,
+                                        ),
+                                        SyncScope.RIDER_WATCH_PREFS to stringResource(
+                                            R.string.app_scope_prefs_detail,
+                                            RadrFormat.hudStyle(context, settings.hudStyle),
+                                            unitsLabel,
+                                        ),
+                                        SyncScope.RIDE_HISTORY to stringResource(R.string.app_scope_rides_detail),
                                     ),
                                     status = accountStatus,
                                     statusIsInfo = accountStatusIsInfo,
@@ -926,13 +965,13 @@ fun RadrApp(
     if ((settingsLoaded && !settings.safetyNoticeAccepted) || showSafety) {
         AlertDialog(
             onDismissRequest = { if (settings.safetyNoticeAccepted) showSafety = false },
-            title = { Text("Rider Safety Notice") },
-            text = { Text(SAFETY_TEXT) },
+            title = { Text(stringResource(R.string.app_safety_dialog_title)) },
+            text = { Text(stringResource(R.string.app_safety_dialog_body)) },
             confirmButton = {
                 Button(onClick = {
                     showSafety = false
                     if (!settings.safetyNoticeAccepted) app.acceptSafetyNotice()
-                }) { Text("I Understand") }
+                }) { Text(stringResource(R.string.app_safety_dialog_confirm)) }
             },
         )
     }
@@ -940,19 +979,17 @@ fun RadrApp(
     if (showSignInToDownload && signInRegionId != null) {
         AlertDialog(
             onDismissRequest = { showSignInToDownload = false },
-            title = { Text("Sign in to download") },
-            text = {
-                Text(
-                    "Downloading ${app.regionName(signInRegionId)} needs a free account. It starts right after you sign in. You can keep riding with the online map as a guest.",
-                )
-            },
+            title = { Text(stringResource(R.string.app_sign_in_download_title)) },
+            text = { Text(stringResource(R.string.app_sign_in_download_body, app.regionName(signInRegionId))) },
             confirmButton = {
                 Button(onClick = {
                     openSettings(SettingsSub.ACCOUNT)
                     showSignInToDownload = false
-                }) { Text("Sign in") }
+                }) { Text(stringResource(R.string.app_sign_in_download_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { showSignInToDownload = false }) { Text("Not now") } },
+            dismissButton = {
+                TextButton(onClick = { showSignInToDownload = false }) { Text(stringResource(R.string.app_sign_in_download_dismiss)) }
+            },
         )
     }
     if (showStudioUpgradeDialog && entitlement.hasAccess(ProFeature.THEME_STUDIO)) {
@@ -977,16 +1014,16 @@ fun RadrApp(
     if (showLocationSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showLocationSettingsDialog = false },
-            title = { Text("Precise Location Required") },
-            text = { Text("Enable Precise location in App Settings for GPS position and turn-by-turn navigation.") },
+            title = { Text(stringResource(R.string.app_location_settings_title)) },
+            text = { Text(stringResource(R.string.app_location_settings_body)) },
             confirmButton = {
                 Button(onClick = {
                     showLocationSettingsDialog = false
                     openAppDetailsSettings(context)
-                }) { Text("Open Settings") }
+                }) { Text(stringResource(R.string.app_location_settings_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showLocationSettingsDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showLocationSettingsDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }

@@ -40,7 +40,7 @@ class RegionStagingSmokeTest {
         )
         val store = OfflineRegionStore(File(root, "maps"))
         val downloader = ResumableFileDownloader(storage, bufferBytes = 128)
-        val engine = RegionPackDownloadEngine(store, client, downloader) { 1L shl 30 }
+        val engine = RegionPackDownloadEngine(store, client, downloader, availableBytesProvider = { 1L shl 30 })
         val channel = UpdateCadence.QUARTERLY
         runBlocking {
             val entry = client.fetchCatalog().getOrThrow().regions.single()

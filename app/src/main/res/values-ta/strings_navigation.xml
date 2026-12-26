@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s நிமி</string>
+    <string name="unit_hr_short">%1$s மணி</string>
+    <string name="unit_hr_min_short">%1$s மணி %2$s நிமி</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">மோட்டார்சைக்கிள்</string>
+    <string name="nav_profile_bicycle">சைக்கிள்</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">திருப்ப HUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">தொடங்கு</string>
+    <string name="maneuver_turn_left">இடதுபுறம் திரும்பவும்</string>
+    <string name="maneuver_turn_right">வலதுபுறம் திரும்பவும்</string>
+    <string name="maneuver_slight_left">சற்று இடதுபுறம்</string>
+    <string name="maneuver_slight_right">சற்று வலதுபுறம்</string>
+    <string name="maneuver_sharp_left">கூர்மையான இடது</string>
+    <string name="maneuver_sharp_right">கூர்மையான வலது</string>
+    <string name="maneuver_uturn">யு-டர்ன்</string>
+    <string name="maneuver_merge">இணையவும்</string>
+    <string name="maneuver_merge_left">இடதுபுறம் இணையவும்</string>
+    <string name="maneuver_merge_right">வலதுபுறம் இணையவும்</string>
+    <string name="maneuver_keep_left">இடதுபுறம் செல்லவும்</string>
+    <string name="maneuver_keep_right">வலதுபுறம் செல்லவும்</string>
+    <string name="maneuver_fork">பிரிவுப் பாதை</string>
+    <string name="maneuver_enter_roundabout">ரவுண்டானாவில் நுழையவும்</string>
+    <string name="maneuver_exit_roundabout">ரவுண்டானாவிலிருந்து வெளியேறவும்</string>
+    <string name="maneuver_arrive">சேருமிடம்</string>
+    <string name="maneuver_arrive_at_stop">நிறுத்தத்தை அடைதல்</string>
+    <string name="maneuver_continue">தொடரவும்</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%2$s இல் %1$s</string>
+    <string name="nav_instruction_towards">%2$s நோக்கி %1$s</string>
+    <string name="nav_instruction_on">%2$s வழியே %1$s</string>
+    <string name="nav_instruction_onto">%2$s வழியே %1$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">வழித்தடம் மாறிவிட்டது. புதிய வழித்தடத்தைத் தேடுகிறோம்.</string>
+    <string name="tts_arrived">உங்கள் சேருமிடத்தை அடைந்துவிட்டீர்கள்.</string>
+    <string name="tts_arrive_at_stop">நிறுத்தத்தை அடைவீர்கள்</string>
+    <string name="tts_maneuver_turn_left">இடதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_turn_right">வலதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_slight_left">சற்று இடதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_slight_right">சற்று வலதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_sharp_left">கூர்மையாக இடதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_sharp_right">கூர்மையாக வலதுபுறம் திரும்பவும்</string>
+    <string name="tts_maneuver_straight">நேராகத் தொடரவும்</string>
+    <string name="tts_maneuver_uturn">யு-டர்ன் செய்யவும்</string>
+    <string name="tts_maneuver_roundabout">ரவுண்டானாவில் நுழையவும்</string>
+    <string name="tts_maneuver_exit_roundabout">ரவுண்டானாவிலிருந்து வெளியேறவும்</string>
+    <string name="tts_maneuver_merge">இணையவும்</string>
+    <string name="tts_maneuver_merge_left">இடதுபுறம் இணையவும்</string>
+    <string name="tts_maneuver_merge_right">வலதுபுறம் இணையவும்</string>
+    <string name="tts_maneuver_keep_left">இடதுபுறம் செல்லவும்</string>
+    <string name="tts_maneuver_keep_right">வலதுபுறம் செல்லவும்</string>
+    <string name="tts_maneuver_fork">பிரிவுப் பாதையில் செல்லவும்</string>
+    <string name="tts_maneuver_arrive">சேருமிடத்தை அடைவீர்கள்</string>
+    <string name="tts_now">இப்போது, %1$s.</string>
+    <string name="tts_now_onto">இப்போது, %2$s வழியே %1$s.</string>
+    <string name="tts_in_distance">%1$s தூரத்தில், %2$s.</string>
+    <string name="tts_in_distance_onto">%1$s தூரத்தில், %3$s வழியே %2$s.</string>
+    <string name="tts_action_only">%1$s.</string>
+    <string name="tts_action_onto">%2$s வழியே %1$s.</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="one">%1$s மீட்டர்</item>
+        <item quantity="other">%1$s மீட்டர்</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="one">%1$s கிலோமீட்டர்</item>
+        <item quantity="other">%1$s கிலோமீட்டர்</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="one">%1$s அடி</item>
+        <item quantity="other">%1$s அடி</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="one">%1$s மைல்</item>
+        <item quantity="other">%1$s மைல்</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">பயண வழிகாட்டுதல்கள்</string>
+    <string name="notif_channel_watch_map">வாட்ச் வரைபடம்</string>
+    <string name="notif_action_stop">நிறுத்து</string>
+    <string name="notif_action_end_ride">பயணத்தை முடி</string>
+    <string name="notif_action_mute">ஒலியடக்கு</string>
+    <string name="notif_action_unmute">ஒலியியக்கு</string>
+    <string name="notif_starting_navigation">வழிசெலுத்தல் தொடங்குகிறது</string>
+    <string name="notif_free_roam_title">வாட்ச் வரைபடம் இயக்கத்தில் உள்ளது</string>
+    <string name="notif_free_roam_text">உங்களைச் சுற்றியுள்ள வரைபடத்தை வாட்சுக்கு அனுப்புகிறது</string>
+    <string name="notif_navigating">வழிசெலுத்துகிறது</string>
+    <string name="notif_off_route">வழித்தடம் மாறிவிட்டது</string>
+    <string name="notif_looking_for_route">புதிய வழித்தடத்தைத் தேடுகிறது</string>
+    <string name="notif_gps_lost_title">GPS சிக்னல் துண்டிக்கப்பட்டது</string>
+    <string name="notif_gps_lost_text">சிக்னல் கிடைத்தவுடன் வழிகாட்டுதல்கள் தொடரும்</string>
+    <string name="notif_arrived">சேர்ந்துவிட்டீர்கள்</string>
+    <string name="notif_waiting_for_gps_title">GPS க்காகக் காத்திருக்கிறது</string>
+    <string name="notif_waiting_for_gps_text">முதல் சிக்னல் கிடைத்ததும் வழிகாட்டுதல்கள் தொடங்கும்</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">%1$s மீதமுள்ளது</string>
+    <string name="notif_summary_pair">%1$s, %2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">செயலற்ற நிலை</string>
+    <string name="nav_status_active">Radr வழிசெலுத்தல் இயக்கத்தில் உள்ளது</string>
+    <string name="nav_status_free_roam_active">வாட்ச் ஃப்ரீ-ரோம் வரைபடம் இயக்கத்தில் உள்ளது</string>
+    <string name="nav_status_perm_required">துல்லியமான இருப்பிட அனுமதி தேவை</string>
+    <string name="nav_status_perm_required_free_roam">வாட்ச் ஃப்ரீ-ரோம் வரைபடத்திற்குத் துல்லியமான இருப்பிட அனுமதி தேவை</string>
+    <string name="nav_status_perm_revoked">இருப்பிட அனுமதி நீக்கப்பட்டது</string>
+    <string name="nav_status_open_radr">வழிசெலுத்தலைத் தொடங்க Radr ஐத் திறக்கவும்</string>
+    <string name="nav_status_open_radr_free_roam">வாட்ச் ஃப்ரீ-ரோம் வரைபடத்தைத் தொடங்க Radr ஐத் திறக்கவும்</string>
+    <string name="nav_status_waiting_gps_fix">GPS சிக்னலுக்காகக் காத்திருக்கிறது (%1$s)</string>
+    <string name="nav_status_off_route">வழித்தடம் மாறிவிட்டது - %1$s</string>
+    <string name="nav_status_looking_for_route">புதிய வழித்தடத்தைத் தேடுகிறது</string>
+    <string name="nav_status_arrived">%1$s அடைந்துவிட்டீர்கள்</string>
+    <string name="nav_status_gps_lost">GPS இல்லை</string>
+    <string name="nav_status_next_turn">%2$s தூரத்தில் %1$s (%3$s)</string>
+    <string name="nav_status_default_route">வழித்தடம்</string>
+
+    <string name="nav_notice_replay_no_stop">மறுஒலிபரப்பு தன் சொந்த வழித்தடத்தைப் பின்பற்றுவதால் புதிய நிறுத்தத்தைச் சேர்க்க முடியாது.</string>
+    <string name="nav_notice_rerouting">புதிய வழித்தடம் கணக்கிடப்படுகிறது</string>
+    <string name="nav_notice_no_new_route">புதிய வழித்தடம் இன்னும் கிடைக்கவில்லை: %1$s</string>
+    <string name="nav_notice_no_route_short">வழித்தடம் இல்லை</string>
+    <string name="nav_notice_need_gps_skip_stop">நிறுத்தத்தைத் தவிர்க்க Radr க்கு GPS சிக்னல் தேவை.</string>
+    <string name="nav_notice_skip_stop_failed">%1$s தவிர்க்க முடியவில்லை. %2$s</string>
+    <string name="nav_notice_no_route_found">வழித்தடம் கிடைக்கவில்லை.</string>
+    <string name="nav_notice_already_arrived">இந்தப் பயணம் ஏற்கெனவே முடிந்துவிட்டது.</string>
+    <string name="nav_notice_already_on_trip">%1$s ஏற்கெனவே இந்தப் பயணத்தில் உள்ளது.</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="one">ஒரு பயணத்தில் அதிகபட்சம் %1$d நிறுத்தம் மட்டுமே இருக்கலாம்.</item>
+        <item quantity="other">ஒரு பயணத்தில் அதிகபட்சம் %1$d நிறுத்தங்கள் மட்டுமே இருக்கலாம்.</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">நிறுத்தத்தைச் சேர்க்க Radr க்கு GPS சிக்னல் தேவை.</string>
+    <string name="nav_notice_ride_ended">பயணம் முடிந்துவிட்டது.</string>
+    <string name="nav_notice_add_stop_failed">%1$s சேர்க்க முடியவில்லை. %2$s</string>
+    <string name="nav_added_stop">நிறுத்தம் %1$s ஆகச் சேர்க்கப்பட்டது</string>
+    <string name="nav_added_stop_extra_min">நிறுத்தம் %1$s ஆகச் சேர்க்கப்பட்டது, +%2$s நிமி</string>
+    <string name="nav_added_stop_no_extra_time">நிறுத்தம் %1$s ஆகச் சேர்க்கப்பட்டது, கூடுதல் நேரம் இல்லை</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">%1$s அகற்றப்பட்டது</string>
+    <string name="route_plan_updated">வழித்தடம் புதுப்பிக்கப்பட்டது</string>
+    <string name="route_plan_going_to">%1$s நோக்கிச் செல்கிறது</string>
+    <string name="route_plan_change_no_route">அந்த மாற்றத்திற்கு வழித்தடம் கிடைக்கவில்லை</string>
+    <string name="route_plan_location_unavailable">தற்போதைய இருப்பிடம் கிடைக்கவில்லை. இருப்பிட அனுமதியை வழங்கி GPS சிக்னலுக்காகக் காத்திருக்கவும்.</string>
+    <string name="route_plan_location_unavailable_short">தற்போதைய இருப்பிடம் கிடைக்கவில்லை</string>
+    <string name="route_plan_no_route_reason">வழித்தடம் கிடைக்கவில்லை. %1$s</string>
+    <string name="route_plan_retry_balanced">ஆஃப்லைன் வரைபடப் பகுதியைச் சரிபார்க்கவும் அல்லது சமநிலை வகையை முயற்சிக்கவும்.</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="one">%1$d நிறுத்தத்திற்கு மேற்பட்ட பயணங்களுக்கு வழி முழுவதும் பதிவிறக்கிய வரைபடங்கள் தேவை.</item>
+        <item quantity="other">%1$d நிறுத்தங்களுக்கு மேற்பட்ட பயணங்களுக்கு வழி முழுவதும் பதிவிறக்கிய வரைபடங்கள் தேவை.</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">ஆஃப்லைனில் மீண்டும் முயற்சிக்கவும்.</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">Stadia Maps API விசையோ பேக்எண்ட் ப்ராக்ஸியோ அமைக்கப்படவில்லை</string>
+    <string name="routing_valhalla_http_failed">Valhalla வழித்தடத் தேடல் தோல்வியடைந்தது (HTTP %1$d)</string>
+    <string name="routing_outside_downloaded_regions">பயணத்தின் ஒரு பகுதி பதிவிறக்கிய பகுதிகளுக்கு வெளியே உள்ளது</string>
+    <string name="routing_destination_too_far">ஆஃப்லைன் வழித்தடத்திற்குச் சேருமிடம் மிகவும் தொலைவில் உள்ளது</string>
+    <string name="routing_outside_installed_maps">தொடக்க இடமோ சேருமிடமோ நிறுவப்பட்ட ஆஃப்லைன் வரைபடங்களுக்கு வெளியே உள்ளது</string>
+    <string name="routing_no_road_route_offline">ஆஃப்லைன் வரைபடத்தில் சாலை வழித்தடம் கிடைக்கவில்லை</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (பாதையின் முடிவு)</string>
+    <string name="gpx_summary_inexact">இந்தக் கோப்பின் துல்லியமான கோட்டை Radr ஆல் பின்பற்ற முடியாது. இதன் முடிவான %1$s க்குத் தன் சொந்த வழித்தடத்தைத் திட்டமிட முடியும்.</string>
+    <string name="gpx_summary_single">%1$s க்கு Radr வழித்தடத்தைத் திட்டமிட முடியும்.</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="one">%1$d இடம். அதன் வழியே %2$s இல் முடியும் வகையில் Radr தன் சொந்த வழித்தடத்தைத் திட்டமிட முடியும்.</item>
+        <item quantity="other">%1$d இடங்கள். அவற்றின் வழியே %2$s இல் முடியும் வகையில் Radr தன் சொந்த வழித்தடத்தைத் திட்டமிட முடியும்.</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">அது உங்கள் தற்போதைய பயணத்தை முடித்துவிடும்.</string>
+    <string name="gpx_effect_uses_trial">திட்டமிடும்போது இந்த மாதத்தின் இலவச ஆன்லைன் கோரிக்கைகளில் ஒன்று பயன்படுத்தப்படலாம்.</string>
+    <string name="gpx_received_locked">GPX கோப்பு கிடைத்தது. நிறுத்தியதும் அது திறக்கும்.</string>
+    <string name="gpx_action_plan_route">வழித்தடம் அமை</string>
+    <string name="gpx_action_save_places">இடங்களைச் சேமி</string>
+    <string name="gpx_action_close">மூடு</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="one">Radr அதிகபட்சம் %1$d நிறுத்தத்தையே திட்டமிடும், எனவே மற்றவை தவிர்க்கப்பட்டன.</item>
+        <item quantity="other">Radr அதிகபட்சம் %1$d நிறுத்தங்களையே திட்டமிடும், எனவே மற்றவை தவிர்க்கப்பட்டன.</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="one">இணைப்பில் அதன் இருப்பிடம் இல்லாததால் %1$d நிறுத்தம் தவிர்க்கப்பட்டது.</item>
+        <item quantity="other">இணைப்பில் அவற்றின் இருப்பிடம் இல்லாததால் %1$d நிறுத்தங்கள் தவிர்க்கப்பட்டன.</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="one">%1$s (%2$d நிறுத்தத்துடன்)</item>
+        <item quantity="other">%1$s (%2$d நிறுத்தங்களுடன்)</item>
+    </plurals>
+    <string name="incoming_shared_location">பகிர்ந்த இடம்</string>
+    <string name="incoming_short_link_error">இந்தக் குறுகிய இணைப்பு அதன் இடத்தை மறைக்கிறது. அதற்குப் பதிலாக முகவரியையோ ஆயத்தொலைவுகளையோ ஒட்டவும்.</string>
+    <string name="incoming_unreadable_link_error">அந்த இணைப்பில் உள்ள இடத்தை Radr ஆல் கண்டறிய முடியவில்லை.</string>
+    <string name="incoming_received_locked">பகிர்ந்த இடம் கிடைத்தது. நிறுத்தியதும் அது திறக்கும்.</string>
+    <string name="incoming_unreadable_share">அந்தப் பகிர்வில் உள்ள இடத்தை Radr ஆல் கண்டறிய முடியவில்லை.</string>
+    <string name="incoming_short_link_title">இந்த இணைப்பு அதன் இடத்தை மறைக்கிறது</string>
+    <string name="incoming_short_link_body">குறுகிய இணைப்பு எங்கு செல்கிறது என்பது வரைபடச் சேவைக்கு மட்டுமே தெரியும். அதற்குப் பதிலாக அந்த இடத்தின் முகவரியையோ ஆயத்தொலைவுகளையோ நகலெடுத்து Radr தேடலில் ஒட்டவும்.</string>
+    <string name="incoming_shared_place_title">பகிர்ந்த இடம்</string>
+    <string name="incoming_effect_ends_ride">அங்கு சென்றால் உங்கள் தற்போதைய பயணம் முடிந்துவிடும்.</string>
+    <string name="incoming_effect_keeps_riding">தேடல் முடிவைத் தேர்ந்தெடுக்கும் வரை உங்கள் பயணம் தொடரும்.</string>
+    <string name="incoming_effect_uses_trial">வழித்தடத்தைத் திட்டமிடும்போது இந்த மாதத்தின் இலவச ஆன்லைன் கோரிக்கைகளில் ஒன்று பயன்படுத்தப்படலாம்.</string>
+    <string name="incoming_action_ok">சரி</string>
+    <string name="incoming_action_go_there">அங்கு செல்</string>
+    <string name="incoming_action_search">தேடு</string>
+    <string name="incoming_action_save">சேமி</string>
+    <string name="incoming_action_keep_riding">தொடர்ந்து பயணி</string>
+    <string name="incoming_action_plan_route">வழித்தடம் அமை</string>
+    <string name="incoming_action_close">மூடு</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">குறித்த இடம்</string>
+    <string name="place_area_type">பகுதி</string>
+    <string name="place_near_road">%1$s அருகில்</string>
+    <string name="place_detail_in">%2$s இல் %1$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">குறித்த இடம்</string>
+    <string name="share_trip_to">%1$s பயணம்</string>
+    <string name="share_trip_to_via">%1$s பயணம் (%2$s வழியாக)</string>
+    <string name="share_trip_unnamed_end">குறித்த இடம்</string>
+    <string name="share_trip_start">தொடக்கம்</string>
+</resources>

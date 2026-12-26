@@ -1,5 +1,7 @@
 package com.radr.app.data.map.routing
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.pmtiles.ArchiveKey
 import com.radr.app.data.map.pmtiles.MvtDecoder
@@ -14,6 +16,7 @@ import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.joinLegs
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CancellationException
@@ -38,7 +41,11 @@ import kotlin.math.sqrt
 class PmtilesRoutingProvider(
     sharedCoverage: OfflineMapCoverage? = null,
     private val regionFiles: () -> List<File>,
+    private val context: Context? = null,
 ) : RoutingProvider, Closeable {
+
+    private fun msg(resId: Int, fallback: String): String =
+        context?.let(AppLocales::localizedContext)?.getString(resId) ?: fallback
 
     private val coverage = sharedCoverage ?: OfflineMapCoverage(regionFiles)
     private val mutex = Mutex()
@@ -74,7 +81,7 @@ class PmtilesRoutingProvider(
             Result.failure(e)
         } catch (e: OutOfMemoryError) {
             // Dense roads can outgrow memory below the tile limit; the half-built graph is already unreachable here.
-            Result.failure(IllegalStateException("Destination is too far for offline routing", e))
+            Result.failure(IllegalStateException(msg(R.string.routing_destination_too_far, "Destination is too far for offline routing"), e))
         }
     }
 
@@ -88,7 +95,9 @@ class PmtilesRoutingProvider(
 
     private suspend fun routeLocked(origin: GeoPoint, destination: GeoPoint, label: String, profile: RiderProfile, heading: Double?, avoidHighways: Boolean): NavigationRoute {
         val archives = archivesFor(origin, destination)
-        if (archives.isEmpty()) throw IllegalStateException("Start or destination is outside the installed offline maps")
+        if (archives.isEmpty()) {
+            throw IllegalStateException(msg(R.string.routing_outside_installed_maps, "Start or destination is outside the installed offline maps"))
+        }
         val key = archives.map { it.key }
         val ox = WorldUnits.x(origin.longitude)
         val oy = WorldUnits.y(origin.latitude)
@@ -105,7 +114,7 @@ class PmtilesRoutingProvider(
             tiles = RoutingCorridor.tiles(z, ox, oy, dx, dy, marginM / mpu)
         }
         if (z < max(MIN_ZOOM, archives.maxOf { it.archive.header.minZoom }) || tiles.size > MAX_TILES) {
-            throw IllegalStateException("Destination is too far for offline routing")
+            throw IllegalStateException(msg(R.string.routing_destination_too_far, "Destination is too far for offline routing"))
         }
 
         // Every street along a long trip outgrows a small phone's memory, and only the ends need them.
@@ -127,7 +136,7 @@ class PmtilesRoutingProvider(
                 routeWith(nearEnds)
             }
         }
-        return route ?: throw IllegalStateException("No road route found in the offline map")
+        return route ?: throw IllegalStateException(msg(R.string.routing_no_road_route_offline, "No road route found in the offline map"))
     }
 
     // Tiles outside the detailed ones only contribute through roads.

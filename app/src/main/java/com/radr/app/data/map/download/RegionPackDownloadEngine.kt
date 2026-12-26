@@ -1,5 +1,7 @@
 package com.radr.app.data.map.download
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.map.InstalledRegionPack
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.ChecksumMismatchException
@@ -8,6 +10,8 @@ import com.radr.app.data.map.catalog.RegionDownloadGrant
 import com.radr.app.data.map.catalog.RegionPackCrypto
 import com.radr.app.data.map.catalog.RegionPackManifest
 import com.radr.app.data.map.catalog.UpdateCadence
+import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.RadrFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -21,7 +25,9 @@ class RegionPackDownloadEngine(
     private val catalogClient: RegionCatalogClient,
     private val fileDownloader: ResumableFileDownloader = ResumableFileDownloader(),
     private val availableBytesProvider: () -> Long,
+    private val context: Context? = null,
 ) {
+    private fun localized(): Context? = context?.let(AppLocales::localizedContext)
     suspend fun downloadAndInstall(
         manifest: RegionPackManifest,
         requiresWifi: Boolean = true,
@@ -37,10 +43,14 @@ class RegionPackDownloadEngine(
         val existingStaged = store.stagedBytesFor(manifest)
         val budget = store.checkStorageBudget(manifest, availableBytesProvider(), existingStaged)
         if (!budget.hasSufficientSpace) {
+            val ctx = localized()
+            val needMb = ctx?.let { RadrFormat.megabytes(it, budget.requiredBytes) } ?: formatMiB(budget.requiredBytes)
+            val freeMb = ctx?.let { RadrFormat.megabytes(it, budget.availableBytes) } ?: formatMiB(budget.availableBytes)
             throw InsufficientStorageException(
                 requiredBytes = budget.requiredBytes,
                 availableBytes = budget.availableBytes,
-                message = "Not enough free storage for ${manifest.displayName}. Needs ${formatMiB(budget.requiredBytes)}, only ${formatMiB(budget.availableBytes)} free.",
+                message = ctx?.getString(R.string.region_download_insufficient_storage, manifest.displayName, needMb, freeMb)
+                    ?: "Not enough free storage for ${manifest.displayName}. Needs $needMb, only $freeMb free.",
             )
         }
 
@@ -65,9 +75,14 @@ class RegionPackDownloadEngine(
                     fileNames = pendingSpecs.drop(start).map { it.filename },
                     channel = channel,
                 ).getOrThrow()
-                require(grant.regionId == manifest.regionId) { "Grant does not match ${manifest.regionId}" }
+                val ctx = localized()
+                require(grant.regionId == manifest.regionId) {
+                    ctx?.getString(R.string.region_download_grant_mismatch, manifest.regionId)
+                        ?: "Grant does not match ${manifest.regionId}"
+                }
                 require(grant.buildId == null || manifest.buildId == null || grant.buildId == manifest.buildId) {
-                    "Region build changed. Retry to fetch the current manifest."
+                    ctx?.getString(R.string.region_download_build_changed)
+                        ?: "Region build changed. Retry to fetch the current manifest."
                 }
                 return grant
             }
@@ -93,10 +108,15 @@ class RegionPackDownloadEngine(
                 )
 
                 suspend fun transfer() {
+                    val ctx = localized()
                     val presigned = grant.urlFor(spec.filename)
-                        ?: throw IOException("Download grant missing URL for ${spec.filename}")
+                        ?: throw IOException(
+                            ctx?.getString(R.string.region_download_missing_url, spec.filename)
+                                ?: "Download grant missing URL for ${spec.filename}",
+                        )
                     require(presigned.sha256 == null || presigned.sha256.equals(spec.sha256, ignoreCase = true)) {
-                        "Region file changed. Retry to fetch the current manifest."
+                        ctx?.getString(R.string.region_download_file_changed)
+                            ?: "Region file changed. Retry to fetch the current manifest."
                     }
                     fileDownloader.downloadFile(
                         url = presigned.url,
@@ -152,10 +172,16 @@ class RegionPackDownloadEngine(
 
                 currentCoroutineContext().ensureActive()
                 if (verifiedFile.exists() && !verifiedFile.delete()) {
-                    throw IOException("Failed to replace staged file ${spec.filename}")
+                    throw IOException(
+                        localized()?.getString(R.string.region_download_replace_failed, spec.filename)
+                            ?: "Failed to replace staged file ${spec.filename}",
+                    )
                 }
                 if (!partFile.renameTo(verifiedFile)) {
-                    throw IOException("Failed to mark ${spec.filename} verified in staging")
+                    throw IOException(
+                        localized()?.getString(R.string.region_download_verify_failed, spec.filename)
+                            ?: "Failed to mark ${spec.filename} verified in staging",
+                    )
                 }
                 completedBytesBeforeCurrent += spec.compressedBytes
             }

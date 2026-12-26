@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Maneuver labels (short uppercase for small watch screens and ongoing chip). -->
+    <string name="maneuver_left">இடது</string>
+    <string name="maneuver_right">வலது</string>
+    <string name="maneuver_slight_left">சற்று இட</string>
+    <string name="maneuver_slight_right">சற்று வல</string>
+    <string name="maneuver_sharp_left">கூர் இட</string>
+    <string name="maneuver_sharp_right">கூர் வல</string>
+    <string name="maneuver_straight">நேராக</string>
+    <string name="maneuver_uturn">யு-டர்ன்</string>
+    <string name="maneuver_roundabout">ரவுண்டானா</string>
+    <string name="maneuver_exit">வெளியேறு</string>
+    <string name="maneuver_merge_left">இணை இட</string>
+    <string name="maneuver_merge_right">இணை வல</string>
+    <string name="maneuver_merge">இணை</string>
+    <string name="maneuver_keep_left">இடது செல்</string>
+    <string name="maneuver_keep_right">வலது செல்</string>
+    <string name="maneuver_fork">பிரிவு</string>
+    <string name="maneuver_depart">புறப்படு</string>
+    <string name="maneuver_arrived">அடைந்தது</string>
+    <string name="maneuver_stop">நிறுத்தம்</string>
+    <string name="maneuver_dest">சேருமிடம்</string>
+    <string name="maneuver_route">வழி</string>
+
+    <!-- Units and telemetry formatting. -->
+    <string name="unit_m">m</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_ft">%1$s ft</string>
+    <string name="distance_mi">%1$s mi</string>
+    <string name="speed_kmh">%1$s km/h</string>
+    <string name="speed_mph">%1$s mph</string>
+    <string name="hud_telemetry_with_eta">%1$s | %2$s</string>
+
+    <!-- HUD styles and rider profiles. -->
+    <string name="hud_style_turn_only">திருப்ப HUD</string>
+    <string name="profile_bike">சைக்கிள்</string>
+    <string name="profile_moto">மோட்டோ</string>
+
+    <!-- Compass indicator. -->
+    <string name="hud_north">வ</string>
+    <string name="north_pip_cd">வடக்கு</string>
+
+    <!-- Screen modes. -->
+    <string name="screen_mode_always_on">எப்போதும் இயக்கு</string>
+    <string name="screen_mode_wake_for_turns">திருப்பங்களில் எழுப்பு</string>
+    <string name="screen_mode_watch_decides">வாட்ச் முடிவு</string>
+
+    <!-- Theme switcher. -->
+    <string name="theme_button_use">இடுக</string>
+    <string name="theme_button_current">தற்போது</string>
+    <string name="theme_button_sending">அனுப்புகிறது</string>
+    <string name="theme_button_offline">ஆஃப்லைன்</string>
+    <string name="theme_button_retry">மீண்டும்</string>
+    <string name="theme_cd_previous">முந்தைய தீம், %1$s</string>
+    <string name="theme_cd_next">அடுத்த தீம், %1$s</string>
+    <string name="theme_cd_current">தற்போதைய தீம், %1$s</string>
+    <string name="theme_cd_use">%1$s பயன்படுத்து</string>
+    <string name="theme_action_show_all">எல்லாத் தீம்களும்</string>
+    <string name="theme_page_count">%2$d இல் %1$d</string>
+    <string name="theme_phone_no_reply">ஃபோன் பதிலளிக்கவில்லை</string>
+    <string name="theme_list_title">எல்லாத் தீம்களும்</string>
+
+    <!-- Status banners and ambient notices. -->
+    <string name="status_gps_lost">GPS இல்லை</string>
+    <string name="status_reconnecting">மீண்டும் இணைகிறது\u2026</string>
+    <string name="status_hud_paused_tap">HUD இடைநிறுத்தம் - தொடர தட்டு</string>
+    <string name="status_off_route_waiting">வழி மாறியது - சிக்னலுக்குக் காத்திருப்பு</string>
+    <string name="status_rerouting">புதிய வழி\u2026</string>
+    <string name="status_delayed">தாமதம்</string>
+    <string name="status_stop_for_menu">பட்டியலுக்கு நிறுத்து</string>
+    <string name="ambient_reconnecting">இணைகிறது</string>
+    <string name="ambient_hud_paused">HUD இடைநிறுத்தம்</string>
+    <string name="ambient_off_route">வழி மாறியது</string>
+    <string name="ambient_rerouting">புதிய வழி</string>
+
+    <!-- Confirmation dialogs. -->
+    <string name="dialog_stop_free_roam_title">ஃப்ரீ-ரோமை நிறுத்தவா?</string>
+    <string name="dialog_end_nav_title">வழிசெலுத்தலை முடிக்கவா?</string>
+    <string name="dialog_stop_free_roam_body">ஃபோனிலிருந்து நேரலை வரைபடம் வருவதை நிறுத்தும்.</string>
+    <string name="dialog_end_nav_body">ஃபோன் இந்தப் பயணத்தை முடித்து வாட்ச் HUD ஐ அழிக்கும்.</string>
+
+    <!-- Main HUD screens. -->
+    <string name="cd_ride_controls_locked">நிறுத்தியதும் பயணக் கட்டுப்பாடுகள் திறக்கும்</string>
+    <string name="cd_show_ride_controls">பயணக் கட்டுப்பாடுகளைக் காட்டு</string>
+    <string name="hud_free_roam_badge">ஃப்ரீ-ரோம்</string>
+    <!-- Keep "Chase Radar" untranslated. -->
+    <string name="free_roam_switch_radar">சாலைகளைக் காட்ட அமைப்புகளில் Chase Radar க்கு மாறு</string>
+    <string name="free_roam_waiting_map">ஃபோன் GPS &amp; ஆஃப்லைன் வரைபடத்திற்குக் காத்திருக்கிறது\u2026</string>
+    <!-- Keep "Radr" untranslated. -->
+    <string name="idle_ready">Radr தயார்</string>
+    <string name="idle_start_on_phone">ஃபோனில் வழியைத் தொடங்கு</string>
+    <string name="idle_mode_profile">%1$s | %2$s</string>
+    <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
+    <string name="idle_notifications_off_aod">அறிவிப்புகள் இல்லை - AOD, HUD ஐ மூடலாம்</string>
+    <string name="signal_lost_title">சிக்னல் இல்லை</string>
+    <string name="signal_lost_body">பழைய திருப்பம் நீக்கப்பட்டது. அதிர்வு நிறுத்தப்பட்டது.</string>
+
+    <!-- Compact watch actions. -->
+    <string name="action_prefs">அமைப்பு</string>
+    <string name="action_theme">தீம்</string>
+    <string name="action_stop">நிறுத்து</string>
+    <string name="action_enable">இயக்கு</string>
+    <string name="action_done">முடிந்தது</string>
+    <string name="action_map">வரைபடம்</string>
+    <string name="action_back">பின்செல்</string>
+    <string name="action_stop_free_roam">ஃப்ரீ-ரோம் நிறுத்து</string>
+    <string name="action_end_ride">பயணத்தை முடி</string>
+
+    <!-- Controls and preferences screens. -->
+    <string name="controls_title">பயணக் கட்டுப்பாடு</string>
+    <string name="pref_title">விருப்பங்கள்</string>
+    <string name="pref_watch_theme">வாட்ச் தீம்</string>
+    <string name="pref_hud_style">HUD பாணி</string>
+    <string name="pref_synced_with_phone">ஃபோனுடன் ஒத்திசைந்தது</string>
+    <string name="pref_screen_on_rides">பயணங்களில் திரை</string>
+    <string name="pref_notifications_off">அறிவிப்புகள் இல்லை</string>
+    <!-- AOD means always-on display; keep "AOD" untranslated. -->
+    <string name="pref_needed_for_aod">AOD க்குத் தேவை</string>
+    <string name="pref_free_roam_map">ஃப்ரீ-ரோம் வரைபடம்</string>
+    <string name="pref_free_roam_on">வழிசெலுத்தல் இல்லாதது</string>
+    <string name="pref_free_roam_off">வழிசெலுத்தல் மட்டும்</string>
+    <string name="pref_wrist_haptics">மணிக்கட்டு அதிர்வு</string>
+    <string name="pref_wrist_haptics_on">திருப்ப அதிர்வு இயக்கம்</string>
+    <string name="pref_wrist_haptics_off">ஒலியடக்கம்</string>
+    <string name="pref_units">அலகுகள்</string>
+    <string name="pref_units_imperial">இம்பீரியல் (mi)</string>
+    <string name="pref_units_metric">மெட்ரிக் (km)</string>
+    <string name="pref_mirror_hazards">ஆபத்துப் பிரதிபலிப்பு</string>
+    <string name="pref_mirror_hazards_on">ரேடாரில் காட்டு</string>
+    <string name="pref_mirror_hazards_off">மறைக்கப்பட்டது</string>
+
+    <!-- Ongoing activity and foreground service notifications. -->
+    <string name="ongoing_free_roam_map">ஃப்ரீ-ரோம் வரைபடம்</string>
+    <string name="ongoing_maneuver_distance">%1$s %2$s</string>
+    <!-- Keep "Radr" and "HUD" untranslated. -->
+    <string name="ongoing_hud_active">Radr HUD இயக்கத்தில்</string>
+    <string name="notification_channel_hud">Radr வழிசெலுத்தல் HUD</string>
+    <string name="notification_hud_title">Radr HUD</string>
+    <string name="notification_hud_paused_title">Radr HUD இடைநிறுத்தம்</string>
+    <string name="notification_hud_paused_text">வழிசெலுத்தல் HUD ஐத் தொடர தட்டு</string>
+    <string name="notification_ride_active_title">Radr பயணம் இயக்கத்தில்</string>
+    <string name="notification_ride_active_text">வாட்ச் HUD ஐத் திறக்க தட்டு</string>
+</resources>

@@ -7,7 +7,6 @@ import com.radr.offline.valhalla.RideStyle
 import okio.Buffer
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -252,7 +251,7 @@ class BackendProxySeamTest {
         assertEquals("Marina", req.url.queryParameter("text"))
         assertEquals("6", req.url.queryParameter("size"))
         assertEquals("autocomplete", req.url.queryParameter("mode"))
-        assertEquals(Locale.getDefault().language, req.url.queryParameter("lang"))
+        assertEquals("en", req.url.queryParameter("lang"))
         assertEquals("13.06", req.url.queryParameter("focus.point.lat"))
         assertEquals("80.26", req.url.queryParameter("focus.point.lon"))
         assertNull(req.url.queryParameter("api_key"))

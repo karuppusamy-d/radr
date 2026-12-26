@@ -8,6 +8,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
+import java.util.Locale
 
 enum class TapSource { TRIP, RESULT, SAVED, POI, AREA }
 
@@ -26,11 +27,11 @@ data class MapTap(val point: GeoPoint, val place: TappedPlace? = null, val roadN
 internal data class TapCandidate(val layerId: String, val point: GeoPoint, val properties: Map<String, String>)
 
 // The rider's own markers win over the map's, and then the closest one wins: names overlap in busy streets.
-internal fun pickTapped(candidates: List<TapCandidate>, finger: GeoPoint): TappedPlace? =
+internal fun pickTapped(candidates: List<TapCandidate>, finger: GeoPoint, languageCode: String = "en"): TappedPlace? =
     candidates
         .filter { RadrMapLayers.baseId(it.layerId) in RadrMapLayers.TAP_LAYERS }
         .sortedWith(compareBy({ sourceOf(it.layerId) }, { ReplayNavigationEngine.haversineMeters(it.point, finger) }))
-        .firstNotNullOfOrNull { it.toPlace() }
+        .firstNotNullOfOrNull { it.toPlace(languageCode) }
 
 private fun sourceOf(layerId: String): TapSource = when (RadrMapLayers.baseId(layerId)) {
     RadrMapLayers.STOP_PINS, RadrMapLayers.DESTINATION_PIN -> TapSource.TRIP
@@ -40,20 +41,35 @@ private fun sourceOf(layerId: String): TapSource = when (RadrMapLayers.baseId(la
     else -> TapSource.POI
 }
 
-private fun TapCandidate.toPlace(): TappedPlace? {
+private fun nameKeysFor(languageCode: String): List<String> {
+    val lang = languageCode.trim().lowercase(Locale.ROOT).ifEmpty { "en" }
+    return if (lang == "en") {
+        listOf("name:en", "name_en", "name:latin", "name")
+    } else {
+        listOf("name:$lang", "name_$lang", "name:latin", "name:en", "name")
+    }
+}
+
+private fun TapCandidate.toPlace(languageCode: String): TappedPlace? {
     val source = sourceOf(layerId)
     if (source != TapSource.POI && source != TapSource.AREA) return TappedPlace(source, point)
     // OpenFreeMap puts the exact type in subclass, the downloaded regions in kind_detail or kind.
     val kind = listOf("subclass", "kind_detail", "kind", "class").firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) }
     val local = properties["name"]?.takeIf { it.isNotBlank() }
-    val name = listOf("name:en", "name_en", "name:latin").firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) } ?: local
+    val name = nameKeysFor(languageCode).firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) } ?: local
     // Many pumps and toilets have no name in OpenStreetMap, and their type says enough.
     if (name == null && kind == null) return null
     return TappedPlace(source, point, name, local.takeIf { it != name }, kind)
 }
 
 // Without [withPlace] it only names the road, which spares a dropped pin a search of every name layer.
-internal fun MapLibreMap.tapAt(latLng: LatLng, view: MapView, density: Float, withPlace: Boolean = true): MapTap {
+internal fun MapLibreMap.tapAt(
+    latLng: LatLng,
+    view: MapView,
+    density: Float,
+    withPlace: Boolean = true,
+    languageCode: String = "en",
+): MapTap {
     val finger = GeoPoint(latLng.latitude, latLng.longitude)
     val loaded = style?.takeIf { it.isFullyLoaded } ?: return MapTap(finger)
     val at = projection.toScreenLocation(latLng)
@@ -65,8 +81,8 @@ internal fun MapLibreMap.tapAt(latLng: LatLng, view: MapView, density: Float, wi
         queryRenderedFeatures(area, id).mapNotNull { it.toCandidate(id) }
     }
     val roads = ids.filter { RadrMapLayers.baseId(it) in ROAD_LAYERS }
-    val road = if (roads.isEmpty()) null else queryRenderedFeatures(area, *roads.toTypedArray()).firstNotNullOfOrNull { it.englishName() }
-    return MapTap(finger, pickTapped(candidates, finger), road)
+    val road = if (roads.isEmpty()) null else queryRenderedFeatures(area, *roads.toTypedArray()).firstNotNullOfOrNull { it.localizedName(languageCode) }
+    return MapTap(finger, pickTapped(candidates, finger, languageCode), road)
 }
 
 private const val TOUCH_RADIUS_DP = 22f
@@ -78,6 +94,6 @@ private fun Feature.toCandidate(layerId: String): TapCandidate? {
     return TapCandidate(layerId, GeoPoint(at.latitude(), at.longitude()), values)
 }
 
-private fun Feature.englishName(): String? = listOf("name:en", "name_en", "name:latin", "name").firstNotNullOfOrNull { key ->
+private fun Feature.localizedName(languageCode: String): String? = nameKeysFor(languageCode).firstNotNullOfOrNull { key ->
     if (hasNonNullValueForProperty(key)) getStringProperty(key)?.takeIf(String::isNotBlank) else null
 }

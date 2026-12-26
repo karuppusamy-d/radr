@@ -2,6 +2,7 @@ package com.radr.core.protocol
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.Locale
 
 @Serializable
 data class LayerStyleToken(
@@ -68,7 +69,7 @@ object SidecarColors {
     fun isValid(hex: String?): Boolean = hex != null && HEX.matches(hex)
 
     fun normalize(hex: String?, fallback: String): String =
-        if (isValid(hex)) hex!!.uppercase() else fallback.uppercase()
+        if (isValid(hex)) hex!!.uppercase(Locale.ROOT) else fallback.uppercase(Locale.ROOT)
 
     // Packs #RRGGBB into an opaque ARGB int for renderers without pulling Android Color into this module.
     fun toArgb(hex: String, alpha: Float = 1f): Int {
@@ -231,9 +232,9 @@ object ThemeCatalog {
         return if (key.startsWith(ThemeTokens.UNSAVED_CUSTOM_ID)) ThemeId.CUSTOM else ThemeId.UNKNOWN
     }
 
-    // Derives a stable CUSTOM_* key from a rider-entered name.
+    // Derives a stable CUSTOM_* key from a rider-entered name using Locale.ROOT so Turkish I does not collapse.
     fun customKeyFor(name: String): String {
-        val slug = name.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_').take(24)
+        val slug = name.uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9]+"), "_").trim('_').take(24)
         return ThemeTokens.CUSTOM_PREFIX + slug.ifEmpty { "THEME" }
     }
 }

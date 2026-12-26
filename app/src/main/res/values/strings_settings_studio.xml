@@ -1,0 +1,562 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared labels & enum display strings -->
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_close">Close</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_ok">OK</string>
+    <string name="common_open">Open</string>
+    <string name="common_refresh">Refresh</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_update">Update</string>
+    <string name="common_on">On</string>
+    <string name="common_off">Off</string>
+    <string name="common_all">All</string>
+    <string name="common_more_options">More options</string>
+    <string name="brand_radr_pro" translatable="false">Radr Pro</string>
+    <string name="badge_pro" translatable="false">PRO</string>
+    <string name="unit_km" translatable="false">km</string>
+    <string name="unit_mi" translatable="false">mi</string>
+
+    <string name="map_overlay_hazards_title">Speed Cameras &amp; Hazards</string>
+    <string name="map_overlay_hazards_desc">Hazard blips on the map and the watch radar</string>
+    <string name="map_overlay_buildings_title">3D Building Footprints</string>
+    <string name="map_overlay_buildings_desc">Extruded footprints in the 3D camera</string>
+    <string name="map_overlay_labels_title">Street &amp; Area Labels</string>
+    <string name="map_overlay_labels_desc">Road and place names</string>
+    <string name="map_overlay_bike_lanes_title">Bike Lanes &amp; Scenic Loops</string>
+    <string name="map_overlay_bike_lanes_desc">Cycleways and paths</string>
+    <string name="map_overlay_pois_title">Fuel, Emergency &amp; Rider Stops</string>
+    <string name="map_overlay_pois_desc">Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs</string>
+    <string name="map_overlay_pmtiles_bounds_title">Offline PMTiles Boundary</string>
+    <string name="map_overlay_pmtiles_bounds_desc">Outline of your downloaded regions</string>
+
+    <string name="map_base_style_oled_stealth_title">OLED Stealth</string>
+    <string name="map_base_style_oled_stealth_desc">Theme colors on true black</string>
+    <string name="map_base_style_slate_night_title">Slate Night</string>
+    <string name="map_base_style_slate_night_desc">Blue-gray night palette</string>
+    <string name="map_base_style_day_contrast_title">Day Contrast</string>
+    <string name="map_base_style_day_contrast_desc">Light map for bright sun</string>
+
+    <string name="map_layer_preset_stealth_hud">Stealth HUD</string>
+    <string name="map_layer_preset_moto_touring">Moto Touring</string>
+    <string name="map_layer_preset_urban_bike">Urban Bike</string>
+    <string name="map_layer_preset_daylight">Daylight</string>
+
+    <string name="app_theme_mode_auto">Auto</string>
+    <string name="app_theme_mode_light">Light</string>
+    <string name="app_theme_mode_dark">Dark</string>
+
+    <string name="app_seed_emerald">Emerald</string>
+    <string name="app_seed_cyan">Cyan</string>
+    <string name="app_seed_amber">Amber</string>
+    <string name="app_seed_violet">Violet</string>
+
+    <string name="basemap_source_automatic_title">Automatic</string>
+    <string name="basemap_source_automatic_desc">Your downloaded regions, and OpenFreeMap online everywhere else</string>
+    <string name="basemap_source_custom_pmtiles_title">Custom .pmtiles</string>
+    <string name="basemap_source_custom_pmtiles_desc">Local or remote Protomaps .pmtiles archive</string>
+    <string name="basemap_source_tile_server_title">Custom Tile Server</string>
+    <string name="basemap_source_tile_server_desc">Vector style JSON, TileJSON, or XYZ raster tile URL</string>
+
+    <string name="tile_server_kind_vector_title">Style JSON / XYZ</string>
+    <string name="tile_server_kind_vector_desc">Complete MapLibre style JSON URL or vector {z}/{x}/{y} tiles</string>
+    <string name="tile_server_kind_tilejson_title">Vector TileJSON</string>
+    <string name="tile_server_kind_tilejson_desc">TileJSON URL for a Protomaps v4 vector tile source</string>
+    <string name="tile_server_kind_raster_title">XYZ Raster</string>
+    <string name="tile_server_kind_raster_desc">PNG/WebP {z}/{x}/{y} tiles (Theme Studio layer recoloring off)</string>
+
+    <string name="battery_saver_delay_off">Off</string>
+    <string name="battery_saver_delay_15s">15 s</string>
+    <string name="battery_saver_delay_30s">30 s</string>
+    <string name="battery_saver_delay_60s">60 s</string>
+
+    <string name="battery_saver_layout_wireframe_title">Wireframe Map</string>
+    <string name="battery_saver_layout_wireframe_short">Wireframe</string>
+    <string name="battery_saver_layout_turn_only_title">Turn-Only Minimal</string>
+    <string name="battery_saver_layout_turn_only_short">Turn-Only</string>
+    <string name="battery_saver_layout_corridor_title">Corridor Strip</string>
+    <string name="battery_saver_layout_corridor_short">Corridor</string>
+
+    <string name="dim_map_motion_smooth">Smooth</string>
+    <string name="dim_map_motion_10ps">10 a second</string>
+    <string name="dim_map_motion_1ps">Once a second</string>
+
+    <string name="sync_scope_saved_pins_routes">Saved Pins &amp; Routes</string>
+    <string name="sync_scope_themes_layers">Custom Themes &amp; Map Layers</string>
+    <string name="sync_scope_rider_watch_prefs">Rider &amp; Watch HUD Prefs</string>
+    <string name="sync_scope_ride_history">Ride History Log</string>
+
+    <string name="account_badge_sign_in_again">Sign In Again</string>
+    <string name="account_badge_synced">Synced</string>
+    <string name="account_badge_signed_in">Signed In</string>
+    <string name="account_badge_guest">Guest</string>
+    <string name="account_badge_local_only">Local Only</string>
+
+    <string name="theme_target_phone">Phone map</string>
+    <string name="theme_target_watch">Watch HUD</string>
+
+    <string name="tier_name_free">Free</string>
+    <string name="tier_name_lifetime">Lifetime Offline</string>
+    <string name="tier_name_subscription">Pro subscription</string>
+
+    <string name="theme_inspiration_atlas_day">Clean Daylight Street Map</string>
+    <string name="theme_inspiration_atlas_night">Calm Night Street Map</string>
+    <string name="theme_inspiration_dusk_slate">Classic City Street Map</string>
+    <string name="theme_inspiration_phosphor">Green CRT Terminal Glow</string>
+    <string name="theme_inspiration_voltage">Electric Neon City</string>
+    <string name="theme_inspiration_synthwave">80s Neon Coastal Sunset</string>
+    <string name="theme_inspiration_wireframe">Cyan Vector Hologram</string>
+    <string name="theme_inspiration_pit_lane">Track Day Telemetry</string>
+    <string name="theme_inspiration_lapis">Carved Stone Relic Map</string>
+    <string name="theme_inspiration_deep_sweep">Emerald Sonar Scope</string>
+    <string name="theme_inspiration_wet_asphalt">Rain-Wet Street Lights</string>
+    <string name="theme_inspiration_moonless">Night-Vision Optics</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_sub_account">Account &amp; Cloud Sync</string>
+    <string name="settings_sub_offline_maps">Offline Maps</string>
+    <string name="settings_sub_basemaps">Custom Basemaps</string>
+    <string name="settings_sub_studio">Theme Studio</string>
+    <string name="settings_sub_nav">Navigation &amp; Rider</string>
+    <string name="settings_sub_watch">Watch Sidecar &amp; HUD</string>
+    <string name="settings_sub_developer">Developer Options</string>
+    <string name="settings_sub_attribution">Attribution &amp; Privacy</string>
+
+    <string name="settings_current_plan">Current plan - %1$s</string>
+    <string name="settings_section_maps_appearance">Maps &amp; Appearance</string>
+    <string name="settings_offline_maps_none">Nothing downloaded - using the online map</string>
+    <plurals name="settings_offline_maps_count">
+        <item quantity="one">%1$d region downloaded</item>
+        <item quantity="other">%1$d regions downloaded, used together</item>
+    </plurals>
+    <string name="settings_basemap_auto_subtitle">Automatic: downloaded regions, then OpenFreeMap</string>
+    <string name="settings_basemap_custom_pmtiles_subtitle">Custom .pmtiles</string>
+    <string name="settings_basemap_tile_server_fallback">Custom Tile Server</string>
+    <string name="settings_basemap_row_subtitle">%1$s | PMTiles &amp; tile servers</string>
+    <string name="settings_theme_studio_subtitle">Phone: %1$s | Watch: %2$s</string>
+    <string name="settings_app_theme_title">App Theme</string>
+    <string name="settings_app_theme_auto_subtitle">Follows system (%1$s) and syncs Atlas Day / Night</string>
+    <string name="settings_app_theme_manual_subtitle">Syncs Atlas Day / Night when on Atlas map theme</string>
+    <string name="settings_seed_color_title">Dynamic Seed Color</string>
+    <string name="settings_seed_color_subtitle">Adapts buttons, chips &amp; navigation bar</string>
+    <string name="settings_seed_color_cd">%1$s seed</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_dialog_title">Choose language</string>
+
+    <string name="settings_section_riding_watch">Riding &amp; Watch</string>
+    <string name="settings_units_imperial">Imperial (mi)</string>
+    <string name="settings_units_metric">Metric (km)</string>
+    <string name="settings_nav_subtitle">%1$s | %2$s | TTS %3$s</string>
+    <string name="settings_free_roam_on">Free-Roam On</string>
+    <string name="settings_free_roam_off">Nav Only</string>
+    <string name="settings_watch_none">No watch</string>
+    <string name="settings_watch_checking">Checking\u2026</string>
+    <string name="settings_watch_subtitle">%1$s | %2$s | %3$s</string>
+
+    <string name="settings_section_tools_advanced">Tools &amp; Advanced</string>
+    <string name="settings_developer_subtitle">Route replay (%1$s), GPX tools &amp; Sidecar diagnostics</string>
+    <string name="settings_safety_notice_title">Rider Safety Notice</string>
+    <string name="settings_safety_notice_subtitle">Review hands-free operating terms</string>
+    <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar &amp; privacy</string>
+    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+
+    <string name="settings_nav_section_profile">Routing Profile</string>
+    <string name="settings_profile_motorcycle_title">Motorcycle</string>
+    <string name="settings_profile_motorcycle_subtitle">Valhalla motorcycle costing, higher-speed haptic lead times</string>
+    <string name="settings_profile_bicycle_title">Bicycle / E-Bike</string>
+    <string name="settings_profile_bicycle_subtitle">Prefers bike lanes, avoids expressways, shorter haptic windows</string>
+    <string name="settings_selection_active">Active</string>
+    <string name="settings_selection_selected">Selected</string>
+    <string name="settings_selection_use">Use</string>
+    <string name="settings_nav_section_units_audio">Units, Audio &amp; Safety</string>
+    <string name="settings_distance_units_title">Distance Units</string>
+    <string name="settings_distance_units_subtitle">Synced live to the watch via /radr/v1/settings</string>
+    <string name="settings_tts_title">Helmet Voice TTS</string>
+    <string name="settings_tts_subtitle">Transient audio ducking for Bluetooth helmet intercoms</string>
+    <string name="settings_motion_lockout_title">Lock Controls While Riding</string>
+    <string name="settings_motion_lockout_subtitle">Lock search, places and map edits during navigation at 8 km/h or more; passengers can unlock for the ride</string>
+    <string name="settings_nav_section_screen">Screen During Rides</string>
+    <string name="settings_keep_screen_on_title">Keep Screen On</string>
+    <string name="settings_keep_screen_on_subtitle">Stops the phone sleeping during a ride; uses more battery</string>
+    <string name="settings_ride_lock_screen_title">Show Ride on Lock Screen</string>
+    <string name="settings_ride_lock_screen_subtitle">Anyone holding the phone can see your route or end the ride.</string>
+    <string name="settings_battery_saver_title">Battery Saver Ride View</string>
+    <string name="settings_battery_saver_subtitle">Dims to pure black when idle during a ride and brightens before turns. Tap anywhere to return. Best on OLED screens.</string>
+    <string name="settings_battery_saver_delay_label">Auto-dim delay</string>
+    <string name="settings_battery_saver_layout_label">Dimmed layout</string>
+    <string name="settings_dim_map_motion_label">Map movement between turns</string>
+    <string name="settings_dim_map_motion_note">Fewer updates use less battery. The map always moves smoothly near a turn.</string>
+
+    <string name="settings_watch_disconnected">No watch connected</string>
+    <string name="settings_watch_checking_long">Checking watch\u2026</string>
+    <string name="settings_watch_status_confirmed">Connected via Wearable Data Layer v1 (bidirectional prefs)</string>
+    <string name="settings_watch_status_paired">Paired; open Radr on the watch if the HUD stays idle</string>
+    <string name="settings_watch_status_install">Install Radr on a paired Wear OS watch and keep Bluetooth on</string>
+    <string name="settings_watch_section_free_roam">Watch Free-Roam Minimap</string>
+    <string name="settings_watch_free_roam_title">Show Map Without Navigation</string>
+    <string name="settings_watch_free_roam_subtitle">Streams live heading-up road minimap to the watch while idle (runs phone GPS service; uses extra battery)</string>
+    <string name="settings_watch_section_hud_layout">Watch HUD Layout</string>
+    <string name="settings_watch_chase_title">Chase Radar</string>
+    <string name="settings_watch_chase_subtitle">Heading-up vector roads, glowing route ribbon, north pip</string>
+    <string name="settings_watch_turn_only_title">Minimal Turn-Only HUD</string>
+    <string name="settings_watch_turn_only_subtitle">Oversized maneuver arrow and distance for maximum battery</string>
+    <string name="settings_watch_camera_3d_title">3D Chase Camera Pitch</string>
+    <string name="settings_watch_camera_3d_subtitle">Angled horizon perspective with 3D buildings on phone &amp; watch</string>
+    <string name="settings_watch_section_guidance">Wrist Guidance &amp; Safety</string>
+    <string name="settings_watch_haptics_title">Directional Wrist Haptics</string>
+    <string name="settings_watch_haptics_subtitle">Speed-aware advance (~8 s) and imminent (~3 s) pulses</string>
+    <string name="settings_watch_mirror_hazards_title">Mirror Hazards on Radar</string>
+    <string name="settings_watch_mirror_hazards_subtitle">Project hazard blips onto the watch corridor</string>
+    <string name="settings_watch_section_permissions">Permissions &amp; Background</string>
+    <string name="settings_perm_location_title">Precise Location</string>
+    <string name="settings_perm_granted">Granted</string>
+    <string name="settings_perm_location_coarse">Approximate only</string>
+    <string name="settings_perm_location_required">Required</string>
+    <string name="settings_perm_allow">Allow</string>
+    <string name="settings_perm_notifications_title">Ride Notifications</string>
+    <string name="settings_perm_battery_title">Battery Optimization</string>
+    <string name="settings_perm_battery_unrestricted">Unrestricted</string>
+    <string name="settings_perm_battery_optimized">Optimized - tap to allow background sync</string>
+
+    <string name="settings_dev_section_sim">Simulation &amp; Testing</string>
+    <string name="settings_dev_replay_title">Enable Route Replay</string>
+    <string name="settings_dev_replay_subtitle">Show the simulated GPS Replay button on route preview sheets</string>
+    <string name="settings_dev_section_tools">Routes &amp; Data Tools</string>
+    <string name="settings_dev_import_gpx_title">Import GPX Route File</string>
+    <string name="settings_dev_import_gpx_subtitle">Add GPX waypoints and track end points to Saved Places</string>
+    <string name="settings_dev_section_diagnostics">Sidecar Link Diagnostics</string>
+    <string name="settings_dev_stat_live_ticks">Live ticks sent (this ride)</string>
+    <string name="settings_dev_stat_live_ticks_value">%1$d RPCs</string>
+    <string name="settings_dev_stat_snapshots">Durable snapshots</string>
+    <string name="settings_dev_stat_snapshots_value">%1$d DataItems</string>
+    <string name="settings_dev_stat_cloud_events">Cloud sync events</string>
+    <string name="settings_dev_stat_regions">Downloaded regions</string>
+    <string name="settings_dev_force_resync">Force Full Watch Resync</string>
+
+    <string name="attribution_label_map_data">Map Data</string>
+    <string name="attribution_value_map_data">(c) OpenStreetMap contributors (ODbL)</string>
+    <string name="attribution_label_offline_basemap">Offline Basemap</string>
+    <string name="attribution_value_offline_basemap">Protomaps PMTiles basemap</string>
+    <string name="attribution_label_online_basemap">Online Basemap</string>
+    <string name="attribution_value_online_basemap" translatable="false">OpenFreeMap (c) OpenMapTiles</string>
+    <string name="attribution_label_map_renderer">Map Renderer</string>
+    <string name="attribution_value_map_renderer" translatable="false">MapLibre Native 13.8.0 (BSD-2-Clause)</string>
+    <string name="attribution_label_map_font">Map Font</string>
+    <string name="attribution_value_map_font">Noto Sans glyphs (SIL Open Font License 1.1)</string>
+    <string name="attribution_label_nav_core">Navigation Core</string>
+    <string name="attribution_value_nav_core" translatable="false">Ferrostar 0.61.0 (BSD-3-Clause)</string>
+    <string name="attribution_label_routing_search">Routing &amp; Search</string>
+    <string name="attribution_value_routing_search">Valhalla / Pelias (offline packs + optional online fallback)</string>
+    <string name="attribution_line_format">%1$s: %2$s</string>
+    <string name="attribution_active_tile_server">Active Tile Server: %1$s</string>
+    <string name="attribution_privacy_title">Privacy Commitment</string>
+    <string name="attribution_privacy_body_1">Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; Radr never requests background location.</string>
+    <string name="attribution_privacy_body_2">Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Map tiles that lie fully inside a downloaded region are never requested.</string>
+
+    <!-- Account & Auth -->
+    <string name="account_back_to_account">Back to Account</string>
+    <string name="account_back_to_sign_in">Back to Sign In</string>
+    <string name="account_default_rider_name">Radr rider</string>
+    <string name="account_badge_synced_time">Synced: %1$s</string>
+    <string name="account_sync_now">Sync Now</string>
+    <string name="account_sync">Sync</string>
+    <string name="account_sign_out">Sign Out</string>
+    <string name="account_session_ended">Your online sign-in has ended. Sign in again to use online search, online routes and map downloads. Everything on this phone still works.</string>
+    <string name="account_section_sync_controls">Sync Controls</string>
+    <string name="account_auto_sync_title">Auto-Sync on Wi-Fi / 5G</string>
+    <string name="account_auto_sync_subtitle">Queues changes automatically while offline</string>
+    <string name="account_guest_mode_active">Guest Mode Active</string>
+    <string name="account_local_first_riding">Local-First Riding</string>
+    <string name="account_signed_out_body">Offline maps, saved places, themes, and the watch HUD run locally without an account. Sign in with Google or a verified email to link your rider account.</string>
+    <string name="account_continue_as_guest">Continue as Guest</string>
+    <string name="auth_skip_for_now">Skip for now</string>
+    <string name="auth_badge_offline_first">OFFLINE-FIRST RIDER HUD</string>
+    <string name="auth_welcome_title">Welcome to Radr</string>
+    <string name="auth_welcome_subtitle">Offline navigation for motorcycles and bikes with a high-contrast Wear OS sidecar HUD.</string>
+    <string name="auth_guest_note">The map, saved places and Watch HUD work without an account. Downloading a region needs one.</string>
+    <string name="auth_or_with_email">or with email</string>
+    <string name="auth_verify_title">Verify your email</string>
+    <string name="auth_verify_body">Open the verification link in your inbox (or tap it to return straight to Radr). Your account stays locked until your email is verified.</string>
+    <string name="auth_checking">Checking\u2026</string>
+    <string name="auth_ive_verified">I\'ve verified my email</string>
+    <string name="auth_resend_email">Resend email</string>
+    <string name="auth_use_another">Use another</string>
+    <string name="auth_hide_code_input">Hide verification link/code input</string>
+    <string name="auth_paste_code_input">Paste verification link or code in-app</string>
+    <string name="auth_verification_code_label">Verification link or code</string>
+    <string name="auth_verification_code_placeholder">Paste link from email</string>
+    <string name="auth_verify_in_app">Verify in-app</string>
+    <string name="auth_reset_set_new_title">Set new password</string>
+    <string name="auth_reset_title">Reset your password</string>
+    <string name="auth_reset_verified_for">Verified reset for %1$s</string>
+    <string name="auth_reset_complete_in_app">Complete the reset directly inside Radr</string>
+    <string name="auth_reset_email_hint">We\'ll email a reset link you can open right back in Radr</string>
+    <string name="auth_email_label">Email address</string>
+    <string name="auth_email_placeholder" translatable="false">rider@example.com</string>
+    <string name="auth_sending">Sending\u2026</string>
+    <string name="auth_send_reset_email">Send reset email</string>
+    <string name="auth_have_reset_code">I have a reset link/code</string>
+    <string name="auth_reset_code_label">Reset link or code from email</string>
+    <string name="auth_reset_code_placeholder">Open link in Radr or paste here</string>
+    <string name="auth_check">Check</string>
+    <string name="auth_new_password_label">New password</string>
+    <string name="auth_password_min_length">At least 6 characters</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_confirm_new_password_label">Confirm new password</string>
+    <string name="auth_passwords_no_match">Passwords do not match</string>
+    <string name="auth_updating_password">Updating password\u2026</string>
+    <string name="auth_update_password">Update Password</string>
+    <string name="auth_continue_with_google">Continue with Google</string>
+    <string name="auth_rider_name_optional">Rider name (optional)</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_confirm_password_label">Confirm password</string>
+    <string name="auth_signup_verify_note">We\'ll email a verification link before activating your account</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_creating_account">Creating account\u2026</string>
+    <string name="auth_signing_in">Signing in\u2026</string>
+    <string name="auth_create_account">Create Account</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_firebase_not_configured">Firebase is not configured in this build. Use Guest mode or add FIREBASE_WEB_API_KEY and FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties.</string>
+    <string name="auth_google_not_configured">Add FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties to enable Sign in with Google.</string>
+
+    <!-- Offline Maps -->
+    <string name="offline_suggest_off">Off. We won\'t ask when you have no offline map</string>
+    <string name="offline_suggest_next_reminder">Next reminder %1$s</string>
+    <string name="offline_suggest_ask">Ask when you have no offline map where you are</string>
+    <string name="offline_compare_pro_plans">Compare Radr Pro plans</string>
+    <string name="offline_section_active_downloads">Active Downloads</string>
+    <string name="offline_section_downloaded_regions">Downloaded Regions</string>
+    <string name="offline_downloaded_hint">Radr uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.</string>
+    <string name="offline_empty_state">Nothing downloaded yet, so Radr uses the online map. Download a region below to ride without signal.</string>
+    <string name="offline_badge_pro_update">Pro Update</string>
+    <string name="offline_delete_cd">Delete %1$s</string>
+    <string name="offline_import_button">Import .pmtiles Region</string>
+    <string name="offline_import_note">Manual .pmtiles imports stay local and do not count toward the Free regional pack quota.</string>
+    <string name="offline_delete_dialog_title">Delete %1$s?</string>
+    <string name="offline_delete_dialog_catalog_body">This removes the offline map, routing tiles, and places index for %1$s. You can download it again later.</string>
+    <string name="offline_delete_dialog_manual_body">The offline map file is removed from this phone. You can import it again later.</string>
+    <string name="offline_storage_title">Offline Storage</string>
+    <string name="offline_storage_used_and_free">%1$s used, %2$s free</string>
+    <string name="offline_storage_used">%1$s used</string>
+    <string name="offline_quota_unlimited">Radr Pro: Unlimited regional packs</string>
+    <string name="offline_quota_free">Free plan: %1$d / %2$d regional packs</string>
+    <string name="offline_badge_monthly_updates">Monthly Updates</string>
+    <string name="offline_badge_quarterly_updates">Quarterly Updates</string>
+    <string name="offline_storage_note">Regional packs bundle vector maps, offline Valhalla routing, and local FTS5 place search for zero-signal riding.</string>
+    <string name="offline_wifi_only_title">Wi-Fi only downloads</string>
+    <string name="offline_wifi_only_subtitle">Hold large pack transfers until connected to unmetered Wi-Fi</string>
+    <string name="offline_suggest_maps_title">Suggest maps for my area</string>
+    <string name="offline_pause_cd">Pause %1$s</string>
+    <string name="offline_resume_cd">Resume %1$s</string>
+    <string name="offline_retry_cd">Retry %1$s</string>
+    <string name="offline_cancel_cd">Cancel %1$s</string>
+    <string name="offline_bytes_progress">%1$s / %2$s</string>
+    <string name="offline_section_catalog">Regional Catalog</string>
+    <string name="offline_refresh_catalog_cd">Refresh regional catalog</string>
+    <string name="offline_filter_placeholder">Filter countries or states</string>
+    <string name="offline_clear_filter_cd">Clear filter</string>
+    <string name="offline_catalog_loading">Loading regional catalog\u2026</string>
+    <string name="offline_catalog_empty">No regions match \"%1$s\".</string>
+    <string name="offline_country_header">%1$s (%2$d)</string>
+    <string name="offline_catalog_entry_subtitle">%1$s download | %2$s unpacked | Build %3$s</string>
+    <string name="offline_catalog_entry_pro_update_subtitle">%1$s | Free update on %2$s</string>
+    <string name="offline_status_paused_short">Paused</string>
+    <string name="offline_status_failed_short">Failed</string>
+    <string name="offline_status_verify_short">Verify</string>
+    <string name="offline_status_unpack_short">Unpack</string>
+    <string name="offline_status_installed">Installed</string>
+    <string name="offline_badge_quota">Quota %1$d/%2$d</string>
+    <string name="offline_download_cd">Download %1$s</string>
+    <string name="offline_installed_manual_subtitle">%1$s | Manual .pmtiles import</string>
+    <string name="offline_installed_build">Build %1$s</string>
+    <string name="offline_installed_verified">Pack verified</string>
+    <string name="offline_installed_update_ready">%1$s | %2$s | Update %3$s ready</string>
+    <string name="offline_installed_pro_update">%1$s | %2$s | Free update %3$s</string>
+    <string name="offline_installed_complete">%1$s | %2$s | Map + Valhalla + Search</string>
+    <string name="offline_download_queued_wifi">Queued (waiting for Wi-Fi)</string>
+    <string name="offline_download_queued">Queued</string>
+    <string name="offline_download_downloading_file">Downloading %1$s\u2026</string>
+    <string name="offline_download_downloading">Downloading\u2026</string>
+    <string name="offline_download_verifying_file">Verifying SHA-256 for %1$s\u2026</string>
+    <string name="offline_download_verifying">Verifying checksum\u2026</string>
+    <string name="offline_download_extracting">Extracting routing and search pack\u2026</string>
+    <string name="offline_download_paused">Paused (partial download kept for resume)</string>
+    <string name="offline_download_failed">Download failed</string>
+    <string name="offline_download_canceled">Canceled</string>
+
+    <!-- Custom Basemaps -->
+    <string name="basemaps_section_active_source">Active Map Source</string>
+    <string name="basemaps_auto_title">How Automatic works</string>
+    <string name="basemaps_auto_body">All your downloaded regions show together, so there is nothing to switch. Outside them the map comes from OpenFreeMap when you have signal. Both use your map theme.</string>
+    <string name="basemaps_manage_offline">Manage Offline Maps</string>
+    <string name="basemaps_section_custom_pmtiles">Custom .pmtiles Archive</string>
+    <string name="basemaps_pmtiles_label">Local file path or https:// URL</string>
+    <string name="basemaps_pmtiles_placeholder" translatable="false">https://example.com/region.pmtiles or /path/map.pmtiles</string>
+    <string name="basemaps_import_local_file">Import Local File</string>
+    <string name="basemaps_apply_pmtiles">Apply PMTiles</string>
+    <string name="basemaps_pmtiles_note">Custom .pmtiles archives should follow the Protomaps v4 vector schema for full Theme Studio layer coloring.</string>
+    <string name="basemaps_section_presets">Curated Presets</string>
+    <string name="basemaps_section_server_config">Tile Server Configuration</string>
+    <string name="basemaps_url_label_raster">XYZ Raster URL ({z}/{x}/{y})</string>
+    <string name="basemaps_url_label_tilejson">TileJSON URL (Protomaps v4 vector source)</string>
+    <string name="basemaps_url_label_vector">MapLibre Style JSON or Vector {z}/{x}/{y} URL</string>
+    <string name="basemaps_url_placeholder_raster" translatable="false">https://tile.openstreetmap.org/{z}/{x}/{y}.png</string>
+    <string name="basemaps_url_placeholder_tilejson" translatable="false">https://example.com/tiles.json</string>
+    <string name="basemaps_url_placeholder_vector" translatable="false">https://tiles.openfreemap.org/styles/liberty</string>
+    <string name="basemaps_attribution_label">Map attribution</string>
+    <string name="basemaps_custom_server_fallback">Custom Server</string>
+    <string name="basemaps_apply_tile_server">Apply Tile Server</string>
+    <string name="basemaps_notes_title">Offline &amp; Watch Notes</string>
+    <string name="basemaps_notes_body">The watch Chase Radar draws roads from your downloaded regions, whichever map the phone shows. Where you have none, it shows the route line only. OpenFreeMap has no speed camera or traffic signal points, so hazards appear only inside downloaded regions. Raster tile servers cannot be recolored in Theme Studio.</string>
+
+    <!-- Theme Studio & Edit Colors -->
+    <string name="studio_title">Theme Studio</string>
+    <string name="studio_use_both">Use on phone and watch</string>
+    <string name="studio_delete_theme">Delete this theme</string>
+    <string name="studio_in_use_now">In use now</string>
+    <string name="studio_in_use">In use</string>
+    <string name="studio_chosen">Chosen</string>
+    <string name="studio_waiting">Waiting</string>
+    <string name="studio_no_watch_yet">No watch connected yet</string>
+    <string name="studio_waiting_for_watch">Waiting for your watch</string>
+    <string name="studio_watch_out_of_range">Watch out of range</string>
+    <string name="studio_on_phone_now">On your phone now</string>
+    <string name="studio_on_watch_now">On your watch now</string>
+    <string name="studio_last_seen_watch">Last seen on your watch</string>
+    <string name="studio_preset_changed_colors">A quick preset changed its colors</string>
+    <string name="studio_saved_by_you">Saved by you</string>
+    <string name="studio_use_on_phone">Use on phone</string>
+    <string name="studio_use_on_watch">Use on watch</string>
+    <string name="studio_back_to_preview">Back to preview</string>
+    <string name="studio_compare_with_current">Compare with current</string>
+    <string name="studio_edit_colors">Edit colors</string>
+    <plurals name="studio_max_themes_title">
+        <item quantity="one">You have %1$d saved theme</item>
+        <item quantity="other">You have %1$d saved themes</item>
+    </plurals>
+    <string name="studio_max_themes_body">That is the most Radr keeps. Delete one you no longer use, or edit one of them instead.</string>
+    <string name="studio_back_to_themes">Back to themes</string>
+    <string name="studio_upgrade_title_support">Support Radr Pro</string>
+    <string name="studio_upgrade_body">Making your own colors for the phone map and the watch is part of Radr Pro. Picking any ready-made theme is always free.</string>
+    <string name="studio_upgrade_includes_title">Radr Pro includes:</string>
+    <string name="studio_upgrade_bullet_packs">- Unlimited offline regional packs &amp; monthly updates</string>
+    <string name="studio_upgrade_bullet_studio">- Full Phone &amp; Watch Theme Studio with custom presets</string>
+    <string name="studio_upgrade_bullet_funding">- Funds open-source map hosting &amp; offline routing builds</string>
+    <string name="studio_upgrade_no_store">This build has no store. You can use Theme Studio for free.</string>
+    <string name="studio_upgrade_honor_note">We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.</string>
+    <string name="studio_upgrade_cta">Upgrade to Radr Pro</string>
+    <string name="studio_upgrade_continue">Continue without upgrading</string>
+
+    <string name="studio_shown_on_radar">Shown on the radar</string>
+    <string name="studio_your_changes">Your changes</string>
+    <string name="studio_editing_theme">Editing %1$s</string>
+    <string name="studio_based_on_theme">Based on %1$s</string>
+    <string name="studio_edit_hint_phone">Nothing changes on your phone until you save</string>
+    <string name="studio_edit_hint_watch">Nothing changes on your watch until you save</string>
+    <string name="studio_save_as_new">Save as new</string>
+    <string name="studio_save_changes">Save changes</string>
+    <string name="studio_save_as_new_theme">Save as new theme</string>
+    <string name="studio_save_and_use_phone">Save and use on phone</string>
+    <string name="studio_save_and_use_watch">Save and use on watch</string>
+    <string name="studio_discard_title">Discard your changes?</string>
+    <string name="studio_discard_body">The colors you changed are not saved yet.</string>
+    <string name="studio_keep_editing">Keep editing</string>
+    <string name="studio_discard">Discard</string>
+    <string name="studio_row_close">Close</string>
+    <string name="studio_row_change_color">Change color</string>
+    <string name="studio_row_state_open">Open</string>
+    <string name="studio_row_state_closed">Closed</string>
+    <string name="studio_use_color_for">Use %1$s for %2$s</string>
+    <string name="studio_slider_hue">Hue</string>
+    <string name="studio_slider_strength">Strength</string>
+    <string name="studio_slider_brightness">Brightness</string>
+    <string name="studio_slider_width">Width</string>
+    <string name="studio_slider_opacity">Opacity</string>
+    <string name="studio_color_code_label">Color code</string>
+    <string name="studio_color_code_hint">Use # and six letters or digits, like #39FF14</string>
+    <string name="studio_save_theme_title">Save theme</string>
+    <string name="studio_theme_name_label">Theme name</string>
+    <string name="studio_save_replaces_existing">You have a theme with this name. Saving replaces it.</string>
+    <plurals name="studio_save_max_themes_note">
+        <item quantity="one">You have %1$d saved theme, the most Radr keeps. Use an existing name to replace one.</item>
+        <item quantity="other">You have %1$d saved themes, the most Radr keeps. Use an existing name to replace one.</item>
+    </plurals>
+
+    <string name="studio_group_route">Route</string>
+    <string name="studio_group_roads">Roads</string>
+    <string name="studio_group_map">Map</string>
+    <string name="studio_group_rider_alerts">Rider and alerts</string>
+    <string name="studio_token_glow">Route glow</string>
+    <string name="studio_token_route">Route line</string>
+    <string name="studio_token_major">Highways</string>
+    <string name="studio_token_medium">Main roads</string>
+    <string name="studio_token_minor">Streets</string>
+    <string name="studio_token_bike">Cycleways</string>
+    <string name="studio_token_background">Background</string>
+    <string name="studio_token_water">Water</string>
+    <string name="studio_token_buildings">Buildings</string>
+    <string name="studio_token_labels">Names</string>
+    <string name="studio_token_hud">Rider and accent</string>
+    <string name="studio_token_hazards">Cameras and hazards</string>
+    <string name="studio_quick_color_green">green</string>
+    <string name="studio_quick_color_cyan">cyan</string>
+    <string name="studio_quick_color_orange">orange</string>
+    <string name="studio_quick_color_pink">pink</string>
+    <string name="studio_quick_color_yellow">yellow</string>
+    <string name="studio_quick_color_white">white</string>
+
+    <string name="studio_preview_cd">%1$s preview of %2$s: a right turn onto %3$s</string>
+    <string name="studio_grid_cd">%1$s themes</string>
+    <string name="studio_my_themes">My themes</string>
+    <string name="studio_my_themes_count">%1$d of %2$d</string>
+    <string name="studio_sample_north">N</string>
+    <string name="studio_sample_distance">120 m</string>
+    <string name="studio_sample_time" translatable="false">18:24</string>
+    <string name="studio_sample_telemetry">%1$s | %2$s</string>
+    <string name="studio_sample_stop_fuel">Lakeside Fuel</string>
+    <string name="studio_sample_stop_hospital">City Hospital</string>
+    <string name="studio_sample_stop_cafe">Tea Corner</string>
+    <string name="studio_sample_area_park">Central Park</string>
+    <string name="studio_sample_area_lake">Mirror Lake</string>
+    <string name="studio_sample_area_district">LAKESIDE</string>
+    <string name="studio_sample_road_station">Station Road</string>
+    <string name="studio_sample_road_lake">Lake Road</string>
+    <string name="studio_sample_road_mill">Mill Street</string>
+
+    <!-- Upgrade -->
+    <string name="upgrade_current_plan">Current plan - %1$s</string>
+    <plurals name="upgrade_free_summary">
+        <item quantity="one">Free includes %1$d regional pack, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
+        <item quantity="other">Free includes %1$d regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
+    </plurals>
+    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
+    <string name="upgrade_subscription_desc">All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play.</string>
+    <string name="upgrade_choose">Choose %1$s</string>
+    <string name="upgrade_refresh_prices">Refresh prices</string>
+    <string name="upgrade_restore_purchases">Restore purchases</string>
+    <string name="upgrade_store_unavailable">Store purchases are unavailable. You can keep riding offline.</string>
+    <string name="upgrade_checking_prices">Checking prices\u2026</string>
+    <string name="upgrade_waiting_for_play">Waiting for Google Play\u2026</string>
+    <string name="upgrade_prices_unavailable">Prices are unavailable. You can keep riding offline.</string>
+    <string name="upgrade_terms_once">%1$s once</string>
+    <plurals name="upgrade_terms_per_days">
+        <item quantity="one">%1$s per day</item>
+        <item quantity="other">%1$s every %2$d days</item>
+    </plurals>
+    <plurals name="upgrade_terms_per_weeks">
+        <item quantity="one">%1$s per week</item>
+        <item quantity="other">%1$s every %2$d weeks</item>
+    </plurals>
+    <plurals name="upgrade_terms_per_months">
+        <item quantity="one">%1$s per month</item>
+        <item quantity="other">%1$s every %2$d months</item>
+    </plurals>
+    <plurals name="upgrade_terms_per_years">
+        <item quantity="one">%1$s per year</item>
+        <item quantity="other">%1$s every %2$d years</item>
+    </plurals>
+</resources>

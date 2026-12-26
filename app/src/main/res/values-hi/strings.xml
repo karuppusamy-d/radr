@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_system_default">सिस्टम डिफ़ॉल्ट</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">एक्सप्लोर</string>
+    <string name="tab_saved">सहेजे गए</string>
+    <string name="tab_settings">सेटिंग्स</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">पूर्ववत करें</string>
+    <string name="app_copied">कॉपी किया गया</string>
+    <string name="app_notifications_off_notice">सूचनाएँ बंद हैं; सक्रिय सवारी की स्थिति छिप सकती है।</string>
+    <string name="app_location_required_notice">आपकी स्थिति और मोड़-दर-मोड़ नेविगेशन के लिए सटीक लोकेशन आवश्यक है।</string>
+    <string name="app_no_share_app">इस फ़ोन पर इसे भेजने के लिए कोई ऐप नहीं है।</string>
+    <string name="app_gpx_send_failed">GPX फ़ाइल भेजी नहीं जा सकी।</string>
+
+    <string name="app_safety_dialog_title">राइडर सुरक्षा सूचना</string>
+    <string name="app_safety_dialog_body">अपनी नज़र सड़क पर रखें और सभी यातायात नियमों का पालन करें। गंतव्य केवल वाहन रोककर ही सेट करें; 8 km/h या उससे अधिक की गति पर नेविगेशन के दौरान ध्यान भटकाने वाले नियंत्रण लॉक हो जाते हैं, जब तक कि कोई सहयात्री उन्हें उस सवारी के लिए अनलॉक न कर दे।</string>
+    <string name="app_safety_dialog_confirm">मैं समझ गया</string>
+
+    <string name="app_sign_in_download_title">डाउनलोड करने के लिए साइन इन करें</string>
+    <string name="app_sign_in_download_body">%1$s को डाउनलोड करने के लिए एक मुफ़्त खाते की ज़रूरत है। साइन इन करते ही डाउनलोड शुरू हो जाएगा। आप अतिथि के रूप में ऑनलाइन नक्शे के साथ सवारी जारी रख सकते हैं।</string>
+    <string name="app_sign_in_download_confirm">साइन इन करें</string>
+    <string name="app_sign_in_download_dismiss">अभी नहीं</string>
+
+    <string name="app_location_settings_title">सटीक लोकेशन आवश्यक</string>
+    <string name="app_location_settings_body">GPS स्थिति और मोड़-दर-मोड़ नेविगेशन के लिए ऐप सेटिंग्स में सटीक लोकेशन चालू करें।</string>
+    <string name="app_location_settings_confirm">सेटिंग्स खोलें</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">अंतिम %1$s</string>
+    <string name="app_cloud_events_none">कोई नहीं (केवल स्थानीय)</string>
+    <string name="app_scope_themes_detail">फ़ोन: %1$s | घड़ी: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s, %2$s</string>
+    <string name="app_scope_rides_detail">वैकल्पिक निजी यात्रा संग्रह</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="one">%1$d सहेजा गया स्थान</item>
+        <item quantity="other">%1$d सहेजे गए स्थान</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="one">%1$d सूची</item>
+        <item quantity="other">%1$d सूचियाँ</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%1$s (%2$s)</string>
+    <string name="app_account_default_name">Radr राइडर</string>
+    <string name="app_account_guest_title">अतिथि मोड</string>
+    <string name="app_account_signed_out_title">Radr में साइन इन करें</string>
+    <string name="app_account_guest_subtitle">स्थानीय ऑफ़लाइन सवारी। सिंक के लिए कभी भी साइन इन करें।</string>
+    <string name="app_account_signed_out_subtitle">क्लाउड सिंक और Pro रसीदों के लिए वैकल्पिक Firebase खाता</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">स्थान सहेजा नहीं जा सका</string>
+    <string name="lib_err_update_pin">पिन किया गया स्थान अपडेट नहीं किया जा सका</string>
+    <string name="lib_err_move_place">स्थान ले जाया नहीं जा सका</string>
+    <string name="lib_err_create_list">सूची बनाई नहीं जा सकी</string>
+    <string name="lib_err_delete_list">सूची हटाई नहीं जा सकी</string>
+    <string name="lib_err_remove_place">स्थान हटाया नहीं जा सका</string>
+    <string name="lib_err_remove_ride">सवारी हटाई नहीं जा सकी</string>
+    <string name="lib_err_gpx_import">GPX आयात विफल रहा</string>
+    <string name="lib_err_gpx_export">GPX निर्यात विफल रहा</string>
+    <string name="lib_err_guest_mode">अतिथि मोड शुरू नहीं किया जा सका</string>
+    <string name="lib_err_sign_out">साइन आउट विफल रहा</string>
+    <string name="lib_err_update_sync">सिंक अपडेट नहीं किया जा सका</string>
+    <string name="lib_err_io">I/O त्रुटि</string>
+    <string name="lib_err_unexpected">अप्रत्याशित त्रुटि</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">चयनित फ़ाइल खोली नहीं जा सकी</string>
+    <string name="lib_err_write_file">चयनित फ़ाइल में लिखा नहीं जा सका</string>
+    <string name="lib_role_home">घर</string>
+    <string name="lib_role_work">काम</string>
+    <string name="lib_default_list">सहेजे गए</string>
+    <string name="lib_default_list_lower">सूची</string>
+    <string name="lib_default_ride_name">सवारी</string>
+    <string name="lib_pinned_as_role">\"%1$s\" को %2$s के रूप में पिन किया गया</string>
+    <string name="lib_moved_pin_to_list">\"%1$s\" को %2$s में ले जाया गया</string>
+    <string name="lib_saved_pin_to_list">\"%1$s\" को %2$s में सहेजा गया</string>
+    <string name="lib_pinned_home">घर के रूप में पिन किया गया</string>
+    <string name="lib_pinned_work">काम के रूप में पिन किया गया</string>
+    <string name="lib_unpinned_role">घर/काम अनपिन किया गया</string>
+    <string name="lib_moved_to_list">%1$s में ले जाया गया</string>
+    <string name="lib_created_list">\"%1$s\" सूची बनाई गई</string>
+    <string name="lib_invalid_list_name">कोई मान्य सूची नाम दर्ज करें</string>
+    <string name="lib_deleted_list">सूची हटाई गई; स्थान पसंदीदा में रखे गए हैं</string>
+    <string name="lib_gpx_empty">उस GPX फ़ाइल में कोई वेपॉइंट या ट्रैक पॉइंट नहीं मिला</string>
+    <string name="lib_gpx_saved_full">" आपके सहेजे गए स्थान भर चुके हैं।"</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="one">%2$s से %1$d स्थान आयात किया गया%3$s</item>
+        <item quantity="other">%2$s से %1$d स्थान आयात किए गए%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">वह फ़ाइल खोली नहीं जा सकी।</string>
+    <string name="lib_gpx_open_failed_reason">वह फ़ाइल खोली नहीं जा सकी। %1$s</string>
+    <string name="lib_gpx_no_places">उस GPX फ़ाइल में कोई स्थान नहीं है।</string>
+    <string name="lib_gpx_exported">%1$s को GPX के रूप में निर्यात किया गया</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$s ऑफ़लाइन उपयोग के लिए तैयार है।</string>
+    <string name="vm_could_not_open_place">%1$s खोला नहीं जा सका। %2$s</string>
+    <string name="vm_could_not_add_stop">%1$s जोड़ा नहीं जा सका। %2$s</string>
+    <string name="vm_new_place">नया स्थान</string>
+    <string name="vm_kept_ride">आप निकल चुके हैं, इसलिए आपकी सवारी जारी है।</string>
+    <string name="vm_still_adding_stop">Radr अभी भी आपका पिछला स्टॉप जोड़ रहा है। थोड़ी देर बाद फिर से कोशिश करें।</string>
+    <string name="vm_finding_route_keep_ride">%1$s के लिए रूट खोजा जा रहा है। तब तक आपकी सवारी जारी है।</string>
+    <string name="vm_no_route_keep_ride">%1$s के लिए कोई रूट नहीं मिला। आपकी सवारी जारी है।</string>
+    <string name="vm_search_online_fallback">%1$s केवल इंस्टॉल किए गए नक्शे दिखाए जा रहे हैं।</string>
+    <string name="vm_search_failed">खोज विफल रही: %1$s</string>
+    <string name="vm_offline">ऑफ़लाइन</string>
+    <string name="vm_online_search_unavailable">ऑनलाइन खोज अभी उपलब्ध नहीं है।</string>
+    <string name="vm_select_destination">आगे बढ़ने के लिए कोई गंतव्य चुनें।</string>
+    <string name="vm_style_unavailable_balanced">रूट शैली उपलब्ध नहीं है। संतुलित रूट की योजना बनाई जा रही है।</string>
+    <string name="vm_waiting_for_position">आपकी स्थिति का इंतज़ार है। थोड़ी देर बाद फिर से कोशिश करें।</string>
+    <string name="vm_started_from_here">आप साझा शुरुआती स्थान पर नहीं हैं, इसलिए रूट अब वहीं से शुरू होता है जहाँ आप हैं।</string>
+    <string name="vm_free_roam_start_failed">घड़ी का फ़्री-रोम नक्शा शुरू नहीं किया जा सका; लोकेशन अनुमति जाँचें</string>
+    <string name="vm_free_roam_permission">घड़ी पर फ़्री-रोम नक्शा स्ट्रीम करने के लिए सटीक लोकेशन की अनुमति दें</string>
+    <string name="vm_replay_enabled">रूट पूर्वावलोकन पर रूट रीप्ले चालू किया गया</string>
+    <string name="vm_replay_hidden">रूट रीप्ले छिपाया गया</string>
+    <string name="vm_basemap_set">बेसमैप %1$s पर सेट किया गया</string>
+    <string name="vm_importing_custom_pmtiles">कस्टम .pmtiles आयात किया जा रहा है\u2026</string>
+    <string name="vm_using_custom_pmtiles">कस्टम .pmtiles का उपयोग: %1$s</string>
+    <string name="vm_import_failed">आयात विफल रहा: %1$s</string>
+    <string name="vm_invalid_file">अमान्य फ़ाइल</string>
+    <string name="vm_used_on_both">आपके फ़ोन और घड़ी दोनों पर उपयोग हो रहा है</string>
+    <string name="vm_theme_saved">\"%1$s\" सहेजी गई</string>
+    <string name="vm_theme_save_failed">थीम सहेजी नहीं जा सकी</string>
+    <string name="vm_prompt_snoozed">ठीक है। हम 7 दिनों बाद फिर पूछेंगे।</string>
+    <string name="vm_prompt_disabled">हम फिर नहीं पूछेंगे। इसे सेटिंग्स &gt; ऑफ़लाइन नक्शे में फिर से चालू करें।</string>
+    <string name="vm_prompt_hidden">सेटिंग्स &gt; ऑफ़लाइन नक्शे में प्रगति देखें।</string>
+    <string name="vm_catalog_refresh_failed">कैटलॉग रीफ़्रेश विफल रहा: %1$s</string>
+    <string name="vm_queued_wifi_only">" (केवल Wi-Fi)"</string>
+    <string name="vm_queued_region">%1$s%2$s को कतार में जोड़ा गया</string>
+    <string name="vm_region_unavailable">%1$s अभी डाउनलोड के लिए उपलब्ध नहीं है।</string>
+    <string name="vm_region_start_failed">%1$s का डाउनलोड शुरू नहीं किया जा सका</string>
+    <string name="vm_region_resume_failed">%1$s फिर से शुरू नहीं किया जा सका</string>
+    <string name="vm_region_retry_failed">%1$s को फिर से आज़माया नहीं जा सका</string>
+    <string name="vm_importing_pmtiles">PMTiles आयात किया जा रहा है\u2026</string>
+    <string name="vm_imported_file">%1$s आयात किया गया</string>
+    <string name="vm_watch_resynced">सेटिंग्स और थीम टोकन घड़ी पर फिर से भेजे गए</string>
+</resources>

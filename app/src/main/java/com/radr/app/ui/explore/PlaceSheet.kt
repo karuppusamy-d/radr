@@ -21,13 +21,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.radr.app.R
 import com.radr.app.data.share.OutgoingShare
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.stopLetter
 import com.radr.app.ui.SelectedPlace
@@ -65,7 +69,7 @@ internal fun PlaceSheet(
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    place.name,
+                    if (place.name == DROPPED_PIN) stringResource(R.string.explore_dropped_pin) else place.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -75,45 +79,45 @@ internal fun PlaceSheet(
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
                 place.localName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 val standing = when (role) {
-                    TripRole.Destination -> "Your destination"
-                    is TripRole.Stop -> "Stop ${stopLetter(role.index)} on this trip"
+                    TripRole.Destination -> stringResource(R.string.place_standing_destination)
+                    is TripRole.Stop -> stringResource(R.string.place_standing_stop, stopLetter(role.index))
                     TripRole.None -> place.detail
                 }
                 if (standing.isNotBlank()) Text(standing, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (distance != null) Text(distance, style = MaterialTheme.typography.bodyMedium, color = muted)
             }
             IconButton(onClick = actions.onSave, enabled = !place.isLocating) {
-                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
+                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = stringResource(if (isSaved) R.string.place_cd_edit_saved else R.string.place_cd_save))
             }
-            IconButton(onClick = actions.onShare, enabled = !place.isLocating) { Icon(RadrIcons.Share, contentDescription = "Share place") }
-            IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = "Close place") }
+            IconButton(onClick = actions.onShare, enabled = !place.isLocating) { Icon(RadrIcons.Share, contentDescription = stringResource(R.string.place_cd_share)) }
+            IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.place_cd_close)) }
         }
         if (place.isLocating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         val full = hasTrip && role == TripRole.None && stopCount >= MAX_STOPS
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 role is TripRole.Stop && !riding -> {
-                    SheetButton("Remove stop", RadrIcons.Close, { actions.onRemoveStop(role.index) }, Modifier.weight(1f), primary = false, enabled = !tripBusy)
-                    SheetButton("Back to route", RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
+                    SheetButton(stringResource(R.string.place_action_remove_stop), RadrIcons.Close, { actions.onRemoveStop(role.index) }, Modifier.weight(1f), primary = false, enabled = !tripBusy)
+                    SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
                 }
-                role != TripRole.None -> SheetButton("Back to route", RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
+                role != TripRole.None -> SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
                 hasTrip -> {
-                    SheetButton("Add stop", RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), enabled = !full && !tripBusy && !place.isLocating)
-                    SheetButton("Go here instead", null, actions.onGoInstead, Modifier.weight(1f), primary = false, enabled = !tripBusy && !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), enabled = !full && !tripBusy && !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_go_instead), null, actions.onGoInstead, Modifier.weight(1f), primary = false, enabled = !tripBusy && !place.isLocating)
                 }
                 else -> {
-                    SheetButton("Directions", RadrIcons.Directions, actions.onDirections, Modifier.weight(1f), enabled = !place.isLocating)
-                    SheetButton("Start", RadrIcons.Navigation, actions.onStart, Modifier.weight(1f), primary = false, enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_directions), RadrIcons.Directions, actions.onDirections, Modifier.weight(1f), enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, actions.onStart, Modifier.weight(1f), primary = false, enabled = !place.isLocating)
                 }
             }
         }
-        if (full) Text("A trip can have up to $MAX_STOPS stops. Remove one to add this.", style = MaterialTheme.typography.bodySmall)
+        if (full) Text(pluralStringResource(R.plurals.place_max_stops_reached, MAX_STOPS, MAX_STOPS), style = MaterialTheme.typography.bodySmall)
         place.point?.let { point ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(RadrIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(OutgoingShare.coordinates(point).replace(",", ", "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = actions.onCopyCoordinates) { Text("Copy") }
+                TextButton(onClick = actions.onCopyCoordinates) { Text(stringResource(R.string.explore_action_copy), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     }

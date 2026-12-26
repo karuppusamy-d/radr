@@ -1,5 +1,7 @@
 package com.radr.app.presentation
 
+import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,32 +66,41 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import com.radr.app.R
 import com.radr.app.presentation.radar.HudTone
 import com.radr.app.presentation.radar.StatusPill
 import com.radr.app.sidecar.WatchHudUiState
 import com.radr.core.hud.Black
 import com.radr.core.hud.HudPicture
 import com.radr.core.hud.HudPictureDetail
+import com.radr.core.hud.HudSampleLabels
+import com.radr.core.hud.SampleRide
 import com.radr.core.hud.White
 import com.radr.core.hud.tokenColor
 import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 // The parts of the face that stay clear above and below the picture for its name and the button.
 private val FACE_TOP = 49.dp
 private val FACE_ROOM = 102.dp
 private val FACE_GAP = 18.dp
 private const val NOTICE_MS = 2_000L
+private const val SAMPLE_ETA_HOUR = 18
+private const val SAMPLE_ETA_MINUTE = 24
+// Derived from SampleRide because SampleRide does not expose DISTANCE_METERS yet.
+private val SAMPLE_DISTANCE_METERS = (-SampleRide.RIDER_Y).toInt()
 
 // Longer words are cut off on the smallest watch with large text.
-internal enum class ThemeButton(val label: String, val enabled: Boolean) {
-    USE("Use", true),
-    CURRENT("Current", false),
-    SENDING("Sending", false),
-    OFFLINE("Offline", false),
-    RETRY("Retry", true),
+internal enum class ThemeButton(@StringRes val labelRes: Int, val enabled: Boolean) {
+    USE(R.string.theme_button_use, true),
+    CURRENT(R.string.theme_button_current, false),
+    SENDING(R.string.theme_button_sending, false),
+    OFFLINE(R.string.theme_button_offline, false),
+    RETRY(R.string.theme_button_retry, true),
 }
 
 internal fun themeButton(isCurrent: Boolean, sending: Boolean, phoneReachable: Boolean, unanswered: Boolean): ThemeButton = when {
@@ -118,6 +132,7 @@ internal fun ThemeSwitcherScreen(
     var notice by remember { mutableStateOf(false) }
     val pager = rememberPagerState(initialPage = themes.indexOfFirst { it.id == state.themeKey }.coerceAtLeast(0)) { themes.size }
     val shown = themes[pager.currentPage.coerceIn(themes.indices)]
+    val sampleLabels = rememberHudSampleLabels(state.unitSystem)
 
     LaunchedEffect(notice) {
         if (notice) delay(NOTICE_MS)
@@ -168,10 +183,10 @@ internal fun ThemeSwitcherScreen(
                 val centred = page == pager.currentPage
                 val shape = if (isRound) CircleShape else RoundedCornerShape(percent = 17)
                 val label = when {
-                    page < pager.currentPage -> "Previous theme, ${theme.label}"
-                    page > pager.currentPage -> "Next theme, ${theme.label}"
-                    theme.id == state.themeKey -> "Current theme, ${theme.label}"
-                    else -> "Use ${theme.label}"
+                    page < pager.currentPage -> stringResource(R.string.theme_cd_previous, theme.label)
+                    page > pager.currentPage -> stringResource(R.string.theme_cd_next, theme.label)
+                    theme.id == state.themeKey -> stringResource(R.string.theme_cd_current, theme.label)
+                    else -> stringResource(R.string.theme_cd_use, theme.label)
                 }
                 fun tap() {
                     if (centred) use(theme) else scope.launch { pager.animateScrollToPage(page) }
@@ -197,6 +212,7 @@ internal fun ThemeSwitcherScreen(
                                     true
                                 }
                             },
+                        labels = sampleLabels,
                     )
                 }
             }
@@ -206,13 +222,19 @@ internal fun ThemeSwitcherScreen(
                     .height(FACE_TOP)
                     .widthIn(min = 48.dp, max = maxWidth * 0.72f)
                     .clip(MaterialTheme.shapes.medium)
-                    .clickable(enabled = !sending, onClickLabel = "Show all themes") { onListOpen(true) }
+                    .clickable(enabled = !sending, onClickLabel = stringResource(R.string.theme_action_show_all)) { onListOpen(true) }
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                     .padding(horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                Text("${pager.currentPage + 1} of ${themes.size}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(
+                    stringResource(R.string.theme_page_count, pager.currentPage + 1, themes.size),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         shown.label,
@@ -233,8 +255,8 @@ internal fun ThemeSwitcherScreen(
                 buttonSize = EdgeButtonSize.ExtraSmall,
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = if (accent.luminance() > 0.2f) Black else White),
                 modifier = Modifier.align(Alignment.BottomCenter).semantics { liveRegion = LiveRegionMode.Polite },
-            ) { Text(button.label, maxLines = 1) }
-            if (notice) StatusPill("Phone did not reply", HudTone.WARN, modifier = Modifier.align(Alignment.Center))
+            ) { Text(stringResource(button.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (notice) StatusPill(stringResource(R.string.theme_phone_no_reply), HudTone.WARN, modifier = Modifier.align(Alignment.Center))
         }
     }
 }
@@ -260,14 +282,16 @@ private fun ThemeList(themes: List<ThemeTokens>, state: WatchHudUiState, isRound
     ScreenScaffold(scrollState = listState, timeText = {}) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
             item {
-                ListHeader(modifier = Modifier.transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) { Text("All themes") }
+                ListHeader(modifier = Modifier.transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) {
+                    Text(stringResource(R.string.theme_list_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             items(themes, key = { it.id }) { theme ->
                 RadioButton(
                     selected = theme.id == state.themeKey,
                     onSelect = { onPick(themes.indexOf(theme)) },
                     icon = { ThemeIcon(theme, state, isRound) },
-                    label = { Text(theme.label) },
+                    label = { Text(theme.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
                 )
@@ -278,5 +302,28 @@ private fun ThemeList(themes: List<ThemeTokens>, state: WatchHudUiState, isRound
 
 @Composable
 internal fun ThemeIcon(theme: ThemeTokens, state: WatchHudUiState, isRound: Boolean) {
-    HudPicture(theme, state.hudStyle, isRound, HudPictureDetail.SMALL, Modifier.size(32.dp))
+    val sampleLabels = rememberHudSampleLabels(state.unitSystem)
+    HudPicture(theme, state.hudStyle, isRound, HudPictureDetail.SMALL, Modifier.size(32.dp), labels = sampleLabels)
+}
+
+@Composable
+internal fun rememberHudSampleLabels(unitSystem: UnitSystem): HudSampleLabels {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val north = stringResource(R.string.hud_north)
+    val is24Hour = DateFormat.is24HourFormat(context)
+    return remember(north, unitSystem, configuration, is24Hour) {
+        val sampleEtaEpochSeconds = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, SAMPLE_ETA_HOUR)
+            set(Calendar.MINUTE, SAMPLE_ETA_MINUTE)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis / 1_000L
+        HudSampleLabels(
+            north = north,
+            distance = HudFormatters.distance(context, SAMPLE_DISTANCE_METERS, unitSystem),
+            roadName = SampleRide.ROAD_NAME,
+            telemetry = HudFormatters.telemetry(context, SampleRide.SPEED_KMH, unitSystem, sampleEtaEpochSeconds),
+        )
+    }
 }

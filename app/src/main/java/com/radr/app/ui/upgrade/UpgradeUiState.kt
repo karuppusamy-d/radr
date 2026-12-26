@@ -1,9 +1,19 @@
 package com.radr.app.ui.upgrade
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.radr.app.R
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.entitlement.RadrTier
+
+enum class BillingUnit { DAY, WEEK, MONTH, YEAR }
+
+sealed interface BillingTerms {
+    data object Once : BillingTerms
+    data class Recurring(val count: Int, val unit: BillingUnit) : BillingTerms
+}
 
 // The purchase closure captures the exact store offer, including its base plan. Never look it up by price or tier.
 data class UpgradeOption(
@@ -12,25 +22,39 @@ data class UpgradeOption(
     val billingPeriod: String?,
     val onPurchase: () -> Unit,
 ) {
-    internal val terms: String?
+    internal val billingTerms: BillingTerms?
         get() {
             if (formattedPrice.isBlank()) return null
             return when (tier) {
                 RadrTier.FREE -> null
-                RadrTier.PRO_LIFETIME -> if (billingPeriod == null) "$formattedPrice once" else null
+                RadrTier.PRO_LIFETIME -> if (billingPeriod == null) BillingTerms.Once else null
                 RadrTier.PRO_SUBSCRIPTION -> {
                     val period = billingPeriod?.let { PERIOD.matchEntire(it) } ?: return null
-                    val count = period.groupValues[1]
+                    val count = period.groupValues[1].toIntOrNull() ?: return null
                     val unit = when (period.groupValues[2]) {
-                        "D" -> "day"
-                        "W" -> "week"
-                        "M" -> "month"
-                        else -> "year"
+                        "D" -> BillingUnit.DAY
+                        "W" -> BillingUnit.WEEK
+                        "M" -> BillingUnit.MONTH
+                        else -> BillingUnit.YEAR
                     }
-                    if (count == "1") "$formattedPrice per $unit" else "$formattedPrice every $count ${unit}s"
+                    BillingTerms.Recurring(count, unit)
                 }
             }
         }
+
+    internal fun formatTerms(context: Context): String? = when (val terms = billingTerms) {
+        null -> null
+        BillingTerms.Once -> context.getString(R.string.upgrade_terms_once, formattedPrice)
+        is BillingTerms.Recurring -> {
+            val pluralRes = when (terms.unit) {
+                BillingUnit.DAY -> R.plurals.upgrade_terms_per_days
+                BillingUnit.WEEK -> R.plurals.upgrade_terms_per_weeks
+                BillingUnit.MONTH -> R.plurals.upgrade_terms_per_months
+                BillingUnit.YEAR -> R.plurals.upgrade_terms_per_years
+            }
+            context.resources.getQuantityString(pluralRes, terms.count, formattedPrice, terms.count)
+        }
+    }
 
     private companion object {
         val PERIOD = Regex("P([1-9][0-9]*)([DWMY])")
@@ -42,22 +66,28 @@ data class UpgradeUiState(
     val loading: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
+    @StringRes val messageRes: Int? = null,
     val onLoadOffers: (() -> Unit)? = null,
     val onRestore: (() -> Unit)? = null,
 ) {
     internal fun forAccess(access: EntitlementState): UpgradeUiState {
         if (access.channel != DistributionChannel.PLAY || !access.billingAvailable) {
-            return UpgradeUiState(message = "Store purchases are unavailable. You can keep riding offline.")
+            return UpgradeUiState(messageRes = R.string.upgrade_store_unavailable)
         }
         if (busy || loading) {
             return UpgradeUiState(
                 busy = busy,
                 loading = loading,
-                message = message ?: if (loading) "Checking prices..." else "Waiting for Google Play...",
+                message = message,
+                messageRes = if (message == null) {
+                    if (loading) R.string.upgrade_checking_prices else R.string.upgrade_waiting_for_play
+                } else {
+                    null
+                },
             )
         }
         val eligible = options.filter { option ->
-            option.terms != null && when (option.tier) {
+            option.billingTerms != null && when (option.tier) {
                 RadrTier.FREE -> false
                 RadrTier.PRO_LIFETIME -> !access.hasAccess(ProFeature.CURVY_SCENIC_ROUTING)
                 RadrTier.PRO_SUBSCRIPTION -> !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
@@ -66,11 +96,13 @@ data class UpgradeUiState(
         val missing = eligible.isEmpty() && !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
         return copy(
             options = eligible,
-            message = message ?: if (missing) "Prices are unavailable. You can keep riding offline." else null,
+            messageRes = if (message == null && missing) R.string.upgrade_prices_unavailable else null,
         )
     }
 }
 
+// Kept temporarily for callers outside ui/upgrade until they switch to RadrTier.planNameRes().
+@Deprecated("Use RadrTier.planNameRes() with stringResource().")
 internal val RadrTier.planName: String
     get() = when (this) {
         RadrTier.FREE -> "Free"

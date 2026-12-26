@@ -1,5 +1,6 @@
 package com.radr.app.ui.explore
 
+import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.NearbyResult
@@ -33,6 +38,11 @@ import com.radr.app.ui.NearbyState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
+import com.radr.app.ui.i18n.emptyAlongRouteRes
+import com.radr.app.ui.i18n.emptyNearYouRes
+import com.radr.app.ui.i18n.labelRes
+import com.radr.app.ui.i18n.titleAlongRouteRes
+import com.radr.app.ui.i18n.titleNearYouRes
 import com.radr.app.ui.studio.hexColor
 import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.search.SqlitePlaceSearch
@@ -57,12 +67,15 @@ internal fun QuickChips(
     trailing: @Composable () -> Unit = {},
 ) {
     Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOfNotNull(homePin?.let { Triple(it, "Home", RadrIcons.Home) }, workPin?.let { Triple(it, "Work", RadrIcons.Briefcase) }).forEach { (pin, label, icon) ->
+        listOfNotNull(
+            homePin?.let { Triple(it, R.string.explore_role_home, RadrIcons.Home) },
+            workPin?.let { Triple(it, R.string.explore_role_work, RadrIcons.Briefcase) },
+        ).forEach { (pin, labelRes, icon) ->
             ElevatedFilterChip(
                 selected = false,
                 onClick = { onPin(pin) },
                 leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(label) },
+                label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
         NearbyPlace.entries.forEach { place ->
@@ -70,7 +83,7 @@ internal fun QuickChips(
                 selected = place == selected,
                 onClick = { onNearby(place) },
                 leadingIcon = { NearbyDot(place) },
-                label = { Text(place.label) },
+                label = { Text(stringResource(place.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
         trailing()
@@ -79,41 +92,46 @@ internal fun QuickChips(
 
 @Composable
 internal fun NearbySheet(state: NearbyState, units: UnitSystem, onOpen: (NearbyResult) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     BottomCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${state.kind.plural.replaceFirstChar(Char::uppercase)} ${if (state.alongRoute) "along your route" else "near you"}",
+                stringResource(if (state.alongRoute) state.kind.titleAlongRouteRes() else state.kind.titleNearYouRes()),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            IconButton(onClick = onClose) { Icon(RadrIcons.Close, contentDescription = "Close results") }
+            IconButton(onClick = onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.nearby_cd_close)) }
         }
         when {
             state.isSearching -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             state.error != null -> Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            state.results.isEmpty() -> Text(emptyMessage(state, units), style = MaterialTheme.typography.bodyMedium)
+            state.results.isEmpty() -> Text(emptyMessage(context, state, units), style = MaterialTheme.typography.bodyMedium)
             // Short enough to keep the places themselves in view on the map.
             else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 232.dp)) {
                 items(state.results, key = { it.place.id }) { result ->
-                    RadrListItem(title = result.place.title, subtitle = nearbySubtitle(result, units), leadingIcon = RadrIcons.Pin, onClick = { onOpen(result) })
+                    RadrListItem(title = result.place.title, subtitle = nearbySubtitle(context, result, units), leadingIcon = RadrIcons.Pin, onClick = { onOpen(result) })
                 }
             }
         }
     }
 }
 
-private fun emptyMessage(state: NearbyState, units: UnitSystem): String {
-    val km = if (state.alongRoute) NearbyPlaces.MAX_OFF_ROUTE_METERS else SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM * 1000
-    val where = if (state.alongRoute) "of your route" else "of you"
-    return "No ${state.kind.plural} within ${RadrFormat.distance(km.roundToInt(), units)} $where in your installed maps."
+private fun emptyMessage(context: Context, state: NearbyState, units: UnitSystem): String {
+    val meters = if (state.alongRoute) NearbyPlaces.MAX_OFF_ROUTE_METERS else SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM * 1000
+    val distance = RadrFormat.distance(context, meters.roundToInt(), units)
+    return context.getString(if (state.alongRoute) state.kind.emptyAlongRouteRes() else state.kind.emptyNearYouRes(), distance)
 }
 
-internal fun nearbySubtitle(result: NearbyResult, units: UnitSystem): String {
+internal fun nearbySubtitle(context: Context, result: NearbyResult, units: UnitSystem): String {
     val offset = result.offset ?: return result.place.subtitle
     val off = offset.offMeters.roundToInt()
-    val near = if (off < ON_ROUTE_METERS) "On your route" else "${RadrFormat.distance(off, units)} from your route"
-    return "$near, ${RadrFormat.distance(offset.alongMeters.roundToInt(), units)} ahead"
+    val ahead = RadrFormat.distance(context, offset.alongMeters.roundToInt(), units)
+    return if (off < ON_ROUTE_METERS) {
+        context.getString(R.string.nearby_subtitle_on_route_ahead, ahead)
+    } else {
+        context.getString(R.string.nearby_subtitle_off_route_ahead, RadrFormat.distance(context, off, units), ahead)
+    }
 }
 
 private const val ON_ROUTE_METERS = 30

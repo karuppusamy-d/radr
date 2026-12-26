@@ -1,11 +1,16 @@
 package com.radr.app.data.navigation
 
+import android.content.Context
+import com.radr.app.R
+import com.radr.app.data.navigation.ValhallaRouteCodec.toValhallaUnits
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.BicycleCostingOptions
 import com.radr.offline.valhalla.CostingOptions
 import com.radr.offline.valhalla.LatLon
@@ -28,6 +33,9 @@ class ValhallaNativeRoutingProvider(
     private val routeIdFactory: () -> String = { "offline-valhalla-${UUID.randomUUID()}" },
     // Blocking; tile sets that hold every point of the trip. Null leaves the choice to the router's own source.
     private val tileSourcesFor: ((List<GeoPoint>) -> List<ValhallaTileSource>)? = null,
+    private val languageProvider: () -> String = { "en" },
+    private val unitSystemProvider: () -> UnitSystem = { UnitSystem.METRIC },
+    private val context: Context? = null,
 ) : RoutingProvider {
 
     override suspend fun computeRoute(
@@ -49,6 +57,8 @@ class ValhallaNativeRoutingProvider(
                 costing = costing,
                 originHeadingDegrees = originHeadingDegrees,
                 costingOptions = costingOptions,
+                units = unitSystemProvider().toValhallaUnits(),
+                language = languageProvider().trim().takeIf { it.isNotEmpty() },
                 stops = stops.map { LatLon(it.point.latitude, it.point.longitude) },
             )
             val points = listOf(origin) + stops.map { it.point } + destination
@@ -72,7 +82,9 @@ class ValhallaNativeRoutingProvider(
     private suspend fun routeOnInstalledTiles(request: ValhallaRouteRequest, points: List<GeoPoint>): Result<String> {
         val sourcesFor = tileSourcesFor ?: return router.route(request)
         val sources = withContext(Dispatchers.IO) { sourcesFor(points) }
-        var last: Result<String> = Result.failure(IllegalStateException("Part of the trip is outside the downloaded regions"))
+        val message = context?.let(AppLocales::localizedContext)?.getString(R.string.routing_outside_downloaded_regions)
+            ?: "Part of the trip is outside the downloaded regions"
+        var last: Result<String> = Result.failure(IllegalStateException(message))
         for (source in sources) {
             last = router.route(request, source)
             if (last.isSuccess) return last

@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +42,7 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
+import com.radr.app.R
 import com.radr.core.hud.AmbientRoute
 import com.radr.core.hud.AmbientTrack
 import com.radr.core.hud.BezelPath
@@ -114,6 +118,7 @@ private val AMBIENT_SHIFTS_DP = listOf(0 to 0, 2 to -2, -2 to -1, -1 to 2, 2 to 
 // Edge-hugging north pip that orbits the bezel as the heading-up map rotates.
 @Composable
 fun NorthPip(headingDeg: () -> Float, isRound: Boolean, modifier: Modifier = Modifier) {
+    val northDescription = stringResource(R.string.north_pip_cd)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val sizePx = constraints.maxWidth.toFloat()
         val pipPx = sizePx * 0.064f
@@ -126,11 +131,12 @@ fun NorthPip(headingDeg: () -> Float, isRound: Boolean, modifier: Modifier = Mod
                 }
                 .size(pipDp)
                 .background(Black, CircleShape)
-                .border(1.5.dp, White, CircleShape),
+                .border(1.5.dp, White, CircleShape)
+                .clearAndSetSemantics { contentDescription = northDescription },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "N",
+                text = stringResource(R.string.hud_north),
                 color = White,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,

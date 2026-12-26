@@ -1,5 +1,7 @@
 package com.radr.app.navigation
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationProgress
@@ -10,6 +12,8 @@ import com.radr.app.domain.navigation.alreadyOnTrip
 import com.radr.app.domain.navigation.reroute
 import com.radr.app.domain.navigation.samePlace
 import com.radr.app.domain.navigation.withStop
+import com.radr.app.i18n.AppLocales
+import com.radr.app.i18n.UiText
 import com.radr.app.ui.addedStopMessage
 import com.radr.core.protocol.SessionState
 import kotlinx.coroutines.Dispatchers
@@ -31,11 +35,23 @@ internal class RideRerouter(
     // False when the ride this belongs to is already over.
     private val replaceRoute: (NavigationRoute) -> Boolean,
     private val routingContext: CoroutineContext = Dispatchers.Default,
+    private val context: Context? = null,
+    private val onNoteText: (UiText?) -> Unit = {},
 ) {
     // A skipped stop and a missed turn can ask at the same time, and the second must start from the first one's route.
     private val requests = Mutex()
     private var offSince: Long? = null
     private var lastAttempt: Long? = null
+
+    private fun localized(): Context? = context?.let(AppLocales::localizedContext)
+
+    private fun emitNote(note: UiText?, fallback: String?) {
+        onNoteText(note)
+        onNote(note?.let { text -> localized()?.let(text::resolve) } ?: fallback)
+    }
+
+    private fun resolveText(text: UiText, fallback: String): String =
+        localized()?.let(text::resolve) ?: fallback
 
     suspend fun follow() {
         progress.collect { requests.withLock { onProgress(it) } }
@@ -45,20 +61,28 @@ internal class RideRerouter(
         val here = latest.riderLocation
         if (latest.state != SessionState.OFF_ROUTE || here == null || hasArrived()) {
             offSince = null
-            onNote(null)
+            emitNote(null, null)
             return
         }
         val now = elapsedMs()
         val since = offSince ?: now.also {
             offSince = it
-            onNote(REROUTING)
+            emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
         }
         if (now - since < REROUTE_AFTER_MS || lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } == true) return
         lastAttempt = now
-        onNote(REROUTING)
+        emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
         findRoute(here, latest, remainingStops())
-            .onSuccess { if (ride(it)) onNote(null) }
-            .onFailure { onNote("no new route yet: ${it.message ?: "no route"}") }
+            .onSuccess { if (ride(it)) emitNote(null, null) }
+            .onFailure {
+                val reason = it.message
+                val text = if (reason != null) {
+                    UiText.of(R.string.nav_notice_no_new_route, reason)
+                } else {
+                    UiText.of(R.string.nav_notice_no_new_route, UiText.of(R.string.nav_notice_no_route_short))
+                }
+                emitNote(text, "no new route yet: ${reason ?: "no route"}")
+            }
     }
 
     // Returns why the stop could not be skipped, or null when there is nothing to tell the rider.
@@ -69,33 +93,67 @@ internal class RideRerouter(
             val stops = remainingStops()
             if (stops.isEmpty() || stops.first() != shown || hasArrived()) return null
             val latest = progress.value
-            val here: GeoPoint = latest.riderLocation ?: return "Radr needs a GPS fix before it can skip a stop."
+            val here: GeoPoint = latest.riderLocation
+                ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "Radr needs a GPS fix before it can skip a stop.")
             findRoute(here, latest, stops.drop(1)).fold(
                 onSuccess = {
                     ride(it)
                     null
                 },
-                onFailure = { "Could not skip ${stops.first().label}. ${it.message ?: "No route found."}" },
+                onFailure = {
+                    val reason = it.message
+                    val text = UiText.of(
+                        R.string.nav_notice_skip_stop_failed,
+                        stops.first().label,
+                        reason ?: UiText.of(R.string.nav_notice_no_route_found),
+                    )
+                    resolveText(text, "Could not skip ${stops.first().label}. ${reason ?: "No route found."}")
+                },
             )
         }
     }
 
     // Returns what to tell the rider, whether or not the stop could be added.
     suspend fun addStop(stop: RouteStop): String = requests.withLock {
-        if (hasArrived()) return "This ride has already arrived."
+        if (hasArrived()) {
+            return resolveText(UiText.of(R.string.nav_notice_already_arrived), "This ride has already arrived.")
+        }
         val stops = remainingStops()
         // A second tap can wait here for the first one's route, which already has the stop.
-        if ((stops + RouteStop(route.geometry.last(), route.destinationLabel)).any { samePlace(it.point, it.label, stop.point, stop.label) }) return alreadyOnTrip(stop.label)
-        if (stops.size >= MAX_STOPS) return "A trip can have up to $MAX_STOPS stops."
+        if ((stops + RouteStop(route.geometry.last(), route.destinationLabel)).any { samePlace(it.point, it.label, stop.point, stop.label) }) {
+            return resolveText(UiText.of(R.string.nav_notice_already_on_trip, stop.label), alreadyOnTrip(stop.label))
+        }
+        if (stops.size >= MAX_STOPS) {
+            return resolveText(UiText.plural(R.plurals.nav_notice_max_stops, MAX_STOPS, MAX_STOPS), "A trip can have up to $MAX_STOPS stops.")
+        }
         val latest = progress.value
-        val here = latest.riderLocation ?: return "Radr needs a GPS fix before it can add a stop."
+        val here = latest.riderLocation
+            ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "Radr needs a GPS fix before it can add a stop.")
         val longer = stops.withStop(stop, here, route.geometry.last())
         findRoute(here, latest, longer).fold(
             onSuccess = {
                 val before = latest.remainingDistanceMeters
-                if (ride(it)) addedStopMessage(longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile) else "The ride has ended."
+                if (ride(it)) {
+                    val ctx = localized()
+                    if (ctx != null) {
+                        addedStopMessage(ctx, longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        addedStopMessage(longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile)
+                    }
+                } else {
+                    resolveText(UiText.of(R.string.nav_notice_ride_ended), "The ride has ended.")
+                }
             },
-            onFailure = { "Could not add ${stop.label}. ${it.message ?: "No route found."}" },
+            onFailure = {
+                val reason = it.message
+                val text = UiText.of(
+                    R.string.nav_notice_add_stop_failed,
+                    stop.label,
+                    reason ?: UiText.of(R.string.nav_notice_no_route_found),
+                )
+                resolveText(text, "Could not add ${stop.label}. ${reason ?: "No route found."}")
+            },
         )
     }
 

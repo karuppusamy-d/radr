@@ -1,6 +1,7 @@
 package com.radr.app.presentation
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -35,6 +36,7 @@ import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
+import com.radr.app.i18n.WatchLocales
 import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchScreenMode
 import com.radr.app.sidecar.WatchSidecarRuntime
@@ -96,6 +98,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(WatchLocales.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -117,9 +123,18 @@ class MainActivity : ComponentActivity() {
         }
 
         notificationsGranted = hasNotificationPermission()
+        WatchLocales.syncFromSystem(this)
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
         WatchSidecarRuntime.loadPersistedSettings(applicationContext)
         lifecycleScope.launch { wakeForTurns() }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val startSignal = WatchLocales.recreateSignal.value
+            lifecycleScope.launch {
+                WatchLocales.recreateSignal.collect { signal ->
+                    if (signal != startSignal) recreate()
+                }
+            }
+        }
 
         setContent {
             // Provided exactly once at the root; screens read LocalAmbientModeManager.current.
@@ -149,6 +164,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WatchLocales.syncFromSystem(this)
         resumeGeneration += 1
         isActivityResumed = true
         notificationsGranted = hasNotificationPermission()

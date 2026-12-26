@@ -1,5 +1,6 @@
 package com.radr.app.ui.explore
 
+import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -72,6 +73,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.radr.app.R
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.map.CoverageLevel
 import com.radr.app.data.map.MapBounds
@@ -124,6 +127,7 @@ import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.i18n.joinWithAnd
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverRideOverlay
 import com.radr.app.ui.ride.BatterySaverTone
@@ -643,7 +647,7 @@ fun ExploreScreen(
                         )
                         edited != null && planning -> StopEditor(
                             draft = edited,
-                            startLabel = plan.start?.title() ?: "Your location",
+                            startLabel = plan.start?.title() ?: stringResource(R.string.explore_your_location),
                             onChange = { draft = it },
                             onAdd = ::addStop,
                             finding = (state.editorStop as? EditorStop.Finding)?.name,
@@ -708,8 +712,8 @@ fun ExploreScreen(
                     )
                 } else if (!editing) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MapButton(RadrIcons.Layers, "Map layers", { showLayers = true })
-                        CompassButton(bearing, "Turn the map to north", { northRequests += 1 })
+                        MapButton(RadrIcons.Layers, stringResource(R.string.explore_cd_map_layers), { showLayers = true })
+                        CompassButton(bearing, stringResource(R.string.explore_cd_north_up), { northRequests += 1 })
                     }
                 }
             }
@@ -737,7 +741,7 @@ fun ExploreScreen(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomStart) { AttributionPill(attributionLabel) }
                     if (!navigating) {
                         Spacer(Modifier.width(8.dp))
-                        MapButton(RadrIcons.Crosshair, "Center on my location", {
+                        MapButton(RadrIcons.Crosshair, stringResource(R.string.explore_cd_center_location), {
                             if (state.permissionState.fineLocationGranted) recenterRequests += 1 else actions.onRequestLocationPermission()
                         })
                     }
@@ -765,21 +769,22 @@ fun ExploreScreen(
                     .then(cardWidth),
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
             ) {
-                offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
+                offlineGapNote(context, state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
                 // An open sheet needs the whole height of the side panel.
                 if (navigating && !(sidePanel && (showRideMenu || readingPlace || showLockedCard))) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         SpeedBubble(tick?.speedKmh ?: 0, state.settings)
                         Spacer(Modifier.weight(1f))
                         if (!followRider && !readingPlace) {
+                            val recenterLabel = stringResource(R.string.explore_recenter)
                             ExtendedFloatingActionButton(
                                 onClick = ::recenter,
                                 shape = CircleShape,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 // This button hides its text from TalkBack and reads the icon's label instead.
-                                icon = { Icon(RadrIcons.Crosshair, contentDescription = "Recenter", modifier = Modifier.size(20.dp)) },
-                                text = { Text("Recenter", fontWeight = FontWeight.Bold) },
+                                icon = { Icon(RadrIcons.Crosshair, contentDescription = recenterLabel, modifier = Modifier.size(20.dp)) },
+                                text = { Text(recenterLabel, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }
@@ -804,7 +809,7 @@ fun ExploreScreen(
                             }
                             PlaceSheet(
                                 place = place,
-                                distance = if (role == TripRole.None) placeDistance(place.point, offset, rider?.point, state.settings.unitSystem) else null,
+                                distance = if (role == TripRole.None) placeDistance(context, place.point, offset, rider?.point, state.settings.unitSystem) else null,
                                 role = role,
                                 hasTrip = destination != null,
                                 stopCount = stops.size,
@@ -968,11 +973,11 @@ fun ExploreScreen(
 }
 
 // A straight line is all that is known before the rider asks for a route, so the text says so.
-internal fun placeDistance(point: GeoPoint?, metersFromRoute: Double?, rider: GeoPoint?, units: UnitSystem): String? = when {
+internal fun placeDistance(context: Context, point: GeoPoint?, metersFromRoute: Double?, rider: GeoPoint?, units: UnitSystem): String? = when {
     point == null -> null
-    metersFromRoute != null && metersFromRoute < 30 -> "On your route"
-    metersFromRoute != null -> "${RadrFormat.distance(metersFromRoute.roundToInt(), units)} from your route"
-    rider != null -> "${RadrFormat.distance(ReplayNavigationEngine.haversineMeters(rider, point).roundToInt(), units)} away in a straight line"
+    metersFromRoute != null && metersFromRoute < 30 -> context.getString(R.string.explore_on_your_route)
+    metersFromRoute != null -> context.getString(R.string.explore_distance_from_route, RadrFormat.distance(context, metersFromRoute.roundToInt(), units))
+    rider != null -> context.getString(R.string.explore_distance_straight_line, RadrFormat.distance(context, ReplayNavigationEngine.haversineMeters(rider, point).roundToInt(), units))
     else -> null
 }
 
@@ -982,15 +987,15 @@ private fun FreeRoamChip() {
         selected = true,
         onClick = {},
         leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        label = { Text("Watch Free-Roam") },
+        label = { Text(stringResource(R.string.explore_watch_free_roam), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
 }
 
 // Says why part of the map is blank, so a rider without signal does not take it for a fault.
-internal fun offlineGapNote(settings: RadrSettings, online: Boolean, coverage: ViewCoverage?): String? = when {
+internal fun offlineGapNote(context: Context, settings: RadrSettings, online: Boolean, coverage: ViewCoverage?): String? = when {
     online || coverage == null || settings.basemap.sourceType != BasemapSourceType.AUTOMATIC -> null
-    coverage.level == CoverageLevel.NONE -> "No map here offline. GPS still works, and the map returns with signal."
-    coverage.level == CoverageLevel.PARTIAL -> "No map past ${coverage.regionNames.joinToString(" and ")} until you have signal."
+    coverage.level == CoverageLevel.NONE -> context.getString(R.string.explore_offline_gap_none)
+    coverage.level == CoverageLevel.PARTIAL -> context.getString(R.string.explore_offline_gap_partial, joinWithAnd(context, coverage.regionNames))
     else -> null
 }
 
@@ -1022,14 +1027,14 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
         ) {
             Icon(RadrIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Text(
-                text = "Search places or tap the map",
+                text = stringResource(R.string.explore_search_pill_placeholder),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = "Open search", onClick = onSearch)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.explore_cd_open_search), onClick = onSearch)
                     .padding(vertical = 12.dp),
             )
             val dot = when (account.tone) {
@@ -1041,7 +1046,7 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Account and cloud sync", onClick = onAvatar),
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.explore_cd_account_sync), onClick = onAvatar),
                 contentAlignment = Alignment.Center,
             ) {
                 AvatarBadge(account.initials, size = 34, dotColor = dot)
@@ -1058,11 +1063,11 @@ private fun PermissionBanner(
 ) {
     val (message, action) = when {
         !permissionState.fineLocationGranted && permissionState.coarseLocationGranted ->
-            "Approximate location only - enable Precise location" to onAllowLocation
+            stringResource(R.string.explore_permission_coarse_location) to onAllowLocation
         !permissionState.fineLocationGranted ->
-            "Location permission needed for GPS & rides" to onAllowLocation
+            stringResource(R.string.explore_permission_location) to onAllowLocation
         !permissionState.notificationsGranted ->
-            "Notifications off - allow for active ride status" to onAllowNotifications
+            stringResource(R.string.explore_permission_notifications) to onAllowNotifications
         else -> return
     }
     Surface(
@@ -1083,7 +1088,7 @@ private fun PermissionBanner(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = action) { Text("Allow") }
+            TextButton(onClick = action) { Text(stringResource(R.string.explore_action_allow), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -1099,15 +1104,20 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitleme
     ) {
         Row(modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (replan) "Plan a Balanced route to ${route.destinationLabel}?" else "Resume ride to ${route.destinationLabel}?",
+                text = stringResource(
+                    if (replan) R.string.explore_recovery_replan_prompt else R.string.explore_recovery_resume_prompt,
+                    route.destinationLabel,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = actions.onDiscardRecovered) { Text("Discard") }
-            TextButton(onClick = actions.onResumeRecovered) { Text(if (replan) "Replan" else "Resume") }
+            TextButton(onClick = actions.onDiscardRecovered) { Text(stringResource(R.string.explore_action_discard), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(onClick = actions.onResumeRecovered) {
+                Text(stringResource(if (replan) R.string.explore_action_replan else R.string.explore_action_resume), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -1115,6 +1125,7 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitleme
 // The lock screen passes no onSearch, and names the destination here so that it is never shown.
 @Composable
 internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: (() -> Unit)?, hiddenDestination: String? = null) {
+    val context = LocalContext.current
     val radr = LocalRadrColors.current
     val (bg, fg) = when (tick?.state) {
         SessionState.GPS_UNAVAILABLE -> radr.warnContainer to radr.warn
@@ -1122,17 +1133,18 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
         else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
     }
     val headline = when (tick?.state) {
-        null -> "Starting..."
-        SessionState.GPS_UNAVAILABLE -> "GPS signal lost"
-        SessionState.OFF_ROUTE -> "Off route"
-        SessionState.REROUTING -> "Rerouting..."
-        SessionState.ARRIVED -> "Arrived"
-        else -> RadrFormat.distance(tick.distanceToManeuverMeters, settings.unitSystem)
+        null -> stringResource(R.string.ride_state_starting)
+        SessionState.GPS_UNAVAILABLE -> stringResource(R.string.ride_state_gps_lost)
+        SessionState.OFF_ROUTE -> stringResource(R.string.ride_state_off_route)
+        SessionState.REROUTING -> stringResource(R.string.ride_state_rerouting)
+        SessionState.ARRIVED -> stringResource(R.string.ride_state_arrived)
+        else -> RadrFormat.distance(context, tick.distanceToManeuverMeters, settings.unitSystem)
     }
     val road = tick?.let {
         val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
-        if (name == null && it.arrivesAtStop) "Arrive at stop" else RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
-    } ?: "Waiting for first fix"
+        if (name == null && it.arrivesAtStop) stringResource(R.string.ride_arrive_at_stop)
+        else RadrFormat.instruction(context, it.maneuverType, it.maneuverModifier, name)
+    } ?: stringResource(R.string.ride_waiting_for_fix)
     Surface(shape = MaterialTheme.shapes.medium, color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
@@ -1142,10 +1154,10 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
                 ManeuverGlyph(tick?.maneuverType ?: ManeuverType.STRAIGHT, tick?.maneuverModifier ?: ManeuverModifier.NONE, fg, Modifier.size(28.dp))
             }
             Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
+                Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(road, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (onSearch != null) IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = "Search") }
+            if (onSearch != null) IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = stringResource(R.string.explore_cd_search)) }
         }
     }
 }
@@ -1153,6 +1165,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
 // Arrow glyph rotated per maneuver so the phone banner reads like the watch arrow without sharing wear code.
 @Composable
 fun ManeuverGlyph(type: ManeuverType, side: ManeuverModifier, color: Color, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val angle = when (type.withSide(side)) {
         ManeuverType.TURN_LEFT -> -90f
         ManeuverType.TURN_RIGHT -> 90f
@@ -1163,7 +1176,7 @@ fun ManeuverGlyph(type: ManeuverType, side: ManeuverModifier, color: Color, modi
         ManeuverType.UTURN -> 180f
         else -> 0f
     }
-    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RadrFormat.maneuver(type, side) }) {
+    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RadrFormat.maneuver(context, type, side) }) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -1227,6 +1240,7 @@ internal fun ActiveNavSheet(
     nextStop: String? = null,
     onSkipStop: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     // The screen stays on during a ride, so one stray touch in a pocket must not end it.
     var confirmEnd by remember { mutableStateOf(false) }
     LaunchedEffect(confirmEnd) {
@@ -1237,9 +1251,9 @@ internal fun ActiveNavSheet(
     }
     BottomCard {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TeleBox("Speed", RadrFormat.speed(tick?.speedKmh ?: 0, settings.unitSystem), highlight = true, modifier = Modifier.weight(1f))
-            TeleBox("Remaining", RadrFormat.distance(tick?.remainingDistanceMeters, settings.unitSystem), modifier = Modifier.weight(1f))
-            TeleBox("ETA", tick?.etaEpochSeconds?.let { RadrFormat.clock(it * 1000) } ?: "--:--", modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_speed), RadrFormat.speed(context, tick?.speedKmh ?: 0, settings.unitSystem), highlight = true, modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_remaining), RadrFormat.distance(context, tick?.remainingDistanceMeters, settings.unitSystem), modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_eta), tick?.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) } ?: stringResource(R.string.ride_time_placeholder), modifier = Modifier.weight(1f))
         }
         // Once ticks flow the banner carries guidance; the service line only matters for start-up and permission errors.
         if (tick == null && status.isNotBlank()) {
@@ -1247,15 +1261,15 @@ internal fun ActiveNavSheet(
         }
         if (nextStop != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Next stop: $nextStop", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = onSkipStop) { Text("Skip stop") }
+                Text(stringResource(R.string.ride_next_stop, nextStop), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                TextButton(onClick = onSkipStop) { Text(stringResource(R.string.ride_action_skip_stop), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         Button(
             onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (confirmEnd) "Tap again to end ride" else "End Ride") }
+        ) { Text(stringResource(if (confirmEnd) R.string.ride_action_end_confirm else R.string.ride_action_end_ride), maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -1269,7 +1283,7 @@ private fun TeleBox(label: String, value: String, modifier: Modifier = Modifier,
             .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

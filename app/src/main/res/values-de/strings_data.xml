@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account, auth, and sync -->
+    <string name="account_scope_saved_pins">Gespeicherte Markierungen &amp; Routen</string>
+    <string name="account_scope_themes_layers">Eigene Themes &amp; Kartenebenen</string>
+    <string name="account_scope_rider_watch_prefs">Fahrer- &amp; Watch-HUD-Einstellungen</string>
+    <string name="account_scope_ride_history">Fahrtenbuch</string>
+
+    <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
+
+    <string name="account_cloud_unconfigured">Cloud-Sync ist in diesem Build nicht eingerichtet. Radr speichert alles auf diesem Gerät.</string>
+    <string name="account_invalid_email">Gib eine gültige E-Mail-Adresse ein</string>
+    <string name="account_weak_password">Das Passwort muss mindestens 6 Zeichen lang sein</string>
+    <string name="account_sign_in_first">Melde dich an, um dieses Gerät zu synchronisieren</string>
+    <string name="account_no_pending_verification">Melde dich zuerst an oder erstelle ein Konto, um deine E-Mail zu bestätigen.</string>
+    <string name="account_invalid_action_code">Füge den vollständigen Link oder Code aus deiner Firebase-E-Mail ein.</string>
+    <string name="account_generic_failure">Etwas ist schiefgelaufen. Deine Daten sind weiterhin auf diesem Gerät.</string>
+    <string name="account_verification_resent">Bestätigungs-E-Mail erneut an %1$s gesendet. Prüfe deinen Posteingang oder Spam-Ordner.</string>
+    <string name="account_email_not_verified_yet">Die E-Mail ist noch nicht bestätigt. Öffne den Link in %1$s und tippe erneut.</string>
+    <string name="account_your_email">deiner E-Mail</string>
+    <string name="account_email_verified">%1$s ist bestätigt! Melde dich mit E-Mail und Passwort an.</string>
+    <string name="account_password_reset_sent">Link zum Zurücksetzen an %1$s gesendet. Öffne ihn, um zu Radr zurückzukehren, oder füge Link/Code unten ein.</string>
+    <string name="account_password_updated">Passwort aktualisiert! Melde dich mit deinem neuen Passwort an.</string>
+    <string name="account_verification_link_sent">Wir haben einen Bestätigungslink an %1$s gesendet. Bestätige deine E-Mail, um die Anmeldung abzuschließen.</string>
+    <string name="account_verify_before_signin">Bitte bestätige %1$s vor der Anmeldung. Du kannst die Bestätigungs-E-Mail unten erneut senden.</string>
+
+    <string name="firebase_not_configured">Firebase Auth ist in diesem Build nicht konfiguriert (FIREBASE_WEB_API_KEY fehlt). Fahre als Gast fort, um Radr offline zu nutzen.</string>
+    <string name="firebase_google_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert (FIREBASE_GOOGLE_WEB_CLIENT_ID fehlt). Nutze E-Mail oder den Gastmodus.</string>
+    <string name="firebase_network_error">Firebase Auth ist nicht erreichbar. Prüfe deine Verbindung oder fahre als Gast fort.</string>
+    <string name="firebase_generic_auth_error">Anmeldung fehlgeschlagen. Prüfe deine Eingaben und versuch es erneut.</string>
+    <string name="firebase_invalid_code_error">Ungültiger oder abgelaufener Link oder Code. Kopiere den neuesten Link aus deiner E-Mail.</string>
+    <string name="firebase_session_expired_error">Deine Bestätigungssitzung ist abgelaufen. Melde dich erneut an.</string>
+    <string name="firebase_error_wrong_credentials">Falsche E-Mail-Adresse oder falsches Passwort.</string>
+    <string name="firebase_error_email_exists">Ein Konto mit dieser E-Mail existiert bereits. Melde dich stattdessen an.</string>
+    <string name="firebase_error_invalid_email">Gib eine gültige E-Mail-Adresse ein.</string>
+    <string name="firebase_error_weak_password">Das Passwort muss mindestens 6 Zeichen lang sein.</string>
+    <string name="firebase_error_user_disabled">Dieses Konto wurde deaktiviert.</string>
+    <string name="firebase_error_too_many_attempts">Zu viele Versuche. Bitte warte kurz und versuch es erneut.</string>
+    <string name="firebase_error_operation_not_allowed">Diese Anmeldemethode ist in Firebase Authentication noch nicht aktiviert.</string>
+    <string name="firebase_error_invalid_idp">Google-Anmeldung konnte von Firebase nicht bestätigt werden. Prüfe Google-Provider und Web Client ID.</string>
+    <string name="firebase_error_account_exists_different_cred">Mit dieser E-Mail existiert bereits ein Konto mit einer anderen Anmeldemethode.</string>
+    <string name="firebase_error_expired_oob">Dieser Link oder Code ist abgelaufen. Fordere eine neue E-Mail an und versuch es erneut.</string>
+    <string name="firebase_error_invalid_oob">Ungültiger oder bereits verwendeter Code. Kopiere den neuesten Link oder Code aus deiner E-Mail.</string>
+
+    <string name="google_signin_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert. Füge FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu (siehe docs/firebase-setup.md).</string>
+    <string name="google_signin_unable_to_open">Google-Anmeldung lässt sich hier nicht öffnen. Versuch es erneut oder nutze E-Mail.</string>
+    <string name="google_signin_unexpected_credential">Google-Anmeldung lieferte unerwartete Anmeldedaten. Nutze E-Mail oder den Gastmodus.</string>
+    <string name="google_signin_no_account">Auf diesem Gerät ist kein Google-Konto vorhanden. Füge eines in den Android-Einstellungen hinzu oder melde dich per E-Mail an.</string>
+    <string name="google_signin_unavailable">Google-Anmeldung ist auf diesem Gerät nicht verfügbar. Nutze E-Mail oder fahre als Gast fort.</string>
+    <string name="google_signin_token_invalid">Das Google-Konto-Token konnte nicht bestätigt werden. Bitte versuch es erneut.</string>
+    <string name="google_signin_incomplete">Google-Anmeldung konnte nicht abgeschlossen werden. Prüfe Firebase SHA-1 und Web Client ID oder nutze E-Mail.</string>
+    <string name="google_signin_failed">Google-Anmeldung fehlgeschlagen. Prüfe deine Verbindung oder fahre als Gast fort.</string>
+
+    <string name="proxy_online_unavailable">Online-Zugriff ist in diesem Build nicht verfügbar.</string>
+    <string name="proxy_verify_failed">Online-Zugriff konnte nicht geprüft werden. Versuch es später erneut.</string>
+    <string name="session_sign_in_again">Melde dich erneut an, um Online-Dienste zu nutzen.</string>
+
+    <!-- Geocoding and place types -->
+    <string name="geocode_no_coordinates">Dieser Ort hat keine Koordinaten</string>
+    <string name="geocode_trial_quota_exceeded">Du hast alle kostenlosen Online-Anfragen für diesen Monat verbraucht.</string>
+    <string name="geocode_rate_limit_exceeded">Zu viele Online-Anfragen. Warte eine Minute und versuch es erneut.</string>
+    <string name="geocode_http_failed">Pelias-Geocodierung fehlgeschlagen mit HTTP %1$d</string>
+    <string name="geocode_place_lookup_no_coords">Ortssuche lieferte keine Koordinaten</string>
+    <string name="pmtiles_no_offline_map">Keine Offline-Karte deckt dieses Gebiet ab</string>
+
+    <string name="place_type_street">Straße</string>
+    <string name="place_type_address">Adresse</string>
+    <string name="place_type_atm">Geldautomat</string>
+    <string name="place_type_place">Ort</string>
+    <string name="place_type_fuel">Tankstelle</string>
+    <string name="place_type_charging_station">Ladestation</string>
+    <string name="place_type_hospital">Krankenhaus</string>
+    <string name="place_type_police">Polizei</string>
+    <string name="place_type_toilets">Toiletten</string>
+    <string name="place_type_restaurant">Restaurant</string>
+    <string name="place_type_cafe">Café</string>
+    <string name="place_type_fast_food">Fast Food</string>
+    <string name="place_type_food_court">Food-Court</string>
+    <string name="place_type_hotel">Hotel</string>
+    <string name="place_type_motel">Motel</string>
+    <string name="place_type_guest_house">Pension</string>
+    <string name="place_type_hostel">Hostel</string>
+    <string name="place_type_parking">Parkplatz</string>
+    <string name="place_type_bank">Bank</string>
+    <string name="place_type_pharmacy">Apotheke</string>
+    <string name="place_type_clinic">Klinik</string>
+    <string name="place_type_station">Bahnhof</string>
+    <string name="place_type_bus_station">Busbahnhof</string>
+    <string name="place_type_aerodrome">Flughafen</string>
+    <string name="place_type_supermarket">Supermarkt</string>
+    <string name="place_type_convenience">Kiosk</string>
+    <string name="place_type_motorcycle_repair">Motorradwerkstatt</string>
+    <string name="place_type_bicycle_repair">Fahrradwerkstatt</string>
+    <string name="place_type_viewpoint">Aussichtspunkt</string>
+    <string name="place_type_camp_site">Campingplatz</string>
+    <string name="place_type_drinking_water">Trinkwasser</string>
+    <string name="place_type_post_office">Post</string>
+    <string name="place_type_library">Bibliothek</string>
+    <string name="place_type_school">Schule</string>
+    <string name="place_type_place_of_worship">Gotteshaus</string>
+    <string name="place_type_park">Park</string>
+    <string name="place_type_suburb">Stadtteil</string>
+    <string name="place_type_neighbourhood">Viertel</string>
+    <string name="place_type_locality">Ortschaft</string>
+    <string name="place_type_town">Kleinstadt</string>
+    <string name="place_type_village">Dorf</string>
+    <string name="place_type_city">Stadt</string>
+    <string name="place_subtitle_context_pair">%1$s, %2$s</string>
+    <string name="place_subtitle_distance_pair">%1$s - %2$s</string>
+    <string name="place_subtitle_offline_suffix">%1$s (offline)</string>
+    <string name="place_subtitle_offline_map_suffix">%1$s (Offline-Karte)</string>
+
+    <!-- Nearby places -->
+    <string name="nearby_fuel_label">Tanken</string>
+    <string name="nearby_fuel_plural">Tankstellen</string>
+    <string name="nearby_charging_label">Laden</string>
+    <string name="nearby_charging_plural">Ladestationen</string>
+    <string name="nearby_hospital_label">Krankenhaus</string>
+    <string name="nearby_hospital_plural">Krankenhäuser</string>
+    <string name="nearby_police_label">Polizei</string>
+    <string name="nearby_police_plural">Polizeiwachen</string>
+    <string name="nearby_toilets_label">Toiletten</string>
+    <string name="nearby_toilets_plural">Toiletten</string>
+    <string name="nearby_error_location_off">Schalte den Standort ein, um %1$s in der Nähe zu finden.</string>
+    <string name="nearby_error_region_missing">Lade diese Region unter Offline-Karten herunter, um %1$s in deiner Nähe zu finden.</string>
+    <string name="nearby_error_read_failed">%1$s konnten nicht aus deinen installierten Karten gelesen werden. Lade die Region erneut herunter.</string>
+
+    <!-- Region catalog and downloads -->
+    <string name="region_catalog_unconfigured">Der Regions-Download-Server ist in diesem Build nicht konfiguriert. Du kannst .pmtiles weiterhin manuell importieren.</string>
+    <string name="region_catalog_pro_updates">Monatliche Kartenupdates erfordern Radr Pro (HTTP %1$d)</string>
+    <string name="region_catalog_quota_reached">Download-Kontingent auf dem Server erreicht (HTTP %1$d)</string>
+    <string name="region_catalog_http_failed">Anfrage an den Regionskatalog fehlgeschlagen mit HTTP %1$d</string>
+    <plurals name="region_download_quota_gate">
+        <item quantity="one">Im Free-Tarif ist bis zu %1$d Regionspaket enthalten. Lösche ein Paket oder wechsle zu Radr Pro für unbegrenzte Regionen.</item>
+        <item quantity="other">Im Free-Tarif sind bis zu %1$d Regionspakete enthalten. Lösche ein Paket oder wechsle zu Radr Pro für unbegrenzte Regionen.</item>
+    </plurals>
+    <string name="region_download_update_locked">Monatliche Kartenupdates erfordern Radr Pro. Dein nächstes kostenloses Quartalsupdate wird am %1$s freigeschaltet.</string>
+    <string name="region_download_insufficient_storage">Nicht genug freier Speicher für %1$s (benötigt %2$s, %3$s frei).</string>
+    <string name="region_download_failed">Download fehlgeschlagen</string>
+    <string name="region_download_missing_manifest">Regions-Manifest fehlt</string>
+    <string name="region_download_invalid_manifest">Ungültiges Regions-Manifest</string>
+    <string name="region_download_failed_generic">Regions-Download fehlgeschlagen</string>
+    <string name="region_download_build_changed">Regions-Build hat sich geändert. Versuch es erneut, um das aktuelle Manifest abzurufen.</string>
+    <string name="region_download_file_changed">Regionsdatei hat sich geändert. Versuch es erneut, um das aktuelle Manifest abzurufen.</string>
+    <string name="region_download_missing_url">Download-Freigabe ohne URL für %1$s</string>
+    <string name="region_download_replace_failed">Bereitgestellte Datei %1$s konnte nicht ersetzt werden</string>
+    <string name="region_download_verify_failed">%1$s konnte im Staging nicht als geprüft markiert werden</string>
+    <string name="region_download_manifest_mismatch">Manifest passt nicht zu %1$s</string>
+    <string name="region_download_grant_mismatch">Freigabe passt nicht zu %1$s</string>
+
+    <!-- Saved place lists -->
+    <string name="saved_list_favorites">Favoriten</string>
+    <string name="saved_list_weekend_rides">Wochenendtouren</string>
+    <string name="saved_list_pit_stops">Boxenstopps</string>
+
+    <!-- GPX codec -->
+    <string name="gpx_default_ride_name">Radr-Fahrt</string>
+    <string name="gpx_error_too_large">GPX-Datei ist größer als 8 MB</string>
+    <string name="gpx_error_doctype">GPX-Dateien mit DOCTYPE werden nicht unterstützt</string>
+    <string name="gpx_error_not_gpx">Keine GPX-Datei</string>
+    <string name="gpx_error_malformed">Fehlerhafte GPX-Datei</string>
+    <string name="gpx_error_read_failed">GPX-Datei konnte nicht gelesen werden</string>
+    <string name="gpx_error_external_entities">Externe Entitäten sind in GPX-Dateien nicht erlaubt</string>
+
+    <!-- Play Billing -->
+    <string name="billing_timed_out">Zeitüberschreitung bei Google Play</string>
+    <string name="billing_unavailable">Google Play nicht verfügbar</string>
+    <string name="billing_checkout_failed">Kauf über Google Play fehlgeschlagen</string>
+    <string name="billing_checkout_open">Der Kaufvorgang ist bereits geöffnet</string>
+    <string name="billing_verified_rider_required">Bestätigtes Konto und Google Play erforderlich</string>
+    <string name="billing_inventory_stale">Google Play-Bestand wurde nicht aktualisiert</string>
+    <string name="billing_verification_unavailable">Google Play-Überprüfung nicht verfügbar</string>
+    <string name="billing_no_free_purchase">Kein Kauf für Free erforderlich</string>
+
+    <!-- Map layer settings -->
+    <!-- Map overlay, theme mode, seed, basemap source, and tile server kind strings live in strings_settings_studio.xml. -->
+
+    <string name="map_base_style_oled_title">OLED Stealth</string>
+    <string name="map_base_style_oled_desc">Theme-Farben auf reinem Schwarz</string>
+    <string name="map_base_style_slate_title">Schiefer-Nacht</string>
+    <string name="map_base_style_slate_desc">Blaugraue Nachtpalette</string>
+    <string name="map_base_style_day_title">Tag-Kontrast</string>
+    <string name="map_base_style_day_desc">Helle Karte für pralle Sonne</string>
+
+    <string name="map_preset_stealth_hud">Stealth-HUD</string>
+    <string name="map_preset_moto_touring">Moto-Touring</string>
+    <string name="map_preset_urban_bike">Urban-Bike</string>
+    <string name="map_preset_daylight">Tageslicht</string>
+
+    <string name="basemap_custom_pmtiles_fallback">Eigene PMTiles</string>
+    <string name="basemap_custom_tile_server_fallback">Eigener Kachelserver</string>
+</resources>

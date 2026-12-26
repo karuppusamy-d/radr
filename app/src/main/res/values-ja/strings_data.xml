@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account, auth, and sync -->
+    <string name="account_scope_saved_pins">保存したピン・ルート</string>
+    <string name="account_scope_themes_layers">カスタムテーマ・マップレイヤー</string>
+    <string name="account_scope_rider_watch_prefs">ライダー・ウォッチHUD設定</string>
+    <string name="account_scope_ride_history">ライド履歴ログ</string>
+
+    <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
+
+    <string name="account_cloud_unconfigured">このビルドではクラウド同期が設定されていません。データはすべてこの端末に保存されます。</string>
+    <string name="account_invalid_email">有効なメールアドレスを入力してください</string>
+    <string name="account_weak_password">パスワードは6文字以上にしてください</string>
+    <string name="account_sign_in_first">この端末を同期するにはログインしてください</string>
+    <string name="account_no_pending_verification">メールアドレスを認証するには、先にログインするかアカウントを作成してください。</string>
+    <string name="account_invalid_action_code">Firebaseのメールに記載されたリンク全体またはコードを貼り付けてください。</string>
+    <string name="account_generic_failure">エラーが発生しました。データはこの端末に残っています。</string>
+    <string name="account_verification_resent">確認メールを%1$sに再送しました。受信トレイまたは迷惑メールフォルダをご確認ください。</string>
+    <string name="account_email_not_verified_yet">メール認証がまだ完了していません。%1$sに届いたリンクを開いてからもう一度タップしてください。</string>
+    <string name="account_your_email">あなたのメール</string>
+    <string name="account_email_verified">%1$sの認証が完了しました。メールアドレスとパスワードでログインしてください。</string>
+    <string name="account_password_reset_sent">リセットメールを%1$sに送信しました。リンクを開いてRadrに戻るか、下にリンクまたはコードを貼り付けてください。</string>
+    <string name="account_password_updated">パスワードを更新しました。新しいパスワードでログインしてください。</string>
+    <string name="account_verification_link_sent">確認リンクを%1$sに送信しました。メールを認証してログインを完了してください。</string>
+    <string name="account_verify_before_signin">ログインする前に%1$sを認証してください。下から確認メールを再送できます。</string>
+
+    <string name="firebase_not_configured">このビルドではFirebase認証が設定されていません（FIREBASE_WEB_API_KEY未設定）。ゲストモードでオフライン利用を続けてください。</string>
+    <string name="firebase_google_not_configured">このビルドではGoogleログインが設定されていません（FIREBASE_GOOGLE_WEB_CLIENT_ID未設定）。メールログインまたはゲストモードをご利用ください。</string>
+    <string name="firebase_network_error">Firebase認証に接続できませんでした。接続を確認するかゲストモードで続けてください。</string>
+    <string name="firebase_generic_auth_error">認証に失敗しました。入力内容を確認してもう一度お試しください。</string>
+    <string name="firebase_invalid_code_error">リンクまたはコードが無効か期限切れです。メール内の最新のリンクをコピーしてください。</string>
+    <string name="firebase_session_expired_error">認証セッションの有効期限が切れました。もう一度ログインしてください。</string>
+    <string name="firebase_error_wrong_credentials">メールアドレスまたはパスワードが正しくありません。</string>
+    <string name="firebase_error_email_exists">このメールアドレスのアカウントはすでに存在します。ログインしてください。</string>
+    <string name="firebase_error_invalid_email">有効なメールアドレスを入力してください。</string>
+    <string name="firebase_error_weak_password">パスワードは6文字以上にしてください。</string>
+    <string name="firebase_error_user_disabled">このアカウントは無効化されています。</string>
+    <string name="firebase_error_too_many_attempts">試行回数が多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="firebase_error_operation_not_allowed">このログイン方法はFirebase Authenticationでまだ有効になっていません。</string>
+    <string name="firebase_error_invalid_idp">FirebaseでGoogleログインを確認できませんでした。GoogleプロバイダーとWeb Client IDの設定を確認してください。</string>
+    <string name="firebase_error_account_exists_different_cred">このメールアドレスでは別のログイン方法でアカウントがすでに作成されています。</string>
+    <string name="firebase_error_expired_oob">このリンクまたはコードは期限切れです。新しいメールをリクエストして再試行してください。</string>
+    <string name="firebase_error_invalid_oob">コードが無効か、すでに使用済みです。メール内の最新のリンクまたはコードをコピーしてください。</string>
+
+    <string name="google_signin_not_configured">このビルドではGoogleログインが設定されていません。local.propertiesにFIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください（docs/firebase-setup.md参照）。</string>
+    <string name="google_signin_unable_to_open">この画面からGoogleログインを開けません。再試行するかメールをご利用ください。</string>
+    <string name="google_signin_unexpected_credential">Googleログインから予期しない認証情報が返されました。メールログインまたはゲストモードをお試しください。</string>
+    <string name="google_signin_no_account">この端末にGoogleアカウントがありません。Android設定で追加するか、メールでログインしてください。</string>
+    <string name="google_signin_unavailable">この端末ではGoogleログインを利用できません。メールログインまたはゲストモードをご利用ください。</string>
+    <string name="google_signin_token_invalid">Googleアカウントのトークンを確認できませんでした。もう一度お試しください。</string>
+    <string name="google_signin_incomplete">Googleログインを完了できませんでした。FirebaseのSHA-1とWeb Client IDを確認するか、メールをご利用ください。</string>
+    <string name="google_signin_failed">Googleログインに失敗しました。接続を確認するか、ゲストモードで続けてください。</string>
+
+    <string name="proxy_online_unavailable">このビルドではオンライン機能を利用できません。</string>
+    <string name="proxy_verify_failed">オンラインアクセスを確認できませんでした。後ほどもう一度お試しください。</string>
+    <string name="session_sign_in_again">オンラインサービスを利用するには、もう一度ログインしてください。</string>
+
+    <!-- Geocoding and place types -->
+    <string name="geocode_no_coordinates">この場所には座標情報がありません</string>
+    <string name="geocode_trial_quota_exceeded">今月の無料オンラインリクエスト枠をすべて使い切りました。</string>
+    <string name="geocode_rate_limit_exceeded">オンラインリクエストが多すぎます。1分ほど待ってから再試行してください。</string>
+    <string name="geocode_http_failed">Peliasジオコーディングに失敗しました (HTTP %1$d)</string>
+    <string name="geocode_place_lookup_no_coords">場所検索で座標を取得できませんでした</string>
+    <string name="pmtiles_no_offline_map">このエリアに対応するオフラインマップがありません</string>
+
+    <string name="place_type_street">通り</string>
+    <string name="place_type_address">住所</string>
+    <string name="place_type_atm">ATM</string>
+    <string name="place_type_place">場所</string>
+    <string name="place_type_fuel">ガソリンスタンド</string>
+    <string name="place_type_charging_station">充電ステーション</string>
+    <string name="place_type_hospital">病院</string>
+    <string name="place_type_police">警察署</string>
+    <string name="place_type_toilets">トイレ</string>
+    <string name="place_type_restaurant">レストラン</string>
+    <string name="place_type_cafe">カフェ</string>
+    <string name="place_type_fast_food">ファストフード</string>
+    <string name="place_type_food_court">フードコート</string>
+    <string name="place_type_hotel">ホテル</string>
+    <string name="place_type_motel">モーテル</string>
+    <string name="place_type_guest_house">ゲストハウス</string>
+    <string name="place_type_hostel">ホステル</string>
+    <string name="place_type_parking">駐車場</string>
+    <string name="place_type_bank">銀行</string>
+    <string name="place_type_pharmacy">薬局</string>
+    <string name="place_type_clinic">クリニック</string>
+    <string name="place_type_station">駅</string>
+    <string name="place_type_bus_station">バスターミナル</string>
+    <string name="place_type_aerodrome">空港</string>
+    <string name="place_type_supermarket">スーパー</string>
+    <string name="place_type_convenience">コンビニ</string>
+    <string name="place_type_motorcycle_repair">バイク整備店</string>
+    <string name="place_type_bicycle_repair">自転車修理店</string>
+    <string name="place_type_viewpoint">展望台</string>
+    <string name="place_type_camp_site">キャンプ場</string>
+    <string name="place_type_drinking_water">水飲み場</string>
+    <string name="place_type_post_office">郵便局</string>
+    <string name="place_type_library">図書館</string>
+    <string name="place_type_school">学校</string>
+    <string name="place_type_place_of_worship">礼拝所</string>
+    <string name="place_type_park">公園</string>
+    <string name="place_type_suburb">地区</string>
+    <string name="place_type_neighbourhood">近隣</string>
+    <string name="place_type_locality">地域</string>
+    <string name="place_type_town">町</string>
+    <string name="place_type_village">村</string>
+    <string name="place_type_city">都市</string>
+    <string name="place_subtitle_context_pair">%1$s、%2$s</string>
+    <string name="place_subtitle_distance_pair">%1$s - %2$s</string>
+    <string name="place_subtitle_offline_suffix">%1$s (オフライン)</string>
+    <string name="place_subtitle_offline_map_suffix">%1$s (オフラインマップ)</string>
+
+    <!-- Nearby places -->
+    <string name="nearby_fuel_label">給油</string>
+    <string name="nearby_fuel_plural">ガソリンスタンド</string>
+    <string name="nearby_charging_label">充電</string>
+    <string name="nearby_charging_plural">充電ステーション</string>
+    <string name="nearby_hospital_label">病院</string>
+    <string name="nearby_hospital_plural">病院</string>
+    <string name="nearby_police_label">警察</string>
+    <string name="nearby_police_plural">警察署</string>
+    <string name="nearby_toilets_label">トイレ</string>
+    <string name="nearby_toilets_plural">トイレ</string>
+    <string name="nearby_error_location_off">最寄りの%1$sを探すには位置情報をオンにしてください。</string>
+    <string name="nearby_error_region_missing">周辺の%1$sを探すには、オフラインマップでこの地域をダウンロードしてください。</string>
+    <string name="nearby_error_read_failed">インストール済みのマップから%1$sを読み込めませんでした。地域を再ダウンロードしてください。</string>
+
+    <!-- Region catalog and downloads -->
+    <string name="region_catalog_unconfigured">このビルドでは地域ダウンロードサーバーが設定されていません。.pmtilesの手動インポートは引き続き利用できます。</string>
+    <string name="region_catalog_pro_updates">月次マップ更新にはRadr Proが必要です (HTTP %1$d)</string>
+    <string name="region_catalog_quota_reached">サーバーの地域ダウンロード上限に達しました (HTTP %1$d)</string>
+    <string name="region_catalog_http_failed">地域カタログの取得に失敗しました (HTTP %1$d)</string>
+    <plurals name="region_download_quota_gate">
+        <item quantity="other">無料プランでは地域パックを最大%1$d件まで利用できます。パックを削除するか、Radr Proへアップグレードして無制限に利用してください。</item>
+    </plurals>
+    <string name="region_download_update_locked">月次マップ更新にはRadr Proが必要です。次回の無料四半期更新は%1$sに解除されます。</string>
+    <string name="region_download_insufficient_storage">%1$sの空き容量が足りません（必要: %2$s、空き: %3$s）。</string>
+    <string name="region_download_failed">ダウンロードに失敗しました</string>
+    <string name="region_download_missing_manifest">地域マニフェストのデータがありません</string>
+    <string name="region_download_invalid_manifest">地域マニフェストが無効です</string>
+    <string name="region_download_failed_generic">地域のダウンロードに失敗しました</string>
+    <string name="region_download_build_changed">地域のビルドが変更されました。再試行して最新マニフェストを取得してください。</string>
+    <string name="region_download_file_changed">地域ファイルが変更されました。再試行して最新マニフェストを取得してください。</string>
+    <string name="region_download_missing_url">%1$sのダウンロードURLがありません</string>
+    <string name="region_download_replace_failed">一時ファイル%1$sの置換に失敗しました</string>
+    <string name="region_download_verify_failed">ステージング内の%1$sを検証済みにできませんでした</string>
+    <string name="region_download_manifest_mismatch">マニフェストが%1$sと一致しません</string>
+    <string name="region_download_grant_mismatch">ダウンロード許可が%1$sと一致しません</string>
+
+    <!-- Saved place lists -->
+    <string name="saved_list_favorites">お気に入り</string>
+    <string name="saved_list_weekend_rides">週末ライド</string>
+    <string name="saved_list_pit_stops">ピットストップ</string>
+
+    <!-- GPX codec -->
+    <string name="gpx_default_ride_name">Radrライド</string>
+    <string name="gpx_error_too_large">GPXファイルが8 MBを超えています</string>
+    <string name="gpx_error_doctype">DOCTYPEを含むGPXファイルには対応していません</string>
+    <string name="gpx_error_not_gpx">GPXファイルではありません</string>
+    <string name="gpx_error_malformed">不正な形式のGPXファイルです</string>
+    <string name="gpx_error_read_failed">GPXファイルを読み込めませんでした</string>
+    <string name="gpx_error_external_entities">GPXファイル内の外部エンティティは許可されていません</string>
+
+    <!-- Play Billing -->
+    <string name="billing_timed_out">Google Playがタイムアウトしました</string>
+    <string name="billing_unavailable">Google Playを利用できません</string>
+    <string name="billing_checkout_failed">Google Playの決済に失敗しました</string>
+    <string name="billing_checkout_open">決済画面はすでに開いています</string>
+    <string name="billing_verified_rider_required">認証済みライダーとGoogle Playが必要です</string>
+    <string name="billing_inventory_stale">Google Playの商品情報が更新されていません</string>
+    <string name="billing_verification_unavailable">Google Playの購入確認を利用できません</string>
+    <string name="billing_no_free_purchase">無料プランの購入情報はありません</string>
+
+    <!-- Map layer settings -->
+    <!-- Map overlay, theme mode, seed, basemap source, and tile server kind strings live in strings_settings_studio.xml. -->
+
+    <string name="map_base_style_oled_title">OLEDステルス</string>
+    <string name="map_base_style_oled_desc">純黒にテーマカラーを表示</string>
+    <string name="map_base_style_slate_title">スレートナイト</string>
+    <string name="map_base_style_slate_desc">ブルーグレーの夜間配色</string>
+    <string name="map_base_style_day_title">デイコントラスト</string>
+    <string name="map_base_style_day_desc">強い日差し向けの明るい地図</string>
+
+    <string name="map_preset_stealth_hud">ステルスHUD</string>
+    <string name="map_preset_moto_touring">モトツーリング</string>
+    <string name="map_preset_urban_bike">アーバンバイク</string>
+    <string name="map_preset_daylight">デイライト</string>
+
+    <string name="basemap_custom_pmtiles_fallback">カスタムPMTiles</string>
+    <string name="basemap_custom_tile_server_fallback">カスタムタイルサーバー</string>
+</resources>

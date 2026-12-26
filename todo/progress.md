@@ -32,8 +32,18 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Keep the ride until the new route is found when a map link pasted into search replaces it, as Go here instead does. Without a signal the rider is left with no route (`ui/RadrAppViewModel.kt`, `openSearchResult`).
 - [ ] Test that a map tap keeps a pending stop through `RadrAppViewModel.closePlace`, and that the Route options badge follows `avoidSummary`. Only the logic below them has tests.
 - [ ] Let a rider call off a slow stop lookup in the stop editor and keep their other changes. Until it ends, only Discard gets them out (`ui/explore/StopEditor.kt`).
-- [ ] Show search result distances in the rider's units. They are always in km, while the place and nearby sheets follow the setting (`data/navigation/SqliteGeocoder.kt`).
+- [x] Show search result distances in the rider's units (`data/navigation/SqliteGeocoder.kt`, `data/map/search/PmtilesPlaceSearch.kt`, `docs/internationalization.md`).
 - [ ] Offer Undo when Back or the cross closes a route with stops. The whole trip is dropped at once (`RadrAppViewModel.leaveDirections`).
+
+### Multilingual support (Wave 1 + Wave 2 + Tamil and Hindi)
+See `docs/internationalization.md`.
+- [x] Add Wave 1 i18n infrastructure and translations (`en`, `de`, `fr`) across `:core:protocol`, `:core:hud`, `:app`, and `:wear`, including per-app language picker, watch `/radr/v1/settings` `lang` sync, TTS `setLanguage` + fallback, localized map/tap/search/geocoding hints, and parity tests.
+- [x] Add Wave 2 plus Tamil and Hindi (`es`, `it`, `nl`, `ja`, `ko`, `ta`, `hi`, 10 languages total), scrollable Settings language picker, bundled Noto Sans Devanagari and Tamil TTFs for MapLibre `font-faces` HarfBuzz shaping, `localIdeographFontFamily("sans-serif")` for CJK/Hangul, SOV trip-share round-trip parsing, native-script offline search keywords, and expanded parity/unit tests.
+- [x] Check the phone safety dialog and small round watch idle screen in all 10 languages on API 37 emulators. Verify the compact phone picker scrolls to Tamil and applies it in Settings.
+- [ ] Verify per-app language switching on real hardware: Android 13+ System Settings App Language sync, API 25-32 phone `MainActivity` recreation and live `NavigationService` channel/notification refresh, scrollable 11-entry language picker, and Wear OS 3 vs Wear OS 4+ watch language sync over `/radr/v1/settings`.
+- [ ] Field-test non-English `TextToSpeech` voice guidance across all 9 translated locales (including missing voice pack fallback to English) over a helmet Bluetooth intercom.
+- [ ] Verify offline and online map label rendering on real hardware: Devanagari (`hi`) and Tamil (`ta`) HarfBuzz shaping via bundled `font-faces` TTFs, and Japanese/Korean (`ja`, `ko`) labels via Android system `localIdeographFontFamily("sans-serif")`.
+- [ ] Inspect translated layouts across all 10 languages for clipping or wrapping on small phones and small round/square Wear OS watches (especially Theme Studio sliders, segmented buttons, `RideControls`, and watch `ThemeSwitcher` / `WatchPreferencesScreen`).
 
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.
