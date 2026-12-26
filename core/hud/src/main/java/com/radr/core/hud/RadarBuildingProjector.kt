@@ -1,4 +1,4 @@
-package com.radr.app.radar
+package com.radr.core.hud
 
 class ProjectedBuilding(
     val baseXs: FloatArray,

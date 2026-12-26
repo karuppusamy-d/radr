@@ -2,7 +2,6 @@ package com.radr.app.presentation
 
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
-import com.radr.app.presentation.radar.RadarPose
 import com.radr.app.sidecar.OngoingStatusSnapshot
 import com.radr.app.sidecar.OngoingStatusThrottler
 import com.radr.app.sidecar.StartCommandDecision
@@ -10,6 +9,7 @@ import com.radr.app.sidecar.WatchHudUiState
 import com.radr.app.sidecar.WatchNavigationService
 import com.radr.app.sidecar.WatchScreenMode
 import com.radr.app.sidecar.WatchServiceDegradedReason
+import com.radr.core.hud.RadarPose
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType

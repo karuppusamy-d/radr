@@ -1,4 +1,4 @@
-package com.radr.app.presentation.theme
+package com.radr.core.hud
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver

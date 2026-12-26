@@ -1,7 +1,7 @@
 package com.radr.app.sidecar
 
-import com.radr.app.radar.RadarCorridor
-import com.radr.app.radar.RadarRoute
+import com.radr.core.hud.RadarCorridor
+import com.radr.core.hud.RadarRoute
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.SidecarConstants

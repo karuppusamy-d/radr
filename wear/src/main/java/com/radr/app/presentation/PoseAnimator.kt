@@ -9,8 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.radr.app.presentation.radar.RadarPose
-import com.radr.app.radar.RadarScene
+import com.radr.core.hud.RadarPose
+import com.radr.core.hud.RadarScene
 
 // Kept in degrees, not scene metres, so a slide carries on when new map data moves the scene's origin.
 internal data class RiderPosition(val latitude: Double, val longitude: Double, val headingDeg: Float) {

@@ -1,4 +1,4 @@
-package com.radr.app.radar
+package com.radr.core.hud
 
 import com.radr.core.protocol.CorridorRoadClass
 import org.junit.Assert.assertEquals

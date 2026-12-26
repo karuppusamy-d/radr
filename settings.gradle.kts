@@ -24,6 +24,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Radr"
 include(":core:protocol")
+include(":core:hud")
 include(":app")
 include(":wear")
 include(":offline-valhalla")

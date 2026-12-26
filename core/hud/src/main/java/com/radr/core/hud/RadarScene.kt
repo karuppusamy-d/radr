@@ -1,4 +1,4 @@
-package com.radr.app.radar
+package com.radr.core.hud
 
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.CorridorRoadClass
@@ -100,7 +100,7 @@ class RadarCorridor(
 }
 
 // Route and corridor resolved into one metric frame (x east, y north) so the canvas never touches lat/lon per frame.
-class RadarScene private constructor(
+class RadarScene internal constructor(
     val projection: LocalMetricProjection,
     val routeXs: FloatArray,
     val routeYs: FloatArray,
