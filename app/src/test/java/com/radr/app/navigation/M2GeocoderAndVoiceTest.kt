@@ -1,5 +1,7 @@
 package com.radr.app.navigation
 
+import android.app.Application
+import android.content.Context
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
@@ -19,8 +21,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
 class M2GeocoderAndVoiceTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
 
     @Test
     fun parsesPeliasGeoJsonAndSupportsOfflineChennaiFallback() = runTest {
@@ -110,35 +119,35 @@ class M2GeocoderAndVoiceTest {
             hapticCue = HapticCueStage.ADVANCE,
             unitSystem = UnitSystem.METRIC,
         )
-        assertEquals("In 200 meters, turn right onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(advanceTick))
+        assertEquals("In 200 meters, turn right onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(context, advanceTick))
 
         val imminentTick = advanceTick.copy(
             hapticCue = HapticCueStage.IMMINENT,
             distanceToManeuverMeters = 30,
         )
-        assertEquals("Now, turn right onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(imminentTick))
+        assertEquals("Now, turn right onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(context, imminentTick))
 
         val slight = advanceTick.copy(maneuverType = ManeuverType.SLIGHT_LEFT, maneuverModifier = ManeuverModifier.SLIGHT_LEFT)
-        assertEquals("In 200 meters, take a slight left onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(slight))
+        assertEquals("In 200 meters, take a slight left onto Anna Salai.", VoiceCueFormatter.formatAnnouncement(context, slight))
         val fork = imminentTick.copy(maneuverType = ManeuverType.FORK, maneuverModifier = ManeuverModifier.SLIGHT_LEFT, roadName = null)
-        assertEquals("Now, keep left.", VoiceCueFormatter.formatAnnouncement(fork))
+        assertEquals("Now, keep left.", VoiceCueFormatter.formatAnnouncement(context, fork))
         val merge = imminentTick.copy(maneuverType = ManeuverType.MERGE, maneuverModifier = ManeuverModifier.SLIGHT_RIGHT, roadName = null)
-        assertEquals("Now, merge right.", VoiceCueFormatter.formatAnnouncement(merge))
+        assertEquals("Now, merge right.", VoiceCueFormatter.formatAnnouncement(context, merge))
         val roundabout = advanceTick.copy(maneuverType = ManeuverType.ROUNDABOUT, maneuverModifier = ManeuverModifier.RIGHT)
-        assertEquals("In 200 meters, enter the roundabout.", VoiceCueFormatter.formatAnnouncement(roundabout))
+        assertEquals("In 200 meters, enter the roundabout.", VoiceCueFormatter.formatAnnouncement(context, roundabout))
 
         val stop = advanceTick.copy(maneuverType = ManeuverType.ARRIVE, roadName = "Cafe", remainingDistanceMeters = 5_000)
-        assertEquals("In 200 meters, arrive at your stop.", VoiceCueFormatter.formatAnnouncement(stop))
+        assertEquals("In 200 meters, arrive at your stop.", VoiceCueFormatter.formatAnnouncement(context, stop))
         val destination = stop.copy(remainingDistanceMeters = 200)
-        assertEquals("In 200 meters, arrive at your destination.", VoiceCueFormatter.formatAnnouncement(destination))
+        assertEquals("In 200 meters, arrive at your destination.", VoiceCueFormatter.formatAnnouncement(context, destination))
 
         val offRouteTick = advanceTick.copy(
             state = SessionState.OFF_ROUTE,
             hapticCue = HapticCueStage.OFF_ROUTE,
         )
-        assertEquals("Off route. Looking for a new route.", VoiceCueFormatter.formatAnnouncement(offRouteTick))
+        assertEquals("Off route. Looking for a new route.", VoiceCueFormatter.formatAnnouncement(context, offRouteTick))
 
         val silentTick = advanceTick.copy(hapticCue = HapticCueStage.NONE)
-        assertNull(VoiceCueFormatter.formatAnnouncement(silentTick))
+        assertNull(VoiceCueFormatter.formatAnnouncement(context, silentTick))
     }
 }

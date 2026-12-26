@@ -1,5 +1,7 @@
 package com.radr.app.navigation
 
+import android.app.Application
+import android.content.Context
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
@@ -11,8 +13,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
 class NavNotificationContentTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
     private fun tick(
         meters: Int? = 280,
         type: ManeuverType = ManeuverType.TURN_RIGHT,
@@ -25,7 +34,7 @@ class NavNotificationContentTest {
         distanceToManeuverMeters = meters, roadName = road, remainingDistanceMeters = 12_000, unitSystem = units,
     )
 
-    private fun content(tick: NavTickPayload, note: String? = null) = NavNotificationFormatter.ride(tick, 20_000, "Home", note)
+    private fun content(tick: NavTickPayload, note: String? = null) = NavNotificationFormatter.ride(context, tick, 20_000, "Home", note)
 
     @Test
     fun `says the next turn in the rider's units`() {
@@ -56,7 +65,7 @@ class NavNotificationContentTest {
         // Both routers fall back to the destination when a road has no name.
         assertNull(content(tick(type = ManeuverType.DEPART, road = "home ")).text)
         val long = "Asha and Ravi's place behind the old lighthouse, second gate"
-        assertNull(NavNotificationFormatter.ride(tick(road = SidecarJson.truncateRoadName(long)), 20_000, long, null).text)
+        assertNull(NavNotificationFormatter.ride(context, tick(road = SidecarJson.truncateRoadName(long)), 20_000, long, null).text)
     }
 
     @Test

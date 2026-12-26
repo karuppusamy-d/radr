@@ -1,8 +1,10 @@
 package com.radr.app.data.pins
 
 import android.content.Context
+import com.radr.app.R
 import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.SidecarJson
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,16 @@ data class SavedPlaceList(
     val name: String,
     val builtIn: Boolean = false,
 ) {
+    fun displayName(context: Context): String {
+        val localized = AppLocales.localizedContext(context)
+        return when (id) {
+            FAVORITES_ID -> localized.getString(R.string.saved_list_favorites)
+            WEEKEND_RIDES_ID -> localized.getString(R.string.saved_list_weekend_rides)
+            PIT_STOPS_ID -> localized.getString(R.string.saved_list_pit_stops)
+            else -> name
+        }
+    }
+
     companion object {
         const val FAVORITES_ID = "favorites"
         const val WEEKEND_RIDES_ID = "weekend_rides"

@@ -6,12 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.map.corridor.PmtilesCorridorExtractor
 import com.radr.app.data.navigation.ActiveRouteStore
@@ -29,6 +31,9 @@ import com.radr.app.domain.navigation.RideLeft
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.after
+import com.radr.app.i18n.AppLocales
+import com.radr.app.i18n.UiText
+import com.radr.app.ui.RadrFormat
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -49,6 +54,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -86,11 +92,27 @@ class NavigationService : Service() {
 
     // Shown instead of the generic off-route text so the next tick does not hide the reroute state.
     @Volatile private var rerouteNote: String? = null
+    @Volatile private var rerouteNoteText: UiText? = null
 
     @Volatile
     private var latestStudio: ThemeStudioState? = null
 
     private val rideRecorder = RideRecorder()
+
+    private fun localized(): Context = AppLocales.localizedContext(this)
+
+    private fun setStatus(text: UiText) {
+        setStatus(this, text)
+    }
+
+    private fun emitNotice(text: UiText) {
+        _noticesText.tryEmit(text)
+        _notices.tryEmit(text.resolve(localized()))
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrapContext(newBase))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -99,7 +121,8 @@ class NavigationService : Service() {
         preferencesRepository = container.settingsRepository
         themeStudioRepository = container.themeStudioRepository
         wakeLock = NavigationWakeLockController.forContext(applicationContext)
-        notifications = RideNotifications(applicationContext).also { it.ensureChannels() }
+        notifications = RideNotifications(localized()).also { it.ensureChannels() }
+        refreshForLocale(this)
         serviceScope.launch {
             themeStudioRepository.state.collect { studio ->
                 latestStudio = studio
@@ -110,6 +133,35 @@ class NavigationService : Service() {
         serviceScope.launch {
             preferencesRepository.settings.map { it.unitSystem }.distinctUntilChanged().collect { coordinator?.syncUnits(it) }
         }
+        // API 25-32 does not send onConfigurationChanged to services when the in-app language changes.
+        serviceScope.launch {
+            AppLocales.overrideTag.drop(1).collect { refreshNotificationForLocale() }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocales.syncFromSystem(this)
+        refreshNotificationForLocale()
+    }
+
+    private fun refreshNotificationForLocale() {
+        val localizedCtx = localized()
+        notifications = RideNotifications(localizedCtx).also { it.ensureChannels() }
+        voiceGuidance?.updateLocale(AppLocales.effectiveLocale(localizedCtx))
+        refreshForLocale(localizedCtx)
+        val latest = _liveTick.value
+        val active = _activeRoute.value
+        val refreshed = when {
+            _isFreeRoam.value -> NavNotificationFormatter.freeRoam(localizedCtx)
+            latest != null && active != null -> {
+                val note = rerouteNoteText?.resolve(localizedCtx) ?: rerouteNote
+                NavNotificationFormatter.ride(localizedCtx, latest, active.totalDistanceMeters, active.destinationLabel, note)
+            }
+            shownContent != null -> NavNotificationFormatter.starting(localizedCtx)
+            else -> null
+        }
+        refreshed?.let { postOngoing(it) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -136,7 +188,7 @@ class NavigationService : Service() {
                 }
                 if (voiceGuidance == null) {
                     // Voice was off in Settings when the ride began, and the rider now wants it for this ride.
-                    voiceGuidance = VoiceGuidanceController(applicationContext)
+                    voiceGuidance = VoiceGuidanceController(localized())
                     voiceMuted = false
                 } else {
                     voiceMuted = !voiceMuted
@@ -151,7 +203,7 @@ class NavigationService : Service() {
                 if (current == null) {
                     if (!_isRunning.value) stopSelf(startId)
                 } else {
-                    mainScope.launch { current.skipStop()?.let(_notices::tryEmit) }
+                    mainScope.launch { current.skipStop()?.let { emitNotice(UiText.literal(it)) } }
                 }
                 return START_NOT_STICKY
             }
@@ -159,9 +211,9 @@ class NavigationService : Service() {
                 val current = rerouter
                 val stop = intent.stopExtra()
                 if (current == null) {
-                    if (_isRunning.value) _notices.tryEmit("A replay keeps its own route, so it cannot take a new stop.") else stopSelf(startId)
+                    if (_isRunning.value) emitNotice(UiText.of(R.string.nav_notice_replay_no_stop)) else stopSelf(startId)
                 } else if (stop != null) {
-                    mainScope.launch { _notices.tryEmit(current.addStop(stop)) }
+                    mainScope.launch { emitNotice(UiText.literal(current.addStop(stop))) }
                 }
                 return START_NOT_STICKY
             }
@@ -190,14 +242,14 @@ class NavigationService : Service() {
                 val haptics = intent.getBooleanExtra(EXTRA_HAPTICS_ENABLED, true)
 
                 if (!hasFineLocationPermission()) {
-                    _statusSummary.value = "Fine location permission required for watch free-roam map"
+                    setStatus(UiText.of(R.string.nav_status_perm_required_free_roam))
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 try {
-                    startForegroundNavigation(NavNotificationFormatter.freeRoam())
+                    startForegroundNavigation(NavNotificationFormatter.freeRoam(localized()))
                 } catch (_: SecurityException) {
-                    _statusSummary.value = "Location permission revoked"
+                    setStatus(UiText.of(R.string.nav_status_perm_revoked))
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -216,7 +268,7 @@ class NavigationService : Service() {
                 val ttsEnabled = intent.getBooleanExtra(EXTRA_TTS_ENABLED, false)
 
                 if (!hasFineLocationPermission()) {
-                    _statusSummary.value = "Fine location permission required"
+                    setStatus(UiText.of(R.string.nav_status_perm_required))
                     activeRouteStore.clear()
                     stopSelf()
                     return START_NOT_STICKY
@@ -228,15 +280,15 @@ class NavigationService : Service() {
                 voiceMuted = false
                 // Before the first notification, so it already offers Mute.
                 voiceGuidance?.shutdown()
-                voiceGuidance = if (ttsEnabled) VoiceGuidanceController(applicationContext) else null
+                voiceGuidance = if (ttsEnabled) VoiceGuidanceController(localized()) else null
                 _voiceOn.value = ttsEnabled
                 notificationGate.reset()
                 notifications.cancelArrival()
                 try {
-                    startForegroundNavigation(NavNotificationFormatter.starting())
+                    startForegroundNavigation(NavNotificationFormatter.starting(localized()))
                 } catch (_: SecurityException) {
                     // Permission revoked between UI check and service start (Gate G10).
-                    _statusSummary.value = "Location permission revoked"
+                    setStatus(UiText.of(R.string.nav_status_perm_revoked))
                     activeRouteStore.clear()
                     stopSelf()
                     return START_NOT_STICKY
@@ -335,6 +387,7 @@ class NavigationService : Service() {
         _isRunning.value = true
         rerouteJob?.cancel()
         rerouteNote = null
+        rerouteNoteText = null
         // Replays follow their own line, so only live rides can leave the route.
         rerouter = if (useLiveGps) rerouterFor(newCoordinator, engine, route, sid) else null
         rerouteJob = rerouter?.let { mainScope.launch { it.follow() } }
@@ -345,7 +398,7 @@ class NavigationService : Service() {
                 // Idle only says that this session is being closed; showing it would wipe the arrival time and flash "Waiting for GPS".
                 if (tick == null || tick.state == SessionState.IDLE) return@collect
                 if (useLiveGps && !hasFineLocationPermission()) {
-                    _statusSummary.value = "Location permission revoked"
+                    setStatus(UiText.of(R.string.nav_status_perm_revoked))
                     stopNavigationAndSelf(clearSavedRoute = true)
                     return@collect
                 }
@@ -369,20 +422,30 @@ class NavigationService : Service() {
                 // Steps between the bike and the door are not part of the ride.
                 if (lat != null && lon != null && !(parked && arrival.isRunning)) rideRecorder.onFix(GeoPoint(lat, lon))
                 if (!voiceMuted) voiceGuidance?.onNavTick(tick)
-                val summary = when (tick.state) {
+                val localizedCtx = localized()
+                val summaryText = when (tick.state) {
                     SessionState.NAVIGATING -> if (tick.distanceToManeuverMeters != null) {
-                        "${tick.maneuverType.name} in ${tick.distanceToManeuverMeters}m (${tick.roadName ?: "Route"})"
+                        UiText.of(
+                            R.string.nav_status_next_turn,
+                            RadrFormat.maneuver(localizedCtx, tick.maneuverType, tick.maneuverModifier),
+                            RadrFormat.distance(localizedCtx, tick.distanceToManeuverMeters, tick.unitSystem),
+                            tick.roadName ?: UiText.of(R.string.nav_status_default_route),
+                        )
                     } else {
-                        "Waiting for GPS fix (${route.destinationLabel})"
+                        UiText.of(R.string.nav_status_waiting_gps_fix, route.destinationLabel)
                     }
-                    SessionState.OFF_ROUTE -> "Off route - ${rerouteNote ?: LOOKING_FOR_ROUTE}"
-                    SessionState.ARRIVED -> "Arrived at ${route.destinationLabel}"
-                    SessionState.GPS_UNAVAILABLE -> "GPS lost"
-                    else -> "Radr navigation active"
+                    SessionState.OFF_ROUTE -> UiText.of(
+                        R.string.nav_status_off_route,
+                        rerouteNoteText ?: rerouteNote ?: UiText.of(R.string.nav_status_looking_for_route),
+                    )
+                    SessionState.ARRIVED -> UiText.of(R.string.nav_status_arrived, route.destinationLabel)
+                    SessionState.GPS_UNAVAILABLE -> UiText.of(R.string.nav_status_gps_lost)
+                    else -> UiText.of(R.string.nav_status_active)
                 }
-                _statusSummary.value = summary
+                setStatus(summaryText)
                 val current = _activeRoute.value ?: route
-                updateNotification(NavNotificationFormatter.ride(tick, current.totalDistanceMeters, current.destinationLabel, rerouteNote))
+                val note = rerouteNoteText?.resolve(localizedCtx) ?: rerouteNote
+                updateNotification(NavNotificationFormatter.ride(localizedCtx, tick, current.totalDistanceMeters, current.destinationLabel, note))
             }
         }
     }
@@ -405,6 +468,7 @@ class NavigationService : Service() {
         rerouteJob = null
         rerouter = null
         rerouteNote = null
+        rerouteNoteText = null
 
         val container = applicationContext.appContainer
         val locationProvider = container.liveLocations
@@ -462,8 +526,8 @@ class NavigationService : Service() {
         _isFreeRoam.value = true
         _isRunning.value = true
         // A ride that just ended leaves its last turn on the shared notification.
-        postOngoing(NavNotificationFormatter.freeRoam())
-        _statusSummary.value = "Watch Free-Roam Map active"
+        postOngoing(NavNotificationFormatter.freeRoam(localized()))
+        setStatus(UiText.of(R.string.nav_status_free_roam_active))
 
         tickCollectorJob?.cancel()
         tickCollectorJob = mainScope.launch {
@@ -471,7 +535,7 @@ class NavigationService : Service() {
                 // Idle only says that this session is being closed; showing it would wipe the arrival time and flash "Waiting for GPS".
                 if (tick == null || tick.state == SessionState.IDLE) return@collect
                 if (!hasFineLocationPermission()) {
-                    _statusSummary.value = "Location permission revoked"
+                    setStatus(UiText.of(R.string.nav_status_perm_revoked))
                     stopNavigationAndSelf(clearSavedRoute = false)
                     return@collect
                 }
@@ -547,7 +611,6 @@ class NavigationService : Service() {
             hasArrived = { arrival.isRunning },
             onNote = { note ->
                 rerouteNote = note
-                if (note != null) _statusSummary.value = "Off route - $note"
             },
             replaceRoute = { fresh ->
                 val revision = if (coordinator === session) session.replaceRoute(fresh) else null
@@ -556,6 +619,11 @@ class NavigationService : Service() {
                     activeRouteStore.save(PersistedActiveRoute.from(sessionId, revision, fresh, useLiveGps = true))
                 }
                 revision != null
+            },
+            context = applicationContext,
+            onNoteText = { noteText ->
+                rerouteNoteText = noteText
+                if (noteText != null) setStatus(UiText.of(R.string.nav_status_off_route, noteText))
             },
         )
     }
@@ -614,6 +682,7 @@ class NavigationService : Service() {
         tickCollectorJob?.cancel()
         tickCollectorJob = null
         rerouteNote = null
+        rerouteNoteText = null
         shownContent = null
         _activeRoute.value = null
         coordinator?.shutdown()
@@ -629,7 +698,7 @@ class NavigationService : Service() {
         _isRunning.value = false
         _isFreeRoam.value = false
         clearLiveState()
-        _statusSummary.value = "Idle"
+        setStatus(UiText.of(R.string.nav_status_idle))
         synchronized(wakeLockGuard) {
             wakeLockOwner = null
             wakeLock.onSessionInactive()
@@ -657,7 +726,7 @@ class NavigationService : Service() {
         _isRunning.value = false
         _isFreeRoam.value = false
         clearLiveState()
-        _statusSummary.value = "Idle"
+        setStatus(UiText.of(R.string.nav_status_idle))
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -701,8 +770,20 @@ class NavigationService : Service() {
         private val _isFreeRoam = MutableStateFlow(false)
         val isFreeRoam: StateFlow<Boolean> = _isFreeRoam.asStateFlow()
 
+        private val _statusSummaryText = MutableStateFlow<UiText>(UiText.of(R.string.nav_status_idle))
+        val statusSummaryText: StateFlow<UiText> = _statusSummaryText.asStateFlow()
+
         private val _statusSummary = MutableStateFlow("Idle")
         val statusSummary: StateFlow<String> = _statusSummary.asStateFlow()
+
+        private fun setStatus(context: Context, text: UiText) {
+            _statusSummaryText.value = text
+            _statusSummary.value = text.resolve(AppLocales.localizedContext(context))
+        }
+
+        fun refreshForLocale(context: Context) {
+            _statusSummary.value = _statusSummaryText.value.resolve(AppLocales.localizedContext(context))
+        }
 
         private val _currentSpeedKmh = MutableStateFlow(0)
         val currentSpeedKmh: StateFlow<Int> = _currentSpeedKmh.asStateFlow()
@@ -715,8 +796,6 @@ class NavigationService : Service() {
         // The line being ridden, including reroutes, so the phone map redraws when the route changes.
         val activeRoute: StateFlow<NavigationRoute?> = _activeRoute.asStateFlow()
 
-        private const val LOOKING_FOR_ROUTE = "looking for a new route"
-
         // The stop the rider can skip, null when there is none left or the ride is a replay.
         private val _nextStop = MutableStateFlow<String?>(null)
         val nextStop: StateFlow<String?> = _nextStop.asStateFlow()
@@ -726,6 +805,9 @@ class NavigationService : Service() {
 
         private val _voiceOn = MutableStateFlow(false)
         val voiceOn: StateFlow<Boolean> = _voiceOn.asStateFlow()
+
+        private val _noticesText = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+        val noticesText: SharedFlow<UiText> = _noticesText.asSharedFlow()
 
         private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 4)
         val notices: SharedFlow<String> = _notices.asSharedFlow()
@@ -767,7 +849,7 @@ class NavigationService : Service() {
                 }
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Unable to start NavigationService from current state", e)
-                _statusSummary.value = "Open Radr to start navigation"
+                setStatus(context, UiText.of(R.string.nav_status_open_radr))
             }
         }
 
@@ -779,7 +861,7 @@ class NavigationService : Service() {
             hapticsEnabled: Boolean,
         ): Boolean {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                _statusSummary.value = "Fine location permission required for watch free-roam map"
+                setStatus(context, UiText.of(R.string.nav_status_perm_required_free_roam))
                 return false
             }
             val intent = Intent(context, NavigationService::class.java).apply {
@@ -798,11 +880,11 @@ class NavigationService : Service() {
                 true
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Unable to start NavigationService for free-roam", e)
-                _statusSummary.value = "Open Radr to start watch free-roam map"
+                setStatus(context, UiText.of(R.string.nav_status_open_radr_free_roam))
                 false
             } catch (e: SecurityException) {
                 Log.w(TAG, "Missing permission to start NavigationService for free-roam", e)
-                _statusSummary.value = "Fine location permission required for watch free-roam map"
+                setStatus(context, UiText.of(R.string.nav_status_perm_required_free_roam))
                 false
             }
         }

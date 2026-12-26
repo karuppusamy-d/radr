@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.radr.app.R
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.RouteStop
@@ -109,8 +112,8 @@ internal fun StopEditor(
     MapCard(modifier) {
         Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDiscard) { Icon(RadrIcons.Back, contentDescription = "Discard changes") }
-                Text("Edit stops", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+                IconButton(onClick = onDiscard) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.stop_editor_cd_discard)) }
+                Text(stringResource(R.string.stop_editor_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
             }
             Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 EditorRow({ StartBadge() }, startLabel)
@@ -118,7 +121,9 @@ internal fun StopEditor(
                     // Keeps the drag gesture alive while its row changes places.
                     key(row.id) {
                         val isDragged = dragged == row.id
-                        val label = row.place.label
+                        val label = if (row.place.label.isBlank() || row.place.label == DROPPED_PIN) stringResource(R.string.explore_dropped_pin) else row.place.label
+                        val moveUpLabel = stringResource(R.string.stop_editor_a11y_move_up)
+                        val moveDownLabel = stringResource(R.string.stop_editor_a11y_move_down)
                         EditorRow(
                             badge = { if (index == draft.rows.lastIndex) DestinationBadge() else LetterBadge(stopLetter(index)) },
                             label = label,
@@ -130,8 +135,8 @@ internal fun StopEditor(
                                 }
                                 .semantics {
                                     customActions = listOfNotNull(
-                                        CustomAccessibilityAction("Move up") { change(latest.move(index, index - 1)); true }.takeIf { index > 0 },
-                                        CustomAccessibilityAction("Move down") { change(latest.move(index, index + 1)); true }.takeIf { index < draft.rows.lastIndex },
+                                        CustomAccessibilityAction(moveUpLabel) { change(latest.move(index, index - 1)); true }.takeIf { index > 0 },
+                                        CustomAccessibilityAction(moveDownLabel) { change(latest.move(index, index + 1)); true }.takeIf { index < draft.rows.lastIndex },
                                     )
                                 },
                         ) {
@@ -156,9 +161,9 @@ internal fun StopEditor(
                                     }
                                 },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(RadrIcons.Grip, contentDescription = "Drag to move $label", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            ) { Icon(RadrIcons.Grip, contentDescription = stringResource(R.string.stop_editor_cd_drag, label), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             IconButton(onClick = { onChange(draft.remove(index)) }, enabled = draft.canRemove) {
-                                Icon(RadrIcons.Close, contentDescription = "Remove $label", modifier = Modifier.size(20.dp))
+                                Icon(RadrIcons.Close, contentDescription = stringResource(R.string.stop_editor_cd_remove, label), modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -167,21 +172,23 @@ internal fun StopEditor(
             if (draft.canAdd) {
                 TextButton(onClick = onAdd, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(RadrIcons.Plus, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Add stop", modifier = Modifier.padding(start = 10.dp))
+                    Text(stringResource(R.string.place_action_add_stop), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 8.dp)) {
                 Text(
                     when {
-                        finding != null -> "Finding $finding..."
-                        draft.changed -> "The route updates when you tap Done."
-                        else -> "Drag the handles to change the order."
+                        finding != null -> stringResource(R.string.stop_editor_finding, finding)
+                        draft.changed -> stringResource(R.string.stop_editor_hint_changed)
+                        else -> stringResource(R.string.stop_editor_hint_reorder)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = onDone, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
+                Button(onClick = onDone, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.explore_action_done), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

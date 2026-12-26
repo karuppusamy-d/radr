@@ -20,8 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CURATED_TILE_SERVER_PRESETS
 import com.radr.app.data.settings.CustomBasemapConfig
@@ -31,6 +34,8 @@ import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
 import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
+import com.radr.app.ui.i18n.descriptionRes
+import com.radr.app.ui.i18n.titleRes
 
 @Composable
 fun CustomBasemapsContent(
@@ -46,14 +51,14 @@ fun CustomBasemapsContent(
     var tileLabel by rememberSaveable(basemap.tileServerLabel) { mutableStateOf(basemap.tileServerLabel) }
     var tileAttribution by rememberSaveable(basemap.tileServerAttribution) { mutableStateOf(basemap.tileServerAttribution) }
 
-    SectionHeading("Active Map Source")
+    SectionHeading(stringResource(R.string.basemaps_section_active_source))
     SurfaceGroup {
         BasemapSourceType.entries.forEachIndexed { index, type ->
             if (index > 0) GroupDivider()
             val selected = sourceType == type
             RadrListItem(
-                title = type.title,
-                subtitle = type.description,
+                title = stringResource(type.titleRes()),
+                subtitle = stringResource(type.descriptionRes()),
                 leadingIcon = when (type) {
                     BasemapSourceType.AUTOMATIC -> RadrIcons.Database
                     BasemapSourceType.CUSTOM_PMTILES -> RadrIcons.Map
@@ -81,34 +86,38 @@ fun CustomBasemapsContent(
         BasemapSourceType.AUTOMATIC -> {
             SurfaceGroup {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("How Automatic works", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.basemaps_auto_title), fontWeight = FontWeight.SemiBold)
                     Text(
-                        "All your downloaded regions show together, so there is nothing to switch. Outside them the map comes from OpenFreeMap when you have signal. Both use your map theme.",
+                        stringResource(R.string.basemaps_auto_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FilledTonalButton(onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
-                        Text("Manage Offline Maps")
+                        Text(stringResource(R.string.basemaps_manage_offline))
                     }
                 }
             }
         }
 
         BasemapSourceType.CUSTOM_PMTILES -> {
-            SectionHeading("Custom .pmtiles Archive")
+            SectionHeading(stringResource(R.string.basemaps_section_custom_pmtiles))
             SurfaceGroup {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = pmtilesPath,
                         onValueChange = { pmtilesPath = it.take(512) },
-                        label = { Text("Local file path or https:// URL") },
-                        placeholder = { Text("https://example.com/region.pmtiles or /path/map.pmtiles") },
+                        label = { Text(stringResource(R.string.basemaps_pmtiles_label)) },
+                        placeholder = { Text(stringResource(R.string.basemaps_pmtiles_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = onImportCustomPmtiles, modifier = Modifier.weight(1f)) {
-                            Text("Import Local File")
+                            Text(
+                                stringResource(R.string.basemaps_import_local_file),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         Button(
                             onClick = {
@@ -122,11 +131,15 @@ fun CustomBasemapsContent(
                             enabled = pmtilesPath.isNotBlank(),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Apply PMTiles")
+                            Text(
+                                stringResource(R.string.basemaps_apply_pmtiles),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                     Text(
-                        "Custom .pmtiles archives should follow the Protomaps v4 vector schema for full Theme Studio layer coloring.",
+                        stringResource(R.string.basemaps_pmtiles_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -135,7 +148,7 @@ fun CustomBasemapsContent(
         }
 
         BasemapSourceType.TILE_SERVER -> {
-            SectionHeading("Curated Presets")
+            SectionHeading(stringResource(R.string.basemaps_section_presets))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -154,7 +167,7 @@ fun CustomBasemapsContent(
                 }
             }
 
-            SectionHeading("Tile Server Configuration")
+            SectionHeading(stringResource(R.string.basemaps_section_server_config))
             SurfaceGroup {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -165,7 +178,7 @@ fun CustomBasemapsContent(
                             FilterChip(
                                 selected = tileKind == kind,
                                 onClick = { tileKind = kind },
-                                label = { Text(kind.title) },
+                                label = { Text(stringResource(kind.titleRes())) },
                             )
                         }
                     }
@@ -174,20 +187,24 @@ fun CustomBasemapsContent(
                         onValueChange = { tileUrl = it.take(512) },
                         label = {
                             Text(
-                                when (tileKind) {
-                                    TileServerKind.RASTER -> "XYZ Raster URL ({z}/{x}/{y})"
-                                    TileServerKind.TILEJSON -> "TileJSON URL (Protomaps v4 vector source)"
-                                    TileServerKind.VECTOR -> "MapLibre Style JSON or Vector {z}/{x}/{y} URL"
-                                },
+                                stringResource(
+                                    when (tileKind) {
+                                        TileServerKind.RASTER -> R.string.basemaps_url_label_raster
+                                        TileServerKind.TILEJSON -> R.string.basemaps_url_label_tilejson
+                                        TileServerKind.VECTOR -> R.string.basemaps_url_label_vector
+                                    },
+                                ),
                             )
                         },
                         placeholder = {
                             Text(
-                                when (tileKind) {
-                                    TileServerKind.RASTER -> "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                    TileServerKind.TILEJSON -> "https://example.com/tiles.json"
-                                    TileServerKind.VECTOR -> "https://tiles.openfreemap.org/styles/liberty"
-                                },
+                                stringResource(
+                                    when (tileKind) {
+                                        TileServerKind.RASTER -> R.string.basemaps_url_placeholder_raster
+                                        TileServerKind.TILEJSON -> R.string.basemaps_url_placeholder_tilejson
+                                        TileServerKind.VECTOR -> R.string.basemaps_url_placeholder_vector
+                                    },
+                                ),
                             )
                         },
                         singleLine = true,
@@ -196,15 +213,16 @@ fun CustomBasemapsContent(
                     OutlinedTextField(
                         value = tileAttribution,
                         onValueChange = { tileAttribution = it.take(120) },
-                        label = { Text("Map attribution") },
+                        label = { Text(stringResource(R.string.basemaps_attribution_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    val customServerFallback = stringResource(R.string.basemaps_custom_server_fallback)
                     Button(
                         onClick = {
                             val trimmedUrl = tileUrl.trim()
                             val resolvedLabel = tileLabel.trim().ifBlank {
-                                CURATED_TILE_SERVER_PRESETS.firstOrNull { it.url == trimmedUrl }?.label ?: "Custom Server"
+                                CURATED_TILE_SERVER_PRESETS.firstOrNull { it.url == trimmedUrl }?.label ?: customServerFallback
                             }
                             onApply(
                                 basemap.copy(
@@ -219,7 +237,7 @@ fun CustomBasemapsContent(
                         enabled = tileUrl.trim().startsWith("http://") || tileUrl.trim().startsWith("https://"),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Apply Tile Server")
+                        Text(stringResource(R.string.basemaps_apply_tile_server))
                     }
                 }
             }
@@ -228,9 +246,13 @@ fun CustomBasemapsContent(
 
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Offline & Watch Notes", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "The watch Chase Radar draws roads from your downloaded regions, whichever map the phone shows. Where you have none, it shows the route line only. OpenFreeMap has no speed camera or traffic signal points, so hazards appear only inside downloaded regions. Raster tile servers cannot be recolored in Theme Studio.",
+                stringResource(R.string.basemaps_notes_title),
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                stringResource(R.string.basemaps_notes_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

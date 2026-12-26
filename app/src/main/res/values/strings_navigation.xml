@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s min</string>
+    <string name="unit_hr_short">%1$s hr</string>
+    <string name="unit_hr_min_short">%1$s hr %2$s min</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">Motorcycle</string>
+    <string name="nav_profile_bicycle">Bicycle</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">Turn HUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">Start</string>
+    <string name="maneuver_turn_left">Turn left</string>
+    <string name="maneuver_turn_right">Turn right</string>
+    <string name="maneuver_slight_left">Slight left</string>
+    <string name="maneuver_slight_right">Slight right</string>
+    <string name="maneuver_sharp_left">Sharp left</string>
+    <string name="maneuver_sharp_right">Sharp right</string>
+    <string name="maneuver_uturn">U-turn</string>
+    <string name="maneuver_merge">Merge</string>
+    <string name="maneuver_merge_left">Merge left</string>
+    <string name="maneuver_merge_right">Merge right</string>
+    <string name="maneuver_keep_left">Keep left</string>
+    <string name="maneuver_keep_right">Keep right</string>
+    <string name="maneuver_fork">Fork</string>
+    <string name="maneuver_enter_roundabout">Enter roundabout</string>
+    <string name="maneuver_exit_roundabout">Exit roundabout</string>
+    <string name="maneuver_arrive">Arrive</string>
+    <string name="maneuver_arrive_at_stop">Arrive at stop</string>
+    <string name="maneuver_continue">Continue</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%1$s at %2$s</string>
+    <string name="nav_instruction_towards">%1$s towards %2$s</string>
+    <string name="nav_instruction_on">%1$s on %2$s</string>
+    <string name="nav_instruction_onto">%1$s onto %2$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">Off route. Looking for a new route.</string>
+    <string name="tts_arrived">You have arrived at your destination.</string>
+    <string name="tts_arrive_at_stop">arrive at your stop</string>
+    <string name="tts_maneuver_turn_left">turn left</string>
+    <string name="tts_maneuver_turn_right">turn right</string>
+    <string name="tts_maneuver_slight_left">take a slight left</string>
+    <string name="tts_maneuver_slight_right">take a slight right</string>
+    <string name="tts_maneuver_sharp_left">take a sharp left</string>
+    <string name="tts_maneuver_sharp_right">take a sharp right</string>
+    <string name="tts_maneuver_straight">continue straight</string>
+    <string name="tts_maneuver_uturn">make a U-turn</string>
+    <string name="tts_maneuver_roundabout">enter the roundabout</string>
+    <string name="tts_maneuver_exit_roundabout">exit the roundabout</string>
+    <string name="tts_maneuver_merge">merge</string>
+    <string name="tts_maneuver_merge_left">merge left</string>
+    <string name="tts_maneuver_merge_right">merge right</string>
+    <string name="tts_maneuver_keep_left">keep left</string>
+    <string name="tts_maneuver_keep_right">keep right</string>
+    <string name="tts_maneuver_fork">take the fork</string>
+    <string name="tts_maneuver_arrive">arrive at your destination</string>
+    <string name="tts_now">Now, %1$s.</string>
+    <string name="tts_now_onto">Now, %1$s onto %2$s.</string>
+    <string name="tts_in_distance">In %1$s, %2$s.</string>
+    <string name="tts_in_distance_onto">In %1$s, %2$s onto %3$s.</string>
+    <string name="tts_action_only">%1$s.</string>
+    <string name="tts_action_onto">%1$s onto %2$s.</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="one">%1$s meter</item>
+        <item quantity="other">%1$s meters</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="one">%1$s kilometer</item>
+        <item quantity="other">%1$s kilometers</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="one">%1$s foot</item>
+        <item quantity="other">%1$s feet</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="one">%1$s mile</item>
+        <item quantity="other">%1$s miles</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">Ride directions</string>
+    <string name="notif_channel_watch_map">Watch map</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="notif_action_end_ride">End ride</string>
+    <string name="notif_action_mute">Mute</string>
+    <string name="notif_action_unmute">Unmute</string>
+    <string name="notif_starting_navigation">Starting navigation</string>
+    <string name="notif_free_roam_title">Watch map is on</string>
+    <string name="notif_free_roam_text">Sending the map around you to your watch</string>
+    <string name="notif_navigating">Navigating</string>
+    <string name="notif_off_route">Off route</string>
+    <string name="notif_looking_for_route">Looking for a new route</string>
+    <string name="notif_gps_lost_title">GPS signal lost</string>
+    <string name="notif_gps_lost_text">Directions return with the signal</string>
+    <string name="notif_arrived">You have arrived</string>
+    <string name="notif_waiting_for_gps_title">Waiting for GPS</string>
+    <string name="notif_waiting_for_gps_text">Directions start with the first fix</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">%1$s left</string>
+    <string name="notif_summary_pair">%1$s, %2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">Idle</string>
+    <string name="nav_status_active">Radr navigation active</string>
+    <string name="nav_status_free_roam_active">Watch Free-Roam Map active</string>
+    <string name="nav_status_perm_required">Fine location permission required</string>
+    <string name="nav_status_perm_required_free_roam">Fine location permission required for watch free-roam map</string>
+    <string name="nav_status_perm_revoked">Location permission revoked</string>
+    <string name="nav_status_open_radr">Open Radr to start navigation</string>
+    <string name="nav_status_open_radr_free_roam">Open Radr to start watch free-roam map</string>
+    <string name="nav_status_waiting_gps_fix">Waiting for GPS fix (%1$s)</string>
+    <string name="nav_status_off_route">Off route - %1$s</string>
+    <string name="nav_status_looking_for_route">looking for a new route</string>
+    <string name="nav_status_arrived">Arrived at %1$s</string>
+    <string name="nav_status_gps_lost">GPS lost</string>
+    <string name="nav_status_next_turn">%1$s in %2$s (%3$s)</string>
+    <string name="nav_status_default_route">Route</string>
+
+    <string name="nav_notice_replay_no_stop">A replay keeps its own route, so it cannot take a new stop.</string>
+    <string name="nav_notice_rerouting">rerouting</string>
+    <string name="nav_notice_no_new_route">no new route yet: %1$s</string>
+    <string name="nav_notice_no_route_short">no route</string>
+    <string name="nav_notice_need_gps_skip_stop">Radr needs a GPS fix before it can skip a stop.</string>
+    <string name="nav_notice_skip_stop_failed">Could not skip %1$s. %2$s</string>
+    <string name="nav_notice_no_route_found">No route found.</string>
+    <string name="nav_notice_already_arrived">This ride has already arrived.</string>
+    <string name="nav_notice_already_on_trip">%1$s is already on this trip.</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="one">A trip can have up to %1$d stop.</item>
+        <item quantity="other">A trip can have up to %1$d stops.</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">Radr needs a GPS fix before it can add a stop.</string>
+    <string name="nav_notice_ride_ended">The ride has ended.</string>
+    <string name="nav_notice_add_stop_failed">Could not add %1$s. %2$s</string>
+    <string name="nav_added_stop">Added as stop %1$s</string>
+    <string name="nav_added_stop_extra_min">Added as stop %1$s, +%2$s min</string>
+    <string name="nav_added_stop_no_extra_time">Added as stop %1$s, no extra time</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">Removed %1$s</string>
+    <string name="route_plan_updated">Route updated</string>
+    <string name="route_plan_going_to">Going to %1$s</string>
+    <string name="route_plan_change_no_route">No route found for that change</string>
+    <string name="route_plan_location_unavailable">Current location unavailable. Allow location access and wait for a GPS fix.</string>
+    <string name="route_plan_location_unavailable_short">Current location unavailable</string>
+    <string name="route_plan_no_route_reason">No route found. %1$s</string>
+    <string name="route_plan_retry_balanced">Check offline map coverage or try Balanced.</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="one">Trips with more than %1$d stop need downloaded maps for the whole way.</item>
+        <item quantity="other">Trips with more than %1$d stops need downloaded maps for the whole way.</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">Try again offline.</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">No Stadia Maps API key or backend proxy configured</string>
+    <string name="routing_valhalla_http_failed">Valhalla routing failed with HTTP %1$d</string>
+    <string name="routing_outside_downloaded_regions">Part of the trip is outside the downloaded regions</string>
+    <string name="routing_destination_too_far">Destination is too far for offline routing</string>
+    <string name="routing_outside_installed_maps">Start or destination is outside the installed offline maps</string>
+    <string name="routing_no_road_route_offline">No road route found in the offline map</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (track end)</string>
+    <string name="gpx_summary_inexact">Radr cannot follow this file\'s exact line. It can plan its own route to the end, %1$s.</string>
+    <string name="gpx_summary_single">Radr can plan a route to %1$s.</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="one">%1$d place. Radr can plan its own route through it, ending at %2$s.</item>
+        <item quantity="other">%1$d places. Radr can plan its own route through them, ending at %2$s.</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">That ends your current ride.</string>
+    <string name="gpx_effect_uses_trial">Planning can use one of your free online requests for this month.</string>
+    <string name="gpx_received_locked">GPX file received. It opens when you stop.</string>
+    <string name="gpx_action_plan_route">Plan route</string>
+    <string name="gpx_action_save_places">Save places</string>
+    <string name="gpx_action_close">Close</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="one">Radr plans up to %1$d stop, so the others were left out.</item>
+        <item quantity="other">Radr plans up to %1$d stops, so the others were left out.</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="one">%1$d stop was left out, because the link does not say where it is.</item>
+        <item quantity="other">%1$d stops were left out, because the link does not say where they are.</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="one">%1$s with %2$d stop</item>
+        <item quantity="other">%1$s with %2$d stops</item>
+    </plurals>
+    <string name="incoming_shared_location">Shared location</string>
+    <string name="incoming_short_link_error">This short link hides its location. Paste the address or coordinates instead.</string>
+    <string name="incoming_unreadable_link_error">Radr could not find a place in that link.</string>
+    <string name="incoming_received_locked">Shared place received. It opens when you stop.</string>
+    <string name="incoming_unreadable_share">Radr could not find a place in that share.</string>
+    <string name="incoming_short_link_title">This link hides its location</string>
+    <string name="incoming_short_link_body">Only the map service knows where a short link leads. Copy the address or coordinates from the place instead, then paste them into Radr\'s search.</string>
+    <string name="incoming_shared_place_title">Shared place</string>
+    <string name="incoming_effect_ends_ride">Going there ends your current ride.</string>
+    <string name="incoming_effect_keeps_riding">Your ride goes on until you pick a search result.</string>
+    <string name="incoming_effect_uses_trial">Planning a route can use one of your free online requests for this month.</string>
+    <string name="incoming_action_ok">OK</string>
+    <string name="incoming_action_go_there">Go there</string>
+    <string name="incoming_action_search">Search</string>
+    <string name="incoming_action_save">Save</string>
+    <string name="incoming_action_keep_riding">Keep riding</string>
+    <string name="incoming_action_plan_route">Plan route</string>
+    <string name="incoming_action_close">Close</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">Dropped pin</string>
+    <string name="place_area_type">Area</string>
+    <string name="place_near_road">Near %1$s</string>
+    <string name="place_detail_in">%1$s in %2$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">Dropped pin</string>
+    <string name="share_trip_to">Ride to %1$s</string>
+    <string name="share_trip_to_via">Ride to %1$s via %2$s</string>
+    <string name="share_trip_unnamed_end">a dropped pin</string>
+    <string name="share_trip_start">Start</string>
+</resources>

@@ -9,6 +9,7 @@ data class SearchResult(
     val subtitle: String,
     // Null for online suggestions, which carry no coordinates until Geocoder.locate looks them up.
     val point: GeoPoint?,
+    val isOffline: Boolean = false,
 )
 
 interface Geocoder {

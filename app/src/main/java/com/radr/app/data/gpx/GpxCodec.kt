@@ -1,7 +1,10 @@
 package com.radr.app.data.gpx
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.i18n.AppLocales
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
@@ -82,29 +85,38 @@ object GpxCodec {
         return out.toString()
     }
 
-    fun parse(input: InputStream): GpxDocument {
-        val bytes = readBounded(input)
+    fun parse(context: Context, input: InputStream): GpxDocument = parse(input, context)
+
+    fun parse(input: InputStream, context: Context? = null): GpxDocument {
+        val bytes = readBounded(input, context)
         val utf16 = bytes.size >= 2 &&
             ((bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) || (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()))
-        return parse(String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8))
+        return parse(String(bytes, if (utf16) Charsets.UTF_16 else Charsets.UTF_8), context)
     }
 
-    fun parse(xml: String): GpxDocument {
+    fun parse(context: Context, xml: String): GpxDocument = parse(xml, context)
+
+    fun parse(xml: String, context: Context? = null): GpxDocument {
+        val localized = context?.let(AppLocales::localizedContext)
         val body = xml.removePrefix("\uFEFF")
-        if (exceedsUtf8Bytes(body, MAX_INPUT_BYTES)) throw GpxFormatException(TOO_LARGE_MESSAGE)
+        if (exceedsUtf8Bytes(body, MAX_INPUT_BYTES)) {
+            throw GpxFormatException(localized?.getString(R.string.gpx_error_too_large) ?: TOO_LARGE_MESSAGE)
+        }
         // Entities can only be declared in a DOCTYPE, so refusing it blocks XXE and entity bombs on every parser.
-        if (body.contains("<!DOCTYPE", ignoreCase = true)) throw GpxFormatException("GPX files with a DOCTYPE are not supported")
-        val handler = GpxHandler()
+        if (body.contains("<!DOCTYPE", ignoreCase = true)) {
+            throw GpxFormatException(localized?.getString(R.string.gpx_error_doctype) ?: "GPX files with a DOCTYPE are not supported")
+        }
+        val handler = GpxHandler(localized)
         try {
             newParser().parse(InputSource(StringReader(body)), handler)
         } catch (e: RejectedGpxException) {
-            throw GpxFormatException(e.message ?: "Not a GPX file")
+            throw GpxFormatException(e.message ?: localized?.getString(R.string.gpx_error_not_gpx) ?: "Not a GPX file")
         } catch (e: SAXException) {
-            throw GpxFormatException("Malformed GPX file")
+            throw GpxFormatException(localized?.getString(R.string.gpx_error_malformed) ?: "Malformed GPX file")
         } catch (e: IOException) {
-            throw GpxFormatException("Could not read GPX file")
+            throw GpxFormatException(localized?.getString(R.string.gpx_error_read_failed) ?: "Could not read GPX file")
         } catch (e: RuntimeException) {
-            throw GpxFormatException("Malformed GPX file")
+            throw GpxFormatException(localized?.getString(R.string.gpx_error_malformed) ?: "Malformed GPX file")
         }
         return handler.toDocument()
     }
@@ -130,7 +142,7 @@ object GpxCodec {
         }
     }
 
-    private fun readBounded(input: InputStream): ByteArray {
+    private fun readBounded(input: InputStream, context: Context? = null): ByteArray {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(16 * 1024)
         var total = 0
@@ -138,7 +150,11 @@ object GpxCodec {
             val read = input.read(buffer)
             if (read < 0) break
             total += read
-            if (total > MAX_INPUT_BYTES) throw GpxFormatException(TOO_LARGE_MESSAGE)
+            if (total > MAX_INPUT_BYTES) {
+                throw GpxFormatException(
+                    context?.let(AppLocales::localizedContext)?.getString(R.string.gpx_error_too_large) ?: TOO_LARGE_MESSAGE,
+                )
+            }
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
@@ -212,7 +228,7 @@ object GpxCodec {
 
     private class RejectedGpxException(message: String) : SAXException(message)
 
-    private class GpxHandler : DefaultHandler() {
+    private class GpxHandler(private val context: Context? = null) : DefaultHandler() {
         private val path = ArrayList<String>()
         private val waypoints = ArrayList<GpxWaypoint>()
         private val track = ArrayList<GeoPoint>()
@@ -232,11 +248,15 @@ object GpxCodec {
         )
 
         override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
-            throw RejectedGpxException("External entities are not allowed in GPX files")
+            throw RejectedGpxException(
+                context?.getString(R.string.gpx_error_external_entities) ?: "External entities are not allowed in GPX files",
+            )
 
         override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes) {
             val name = elementName(localName, qName)
-            if (path.isEmpty() && name != "gpx") throw RejectedGpxException("Not a GPX file")
+            if (path.isEmpty() && name != "gpx") {
+                throw RejectedGpxException(context?.getString(R.string.gpx_error_not_gpx) ?: "Not a GPX file")
+            }
             val parent = path.lastOrNull()
             path += name
             when (name) {

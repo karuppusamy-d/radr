@@ -2,6 +2,7 @@ package com.radr.app.data.share
 
 import com.radr.app.domain.navigation.GeoPoint
 import java.net.URLDecoder
+import java.util.Locale
 
 data class SharedPoint(val point: GeoPoint, val label: String? = null)
 
@@ -44,7 +45,24 @@ object SharedLocationParser {
     // Settings such as am=t and data=... follow the stops of a directions link.
     private val LINK_SETTING = Regex("""[a-z]+=.*""")
     private val WHITESPACE = Regex("""\s+""")
-    private val PLACEHOLDER_NAMES = setOf("dropped pin", "shared location", "location", "my location", "your location", "current location")
+    private val PLACEHOLDER_NAMES = setOf(
+        "dropped pin",
+        "shared location",
+        "location",
+        "my location",
+        "your location",
+        "current location",
+        "gesetzte markierung",
+        "geteilter standort",
+        "mein standort",
+        "aktueller standort",
+        "standort",
+        "rep\u00e8re plac\u00e9",
+        "position partag\u00e9e",
+        "ma position",
+        "position actuelle",
+        "position",
+    )
 
     fun parse(raw: String?): SharedLocation {
         val text = raw?.take(MAX_CHARS)?.trim().orEmpty()
@@ -89,7 +107,7 @@ object SharedLocationParser {
     }
 
     private fun signed(number: String, hemisphere: String): String =
-        if (hemisphere.uppercase() == "S" || hemisphere.uppercase() == "W") "-" + number.trimStart('-', '+') else number
+        if (hemisphere.uppercase(Locale.ROOT) == "S" || hemisphere.uppercase(Locale.ROOT) == "W") "-" + number.trimStart('-', '+') else number
 
     fun containsLink(text: String): Boolean = LINK.containsMatchIn(text)
 
@@ -116,7 +134,7 @@ object SharedLocationParser {
         val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
         // "https://maps.google.com@evil.example/" is not a Google link.
         if ('@' in authority) return SharedLocation.Unreadable
-        val host = authority.substringBefore(':').lowercase()
+        val host = authority.substringBefore(':').lowercase(Locale.ROOT)
         val path = rest.removePrefix(authority).substringBefore('?').substringBefore('#')
         val q = query(rest)
         return when {
@@ -198,7 +216,7 @@ object SharedLocationParser {
     private fun query(link: String): Map<String, String> {
         // A question mark after # belongs to the page, not to the place.
         return link.substringBefore('#').substringAfter('?', "").split('&')
-            .map { it.substringBefore('=').lowercase() to decode(it.substringAfter('=', "")) }
+            .map { it.substringBefore('=').lowercase(Locale.ROOT) to decode(it.substringAfter('=', "")) }
             .filter { (key, value) -> key.isNotEmpty() && value.isNotBlank() }
             .toMap()
     }
@@ -213,5 +231,5 @@ object SharedLocationParser {
         .replace(WHITESPACE, " ")
         .trim()
         .take(MAX_NAME_CHARS)
-        .takeIf { name -> name.any(Char::isLetterOrDigit) && name.lowercase().trimEnd(':') !in PLACEHOLDER_NAMES }
+        .takeIf { name -> name.any(Char::isLetterOrDigit) && name.lowercase(Locale.ROOT).trimEnd(':') !in PLACEHOLDER_NAMES }
 }

@@ -1,3 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Radr</string>
+    <string name="app_name" translatable="false">Radr</string>
+    <string name="language_system_default">System default</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">Explore</string>
+    <string name="tab_saved">Saved</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">Undo</string>
+    <string name="app_copied">Copied</string>
+    <string name="app_notifications_off_notice">Notifications are off; active ride status may be hidden.</string>
+    <string name="app_location_required_notice">Precise location is required for your position and turn-by-turn navigation.</string>
+    <string name="app_no_share_app">No app on this phone can send it.</string>
+    <string name="app_gpx_send_failed">Could not send the GPX file.</string>
+
+    <string name="app_safety_dialog_title">Rider Safety Notice</string>
+    <string name="app_safety_dialog_body">Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; distracting controls lock during navigation at 8 km/h or more, unless a passenger unlocks them for that ride.</string>
+    <string name="app_safety_dialog_confirm">I Understand</string>
+
+    <string name="app_sign_in_download_title">Sign in to download</string>
+    <string name="app_sign_in_download_body">Downloading %1$s needs a free account. It starts right after you sign in. You can keep riding with the online map as a guest.</string>
+    <string name="app_sign_in_download_confirm">Sign in</string>
+    <string name="app_sign_in_download_dismiss">Not now</string>
+
+    <string name="app_location_settings_title">Precise Location Required</string>
+    <string name="app_location_settings_body">Enable Precise location in App Settings for GPS position and turn-by-turn navigation.</string>
+    <string name="app_location_settings_confirm">Open Settings</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">Last %1$s</string>
+    <string name="app_cloud_events_none">None (local only)</string>
+    <string name="app_scope_themes_detail">Phone: %1$s | Watch: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s, %2$s</string>
+    <string name="app_scope_rides_detail">Optional private trip archive</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="one">%1$d saved place</item>
+        <item quantity="other">%1$d saved places</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%1$s in %2$s</string>
+    <string name="app_account_default_name">Radr rider</string>
+    <string name="app_account_guest_title">Guest Mode</string>
+    <string name="app_account_signed_out_title">Sign in to Radr</string>
+    <string name="app_account_guest_subtitle">Local-first offline riding. Sign in anytime for sync.</string>
+    <string name="app_account_signed_out_subtitle">Optional Firebase account for cloud sync &amp; Pro receipts</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">Could not save place</string>
+    <string name="lib_err_update_pin">Could not update pinned place</string>
+    <string name="lib_err_move_place">Could not move place</string>
+    <string name="lib_err_create_list">Could not create list</string>
+    <string name="lib_err_delete_list">Could not delete list</string>
+    <string name="lib_err_remove_place">Could not remove place</string>
+    <string name="lib_err_remove_ride">Could not remove ride</string>
+    <string name="lib_err_gpx_import">GPX import failed</string>
+    <string name="lib_err_gpx_export">GPX export failed</string>
+    <string name="lib_err_guest_mode">Could not enter guest mode</string>
+    <string name="lib_err_sign_out">Sign out failed</string>
+    <string name="lib_err_update_sync">Could not update sync</string>
+    <string name="lib_err_io">I/O error</string>
+    <string name="lib_err_unexpected">Unexpected error</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">Unable to open the selected file</string>
+    <string name="lib_err_write_file">Unable to write the selected file</string>
+    <string name="lib_role_home">Home</string>
+    <string name="lib_role_work">Work</string>
+    <string name="lib_default_list">Saved</string>
+    <string name="lib_default_list_lower">list</string>
+    <string name="lib_default_ride_name">ride</string>
+    <string name="lib_pinned_as_role">Pinned \"%1$s\" as %2$s</string>
+    <string name="lib_moved_pin_to_list">Moved \"%1$s\" to %2$s</string>
+    <string name="lib_saved_pin_to_list">Saved \"%1$s\" to %2$s</string>
+    <string name="lib_pinned_home">Pinned as Home</string>
+    <string name="lib_pinned_work">Pinned as Work</string>
+    <string name="lib_unpinned_role">Unpinned Home/Work</string>
+    <string name="lib_moved_to_list">Moved to %1$s</string>
+    <string name="lib_created_list">Created list \"%1$s\"</string>
+    <string name="lib_invalid_list_name">Enter a valid list name</string>
+    <string name="lib_deleted_list">List removed; places kept in Favorites</string>
+    <string name="lib_gpx_empty">No waypoints or track points found in that GPX file</string>
+    <string name="lib_gpx_saved_full">" Your saved places are full."</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="one">Imported %1$d place from %2$s%3$s</item>
+        <item quantity="other">Imported %1$d places from %2$s%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">Could not open that file.</string>
+    <string name="lib_gpx_open_failed_reason">Could not open that file. %1$s</string>
+    <string name="lib_gpx_no_places">That GPX file has no places in it.</string>
+    <string name="lib_gpx_exported">Exported %1$s as GPX</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$s is ready to use offline.</string>
+    <string name="vm_could_not_open_place">Could not open %1$s. %2$s</string>
+    <string name="vm_could_not_add_stop">Could not add %1$s. %2$s</string>
+    <string name="vm_new_place">the new place</string>
+    <string name="vm_kept_ride">You set off, so your ride goes on.</string>
+    <string name="vm_still_adding_stop">Radr is still adding your last stop. Try again in a moment.</string>
+    <string name="vm_finding_route_keep_ride">Finding a route to %1$s. Your ride goes on until then.</string>
+    <string name="vm_no_route_keep_ride">No route found to %1$s. Your ride goes on.</string>
+    <string name="vm_search_online_fallback">%1$s Showing installed maps only.</string>
+    <string name="vm_search_failed">Search failed: %1$s</string>
+    <string name="vm_offline">offline</string>
+    <string name="vm_online_search_unavailable">Online search is not available right now.</string>
+    <string name="vm_select_destination">Select a destination to continue.</string>
+    <string name="vm_style_unavailable_balanced">Route style unavailable. Planning a Balanced route.</string>
+    <string name="vm_waiting_for_position">Waiting for your position. Try again in a moment.</string>
+    <string name="vm_started_from_here">You are not at the shared start, so the route now begins where you are.</string>
+    <string name="vm_free_roam_start_failed">Could not start watch free-roam map; check location permission</string>
+    <string name="vm_free_roam_permission">Allow precise location to stream the free-roam map to your watch</string>
+    <string name="vm_replay_enabled">Route replay enabled on route previews</string>
+    <string name="vm_replay_hidden">Route replay hidden</string>
+    <string name="vm_basemap_set">Basemap set to %1$s</string>
+    <string name="vm_importing_custom_pmtiles">Importing custom .pmtiles...</string>
+    <string name="vm_using_custom_pmtiles">Using custom .pmtiles: %1$s</string>
+    <string name="vm_import_failed">Import failed: %1$s</string>
+    <string name="vm_invalid_file">invalid file</string>
+    <string name="vm_used_on_both">Used on your phone and watch</string>
+    <string name="vm_theme_saved">Saved \"%1$s\"</string>
+    <string name="vm_theme_save_failed">Could not save the theme</string>
+    <string name="vm_prompt_snoozed">OK. We\'ll ask again in 7 days.</string>
+    <string name="vm_prompt_disabled">We won\'t ask again. Turn this back on in Settings &gt; Offline Maps.</string>
+    <string name="vm_prompt_hidden">Check progress in Settings &gt; Offline Maps.</string>
+    <string name="vm_catalog_refresh_failed">Catalog refresh failed: %1$s</string>
+    <string name="vm_queued_wifi_only">" (Wi-Fi only)"</string>
+    <string name="vm_queued_region">Queued %1$s%2$s</string>
+    <string name="vm_region_unavailable">%1$s is not available to download yet.</string>
+    <string name="vm_region_start_failed">Could not start download for %1$s</string>
+    <string name="vm_region_resume_failed">Could not resume %1$s</string>
+    <string name="vm_region_retry_failed">Could not retry %1$s</string>
+    <string name="vm_importing_pmtiles">Importing PMTiles...</string>
+    <string name="vm_imported_file">Imported %1$s</string>
+    <string name="vm_watch_resynced">Settings and theme tokens re-sent to the watch</string>
 </resources>

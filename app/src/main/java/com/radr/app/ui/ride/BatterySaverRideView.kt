@@ -1,6 +1,8 @@
 package com.radr.app.ui.ride
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -59,6 +61,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -71,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.radr.app.R
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.RadrSettings
@@ -78,12 +83,12 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.map.RiderMarker
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.RadrIcons
+import com.radr.app.ui.i18n.shortLabelRes
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarColors
-import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import kotlinx.coroutines.delay
@@ -180,22 +185,34 @@ internal data class SaverCopy(
     val tapHint: String,
 )
 
+// File-local mapper avoids symbol collisions with SettingsLabels in the shared i18n package.
+@StringRes
+private fun BatterySaverDelay.localLabelRes(): Int = when (this) {
+    BatterySaverDelay.OFF -> R.string.ride_saver_delay_off
+    BatterySaverDelay.SECONDS_15 -> R.string.ride_saver_delay_15s
+    BatterySaverDelay.SECONDS_30 -> R.string.ride_saver_delay_30s
+    BatterySaverDelay.SECONDS_60 -> R.string.ride_saver_delay_60s
+}
+
 internal fun buildSaverCopy(
+    context: Context,
     tick: NavTickPayload?,
     settings: RadrSettings,
     hiddenDestination: String?,
     locked: Boolean,
 ): SaverCopy {
     val units = settings.unitSystem
-    val speedUnit = if (units == UnitSystem.IMPERIAL) "mph" else "km/h"
+    val rawSpeed = tick?.takeIf { it.state != SessionState.GPS_UNAVAILABLE }?.speedKmh
+    val speedParts = RadrFormat.speedParts(context, rawSpeed ?: 0, units)
+    val speedUnit = speedParts.unit
     val state = tick?.state
     val headline = when (state) {
-        null -> "Starting..."
-        SessionState.GPS_UNAVAILABLE -> "GPS signal lost"
-        SessionState.OFF_ROUTE -> "Off route"
-        SessionState.REROUTING -> "Rerouting..."
-        SessionState.ARRIVED -> "Arrived"
-        else -> RadrFormat.distance(tick.distanceToManeuverMeters, units)
+        null -> context.getString(R.string.ride_state_starting)
+        SessionState.GPS_UNAVAILABLE -> context.getString(R.string.ride_state_gps_lost)
+        SessionState.OFF_ROUTE -> context.getString(R.string.ride_state_off_route)
+        SessionState.REROUTING -> context.getString(R.string.ride_state_rerouting)
+        SessionState.ARRIVED -> context.getString(R.string.ride_state_arrived)
+        else -> RadrFormat.distance(context, tick.distanceToManeuverMeters, units)
     }
     val compactHeadline = state == null || state == SessionState.GPS_UNAVAILABLE ||
         state == SessionState.OFF_ROUTE || state == SessionState.REROUTING
@@ -203,40 +220,39 @@ internal fun buildSaverCopy(
         if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
     }
     val shortAction = when (state) {
-        SessionState.OFF_ROUTE, SessionState.REROUTING -> "Off route"
-        SessionState.GPS_UNAVAILABLE -> "No GPS"
-        null -> "Starting"
-        else -> if (tick.arrivesAtStop) "Arrive at stop" else RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)
+        SessionState.OFF_ROUTE, SessionState.REROUTING -> context.getString(R.string.ride_state_off_route)
+        SessionState.GPS_UNAVAILABLE -> context.getString(R.string.ride_saver_short_no_gps)
+        null -> context.getString(R.string.ride_saver_short_starting)
+        else -> if (tick.arrivesAtStop) context.getString(R.string.ride_arrive_at_stop) else RadrFormat.maneuver(context, tick.maneuverType, tick.maneuverModifier)
     }
     val instruction = when {
-        tick == null -> "Waiting for first fix"
-        state == SessionState.REROUTING -> "Off route - calculating new path"
-        state == SessionState.OFF_ROUTE -> "Off route - return to path"
-        safeRoad == null && tick.arrivesAtStop -> "Arrive at stop"
-        else -> RadrFormat.instruction(tick.maneuverType, tick.maneuverModifier, safeRoad)
+        tick == null -> context.getString(R.string.ride_waiting_for_fix)
+        state == SessionState.REROUTING -> context.getString(R.string.ride_saver_rerouting_detail)
+        state == SessionState.OFF_ROUTE -> context.getString(R.string.ride_saver_off_route_detail)
+        safeRoad == null && tick.arrivesAtStop -> context.getString(R.string.ride_arrive_at_stop)
+        else -> RadrFormat.instruction(context, tick.maneuverType, tick.maneuverModifier, safeRoad)
     }
     val streetLine = safeRoad?.takeIf { it.isNotBlank() } ?: instruction
-    val rawSpeed = tick?.takeIf { state != SessionState.GPS_UNAVAILABLE }?.speedKmh
-    val speedNumber = rawSpeed?.let {
-        if (units == UnitSystem.IMPERIAL) "${kotlin.math.round(it / 1.609344).toInt()}" else "$it"
-    } ?: "--"
-    val speedValue = rawSpeed?.let { RadrFormat.speed(it, units) } ?: "-- $speedUnit"
+    val speedNumber = if (rawSpeed != null) speedParts.value else context.getString(R.string.ride_value_placeholder)
+    val speedValue = if (rawSpeed != null) RadrFormat.speed(context, rawSpeed, units) else context.getString(R.string.ride_saver_speed_placeholder, speedUnit)
     val remainingValue = if (state == SessionState.REROUTING || state == SessionState.OFF_ROUTE) {
-        "--"
+        context.getString(R.string.ride_value_placeholder)
     } else {
-        RadrFormat.distance(tick?.remainingDistanceMeters, units)
+        RadrFormat.distance(context, tick?.remainingDistanceMeters, units)
     }
-    val remainingLabel = if (state == SessionState.GPS_UNAVAILABLE) "Last rem." else "Remaining"
+    val remainingLabel = context.getString(if (state == SessionState.GPS_UNAVAILABLE) R.string.ride_saver_last_remaining else R.string.ride_label_remaining)
     val etaValue = if (state == SessionState.REROUTING || state == SessionState.OFF_ROUTE) {
-        "--:--"
+        context.getString(R.string.ride_time_placeholder)
     } else {
-        tick?.etaEpochSeconds?.let { RadrFormat.clock(it * 1000) } ?: "--:--"
+        tick?.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) } ?: context.getString(R.string.ride_time_placeholder)
     }
-    val tapHint = when {
-        locked -> "Tap for locked ride view - Unlock for full app"
-        state == SessionState.GPS_UNAVAILABLE -> "Waiting for GPS fix - tap for full view"
-        else -> "Tap anywhere for full view"
-    }
+    val tapHint = context.getString(
+        when {
+            locked -> R.string.ride_saver_hint_locked
+            state == SessionState.GPS_UNAVAILABLE -> R.string.ride_saver_hint_gps_lost
+            else -> R.string.ride_saver_hint_tap
+        },
+    )
     return SaverCopy(
         headline = headline,
         compactHeadline = compactHeadline,
@@ -283,9 +299,10 @@ fun BatterySaverRideOverlay(
     val shiftX by animateDpAsState(targetValue = targetX.dp, label = "burnInX")
     val shiftY by animateDpAsState(targetValue = targetY.dp, label = "burnInY")
 
+    val context = LocalContext.current
     val colors = remember(tone, accentHex) { saverColors(tone, accentHex) }
-    val copy = remember(tick, settings.unitSystem, hiddenDestination, locked) {
-        buildSaverCopy(tick, settings, hiddenDestination, locked)
+    val copy = remember(context, tick, settings.unitSystem, hiddenDestination, locked) {
+        buildSaverCopy(context, tick, settings, hiddenDestination, locked)
     }
     val progress = remember(tick, settings.riderProfile, tone, brightLatch) {
         BatterySaverPolicy.turnProgress(tick, settings.riderProfile, tone, brightLatch)
@@ -301,7 +318,7 @@ fun BatterySaverRideOverlay(
                 interactionSource = wakeInteraction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = if (locked) "Return to locked ride view" else "Return to normal ride view",
+                onClickLabel = stringResource(if (locked) R.string.ride_saver_cd_wake_locked else R.string.ride_saver_cd_wake),
                 onClick = onWake,
             ),
     ) {
@@ -626,12 +643,16 @@ private fun CorridorStripLayout(
                         fontSize = 38.sp,
                         fontWeight = FontWeight.ExtraBold,
                         lineHeight = 38.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = copy.speedUnit,
                         color = colors.labelText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -703,12 +724,12 @@ private fun CorridorStripLayout(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(copy.etaValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("ETA", color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(copy.etaValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.ride_label_eta), color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Text(
@@ -761,7 +782,7 @@ private fun SaverUnlockButton(colors: SaverColors, onUnlock: () -> Unit) {
         border = BorderStroke(1.dp, colors.unlockBorder),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text("Unlock", color = colors.primaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.ride_action_unlock), color = colors.primaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -783,16 +804,16 @@ private fun SaverFooter(copy: SaverCopy, colors: SaverColors, shiftX: Dp, shiftY
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Text(copy.speedValue, color = colors.accent, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("Speed", color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(copy.speedValue, color = colors.accent, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.ride_label_speed), color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(copy.etaValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("ETA", color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(copy.etaValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.ride_label_eta), color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Text(
@@ -820,7 +841,7 @@ private fun LockedPill(color: Color, borderColor: Color, modifier: Modifier = Mo
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Icon(RadrIcons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
-        Text("Locked", color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.ride_saver_pill_locked), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -898,10 +919,11 @@ internal fun BatterySaverManeuverGlyph(
     unchosenBranch: Color,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val description = when (state) {
-        SessionState.OFF_ROUTE, SessionState.REROUTING -> "Rerouting"
-        SessionState.GPS_UNAVAILABLE -> "GPS signal lost"
-        else -> RadrFormat.maneuver(type, side)
+        SessionState.OFF_ROUTE, SessionState.REROUTING -> stringResource(R.string.ride_saver_cd_rerouting)
+        SessionState.GPS_UNAVAILABLE -> stringResource(R.string.ride_state_gps_lost)
+        else -> RadrFormat.maneuver(context, type, side)
     }
     Canvas(modifier = modifier.semantics { contentDescription = description }) {
         val w = size.width
@@ -1122,18 +1144,18 @@ fun BatterySaverPromptDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "FIRST RIDE SETUP",
+                            text = stringResource(R.string.ride_saver_setup_eyebrow),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Battery Saver Ride View",
+                            text = stringResource(R.string.ride_saver_setup_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Dims to pure black between turns and brightens before maneuvers. Tap anywhere to return. Best on OLED screens.",
+                            text = stringResource(R.string.ride_saver_setup_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1141,7 +1163,7 @@ fun BatterySaverPromptDialog(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Choose layout",
+                            text = stringResource(R.string.ride_saver_setup_choose_layout),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1164,7 +1186,7 @@ fun BatterySaverPromptDialog(
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Auto-dim after",
+                            text = stringResource(R.string.ride_saver_setup_auto_dim),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1176,7 +1198,7 @@ fun BatterySaverPromptDialog(
                                     onClick = { chosenDelay = delayOption },
                                     shape = SegmentedButtonDefaults.itemShape(index, delayOptions.size),
                                 ) {
-                                    Text(delayOption.label, maxLines = 1)
+                                    Text(stringResource(delayOption.localLabelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1185,15 +1207,15 @@ fun BatterySaverPromptDialog(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onNotNow, modifier = Modifier.weight(1f)) {
-                        Text("Not now")
+                        Text(stringResource(R.string.map_prompt_action_not_now), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(onClick = { onTurnOn(chosenDelay, chosenLayout) }, modifier = Modifier.weight(1.25f)) {
-                        Text("Turn on")
+                        Text(stringResource(R.string.ride_saver_setup_turn_on), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
                 Text(
-                    text = "You can change or disable this anytime in Settings > Navigation & Rider.",
+                    text = stringResource(R.string.ride_saver_setup_footer),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -1225,11 +1247,12 @@ private fun LayoutPreviewOption(
     ) {
         LayoutMiniCanvas(layout = layout, modifier = Modifier.width(64.dp).height(106.dp))
         Text(
-            text = layout.shortLabel,
+            text = stringResource(layout.shortLabelRes()),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

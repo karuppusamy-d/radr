@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_system_default">Systemstandard</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">Entdecken</string>
+    <string name="tab_saved">Gespeichert</string>
+    <string name="tab_settings">Einstellungen</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">Rückgängig</string>
+    <string name="app_copied">Kopiert</string>
+    <string name="app_notifications_off_notice">Benachrichtigungen sind deaktiviert; der aktive Fahrstatus wird möglicherweise ausgeblendet.</string>
+    <string name="app_location_required_notice">Für deine Position und die Turn-by-Turn-Navigation wird der genaue Standort benötigt.</string>
+    <string name="app_no_share_app">Auf diesem Smartphone kann keine App dies senden.</string>
+    <string name="app_gpx_send_failed">Die GPX-Datei konnte nicht gesendet werden.</string>
+
+    <string name="app_safety_dialog_title">Sicherheitshinweis für Fahrer</string>
+    <string name="app_safety_dialog_body">Behalte die Straße im Blick und beachte alle Verkehrsregeln. Gib Ziele nur im Stehen ein; ablenkende Bedienelemente werden während der Navigation ab 8 km/h gesperrt, sofern ein Beifahrer sie nicht für diese Fahrt entsperrt.</string>
+    <string name="app_safety_dialog_confirm">Verstanden</string>
+
+    <string name="app_sign_in_download_title">Zum Herunterladen anmelden</string>
+    <string name="app_sign_in_download_body">Für den Download von %1$s brauchst du ein kostenloses Konto. Er startet direkt nach der Anmeldung. Als Gast kannst du mit der Online-Karte weiterfahren.</string>
+    <string name="app_sign_in_download_confirm">Anmelden</string>
+    <string name="app_sign_in_download_dismiss">Jetzt nicht</string>
+
+    <string name="app_location_settings_title">Genauer Standort erforderlich</string>
+    <string name="app_location_settings_body">Aktiviere den genauen Standort in den App-Einstellungen für GPS-Position und Turn-by-Turn-Navigation.</string>
+    <string name="app_location_settings_confirm">Einstellungen öffnen</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">Zuletzt %1$s</string>
+    <string name="app_cloud_events_none">Keine (nur lokal)</string>
+    <string name="app_scope_themes_detail">Smartphone: %1$s | Watch: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s, %2$s</string>
+    <string name="app_scope_rides_detail">Optionales privates Fahrtenarchiv</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="one">%1$d gespeicherter Ort</item>
+        <item quantity="other">%1$d gespeicherte Orte</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="one">%1$d Liste</item>
+        <item quantity="other">%1$d Listen</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%1$s in %2$s</string>
+    <string name="app_account_default_name">Radr-Fahrer</string>
+    <string name="app_account_guest_title">Gastmodus</string>
+    <string name="app_account_signed_out_title">Bei Radr anmelden</string>
+    <string name="app_account_guest_subtitle">Offline-Fahren zuerst, lokal gespeichert. Zum Synchronisieren jederzeit anmelden.</string>
+    <string name="app_account_signed_out_subtitle">Optionales Firebase-Konto für Cloud-Sync &amp; Pro-Belege</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">Ort konnte nicht gespeichert werden</string>
+    <string name="lib_err_update_pin">Angehefteter Ort konnte nicht aktualisiert werden</string>
+    <string name="lib_err_move_place">Ort konnte nicht verschoben werden</string>
+    <string name="lib_err_create_list">Liste konnte nicht erstellt werden</string>
+    <string name="lib_err_delete_list">Liste konnte nicht gelöscht werden</string>
+    <string name="lib_err_remove_place">Ort konnte nicht entfernt werden</string>
+    <string name="lib_err_remove_ride">Fahrt konnte nicht entfernt werden</string>
+    <string name="lib_err_gpx_import">GPX-Import fehlgeschlagen</string>
+    <string name="lib_err_gpx_export">GPX-Export fehlgeschlagen</string>
+    <string name="lib_err_guest_mode">Gastmodus konnte nicht gestartet werden</string>
+    <string name="lib_err_sign_out">Abmeldung fehlgeschlagen</string>
+    <string name="lib_err_update_sync">Sync konnte nicht aktualisiert werden</string>
+    <string name="lib_err_io">E/A-Fehler</string>
+    <string name="lib_err_unexpected">Unerwarteter Fehler</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">Ausgewählte Datei konnte nicht geöffnet werden</string>
+    <string name="lib_err_write_file">Ausgewählte Datei konnte nicht geschrieben werden</string>
+    <string name="lib_role_home">Zuhause</string>
+    <string name="lib_role_work">Arbeit</string>
+    <string name="lib_default_list">Gespeichert</string>
+    <string name="lib_default_list_lower">Liste</string>
+    <string name="lib_default_ride_name">Fahrt</string>
+    <string name="lib_pinned_as_role">\"%1$s\" als %2$s angeheftet</string>
+    <string name="lib_moved_pin_to_list">\"%1$s\" nach %2$s verschoben</string>
+    <string name="lib_saved_pin_to_list">\"%1$s\" in %2$s gespeichert</string>
+    <string name="lib_pinned_home">Als Zuhause angeheftet</string>
+    <string name="lib_pinned_work">Als Arbeit angeheftet</string>
+    <string name="lib_unpinned_role">Zuhause/Arbeit gelöst</string>
+    <string name="lib_moved_to_list">Nach %1$s verschoben</string>
+    <string name="lib_created_list">Liste \"%1$s\" erstellt</string>
+    <string name="lib_invalid_list_name">Gib einen gültigen Listennamen ein</string>
+    <string name="lib_deleted_list">Liste entfernt; Orte bleiben in Favoriten</string>
+    <string name="lib_gpx_empty">Keine Wegpunkte oder Trackpunkte in dieser GPX-Datei gefunden</string>
+    <string name="lib_gpx_saved_full">" Deine gespeicherten Orte sind voll."</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="one">%1$d Ort aus %2$s importiert%3$s</item>
+        <item quantity="other">%1$d Orte aus %2$s importiert%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">Diese Datei konnte nicht geöffnet werden.</string>
+    <string name="lib_gpx_open_failed_reason">Diese Datei konnte nicht geöffnet werden. %1$s</string>
+    <string name="lib_gpx_no_places">Diese GPX-Datei enthält keine Orte.</string>
+    <string name="lib_gpx_exported">%1$s als GPX exportiert</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$s ist offline bereit.</string>
+    <string name="vm_could_not_open_place">%1$s konnte nicht geöffnet werden. %2$s</string>
+    <string name="vm_could_not_add_stop">%1$s konnte nicht hinzugefügt werden. %2$s</string>
+    <string name="vm_new_place">der neue Ort</string>
+    <string name="vm_kept_ride">Du bist losgefahren, daher läuft deine Fahrt weiter.</string>
+    <string name="vm_still_adding_stop">Radr fügt deinen letzten Stopp noch hinzu. Versuch es gleich noch einmal.</string>
+    <string name="vm_finding_route_keep_ride">Route nach %1$s wird gesucht. Deine Fahrt läuft bis dahin weiter.</string>
+    <string name="vm_no_route_keep_ride">Keine Route nach %1$s gefunden. Deine Fahrt läuft weiter.</string>
+    <string name="vm_search_online_fallback">%1$s Es werden nur installierte Karten angezeigt.</string>
+    <string name="vm_search_failed">Suche fehlgeschlagen: %1$s</string>
+    <string name="vm_offline">offline</string>
+    <string name="vm_online_search_unavailable">Die Online-Suche ist derzeit nicht verfügbar.</string>
+    <string name="vm_select_destination">Wähle ein Ziel aus, um fortzufahren.</string>
+    <string name="vm_style_unavailable_balanced">Routenstil nicht verfügbar. Es wird eine ausgewogene Route geplant.</string>
+    <string name="vm_waiting_for_position">Warte auf deine Position. Versuch es gleich noch einmal.</string>
+    <string name="vm_started_from_here">Du bist nicht am geteilten Startpunkt, daher beginnt die Route jetzt bei dir.</string>
+    <string name="vm_free_roam_start_failed">Freie-Fahrt-Karte auf der Watch konnte nicht gestartet werden; prüfe die Standortberechtigung</string>
+    <string name="vm_free_roam_permission">Erlaube den genauen Standort, um die Freie-Fahrt-Karte auf deine Watch zu streamen</string>
+    <string name="vm_replay_enabled">Routenwiedergabe in Routenvorschauen aktiviert</string>
+    <string name="vm_replay_hidden">Routenwiedergabe ausgeblendet</string>
+    <string name="vm_basemap_set">Basiskarte auf %1$s gesetzt</string>
+    <string name="vm_importing_custom_pmtiles">Eigene .pmtiles-Datei wird importiert...</string>
+    <string name="vm_using_custom_pmtiles">Eigene .pmtiles aktiv: %1$s</string>
+    <string name="vm_import_failed">Import fehlgeschlagen: %1$s</string>
+    <string name="vm_invalid_file">ungültige Datei</string>
+    <string name="vm_used_on_both">Auf Smartphone und Watch aktiv</string>
+    <string name="vm_theme_saved">\"%1$s\" gespeichert</string>
+    <string name="vm_theme_save_failed">Theme konnte nicht gespeichert werden</string>
+    <string name="vm_prompt_snoozed">OK. Wir fragen in 7 Tagen wieder nach.</string>
+    <string name="vm_prompt_disabled">Wir fragen nicht mehr nach. Du kannst dies unter Einstellungen &gt; Offline-Karten wieder aktivieren.</string>
+    <string name="vm_prompt_hidden">Den Fortschritt findest du unter Einstellungen &gt; Offline-Karten.</string>
+    <string name="vm_catalog_refresh_failed">Katalogaktualisierung fehlgeschlagen: %1$s</string>
+    <string name="vm_queued_wifi_only">" (nur Wi-Fi)"</string>
+    <string name="vm_queued_region">%1$s eingereiht%2$s</string>
+    <string name="vm_region_unavailable">%1$s steht noch nicht zum Download bereit.</string>
+    <string name="vm_region_start_failed">Download für %1$s konnte nicht gestartet werden</string>
+    <string name="vm_region_resume_failed">%1$s konnte nicht fortgesetzt werden</string>
+    <string name="vm_region_retry_failed">%1$s konnte nicht erneut versucht werden</string>
+    <string name="vm_importing_pmtiles">PMTiles wird importiert...</string>
+    <string name="vm_imported_file">%1$s importiert</string>
+    <string name="vm_watch_resynced">Einstellungen und Theme-Tokens erneut an die Watch gesendet</string>
+</resources>

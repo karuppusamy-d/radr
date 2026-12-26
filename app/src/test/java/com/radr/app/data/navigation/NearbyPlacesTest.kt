@@ -32,10 +32,10 @@ class NearbyPlacesTest {
     @Test
     fun asksForTheExactKindAndKeepsNearestFirstOrder() = runTest {
         var asked: Triple<LatLon, String, String>? = null
-        val nearby = NearbyPlaces { focus, category, kind, _ ->
+        val nearby = NearbyPlaces(nearest = { focus, category, kind, _ ->
             asked = Triple(focus, category, kind)
             Result.success(listOf(toilet(1, "Toilets", 400.0), toilet(2, "Bus stand toilets", 2_300.0)))
-        }
+        })
 
         val found = nearby.find(NearbyPlace.TOILETS, fix()).getOrThrow()
 
@@ -48,10 +48,10 @@ class NearbyPlacesTest {
     @Test
     fun explainsAMissingLocationWithoutSearching() = runTest {
         var asked = false
-        val nearby = NearbyPlaces { _, _, _, _ ->
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ ->
             asked = true
             Result.success(emptyList())
-        }
+        })
 
         val failure = nearby.find(NearbyPlace.FUEL, fix = null).exceptionOrNull()
 
@@ -62,7 +62,7 @@ class NearbyPlacesTest {
     @Test
     fun aMovingPersonStillGetsAListWithoutARunningRide() = runTest {
         var searches = 0
-        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList<PlaceSearchResult>()).also { searches += 1 } }
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ -> Result.success(emptyList<PlaceSearchResult>()).also { searches += 1 } })
 
         assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0)).isSuccess)
         assertEquals(1, searches)
@@ -73,7 +73,7 @@ class NearbyPlacesTest {
     @Test
     fun aCancelledSearchNeverAnswers() = runTest {
         var answered = false
-        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList()) }
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ -> Result.success(emptyList()) })
         val search = launch {
             nearby.find(NearbyPlace.FUEL) { runCatching<LocationFix?> { awaitCancellation() }.getOrNull() }
             answered = true
@@ -86,7 +86,7 @@ class NearbyPlacesTest {
 
     @Test
     fun pointsToOfflineMapsWhenNoRegionIsInstalled() = runTest {
-        val nearby = NearbyPlaces { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled(null)) }
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled(null)) })
 
         val failure = nearby.find(NearbyPlace.POLICE, fix()).exceptionOrNull()
 
@@ -135,9 +135,9 @@ class NearbyPlacesTest {
     @Test
     fun placesAlongTheRouteAreSortedByHowFarOffTheRoadTheyAre() = runTest {
         val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))
-        val nearby = NearbyPlaces { _, _, _, _ ->
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ ->
             Result.success(listOf(pump(1, "Far town", 10.1, 78.2), pump(2, "One km off", 10.02, 78.009), pump(3, "On the road", 10.15, 78.0001)))
-        }
+        })
 
         val found = nearby.findAlong(NearbyPlace.FUEL, road).getOrThrow()
 
@@ -151,7 +151,7 @@ class NearbyPlacesTest {
     fun aLongRouteDoesNotPushOutTheNextPump() = runTest {
         val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(12.7, 78.0))
         val far = List(20) { pump(it + 2L, "Far $it", 11.2 + it / 100.0, 78.0001) }
-        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(far + pump(1, "Next", 10.07, 78.0006)) }
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ -> Result.success(far + pump(1, "Next", 10.07, 78.0006)) })
 
         val found = nearby.findAlong(NearbyPlace.FUEL, road).getOrThrow()
 
@@ -165,10 +165,10 @@ class NearbyPlacesTest {
         val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.044, 78.0))
         val crowds = List(40) { pump(it + 2L, "Side street $it", if (it < 20) 10.0 else 10.044, 78.004 + it % 20 / 5_000.0) }
         val all = crowds + pump(1, "On the road", 10.022, 78.0)
-        val nearby = NearbyPlaces { focus, _, _, limit ->
+        val nearby = NearbyPlaces(nearest = { focus, _, _, limit ->
             val here = GeoPoint(focus.latitude, focus.longitude)
             Result.success(all.map { it.copy(distanceMeters = ReplayNavigationEngine.haversineMeters(here, GeoPoint(it.location.latitude, it.location.longitude))) }.sortedBy { it.distanceMeters }.take(limit))
-        }
+        })
 
         assertEquals("On the road", nearby.findAlong(NearbyPlace.FUEL, road).getOrThrow().first().place.title)
     }
@@ -176,7 +176,7 @@ class NearbyPlacesTest {
     @Test
     fun aSparseRouteIsAskedAboutOnceEveryFewKilometres() = runTest {
         var asked = 0
-        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(listOf(pump(1, "Pump", 10.1, 78.0))).also { asked += 1 } }
+        val nearby = NearbyPlaces(nearest = { _, _, _, _ -> Result.success(listOf(pump(1, "Pump", 10.1, 78.0))).also { asked += 1 } })
         nearby.findAlong(NearbyPlace.FUEL, listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))).getOrThrow()
         assertEquals(6, asked)
     }
@@ -198,9 +198,9 @@ class NearbyPlacesTest {
     fun oneRegionThatCannotBeReadDoesNotHideTheOthers() = runTest {
         val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))
         var asked = 0
-        val partly = NearbyPlaces { _, _, _, _ -> if (asked++ == 0) Result.failure(IllegalStateException()) else Result.success(listOf(pump(1, "Pump", 10.1, 78.0))) }
+        val partly = NearbyPlaces(nearest = { _, _, _, _ -> if (asked++ == 0) Result.failure(IllegalStateException()) else Result.success(listOf(pump(1, "Pump", 10.1, 78.0))) })
         assertEquals(1, partly.findAlong(NearbyPlace.FUEL, road).getOrThrow().size)
-        val none = NearbyPlaces { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled("maps")) }
+        val none = NearbyPlaces(nearest = { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled("maps")) })
         assertEquals("Download this region in Offline Maps to find fuel stations near you.", none.findAlong(NearbyPlace.FUEL, road).exceptionOrNull()?.message)
         assertTrue(partly.findAlong(NearbyPlace.FUEL, emptyList()).isFailure)
     }

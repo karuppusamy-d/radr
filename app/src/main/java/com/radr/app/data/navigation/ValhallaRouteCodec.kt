@@ -10,6 +10,7 @@ import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarJson
+import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.BicycleCostingOptions
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.MotorcycleCostingOptions
@@ -82,6 +83,8 @@ object ValhallaRouteCodec {
         rideStyle: RideStyle = RideStyle.BALANCED,
         stops: List<RouteStop> = emptyList(),
         avoid: RouteAvoid = RouteAvoid(),
+        units: UnitSystem = UnitSystem.METRIC,
+        language: String? = null,
     ): String = ValhallaRouteRequest(
         origin = LatLon(origin.latitude, origin.longitude),
         destination = LatLon(destination.latitude, destination.longitude),
@@ -92,8 +95,13 @@ object ValhallaRouteCodec {
             RiderProfile.BICYCLE -> (null as BicycleCostingOptions?).avoiding(avoid)
             RiderProfile.UNKNOWN -> (null as MotorcycleCostingOptions?).avoiding(avoid)
         },
+        units = units.toValhallaUnits(),
+        language = language?.trim()?.takeIf { it.isNotEmpty() },
         stops = stops.map { LatLon(it.point.latitude, it.point.longitude) },
     ).toJson()
+
+    internal fun UnitSystem.toValhallaUnits(): String =
+        if (this == UnitSystem.IMPERIAL) "miles" else "kilometers"
 
     fun parseValhallaResponse(
         rawJson: String,

@@ -1,5 +1,7 @@
 package com.radr.app.ui
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.navigation.ReplayNavigationEngine
@@ -9,6 +11,8 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.domain.navigation.samePlace
+import com.radr.app.i18n.AppLocales
+import com.radr.app.i18n.UiText
 import com.radr.app.map.MapTap
 import com.radr.app.map.TapSource
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +39,11 @@ data class SelectedPlace(
 ) {
     val detail: String get() = when {
         type != null && area != null -> "$type in $area"
+        else -> type ?: area.orEmpty()
+    }
+
+    fun detail(context: Context): String = when {
+        type != null && area != null -> AppLocales.localizedContext(context).getString(R.string.place_detail_in, type, area)
         else -> type ?: area.orEmpty()
     }
 }
@@ -116,9 +125,32 @@ data class NearbyState(
     val isSearching: Boolean = true,
     val results: List<NearbyResult> = emptyList(),
     val error: String? = null,
+    val errorText: UiText? = null,
 )
 
 // The rider's own markers carry no names, and zoomed out the map returns their position up to hundreds of metres off, so the closest known place is the one tapped.
+internal fun MapTap.toSelectedPlace(
+    context: Context,
+    trip: List<RouteStop>,
+    saved: List<RouteStop>,
+    results: List<NearbyResult>,
+): SelectedPlace? {
+    val localized = AppLocales.localizedContext(context)
+    val tapped = place ?: return null
+    return when (tapped.source) {
+        TapSource.TRIP -> trip.closestTo(tapped.point) { it.point }?.let { SelectedPlace(it.label, it.point) }
+        TapSource.SAVED -> saved.closestTo(tapped.point) { it.point }?.let { SelectedPlace(it.label, it.point) }
+        TapSource.RESULT -> results.closestTo(tapped.point) { it.place.point }?.place?.toSelectedPlace()
+        TapSource.AREA -> SelectedPlace(tapped.name ?: return null, tapped.point, tapped.localName, type = localized.getString(R.string.place_area_type))
+        TapSource.POI -> {
+            val type = tapped.kind?.let { placeTypeLabel(localized, it) }
+            SelectedPlace(tapped.name ?: type ?: return null, tapped.point, tapped.localName, type.takeIf { tapped.name != null })
+        }
+    }
+}
+
+@Deprecated("Use Context overload for localized place types")
+@Suppress("DEPRECATION")
 internal fun MapTap.toSelectedPlace(trip: List<RouteStop>, saved: List<RouteStop>, results: List<NearbyResult>): SelectedPlace? {
     val tapped = place ?: return null
     return when (tapped.source) {
@@ -136,7 +168,17 @@ internal fun MapTap.toSelectedPlace(trip: List<RouteStop>, saved: List<RouteStop
 private fun <T> List<T>.closestTo(point: GeoPoint, at: (T) -> GeoPoint?): T? =
     filter { at(it) != null }.minByOrNull { ReplayNavigationEngine.haversineMeters(at(it)!!, point) }
 
+internal fun MapTap.toDroppedPin(context: Context): SelectedPlace {
+    val localized = AppLocales.localizedContext(context)
+    return SelectedPlace(
+        localized.getString(R.string.place_dropped_pin),
+        point,
+        type = roadName?.let { localized.getString(R.string.place_near_road, it) },
+    )
+}
+
+@Deprecated("Use Context overload for localized dropped pin labels")
 internal fun MapTap.toDroppedPin(): SelectedPlace = SelectedPlace(DROPPED_PIN, point, type = roadName?.let { "Near $it" })
 
 internal fun SearchResult.toSelectedPlace(fromSearch: Boolean = false): SelectedPlace =
-    SelectedPlace(title, point, type = subtitle.substringBefore(" (offline)").substringBefore(" - ").ifBlank { null }, result = this, fromSearch = fromSearch)
+    SelectedPlace(title, point, type = subtitle.substringBefore(" - ").ifBlank { null }, result = this, fromSearch = fromSearch)

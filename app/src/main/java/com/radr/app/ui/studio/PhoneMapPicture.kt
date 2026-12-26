@@ -18,11 +18,13 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import com.radr.app.R
 import com.radr.app.map.LayerPaint
 import com.radr.app.map.MapTokenPaint
 import com.radr.app.map.RadrMapLayers
@@ -35,13 +37,42 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 
-private data class PhoneMapKey(val tokens: ThemeTokens)
+data class PhoneMapSampleLabels(
+    val stops: List<String> = SampleRide.stops.map { it.name },
+    val areas: List<String> = SampleRide.areas.map { it.name },
+    val roadNames: List<String> = SampleRide.roadNames.map { it.name },
+)
+
+@Composable
+fun rememberPhoneMapSampleLabels(): PhoneMapSampleLabels = PhoneMapSampleLabels(
+    stops = listOf(
+        stringResource(R.string.studio_sample_stop_fuel),
+        stringResource(R.string.studio_sample_stop_hospital),
+        stringResource(R.string.studio_sample_stop_cafe),
+    ),
+    areas = listOf(
+        stringResource(R.string.studio_sample_area_park),
+        stringResource(R.string.studio_sample_area_lake),
+        stringResource(R.string.studio_sample_area_district),
+    ),
+    roadNames = listOf(
+        stringResource(R.string.studio_sample_road_station),
+        stringResource(R.string.studio_sample_road_lake),
+        stringResource(R.string.studio_sample_road_mill),
+    ),
+)
+
+private data class PhoneMapKey(val tokens: ThemeTokens, val labels: PhoneMapSampleLabels)
 
 // A theme on the phone map, small enough for a list tile, so names are left out.
 @Composable
-fun PhoneMapPicture(tokens: ThemeTokens, modifier: Modifier = Modifier) {
-    CachedPicture(PhoneMapKey(tokens), hexColor(tokens.background), modifier) { text ->
-        drawPhoneMap(tokens, text, PhoneMapView(centerX = 62f, centerY = -14f, metersPerDp = 3.5f, lineScale = 0.82f, markerScale = 0.62f, names = false))
+fun PhoneMapPicture(
+    tokens: ThemeTokens,
+    modifier: Modifier = Modifier,
+    labels: PhoneMapSampleLabels = rememberPhoneMapSampleLabels(),
+) {
+    CachedPicture(PhoneMapKey(tokens, labels), hexColor(tokens.background), modifier) { text ->
+        drawPhoneMap(tokens, text, PhoneMapView(centerX = 62f, centerY = -14f, metersPerDp = 3.5f, lineScale = 0.82f, markerScale = 0.62f, names = false), labels)
     }
 }
 
@@ -52,8 +83,13 @@ val LargePhoneMapView = PhoneMapView(centerX = 92f, centerY = -28f, metersPerDp 
 
 private fun LayerPaint.fill(): Color = hexColor(color, opacity)
 
-// Takes every colour, width and opacity from MapTokenPaint, so the picture changes whenever the real map style does.
-fun DrawScope.drawPhoneMap(tokens: ThemeTokens, text: TextMeasurer, view: PhoneMapView) {
+// Takes every color, width and opacity from MapTokenPaint, so the picture changes whenever the real map style does.
+fun DrawScope.drawPhoneMap(
+    tokens: ThemeTokens,
+    text: TextMeasurer,
+    view: PhoneMapView,
+    labels: PhoneMapSampleLabels = PhoneMapSampleLabels(),
+) {
     fun paint(layer: String): LayerPaint = MapTokenPaint.paintFor(layer, tokens)!!
     val metersToPx = density / view.metersPerDp
     fun at(x: Float, y: Float) = Offset(center.x + (x - view.centerX) * metersToPx, center.y - (y - view.centerY) * metersToPx)
@@ -128,20 +164,27 @@ fun DrawScope.drawPhoneMap(tokens: ThemeTokens, text: TextMeasurer, view: PhoneM
                     drawText(layout, label.fill(), topLeft, drawStyle = Fill)
                 }
             }
-            SampleRide.roadNames.forEach { road ->
+            SampleRide.roadNames.forEachIndexed { index, road ->
                 val line = road.road
+                val displayName = labels.roadNames.getOrElse(index) { road.name }
                 if (road.horizontal) {
                     val i = (1 until line.xs.size).first { road.at >= line.xs[it - 1] && road.at <= line.xs[it] }
                     val dx = line.xs[i] - line.xs[i - 1]
                     val dy = line.ys[i] - line.ys[i - 1]
                     val y = line.ys[i - 1] + dy * (road.at - line.xs[i - 1]) / dx
-                    name(road.name, at(road.at, y), 11.5f, FontWeight.Medium, degrees = -(atan2(dy, dx) * 180f / PI.toFloat()))
+                    name(displayName, at(road.at, y), 11.5f, FontWeight.Medium, degrees = -(atan2(dy, dx) * 180f / PI.toFloat()))
                 } else {
-                    name(road.name, at(-10f, road.at), 11.5f, FontWeight.Medium, degrees = -90f)
+                    name(displayName, at(-10f, road.at), 11.5f, FontWeight.Medium, degrees = -90f)
                 }
             }
-            SampleRide.areas.forEach { name(it.name, at(it.x, it.y), if (it.kind == "district") 13f else 11f, FontWeight.SemiBold) }
-            SampleRide.stops.forEach { name(it.name, at(it.x, it.y) + Offset(0f, 13f * density), 10.5f, FontWeight.Medium) }
+            SampleRide.areas.forEachIndexed { index, area ->
+                val displayName = labels.areas.getOrElse(index) { area.name }
+                name(displayName, at(area.x, area.y), if (area.kind == "district") 13f else 11f, FontWeight.SemiBold)
+            }
+            SampleRide.stops.forEachIndexed { index, stop ->
+                val displayName = labels.stops.getOrElse(index) { stop.name }
+                name(displayName, at(stop.x, stop.y) + Offset(0f, 13f * density), 10.5f, FontWeight.Medium)
+            }
         }
 
         val end = SampleRide.route

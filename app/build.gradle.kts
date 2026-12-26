@@ -114,6 +114,10 @@ android {
         compose = true
         buildConfig = true
     }
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "de", "fr")
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 

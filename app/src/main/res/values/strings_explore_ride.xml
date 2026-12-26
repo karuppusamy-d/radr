@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Explore general -->
+    <string name="explore_badge_pro" translatable="false">PRO</string>
+    <string name="explore_your_location">Your location</string>
+    <string name="explore_dropped_pin">Dropped pin</string>
+    <string name="explore_search_pill_placeholder">Search places or tap the map</string>
+    <string name="explore_cd_open_search">Open search</string>
+    <string name="explore_cd_search">Search</string>
+    <string name="explore_cd_close_search">Close search</string>
+    <string name="explore_cd_clear_search">Clear search</string>
+    <string name="explore_cd_account_sync">Account and cloud sync</string>
+    <string name="explore_cd_map_layers">Map layers</string>
+    <string name="explore_cd_north_up">Turn the map to north</string>
+    <string name="explore_cd_center_location">Center on my location</string>
+    <string name="explore_recenter">Recenter</string>
+    <string name="explore_watch_free_roam">Watch Free-Roam</string>
+    <string name="explore_on_your_route">On your route</string>
+    <string name="explore_distance_from_route">%1$s from your route</string>
+    <string name="explore_distance_straight_line">%1$s away in a straight line</string>
+    <string name="explore_offline_gap_none">No map here offline. GPS still works, and the map returns with signal.</string>
+    <string name="explore_offline_gap_partial">No map past %1$s until you have signal.</string>
+    <string name="explore_list_two_and">%1$s and %2$s</string>
+    <string name="explore_list_comma">%1$s, %2$s</string>
+    <string name="explore_list_last_and">%1$s and %2$s</string>
+    <string name="explore_permission_coarse_location">Approximate location only - enable Precise location</string>
+    <string name="explore_permission_location">Location permission needed for GPS &amp; rides</string>
+    <string name="explore_permission_notifications">Notifications off - allow for active ride status</string>
+    <string name="explore_action_allow">Allow</string>
+    <string name="explore_action_discard">Discard</string>
+    <string name="explore_action_replan">Replan</string>
+    <string name="explore_action_resume">Resume</string>
+    <string name="explore_action_save">Save</string>
+    <string name="explore_action_cancel">Cancel</string>
+    <string name="explore_action_copy">Copy</string>
+    <string name="explore_action_done">Done</string>
+    <string name="explore_recovery_replan_prompt">Plan a Balanced route to %1$s?</string>
+    <string name="explore_recovery_resume_prompt">Resume ride to %1$s?</string>
+
+    <!-- Search and Save Place dialog -->
+    <string name="explore_search_stop_placeholder">Search for a stop...</string>
+    <string name="explore_search_places_placeholder">Search places, addresses, POIs...</string>
+    <string name="explore_chip_home_named">Home: %1$s</string>
+    <string name="explore_chip_set_home">Set Home</string>
+    <string name="explore_chip_work_named">Work: %1$s</string>
+    <string name="explore_chip_set_work">Set Work</string>
+    <string name="explore_section_search_results">Search Results</string>
+    <string name="explore_search_empty_offline">No places found in your installed maps.</string>
+    <string name="explore_search_empty">No places found.</string>
+    <string name="explore_search_online_title">Search online for \"%1$s\"</string>
+    <string name="explore_search_online_subtitle">Shops, landmarks and addresses beyond your installed maps</string>
+    <string name="explore_section_saved_places">Saved Places</string>
+    <string name="explore_pin_subtitle_join">%1$s | %2$s</string>
+    <string name="explore_save_place_title">Save Place</string>
+    <string name="explore_field_name">Name</string>
+    <string name="explore_save_pin_shortcut">Pin shortcut (optional)</string>
+    <string name="explore_role_place">Place</string>
+    <string name="explore_role_home">Home</string>
+    <string name="explore_role_work">Work</string>
+    <string name="explore_save_to_list">Save to list</string>
+
+    <!-- Built-in saved place list names -->
+    <string name="explore_list_favorites">Favorites</string>
+    <string name="explore_list_weekend_rides">Weekend Rides</string>
+    <string name="explore_list_pit_stops">Pit Stops</string>
+
+    <!-- Nearby places -->
+    <string name="nearby_label_fuel">Fuel</string>
+    <string name="nearby_label_charging">Charging</string>
+    <string name="nearby_label_hospital">Hospital</string>
+    <string name="nearby_label_police">Police</string>
+    <string name="nearby_label_toilets">Toilets</string>
+    <string name="nearby_plural_fuel">fuel stations</string>
+    <string name="nearby_plural_charging">charging stations</string>
+    <string name="nearby_plural_hospital">hospitals</string>
+    <string name="nearby_plural_police">police stations</string>
+    <string name="nearby_plural_toilets">toilets</string>
+    <string name="nearby_title_near_you_fuel">Fuel stations near you</string>
+    <string name="nearby_title_near_you_charging">Charging stations near you</string>
+    <string name="nearby_title_near_you_hospital">Hospitals near you</string>
+    <string name="nearby_title_near_you_police">Police stations near you</string>
+    <string name="nearby_title_near_you_toilets">Toilets near you</string>
+    <string name="nearby_title_along_route_fuel">Fuel stations along your route</string>
+    <string name="nearby_title_along_route_charging">Charging stations along your route</string>
+    <string name="nearby_title_along_route_hospital">Hospitals along your route</string>
+    <string name="nearby_title_along_route_police">Police stations along your route</string>
+    <string name="nearby_title_along_route_toilets">Toilets along your route</string>
+    <string name="nearby_empty_near_you_fuel">No fuel stations within %1$s of you in your installed maps.</string>
+    <string name="nearby_empty_near_you_charging">No charging stations within %1$s of you in your installed maps.</string>
+    <string name="nearby_empty_near_you_hospital">No hospitals within %1$s of you in your installed maps.</string>
+    <string name="nearby_empty_near_you_police">No police stations within %1$s of you in your installed maps.</string>
+    <string name="nearby_empty_near_you_toilets">No toilets within %1$s of you in your installed maps.</string>
+    <string name="nearby_empty_along_route_fuel">No fuel stations within %1$s of your route in your installed maps.</string>
+    <string name="nearby_empty_along_route_charging">No charging stations within %1$s of your route in your installed maps.</string>
+    <string name="nearby_empty_along_route_hospital">No hospitals within %1$s of your route in your installed maps.</string>
+    <string name="nearby_empty_along_route_police">No police stations within %1$s of your route in your installed maps.</string>
+    <string name="nearby_empty_along_route_toilets">No toilets within %1$s of your route in your installed maps.</string>
+    <string name="nearby_cd_close">Close results</string>
+    <string name="nearby_subtitle_on_route_ahead">On your route, %1$s ahead</string>
+    <string name="nearby_subtitle_off_route_ahead">%1$s from your route, %2$s ahead</string>
+
+    <!-- Place sheet -->
+    <string name="place_standing_destination">Your destination</string>
+    <string name="place_standing_stop">Stop %1$s on this trip</string>
+    <string name="place_cd_edit_saved">Edit saved place</string>
+    <string name="place_cd_save">Save place</string>
+    <string name="place_cd_share">Share place</string>
+    <string name="place_cd_close">Close place</string>
+    <string name="place_action_remove_stop">Remove stop</string>
+    <string name="place_action_back_to_route">Back to route</string>
+    <string name="place_action_add_stop">Add stop</string>
+    <string name="place_action_go_instead">Go here instead</string>
+    <string name="place_action_directions">Directions</string>
+    <string name="place_action_start">Start</string>
+    <plurals name="place_max_stops_reached">
+        <item quantity="one">A trip can have up to %1$d stop. Remove it to add this.</item>
+        <item quantity="other">A trip can have up to %1$d stops. Remove one to add this.</item>
+    </plurals>
+
+    <!-- Trip planning and route options -->
+    <plurals name="trip_stops_summary">
+        <item quantity="one">%1$d stop: %2$s</item>
+        <item quantity="other">%1$d stops: %2$s</item>
+    </plurals>
+    <string name="trip_cd_search_stop">Search for a stop</string>
+    <string name="trip_finding_place">Finding this place...</string>
+    <string name="trip_finding_route">Finding a route...</string>
+    <string name="trip_duration_distance">%1$s (%2$s)</string>
+    <string name="trip_no_route">No route</string>
+    <string name="trip_arrive_about">Arrive about %1$s</string>
+    <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
+    <string name="trip_options_title">Route options</string>
+    <string name="trip_cd_close">Close directions</string>
+    <string name="trip_tolls_unchecked">This offline route could not check for tolls.</string>
+    <string name="trip_start_from_here">Start from my location instead</string>
+    <string name="trip_action_replay">Replay</string>
+    <string name="trip_hint_add_stop">Tap any place on the map to add it as a stop.</string>
+    <plurals name="trip_max_stops_reached">
+        <item quantity="one">This trip has the %1$d stop it can hold.</item>
+        <item quantity="other">This trip has all %1$d stops it can hold.</item>
+    </plurals>
+    <string name="trip_avoid_highways">highways</string>
+    <string name="trip_avoid_tolls">tolls</string>
+    <string name="trip_avoid_ferries">ferries</string>
+    <string name="trip_avoiding_summary">avoiding %1$s</string>
+    <string name="trip_style_balanced">Balanced</string>
+    <string name="trip_style_fastest">Fastest</string>
+    <string name="trip_style_curvy">Curvy</string>
+    <string name="trip_style_scenic">Scenic</string>
+    <string name="trip_style_pro">%1$s (Pro)</string>
+    <string name="trip_style_fallback">%1$s unavailable. Showing a standard offline route.</string>
+    <string name="trip_style_checking_pack">Checking your downloaded regional pack...</string>
+    <string name="trip_style_hint_curvy">Favors paved back roads over highways. Bends vary by area.</string>
+    <string name="trip_style_hint_scenic">Prefers paved roads with fewer highways and tolls.</string>
+    <string name="trip_style_hint_fastest">Favors highways and allows tolls.</string>
+    <string name="trip_option_avoid_highways">Avoid highways</string>
+    <string name="trip_option_avoid_tolls">Avoid tolls</string>
+    <string name="trip_option_avoid_ferries">Avoid ferries</string>
+    <string name="trip_options_footer">Radr still uses one when there is no other way. The route changes when you close this.</string>
+
+    <!-- Stop editor -->
+    <string name="stop_editor_cd_discard">Discard changes</string>
+    <string name="stop_editor_title">Edit stops</string>
+    <string name="stop_editor_a11y_move_up">Move up</string>
+    <string name="stop_editor_a11y_move_down">Move down</string>
+    <string name="stop_editor_cd_drag">Drag to move %1$s</string>
+    <string name="stop_editor_cd_remove">Remove %1$s</string>
+    <string name="stop_editor_finding">Finding %1$s...</string>
+    <string name="stop_editor_hint_changed">The route updates when you tap Done.</string>
+    <string name="stop_editor_hint_reorder">Drag the handles to change the order.</string>
+
+    <!-- Share sheet -->
+    <string name="share_trip_title">Share trip</string>
+    <string name="share_place_title">Share place</string>
+    <string name="share_include_location">Include where I am now</string>
+    <string name="share_include_location_on">Directions start from your position</string>
+    <string name="share_include_location_off">Directions start from the other person</string>
+    <plurals name="share_browser_stops_limit">
+        <item quantity="one">In a phone browser, map links support up to %1$d stop. The GPX file keeps them all.</item>
+        <item quantity="other">In a phone browser, map links support up to %1$d stops. The GPX file keeps them all.</item>
+    </plurals>
+    <string name="share_action_send">Send</string>
+    <string name="share_action_gpx_file">GPX file</string>
+
+    <!-- Map layers sheet -->
+    <string name="map_layers_title">Map layers</string>
+    <string name="map_layers_phone_map">Phone map</string>
+    <string name="map_layers_watch_theme">Watch theme</string>
+    <string name="map_layers_watch_status_format">%1$s. %2$s.</string>
+    <string name="map_layers_cd_back">Back to map layers</string>
+    <string name="map_layers_cd_close">Close map layers</string>
+    <string name="map_layers_show_on_map">Show on map</string>
+    <string name="map_layers_detail_3d">3D view</string>
+    <string name="map_layers_detail_pois">Rider stops</string>
+    <string name="map_layers_detail_labels">Names</string>
+    <string name="map_layers_detail_hazards">Hazards</string>
+    <string name="map_layers_detail_bike_lanes">Cycleways</string>
+    <string name="map_layers_detail_offline_areas">Offline areas</string>
+    <string name="map_layers_preset_colors">Colors from a quick preset</string>
+    <string name="map_layers_no_watch_subtitle">No watch connected yet. Choose one for later.</string>
+    <string name="map_layers_more_settings">More map settings</string>
+    <string name="map_layers_more_settings_subtitle">Map source, presets, watch hazards</string>
+    <string name="map_layers_cd_hide">Hide</string>
+    <string name="map_layers_cd_show">Show</string>
+    <string name="map_layers_all_themes">All %1$d</string>
+    <string name="map_layers_quick_presets">Quick presets</string>
+    <string name="map_layers_preset_stealth_hud">Stealth HUD</string>
+    <string name="map_layers_preset_moto_touring">Moto Touring</string>
+    <string name="map_layers_preset_urban_bike">Urban Bike</string>
+    <string name="map_layers_preset_daylight">Daylight</string>
+    <string name="map_layers_source_auto">Automatic</string>
+    <string name="map_layers_source_auto_detail">downloaded regions, then OpenFreeMap</string>
+    <string name="map_layers_source_custom_pmtiles">Custom .pmtiles</string>
+    <string name="map_layers_source_tile_server">Custom Tile Server</string>
+    <string name="map_layers_source_subtitle">%1$s: %2$s</string>
+    <string name="map_layers_3d_buildings">3D buildings</string>
+    <string name="map_layers_3d_buildings_subtitle">Raised in the 3D view</string>
+    <string name="map_layers_watch_hazards">Hazards on the watch</string>
+    <string name="map_layers_watch_hazards_subtitle">Shows them on the watch radar too</string>
+    <string name="map_layers_map_source">Map source</string>
+    <string name="map_layers_theme_studio">Theme Studio</string>
+    <string name="map_layers_theme_studio_subtitle">Compare themes and make your own</string>
+
+    <!-- Map download prompt card -->
+    <string name="map_prompt_offer_title_single">Download %1$s for offline rides?</string>
+    <string name="map_prompt_offer_title_multiple">Which region do you want offline?</string>
+    <string name="map_prompt_offer_body">You\'re on the online map now. A download keeps the map, directions and search working without signal.</string>
+    <string name="map_prompt_action_download_region">Download %1$s</string>
+    <string name="map_prompt_action_choose_region">Choose a region</string>
+    <string name="map_prompt_waits_for_wifi">You\'re on mobile data, so this waits for Wi-Fi.</string>
+    <string name="map_prompt_limit_title">No offline map for this area</string>
+    <string name="map_prompt_limit_body_two">You\'ve used both of your free regions. Delete one to make room. The online map keeps working here.</string>
+    <string name="map_prompt_limit_body_two_with_pro">You\'ve used both of your free regions. Delete one to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</string>
+    <plurals name="map_prompt_limit_body">
+        <item quantity="one">You\'ve used your %1$d free region. Delete it to make room. The online map keeps working here.</item>
+        <item quantity="other">You\'ve used all %1$d of your free regions. Delete one to make room. The online map keeps working here.</item>
+    </plurals>
+    <plurals name="map_prompt_limit_body_with_pro">
+        <item quantity="one">You\'ve used your %1$d free region. Delete it to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</item>
+        <item quantity="other">You\'ve used all %1$d of your free regions. Delete one to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</item>
+    </plurals>
+    <string name="map_prompt_action_manage_maps">Manage maps</string>
+    <string name="map_prompt_action_see_pro">See Radr Pro</string>
+    <string name="map_prompt_action_hide">Hide</string>
+    <string name="map_prompt_action_not_now">Not now</string>
+    <string name="map_prompt_action_dont_remind">Don\'t remind me</string>
+    <string name="map_prompt_size_line">%1$s download, %2$s on your phone</string>
+    <string name="map_prompt_progress_paused">%1$s download is paused</string>
+    <string name="map_prompt_progress_failed">%1$s did not download</string>
+    <string name="map_prompt_progress_downloading">Downloading %1$s</string>
+    <string name="map_prompt_status_waiting_wifi">Waiting for Wi-Fi. It starts by itself.</string>
+    <string name="map_prompt_status_waiting_start">Waiting to start. It starts by itself.</string>
+    <string name="map_prompt_status_paused_percent">Paused at %1$d%%</string>
+    <string name="map_prompt_status_failed">Download failed</string>
+    <string name="map_prompt_status_verifying">Checking the download...</string>
+    <string name="map_prompt_status_extracting">Getting directions and search ready...</string>
+    <string name="map_prompt_status_progress">%1$s of %2$s (%3$d%%)</string>
+
+    <!-- Active ride, battery saver, and locked ride -->
+    <string name="ride_state_starting">Starting...</string>
+    <string name="ride_state_gps_lost">GPS signal lost</string>
+    <string name="ride_state_off_route">Off route</string>
+    <string name="ride_state_rerouting">Rerouting...</string>
+    <string name="ride_state_arrived">Arrived</string>
+    <string name="ride_arrive_at_stop">Arrive at stop</string>
+    <string name="ride_waiting_for_fix">Waiting for first fix</string>
+    <string name="ride_label_speed">Speed</string>
+    <string name="ride_label_remaining">Remaining</string>
+    <string name="ride_label_eta">ETA</string>
+    <string name="ride_value_placeholder" translatable="false">--</string>
+    <string name="ride_time_placeholder" translatable="false">--:--</string>
+    <string name="ride_next_stop">Next stop: %1$s</string>
+    <string name="ride_action_skip_stop">Skip stop</string>
+    <string name="ride_action_end_confirm">Tap again to end ride</string>
+    <string name="ride_action_end_ride">End Ride</string>
+    <string name="ride_cd_heading_up">Turn the map to face your direction</string>
+    <string name="ride_cd_mute_voice">Mute voice</string>
+    <string name="ride_cd_unmute_voice">Turn voice on</string>
+    <string name="ride_cd_overview">Show the whole route</string>
+    <string name="ride_locked_while_riding">Locked while riding</string>
+    <string name="ride_action_passenger">I\'m a passenger</string>
+    <string name="ride_cd_leave">End ride or skip a stop</string>
+    <string name="ride_cd_hide_options">Hide ride options</string>
+    <string name="ride_cd_show_options">Ride options</string>
+    <string name="ride_cd_locked">Locked</string>
+    <string name="ride_menu_skip_stop">Skip next stop</string>
+    <string name="ride_menu_add_stop_subtitle">Search, or tap a place on the map</string>
+    <string name="ride_menu_share_subtitle">Send the places on this ride</string>
+    <string name="ride_menu_layers_subtitle">Style, names and rider stops</string>
+    <string name="ride_menu_dim_view">Dim view</string>
+    <string name="ride_menu_dim_subtitle">Saves battery between turns</string>
+    <string name="ride_menu_lock_again">Lock while riding</string>
+    <string name="ride_menu_lock_again_subtitle">Passenger mode is on for this ride</string>
+    <string name="ride_summary_distance_eta">%1$s, arrive %2$s</string>
+    <string name="ride_leave_title_with_stop">Skip a stop or end the ride?</string>
+    <string name="ride_leave_title">End this ride?</string>
+    <string name="ride_leave_skip_stop">Skip %1$s</string>
+    <string name="ride_leave_end_ride">End ride</string>
+    <string name="ride_leave_keep_riding">Keep riding</string>
+    <string name="ride_action_dim">Dim</string>
+    <string name="ride_action_unlock">Unlock</string>
+    <string name="ride_saver_short_no_gps">No GPS</string>
+    <string name="ride_saver_short_starting">Starting</string>
+    <string name="ride_saver_rerouting_detail">Off route - calculating new path</string>
+    <string name="ride_saver_off_route_detail">Off route - return to path</string>
+    <string name="ride_saver_speed_placeholder">-- %1$s</string>
+    <string name="ride_saver_last_remaining">Last rem.</string>
+    <string name="ride_saver_hint_locked">Tap for locked ride view - Unlock for full app</string>
+    <string name="ride_saver_hint_gps_lost">Waiting for GPS fix - tap for full view</string>
+    <string name="ride_saver_hint_tap">Tap anywhere for full view</string>
+    <string name="ride_saver_cd_wake_locked">Return to locked ride view</string>
+    <string name="ride_saver_cd_wake">Return to normal ride view</string>
+    <string name="ride_saver_pill_locked">Locked</string>
+    <string name="ride_saver_cd_rerouting">Rerouting</string>
+    <string name="ride_saver_setup_eyebrow">FIRST RIDE SETUP</string>
+    <string name="ride_saver_setup_title">Battery Saver Ride View</string>
+    <string name="ride_saver_setup_body">Dims to pure black between turns and brightens before maneuvers. Tap anywhere to return. Best on OLED screens.</string>
+    <string name="ride_saver_setup_choose_layout">Choose layout</string>
+    <string name="ride_saver_setup_auto_dim">Auto-dim after</string>
+    <string name="ride_saver_setup_turn_on">Turn on</string>
+    <string name="ride_saver_setup_footer">You can change or disable this anytime in Settings &gt; Navigation &amp; Rider.</string>
+    <string name="ride_saver_delay_off">Off</string>
+    <string name="ride_saver_delay_15s">15 s</string>
+    <string name="ride_saver_delay_30s">30 s</string>
+    <string name="ride_saver_delay_60s">60 s</string>
+
+    <!-- Saved screen -->
+    <string name="saved_title">Saved</string>
+    <string name="saved_tab_places">Places</string>
+    <string name="saved_tab_rides">Ride Log</string>
+    <string name="saved_section_shortcuts">Pinned Shortcuts</string>
+    <string name="saved_shortcut_unset">Not set - long-press map or tap a saved place to pin</string>
+    <string name="saved_action_unpin_home">Unpin Home</string>
+    <string name="saved_action_unpin_work">Unpin Work</string>
+    <string name="saved_action_pin_home">Pin Home</string>
+    <string name="saved_action_pin_work">Pin Work</string>
+    <string name="saved_section_lists">Lists</string>
+    <string name="saved_action_new_list">+ New List</string>
+    <string name="saved_list_all_count">All (%1$d)</string>
+    <string name="saved_list_chip_count">%1$s (%2$d)</string>
+    <string name="saved_action_delete_list">Delete \"%1$s\"</string>
+    <string name="saved_empty_places">No saved places yet. Tap a place on the Explore map, then tap the bookmark to save it.</string>
+    <string name="saved_empty_list">No places in %1$s yet.</string>
+    <string name="saved_source_gpx" translatable="false">GPX</string>
+    <string name="saved_source_search">Search</string>
+    <string name="saved_source_map">Map</string>
+    <string name="saved_pin_subtitle">%1$s | %2$s | %3$s</string>
+    <string name="saved_action_edit">Edit</string>
+    <string name="saved_action_drop_pin">Drop New Pin on Explore Map</string>
+    <string name="saved_action_import_gpx">Import GPX Waypoints</string>
+    <string name="saved_create_list_title">New Place List</string>
+    <string name="saved_create_list_label">List name</string>
+    <string name="saved_create_list_placeholder">Mountain Passes, Coffee Stops...</string>
+    <string name="saved_action_create">Create</string>
+    <string name="saved_manage_pin_shortcut">Pin shortcut</string>
+    <string name="saved_manage_move_to_list">Move to list</string>
+    <string name="saved_action_route_here">Route Here</string>
+    <string name="saved_action_delete_place">Delete Place</string>
+    <string name="saved_empty_rides">No rides yet. Rides started with Start Navigation are recorded here on this phone; replays are not logged.</string>
+    <string name="saved_profile_bike">Bike</string>
+    <string name="saved_profile_moto">Moto</string>
+    <string name="saved_ride_default_title">Ride</string>
+    <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
+    <string name="saved_action_gpx" translatable="false">GPX</string>
+    <string name="saved_cd_delete_ride">Delete ride</string>
+</resources>

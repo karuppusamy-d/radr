@@ -1,14 +1,17 @@
 package com.radr.app.data.account
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.datastore.preferences.core.edit
+import com.radr.app.R
 import com.radr.app.data.account.LocalFirstAccountRepository.Companion.verifiedFirebaseUid
 import com.radr.app.data.navigation.BackendProxyAuthHeaders
 import com.radr.app.data.navigation.BackendProxyAuthProvider
+import com.radr.app.i18n.AppLocales
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -29,6 +32,7 @@ class FirebaseProxySession internal constructor(
     private val refresh: suspend (String) -> RefreshedToken,
     private val appCheck: suspend () -> String,
     private val elapsedMs: () -> Long = SystemClock::elapsedRealtime,
+    private val context: Context? = null,
 ) {
     private class Bearer(val ciphertext: ByteArray, val token: String, val expiresAtMs: Long)
 
@@ -89,7 +93,9 @@ class FirebaseProxySession internal constructor(
         } catch (e: InvalidSessionException) {
             throw e
         } catch (_: Exception) {
-            throw IOException("Could not verify online access. Try again later.")
+            val message = context?.let(AppLocales::localizedContext)?.getString(R.string.proxy_verify_failed)
+                ?: "Could not verify online access. Try again later."
+            throw IOException(message)
         }
     }
 

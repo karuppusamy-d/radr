@@ -1,5 +1,6 @@
 package com.radr.app.ui.studio
 
+import com.radr.app.R
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
@@ -33,8 +34,8 @@ class GalleryViewTest {
     @Test
     fun thePhoneAlwaysTakesANewTheme() {
         val current = view(fresh, WatchPresence.NEVER, ThemeTarget.PHONE)
-        assertEquals("On your phone now", current.status)
-        assertEquals("In use", current.useLabel)
+        assertEquals(R.string.studio_on_phone_now, current.statusRes)
+        assertEquals(R.string.studio_in_use, current.useLabelRes)
         assertFalse(current.canUse)
         assertTrue(view(fresh, WatchPresence.NEVER, ThemeTarget.PHONE, voltage.id).canUse)
     }
@@ -42,32 +43,32 @@ class GalleryViewTest {
     @Test
     fun aWatchThemeCanBeChosenBeforeAWatchConnects() {
         val other = view(fresh, WatchPresence.NEVER, shown = voltage.id)
-        assertEquals("No watch connected yet", other.status)
+        assertEquals(R.string.studio_no_watch_yet, other.statusRes)
         assertTrue(other.canUse)
         assertFalse(other.canCompare)
-        assertEquals("Chosen", view(fresh, WatchPresence.NEVER).useLabel)
+        assertEquals(R.string.studio_chosen, view(fresh, WatchPresence.NEVER).useLabelRes)
     }
 
     @Test
     fun aQuickPresetLeavesNoThemeInUseOnThePhone() {
         val preset = view(fresh, WatchPresence.NEVER, ThemeTarget.PHONE, baseStyle = MapBaseStyle.DAY_CONTRAST)
-        assertEquals("A quick preset changed its colours", preset.status)
-        assertEquals("Use on phone", preset.useLabel)
+        assertEquals(R.string.studio_preset_changed_colors, preset.statusRes)
+        assertEquals(R.string.studio_use_on_phone, preset.useLabelRes)
         assertTrue(preset.canUse)
-        assertEquals("In use", view(synced, WatchPresence.CONNECTED, baseStyle = MapBaseStyle.DAY_CONTRAST).useLabel)
+        assertEquals(R.string.studio_in_use, view(synced, WatchPresence.CONNECTED, baseStyle = MapBaseStyle.DAY_CONTRAST).useLabelRes)
     }
 
     @Test
     fun aWatchOutOfRangeSaysWhatItIsWaitingFor() {
-        assertEquals("Watch out of range", view(synced, WatchPresence.AWAY).status)
+        assertEquals(R.string.studio_watch_out_of_range, view(synced, WatchPresence.AWAY).statusRes)
 
         val changed = synced.copy(activeKey = voltage.id, activeTokens = voltage)
         val waiting = view(changed, WatchPresence.AWAY)
-        assertEquals("Waiting for your watch", waiting.status)
-        assertEquals("Waiting", waiting.useLabel)
+        assertEquals(R.string.studio_waiting_for_watch, waiting.statusRes)
+        assertEquals(R.string.studio_waiting, waiting.useLabelRes)
         assertTrue(waiting.canCompare)
-        assertEquals("On your watch now", view(changed, WatchPresence.CONNECTED).status)
-        // Changing the colours of the theme in use is a change too.
+        assertEquals(R.string.studio_on_watch_now, view(changed, WatchPresence.CONNECTED).statusRes)
+        // Changing the colors of the theme in use is a change too.
         assertTrue(synced.copy(activeTokens = synced.activeTokens.copy(hudAccent = "#ABCDEF")).isWaitingForWatch(WatchPresence.AWAY))
     }
 }

@@ -47,9 +47,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
@@ -61,6 +63,8 @@ import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
 import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
+import com.radr.app.ui.i18n.displayName
+import com.radr.app.ui.i18n.labelRes
 
 data class PinUi(
     val id: String,
@@ -82,7 +86,7 @@ fun NearbyChips(onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) 
                 selected = false,
                 onClick = { onSelect(place) },
                 leadingIcon = { NearbyDot(place) },
-                label = { Text(place.label) },
+                label = { Text(stringResource(place.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
     }
@@ -133,12 +137,12 @@ fun InlineSearchOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(RadrIcons.Back, contentDescription = "Close search")
+                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.explore_cd_close_search))
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = if (choosingStop) "Search for a stop..." else "Search places, addresses, POIs...",
+                                text = stringResource(if (choosingStop) R.string.explore_search_stop_placeholder else R.string.explore_search_places_placeholder),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,
@@ -169,7 +173,7 @@ fun InlineSearchOverlay(
                             query = ""
                             onQuery("")
                         }) {
-                            Icon(RadrIcons.Close, contentDescription = "Clear search")
+                            Icon(RadrIcons.Close, contentDescription = stringResource(R.string.explore_cd_clear_search))
                         }
                     }
                 }
@@ -187,12 +191,24 @@ fun InlineSearchOverlay(
             ) {
                 AssistChip(
                     onClick = { if (homePin != null) onPin(homePin) else onSetHomeOrWorkHint() },
-                    label = { Text(if (homePin != null) "Home: ${homePin.label}" else "Set Home", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = {
+                        Text(
+                            if (homePin != null) stringResource(R.string.explore_chip_home_named, homePin.label) else stringResource(R.string.explore_chip_set_home),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
                 AssistChip(
                     onClick = { if (workPin != null) onPin(workPin) else onSetHomeOrWorkHint() },
-                    label = { Text(if (workPin != null) "Work: ${workPin.label}" else "Set Work", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = {
+                        Text(
+                            if (workPin != null) stringResource(R.string.explore_chip_work_named, workPin.label) else stringResource(R.string.explore_chip_set_work),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
             }
@@ -219,7 +235,7 @@ fun InlineSearchOverlay(
                 search.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
                 if (search.results.isNotEmpty()) {
-                    SectionHeading("Search Results")
+                    SectionHeading(stringResource(R.string.explore_section_search_results))
                     SurfaceGroup {
                         search.results.forEachIndexed { index, result ->
                             if (index > 0) GroupDivider()
@@ -232,15 +248,15 @@ fun InlineSearchOverlay(
                         }
                     }
                 } else if (query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
-                    val empty = if (search.canSearchOnline) "No places found in your installed maps." else "No places found."
+                    val empty = stringResource(if (search.canSearchOnline) R.string.explore_search_empty_offline else R.string.explore_search_empty)
                     Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 if (search.canSearchOnline && !search.isSearching && search.query == query.trim()) {
                     SurfaceGroup {
                         RadrListItem(
-                            title = "Search online for \"${search.query}\"",
-                            subtitle = "Shops, landmarks and addresses beyond your installed maps",
+                            title = stringResource(R.string.explore_search_online_title, search.query),
+                            subtitle = stringResource(R.string.explore_search_online_subtitle),
                             leadingIcon = RadrIcons.Search,
                             onClick = { onSearchOnline(query) },
                         )
@@ -248,7 +264,7 @@ fun InlineSearchOverlay(
                 }
 
                 if (pins.isNotEmpty() && query.isBlank()) {
-                    SectionHeading("Saved Places")
+                    SectionHeading(stringResource(R.string.explore_section_saved_places))
                     SurfaceGroup {
                         pins.take(10).forEachIndexed { index, pin ->
                             if (index > 0) GroupDivider()
@@ -257,7 +273,7 @@ fun InlineSearchOverlay(
                                 PinRole.WORK -> RadrIcons.Briefcase
                                 PinRole.NONE -> RadrIcons.Bookmark
                             }
-                            val subtitle = listOfNotNull(pin.listName, pin.subtitle).joinToString(" | ")
+                            val subtitle = if (pin.listName != null) stringResource(R.string.explore_pin_subtitle_join, pin.listName, pin.subtitle) else pin.subtitle
                             RadrListItem(
                                 title = pin.label,
                                 subtitle = subtitle,
@@ -286,38 +302,38 @@ fun SavePlaceDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Save Place") },
+        title = { Text(stringResource(R.string.explore_save_place_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it.take(80) },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.explore_field_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Pin shortcut (optional)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.explore_save_pin_shortcut), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = selectedRole == PinRole.NONE,
                         onClick = { selectedRole = PinRole.NONE },
-                        label = { Text("Place") },
+                        label = { Text(stringResource(R.string.explore_role_place), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                     FilterChip(
                         selected = selectedRole == PinRole.HOME,
                         onClick = { selectedRole = PinRole.HOME },
-                        label = { Text("Home") },
+                        label = { Text(stringResource(R.string.explore_role_home), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                     FilterChip(
                         selected = selectedRole == PinRole.WORK,
                         onClick = { selectedRole = PinRole.WORK },
-                        label = { Text("Work") },
+                        label = { Text(stringResource(R.string.explore_role_work), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                 }
                 if (selectedRole == PinRole.NONE) {
-                    Text("Save to list", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.explore_save_to_list), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -326,7 +342,7 @@ fun SavePlaceDialog(
                             FilterChip(
                                 selected = selectedListId == list.id,
                                 onClick = { selectedListId = list.id },
-                                label = { Text(list.name) },
+                                label = { Text(list.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }
@@ -336,10 +352,10 @@ fun SavePlaceDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(label.trim().ifEmpty { initialLabel }, selectedListId, selectedRole) },
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.explore_action_save), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
     )
 }

@@ -1,7 +1,9 @@
 package com.radr.app.navigation
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.RadrFormat
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -57,12 +59,115 @@ data class NavNotificationContent(
 )
 
 object NavNotificationFormatter {
+    fun starting(context: Context): NavNotificationContent {
+        val localized = AppLocales.localizedContext(context)
+        return NavNotificationContent(title = localized.getString(R.string.notif_starting_navigation), stageKey = "starting")
+    }
+
+    fun freeRoam(context: Context): NavNotificationContent {
+        val localized = AppLocales.localizedContext(context)
+        return NavNotificationContent(
+            title = localized.getString(R.string.notif_free_roam_title),
+            text = localized.getString(R.string.notif_free_roam_text),
+            stageKey = "free-roam",
+            isFreeRoam = true,
+        )
+    }
+
+    // The lock screen shows this to anyone, so it never names the destination.
+    fun ride(
+        context: Context,
+        tick: NavTickPayload,
+        totalMeters: Int,
+        destination: String,
+        offRouteNote: String?,
+    ): NavNotificationContent {
+        val localized = AppLocales.localizedContext(context)
+        val locale = AppLocales.effectiveLocale(localized)
+        val units = tick.unitSystem
+        val base = NavNotificationContent(
+            title = localized.getString(R.string.notif_navigating),
+            subText = tripSummary(localized, tick),
+            progressPercent = progress(tick.remainingDistanceMeters, totalMeters),
+            stageKey = "${tick.routeRevision}:${tick.state}:${tick.maneuverId}",
+        )
+        return when (tick.state) {
+            SessionState.OFF_ROUTE, SessionState.REROUTING -> base.copy(
+                title = localized.getString(R.string.notif_off_route),
+                text = offRouteNote?.replaceFirstChar { it.titlecase(locale) } ?: localized.getString(R.string.notif_looking_for_route),
+                progressPercent = null,
+                subText = null,
+            )
+            SessionState.GPS_UNAVAILABLE -> base.copy(
+                title = localized.getString(R.string.notif_gps_lost_title),
+                text = localized.getString(R.string.notif_gps_lost_text),
+                progressPercent = null,
+                subText = null,
+            )
+            SessionState.ARRIVED -> base.copy(
+                title = localized.getString(R.string.notif_arrived),
+                icon = NavIcon.ARRIVE,
+                progressPercent = 100,
+                subText = null,
+            )
+            else -> {
+                val meters = tick.distanceToManeuverMeters ?: return base.copy(
+                    title = localized.getString(R.string.notif_waiting_for_gps_title),
+                    text = localized.getString(R.string.notif_waiting_for_gps_text),
+                    progressPercent = null,
+                    subText = null,
+                )
+                val shown = steady(meters, units)
+                val action = if (tick.arrivesAtStop) {
+                    localized.getString(R.string.maneuver_arrive_at_stop)
+                } else {
+                    RadrFormat.maneuver(localized, tick.maneuverType, tick.maneuverModifier)
+                }
+                base.copy(
+                    title = localized.getString(R.string.notif_distance_maneuver, RadrFormat.distance(localized, shown, units), action),
+                    text = RadrFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
+                    chip = chip(localized, shown, units),
+                    icon = NavIcon.of(tick.maneuverType, tick.maneuverModifier),
+                )
+            }
+        }
+    }
+
+    private fun tripSummary(context: Context, tick: NavTickPayload): String? {
+        val left = tick.remainingDistanceMeters?.let {
+            context.getString(R.string.notif_remaining_left, RadrFormat.distance(context, steady(it, tick.unitSystem), tick.unitSystem))
+        }
+        val eta = tick.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) }
+        return when {
+            left != null && eta != null -> context.getString(R.string.notif_summary_pair, left, eta)
+            else -> left ?: eta
+        }
+    }
+
+    private fun chip(context: Context, meters: Int, units: UnitSystem): String {
+        val locale = AppLocales.effectiveLocale(context)
+        val perUnit = if (units == UnitSystem.IMPERIAL) 1609.344 else 1000.0
+        val whole = meters / perUnit
+        // Android 16+ Live Updates truncate chips of 7+ characters, so keep compact values without grouping separators.
+        val formatted = if (whole >= 9.95) {
+            val resId = if (units == UnitSystem.IMPERIAL) R.string.unit_miles_short else R.string.unit_kilometers_short
+            context.getString(resId, RadrFormat.formatInt(whole.roundToInt(), locale, grouping = false))
+        } else {
+            RadrFormat.distance(context, meters, units)
+        }
+        return formatted
+    }
+
+    @Deprecated("Use Context overload for localized notifications")
     fun starting(): NavNotificationContent = NavNotificationContent(title = "Starting navigation", stageKey = "starting")
 
+    @Deprecated("Use Context overload for localized notifications")
     fun freeRoam(): NavNotificationContent =
         NavNotificationContent(title = "Watch map is on", text = "Sending the map around you to your watch", stageKey = "free-roam", isFreeRoam = true)
 
     // The lock screen shows this to anyone, so it never names the destination.
+    @Deprecated("Use Context overload for localized notifications")
+    @Suppress("DEPRECATION")
     fun ride(tick: NavTickPayload, totalMeters: Int, destination: String, offRouteNote: String?): NavNotificationContent {
         val units = tick.unitSystem
         val base = NavNotificationContent(
@@ -91,6 +196,7 @@ object NavNotificationFormatter {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun tripSummary(tick: NavTickPayload): String? {
         val left = tick.remainingDistanceMeters?.let { "${RadrFormat.distance(steady(it, tick.unitSystem), tick.unitSystem)} left" }
         val eta = tick.etaEpochSeconds?.let { RadrFormat.clock(it * 1000) }
@@ -107,6 +213,7 @@ object NavNotificationFormatter {
     private fun steady(meters: Int, units: UnitSystem): Int =
         if (units != UnitSystem.IMPERIAL && meters in 300 until 1000) (meters / 50.0).roundToInt() * 50 else meters
 
+    @Suppress("DEPRECATION")
     private fun chip(meters: Int, units: UnitSystem): String {
         val perUnit = if (units == UnitSystem.IMPERIAL) 1609.344 else 1000.0
         val whole = meters / perUnit

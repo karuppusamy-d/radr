@@ -1,14 +1,20 @@
 package com.radr.app.data.map.search
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.map.OfflineMapCoverage
 import com.radr.app.data.map.pmtiles.MvtDecoder
 import com.radr.app.data.map.pmtiles.MvtGeomType
 import com.radr.app.data.map.pmtiles.MvtLayer
 import com.radr.app.data.map.pmtiles.PmtilesArchive
 import com.radr.app.data.map.pmtiles.PmtilesHeader
+import com.radr.app.data.navigation.placeTypeLabel
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.RadrFormat
+import com.radr.core.protocol.UnitSystem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -35,6 +41,8 @@ import kotlin.math.tan
 class PmtilesPlaceSearch(
     sharedCoverage: OfflineMapCoverage? = null,
     private val regionFiles: () -> List<File>,
+    private val contextProvider: () -> Context? = { null },
+    private val unitSystemProvider: () -> UnitSystem = { UnitSystem.METRIC },
 ) : Geocoder, Closeable {
 
     private val coverage = sharedCoverage ?: OfflineMapCoverage(regionFiles)
@@ -48,10 +56,14 @@ class PmtilesPlaceSearch(
     override suspend fun search(query: String, focusPoint: GeoPoint?): Result<List<SearchResult>> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.length < 2) return@withContext Result.success(emptyList())
+        val ctx = contextProvider()?.let(AppLocales::localizedContext)
+        val lang = ctx?.let { AppLocales.effectiveLocale(it).language.lowercase(Locale.ROOT) }?.ifEmpty { "en" } ?: "en"
         try {
-            val places = mutex.withLock { placesAround(focusPoint) }
-                ?: return@withContext Result.failure(IllegalStateException("No offline map covers this area"))
-            Result.success(rank(places, trimmed, focusPoint))
+            val places = mutex.withLock { placesAround(focusPoint, lang) }
+                ?: return@withContext Result.failure(
+                    IllegalStateException(ctx?.getString(R.string.pmtiles_no_offline_map) ?: "No offline map covers this area"),
+                )
+            Result.success(rank(places, trimmed, focusPoint, ctx, unitSystemProvider()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -68,21 +80,29 @@ class PmtilesPlaceSearch(
         index = null
     }
 
-    private suspend fun placesAround(focus: GeoPoint?): List<Place>? {
+    private suspend fun placesAround(focus: GeoPoint?, languageCode: String): List<Place>? {
         val (path, opened) = archiveFor(focus) ?: return null
         val header = opened.header
         val center = focus ?: GeoPoint(header.centerLatitude, header.centerLongitude)
-        // Re-index only when the rider moves to another ~5 km cell, so typing a query reuses one tile scan.
-        val key = IndexKey(path, floor(center.latitude / CELL_DEG).toInt(), floor(center.longitude / CELL_DEG).toInt())
+        // Re-index only when the rider moves to another ~5 km cell or switches language.
+        val key = IndexKey(path, floor(center.latitude / CELL_DEG).toInt(), floor(center.longitude / CELL_DEG).toInt(), languageCode)
         index?.takeIf { it.first == key }?.let { return it.second }
         val places = ArrayList<Place>()
-        scan(opened, min(PLACES_ZOOM, header.maxZoom), center, PLACES_RADIUS_M, LAYER_PLACES, places)
-        scan(opened, min(POIS_ZOOM, header.maxZoom), center, POIS_RADIUS_M, LAYER_POIS, places)
+        scan(opened, min(PLACES_ZOOM, header.maxZoom), center, PLACES_RADIUS_M, LAYER_PLACES, languageCode, places)
+        scan(opened, min(POIS_ZOOM, header.maxZoom), center, POIS_RADIUS_M, LAYER_POIS, languageCode, places)
         index = key to places
         return places
     }
 
-    private suspend fun scan(archive: PmtilesArchive, z: Int, center: GeoPoint, radiusM: Double, layerName: String, out: MutableList<Place>) {
+    private suspend fun scan(
+        archive: PmtilesArchive,
+        z: Int,
+        center: GeoPoint,
+        radiusM: Double,
+        layerName: String,
+        languageCode: String,
+        out: MutableList<Place>,
+    ) {
         val n = 1 shl z
         val dLat = radiusM / 111_320.0
         val dLon = radiusM / (111_320.0 * cos(Math.toRadians(center.latitude)))
@@ -96,21 +116,25 @@ class PmtilesPlaceSearch(
                 coroutineContext.ensureActive()
                 val bytes = archive.readTile(z, x, y) ?: continue
                 val layer = MvtDecoder.decode(bytes, layers).layer(layerName) ?: continue
-                collect(layer, z, x, y, out)
+                collect(layer, z, x, y, languageCode, out)
             }
         }
     }
 
-    private fun collect(layer: MvtLayer, z: Int, tx: Int, ty: Int, out: MutableList<Place>) {
+    private fun collect(layer: MvtLayer, z: Int, tx: Int, ty: Int, languageCode: String, out: MutableList<Place>) {
         val nameKey = layer.keys.indexOf("name")
-        if (nameKey < 0) return
+        val nameEnKey = layer.keys.indexOf("name:en")
+        val nameLangKey = if (languageCode == "en") -1 else layer.keys.indexOf("name:$languageCode")
+        if (nameKey < 0 && nameEnKey < 0 && nameLangKey < 0) return
         val kindKey = layer.keys.indexOf("kind")
         val detailKey = layer.keys.indexOf("kind_detail")
         val n = (1 shl z).toDouble()
         val extent = layer.extent.toDouble()
         for (feature in layer.features) {
             if (feature.type != MvtGeomType.POINT) continue
-            var name: String? = null
+            var localName: String? = null
+            var enName: String? = null
+            var langName: String? = null
             var kind: String? = null
             var detail: String? = null
             val tags = feature.tags
@@ -118,13 +142,21 @@ class PmtilesPlaceSearch(
             while (i + 1 < tags.size) {
                 val value = layer.values.getOrNull(tags[i + 1]) as? String
                 when (tags[i]) {
-                    nameKey -> name = value
+                    nameKey -> localName = value
+                    nameEnKey -> enName = value
+                    nameLangKey -> if (nameLangKey >= 0) langName = value
                     kindKey -> kind = value
                     detailKey -> detail = value
                 }
                 i += 2
             }
-            if (name.isNullOrBlank()) continue
+            val chosen = if (languageCode == "en") {
+                enName?.takeIf { it.isNotBlank() } ?: localName?.takeIf { it.isNotBlank() }
+            } else {
+                langName?.takeIf { it.isNotBlank() }
+                    ?: localName?.takeIf { it.isNotBlank() }
+                    ?: enName?.takeIf { it.isNotBlank() }
+            } ?: continue
             val part = feature.parts.firstOrNull() ?: continue
             if (part.size < 2) continue
             val px = part[0].toDouble()
@@ -134,7 +166,7 @@ class PmtilesPlaceSearch(
             val lon = (tx + px / extent) / n * 360.0 - 180.0
             val lat = atan(sinh(PI * (1.0 - 2.0 * (ty + py / extent) / n))) * 180.0 / PI
             val label = (detail?.takeIf { it != kind } ?: kind ?: "place")
-            out.add(Place(name.trim(), label, GeoPoint(lat, lon), kindRank(kind, detail)))
+            out.add(Place(chosen.trim(), label, GeoPoint(lat, lon), kindRank(kind, detail)))
         }
     }
 
@@ -158,7 +190,7 @@ class PmtilesPlaceSearch(
         return null
     }
 
-    private data class IndexKey(val archive: String, val cellLat: Int, val cellLon: Int)
+    private data class IndexKey(val archive: String, val cellLat: Int, val cellLon: Int, val languageCode: String)
 
     companion object {
         private const val LAYER_PLACES = "places"
@@ -188,7 +220,13 @@ class PmtilesPlaceSearch(
         }
 
         // Exact, prefix, word-prefix, then substring matches; nearer and more prominent places break ties.
-        internal fun rank(places: List<Place>, query: String, focus: GeoPoint?): List<SearchResult> {
+        internal fun rank(
+            places: List<Place>,
+            query: String,
+            focus: GeoPoint?,
+            context: Context? = null,
+            unitSystem: UnitSystem = UnitSystem.METRIC,
+        ): List<SearchResult> {
             val q = query.lowercase(Locale.ROOT)
             val scored = places.mapNotNull { place ->
                 val name = place.name.lowercase(Locale.ROOT)
@@ -199,21 +237,36 @@ class PmtilesPlaceSearch(
                     name.contains(q) -> 40
                     else -> return@mapNotNull null
                 }
-                val km = focus?.let { distanceMeters(it, place.point) / 1000.0 } ?: 0.0
-                Triple(place, match + place.rank - km * 0.6, km)
+                val meters = focus?.let { distanceMeters(it, place.point) } ?: 0.0
+                val km = meters / 1000.0
+                Triple(place, match + place.rank - km * 0.6, meters)
             }
             val seen = HashSet<String>()
+            val localized = context?.let(AppLocales::localizedContext)
             return scored.sortedByDescending { it.second }
                 .filter { seen.add(it.first.name.lowercase(Locale.ROOT)) }
                 .take(MAX_RESULTS)
-                .map { (place, _, km) ->
-                    val kind = place.kind.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
-                    val where = if (focus != null) " - ${if (km < 10) String.format(Locale.US, "%.1f", km) else km.roundToInt().toString()} km" else ""
+                .map { (place, _, meters) ->
+                    val subtitle = if (localized != null) {
+                        val kind = placeTypeLabel(localized, place.kind)
+                        if (focus != null) {
+                            val dist = RadrFormat.distance(localized, meters.roundToInt().coerceAtLeast(0), unitSystem)
+                            localized.getString(R.string.place_subtitle_distance_pair, kind, dist)
+                        } else {
+                            kind
+                        }
+                    } else {
+                        val kind = place.kind.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
+                        val km = meters / 1000.0
+                        val where = if (focus != null) " - ${if (km < 10) String.format(Locale.US, "%.1f", km) else km.roundToInt().toString()} km" else ""
+                        "$kind$where (offline map)"
+                    }
                     SearchResult(
                         id = "pmtiles:${place.name}:${place.point.latitude}:${place.point.longitude}",
                         title = place.name,
-                        subtitle = "$kind$where (offline map)",
+                        subtitle = subtitle,
                         point = place.point,
+                        isOffline = true,
                     )
                 }
         }

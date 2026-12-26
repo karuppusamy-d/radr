@@ -3,6 +3,7 @@ package com.radr.app.di
 import android.content.Context
 import android.net.Uri
 import com.radr.app.BuildConfig
+import com.radr.app.R
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.FirebaseAuthRestClient
 import com.radr.app.data.account.LocalFirstAccountRepository
@@ -47,10 +48,12 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.i18n.AppLocales
 import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
+import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.OfflineValhallaRouter
 import com.radr.offline.valhalla.ValhallaTileSource
@@ -60,8 +63,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,12 +78,13 @@ import java.io.IOException
 
 private const val MAP_REQUESTS_PER_HOST = 20
 
-internal fun BackendProxyConfig.createRegionCatalogClient(): HttpRegionCatalogClient =
+internal fun BackendProxyConfig.createRegionCatalogClient(context: Context? = null): HttpRegionCatalogClient =
     HttpRegionCatalogClient(
         baseUrl = normalizedBaseUrl,
         // Custom attestation and purchase headers must stay on the configured origin.
         httpClient = OkHttpClient.Builder().followRedirects(false).build(),
         authHeaders = RegionAuthHeadersProvider { authProvider.getHeaders().toHeaderMap() },
+        context = context,
     )
 
 // M6B replaces this fallback with the repository member after checking the receipt owner.
@@ -101,6 +107,13 @@ class AppContainer(
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
 
+    @Volatile
+    private var latestUnitSystem: UnitSystem = UnitSystem.METRIC
+
+    private val currentLanguageCode: () -> String = {
+        AppLocales.effectiveLocale(appContext).language.ifEmpty { "en" }
+    }
+
     // Held in memory until the rider can look at it; a share is not worth keeping past a restart.
     val incomingLocation = MutableStateFlow<SharedLocation?>(null)
 
@@ -109,6 +122,8 @@ class AppContainer(
     private val firebaseAuth = FirebaseAuthRestClient(
         apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
         googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
+        localeProvider = currentLanguageCode,
+        context = appContext,
     )
     private val proxyUrl = BuildConfig.BACKEND_PROXY_URL.toHttpUrlOrNull()?.takeIf {
         it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null
@@ -118,11 +133,14 @@ class AppContainer(
         dataStore = appContext.accountDataStore,
         firebaseAuth = firebaseAuth,
         proxySession = proxySession,
+        context = appContext,
     )
     val proxySubject: StateFlow<String?> = (proxySession?.subjects ?: flowOf(null))
         .stateIn(appScope, SharingStarted.Eagerly, null)
     val proxyAuth: BackendProxyAuthProvider = proxySession?.provider()
-        ?: BackendProxyAuthProvider { throw IOException("Online access is unavailable in this build.") }
+        ?: BackendProxyAuthProvider {
+            throw IOException(AppLocales.localizedContext(appContext).getString(R.string.proxy_online_unavailable))
+        }
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
     val onlineTrial = OnlineTrial(
         store = PreferencesUsedUpTrialStore(lazy { appContext.getSharedPreferences("online_trial", Context.MODE_PRIVATE) }),
@@ -132,8 +150,9 @@ class AppContainer(
         BackendProxyConfig(baseUrl = proxyUrl.toString(), authProvider = it.provider(entitlements::purchaseHeaders), trial = onlineTrial)
     }
     val regionCatalogClient: RegionCatalogClient = CachingRegionCatalogClient(
-        remote = backendProxyConfig?.createRegionCatalogClient(),
+        remote = backendProxyConfig?.createRegionCatalogClient(appContext),
         cacheFile = File(File(appContext.filesDir, "regions"), "catalog_cache.json"),
+        context = appContext,
     )
     val regionDownloadManager: RegionDownloadManager = RegionDownloadManager(
         context = appContext,
@@ -167,14 +186,30 @@ class AppContainer(
     private val installedPlaces = InstalledPlacesSearch(
         databaseFiles = { installedRegions.current().mapNotNull { it.placesDbFile } },
     )
-    private val pmtilesRouting = PmtilesRoutingProvider(mapCoverage, installedRegions::files)
-    private val pmtilesPlaces = PmtilesPlaceSearch(mapCoverage, installedRegions::files)
+    private val pmtilesRouting = PmtilesRoutingProvider(mapCoverage, installedRegions::files, context = appContext)
+    private val pmtilesPlaces = PmtilesPlaceSearch(
+        sharedCoverage = mapCoverage,
+        regionFiles = installedRegions::files,
+        contextProvider = { appContext },
+        unitSystemProvider = { latestUnitSystem },
+    )
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
     val routingProvider: RoutingProvider = routing ?: FallbackRoutingProvider(
         online = when {
-            stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(stadiaKey)
-            backendProxyConfig != null -> StadiaValhallaRoutingProvider(apiKey = "", proxyConfig = backendProxyConfig)
+            stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(
+                apiKey = stadiaKey,
+                languageProvider = currentLanguageCode,
+                unitSystemProvider = { latestUnitSystem },
+                context = appContext,
+            )
+            backendProxyConfig != null -> StadiaValhallaRoutingProvider(
+                apiKey = "",
+                proxyConfig = backendProxyConfig,
+                languageProvider = currentLanguageCode,
+                unitSystemProvider = { latestUnitSystem },
+                context = appContext,
+            )
             else -> null
         },
         native = ValhallaNativeRoutingProvider(
@@ -182,25 +217,45 @@ class AppContainer(
             tileSourcesFor = { points ->
                 regionsHoldingAll(points).mapNotNull { it.valhallaTilesFile }.map(ValhallaTileSource::extract)
             },
+            languageProvider = currentLanguageCode,
+            unitSystemProvider = { latestUnitSystem },
+            context = appContext,
         ),
         pmtiles = pmtilesRouting,
         entitlement = { entitlements.state.value },
     )
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
-        primary = SqliteGeocoder(installedPlaces::search),
+        primary = SqliteGeocoder(
+            searchPlaces = installedPlaces::search,
+            contextProvider = { appContext },
+            unitSystemProvider = { latestUnitSystem },
+        ),
         fallback = pmtilesPlaces,
     )
     val placeAreas: suspend (GeoPoint) -> String? = { installedPlaces.areaAt(LatLon(it.latitude, it.longitude)) }
-    val nearbyPlaces = NearbyPlaces(installedPlaces::nearest)
+    val nearbyPlaces = NearbyPlaces(
+        nearest = installedPlaces::nearest,
+        contextProvider = { appContext },
+        unitSystemProvider = { latestUnitSystem },
+    )
     val geocoder = OfflineFirstGeocoder(
         online = when {
             onlinePlaces != null -> onlinePlaces
-            stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
-            backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
+            stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(
+                apiKey = stadiaKey,
+                languageProvider = currentLanguageCode,
+                context = appContext,
+            )
+            backendProxyConfig != null -> StadiaPeliasGeocoder(
+                apiKey = "",
+                proxyConfig = backendProxyConfig,
+                languageProvider = currentLanguageCode,
+                context = appContext,
+            )
             else -> null
         },
         offline = offlineGeocoder,
-        bundled = StadiaPeliasGeocoder(apiKey = ""),
+        bundled = StadiaPeliasGeocoder(apiKey = "", languageProvider = currentLanguageCode, context = appContext),
     )
 
     // Closes cached Valhalla, SQLite and tile readers so added, replaced or deleted regions load cleanly.
@@ -216,6 +271,9 @@ class AppContainer(
 
     init {
         appScope.launch(Dispatchers.IO) { installedRegions.current() }
+        appScope.launch {
+            settingsRepository.settings.map { it.unitSystem }.distinctUntilChanged().collect { latestUnitSystem = it }
+        }
         appScope.launch {
             regionDownloadManager.completedRegionIds.collect { reloadInstalledRegions() }
         }
@@ -259,5 +317,6 @@ class AppContainer(
             }
             null
         },
+        languageTag = AppLocales.overrideTag,
     )
 }

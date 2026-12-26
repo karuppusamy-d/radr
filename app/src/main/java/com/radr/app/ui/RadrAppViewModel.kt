@@ -1,12 +1,14 @@
 package com.radr.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.BuildConfig
+import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.InvalidSessionException
 import com.radr.app.data.entitlement.EntitlementState
@@ -58,8 +60,9 @@ import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
-import com.radr.app.domain.navigation.alreadyOnTrip
 import com.radr.app.domain.navigation.on
+import com.radr.app.i18n.AppLocales
+import com.radr.app.i18n.UiText
 import com.radr.app.map.MapTap
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
@@ -134,6 +137,7 @@ data class WatchLinkStatus(
 class RadrAppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = application.appContainer
+    private fun localized(): Context = AppLocales.localizedContext(getApplication())
     private val settingsRepo = container.settingsRepository
     private val studioRepo = container.themeStudioRepository
     private val regionStore = container.offlineRegionStore
@@ -281,6 +285,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, NavigationService.isRunning.value && !NavigationService.isFreeRoam.value)
     val liveTick: StateFlow<NavTickPayload?> = NavigationService.liveTick
     val statusSummary: StateFlow<String> = NavigationService.statusSummary
+    val statusSummaryText: StateFlow<UiText> = NavigationService.statusSummaryText
     val isPassengerUnlocked: StateFlow<Boolean> = combine(isNavigating, NavigationService.passengerUnlocked) { navigating, passenger ->
         navigating && passenger
     }.stateIn(viewModelScope, SharingStarted.Eagerly, isNavigating.value && NavigationService.passengerUnlocked.value)
@@ -304,7 +309,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun setPassengerUnlocked(unlocked: Boolean) = NavigationService.setPassengerUnlocked(unlocked)
 
-    private val planner = RoutePreviewPlanner(viewModelScope, container.routingProvider, entitlement, { settings.value.routeAvoid }, ::freshOrigin)
+    private val planner = RoutePreviewPlanner(
+        scope = viewModelScope,
+        routing = container.routingProvider,
+        entitlement = entitlement,
+        preferredAvoid = { settings.value.routeAvoid },
+        context = AppLocales.localizedContext(application),
+        freshOrigin = ::freshOrigin,
+    )
     val plan = planner.plan
 
     private val _search = MutableStateFlow(SearchState())
@@ -353,7 +365,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         rememberWatchTheme()
-        viewModelScope.launch { NavigationService.notices.collect(::notify) }
+        viewModelScope.launch { NavigationService.noticesText.collect { notify(it.resolve(localized())) } }
         // Clear any manual or idle Battery Saver state as soon as a ride stops so the next ride starts normally.
         viewModelScope.launch {
             combine(isNavigating, NavigationService.currentSpeedKmh) { riding, speed -> riding to speed }
@@ -372,7 +384,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             downloadManager.completedRegionIds.collect { regionId ->
                 hiddenDownloadIds.update { it - regionId }
                 val installed = container.reloadInstalledRegions().firstOrNull { it.regionId == regionId }
-                if (installed != null) notify("${installed.displayName} is ready to use offline.")
+                if (installed != null) notify(localized().getString(R.string.vm_region_ready_offline, installed.displayName))
             }
         }
     }
@@ -382,7 +394,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val openPlace = OpenPlace(viewModelScope, { geocoder.locate(it) }) { result, failure ->
-        notify("Could not open ${result.title}. ${onlineProblem(failure)}")
+        notify(localized().getString(R.string.vm_could_not_open_place, result.title, onlineProblem(failure)))
     }
     val place: StateFlow<SelectedPlace?> = openPlace.shown
 
@@ -399,9 +411,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val readyToStart: SharedFlow<NavigationRoute> = _readyToStart.asSharedFlow()
 
     val tripChanges: SharedFlow<String> = planner.tripChanges
+    val tripChangesText: SharedFlow<UiText> = planner.tripChangesText
     val canUndoTrip: Boolean get() = planner.canUndo
 
-    fun undoTrip() = if (plan.value.isAddingStop) notify(STILL_ADDING_MESSAGE) else planner.undo()
+    fun undoTrip() = if (plan.value.isAddingStop) notify(localized().getString(R.string.vm_still_adding_stop)) else planner.undo()
 
     // Counts how often the rider set off, whatever the lockout setting says.
     private var setOffs = 0
@@ -436,15 +449,16 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     // The ride ends only once the new route is there, so a rider without a signal keeps the one they have. [tappedAt] is what [setOffs] was when they asked.
     private fun replaceRide(point: GeoPoint, label: String?, tappedAt: Int) {
-        val place = label ?: "the new place"
+        val ctx = localized()
+        val place = label ?: ctx.getString(R.string.vm_new_place)
         // Losing the next turn while moving is worse than asking again at the next halt.
-        if (setOffs != tappedAt) return notify(KEPT_RIDE_MESSAGE)
-        notify("Finding a route to $place. Your ride goes on until then.")
+        if (setOffs != tappedAt) return notify(ctx.getString(R.string.vm_kept_ride))
+        notify(ctx.getString(R.string.vm_finding_route_keep_ride, place))
         planner.planRoute(point, label, settings.value.riderProfile, onResult = { found ->
             when {
                 !isNavigating.value -> Unit
-                found.isFailure -> keepRide("No route found to $place. Your ride goes on.")
-                setOffs != tappedAt -> keepRide(KEPT_RIDE_MESSAGE)
+                found.isFailure -> keepRide(ctx.getString(R.string.vm_no_route_keep_ride, place))
+                setOffs != tappedAt -> keepRide(ctx.getString(R.string.vm_kept_ride))
                 else -> stopRide()
             }
         })
@@ -482,7 +496,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onMapTap(tap: MapTap, saved: List<RouteStop>) {
-        val opened = tap.toSelectedPlace(tripPlaces(), saved, _nearby.value?.results.orEmpty())
+        val opened = tap.toSelectedPlace(localized(), tripPlaces(), saved, _nearby.value?.results.orEmpty())
         if (opened != null) return openPlace(opened)
         leaveSearch()
         closePlace()
@@ -493,7 +507,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         if (place.value?.fromSearch == true) clearSearch()
     }
 
-    fun onMapLongPress(tap: MapTap) = openPlace(tap.toDroppedPin())
+    fun onMapLongPress(tap: MapTap) = openPlace(tap.toDroppedPin(localized()))
 
     // Stops then destination, of the ride if there is one.
     private fun tripPlaces(): List<RouteStop> {
@@ -526,7 +540,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private fun isRepeated(stop: RouteStop): Boolean {
         val trip = tripPlaces()
         val repeated = tripRole(SelectedPlace(stop.label, stop.point), trip.dropLast(1), trip.lastOrNull()) != TripRole.None
-        if (repeated) notify(alreadyOnTrip(stop.label))
+        if (repeated) notify(localized().getString(R.string.nav_notice_already_on_trip, stop.label))
         return repeated
     }
 
@@ -534,7 +548,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         when {
             isRepeated(stop) -> Unit
             isNavigating.value -> NavigationService.addStop(getApplication(), stop)
-            plan.value.isAddingStop -> notify(STILL_ADDING_MESSAGE)
+            plan.value.isAddingStop -> notify(localized().getString(R.string.vm_still_adding_stop))
             else -> planner.addStop(stop.label) { stop.point }
         }
     }
@@ -580,7 +594,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         closeSheets()
         val stops = place.stops.map { RouteStop(it.point, it.title()) }
         planner.planRoute(place.destination.point, place.destination.label, settings.value.riderProfile, start = place.start, stops = stops.take(MAX_STOPS))
-        leftOutStops(place)?.let(::notify)
+        leftOutStops(localized(), place)?.let(::notify)
     }
 
     fun planGpx(trip: GpxTrip) {
@@ -640,7 +654,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         return geocoder.locate(result)
             // Cleared only now, so a rider whose lookup fails can tap the same result without paying for another search.
             .onSuccess { if (_search.value == shown) clearSearch() }
-            .onFailure { notify("Could not add ${result.title}. ${onlineProblem(it)}") }
+            .onFailure { notify(localized().getString(R.string.vm_could_not_add_stop, result.title, onlineProblem(it))) }
             .getOrNull()
     }
 
@@ -680,7 +694,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val trip = plan.value
         planner.clear()
         val end = trip.destination
-        if (end != null && trip.stops.isEmpty() && trip.start == null) openPlace(SelectedPlace(trip.label ?: DROPPED_PIN, end))
+        if (end != null && trip.stops.isEmpty() && trip.start == null) {
+            openPlace(SelectedPlace(trip.label ?: localized().getString(R.string.place_dropped_pin), end))
+        }
     }
 
     fun setRiderProfile(profile: RiderProfile) {
@@ -702,7 +718,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             val answer = geocoder.searchOnline(words, searchFocus())
             if (answer.failure != null) onlineQuery = null
             val state = searchState(text, answer.places).copy(canSearchOnline = answer.failure != null)
-            answer.failure?.let { state.copy(error = "${onlineProblem(it)} Showing installed maps only.") } ?: state
+            answer.failure?.let { state.copy(error = localized().getString(R.string.vm_search_online_fallback, onlineProblem(it))) } ?: state
         }
     }
 
@@ -752,7 +768,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
         // Pasted coordinates and map links need no lookup, and must not use up an online search.
         val pasted = SharedLocationParser.parse(trimmed)
-        pastedResult(trimmed, pasted)?.let {
+        pastedResult(localized(), trimmed, pasted)?.let {
             _search.value = it
             return
         }
@@ -763,7 +779,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private fun searchState(query: String, places: Result<List<SearchResult>>) = places.fold(
         onSuccess = { SearchState(query = query, results = it) },
-        onFailure = { SearchState(query = query, error = "Search failed: ${it.message ?: "offline"}") },
+        onFailure = {
+            val ctx = localized()
+            SearchState(query = query, error = ctx.getString(R.string.vm_search_failed, it.message ?: ctx.getString(R.string.vm_offline)))
+        },
     )
 
     private suspend fun searchFocus(): GeoPoint? =
@@ -771,7 +790,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private fun onlineProblem(failure: Throwable): String = when (failure) {
         is OnlineSearchException, is InvalidSessionException -> failure.message.orEmpty()
-        else -> "Online search is not available right now."
+        else -> localized().getString(R.string.vm_online_search_unavailable)
     }
 
     fun clearSearch() {
@@ -785,7 +804,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             if (_recoverable.value?.routeId == route.routeId) discardRecovered()
         }
         if (needsNewPlan) {
-            notify(if (route.geometry.isEmpty()) "Select a destination to continue." else "Route style unavailable. Planning a Balanced route.")
+            val ctx = localized()
+            notify(ctx.getString(if (route.geometry.isEmpty()) R.string.vm_select_destination else R.string.vm_style_unavailable_balanced))
         }
         return needsNewPlan
     }
@@ -800,10 +820,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             if (plan.value.route != route) return@launch
             when (step) {
                 SharedStartStep.START -> launchRide(route, useLiveGps)
-                SharedStartStep.WAIT_FOR_GPS -> notify("Waiting for your position. Try again in a moment.")
+                SharedStartStep.WAIT_FOR_GPS -> notify(localized().getString(R.string.vm_waiting_for_position))
                 SharedStartStep.PLAN_FROM_HERE -> {
                     planFromHere()
-                    notify("You are not at the shared start, so the route now begins where you are.")
+                    notify(localized().getString(R.string.vm_started_from_here))
                 }
             }
         }
@@ -845,10 +865,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
                         hapticsEnabled = s.hapticsEnabled,
                     )
                     if (!started) {
-                        notify("Could not start watch free-roam map; check location permission")
+                        notify(localized().getString(R.string.vm_free_roam_start_failed))
                     }
                 } else if (!locationGranted.value) {
-                    notify("Allow precise location to stream the free-roam map to your watch")
+                    notify(localized().getString(R.string.vm_free_roam_permission))
                 }
             } else if (NavigationService.isFreeRoam.value) {
                 NavigationService.stopFreeRoam(getApplication())
@@ -858,7 +878,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun setDeveloperReplayEnabled(enabled: Boolean) = launch {
         settingsRepo.setDeveloperReplayEnabled(enabled)
-        notify(if (enabled) "Route replay enabled on route previews" else "Route replay hidden")
+        notify(localized().getString(if (enabled) R.string.vm_replay_enabled else R.string.vm_replay_hidden))
     }
 
     fun unlockStudioHonor() = launch {
@@ -867,11 +887,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun setBasemap(config: CustomBasemapConfig) = launch {
         settingsRepo.setBasemap(config)
-        notify("Basemap set to ${config.sourceType.title}")
+        val ctx = localized()
+        notify(ctx.getString(R.string.vm_basemap_set, config.sourceType.displayTitle(ctx)))
     }
 
     fun importCustomBasemapPmtiles(uri: Uri) {
-        notify("Importing custom .pmtiles...")
+        notify(localized().getString(R.string.vm_importing_custom_pmtiles))
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
             result.onSuccess { imported ->
@@ -882,8 +903,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
                         customPmtilesPath = imported.file.absolutePath,
                     ),
                 )
-                notify("Using custom .pmtiles: ${imported.fileName}")
-            }.onFailure { err -> notify("Import failed: ${err.message ?: "invalid file"}") }
+                notify(localized().getString(R.string.vm_using_custom_pmtiles, imported.fileName))
+            }.onFailure { err ->
+                val ctx = localized()
+                notify(ctx.getString(R.string.vm_import_failed, err.message ?: ctx.getString(R.string.vm_invalid_file)))
+            }
         }
     }
 
@@ -939,7 +963,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setMotionLockout(enabled: Boolean) = launch { settingsRepo.setMotionLockout(enabled) }
 
     fun selectTheme(target: ThemeTarget, key: String) = launch { studioRepo.select(target, key) }
-    fun selectThemeOnBoth(key: String) = launch { if (studioRepo.selectBoth(key)) notify("Used on your phone and watch") }
+    fun selectThemeOnBoth(key: String) = launch { if (studioRepo.selectBoth(key)) notify(localized().getString(R.string.vm_used_on_both)) }
     fun deleteCustomTheme(key: String) = launch { studioRepo.deleteCustom(key) }
 
     fun saveNewTheme(tokens: ThemeTokens, name: String, useOn: ThemeTarget?, onSaved: () -> Unit) =
@@ -954,7 +978,8 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             false
         }
         if (saved) onSaved()
-        notify(if (saved) "Saved \"$label\"" else "Could not save the theme")
+        val ctx = localized()
+        notify(if (saved) ctx.getString(R.string.vm_theme_saved, label) else ctx.getString(R.string.vm_theme_save_failed))
     }
 
     fun refreshRegions() {
@@ -969,17 +994,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun snoozeMapPrompt() = launch {
         settingsRepo.snoozeMapPrompt(System.currentTimeMillis() + MapDownloadPromptPolicy.SNOOZE_MS)
-        notify("OK. We'll ask again in 7 days.")
+        notify(localized().getString(R.string.vm_prompt_snoozed))
     }
 
     fun stopMapPrompts() = launch {
         settingsRepo.setSuggestMaps(false)
-        notify("We won't ask again. Turn this back on in Settings > Offline Maps.")
+        notify(localized().getString(R.string.vm_prompt_disabled))
     }
 
     fun hideDownloadProgress(regionId: String) {
         hiddenDownloadIds.update { it + regionId }
-        notify("Check progress in Settings > Offline Maps.")
+        notify(localized().getString(R.string.vm_prompt_hidden))
     }
 
     fun refreshCatalog() {
@@ -987,7 +1012,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             _catalogLoading.value = true
             catalogClient.fetchCatalog()
                 .onSuccess { _regionCatalog.value = it }
-                .onFailure { err -> notify("Catalog refresh failed: ${err.message ?: "offline"}") }
+                .onFailure { err ->
+                    val ctx = localized()
+                    notify(ctx.getString(R.string.vm_catalog_refresh_failed, err.message ?: ctx.getString(R.string.vm_offline)))
+                }
             _catalogLoading.value = false
         }
     }
@@ -1006,14 +1034,16 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             downloadManager.enqueueCatalogEntry(entry)
                 .onSuccess {
-                    val hint = if (wifiOnlyDownloads.value) " (Wi-Fi only)" else ""
-                    notify("Queued ${entry.displayName}$hint")
+                    val ctx = localized()
+                    val hint = if (wifiOnlyDownloads.value) ctx.getString(R.string.vm_queued_wifi_only) else ""
+                    notify(ctx.getString(R.string.vm_queued_region, entry.displayName, hint))
                 }
                 .onFailure { err ->
+                    val ctx = localized()
                     if (err is RegionCatalogHttpException && err.statusCode == 404) {
-                        notify("${entry.displayName} is not available to download yet.")
+                        notify(ctx.getString(R.string.vm_region_unavailable, entry.displayName))
                     } else {
-                        notify(err.message ?: "Could not start download for ${entry.displayName}")
+                        notify(err.message ?: ctx.getString(R.string.vm_region_start_failed, entry.displayName))
                     }
                 }
         }
@@ -1026,14 +1056,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun resumeRegionDownload(regionId: String, entry: RegionCatalogEntry?) {
         viewModelScope.launch {
             downloadManager.resumeOrRetry(regionId, entry)
-                .onFailure { err -> notify(err.message ?: "Could not resume ${entry?.displayName ?: regionId}") }
+                .onFailure { err -> notify(err.message ?: localized().getString(R.string.vm_region_resume_failed, entry?.displayName ?: regionId)) }
         }
     }
 
     fun retryRegionDownload(regionId: String, entry: RegionCatalogEntry?) {
         viewModelScope.launch {
             downloadManager.resumeOrRetry(regionId, entry)
-                .onFailure { err -> notify(err.message ?: "Could not retry ${entry?.displayName ?: regionId}") }
+                .onFailure { err -> notify(err.message ?: localized().getString(R.string.vm_region_retry_failed, entry?.displayName ?: regionId)) }
         }
     }
 
@@ -1046,13 +1076,16 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun importRegion(uri: Uri) {
-        notify("Importing PMTiles...")
+        notify(localized().getString(R.string.vm_importing_pmtiles))
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { regionStore.importFromUri(getApplication(), uri) }
             result.onSuccess { imported ->
                 container.reloadInstalledRegions()
-                notify("Imported ${imported.fileName}")
-            }.onFailure { err -> notify("Import failed: ${err.message ?: "invalid file"}") }
+                notify(localized().getString(R.string.vm_imported_file, imported.fileName))
+            }.onFailure { err ->
+                val ctx = localized()
+                notify(ctx.getString(R.string.vm_import_failed, err.message ?: ctx.getString(R.string.vm_invalid_file)))
+            }
         }
     }
 
@@ -1097,7 +1130,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun forceWatchResync() {
         viewModelScope.launch {
             container.statePublisher.republish()
-            notify("Settings and theme tokens re-sent to the watch")
+            notify(localized().getString(R.string.vm_watch_resynced))
         }
     }
 
@@ -1114,7 +1147,5 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         private const val IDLE_FIX_INTERVAL_MS = 2_000L
         private const val COVERAGE_GRID_DEG = 0.01
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
-        private const val KEPT_RIDE_MESSAGE = "You set off, so your ride goes on."
-        private const val STILL_ADDING_MESSAGE = "Radr is still adding your last stop. Try again in a moment."
     }
 }

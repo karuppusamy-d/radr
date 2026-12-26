@@ -1,5 +1,7 @@
 package com.radr.app.ui
 
+import android.app.Application
+import android.content.Context
 import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.isFromAnotherApp
 import com.radr.app.data.share.SharedLocation
@@ -10,8 +12,15 @@ import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteStop
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
 class IncomingLocationTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
     private val place = SharedLocation.Place(SharedPoint(GeoPoint(13.0827, 80.2707)))
     private fun fix(point: GeoPoint, at: Long) = LocationFix(point, horizontalAccuracyMeters = 5.0, speedMetersPerSecond = 0.0, bearingDegrees = null, timestampEpochMs = at)
     private val all = listOf(place, SharedLocation.Named("Marina"), SharedLocation.ShortLink, SharedLocation.Unreadable)
@@ -56,17 +65,17 @@ class IncomingLocationTest {
 
     @Test
     fun `says which shared stops were left out`() {
-        assertEquals(null, leftOutStops(place.copy(stops = List(8) { place.destination })))
-        assertEquals("One stop was left out, because the link does not say where it is.", leftOutStops(place.copy(skippedStops = 1)))
-        assertEquals("Radr plans up to 8 stops, so the others were left out.", leftOutStops(place.copy(stops = List(9) { place.destination })))
+        assertEquals(null, leftOutStops(context, place.copy(stops = List(8) { place.destination })))
+        assertEquals("1 stop was left out, because the link does not say where it is.", leftOutStops(context, place.copy(skippedStops = 1)))
+        assertEquals("Radr plans up to 8 stops, so the others were left out.", leftOutStops(context, place.copy(stops = List(9) { place.destination })))
     }
 
     @Test
     fun `a GPX file says that its line is not followed`() {
         val end = SharedPoint(GeoPoint(13.0827, 80.2707), "Hill")
         val stop = RouteStop(GeoPoint(13.0, 80.0), "Tea")
-        assertEquals("2 places. Radr can plan its own route through them, ending at Hill.", gpxSummary(GpxTrip(listOf(stop), end, true), navigating = false, usesTrial = false))
-        val track = gpxSummary(GpxTrip(emptyList(), end, false), navigating = true, usesTrial = true)
+        assertEquals("2 places. Radr can plan its own route through them, ending at Hill.", gpxSummary(context, GpxTrip(listOf(stop), end, true), navigating = false, usesTrial = false))
+        val track = gpxSummary(context, GpxTrip(emptyList(), end, false), navigating = true, usesTrial = true)
         assertEquals(true, track.startsWith("Radr cannot follow this file's exact line."))
         assertEquals(true, "ends your current ride" in track && "free online requests" in track)
     }
@@ -89,16 +98,16 @@ class IncomingLocationTest {
 
     @Test
     fun `pasted places and short links need no search`() {
-        val pasted = pastedResult("13.0827, 80.2707", place)!!
+        val pasted = pastedResult(context, "13.0827, 80.2707", place)!!
         assertEquals(place.destination.point, pasted.results.single().point)
         assertEquals(false, pasted.canSearchOnline)
         val trip = place.copy(start = SharedPoint(GeoPoint(12.9716, 77.5946)), skippedStops = 1)
-        assertEquals(trip, pastedResult("https://maps.google.com/x", trip)?.shared)
-        assertEquals(true, pastedResult("google.navigation:mode=d", SharedLocation.Unreadable)?.error != null)
-        assertEquals(true, pastedResult("https://maps.app.goo.gl/x", SharedLocation.ShortLink)?.error != null)
-        assertEquals(null, pastedResult("Marina", SharedLocation.Named("Marina")))
-        assertEquals(null, pastedResult("??", SharedLocation.Unreadable))
-        assertEquals(true, pastedResult("https://example.com/x", SharedLocation.Unreadable)?.error != null)
+        assertEquals(trip, pastedResult(context, "https://maps.google.com/x", trip)?.shared)
+        assertEquals(true, pastedResult(context, "google.navigation:mode=d", SharedLocation.Unreadable)?.error != null)
+        assertEquals(true, pastedResult(context, "https://maps.app.goo.gl/x", SharedLocation.ShortLink)?.error != null)
+        assertEquals(null, pastedResult(context, "Marina", SharedLocation.Named("Marina")))
+        assertEquals(null, pastedResult(context, "??", SharedLocation.Unreadable))
+        assertEquals(true, pastedResult(context, "https://example.com/x", SharedLocation.Unreadable)?.error != null)
     }
 
     @Test

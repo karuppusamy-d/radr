@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,25 +44,60 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SectionHeading
+import com.radr.app.ui.i18n.labelRes
 import com.radr.core.hud.HudPicture
 import com.radr.core.hud.HudPictureDetail
+import com.radr.core.hud.HudSampleLabels
 import com.radr.core.hud.SampleRide
 import com.radr.core.hud.drawHudPicture
 import com.radr.core.protocol.ThemeTokens
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 
 const val THEME_COLUMNS = 3
 
-// The large picture above the themes and the colour rows. It is drawn afresh each time, so it follows a slider without delay.
+@Composable
+internal fun rememberHudSampleLabels(): HudSampleLabels {
+    val context = LocalContext.current
+    val north = stringResource(R.string.studio_sample_north)
+    val roadName = stringResource(R.string.studio_sample_road_lake)
+    val sampleTime = stringResource(R.string.studio_sample_time)
+    val distance = RadrFormat.distance(context, 120, UnitSystem.METRIC)
+    val telemetry = stringResource(
+        R.string.studio_sample_telemetry,
+        RadrFormat.speed(context, SampleRide.SPEED_KMH, UnitSystem.METRIC),
+        sampleTime,
+    )
+    return remember(north, distance, roadName, telemetry) {
+        HudSampleLabels(
+            north = north,
+            distance = distance,
+            roadName = roadName,
+            telemetry = telemetry,
+        )
+    }
+}
+
+// The large picture above the themes and the color rows. It is drawn afresh each time, so it follows a slider without delay.
 @Composable
 fun ThemeSample(target: ThemeTarget, tokens: ThemeTokens, hudStyle: WatchHudStyle, tag: String?, modifier: Modifier = Modifier) {
     val text = rememberTextMeasurer()
     val scheme = MaterialTheme.colorScheme
+    val hudLabels = rememberHudSampleLabels()
+    val phoneLabels = rememberPhoneMapSampleLabels()
+    val previewCd = stringResource(
+        R.string.studio_preview_cd,
+        stringResource(target.labelRes()),
+        tokens.label,
+        hudLabels.roadName,
+    )
     // Large text needs the room more than the picture does.
     val height = (200f / LocalDensity.current.fontScale).coerceIn(140f, 200f).dp
     Box(
@@ -70,13 +107,15 @@ fun ThemeSample(target: ThemeTarget, tokens: ThemeTokens, hudStyle: WatchHudStyl
             .clip(MaterialTheme.shapes.medium)
             .background(scheme.surfaceContainerLowest)
             .border(1.dp, scheme.outlineVariant, MaterialTheme.shapes.medium)
-            .semantics { contentDescription = "${target.label} preview of ${tokens.label}: a right turn onto ${SampleRide.ROAD_NAME}" },
+            .semantics { contentDescription = previewCd },
         contentAlignment = Alignment.Center,
     ) {
         when (target) {
-            ThemeTarget.PHONE -> Canvas(Modifier.fillMaxSize()) { drawPhoneMap(tokens, text, LargePhoneMapView) }
+            ThemeTarget.PHONE -> Canvas(Modifier.fillMaxSize()) { drawPhoneMap(tokens, text, LargePhoneMapView, phoneLabels) }
             // Wear OS watches that run Radr are round, and the watch does not tell the phone its shape.
-            ThemeTarget.WATCH -> Canvas(Modifier.size(height - 8.dp).clip(CircleShape)) { drawHudPicture(tokens, hudStyle, isRound = true, HudPictureDetail.FULL, text) }
+            ThemeTarget.WATCH -> Canvas(Modifier.size(height - 8.dp).clip(CircleShape)) {
+                drawHudPicture(tokens, hudStyle, isRound = true, HudPictureDetail.FULL, text, hudLabels)
+            }
         }
         if (tag != null) {
             Text(
@@ -94,12 +133,15 @@ fun ThemeSample(target: ThemeTarget, tokens: ThemeTokens, hudStyle: WatchHudStyl
 @Composable
 fun ThemeTile(target: ThemeTarget, theme: ThemeTokens, hudStyle: WatchHudStyle, selected: Boolean, inUse: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val hudLabels = rememberHudSampleLabels()
+    val phoneLabels = rememberPhoneMapSampleLabels()
+    val inUseLabel = stringResource(R.string.studio_in_use)
     val shape = if (target == ThemeTarget.WATCH) CircleShape else MaterialTheme.shapes.extraSmall
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { if (inUse) stateDescription = "In use" }
+            .semantics { if (inUse) stateDescription = inUseLabel }
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -111,8 +153,8 @@ fun ThemeTile(target: ThemeTarget, theme: ThemeTokens, hudStyle: WatchHudStyle, 
                 .border(if (selected) 3.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
                 .padding(if (selected) 5.dp else 1.dp)
             when (target) {
-                ThemeTarget.PHONE -> PhoneMapPicture(theme, frame.clip(shape))
-                ThemeTarget.WATCH -> HudPicture(theme, hudStyle, isRound = true, HudPictureDetail.SMALL, frame)
+                ThemeTarget.PHONE -> PhoneMapPicture(theme, frame.clip(shape), phoneLabels)
+                ThemeTarget.WATCH -> HudPicture(theme, hudStyle, isRound = true, HudPictureDetail.SMALL, frame, hudLabels)
             }
             if (inUse) {
                 Icon(
@@ -147,6 +189,7 @@ fun ThemeGrid(
 ) {
     val own = studio.customThemes
     val builtIn = studio.themesFor(target).filterNot { it in own }
+    val gridCd = stringResource(R.string.studio_grid_cd, stringResource(target.labelRes()))
     // Opens with the chosen theme in view. My themes start after the built-in ones and their own heading.
     val start = remember(target) {
         val i = builtIn.indexOfFirst { it.id == selectedKey }
@@ -159,7 +202,7 @@ fun ThemeGrid(
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = modifier.selectableGroup().semantics { contentDescription = "${target.label} themes" },
+        modifier = modifier.selectableGroup().semantics { contentDescription = gridCd },
     ) {
         items(builtIn, key = { it.id }) { theme ->
             ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == inUseKey, { onPick(theme.id) })
@@ -167,9 +210,9 @@ fun ThemeGrid(
         if (own.isNotEmpty()) {
             item(key = "my-themes", span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeading("My themes", Modifier.weight(1f))
+                    SectionHeading(stringResource(R.string.studio_my_themes), Modifier.weight(1f))
                     Text(
-                        "${own.size} of ${ThemeStudioReducer.MAX_CUSTOM_THEMES}",
+                        stringResource(R.string.studio_my_themes_count, own.size, ThemeStudioReducer.MAX_CUSTOM_THEMES),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

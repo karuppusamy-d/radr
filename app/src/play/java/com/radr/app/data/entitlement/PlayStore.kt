@@ -13,6 +13,8 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -31,7 +33,8 @@ internal interface PlayStore {
     suspend fun checkout(activity: Activity, offer: StoreOffer, owner: String, isCurrent: () -> Boolean)
 }
 
-internal suspend fun <T : Any> awaitPlay(start: ((BillingResult, T) -> Unit) -> Unit): T {
+internal suspend fun <T : Any> awaitPlay(context: Context? = null, start: ((BillingResult, T) -> Unit) -> Unit): T {
+    val localized = context?.let(AppLocales::localizedContext)
     val (result, value) = withTimeoutOrNull(20_000) {
         suspendCancellableCoroutine<Pair<BillingResult, T>> { continuation ->
             val delivered = AtomicBoolean()
@@ -39,8 +42,10 @@ internal suspend fun <T : Any> awaitPlay(start: ((BillingResult, T) -> Unit) -> 
                 if (delivered.compareAndSet(false, true)) continuation.resume(result to value)
             }
         }
-    } ?: error("Play timed out")
-    check(result.responseCode == BillingResponseCode.OK) { "Play unavailable" }
+    } ?: error(localized?.getString(R.string.billing_timed_out) ?: "Google Play timed out")
+    check(result.responseCode == BillingResponseCode.OK) {
+        localized?.getString(R.string.billing_unavailable) ?: "Google Play unavailable"
+    }
     return value
 }
 
@@ -49,6 +54,7 @@ internal class GooglePlayStore(
     subscriptions: Set<String>,
     lifetime: Set<String>,
 ) : PlayStore {
+    private val appContext = context.applicationContext
     private val products = mapOf(ProductType.SUBS to subscriptions, ProductType.INAPP to lifetime)
         .filterValues { it.isNotEmpty() }
     override var onUpdate: (PurchaseStatus) -> Unit = {}
@@ -70,7 +76,7 @@ internal class GooglePlayStore(
 
     private suspend fun connect() = connection.withLock {
         if (client.isReady) return@withLock
-        awaitPlay<Unit> { done ->
+        awaitPlay<Unit>(appContext) { done ->
             client.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) = done(result, Unit)
                 override fun onBillingServiceDisconnected() = Unit
@@ -82,7 +88,7 @@ internal class GooglePlayStore(
         connect()
         return products.flatMap { (type, ids) ->
             val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
-            val purchases = awaitPlay<List<Purchase>> { done ->
+            val purchases = awaitPlay<List<Purchase>>(appContext) { done ->
                 client.queryPurchasesAsync(params) { result, list -> done(result, list) }
             }
             purchases.mapNotNull { purchase ->
@@ -107,7 +113,7 @@ internal class GooglePlayStore(
             val params = QueryProductDetailsParams.newBuilder().setProductList(ids.map { id ->
                 QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(type).build()
             }).build()
-            val details = awaitPlay<List<ProductDetails>> { done ->
+            val details = awaitPlay<List<ProductDetails>>(appContext) { done ->
                 client.queryProductDetailsAsync(params) { result, data -> done(result, data.productDetailsList) }
             }
             details.filter { it.productType == type && it.productId in ids }.flatMap { product ->
@@ -149,7 +155,9 @@ internal class GooglePlayStore(
             check(isCurrent() && !activity.isFinishing && !activity.isDestroyed)
             val result = client.launchBillingFlow(activity, params)
             if (result.responseCode == BillingResponseCode.ITEM_ALREADY_OWNED) onUpdate(PurchaseStatus.IDLE)
-            else check(result.responseCode == BillingResponseCode.OK) { "Play checkout failed" }
+            else check(result.responseCode == BillingResponseCode.OK) {
+                AppLocales.localizedContext(appContext).getString(R.string.billing_checkout_failed)
+            }
         }
     }
 }

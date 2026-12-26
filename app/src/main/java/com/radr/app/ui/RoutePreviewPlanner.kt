@@ -1,5 +1,7 @@
 package com.radr.app.ui
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.navigation.FREE_ONLINE_STOPS
@@ -18,6 +20,8 @@ import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.samePlace
 import com.radr.app.domain.navigation.stopLetter
 import com.radr.app.domain.navigation.withStop
+import com.radr.app.i18n.AppLocales
+import com.radr.app.i18n.UiText
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +45,7 @@ data class RoutePlanState(
     val route: NavigationRoute? = null,
     val isRouting: Boolean = false,
     val error: String? = null,
+    val errorText: UiText? = null,
     // Null plans from the rider's own position; a shared trip can start somewhere else.
     val start: SharedPoint? = null,
     val stops: List<RouteStop> = emptyList(),
@@ -60,6 +65,18 @@ data class RoutePlanState(
         route != null && requestedStyle.allowedFor(profile, access) == requestedStyle
 }
 
+internal fun addedStopMessage(context: Context, index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
+    val localized = AppLocales.localizedContext(context)
+    val letter = stopLetter(index)
+    val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(afterMeters, profile) - RadrFormat.previewMinutes(beforeMeters, profile)
+    return when {
+        extra == null -> localized.getString(R.string.nav_added_stop, letter)
+        extra > 0 -> localized.getString(R.string.nav_added_stop_extra_min, letter, RadrFormat.formatInt(extra, AppLocales.effectiveLocale(localized)))
+        else -> localized.getString(R.string.nav_added_stop_no_extra_time, letter)
+    }
+}
+
+@Deprecated("Use Context overload for localized messages")
 internal fun addedStopMessage(index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
     val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(afterMeters, profile) - RadrFormat.previewMinutes(beforeMeters, profile)
     return "Added as stop ${stopLetter(index)}" + when {
@@ -85,6 +102,7 @@ internal class RoutePreviewPlanner(
     private val routing: RoutingProvider,
     private val entitlement: StateFlow<EntitlementState>,
     private val preferredAvoid: () -> RouteAvoid = { RouteAvoid() },
+    private val context: Context? = null,
     private val freshOrigin: suspend () -> GeoPoint?,
 ) {
     private val current = MutableStateFlow(RoutePlanState())
@@ -95,9 +113,21 @@ internal class RoutePreviewPlanner(
     // The plan before the last stop change. Putting it back needs no new request.
     private var undoPlan: RoutePlanState? = null
     private val changes = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private val changesText = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
 
     // What the last stop change did. [undo] reverses it.
     val tripChanges: SharedFlow<String> = changes.asSharedFlow()
+    val tripChangesText: SharedFlow<UiText> = changesText.asSharedFlow()
+
+    private fun localized(): Context? = context?.let(AppLocales::localizedContext)
+
+    private fun resolveText(text: UiText, fallback: String): String =
+        localized()?.let(text::resolve) ?: fallback
+
+    private fun emitChange(text: UiText, fallback: String) {
+        changesText.tryEmit(text)
+        changes.tryEmit(resolveText(text, fallback))
+    }
 
     init {
         scope.launch {
@@ -158,7 +188,9 @@ internal class RoutePreviewPlanner(
         val preview = current.value
         if (preview.isAddingStop) return
         val removed = preview.stops.getOrNull(index) ?: return
-        change(preview, preview.copy(stops = preview.stops - removed)) { "Removed ${removed.label}" }
+        change(preview, preview.copy(stops = preview.stops - removed)) {
+            UiText.of(R.string.route_plan_removed_stop, removed.label) to "Removed ${removed.label}"
+        }
     }
 
     // Takes the whole new order at once, so moving several stops costs one request. The last place is the destination.
@@ -168,7 +200,9 @@ internal class RoutePreviewPlanner(
         val stops = places.dropLast(1)
         val destination = preview.destination ?: return
         if (stops == preview.stops && end.point == destination) return
-        change(preview, preview.copy(destination = end.point, label = end.label, stops = stops)) { "Route updated" }
+        change(preview, preview.copy(destination = end.point, label = end.label, stops = stops)) {
+            UiText.of(R.string.route_plan_updated) to "Route updated"
+        }
     }
 
     // Keeps the other stops, because only the end of the trip changes.
@@ -176,7 +210,9 @@ internal class RoutePreviewPlanner(
         val preview = current.value
         if (preview.destination == null || preview.isAddingStop) return
         val stops = preview.stops.filterNot { samePlace(it.point, it.label, point, label) }
-        change(preview, preview.copy(destination = point, label = label ?: coordinates(point), stops = stops)) { "Going to ${it.destinationLabel}" }
+        change(preview, preview.copy(destination = point, label = label ?: coordinates(point), stops = stops)) {
+            UiText.of(R.string.route_plan_going_to, it.destinationLabel) to "Going to ${it.destinationLabel}"
+        }
     }
 
     val canUndo: Boolean get() = undoPlan != null
@@ -189,9 +225,12 @@ internal class RoutePreviewPlanner(
         current.value = before
     }
 
-    private fun change(before: RoutePlanState, next: RoutePlanState, done: (NavigationRoute) -> String) {
+    private fun change(before: RoutePlanState, next: RoutePlanState, done: (NavigationRoute) -> Pair<UiText, String>) {
         replan(next) { result ->
-            changes.tryEmit(result.fold(done) { "No route found for that change" })
+            val (text, fallback) = result.fold(done) {
+                UiText.of(R.string.route_plan_change_no_route) to "No route found for that change"
+            }
+            emitChange(text, fallback)
         }
         undoPlan = before.takeIf { it.route != null }
     }
@@ -202,7 +241,7 @@ internal class RoutePreviewPlanner(
         val destination = before.destination ?: return
         if (!before.canAddStop) return
         job?.cancel()
-        current.value = before.copy(route = null, isRouting = true, error = null, isAddingStop = true)
+        current.value = before.copy(route = null, isRouting = true, error = null, errorText = null, isAddingStop = true)
         val lookup = scope.launch(start = CoroutineStart.LAZY) {
             val point = locate()
             ensureActive()
@@ -215,7 +254,18 @@ internal class RoutePreviewPlanner(
                     val stops = before.stops.withStop(stop, origin, destination)
                     val beforeMeters = before.route?.totalDistanceMeters?.takeIf { now.profile == before.profile }
                     change(before, now.copy(stops = stops)) {
-                        addedStopMessage(stops.indexOf(stop), beforeMeters, it.totalDistanceMeters, now.profile)
+                        val index = stops.indexOf(stop)
+                        @Suppress("DEPRECATION")
+                        val fallback = addedStopMessage(index, beforeMeters, it.totalDistanceMeters, now.profile)
+                        val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(it.totalDistanceMeters, now.profile) - RadrFormat.previewMinutes(beforeMeters, now.profile)
+                        val letter = stopLetter(index)
+                        val uiText = when {
+                            extra == null -> UiText.of(R.string.nav_added_stop, letter)
+                            extra > 0 -> UiText.of(R.string.nav_added_stop_extra_min, letter, extra.toString())
+                            else -> UiText.of(R.string.nav_added_stop_no_extra_time, letter)
+                        }
+                        val resolved = localized()?.let { ctx -> addedStopMessage(ctx, index, beforeMeters, it.totalDistanceMeters, now.profile) } ?: fallback
+                        uiText to resolved
                     }
                 }
                 before.route == null || now.profile != before.profile || now.requestedStyle != before.requestedStyle || now.avoid != before.avoid -> replan(now)
@@ -255,8 +305,14 @@ internal class RoutePreviewPlanner(
             // Location and provider adapters can return failures after a new preview has already started.
             ensureActive()
             if (origin == null) {
-                current.value = preview.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
-                onResult(Result.failure(IllegalStateException("Current location unavailable")))
+                val errText = UiText.of(R.string.route_plan_location_unavailable)
+                val fallback = "Current location unavailable. Allow location access and wait for a GPS fix."
+                current.value = preview.copy(isRouting = false, error = resolveText(errText, fallback), errorText = errText)
+                onResult(
+                    Result.failure(
+                        IllegalStateException(resolveText(UiText.of(R.string.route_plan_location_unavailable_short), "Current location unavailable")),
+                    ),
+                )
                 return@launch
             }
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
@@ -267,12 +323,20 @@ internal class RoutePreviewPlanner(
                 onSuccess = { planned.copy(route = it, isRouting = false) },
                 onFailure = {
                     val subscribed = entitlement.value.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
-                    val reason = when {
-                        requested.requiresPro && !subscribed -> "Check offline map coverage or try Balanced."
-                        planned.stops.size > FREE_ONLINE_STOPS && !subscribed -> "Trips with more than $FREE_ONLINE_STOPS stops need downloaded maps for the whole way."
-                        else -> it.message ?: "Try again offline."
+                    val (reasonText, reasonFallback) = when {
+                        requested.requiresPro && !subscribed ->
+                            UiText.of(R.string.route_plan_retry_balanced) to "Check offline map coverage or try Balanced."
+                        planned.stops.size > FREE_ONLINE_STOPS && !subscribed ->
+                            UiText.plural(R.plurals.route_plan_stops_need_offline_maps, FREE_ONLINE_STOPS, FREE_ONLINE_STOPS) to
+                                "Trips with more than $FREE_ONLINE_STOPS stops need downloaded maps for the whole way."
+                        else -> {
+                            val msg = it.message
+                            if (msg != null) UiText.literal(msg) to msg
+                            else UiText.of(R.string.route_plan_try_again_offline) to "Try again offline."
+                        }
                     }
-                    planned.copy(isRouting = false, error = "No route found. $reason")
+                    val fullText = UiText.of(R.string.route_plan_no_route_reason, reasonText)
+                    planned.copy(isRouting = false, error = resolveText(fullText, "No route found. $reasonFallback"), errorText = fullText)
                 },
             )
             onResult(result)

@@ -35,6 +35,7 @@ import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
@@ -54,6 +55,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.style.layers.TransitionOptions
 import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -131,7 +133,12 @@ internal fun turnToward(from: Double, to: Double, fraction: Double): Double =
     from + (((to - from) % 360.0 + 540.0) % 360.0 - 180.0) * fraction
 
 // The map is restyled when this changes. Null means it is too early to draw, so the first real key always starts a style.
-internal fun mapStyleKey(regionFiles: List<File>?, basemap: CustomBasemapConfig, extrudeBuildings: Boolean): List<Any>? = regionFiles?.let { files ->
+internal fun mapStyleKey(
+    regionFiles: List<File>?,
+    basemap: CustomBasemapConfig,
+    extrudeBuildings: Boolean,
+    languageCode: String = "en",
+): List<Any>? = regionFiles?.let { files ->
     listOf(
         // Other sources draw nothing from the regions, so a finished download must not restyle them.
         if (basemap.sourceType == BasemapSourceType.AUTOMATIC) files.map { it.absolutePath } else emptyList(),
@@ -140,6 +147,7 @@ internal fun mapStyleKey(regionFiles: List<File>?, basemap: CustomBasemapConfig,
         basemap.tileServerKind.name,
         basemap.tileServerUrl,
         extrudeBuildings,
+        languageCode,
     )
 }
 
@@ -179,6 +187,8 @@ fun MapLibreHudView(
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
+    val languageCode = AppLocales.effectiveLocale(context).language.lowercase(Locale.ROOT).ifEmpty { "en" }
+    val latestLanguage by rememberUpdatedState(languageCode)
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -296,12 +306,12 @@ fun MapLibreHudView(
             )
             readyMap.cameraPosition = lastCamera ?: CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
-                latestLongClick(readyMap.tapAt(latLng, mapView, density.density, withPlace = false))
+                latestLongClick(readyMap.tapAt(latLng, mapView, density.density, withPlace = false, languageCode = latestLanguage))
                 true
             }
             readyMap.addOnMapClickListener { latLng ->
                 val click = latestClick ?: return@addOnMapClickListener false
-                click(readyMap.tapAt(latLng, mapView, density.density))
+                click(readyMap.tapAt(latLng, mapView, density.density, languageCode = latestLanguage))
                 true
             }
             readyMap.addOnCameraMoveListener { bearing?.degrees = readyMap.cameraPosition.bearing.toFloat() }
@@ -343,7 +353,7 @@ fun MapLibreHudView(
             basemap.normalizedPmtilesUrl() != null ||
             basemap.tileJsonVectorUrl != null
         )
-    val styleKey = mapStyleKey(regionFiles, basemap, extrudeBuildings)
+    val styleKey = mapStyleKey(regionFiles, basemap, extrudeBuildings, languageCode)
     LaunchedEffect(map, styleKey) {
         val readyMap = map ?: return@LaunchedEffect
         val files = regionFiles ?: return@LaunchedEffect
@@ -354,7 +364,7 @@ fun MapLibreHudView(
         val builder = if (current.basemap.isExternalStyleJson) {
             Style.Builder().fromUri(current.basemap.tileServerUrl.trim())
         } else {
-            Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(files, current))
+            Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(files, current, languageCode = languageCode))
         }
         RiderMarkerBitmaps.all(accent, density.density).forEach { (id, bitmap) -> builder.withImage(id, bitmap) }
         readyMap.setStyle(builder) { style ->
