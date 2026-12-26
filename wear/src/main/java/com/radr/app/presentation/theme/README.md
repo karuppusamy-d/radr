@@ -4,12 +4,7 @@
 Defines the Wear OS Compose Material 3 theme for the watch HUD. The color scheme is built at runtime from the phone-synced `ThemeTokens`, with greyscale colors in ambient mode and fixed black surfaces for OLED power and burn-in safety. Typography is the Wear Material 3 default.
 
 ## Interface
-- `[Color.kt:Black]`, `[Color.kt:White]` - Base neutral `Color` constants (`0xFF000000`, `0xFFFFFFFF`).
-- `[Color.kt:AmbientInk]`, `[Color.kt:AmbientRoute]`, `[Color.kt:AmbientRoad]`, `[Color.kt:AmbientTrack]` - Greyscale ambient ink (`0xFFA6A6A6`), route and next turn (`0xFFD9D9D9`), side roads (`0xFF7A7A7A`) and progress track (`0xFF4D4D4D`).
-- `[Color.kt:WarnAmber]`, `[Color.kt:DangerRed]` - Warning (`0xFFFFB77C`) and danger (`0xFFFF5A4F`) tones.
-- `[Color.kt:tokenColor]` - Converts a theme token hex string and optional alpha to `Color` via `SidecarColors.toArgb`.
-- `[Color.kt:shifted]` - `Color.shifted(step)` lightens (positive) or darkens (negative) RGB by a fixed 0..255 step, matching the prototype's `adjustHex`.
-- `[Color.kt:over]` - `Color.over(background, alpha)` composites the color at `alpha` over `background`.
+- Colours (`Black`, `White`, the `Ambient*` greys, `WarnAmber`, `DangerRed`, `tokenColor`, `shifted`, `over`) come from `HudColors.kt` in `:core:hud`, which the phone previews share.
 - `[Theme.kt:radrWearColorScheme]` - Public function returning a Wear Compose Material 3 `ColorScheme` for `tokens: ThemeTokens` and `ambient: Boolean`.
 - `[Theme.kt:RadrWearTheme]` - Public `@Composable` taking `tokens`, `ambient`, and `content: @Composable () -> Unit`; applies `radrWearColorScheme` to `MaterialTheme`.
 

@@ -9,7 +9,6 @@ Root application package for the Wear OS module (`com.radr.app`). `DataLayerList
 - `[DataLayerListenerService.kt:DataLayerListenerService.onDataChanged]` - For `DataEvent.TYPE_CHANGED` items under `SidecarPaths.PREFIX`, reads the JSON string at `SidecarConstants.DATA_KEY_PAYLOAD` (`"payload"`) and passes each `(path, json)` to `WatchSidecarRuntime.handleDataPayload`.
 - `[DataLayerListenerService.kt:DataLayerListenerService.onCapabilityChanged]` - Reports phone reachability to `WatchSidecarRuntime.onPhoneCapabilityUpdated` when the capability is `SidecarCapabilities.PHONE` (`radr_phone_v1`).
 - `presentation`: [./presentation/README.md](./presentation/README.md) - Watch `MainActivity`, `WatchHudApp` HUD, chase radar canvas and overlays, previews, and theme.
-- `radar` (no README) - Pure radar math: `RadarScene` (route and corridor in one local metric frame), `ChaseCamera` (heading-up 2D/3D projection with speed-based lookahead), `RadarHudMath`, and `RadarBuildingProjector`.
 - `sidecar` (no README) - `WatchSidecarRuntime` state hub, `WatchSidecarStore` reducer producing `WatchHudUiState`, `WatchNavigationService` ongoing-activity foreground service, `WatchPreferencesRepository`, and `WatchHapticsController`.
 
 ## Invariants

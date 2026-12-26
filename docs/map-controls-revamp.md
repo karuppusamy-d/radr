@@ -36,7 +36,8 @@ The share sheet sends a place or a trip as names plus a Google Maps link, which 
 
 ## Map buttons and layers
 
-- **Map layers** (`MapLayersSheet.kt`): one button. Picture tiles for the style and for what to show; the map changes as they are tapped. Quick presets, 3D buildings, hazards on the watch, map source and Theme Studio are behind More map settings.
+- **Map layers** (`MapLayersSheet.kt`): one button. Tiles for what to show, then pictures of the phone map and watch themes; one tap applies each. Quick presets, 3D buildings, hazards on the watch, map source and Theme Studio are behind More map settings, at the end. See [theme-previews.md](theme-previews.md#map-layers).
+- **Two-finger tilt**: drag two fingers up for the 3D view and down for the flat view. See [theme-previews.md](theme-previews.md#two-finger-tilt).
 - **Compass**: appears under Layers when the map is turned; a tap returns to north. MapLibre's own compass is off, because the search bar covered it.
 - **Home map**: one row with Home, Work and the nearby types.
 - **Nearby** opens in a sheet with the map visible. With a route or ride it lists places along the route instead; see [offline-routing-and-search.md](offline-routing-and-search.md#nearby-buttons).

@@ -36,6 +36,7 @@ Radr is a rider navigation HUD app designed around the Sidecar pattern (phone as
 
 - [`app/`](app/) - existing Android phone module (Kotlin / Jetpack Compose scaffolding)
 - [`wear/`](wear/) - Wear OS watch module (Kotlin / Compose for Wear OS scaffolding)
+- [`core/`](core/) - `protocol` (phone-to-watch protocol) and `hud` (watch drawing shared with the phone's theme previews)
 - [`docs/`](docs/) - product guidelines, feature documentation (write here per Rule 7), and agent setup docs (`docs/agents/`)
 - [`todo/progress.md`](todo/progress.md) - pending and follow-up tasks (Rule 12)
 - [`.agents/`](.agents/) - agent rules, skills and hooks (source of truth)
