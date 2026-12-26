@@ -1,11 +1,20 @@
 package com.radr.app.presentation
 
 import com.radr.app.sidecar.WatchHudUiState
+import com.radr.app.sidecar.themeAnswered
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeTokens
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ThemeSwitcherTest {
 
     @Test
@@ -24,5 +33,16 @@ class ThemeSwitcherTest {
         val themes = switcherThemes(WatchHudUiState(themeKey = unsaved.id, themeTokens = unsaved))
         assertEquals(unsaved, themes.first())
         assertEquals(ThemeCatalog.BUILT_IN.size + 1, themes.size)
+    }
+
+    @Test
+    fun theWaitForThePhoneIncludesSending() = runTest {
+        val state = MutableStateFlow(WatchHudUiState())
+        assertFalse(themeAnswered(state, "NEW") { false })
+
+        assertFalse(themeAnswered(state, "NEW") { delay(3_000); true })
+        assertEquals(4_000L, currentTime)
+
+        assertTrue(themeAnswered(state, "NEW") { state.value = WatchHudUiState(themeKey = "NEW"); true })
     }
 }

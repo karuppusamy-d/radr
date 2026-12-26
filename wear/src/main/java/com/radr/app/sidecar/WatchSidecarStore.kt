@@ -98,6 +98,7 @@ class WatchSidecarStore(
     private var pendingRoute: RouteMetadataPayload? = null
     private var pendingCorridor: CorridorPayload? = null
     private var themeHoldUntilMs: Long = Long.MIN_VALUE
+    private var lastTokensKey: String? = null
     private var screenModeEditedLocally: Boolean = false
     private var lastNavTickElapsedMs: Long? = null
     private var lastNavTickSessionId: String? = null
@@ -146,7 +147,9 @@ class WatchSidecarStore(
         val active = payload.activeTokens.sanitized()
         val choices = payload.themes.map { it.sanitized() }.distinctBy { it.id }.ifEmpty { ThemeCatalog.BUILT_IN }
         val key = payload.activeThemeKey.ifBlank { active.id }
-        if (key != _uiState.value.themeKey) themeHoldUntilMs = monotonicClockMs() + THEME_HOLD_MS
+        // Compared with the last colours, because the settings message may have switched the theme just before.
+        if (key != lastTokensKey) themeHoldUntilMs = monotonicClockMs() + THEME_HOLD_MS
+        lastTokensKey = key
         _uiState.value = _uiState.value.copy(
             themeKey = key,
             themeTokens = active,

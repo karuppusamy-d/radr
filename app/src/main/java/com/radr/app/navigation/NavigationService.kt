@@ -297,7 +297,7 @@ class NavigationService : Service() {
                 serviceScope.launch { themeStudioRepository.selectFromWatch(updatedTheme.name) }
             },
             onStopRequested = { finishActiveNavigation(newCoordinator) },
-            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.selectFromWatch(key) } },
+            onThemeKeyRequested = { key -> serviceScope.launch { if (themeStudioRepository.selectFromWatch(key)) container.statePublisher.resendTheme(key) } },
             themeKeyValidator = { key ->
                 latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
             },
@@ -427,7 +427,7 @@ class NavigationService : Service() {
                 serviceScope.launch { preferencesRepository.setWatchFreeRoamMap(false) }
                 ride.whileCurrent(newCoordinator) { stopNavigationAndSelf(clearSavedRoute = false) }
             },
-            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.selectFromWatch(key) } },
+            onThemeKeyRequested = { key -> serviceScope.launch { if (themeStudioRepository.selectFromWatch(key)) container.statePublisher.resendTheme(key) } },
             themeKeyValidator = { key ->
                 latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
             },

@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -199,6 +200,16 @@ internal class WatchSyncRecoveryCoordinator(
     }
 }
 
+private const val THEME_REPLY_TIMEOUT_MS = 4_000L
+
+// One limit for sending and for the answer, so the rider never waits longer than this.
+internal suspend fun themeAnswered(state: Flow<WatchHudUiState>, key: String, send: suspend () -> Boolean): Boolean =
+    withTimeoutOrNull(THEME_REPLY_TIMEOUT_MS) {
+        if (!send()) return@withTimeoutOrNull false
+        state.first { it.themeKey == key }
+        true
+    } ?: false
+
 internal fun shouldRequestIdleSyncOnPhoneReachable(before: WatchHudUiState, isReachable: Boolean): Boolean =
     isReachable && !before.sessionState.isActiveSession()
 
@@ -360,8 +371,8 @@ object WatchSidecarRuntime {
     }
 
     // True once the phone answers with this theme. Until then the watch keeps its old one.
-    suspend fun requestTheme(context: Context, tokens: ThemeTokens): Boolean {
-        val sent = sendCommand(
+    suspend fun requestTheme(context: Context, tokens: ThemeTokens): Boolean = themeAnswered(store.uiState, tokens.id) {
+        sendCommand(
             context = context,
             command = WatchCommandPayload(
                 commandId = UUID.randomUUID().toString(),
@@ -372,7 +383,6 @@ object WatchSidecarRuntime {
                 timestampMs = System.currentTimeMillis(),
             ),
         )
-        return sent && withTimeoutOrNull(THEME_REPLY_TIMEOUT_MS) { store.uiState.first { it.themeKey == tokens.id } } != null
     }
 
     suspend fun sendHudStyleCommand(context: Context, style: WatchHudStyle) {
@@ -522,6 +532,5 @@ object WatchSidecarRuntime {
     internal const val SYNC_RETRY_DELAY_MS = 1_500L
     internal const val MAX_SYNC_RETRIES = 3
     private const val COMMAND_SEND_TIMEOUT_MS = 2_500L
-    private const val THEME_REPLY_TIMEOUT_MS = 4_000L
     private const val TAG = "WatchSidecar"
 }

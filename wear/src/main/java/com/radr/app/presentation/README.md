@@ -11,8 +11,7 @@ Provides the Wear OS launcher activity and the Compose for Wear OS HUD for the R
 - `[WatchAmbientMode.kt:usePlatformAmbientModeManager]`, `[WatchAmbientMode.kt:isPlatformAmbientManagerAvailable]`, and `[WatchAmbientMode.kt:LegacyAmbientModeManager]` - Selects `rememberAmbientModeManager()` on API 36+ (Wear OS 6+) only when `wear-sdk` exposes `AmbientManager`, and adapts `AmbientLifecycleObserver` to `AmbientModeManager` otherwise.
 - `[WatchHudApp.kt:WatchHudApp]` - Public `@Composable` taking `state: WatchHudUiState`, `isAmbient`, `isRound`, `actions: WatchHudActions`, and optional `notificationsGranted: Boolean = true`; wraps `RadrWearTheme` and `AppScaffold` (without `Modifier.keepScreenOn()`, which is managed on the Activity `Window`), shows degraded-mode notification warnings and resume status (`WatchServiceDegradedReason`), and switches between the HUD screen and a ride controls list (watch theme, HUD style, `Screen on rides`, notification enable row when denied, end ride), with an end-navigation `AlertDialog`.
 - `[WatchHudApp.kt:shouldSnapPose]` - Snaps `PoseAnimator` immediately (`durationMs = 0`) in ambient mode or when a pose update jumps >= 80 m (`POSE_SNAP_DISTANCE_M`), avoiding slow catch-up slides after reconnect.
-- `[WatchHudApp.kt:WatchHudActions]` - Callback holder with `onNextTheme`, `onCycleHudStyle`, `onNextScreenMode`, `onConfirmStop(sessionId)`, `onEnableNotifications`, and `onResumeService`.
-- `[WatchHudApp.kt:nextThemeIndex]` - Index of the theme after `state.themeKey` in `state.themeChoices` (wrapping), or `-1` when there are no choices.
+- `[WatchHudApp.kt:WatchHudActions]` - Callback holder with `onUseTheme` (completes with false when the phone does not answer), `onCycleHudStyle`, `onNextScreenMode`, `onConfirmStop(sessionId)`, `onEnableNotifications`, and `onResumeService`.
 - `[HudFormatters.kt:HudFormatters]` - Watch label formatting for maneuvers, distance, speed, ETA, the telemetry line, HUD style and profile names, plus `nextHudStyle` cycling 3D -> 2D -> Turn HUD -> 3D.
 - `[ThemeSwitcher.kt:ThemeSwitcherScreen]` - Swipeable theme pictures with a list of all themes; it waits for the phone's answer before it closes.
 - `[WatchHudPreviews.kt:ChaseRadar3dPreview]` and sibling previews - `@WearPreviewDevices` previews for 3D, 2D, square, turn-only, ambient, stale, and idle HUDs, built on a synthetic block-grid corridor.
@@ -29,7 +28,7 @@ Provides the Wear OS launcher activity and the Compose for Wear OS HUD for the R
 
 ## Side Effects
 - `[MainActivity.kt:MainActivity.onCreate]` calls `WatchSidecarRuntime.advertiseWatchCapability` (adds the `radr_watch_v1` local capability) and `loadPersistedSettings` (async DataStore read) before `setContent`.
-- HUD actions launch coroutines that send commands to the phone through `WatchSidecarRuntime.sendThemeCommand`, `sendHudStyleCommand`, and `sendStopNavCommand`, and persist `screenMode` locally via `WatchSidecarRuntime.setScreenMode`.
+- HUD actions launch coroutines that send commands to the phone through `WatchSidecarRuntime.requestTheme`, `sendHudStyleCommand`, and `sendStopNavCommand`, and persist `screenMode` locally via `WatchSidecarRuntime.setScreenMode`.
 
 ## Verification
 - Run: `./gradlew :wear:testDebugUnitTest`

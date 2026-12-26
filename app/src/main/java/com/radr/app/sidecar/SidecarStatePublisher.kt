@@ -95,6 +95,7 @@ class SidecarStatePublisher(
                 val key = command.themeKey?.takeIf { it.isNotBlank() }
                     ?: command.themeId?.takeIf { it != ThemeId.UNKNOWN && it != ThemeId.CUSTOM }?.name
                 val accepted = key != null && runCatching { onWatchThemeSelected(key) }.getOrDefault(false)
+                if (accepted) resendTheme(key)
                 runCatching {
                     currentTransport.sendCommandAck(
                         CommandAckPayload(
@@ -202,6 +203,12 @@ class SidecarStatePublisher(
         val stamped = current.copy(timestampMs = now())
         latestSettings = stamped
         runCatching { currentTransport.putSettings(stamped) }
+    }
+
+    // A watch that asks for the theme it was already sent never got it, and the flow in start() only sends changes.
+    suspend fun resendTheme(key: String) {
+        val sent = latestThemeTokens?.takeIf { it.activeThemeKey == key } ?: return
+        runCatching { transport().putThemeTokens(sent.copy(timestampMs = now())) }
     }
 
     // Re-sends the latest state with fresh timestamps so a watch that missed DataItems converges.

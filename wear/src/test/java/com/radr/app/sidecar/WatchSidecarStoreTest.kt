@@ -372,11 +372,25 @@ class WatchSidecarStoreTest {
     }
 
     @Test
+    fun aNewThemeStaysWhenItsSettingsArriveBeforeItsColours() {
+        fun colours(id: ThemeId, at: Long) = ThemeCatalog.forThemeId(id).let { ThemeTokensPayload(activeThemeKey = it.id, activeTokens = it, themes = ThemeCatalog.BUILT_IN, timestampMs = at) }
+        // A new watch has no colours of its own yet.
+        listOf(colours(ThemeId.VOLTAGE, 1L), null).forEach { saved ->
+            val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+            store.applyPersistedSettings(SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L), saved, WatchScreenMode.ALWAYS_ON, notificationPrompted = false)
+            store.onSettings(SettingsPayload(themeId = ThemeId.LAPIS, timestampMs = 2L))
+            store.onThemeTokens(colours(ThemeId.LAPIS, 2L))
+            store.onNavTick(poseTick("s-1", 1, ThemeId.VOLTAGE), fromLiveMessage = true)
+            assertEquals("Lapis", store.uiState.value.themeTokens.label)
+        }
+    }
+
+    @Test
     fun coloursSavedOnTheWatchDoNotHoldBackThePhonesFirstMessage() {
         val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
         val saved = ThemeCatalog.forThemeId(ThemeId.VOLTAGE)
         store.applyPersistedSettings(
-            settings = SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L),
+            settings = SettingsPayload(themeId = ThemeId.DEEP_SWEEP, timestampMs = 1L),
             themeTokens = ThemeTokensPayload(activeThemeKey = saved.id, activeTokens = saved, themes = ThemeCatalog.BUILT_IN, timestampMs = 1L),
             screenMode = WatchScreenMode.ALWAYS_ON,
             notificationPrompted = false,
