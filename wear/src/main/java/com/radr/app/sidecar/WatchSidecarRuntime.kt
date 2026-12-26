@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -358,9 +359,9 @@ object WatchSidecarRuntime {
         syncRecoveryCoordinator.markRecoveryNeededAndRequest()
     }
 
-    suspend fun sendThemeCommand(context: Context, tokens: ThemeTokens) {
-        store.selectThemeLocally(tokens)
-        sendCommand(
+    // True once the phone answers with this theme. Until then the watch keeps its old one.
+    suspend fun requestTheme(context: Context, tokens: ThemeTokens): Boolean {
+        val sent = sendCommand(
             context = context,
             command = WatchCommandPayload(
                 commandId = UUID.randomUUID().toString(),
@@ -371,6 +372,7 @@ object WatchSidecarRuntime {
                 timestampMs = System.currentTimeMillis(),
             ),
         )
+        return sent && withTimeoutOrNull(THEME_REPLY_TIMEOUT_MS) { store.uiState.first { it.themeKey == tokens.id } } != null
     }
 
     suspend fun sendHudStyleCommand(context: Context, style: WatchHudStyle) {
@@ -520,5 +522,6 @@ object WatchSidecarRuntime {
     internal const val SYNC_RETRY_DELAY_MS = 1_500L
     internal const val MAX_SYNC_RETRIES = 3
     private const val COMMAND_SEND_TIMEOUT_MS = 2_500L
+    private const val THEME_REPLY_TIMEOUT_MS = 4_000L
     private const val TAG = "WatchSidecar"
 }

@@ -41,6 +41,7 @@ import com.radr.app.sidecar.WatchSidecarRuntime
 import com.radr.app.sidecar.hideBridgedRideNotifications
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.UnitSystem
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -289,13 +290,8 @@ private fun RadrWearRoot(
         isRound = LocalConfiguration.current.isScreenRound,
         notificationsGranted = notificationsGranted,
         actions = WatchHudActions(
-            onNextTheme = {
-                val index = nextThemeIndex(WatchSidecarRuntime.store.uiState.value)
-                if (index >= 0) {
-                    val next = WatchSidecarRuntime.store.uiState.value.themeChoices[index]
-                    scope.launch { WatchSidecarRuntime.sendThemeCommand(context, next) }
-                }
-            },
+            // Runs here, so riding off while the phone is asked does not lose the choice.
+            onUseTheme = { theme -> scope.async { WatchSidecarRuntime.requestTheme(context, theme) } },
             onCycleHudStyle = {
                 val next = HudFormatters.nextHudStyle(WatchSidecarRuntime.store.uiState.value.hudStyle)
                 scope.launch { WatchSidecarRuntime.sendHudStyleCommand(context, next) }
