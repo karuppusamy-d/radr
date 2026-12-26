@@ -135,6 +135,7 @@ dependencies {
     add("playImplementation", libs.androidx.lifecycle.process)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":core:protocol"))
+    implementation(project(":core:hud"))
     implementation(project(":offline-valhalla"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

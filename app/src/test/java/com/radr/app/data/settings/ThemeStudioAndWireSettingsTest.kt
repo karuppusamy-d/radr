@@ -37,42 +37,79 @@ class ThemeStudioAndWireSettingsTest {
         assertNull(ThemeStudioReducer.select(start, "NOT_A_THEME"))
     }
 
-    @Test
-    fun editKeepsBaseAcrossEditsAndResetReturnsToIt() {
-        val selected = ThemeStudioReducer.select(start, second.id)!!
-        val once = ThemeStudioReducer.edit(selected, selected.activeTokens.copy(hudAccent = "#123456"))
-        val twice = ThemeStudioReducer.edit(once, once.activeTokens.copy(background = "#010203"))
-        assertTrue(twice.isUnsavedEdit)
-        assertEquals(second.id, twice.baseKey)
-        assertEquals("#123456", twice.activeTokens.hudAccent)
-        assertEquals(ThemeId.CUSTOM, twice.themeId)
-
-        val reset = ThemeStudioReducer.reset(twice)
-        assertEquals(second.id, reset.activeKey)
-        assertEquals(second, reset.activeTokens)
-    }
+    private fun ThemeStudioState.saved(name: String, tokens: ThemeTokens = second, useOn: ThemeTarget? = null): ThemeStudioState =
+        ThemeStudioReducer.saveNew(this, tokens, name, useOn)!!
 
     @Test
-    fun editSanitizesMalformedTokens() {
-        val edited = ThemeStudioReducer.edit(start, start.activeTokens.copy(hudAccent = "red", majorRoads = start.activeTokens.majorRoads.copy(width = Float.NaN)))
-        assertEquals(ThemeCatalog.DEFAULT.hudAccent.uppercase(), edited.activeTokens.hudAccent)
-        assertTrue(edited.activeTokens.majorRoads.width.isFinite())
-    }
-
-    @Test
-    fun saveCustomCapsListAndDeleteFallsBackToDefault() {
-        assertNull(ThemeStudioReducer.saveCustom(start, "   "))
+    fun savingNeverDropsAnOlderTheme() {
+        assertNull(ThemeStudioReducer.saveNew(start, second, "   ", null))
         var state = start
-        repeat(ThemeStudioReducer.MAX_CUSTOM_THEMES + 3) { i ->
-            state = ThemeStudioReducer.saveCustom(ThemeStudioReducer.edit(state, state.activeTokens), "Ride $i")!!
-        }
-        assertEquals(ThemeStudioReducer.MAX_CUSTOM_THEMES, state.customThemes.size)
-        assertTrue(state.activeKey.startsWith(ThemeTokens.CUSTOM_PREFIX))
-        assertEquals("Ride ${ThemeStudioReducer.MAX_CUSTOM_THEMES + 2}", state.activeTokens.label)
+        repeat(ThemeStudioReducer.MAX_CUSTOM_THEMES) { state = state.saved("Ride $it") }
+        assertFalse(ThemeStudioReducer.canSaveAs(state, "One more"))
+        assertNull(ThemeStudioReducer.saveNew(state, second, "One more", ThemeTarget.PHONE))
+        assertEquals("Ride 0", state.customThemes.first().label)
 
-        val deleted = ThemeStudioReducer.deleteCustom(state, state.activeKey)
+        // A full list still lets a theme be replaced under its own name, in its own place.
+        val replaced = state.saved("ride 0", second.copy(hudAccent = "#123456"))
+        assertEquals(ThemeStudioReducer.MAX_CUSTOM_THEMES, replaced.customThemes.size)
+        assertEquals("#123456", replaced.customThemes.first().hudAccent)
+    }
+
+    @Test
+    fun savingUsesTheThemeOnlyWhereAsked() {
+        val kept = start.saved("Night rain")
+        assertEquals(start.activeKey, kept.activeKey)
+        assertEquals(start.phoneActiveKey, kept.phoneActiveKey)
+
+        val used = start.saved("Night rain", useOn = ThemeTarget.WATCH)
+        assertEquals("Night rain", used.activeTokens.label)
+        assertEquals(start.phoneActiveKey, used.phoneActiveKey)
+        assertEquals(ThemeStudioReducer.keyFor(start, "Night rain"), used.activeKey)
+    }
+
+    @Test
+    fun namesThatShortenToTheSameKeyStayTwoThemes() {
+        val state = start.saved("\u0BAE\u0BB4\u0BC8").saved("\u0B95\u0B9F\u0BB2\u0BCD").saved("Night rain").saved("Night-rain")
+        assertEquals(4, state.customThemes.size)
+        assertEquals(4, state.customThemes.map { it.id }.toSet().size)
+        assertTrue(state.customThemes.all { it.id.startsWith(ThemeTokens.CUSTOM_PREFIX) })
+    }
+
+    @Test
+    fun changingASavedThemeReachesEveryDeviceThatUsesIt() {
+        val both = ThemeStudioReducer.selectBoth(start.saved("Coast"), ThemeStudioReducer.keyFor(start, "Coast"))!!
+        val mine = both.activeTokens
+        val changed = ThemeStudioReducer.saveChanges(both, mine.copy(hudAccent = "#ABCDEF"))!!
+        assertEquals("#ABCDEF", changed.activeTokens.hudAccent)
+        assertEquals("#ABCDEF", changed.phoneActiveTokens.hudAccent)
+        assertEquals(1, changed.customThemes.size)
+
+        val deleted = ThemeStudioReducer.deleteCustom(changed, mine.id)
         assertEquals(ThemeCatalog.DEFAULT.id, deleted.activeKey)
-        assertFalse(deleted.customThemes.any { it.id == state.activeKey })
+        assertEquals(ThemeCatalog.DEFAULT_PHONE_DARK.id, deleted.phoneActiveKey)
+        assertNull(ThemeStudioReducer.saveChanges(deleted, mine))
+    }
+
+    @Test
+    fun saveSanitizesMalformedTokens() {
+        val saved = start.saved("Broken", second.copy(hudAccent = "red", majorRoads = second.majorRoads.copy(width = Float.NaN))).customThemes.single()
+        assertEquals(ThemeCatalog.DEFAULT.hudAccent.uppercase(), saved.hudAccent)
+        assertTrue(saved.majorRoads.width.isFinite())
+    }
+
+    @Test
+    fun theWatchThemeIsRememberedAsShownOnlyOnceTheWatchHasIt() = runTest {
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { File(tmp.root, "themes.preferences_pb") })
+        val repo = ThemeStudioRepository(store)
+        assertNull(repo.state.first().shownOnWatch)
+
+        repo.selectFromWatch(second.id)
+        assertEquals(second, repo.state.first().shownOnWatch)
+
+        repo.select(ThemeTarget.WATCH, ThemeId.LAPIS.name)
+        assertEquals(second, repo.state.first().shownOnWatch)
+        repo.markShownOnWatch()
+        assertEquals("Lapis", repo.state.first().shownOnWatch?.label)
     }
 
     @Test
@@ -103,7 +140,7 @@ class ThemeStudioAndWireSettingsTest {
     }
 
     @Test
-    fun phoneAndWatchThemesStayIndependentAndCopyCleanly() {
+    fun phoneAndWatchThemesStayIndependentUntilBothAreAskedFor() {
         assertEquals(ThemeCatalog.DEFAULT_PHONE_DARK.id, start.phoneActiveKey)
         assertEquals(ThemeCatalog.DEFAULT.id, start.activeKey)
 
@@ -115,16 +152,11 @@ class ThemeStudioAndWireSettingsTest {
         assertEquals(ThemeId.ATLAS_DAY.name, watchVoltage.phoneActiveKey)
         assertEquals(ThemeId.VOLTAGE.name, watchVoltage.activeKey)
 
-        val copiedToPhone = ThemeStudioReducer.copyToOther(watchVoltage, ThemeTarget.WATCH)
-        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.phoneActiveKey)
-        assertEquals(ThemeId.VOLTAGE.name, copiedToPhone.activeKey)
-
-        // Copying a phone-only built-in theme to Watch must become an unsaved watch edit rather than selecting a missing watch key.
-        val phoneAtlasNight = ThemeStudioReducer.select(start, ThemeTarget.PHONE, ThemeId.ATLAS_NIGHT.name)!!
-        val copiedPhoneOnlyToWatch = ThemeStudioReducer.copyToOther(phoneAtlasNight, ThemeTarget.PHONE)
-        assertTrue(copiedPhoneOnlyToWatch.isUnsavedEdit)
-        assertEquals(ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT).background, copiedPhoneOnlyToWatch.activeTokens.background)
-        assertFalse(copiedPhoneOnlyToWatch.activeKey == ThemeId.ATLAS_NIGHT.name)
+        val both = ThemeStudioReducer.selectBoth(watchVoltage, ThemeId.LAPIS.name)!!
+        assertEquals(ThemeId.LAPIS.name, both.phoneActiveKey)
+        assertEquals(ThemeId.LAPIS.name, both.activeKey)
+        // The street map themes are made for the phone only.
+        assertNull(ThemeStudioReducer.selectBoth(watchVoltage, ThemeId.ATLAS_NIGHT.name))
     }
 
     @Test

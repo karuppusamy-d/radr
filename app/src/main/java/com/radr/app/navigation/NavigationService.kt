@@ -294,10 +294,10 @@ class NavigationService : Service() {
             scope = serviceScope,
             onThemeChanged = { updatedTheme ->
                 _activeTheme.value = updatedTheme
-                serviceScope.launch { themeStudioRepository.select(updatedTheme.name) }
+                serviceScope.launch { themeStudioRepository.selectFromWatch(updatedTheme.name) }
             },
             onStopRequested = { finishActiveNavigation(newCoordinator) },
-            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.select(key) } },
+            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.selectFromWatch(key) } },
             themeKeyValidator = { key ->
                 latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
             },
@@ -421,13 +421,13 @@ class NavigationService : Service() {
             scope = serviceScope,
             onThemeChanged = { updatedTheme ->
                 _activeTheme.value = updatedTheme
-                serviceScope.launch { themeStudioRepository.select(updatedTheme.name) }
+                serviceScope.launch { themeStudioRepository.selectFromWatch(updatedTheme.name) }
             },
             onStopRequested = {
                 serviceScope.launch { preferencesRepository.setWatchFreeRoamMap(false) }
                 ride.whileCurrent(newCoordinator) { stopNavigationAndSelf(clearSavedRoute = false) }
             },
-            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.select(key) } },
+            onThemeKeyRequested = { key -> serviceScope.launch { themeStudioRepository.selectFromWatch(key) } },
             themeKeyValidator = { key ->
                 latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
             },

@@ -322,6 +322,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private var onlineQuery: String? = null
 
     init {
+        rememberWatchTheme()
         viewModelScope.launch { NavigationService.notices.collect(::notify) }
         // Clear any manual or idle Battery Saver state as soon as a ride stops so the next ride starts normally.
         viewModelScope.launch {
@@ -902,22 +903,15 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun setMotionLockout(enabled: Boolean) = launch { settingsRepo.setMotionLockout(enabled) }
 
     fun selectTheme(target: ThemeTarget, key: String) = launch { studioRepo.select(target, key) }
-    fun editTheme(target: ThemeTarget, tokens: ThemeTokens) = launch { studioRepo.edit(target, tokens) }
-    fun resetTheme(target: ThemeTarget) = launch { studioRepo.reset(target) }
-    fun copyThemeToOther(from: ThemeTarget) = launch {
-        studioRepo.copyToOther(from)
-        val dest = if (from == ThemeTarget.PHONE) "Watch HUD" else "Phone Map"
-        notify("Copied theme to $dest")
-    }
+    fun selectThemeOnBoth(key: String) = launch { if (studioRepo.selectBoth(key)) notify("Used on your phone and watch") }
     fun deleteCustomTheme(key: String) = launch { studioRepo.deleteCustom(key) }
 
-    fun saveCustomTheme(target: ThemeTarget, name: String) = launch {
-        if (studioRepo.saveCustom(target, name)) {
-            val suffix = if (target == ThemeTarget.WATCH) " and synced to watch" else " for phone map"
-            notify("Saved \"${name.trim()}\"$suffix")
-        } else {
-            notify("Enter a theme name first")
-        }
+    fun saveNewTheme(tokens: ThemeTokens, name: String, useOn: ThemeTarget?) = launch {
+        notify(if (studioRepo.saveNew(tokens, name, useOn)) "Saved \"${name.trim()}\"" else "Could not save the theme")
+    }
+
+    fun saveThemeChanges(tokens: ThemeTokens) = launch {
+        notify(if (studioRepo.saveChanges(tokens)) "Saved \"${tokens.label}\"" else "Could not save the theme")
     }
 
     fun refreshRegions() {
@@ -1049,6 +1043,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
                 radrConfirmed = node != null && radrNodes.isNotEmpty(),
             )
         }
+    }
+
+    // A watch in range has the current theme, so remember it for when the watch is away.
+    private fun rememberWatchTheme() = launch {
+        combine(_watchLink, studioRepo.state) { link, state -> link.connected && state.shownOnWatch != state.activeTokens }
+            .collect { isNew -> if (isNew) studioRepo.markShownOnWatch() }
     }
 
     fun forceWatchResync() {

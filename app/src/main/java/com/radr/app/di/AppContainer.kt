@@ -43,7 +43,6 @@ import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.settings.ThemeStudioRepository
-import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.LocationProvider
@@ -228,7 +227,7 @@ class AppContainer(
         transport = { sidecarTransport },
         scope = appScope,
         isActiveSessionRunning = { NavigationService.isRunning.value },
-        onWatchThemeSelected = { key -> themeStudioRepository.select(ThemeTarget.WATCH, key) },
+        onWatchThemeSelected = { key -> themeStudioRepository.selectFromWatch(key) },
         onWatchHudStyleSelected = { style ->
             settingsRepository.setHudStyle(style)
             true

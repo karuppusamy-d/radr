@@ -93,6 +93,7 @@ import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.DROPPED_PIN
@@ -125,6 +126,7 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.IdleTouchClock
 import com.radr.app.ui.settings.AccountSummary
+import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
 import com.radr.app.ui.title
@@ -147,7 +149,8 @@ import okhttp3.Call
 data class ExploreUiState(
     val settings: RadrSettings,
     val spec: MapRenderSpec,
-    val activePhoneThemeKey: String,
+    val studio: ThemeStudioState,
+    val watch: WatchPresence,
     val entitlement: EntitlementState,
     val showProBadgeForStudio: Boolean,
     val regionFiles: List<File>?,
@@ -858,7 +861,8 @@ fun ExploreScreen(
     if (showLayers) {
         MapLayersSheet(
             settings = state.settings,
-            themeKey = state.activePhoneThemeKey,
+            studio = state.studio,
+            watch = state.watch,
             showProBadgeForStudio = state.showProBadgeForStudio,
             actions = actions.layers.copy(
                 onOpenBasemaps = {

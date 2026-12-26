@@ -84,8 +84,10 @@ import com.radr.app.ui.settings.SettingsDiagnostics
 import com.radr.app.ui.settings.SettingsScreen
 import com.radr.app.ui.settings.SettingsSub
 import com.radr.app.ui.studio.StudioActions
+import com.radr.app.ui.studio.StudioDraft
 import com.radr.app.ui.studio.StudioScreen
 import com.radr.app.ui.studio.StudioUpgradeDialog
+import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.upgrade.UpgradeDialog
 import com.radr.app.ui.upgrade.UpgradeUiState
 import com.radr.app.ui.upgrade.canEnterStudio
@@ -105,6 +107,7 @@ enum class RadrTab(val title: String, val icon: ImageVector) {
 
 // Long enough for a first fix in the open, short enough not to look stuck under a roof.
 private const val FIRST_FIX_WAIT_MS = 5_000L
+private const val WATCH_CHECK_MS = 5_000L
 
 private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
 
@@ -181,6 +184,8 @@ fun RadrApp(
     val play = entitlement.channel == DistributionChannel.PLAY
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
+    // Kept here, so looking at another tab does not lose the colours being edited.
+    var studioDraft by rememberSaveable(stateSaver = StudioDraft.Saver) { mutableStateOf<StudioDraft?>(null) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
     // The region a guest asked for; the download starts once they are signed in.
     var pendingDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -208,8 +213,17 @@ fun RadrApp(
             library.consumeOpenAccountRequest()
         }
     }
+    // Theme Studio and Map layers say whether the watch is in range, and nothing announces that while the app is open.
+    LifecycleResumeEffect(Unit) {
+        val checks = scope.launch {
+            while (true) {
+                app.refreshWatchLink()
+                delay(WATCH_CHECK_MS)
+            }
+        }
+        onPauseOrDispose { checks.cancel() }
+    }
     LaunchedEffect(settingsSub) {
-        if (settingsSub == null || settingsSub == SettingsSub.WATCH) app.refreshWatchLink()
         if (settingsSub == SettingsSub.OFFLINE_MAPS) app.refreshRegions()
     }
 
@@ -363,12 +377,9 @@ fun RadrApp(
         settingsSub = sub
     }
 
-    fun openStudioWithGate() {
-        if (entitlement.canEnterStudio(settings.studioHonorUnlocked)) {
-            openSettings(SettingsSub.STUDIO)
-        } else {
-            showStudioUpgradeDialog = true
-        }
+    fun useTheme(target: ThemeTarget, key: String) {
+        if (target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+        app.selectTheme(target, key)
     }
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
@@ -525,6 +536,7 @@ fun RadrApp(
     val workPinUi = workPin?.let { pin ->
         PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point, pin.role, listNameById[pin.listId])
     }
+    val watch = WatchPresence.of(watchLink, studio)
     val showProBadgeForStudio = play && !entitlement.canEnterStudio(settings.studioHonorUnlocked)
     // The tabs would take the room an open sheet needs, and Back leads out of each of them.
     val hideBottomBar = tab == RadrTab.EXPLORE && (isNavigating || plan.destination != null || plan.isLocating || place != null || nearby != null)
@@ -558,7 +570,8 @@ fun RadrApp(
                     state = ExploreUiState(
                         settings = settings,
                         spec = mapSpec,
-                        activePhoneThemeKey = studio.phoneActiveKey,
+                        studio = studio,
+                        watch = watch,
                         showProBadgeForStudio = showProBadgeForStudio,
                         entitlement = entitlement,
                         regionFiles = regionFiles,
@@ -640,16 +653,13 @@ fun RadrApp(
                             onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify("Could not send the GPX file.") } },
                         ),
                         layers = MapLayerActions(
-                            onSelectTheme = { key ->
-                                app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
-                                app.selectTheme(ThemeTarget.PHONE, key)
-                            },
+                            onSelectTheme = ::useTheme,
                             onToggleCamera = { app.setCamera3d(!settings.camera3d) },
                             onToggleOverlay = app::toggleOverlay,
                             onApplyPreset = app::applyPreset,
                             onMirrorHazards = app::setMirrorHazards,
                             onOpenBasemaps = { openSettings(SettingsSub.BASEMAPS) },
-                            onOpenStudio = ::openStudioWithGate,
+                            onOpenStudio = { openSettings(SettingsSub.STUDIO) },
                         ),
                         mapPrompt = MapPromptActions(
                             onDownload = ::downloadRegion,
@@ -738,7 +748,7 @@ fun RadrApp(
                             actions = SettingsActions(
                                 onOpenSub = { settingsSub = it },
                                 onBack = { settingsSub = null },
-                                onOpenStudio = ::openStudioWithGate,
+                                onOpenStudio = { openSettings(SettingsSub.STUDIO) },
                                 onOpenPlans = openPlans,
                                 onImportGpx = ::importGpx,
                                 onShowSafetyNotice = { showSafety = true },
@@ -847,19 +857,24 @@ fun RadrApp(
                             studioContent = {
                                 StudioScreen(
                                     studio = studio,
+                                    watch = watch,
+                                    hudStyle = settings.hudStyle,
+                                    canEdit = entitlement.canEnterStudio(settings.studioHonorUnlocked),
+                                    draft = studioDraft,
                                     actions = StudioActions(
-                                        onSelect = { target, key ->
-                                            if (target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
-                                            app.selectTheme(target, key)
+                                        onUse = ::useTheme,
+                                        onUseBoth = { key ->
+                                            app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                                            app.selectThemeOnBoth(key)
                                         },
-                                        onEdit = { target, tokens ->
-                                            if (target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
-                                            app.editTheme(target, tokens)
+                                        onSaveNew = { draft, name, use ->
+                                            if (draft.target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                                            app.saveNewTheme(draft.tokens, name, draft.target.takeIf { use })
                                         },
-                                        onSave = app::saveCustomTheme,
+                                        onSaveChanges = { app.saveThemeChanges(it.tokens) },
                                         onDelete = app::deleteCustomTheme,
-                                        onReset = app::resetTheme,
-                                        onCopyToOther = app::copyThemeToOther,
+                                        onAskToUpgrade = { showStudioUpgradeDialog = true },
+                                        onDraft = { studioDraft = it },
                                     ),
                                     contentPadding = innerPadding,
                                     onBack = { settingsSub = null },
