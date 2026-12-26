@@ -1056,7 +1056,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
         val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
         if (name == null && it.arrivesAtStop) "Arrive at stop" else RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
     } ?: "Waiting for first fix"
-    Surface(shape = RoundedCornerShape(22.dp), color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.medium, color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.16f)),

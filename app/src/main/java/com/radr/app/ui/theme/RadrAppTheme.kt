@@ -1,7 +1,9 @@
 package com.radr.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -10,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.radr.app.data.settings.AppSeed
 
 // Warn tones are not part of the M3 scheme; off-route and offline banners need them in both modes.
@@ -138,6 +141,15 @@ private fun extendedColors(dark: Boolean) = if (dark) {
     RadrExtendedColors(Color(0xFFA05D22), Color(0xFFFFFFFF), Color(0xFFF9EDE2), Color(0xFF4C2A0C), Color(0xCCFAFBFD))
 }
 
+// One set of corners for every screen: 14 for text fields and tiles, 18 for cards, 24 for sheets and dialogs. Text fields take extraSmall on their own.
+val RadrShapes = Shapes(
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
 @Composable
 fun RadrAppTheme(
     dark: Boolean,
@@ -147,6 +159,6 @@ fun RadrAppTheme(
     val scheme = remember(dark, seed) { radrColorScheme(dark, seed) }
     val extended = remember(dark) { extendedColors(dark) }
     CompositionLocalProvider(LocalRadrColors provides extended) {
-        MaterialTheme(colorScheme = scheme, typography = Typography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = Typography, shapes = RadrShapes, content = content)
     }
 }

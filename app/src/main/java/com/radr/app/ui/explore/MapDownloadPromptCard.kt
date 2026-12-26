@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -99,7 +98,7 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
 private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
         contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
         border = if (selected) BorderStroke(1.dp, scheme.primary) else null,

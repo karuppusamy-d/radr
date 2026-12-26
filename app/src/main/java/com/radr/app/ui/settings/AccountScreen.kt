@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -278,7 +277,6 @@ private fun SignedOutAccount(
         FilledTonalButton(
             onClick = actions.onContinueAsGuest,
             enabled = !busy,
-            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
@@ -429,7 +427,6 @@ fun AuthGateScreen(
                 FilledTonalButton(
                     onClick = onContinueAsGuest,
                     enabled = !busy,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
@@ -565,7 +562,7 @@ private fun EmailVerificationCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
@@ -605,7 +602,6 @@ private fun EmailVerificationCard(
             Button(
                 onClick = onCheckVerification,
                 enabled = !busy,
-                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -623,7 +619,6 @@ private fun EmailVerificationCard(
                 FilledTonalButton(
                     onClick = onResend,
                     enabled = !busy,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("Resend email")
@@ -631,7 +626,6 @@ private fun EmailVerificationCard(
                 OutlinedButton(
                     onClick = onCancel,
                     enabled = !busy,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("Use another")
@@ -653,13 +647,11 @@ private fun EmailVerificationCard(
                         label = { Text("Verification link or code") },
                         placeholder = { Text("Paste link from email") },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     FilledTonalButton(
                         onClick = { onApplyCode(codeInput) },
                         enabled = !busy && codeInput.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Verify in-app")
@@ -705,11 +697,10 @@ private fun InAppPasswordResetCard(
     val resendTargetEmail = resolvePasswordResetResendEmail(state, email)
     val passwordsMatch = confirmPassword.isEmpty() || newPassword == confirmPassword
     val canConfirm = !busy && effectiveCode.isNotBlank() && newPassword.length >= 6 && newPassword == confirmPassword
-    val fieldShape = RoundedCornerShape(14.dp)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
@@ -757,7 +748,6 @@ private fun InAppPasswordResetCard(
                     placeholder = { Text("rider@example.com") },
                     leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = fieldShape,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         if (!busy && email.isNotBlank()) {
@@ -774,7 +764,6 @@ private fun InAppPasswordResetCard(
                         onSendResetEmail(email)
                     },
                     enabled = !busy && email.isNotBlank(),
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -804,7 +793,6 @@ private fun InAppPasswordResetCard(
                         label = { Text("Reset link or code from email") },
                         placeholder = { Text("Open link in Radr or paste here") },
                         singleLine = true,
-                        shape = fieldShape,
                         trailingIcon = {
                             if (codeInput.isNotBlank()) {
                                 TextButton(onClick = { onVerifyCode(codeInput) }, enabled = !busy) {
@@ -824,7 +812,6 @@ private fun InAppPasswordResetCard(
                     label = { Text("New password") },
                     leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = fieldShape,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
@@ -851,7 +838,6 @@ private fun InAppPasswordResetCard(
                     label = { Text("Confirm new password") },
                     leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = fieldShape,
                     isError = !passwordsMatch,
                     supportingText = if (!passwordsMatch) {
                         { Text("Passwords do not match") }
@@ -875,7 +861,6 @@ private fun InAppPasswordResetCard(
                         onConfirmReset(effectiveCode, newPassword)
                     },
                     enabled = canConfirm,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -918,7 +903,7 @@ private fun GoogleSignInButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
@@ -1025,7 +1010,6 @@ private fun FirebaseEmailPasswordCard(
         email.isNotBlank() &&
         password.length >= 6 &&
         (!createMode || password == confirmPassword)
-    val fieldShape = RoundedCornerShape(14.dp)
 
     fun submit() {
         if (!canSubmit) return
@@ -1039,7 +1023,7 @@ private fun FirebaseEmailPasswordCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
@@ -1067,7 +1051,6 @@ private fun FirebaseEmailPasswordCard(
                     label = { Text("Rider name (optional)") },
                     leadingIcon = { Icon(RadrIcons.User, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
-                    shape = fieldShape,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
                         imeAction = ImeAction.Next,
@@ -1084,7 +1067,6 @@ private fun FirebaseEmailPasswordCard(
                 placeholder = { Text("rider@example.com") },
                 leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = fieldShape,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                 modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1078,6 @@ private fun FirebaseEmailPasswordCard(
                 label = { Text("Password") },
                 leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
-                shape = fieldShape,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
@@ -1135,7 +1116,6 @@ private fun FirebaseEmailPasswordCard(
                         label = { Text("Confirm password") },
                         leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         singleLine = true,
-                        shape = fieldShape,
                         isError = !passwordsMatch,
                         supportingText = if (!passwordsMatch) {
                             { Text("Passwords do not match") }
@@ -1171,7 +1151,6 @@ private fun FirebaseEmailPasswordCard(
             Button(
                 onClick = ::submit,
                 enabled = canSubmit,
-                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -1205,7 +1184,7 @@ private fun FirebaseEmailPasswordCard(
                         "Add FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties to enable Sign in with Google."
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1240,7 +1219,7 @@ private fun AuthModeSwitcher(
     onSelect: (Boolean) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1278,7 +1257,7 @@ private fun AuthModeTab(
     Box(
         modifier = modifier
             .height(40.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(bg)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
@@ -1301,7 +1280,7 @@ private fun AuthStatusBanner(
     val container = if (isInfo) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer
     val content = if (isInfo) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = container,
         modifier = Modifier.fillMaxWidth(),
     ) {
