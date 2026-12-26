@@ -75,7 +75,6 @@ import com.radr.core.protocol.WatchHudStyle
 internal fun EditColoursScreen(
     draft: StudioDraft,
     studio: ThemeStudioState,
-    canUse: Boolean,
     hudStyle: WatchHudStyle,
     actions: StudioActions,
     onSaved: (key: String) -> Unit,
@@ -106,7 +105,7 @@ internal fun EditColoursScreen(
         )
         ThemeSample(
             draft.target,
-            draft.tokens,
+            draft.preview,
             if (unseen) WatchHudStyle.CHASE_RADAR_3D else hudStyle,
             tag = if (unseen) "Shown on the radar" else "Your changes",
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -144,8 +143,7 @@ internal fun EditColoursScreen(
                 OutlinedButton(onClick = { askName = true }, enabled = ready, contentPadding = PAIRED_BUTTON_PADDING, modifier = button) { ButtonLabel("Save as new") }
                 Button(
                     onClick = {
-                        actions.onSaveChanges(draft)
-                        onSaved(draft.base.id)
+                        actions.onSaveChanges(draft) { onSaved(draft.base.id) }
                     },
                     enabled = ready && draft.isChanged,
                     contentPadding = PAIRED_BUTTON_PADDING,
@@ -160,12 +158,11 @@ internal fun EditColoursScreen(
     if (askName) {
         SaveThemeSheet(
             studio = studio,
-            saveLabel = if (canUse) "Save and use on ${draft.target.device}" else "Save",
+            saveLabel = "Save and use on ${draft.target.device}",
             onSave = { name ->
                 askName = false
                 val key = ThemeStudioReducer.keyFor(studio, name)
-                actions.onSaveNew(draft, name, canUse)
-                onSaved(key)
+                actions.onSaveNew(draft, name) { onSaved(key) }
             },
             onDismiss = { askName = false },
         )

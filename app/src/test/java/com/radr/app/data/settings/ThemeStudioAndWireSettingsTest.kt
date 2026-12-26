@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.radr.app.sidecar.SidecarStatePublisher
+import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.ThemeTokens
@@ -108,7 +109,7 @@ class ThemeStudioAndWireSettingsTest {
 
         repo.select(ThemeTarget.WATCH, ThemeId.LAPIS.name)
         assertEquals(second, repo.state.first().shownOnWatch)
-        repo.markShownOnWatch()
+        repo.markShownOnWatch(ThemeCatalog.forThemeId(ThemeId.LAPIS))
         assertEquals("Lapis", repo.state.first().shownOnWatch?.label)
     }
 
@@ -230,5 +231,28 @@ class ThemeStudioAndWireSettingsTest {
 
         repo.setRideOnLockScreen(false)
         assertFalse(repo.settings.first().rideOnLockScreen)
+    }
+
+    @Test
+    fun themesAndUnsavedColoursFromTheLastVersionAreStillThere() = runTest {
+        val store = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "last-version.preferences_pb") },
+        )
+        val saved = second.copy(id = "CUSTOM_COAST", label = "Coast")
+        val unsaved = second.copy(id = ThemeTokens.UNSAVED_CUSTOM_ID, label = "Custom", hudAccent = "#ABCDEF")
+        store.edit {
+            it[stringPreferencesKey("theme_custom_list")] = SidecarJson.encodeToString(listOf(saved))
+            it[stringPreferencesKey("theme_active_key")] = saved.id
+            it[stringPreferencesKey("phone_theme_active_key")] = unsaved.id
+            it[stringPreferencesKey("phone_theme_edited_tokens")] = SidecarJson.encodeToString(unsaved)
+        }
+        val state = ThemeStudioRepository(store).state.first()
+        assertEquals("Coast", state.activeTokens.label)
+        assertEquals(listOf(saved.id), state.customThemes.map { it.id })
+        assertEquals("#ABCDEF", state.phoneActiveTokens.hudAccent)
+        // Only the phone has unsaved colours, so only its list starts with them.
+        assertEquals(unsaved.id, state.themesFor(ThemeTarget.PHONE).first().id)
+        assertEquals(state.allThemes, state.themesFor(ThemeTarget.WATCH))
     }
 }

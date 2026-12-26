@@ -1,6 +1,10 @@
 package com.radr.app.ui.studio
 
+import com.radr.app.data.settings.ThemeStudioReducer
+import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.map.MapTokenPaint
+import com.radr.app.map.RadrMapLayers
 import com.radr.core.protocol.ThemeCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,5 +57,14 @@ class ThemeEditingTest {
         assertFalse(draft.isOwnTheme)
         assertTrue(draft.copy(tokens = draft.tokens.copy(hudAccent = "#ABCDEF")).isChanged)
         assertTrue(StudioDraft(ThemeTarget.PHONE, ThemeCatalog.DEFAULT.copy(id = "CUSTOM_COAST")).isOwnTheme)
+    }
+
+    @Test
+    fun thePreviewHasTheColoursTheSavedThemeWillHave() {
+        listOf(ThemeCatalog.DEFAULT_PHONE_DARK, ThemeCatalog.DEFAULT_PHONE_LIGHT).forEach { atlas ->
+            val draft = StudioDraft(ThemeTarget.PHONE, atlas)
+            val saved = ThemeStudioReducer.saveNew(ThemeStudioState(), draft.tokens, "Mine", ThemeTarget.PHONE)!!.phoneActiveTokens
+            listOf(RadrMapLayers.LANDUSE, RadrMapLayers.BUILDINGS_3D).forEach { assertEquals(MapTokenPaint.paintFor(it, saved), MapTokenPaint.paintFor(it, draft.preview)) }
+        }
     }
 }

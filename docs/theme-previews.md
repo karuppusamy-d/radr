@@ -16,6 +16,8 @@ Every place that offers a theme shows a picture of it in use, so a rider can tel
 - A tap only previews. **Use on phone** or **Use on watch** applies the theme, and **Compare with current** switches the sample back and forth.
 - The menu has **Use on phone and watch** and **Delete this theme**.
 - The status line says what the watch really shows: on your watch now, waiting for your watch, out of range, or no watch connected yet. A theme picked while the watch is away is sent when it returns.
+- Before a watch has ever been connected, a watch theme can still be chosen for later.
+- A quick preset such as Daylight draws the map in its own colours. The theme then no longer counts as in use, and **Use on phone** brings its colours back.
 - Looking and picking are free. Only **Edit colours** shows the Radr Pro prompt, which can be skipped.
 
 ### Editing colours

@@ -106,6 +106,9 @@ data class StudioDraft(val target: ThemeTarget, val base: ThemeTokens, val token
     val isChanged: Boolean get() = tokens != base
     val isOwnTheme: Boolean get() = base.id.startsWith(ThemeTokens.CUSTOM_PREFIX)
 
+    // The Atlas themes get park and building colours by their name, which a saved copy no longer has.
+    val preview: ThemeTokens get() = if (isOwnTheme) tokens else tokens.copy(id = ThemeTokens.UNSAVED_CUSTOM_ID)
+
     companion object {
         val Saver: Saver<StudioDraft?, Any> = Saver(
             save = { draft -> draft?.let { arrayListOf(it.target.name, SidecarJson.encodeToString(it.base), SidecarJson.encodeToString(it.tokens)) } },

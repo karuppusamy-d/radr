@@ -1,5 +1,6 @@
 package com.radr.app.ui.studio
 
+import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.ui.WatchLinkStatus
@@ -15,15 +16,18 @@ class GalleryViewTest {
     private val fresh = ThemeStudioState()
     private val synced = fresh.copy(shownOnWatch = fresh.activeTokens)
 
-    private fun view(studio: ThemeStudioState, watch: WatchPresence, target: ThemeTarget = ThemeTarget.WATCH, shown: String? = null) =
-        GalleryView.of(studio, target, shown?.let { studio.themeFor(target, it) } ?: studio.activeTokensFor(target), watch)
+    private fun view(studio: ThemeStudioState, watch: WatchPresence, target: ThemeTarget = ThemeTarget.WATCH, shown: String? = null, baseStyle: MapBaseStyle = MapBaseStyle.OLED_STEALTH) =
+        GalleryView.of(studio, target, shown?.let { studio.themeFor(target, it) } ?: studio.activeTokensFor(target), watch, baseStyle)
 
     @Test
     fun presenceRemembersAWatchThatWasHereBefore() {
         assertEquals(WatchPresence.NEVER, WatchPresence.of(WatchLinkStatus(checked = true), fresh))
         assertEquals(WatchPresence.AWAY, WatchPresence.of(WatchLinkStatus(checked = true), synced))
         assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(), synced))
-        assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(checked = true, connected = true), fresh))
+        assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(checked = true, connected = true, radrConfirmed = true), fresh))
+        // A paired watch that has never had Radr shows none of its themes.
+        assertEquals(WatchPresence.NEVER, WatchPresence.of(WatchLinkStatus(checked = true, connected = true), fresh))
+        assertEquals(WatchPresence.AWAY, WatchPresence.of(WatchLinkStatus(checked = true, connected = true), synced))
     }
 
     @Test
@@ -36,11 +40,21 @@ class GalleryViewTest {
     }
 
     @Test
-    fun withoutAWatchNothingCanBeUsedThere() {
+    fun aWatchThemeCanBeChosenBeforeAWatchConnects() {
         val other = view(fresh, WatchPresence.NEVER, shown = voltage.id)
         assertEquals("No watch connected yet", other.status)
-        assertFalse(other.canUse)
+        assertTrue(other.canUse)
         assertFalse(other.canCompare)
+        assertEquals("Chosen", view(fresh, WatchPresence.NEVER).useLabel)
+    }
+
+    @Test
+    fun aQuickPresetLeavesNoThemeInUseOnThePhone() {
+        val preset = view(fresh, WatchPresence.NEVER, ThemeTarget.PHONE, baseStyle = MapBaseStyle.DAY_CONTRAST)
+        assertEquals("A quick preset changed its colours", preset.status)
+        assertEquals("Use on phone", preset.useLabel)
+        assertTrue(preset.canUse)
+        assertEquals("In use", view(synced, WatchPresence.CONNECTED, baseStyle = MapBaseStyle.DAY_CONTRAST).useLabel)
     }
 
     @Test

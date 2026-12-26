@@ -139,7 +139,8 @@ fun ThemeGrid(
     target: ThemeTarget,
     studio: ThemeStudioState,
     hudStyle: WatchHudStyle,
-    selectedKey: String,
+    selectedKey: String?,
+    inUseKey: String?,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -149,7 +150,8 @@ fun ThemeGrid(
     // Opens with the chosen theme in view. My themes start after the built-in ones and their own heading.
     val start = remember(target) {
         val i = builtIn.indexOfFirst { it.id == selectedKey }
-        if (i >= 0) i else builtIn.size + 1 + own.indexOfFirst { it.id == selectedKey }
+        val mine = own.indexOfFirst { it.id == selectedKey }
+        if (mine >= 0) builtIn.size + 1 + mine else i
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(THEME_COLUMNS),
@@ -160,7 +162,7 @@ fun ThemeGrid(
         modifier = modifier.selectableGroup().semantics { contentDescription = "${target.label} themes" },
     ) {
         items(builtIn, key = { it.id }) { theme ->
-            ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == studio.activeKeyFor(target), { onPick(theme.id) })
+            ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == inUseKey, { onPick(theme.id) })
         }
         if (own.isNotEmpty()) {
             item(key = "my-themes", span = { GridItemSpan(maxLineSpan) }) {
@@ -174,7 +176,7 @@ fun ThemeGrid(
                 }
             }
             items(own, key = { it.id }) { theme ->
-                ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == studio.activeKeyFor(target), { onPick(theme.id) })
+                ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == inUseKey, { onPick(theme.id) })
             }
         }
     }

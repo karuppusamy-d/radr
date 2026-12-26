@@ -1,0 +1,27 @@
+package com.radr.app.ui
+
+import com.radr.app.data.settings.ThemeStudioState
+import com.radr.core.protocol.ThemeTokens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+private const val SEND_TIME_MS = 1_500L
+
+// Remembers what the watch shows for when it is away. The last link check can be seconds old, so a theme counts only once a new check, made after it was sent, still finds Radr on the watch.
+internal suspend fun rememberShownTheme(
+    link: Flow<WatchLinkStatus>,
+    studio: Flow<ThemeStudioState>,
+    checkAgain: suspend () -> WatchLinkStatus,
+    markShown: suspend (ThemeTokens) -> Unit,
+) {
+    combine(link, studio) { now, state -> state.activeTokens.takeIf { now.radrConfirmed && it != state.shownOnWatch } }
+        .distinctUntilChanged()
+        .collectLatest { sent ->
+            if (sent == null) return@collectLatest
+            delay(SEND_TIME_MS)
+            if (checkAgain().radrConfirmed) markShown(sent)
+        }
+}

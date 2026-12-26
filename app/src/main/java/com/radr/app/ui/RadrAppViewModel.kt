@@ -98,6 +98,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import java.io.File
+import java.io.IOException
 
 data class SearchState(
     val query: String = "",
@@ -906,12 +907,19 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun selectThemeOnBoth(key: String) = launch { if (studioRepo.selectBoth(key)) notify("Used on your phone and watch") }
     fun deleteCustomTheme(key: String) = launch { studioRepo.deleteCustom(key) }
 
-    fun saveNewTheme(tokens: ThemeTokens, name: String, useOn: ThemeTarget?) = launch {
-        notify(if (studioRepo.saveNew(tokens, name, useOn)) "Saved \"${name.trim()}\"" else "Could not save the theme")
-    }
+    fun saveNewTheme(tokens: ThemeTokens, name: String, useOn: ThemeTarget?, onSaved: () -> Unit) =
+        saveTheme(name.trim(), onSaved) { studioRepo.saveNew(tokens, name, useOn) }
 
-    fun saveThemeChanges(tokens: ThemeTokens) = launch {
-        notify(if (studioRepo.saveChanges(tokens)) "Saved \"${tokens.label}\"" else "Could not save the theme")
+    fun saveThemeChanges(tokens: ThemeTokens, onSaved: () -> Unit) = saveTheme(tokens.label, onSaved) { studioRepo.saveChanges(tokens) }
+
+    private fun saveTheme(label: String, onSaved: () -> Unit, save: suspend () -> Boolean) = launch {
+        val saved = try {
+            save()
+        } catch (_: IOException) {
+            false
+        }
+        if (saved) onSaved()
+        notify(if (saved) "Saved \"$label\"" else "Could not save the theme")
     }
 
     fun refreshRegions() {
@@ -1025,31 +1033,31 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshWatchLink() {
-        viewModelScope.launch {
-            val app = getApplication<Application>()
-            val radrNodes = runCatching {
-                Wearable.getCapabilityClient(app)
-                    .getCapability(SidecarCapabilities.WATCH, CapabilityClient.FILTER_REACHABLE)
-                    .await()
-                    .nodes
-            }.getOrDefault(emptySet())
-            // Mirrors the transport fallback: GMS capability replication can lag on emulators and fresh installs.
-            val nodes = radrNodes.ifEmpty { runCatching { Wearable.getNodeClient(app).connectedNodes.await() }.getOrDefault(emptyList()) }
-            val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
-            _watchLink.value = WatchLinkStatus(
-                checked = true,
-                connected = node != null,
-                nodeName = node?.displayName,
-                radrConfirmed = node != null && radrNodes.isNotEmpty(),
-            )
-        }
+        viewModelScope.launch { checkWatchLink() }
     }
 
-    // A watch in range has the current theme, so remember it for when the watch is away.
-    private fun rememberWatchTheme() = launch {
-        combine(_watchLink, studioRepo.state) { link, state -> link.connected && state.shownOnWatch != state.activeTokens }
-            .collect { isNew -> if (isNew) studioRepo.markShownOnWatch() }
+    private suspend fun checkWatchLink(): WatchLinkStatus {
+        val app = getApplication<Application>()
+        val radrNodes = runCatching {
+            Wearable.getCapabilityClient(app)
+                .getCapability(SidecarCapabilities.WATCH, CapabilityClient.FILTER_REACHABLE)
+                .await()
+                .nodes
+        }.getOrDefault(emptySet())
+        // Mirrors the transport fallback: GMS capability replication can lag on emulators and fresh installs.
+        val nodes = radrNodes.ifEmpty { runCatching { Wearable.getNodeClient(app).connectedNodes.await() }.getOrDefault(emptyList()) }
+        val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
+        val link = WatchLinkStatus(
+            checked = true,
+            connected = node != null,
+            nodeName = node?.displayName,
+            radrConfirmed = node != null && radrNodes.isNotEmpty(),
+        )
+        _watchLink.value = link
+        return link
     }
+
+    private fun rememberWatchTheme() = launch { rememberShownTheme(_watchLink, studioRepo.state, ::checkWatchLink, studioRepo::markShownOnWatch) }
 
     fun forceWatchResync() {
         viewModelScope.launch {

@@ -56,14 +56,14 @@ data class ThemeStudioState(
         ThemeTarget.WATCH -> isUnsavedEdit
     }
 
-    fun themesFor(target: ThemeTarget): List<ThemeTokens> = when (target) {
-        ThemeTarget.PHONE -> allPhoneThemes
-        ThemeTarget.WATCH -> allThemes
-    }
+    // Edits an older version left unsaved come first, or the rider could not see what is in use.
+    fun themesFor(target: ThemeTarget): List<ThemeTokens> =
+        listOf(activeTokensFor(target)).filter { isUnsavedFor(target) } + when (target) {
+            ThemeTarget.PHONE -> allPhoneThemes
+            ThemeTarget.WATCH -> allThemes
+        }
 
-    // Every theme that can be previewed for the target, including edits an older version left unsaved.
-    fun themeFor(target: ThemeTarget, key: String): ThemeTokens? =
-        activeTokensFor(target).takeIf { key == activeKeyFor(target) } ?: themesFor(target).firstOrNull { it.id == key }
+    fun themeFor(target: ThemeTarget, key: String): ThemeTokens? = themesFor(target).firstOrNull { it.id == key }
 
     fun toWire(timestampMs: Long): ThemeTokensPayload = ThemeTokensPayload(
         activeThemeKey = activeKey,
@@ -176,8 +176,8 @@ class ThemeStudioRepository(
         update { ThemeStudioReducer.deleteCustom(it, key) }
     }
 
-    suspend fun markShownOnWatch() {
-        update { state -> if (state.shownOnWatch == state.activeTokens) null else state.copy(shownOnWatch = state.activeTokens) }
+    suspend fun markShownOnWatch(tokens: ThemeTokens) {
+        update { state -> if (state.shownOnWatch == tokens) null else state.copy(shownOnWatch = tokens) }
     }
 
     // Automatically swaps Atlas Day and Atlas Night when the rider toggles light/dark app mode.

@@ -93,6 +93,8 @@ See `docs/ride-notifications-and-shared-places.md`.
 
 - [ ] Try the watch theme switcher on a real watch: swipe, crown, the wait for the phone's answer, and closing at 8 km/h (`wear/src/main/java/com/radr/app/presentation/ThemeSwitcher.kt`, `docs/theme-previews.md`).
 - [ ] Try the two-finger tilt on a real phone while the map follows a ride (`app/src/main/java/com/radr/app/map/TwoFingerTilt.kt`).
+- [ ] Add tests for sending a theme again during a ride (`app/src/main/java/com/radr/app/navigation/NavigationService.kt`), and for the comparison in Theme Studio ending when a watch comes back (`app/src/main/java/com/radr/app/ui/studio/StudioScreen.kt`). The second needs a Compose test on a device.
+- [ ] Have the watch confirm the theme it shows. The phone now takes it from the watch being in range just after sending, so a watch that leaves at that moment can be shown with the wrong theme (`app/src/main/java/com/radr/app/ui/WatchThemeMemory.kt`).
 - [ ] Send the watch's screen shape to the phone, so previews are square for square watches (`app/src/main/java/com/radr/app/ui/studio/ThemePictures.kt`).
 
 ### M3 - Offline Valhalla NDK (:offline-valhalla)

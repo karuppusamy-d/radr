@@ -69,6 +69,7 @@ import com.radr.app.ui.components.SyncTone
 import com.radr.app.ui.studio.ThemeGrid
 import com.radr.app.ui.studio.ThemeTile
 import com.radr.app.ui.studio.WatchPresence
+import com.radr.app.ui.studio.keyInUse
 import com.radr.app.ui.studio.watchStatus
 import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.collectLatest
@@ -132,7 +133,8 @@ internal fun MapLayersSheet(
                     target,
                     studio,
                     settings.hudStyle,
-                    studio.activeKeyFor(target),
+                    selectedKey = studio.keyInUse(target, settings.mapBaseStyle),
+                    inUseKey = studio.keyInUse(target, settings.mapBaseStyle),
                     onPick = { actions.onSelectTheme(target, it) },
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp + navigationBarHeight()),
                 )
@@ -178,12 +180,13 @@ private fun LayerList(
         details.chunked(if (LocalDensity.current.fontScale > 1.3f) 2 else 3).forEach { row ->
             Row(inset.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { DetailTileCard(it, Modifier.weight(1f)) } }
         }
-        ThemeStrip(ThemeTarget.PHONE, "Phone map", studio.phoneActiveTokens.label, studio, settings.hudStyle, actions, onShowAll)
+        val phoneKey = studio.keyInUse(ThemeTarget.PHONE, settings.mapBaseStyle)
+        ThemeStrip(ThemeTarget.PHONE, "Phone map", if (phoneKey == null) "Colours from a quick preset" else studio.phoneActiveTokens.label, studio, phoneKey, settings.hudStyle, actions, onShowAll)
         if (watch == WatchPresence.NEVER) {
-            RadrListItem("Watch theme", subtitle = "No watch connected yet. See Settings, Watch.", leadingIcon = RadrIcons.Watch)
+            RadrListItem("Watch theme", subtitle = "No watch connected yet. Choose one for later.", leadingIcon = RadrIcons.Watch, onClick = { onShowAll(ThemeTarget.WATCH) })
         } else {
             val status = if (watch == WatchPresence.AWAY) studio.watchStatus(watch) else studio.activeTokens.label
-            ThemeStrip(ThemeTarget.WATCH, "Watch theme", status, studio, settings.hudStyle, actions, onShowAll)
+            ThemeStrip(ThemeTarget.WATCH, "Watch theme", status, studio, studio.activeKey, settings.hudStyle, actions, onShowAll)
         }
         RadrListItem(
             title = "More map settings",
@@ -203,12 +206,12 @@ private fun ThemeStrip(
     title: String,
     status: String,
     studio: ThemeStudioState,
+    active: String?,
     hudStyle: WatchHudStyle,
     actions: MapLayerActions,
     onShowAll: (ThemeTarget) -> Unit,
 ) {
     val themes = studio.themesFor(target)
-    val active = studio.activeKeyFor(target)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (themes.indexOfFirst { it.id == active } - 1).coerceAtLeast(0))
     // The theme can also change on the watch while this is open.
     LaunchedEffect(active) {

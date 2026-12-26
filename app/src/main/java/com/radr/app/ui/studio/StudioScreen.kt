@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
@@ -51,9 +52,9 @@ import com.radr.core.protocol.WatchHudStyle
 data class StudioActions(
     val onUse: (ThemeTarget, String) -> Unit,
     val onUseBoth: (String) -> Unit,
-    // The last value is false when there is no watch to use the theme on yet.
-    val onSaveNew: (StudioDraft, name: String, use: Boolean) -> Unit,
-    val onSaveChanges: (StudioDraft) -> Unit,
+    // onSaved runs only once the theme is stored, so a failed save keeps the draft open.
+    val onSaveNew: (StudioDraft, name: String, onSaved: () -> Unit) -> Unit,
+    val onSaveChanges: (StudioDraft, onSaved: () -> Unit) -> Unit,
     val onDelete: (String) -> Unit,
     val onAskToUpgrade: () -> Unit,
     val onDraft: (StudioDraft?) -> Unit,
@@ -64,6 +65,7 @@ data class StudioActions(
 fun StudioScreen(
     studio: ThemeStudioState,
     watch: WatchPresence,
+    baseStyle: MapBaseStyle,
     hudStyle: WatchHudStyle,
     canEdit: Boolean,
     draft: StudioDraft?,
@@ -79,7 +81,6 @@ fun StudioScreen(
         EditColoursScreen(
             draft = draft,
             studio = studio,
-            canUse = draft.target == ThemeTarget.PHONE || watch != WatchPresence.NEVER,
             hudStyle = hudStyle,
             actions = actions,
             onSaved = { key ->
@@ -94,6 +95,7 @@ fun StudioScreen(
         ThemeGallery(
             studio = studio,
             watch = watch,
+            baseStyle = baseStyle,
             hudStyle = hudStyle,
             canEdit = canEdit,
             target = target,
@@ -116,6 +118,7 @@ fun StudioScreen(
 private fun ThemeGallery(
     studio: ThemeStudioState,
     watch: WatchPresence,
+    baseStyle: MapBaseStyle,
     hudStyle: WatchHudStyle,
     canEdit: Boolean,
     target: ThemeTarget,
@@ -130,9 +133,11 @@ private fun ThemeGallery(
     val current = studio.activeTokensFor(target)
     // A theme saved a moment ago may not be in the list yet, and a deleted one no longer is.
     val shown = picked?.let { studio.themeFor(target, it) } ?: current
-    val view = GalleryView.of(studio, target, shown, watch)
-    var comparing by rememberSaveable(target, shown.id, view.canUse) { mutableStateOf(false) }
-    val onDevice = if (target == ThemeTarget.WATCH) studio.shownOnWatch ?: current else current
+    val view = GalleryView.of(studio, target, shown, watch, baseStyle)
+    var wantsCompare by rememberSaveable(target, shown.id, view.canCompare) { mutableStateOf(false) }
+    // A watch that comes back takes the theme, and then there is nothing left to compare.
+    val comparing = wantsCompare && view.canCompare
+    val onDevice = if (target == ThemeTarget.WATCH) studio.shownOnWatch ?: current else baseStyle.applyTo(current)
     var showMenu by remember { mutableStateOf(false) }
     var showFull by rememberSaveable { mutableStateOf(false) }
     var editAfterUpgrade by rememberSaveable(target, shown.id) { mutableStateOf(false) }
@@ -163,7 +168,7 @@ private fun ThemeGallery(
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
                             text = { Text("Use on phone and watch") },
-                            enabled = !comparing && watch != WatchPresence.NEVER && studio.allThemes.any { it.id == shown.id },
+                            enabled = !comparing && studio.allThemes.any { it.id == shown.id },
                             onClick = {
                                 showMenu = false
                                 actions.onUseBoth(shown.id)
@@ -208,11 +213,11 @@ private fun ThemeGallery(
                 )
             }
             if (view.canCompare) {
-                FilterChip(selected = comparing, onClick = { comparing = !comparing }, label = { Text(if (comparing) "Back to preview" else "Compare with current") })
+                FilterChip(selected = comparing, onClick = { wantsCompare = !comparing }, label = { Text(if (comparing) "Back to preview" else "Compare with current") })
             }
         }
         key(target) {
-            ThemeGrid(target, studio, hudStyle, shown.id, onPick = { onPick(it) }, Modifier.weight(1f), PaddingValues(horizontal = 12.dp, vertical = 4.dp))
+            ThemeGrid(target, studio, hudStyle, shown.id, studio.keyInUse(target, baseStyle), onPick = { onPick(it) }, Modifier.weight(1f), PaddingValues(horizontal = 12.dp, vertical = 4.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = ::edit, enabled = !comparing, contentPadding = PAIRED_BUTTON_PADDING, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {

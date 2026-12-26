@@ -858,6 +858,7 @@ fun RadrApp(
                                 StudioScreen(
                                     studio = studio,
                                     watch = watch,
+                                    baseStyle = settings.mapBaseStyle,
                                     hudStyle = settings.hudStyle,
                                     canEdit = entitlement.canEnterStudio(settings.studioHonorUnlocked),
                                     draft = studioDraft,
@@ -867,11 +868,11 @@ fun RadrApp(
                                             app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
                                             app.selectThemeOnBoth(key)
                                         },
-                                        onSaveNew = { draft, name, use ->
+                                        onSaveNew = { draft, name, onSaved ->
                                             if (draft.target == ThemeTarget.PHONE) app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
-                                            app.saveNewTheme(draft.tokens, name, draft.target.takeIf { use })
+                                            app.saveNewTheme(draft.tokens, name, draft.target, onSaved)
                                         },
-                                        onSaveChanges = { app.saveThemeChanges(it.tokens) },
+                                        onSaveChanges = { draft, onSaved -> app.saveThemeChanges(draft.tokens, onSaved) },
                                         onDelete = app::deleteCustomTheme,
                                         onAskToUpgrade = { showStudioUpgradeDialog = true },
                                         onDraft = { studioDraft = it },
