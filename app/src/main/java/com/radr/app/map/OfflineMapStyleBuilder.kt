@@ -105,7 +105,7 @@ object OfflineMapStyleBuilder {
     private val MEDIUM_ROAD_DETAILS = listOf("secondary", "secondary_link", "tertiary", "tertiary_link")
 
     private const val BUILDING_FALLBACK_HEIGHT_M = 8
-    private const val TAG_OPENFREEMAP = "ofm"
+    internal const val TAG_OPENFREEMAP = "ofm"
 
     fun pmtilesSourceUrl(file: File): String = "pmtiles://file://${file.absolutePath}"
 
@@ -330,12 +330,17 @@ object OfflineMapStyleBuilder {
         )
     }
 
-    private fun protomapsLabels(source: VectorSource, look: LayerLook, languageCode: String): List<JsonObject> {
-        val name = if (languageCode == "en") {
-            expr("coalesce", get("name:en"), get("name"))
-        } else {
-            expr("coalesce", get("name:$languageCode"), get("name"), get("name:en"))
+    private fun labelName(languageCode: String, openMapTiles: Boolean): JsonArray {
+        // Coalesce accepts empty translations, hiding the fallback name a tap would show.
+        val branches = nameKeysFor(languageCode, openMapTiles).flatMap { key ->
+            val value = get(key)
+            listOf(expr("!=", expr("string", value, ""), ""), value)
         }
+        return expr("case", *branches.toTypedArray(), "")
+    }
+
+    private fun protomapsLabels(source: VectorSource, look: LayerLook, languageCode: String): List<JsonObject> {
+        val name = labelName(languageCode, source.openMapTiles)
         return listOf(
             roadLabels(
                 source, "roads",
@@ -399,11 +404,7 @@ object OfflineMapStyleBuilder {
     )
 
     private fun openMapTilesLabels(source: VectorSource, look: LayerLook, languageCode: String): List<JsonObject> {
-        val name = if (languageCode == "en") {
-            expr("coalesce", get("name:en"), get("name_en"), get("name:latin"), get("name"))
-        } else {
-            expr("coalesce", get("name:$languageCode"), get("name_$languageCode"), get("name:latin"), get("name:en"), get("name"))
-        }
+        val name = labelName(languageCode, source.openMapTiles)
         val placeClass = get("class")
         return listOf(
             roadLabels(

@@ -5,9 +5,12 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.StringRes
+import androidx.core.content.edit
+import androidx.core.os.LocaleListCompat
 import com.radr.app.R
 import com.radr.app.navigation.RideNotifications
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,10 +59,6 @@ object AppLocales {
     private const val PREFS_NAME = "radr_locale"
     private const val KEY_LANGUAGE_TAG = "language_tag"
 
-    // Captured once before any pre-API-33 process-level override replaces Locale.getDefault().
-    @Volatile
-    private var initialSystemLocale: Locale = Locale.getDefault()
-
     private val _overrideTag = MutableStateFlow<String?>(null)
     val overrideTag: StateFlow<String?> = _overrideTag.asStateFlow()
 
@@ -76,48 +75,56 @@ object AppLocales {
 
     fun currentLanguage(context: Context): AppLanguage = AppLanguage.fromTag(currentOverrideTag(context))
 
-    fun effectiveLocale(context: Context): Locale {
-        val override = currentOverrideTag(context)
-        if (override != null) return Locale.forLanguageTag(override)
-        return systemLocale(context)
-    }
-
-    fun systemLocale(context: Context): Locale {
+    private fun systemLocales(context: Context): LocaleList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val sys = context.getSystemService(LocaleManager::class.java)?.systemLocales
-            if (sys != null && !sys.isEmpty) return sys[0]
+            context.getSystemService(LocaleManager::class.java)?.systemLocales?.let { return it }
         }
-        val configLocale = context.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            configLocale ?: initialSystemLocale
-        } else {
-            initialSystemLocale
-        }
+        // An Activity or Service may still have the locale it was wrapped with before the last switch.
+        return Resources.getSystem().configuration.locales
     }
 
-    // Call on app startup, Activity resume, and configuration changes to reflect OS App Language updates.
-    fun syncFromSystem(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            val currentOverride = currentOverrideTag(context)
-            if (currentOverride == null) {
-                context.resources?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)?.let {
-                    initialSystemLocale = it
-                }
+    fun systemLocale(context: Context): Locale = systemLocales(context)[0] ?: Locale.US
+
+    // Tile data and service providers may have translations beyond the app's resource languages.
+    fun preferredLanguageCode(context: Context): String =
+        currentOverrideTag(context) ?: systemLocale(context).language.ifEmpty { "en" }
+
+    fun effectiveLocale(context: Context): Locale {
+        currentOverrideTag(context)?.let { return Locale.forLanguageTag(it) }
+        // A voice installed for an unsupported language would otherwise read English fallback strings.
+        val locales = systemLocales(context)
+        for (index in 0 until locales.size()) {
+            val locale = locales[index]
+            if (locale.language !in AppLanguage.SUPPORTED_TAGS) continue
+            if (locale.script.isEmpty() || LocaleListCompat.matchesLanguageAndScript(Locale.forLanguageTag(locale.language), locale)) {
+                return locale
             }
-            _overrideTag.value = currentOverride
-            Locale.setDefault(currentOverride?.let(Locale::forLanguageTag) ?: initialSystemLocale)
-        } else {
-            _overrideTag.value = currentOverrideTag(context)
         }
+        return Locale.US
+    }
+
+    fun syncFromSystem(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.contains(KEY_LANGUAGE_TAG)) {
+                val manager = context.getSystemService(LocaleManager::class.java) ?: return
+                val legacy = AppLanguage.normalizeTag(prefs.getString(KEY_LANGUAGE_TAG, null))
+                if (legacy != null && manager.applicationLocales.isEmpty) {
+                    manager.applicationLocales = LocaleList.forLanguageTags(legacy)
+                }
+                // Consume even a superseded choice so clearing App Language later stays cleared.
+                prefs.edit { remove(KEY_LANGUAGE_TAG) }
+            }
+        } else {
+            Locale.setDefault(effectiveLocale(context))
+        }
+        _overrideTag.value = currentOverrideTag(context)
     }
 
     // Wraps Activity/Service base contexts on API 25-32; API 33+ already receives per-app locale from the OS.
     fun wrapContext(base: Context): Context {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
-        val tag = currentOverrideTag(base)
-        val target = tag?.let(Locale::forLanguageTag) ?: initialSystemLocale
-        _overrideTag.value = tag
-        Locale.setDefault(target)
+        val target = effectiveLocale(base)
         val resources = base.resources ?: return base
         val config = Configuration(resources.configuration)
         config.setLocale(target)
@@ -152,7 +159,7 @@ object AppLocales {
             if (targetTag == null) remove(KEY_LANGUAGE_TAG) else putString(KEY_LANGUAGE_TAG, targetTag)
         }.commit()
         _overrideTag.value = targetTag
-        Locale.setDefault(targetTag?.let(Locale::forLanguageTag) ?: initialSystemLocale)
+        Locale.setDefault(effectiveLocale(context))
         RideNotifications(localizedContext(context.applicationContext)).ensureChannels()
         activity?.recreate()
     }

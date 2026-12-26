@@ -5,6 +5,8 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.radr.app.ui.RadrFormat
+import com.radr.core.protocol.UnitSystem
 
 // Defers string resolution to the active locale so ViewModels and services never cache stale language text.
 sealed interface UiText {
@@ -33,6 +35,10 @@ sealed interface UiText {
             val resolvedArgs = args.map { if (it is UiText) it.resolve(localized) else it }.toTypedArray()
             return localized.resources.getQuantityString(id, quantity, *resolvedArgs)
         }
+    }
+
+    data class Distance(val meters: Int?, val units: UnitSystem) : UiText {
+        override fun resolve(context: Context): String = RadrFormat.distance(context, meters, units)
     }
 
     data class Literal(val value: String) : UiText {

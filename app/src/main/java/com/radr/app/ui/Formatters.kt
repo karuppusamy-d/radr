@@ -148,7 +148,7 @@ object RadrFormat {
             maximumFractionDigits = 1
         }.format(value)
 
-    private fun maneuverResId(type: ManeuverType, modifier: ManeuverModifier): Int = when (type) {
+    internal fun maneuverResId(type: ManeuverType, modifier: ManeuverModifier): Int = when (type) {
         ManeuverType.DEPART -> R.string.maneuver_start
         ManeuverType.TURN_LEFT -> R.string.maneuver_turn_left
         ManeuverType.TURN_RIGHT -> R.string.maneuver_turn_right

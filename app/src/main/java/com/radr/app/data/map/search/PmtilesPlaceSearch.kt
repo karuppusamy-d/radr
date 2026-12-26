@@ -57,7 +57,7 @@ class PmtilesPlaceSearch(
         val trimmed = query.trim()
         if (trimmed.length < 2) return@withContext Result.success(emptyList())
         val ctx = contextProvider()?.let(AppLocales::localizedContext)
-        val lang = ctx?.let { AppLocales.effectiveLocale(it).language.lowercase(Locale.ROOT) }?.ifEmpty { "en" } ?: "en"
+        val lang = ctx?.let(AppLocales::preferredLanguageCode) ?: "en"
         try {
             val places = mutex.withLock { placesAround(focusPoint, lang) }
                 ?: return@withContext Result.failure(

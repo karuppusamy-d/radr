@@ -55,7 +55,6 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.style.layers.TransitionOptions
 import java.io.File
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -187,7 +186,7 @@ fun MapLibreHudView(
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
-    val languageCode = AppLocales.effectiveLocale(context).language.lowercase(Locale.ROOT).ifEmpty { "en" }
+    val languageCode = AppLocales.preferredLanguageCode(context)
     val latestLanguage by rememberUpdatedState(languageCode)
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current

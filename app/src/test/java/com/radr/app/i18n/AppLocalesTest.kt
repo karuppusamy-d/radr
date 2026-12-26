@@ -292,22 +292,25 @@ class AppLocalesTest {
 
     @Test
     fun offlineMapStyleAndMapTapPreferLocalizedNames() {
+        fun expectedNames(vararg keys: String) = keys.joinToString(prefix = """["case",""", postfix = """,""]""", separator = ",") {
+            """["!=",["string",["get","$it"],""],""],["get","$it"]"""
+        }
         val enStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, "en")
-        assertTrue(enStyle.contains("""["coalesce",["get","name:en"],["get","name_en"],["get","name:latin"],["get","name"]]"""))
+        assertTrue(enStyle.contains(expectedNames("name:en", "name_en", "name:latin", "name")))
         val pmtiles = File(tmp.root, "region.pmtiles")
         for (lang in listOf("de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")) {
             val onlineStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, lang)
-            assertTrue(onlineStyle.contains("""["coalesce",["get","name:$lang"],["get","name_$lang"],["get","name:latin"],["get","name:en"],["get","name"]]"""))
+            assertTrue(onlineStyle.contains(expectedNames("name:$lang", "name_$lang", "name:latin", "name:en", "name")))
             assertTrue(onlineStyle.contains(""""font-faces":"""))
             assertTrue(onlineStyle.contains(OfflineMapStyleBuilder.FONT_DEVANAGARI_REGULAR))
             assertTrue(onlineStyle.contains(OfflineMapStyleBuilder.FONT_TAMIL_REGULAR))
             val offlineStyle = OfflineMapStyleBuilder.buildStyleJson(pmtiles, ThemeId.ATLAS_NIGHT, lang)
-            assertTrue(offlineStyle.contains("""["coalesce",["get","name:$lang"],["get","name"],["get","name:en"]]"""))
+            assertTrue(offlineStyle.contains(expectedNames("name:$lang", "name", "name:en")))
         }
 
         val finger = GeoPoint(48.137, 11.576)
         val candidate = TapCandidate(
-            layerId = RadrMapLayers.LABELS_PLACES,
+            layerId = RadrMapLayers.idFor(RadrMapLayers.LABELS_PLACES, "ofm"),
             point = finger,
             properties = mapOf(
                 "name" to "Lokal",

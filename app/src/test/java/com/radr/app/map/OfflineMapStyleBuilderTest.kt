@@ -177,7 +177,14 @@ class OfflineMapStyleBuilderTest {
     @Test
     fun labelsUseEnglishNameFallbackAndBundledFontStacks() {
         val json = style(spec())
-        val localized = arr("coalesce", arr("get", "name:en"), arr("get", "name"))
+        val english = arr("get", "name:en")
+        val local = arr("get", "name")
+        val localized = arr(
+            "case",
+            arr("!=", arr("string", english, ""), ""), english,
+            arr("!=", arr("string", local, ""), ""), local,
+            "",
+        )
 
         assertEquals(localized, json.layer(RadrMapLayers.LABELS_ROADS).layout("text-field"))
         assertEquals(localized, json.layer(RadrMapLayers.LABELS_PLACES).layout("text-field"))

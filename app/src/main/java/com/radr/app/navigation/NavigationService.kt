@@ -150,6 +150,7 @@ class NavigationService : Service() {
         notifications = RideNotifications(localizedCtx).also { it.ensureChannels() }
         voiceGuidance?.updateLocale(AppLocales.effectiveLocale(localizedCtx))
         refreshForLocale(localizedCtx)
+        if (shownContent == null) return
         val latest = _liveTick.value
         val active = _activeRoute.value
         val refreshed = when {
@@ -158,10 +159,9 @@ class NavigationService : Service() {
                 val note = rerouteNoteText?.resolve(localizedCtx) ?: rerouteNote
                 NavNotificationFormatter.ride(localizedCtx, latest, active.totalDistanceMeters, active.destinationLabel, note)
             }
-            shownContent != null -> NavNotificationFormatter.starting(localizedCtx)
-            else -> null
+            else -> NavNotificationFormatter.starting(localizedCtx)
         }
-        refreshed?.let { postOngoing(it) }
+        postOngoing(refreshed)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -184,6 +184,7 @@ class NavigationService : Service() {
                 }
                 if (intent.action == ACTION_NOTIFICATION_DISMISSED) {
                     notificationGate.onDismissed()
+                    shownContent = null
                     return START_NOT_STICKY
                 }
                 if (voiceGuidance == null) {
@@ -427,8 +428,8 @@ class NavigationService : Service() {
                     SessionState.NAVIGATING -> if (tick.distanceToManeuverMeters != null) {
                         UiText.of(
                             R.string.nav_status_next_turn,
-                            RadrFormat.maneuver(localizedCtx, tick.maneuverType, tick.maneuverModifier),
-                            RadrFormat.distance(localizedCtx, tick.distanceToManeuverMeters, tick.unitSystem),
+                            UiText.of(RadrFormat.maneuverResId(tick.maneuverType, tick.maneuverModifier)),
+                            UiText.Distance(tick.distanceToManeuverMeters, tick.unitSystem),
                             tick.roadName ?: UiText.of(R.string.nav_status_default_route),
                         )
                     } else {

@@ -138,7 +138,7 @@ class SqliteGeocoder(
             unitSystem: UnitSystem = UnitSystem.METRIC,
         ): SearchResult {
             val localized = AppLocales.localizedContext(context)
-            val lang = AppLocales.effectiveLocale(localized).language
+            val lang = AppLocales.preferredLanguageCode(localized)
             val title = if (result.isGenericName) {
                 typeLabel(localized, result)
             } else {

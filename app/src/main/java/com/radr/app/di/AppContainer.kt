@@ -111,7 +111,7 @@ class AppContainer(
     private var latestUnitSystem: UnitSystem = UnitSystem.METRIC
 
     private val currentLanguageCode: () -> String = {
-        AppLocales.effectiveLocale(appContext).language.ifEmpty { "en" }
+        AppLocales.preferredLanguageCode(appContext)
     }
 
     // Held in memory until the rider can look at it; a share is not worth keeping past a restart.

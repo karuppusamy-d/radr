@@ -14,6 +14,17 @@ class MapTapTest {
         TapCandidate(layer, GeoPoint(13.0 + metersNorth / 111_000.0, 80.0), properties.toMap())
 
     @Test
+    fun tappedNameUsesTheSameFallbackAsTheRenderedTile() {
+        val local = at("poi-names@1", 0, "name" to "Roma", "name:en" to "Rome", "kind" to "cafe")
+        val online = at("poi-names@ofm", 0, "name" to "Roma", "name:en" to "Rome", "class" to "cafe")
+        val empty = at("pois@1", 0, "name:ja" to "", "name" to "Roma", "kind" to "fuel")
+        assertEquals("Roma", pickTapped(listOf(empty), finger, "ja")?.name)
+        assertEquals("Roma", pickTapped(listOf(local), finger, "ja")?.name)
+        assertEquals("Rome", pickTapped(listOf(online), finger, "ja")?.name)
+        assertEquals("Rome", pickTapped(listOf(local), finger, "en")?.name)
+    }
+
+    @Test
     fun theRidersOwnMarkersWinAndThenTheClosestPlace() {
         val cafe = at("poi-names@1", 5, "name" to "Cafe", "kind" to "cafe")
         val pump = at("pois@ofm", 20, "name" to "Pump", "subclass" to "fuel", "class" to "fuel")

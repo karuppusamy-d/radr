@@ -41,8 +41,11 @@ private fun sourceOf(layerId: String): TapSource = when (RadrMapLayers.baseId(la
     else -> TapSource.POI
 }
 
-private fun nameKeysFor(languageCode: String): List<String> {
+internal fun nameKeysFor(languageCode: String, openMapTiles: Boolean): List<String> {
     val lang = languageCode.trim().lowercase(Locale.ROOT).ifEmpty { "en" }
+    if (!openMapTiles) {
+        return if (lang == "en") listOf("name:en", "name") else listOf("name:$lang", "name", "name:en")
+    }
     return if (lang == "en") {
         listOf("name:en", "name_en", "name:latin", "name")
     } else {
@@ -56,7 +59,8 @@ private fun TapCandidate.toPlace(languageCode: String): TappedPlace? {
     // OpenFreeMap puts the exact type in subclass, the downloaded regions in kind_detail or kind.
     val kind = listOf("subclass", "kind_detail", "kind", "class").firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) }
     val local = properties["name"]?.takeIf { it.isNotBlank() }
-    val name = nameKeysFor(languageCode).firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) } ?: local
+    val keys = nameKeysFor(languageCode, openMapTiles = layerId.endsWith("@${OfflineMapStyleBuilder.TAG_OPENFREEMAP}"))
+    val name = keys.firstNotNullOfOrNull { properties[it]?.takeIf(String::isNotBlank) }
     // Many pumps and toilets have no name in OpenStreetMap, and their type says enough.
     if (name == null && kind == null) return null
     return TappedPlace(source, point, name, local.takeIf { it != name }, kind)
@@ -94,6 +98,10 @@ private fun Feature.toCandidate(layerId: String): TapCandidate? {
     return TapCandidate(layerId, GeoPoint(at.latitude(), at.longitude()), values)
 }
 
-private fun Feature.localizedName(languageCode: String): String? = nameKeysFor(languageCode).firstNotNullOfOrNull { key ->
-    if (hasNonNullValueForProperty(key)) getStringProperty(key)?.takeIf(String::isNotBlank) else null
+private fun Feature.localizedName(languageCode: String): String? {
+    // The combined road query returns features without layer ids. OpenMapTiles uses class, Protomaps uses kind.
+    val keys = nameKeysFor(languageCode, openMapTiles = hasNonNullValueForProperty("class"))
+    return keys.firstNotNullOfOrNull { key ->
+        if (hasNonNullValueForProperty(key)) getStringProperty(key)?.takeIf(String::isNotBlank) else null
+    }
 }
