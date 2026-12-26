@@ -213,6 +213,9 @@ fun MapLibreHudView(
             .logoEnabled(false)
             .attributionEnabled(false)
             .foregroundLoadColor(backgroundArgb)
+            // Use Android system fonts for CJK and Hangul map labels without bundling large glyph packs.
+            .localIdeographFontFamilyEnabled(true)
+            .localIdeographFontFamily("sans-serif")
         MapView(context, options).apply { onCreate(null) }
     }
     val memory = remember { CameraMemory(recenterRequests, northRequests, overviewRequests) }

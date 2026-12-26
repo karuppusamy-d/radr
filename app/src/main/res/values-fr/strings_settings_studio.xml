@@ -126,6 +126,7 @@
     <string name="settings_offline_maps_none">Rien de téléchargé - carte en ligne utilisée</string>
     <plurals name="settings_offline_maps_count">
         <item quantity="one">%1$d région téléchargée</item>
+        <item quantity="many">%1$d régions téléchargées, utilisées ensemble</item>
         <item quantity="other">%1$d régions téléchargées, utilisées ensemble</item>
     </plurals>
     <string name="settings_basemap_auto_subtitle">Automatique : régions téléchargées, puis OpenFreeMap</string>
@@ -149,7 +150,7 @@
     <string name="settings_free_roam_on">Carte libre</string>
     <string name="settings_free_roam_off">Nav. seule</string>
     <string name="settings_watch_none">Aucune montre</string>
-    <string name="settings_watch_checking">Vérification...</string>
+    <string name="settings_watch_checking">Vérification\u2026</string>
     <string name="settings_watch_subtitle">%1$s | %2$s | %3$s</string>
 
     <string name="settings_section_tools_advanced">Outils et avancé</string>
@@ -187,7 +188,7 @@
     <string name="settings_dim_map_motion_note">Moins de mises à jour économise la batterie. La carte reste toujours fluide à l\'approche d\'un virage.</string>
 
     <string name="settings_watch_disconnected">Aucune montre connectée</string>
-    <string name="settings_watch_checking_long">Vérification de la montre...</string>
+    <string name="settings_watch_checking_long">Vérification de la montre\u2026</string>
     <string name="settings_watch_status_confirmed">Connectée via Wearable Data Layer v1 (préférences bidirectionnelles)</string>
     <string name="settings_watch_status_paired">Associée ; ouvrez Radr sur la montre si le HUD reste inactif</string>
     <string name="settings_watch_status_install">Installez Radr sur une montre Wear OS associée et gardez le Bluetooth activé</string>
@@ -273,7 +274,7 @@
     <string name="auth_or_with_email">ou par e-mail</string>
     <string name="auth_verify_title">Vérifiez votre e-mail</string>
     <string name="auth_verify_body">Ouvrez le lien de vérification dans votre boîte de réception (ou touchez-le pour revenir dans Radr). Votre compte reste verrouillé jusqu\'à vérification.</string>
-    <string name="auth_checking">Vérification...</string>
+    <string name="auth_checking">Vérification\u2026</string>
     <string name="auth_ive_verified">J\'ai vérifié mon e-mail</string>
     <string name="auth_resend_email">Renvoyer l\'e-mail</string>
     <string name="auth_use_another">Utiliser un autre</string>
@@ -288,7 +289,7 @@
     <string name="auth_reset_complete_in_app">Terminez la réinitialisation directement dans Radr</string>
     <string name="auth_reset_email_hint">Nous enverrons un lien qui s\'ouvre directement dans Radr</string>
     <string name="auth_email_label">Adresse e-mail</string>
-    <string name="auth_sending">Envoi...</string>
+    <string name="auth_sending">Envoi\u2026</string>
     <string name="auth_send_reset_email">Envoyer le lien</string>
     <string name="auth_have_reset_code">J\'ai un lien ou un code</string>
     <string name="auth_reset_code_label">Lien ou code reçu par e-mail</string>
@@ -300,7 +301,7 @@
     <string name="auth_show_password">Afficher le mot de passe</string>
     <string name="auth_confirm_new_password_label">Confirmer le nouveau mot de passe</string>
     <string name="auth_passwords_no_match">Les mots de passe ne correspondent pas</string>
-    <string name="auth_updating_password">Mise à jour du mot de passe...</string>
+    <string name="auth_updating_password">Mise à jour du mot de passe\u2026</string>
     <string name="auth_update_password">Mettre à jour</string>
     <string name="auth_continue_with_google">Continuer avec Google</string>
     <string name="auth_rider_name_optional">Nom de pilote (optionnel)</string>
@@ -308,8 +309,8 @@
     <string name="auth_confirm_password_label">Confirmer le mot de passe</string>
     <string name="auth_signup_verify_note">Nous enverrons un lien de vérification avant d\'activer votre compte</string>
     <string name="auth_forgot_password">Mot de passe oublié ?</string>
-    <string name="auth_creating_account">Création du compte...</string>
-    <string name="auth_signing_in">Connexion...</string>
+    <string name="auth_creating_account">Création du compte\u2026</string>
+    <string name="auth_signing_in">Connexion\u2026</string>
     <string name="auth_create_account">Créer un compte</string>
     <string name="auth_sign_in">Se connecter</string>
     <string name="auth_firebase_not_configured">Firebase n\'est pas configuré dans cette version. Utilisez le mode invité ou ajoutez FIREBASE_WEB_API_KEY et FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties.</string>
@@ -351,7 +352,7 @@
     <string name="offline_refresh_catalog_cd">Actualiser le catalogue régional</string>
     <string name="offline_filter_placeholder">Filtrer par pays ou région</string>
     <string name="offline_clear_filter_cd">Effacer le filtre</string>
-    <string name="offline_catalog_loading">Chargement du catalogue régional...</string>
+    <string name="offline_catalog_loading">Chargement du catalogue régional\u2026</string>
     <string name="offline_catalog_empty">Aucune région ne correspond à \"%1$s\".</string>
     <string name="offline_country_header">%1$s (%2$d)</string>
     <string name="offline_catalog_entry_subtitle">%1$s téléchargé | %2$s décompressé | Build %3$s</string>
@@ -371,11 +372,11 @@
     <string name="offline_installed_complete">%1$s | %2$s | Carte + Valhalla + Recherche</string>
     <string name="offline_download_queued_wifi">En file (attente Wi-Fi)</string>
     <string name="offline_download_queued">En file d\'attente</string>
-    <string name="offline_download_downloading_file">Téléchargement de %1$s...</string>
-    <string name="offline_download_downloading">Téléchargement...</string>
-    <string name="offline_download_verifying_file">Vérification SHA-256 de %1$s...</string>
-    <string name="offline_download_verifying">Vérification de l\'intégrité...</string>
-    <string name="offline_download_extracting">Extraction du routage et de la recherche...</string>
+    <string name="offline_download_downloading_file">Téléchargement de %1$s\u2026</string>
+    <string name="offline_download_downloading">Téléchargement\u2026</string>
+    <string name="offline_download_verifying_file">Vérification SHA-256 de %1$s\u2026</string>
+    <string name="offline_download_verifying">Vérification de l\'intégrité\u2026</string>
+    <string name="offline_download_extracting">Extraction du routage et de la recherche\u2026</string>
     <string name="offline_download_paused">En pause (téléchargement partiel conservé)</string>
     <string name="offline_download_failed">Échec du téléchargement</string>
     <string name="offline_download_canceled">Annulé</string>
@@ -424,6 +425,7 @@
     <string name="studio_edit_colors">Modifier les couleurs</string>
     <plurals name="studio_max_themes_title">
         <item quantity="one">Vous avez %1$d thème enregistré</item>
+        <item quantity="many">Vous avez %1$d thèmes enregistrés</item>
         <item quantity="other">Vous avez %1$d thèmes enregistrés</item>
     </plurals>
     <string name="studio_max_themes_body">C\'est le maximum conservé par Radr. Supprimez un thème inutilisé ou modifiez-en un existant.</string>
@@ -471,6 +473,7 @@
     <string name="studio_save_replaces_existing">Un thème porte déjà ce nom. L\'enregistrement le remplacera.</string>
     <plurals name="studio_save_max_themes_note">
         <item quantity="one">Vous avez %1$d thème enregistré, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
+        <item quantity="many">Vous avez %1$d thèmes enregistrés, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
         <item quantity="other">Vous avez %1$d thèmes enregistrés, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
     </plurals>
 
@@ -518,6 +521,7 @@
     <string name="upgrade_current_plan">Forfait actuel - %1$s</string>
     <plurals name="upgrade_free_summary">
         <item quantity="one">La version gratuite inclut %1$d pack régional, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
+        <item quantity="many">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
         <item quantity="other">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
     </plurals>
     <string name="upgrade_lifetime_desc">Packs régionaux illimités, mises à jour mensuelles, Studio de thèmes et itinéraires moto Sinueux et Panoramique hors ligne. Le routage et la recherche en ligne partagent toujours l\'essai gratuit.</string>
@@ -526,24 +530,28 @@
     <string name="upgrade_refresh_prices">Actualiser les prix</string>
     <string name="upgrade_restore_purchases">Restaurer les achats</string>
     <string name="upgrade_store_unavailable">Les achats boutique sont indisponibles. Vous pouvez continuer à rouler hors ligne.</string>
-    <string name="upgrade_checking_prices">Vérification des prix...</string>
-    <string name="upgrade_waiting_for_play">En attente de Google Play...</string>
+    <string name="upgrade_checking_prices">Vérification des prix\u2026</string>
+    <string name="upgrade_waiting_for_play">En attente de Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prix indisponibles. Vous pouvez continuer à rouler hors ligne.</string>
     <string name="upgrade_terms_once">%1$s en une fois</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">%1$s par jour</item>
+        <item quantity="many">%1$s tous les %2$d jours</item>
         <item quantity="other">%1$s tous les %2$d jours</item>
     </plurals>
     <plurals name="upgrade_terms_per_weeks">
         <item quantity="one">%1$s par semaine</item>
+        <item quantity="many">%1$s toutes les %2$d semaines</item>
         <item quantity="other">%1$s toutes les %2$d semaines</item>
     </plurals>
     <plurals name="upgrade_terms_per_months">
         <item quantity="one">%1$s par mois</item>
+        <item quantity="many">%1$s tous les %2$d mois</item>
         <item quantity="other">%1$s tous les %2$d mois</item>
     </plurals>
     <plurals name="upgrade_terms_per_years">
         <item quantity="one">%1$s par an</item>
+        <item quantity="many">%1$s tous les %2$d ans</item>
         <item quantity="other">%1$s tous les %2$d ans</item>
     </plurals>
 </resources>

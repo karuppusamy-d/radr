@@ -39,9 +39,15 @@ android {
     buildFeatures {
         compose = true
     }
+    // The rider can switch languages while both devices are offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     androidResources {
         generateLocaleConfig = true
-        localeFilters += listOf("en", "de", "fr")
+        localeFilters += listOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
     }
 }
 

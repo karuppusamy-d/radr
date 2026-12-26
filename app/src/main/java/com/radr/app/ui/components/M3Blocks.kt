@@ -76,6 +76,7 @@ fun RadrListItem(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    maxTextLines: Int = 2,
 ) {
     val clickModifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(
@@ -97,7 +98,7 @@ fun RadrListItem(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = titleColor,
-                maxLines = 2,
+                maxLines = maxTextLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
@@ -105,7 +106,7 @@ fun RadrListItem(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = maxTextLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

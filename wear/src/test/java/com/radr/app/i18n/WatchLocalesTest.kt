@@ -27,9 +27,9 @@ class WatchLocalesTest {
         assertNull(WatchLocales.normalizeTag(null))
         assertNull(WatchLocales.normalizeTag(""))
         assertNull(WatchLocales.normalizeTag("   "))
-        assertNull(WatchLocales.normalizeTag("es-ES"))
-        assertNull(WatchLocales.normalizeTag("ja"))
-        assertNull(WatchLocales.normalizeTag("it-IT"))
+        assertNull(WatchLocales.normalizeTag("pt-BR"))
+        assertNull(WatchLocales.normalizeTag("ar"))
+        assertNull(WatchLocales.normalizeTag("ru-RU"))
 
         assertEquals("en", WatchLocales.normalizeTag("en"))
         assertEquals("en", WatchLocales.normalizeTag("en-US"))
@@ -37,6 +37,13 @@ class WatchLocalesTest {
         assertEquals("de", WatchLocales.normalizeTag(" DE-at "))
         assertEquals("fr", WatchLocales.normalizeTag("fr-FR"))
         assertEquals("fr", WatchLocales.normalizeTag("Fr-CA"))
+        assertEquals("es", WatchLocales.normalizeTag("es-ES"))
+        assertEquals("it", WatchLocales.normalizeTag("it-IT"))
+        assertEquals("nl", WatchLocales.normalizeTag("nl-NL"))
+        assertEquals("ja", WatchLocales.normalizeTag("ja-JP"))
+        assertEquals("ko", WatchLocales.normalizeTag("ko-KR"))
+        assertEquals("ta", WatchLocales.normalizeTag("ta-IN"))
+        assertEquals("hi", WatchLocales.normalizeTag("hi-IN"))
     }
 
     @Test

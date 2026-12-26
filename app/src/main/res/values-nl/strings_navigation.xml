@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s min</string>
+    <string name="unit_hr_short">%1$s u</string>
+    <string name="unit_hr_min_short">%1$s u %2$s min</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">Motor</string>
+    <string name="nav_profile_bicycle">Fiets</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">Afslag-HUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">Start</string>
+    <string name="maneuver_turn_left">Linksaf</string>
+    <string name="maneuver_turn_right">Rechtsaf</string>
+    <string name="maneuver_slight_left">Flauw links</string>
+    <string name="maneuver_slight_right">Flauw rechts</string>
+    <string name="maneuver_sharp_left">Scherp links</string>
+    <string name="maneuver_sharp_right">Scherp rechts</string>
+    <string name="maneuver_uturn">Keren</string>
+    <string name="maneuver_merge">Invoegen</string>
+    <string name="maneuver_merge_left">Links invoegen</string>
+    <string name="maneuver_merge_right">Rechts invoegen</string>
+    <string name="maneuver_keep_left">Links aanhouden</string>
+    <string name="maneuver_keep_right">Rechts aanhouden</string>
+    <string name="maneuver_fork">Splitsing</string>
+    <string name="maneuver_enter_roundabout">Rotonde oprijden</string>
+    <string name="maneuver_exit_roundabout">Rotonde verlaten</string>
+    <string name="maneuver_arrive">Aankomst</string>
+    <string name="maneuver_arrive_at_stop">Aankomst bij stop</string>
+    <string name="maneuver_continue">Rechtdoor</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%1$s bij %2$s</string>
+    <string name="nav_instruction_towards">%1$s richting %2$s</string>
+    <string name="nav_instruction_on">%1$s op %2$s</string>
+    <string name="nav_instruction_onto">%1$s naar %2$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">Van de route af. Op zoek naar een nieuwe route.</string>
+    <string name="tts_arrived">Je bent aangekomen op je bestemming.</string>
+    <string name="tts_arrive_at_stop">aankomen bij je tussenstop</string>
+    <string name="tts_maneuver_turn_left">linksaf slaan</string>
+    <string name="tts_maneuver_turn_right">rechtsaf slaan</string>
+    <string name="tts_maneuver_slight_left">flauw links aanhouden</string>
+    <string name="tts_maneuver_slight_right">flauw rechts aanhouden</string>
+    <string name="tts_maneuver_sharp_left">scherp linksaf slaan</string>
+    <string name="tts_maneuver_sharp_right">scherp rechtsaf slaan</string>
+    <string name="tts_maneuver_straight">rechtdoor rijden</string>
+    <string name="tts_maneuver_uturn">omkeren</string>
+    <string name="tts_maneuver_roundabout">de rotonde oprijden</string>
+    <string name="tts_maneuver_exit_roundabout">de rotonde verlaten</string>
+    <string name="tts_maneuver_merge">invoegen</string>
+    <string name="tts_maneuver_merge_left">links invoegen</string>
+    <string name="tts_maneuver_merge_right">rechts invoegen</string>
+    <string name="tts_maneuver_keep_left">links aanhouden</string>
+    <string name="tts_maneuver_keep_right">rechts aanhouden</string>
+    <string name="tts_maneuver_fork">de splitsing nemen</string>
+    <string name="tts_maneuver_arrive">aankomen op je bestemming</string>
+    <string name="tts_now">Nu, %1$s.</string>
+    <string name="tts_now_onto">Nu, %1$s, naar %2$s.</string>
+    <string name="tts_in_distance">Over %1$s, %2$s.</string>
+    <string name="tts_in_distance_onto">Over %1$s, %2$s, naar %3$s.</string>
+    <string name="tts_action_only">%1$s.</string>
+    <string name="tts_action_onto">%1$s, naar %2$s.</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="one">%1$s meter</item>
+        <item quantity="other">%1$s meter</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="one">%1$s kilometer</item>
+        <item quantity="other">%1$s kilometer</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="one">%1$s voet</item>
+        <item quantity="other">%1$s voet</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="one">%1$s mijl</item>
+        <item quantity="other">%1$s mijl</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">Ritinstructies</string>
+    <string name="notif_channel_watch_map">Horlogekaart</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="notif_action_end_ride">Rit stoppen</string>
+    <string name="notif_action_mute">Dempen</string>
+    <string name="notif_action_unmute">Geluid aan</string>
+    <string name="notif_starting_navigation">Navigatie starten</string>
+    <string name="notif_free_roam_title">Horlogekaart staat aan</string>
+    <string name="notif_free_roam_text">De kaart om je heen wordt naar je horloge gestuurd</string>
+    <string name="notif_navigating">Navigeren</string>
+    <string name="notif_off_route">Van de route af</string>
+    <string name="notif_looking_for_route">Zoeken naar een nieuwe route</string>
+    <string name="notif_gps_lost_title">GPS-signaal verloren</string>
+    <string name="notif_gps_lost_text">Instructies keren terug zodra er weer signaal is</string>
+    <string name="notif_arrived">Je bent aangekomen</string>
+    <string name="notif_waiting_for_gps_title">Wachten op GPS</string>
+    <string name="notif_waiting_for_gps_text">Instructies starten bij de eerste fix</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">%1$s over</string>
+    <string name="notif_summary_pair">%1$s, %2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">Inactief</string>
+    <string name="nav_status_active">Radr-navigatie actief</string>
+    <string name="nav_status_free_roam_active">Vrij rijden-kaart op horloge actief</string>
+    <string name="nav_status_perm_required">Exacte locatierechten vereist</string>
+    <string name="nav_status_perm_required_free_roam">Exacte locatierechten vereist voor vrij rijden-kaart op horloge</string>
+    <string name="nav_status_perm_revoked">Locatierechten ingetrokken</string>
+    <string name="nav_status_open_radr">Open Radr om navigatie te starten</string>
+    <string name="nav_status_open_radr_free_roam">Open Radr om de vrij rijden-kaart op je horloge te starten</string>
+    <string name="nav_status_waiting_gps_fix">Wachten op GPS-fix (%1$s)</string>
+    <string name="nav_status_off_route">Van de route af - %1$s</string>
+    <string name="nav_status_looking_for_route">zoeken naar een nieuwe route</string>
+    <string name="nav_status_arrived">Aangekomen bij %1$s</string>
+    <string name="nav_status_gps_lost">GPS verloren</string>
+    <string name="nav_status_next_turn">%1$s over %2$s (%3$s)</string>
+    <string name="nav_status_default_route">Route</string>
+
+    <string name="nav_notice_replay_no_stop">Een herhaling houdt zijn eigen route en kan geen nieuwe tussenstop krijgen.</string>
+    <string name="nav_notice_rerouting">herberekenen</string>
+    <string name="nav_notice_no_new_route">nog geen nieuwe route: %1$s</string>
+    <string name="nav_notice_no_route_short">geen route</string>
+    <string name="nav_notice_need_gps_skip_stop">Radr heeft een GPS-fix nodig om een tussenstop over te slaan.</string>
+    <string name="nav_notice_skip_stop_failed">Kan %1$s niet overslaan. %2$s</string>
+    <string name="nav_notice_no_route_found">Geen route gevonden.</string>
+    <string name="nav_notice_already_arrived">Deze rit is al aangekomen.</string>
+    <string name="nav_notice_already_on_trip">%1$s zit al in deze rit.</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="one">Een rit mag maximaal %1$d tussenstop hebben.</item>
+        <item quantity="other">Een rit mag maximaal %1$d tussenstops hebben.</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">Radr heeft een GPS-fix nodig om een tussenstop toe te voegen.</string>
+    <string name="nav_notice_ride_ended">De rit is afgelopen.</string>
+    <string name="nav_notice_add_stop_failed">Kan %1$s niet toevoegen. %2$s</string>
+    <string name="nav_added_stop">Toegevoegd als tussenstop %1$s</string>
+    <string name="nav_added_stop_extra_min">Toegevoegd als tussenstop %1$s, +%2$s min</string>
+    <string name="nav_added_stop_no_extra_time">Toegevoegd als tussenstop %1$s, geen extra tijd</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">%1$s verwijderd</string>
+    <string name="route_plan_updated">Route bijgewerkt</string>
+    <string name="route_plan_going_to">Naar %1$s</string>
+    <string name="route_plan_change_no_route">Geen route gevonden voor die wijziging</string>
+    <string name="route_plan_location_unavailable">Huidige locatie niet beschikbaar. Sta locatietoegang toe en wacht op een GPS-fix.</string>
+    <string name="route_plan_location_unavailable_short">Huidige locatie niet beschikbaar</string>
+    <string name="route_plan_no_route_reason">Geen route gevonden. %1$s</string>
+    <string name="route_plan_retry_balanced">Controleer de dekking van je offline kaarten of probeer Gebalanceerd.</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="one">Ritten met meer dan %1$d tussenstop hebben voor het hele traject gedownloade kaarten nodig.</item>
+        <item quantity="other">Ritten met meer dan %1$d tussenstops hebben voor het hele traject gedownloade kaarten nodig.</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">Probeer het offline opnieuw.</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">Geen Stadia Maps API-sleutel of backend-proxy ingesteld</string>
+    <string name="routing_valhalla_http_failed">Valhalla-routering mislukt met HTTP %1$d</string>
+    <string name="routing_outside_downloaded_regions">Een deel van de rit ligt buiten de gedownloade regio\'s</string>
+    <string name="routing_destination_too_far">Bestemming is te ver voor offline routering</string>
+    <string name="routing_outside_installed_maps">Start of bestemming ligt buiten de geïnstalleerde offline kaarten</string>
+    <string name="routing_no_road_route_offline">Geen wegroute gevonden op de offline kaart</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (einde track)</string>
+    <string name="gpx_summary_inexact">Radr kan de exacte lijn van dit bestand niet volgen. Wel kan het een eigen route plannen naar het eindpunt, %1$s.</string>
+    <string name="gpx_summary_single">Radr kan een route plannen naar %1$s.</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="one">%1$d plaats. Radr kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
+        <item quantity="other">%1$d plaatsen. Radr kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">Daarmee stopt je huidige rit.</string>
+    <string name="gpx_effect_uses_trial">Plannen kan een van je gratis online verzoeken van deze maand gebruiken.</string>
+    <string name="gpx_received_locked">GPX-bestand ontvangen. Het wordt geopend zodra je stopt.</string>
+    <string name="gpx_action_plan_route">Route plannen</string>
+    <string name="gpx_action_save_places">Plaatsen opslaan</string>
+    <string name="gpx_action_close">Sluiten</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="one">Radr plant maximaal %1$d tussenstop, dus de rest is weggelaten.</item>
+        <item quantity="other">Radr plant maximaal %1$d tussenstops, dus de rest is weggelaten.</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="one">%1$d tussenstop is weggelaten, omdat de link niet aangeeft waar deze ligt.</item>
+        <item quantity="other">%1$d tussenstops zijn weggelaten, omdat de link niet aangeeft waar deze liggen.</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="one">%1$s met %2$d tussenstop</item>
+        <item quantity="other">%1$s met %2$d tussenstops</item>
+    </plurals>
+    <string name="incoming_shared_location">Gedeelde locatie</string>
+    <string name="incoming_short_link_error">Deze korte link verbergt de locatie. Plak in plaats daarvan het adres of de coördinaten.</string>
+    <string name="incoming_unreadable_link_error">Radr kon geen plaats vinden in die link.</string>
+    <string name="incoming_received_locked">Gedeelde plaats ontvangen. Deze wordt geopend zodra je stopt.</string>
+    <string name="incoming_unreadable_share">Radr kon geen plaats vinden in dat gedeelde item.</string>
+    <string name="incoming_short_link_title">Deze link verbergt de locatie</string>
+    <string name="incoming_short_link_body">Alleen de kaartdienst weet waar een korte link naartoe leidt. Kopieer het adres of de coördinaten van de plaats en plak ze in de zoekbalk van Radr.</string>
+    <string name="incoming_shared_place_title">Gedeelde plaats</string>
+    <string name="incoming_effect_ends_ride">Als je hiernaartoe gaat, stopt je huidige rit.</string>
+    <string name="incoming_effect_keeps_riding">Je rit gaat door totdat je een zoekresultaat kiest.</string>
+    <string name="incoming_effect_uses_trial">Een route plannen kan een van je gratis online verzoeken van deze maand gebruiken.</string>
+    <string name="incoming_action_ok">OK</string>
+    <string name="incoming_action_go_there">Ga hiernaartoe</string>
+    <string name="incoming_action_search">Zoeken</string>
+    <string name="incoming_action_save">Opslaan</string>
+    <string name="incoming_action_keep_riding">Blijf rijden</string>
+    <string name="incoming_action_plan_route">Route plannen</string>
+    <string name="incoming_action_close">Sluiten</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">Geplaatste pin</string>
+    <string name="place_area_type">Gebied</string>
+    <string name="place_near_road">Nabij %1$s</string>
+    <string name="place_detail_in">%1$s in %2$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">Geplaatste pin</string>
+    <string name="share_trip_to">Rit naar %1$s</string>
+    <string name="share_trip_to_via">Rit naar %1$s via %2$s</string>
+    <string name="share_trip_unnamed_end">een geplaatste pin</string>
+    <string name="share_trip_start">Start</string>
+</resources>

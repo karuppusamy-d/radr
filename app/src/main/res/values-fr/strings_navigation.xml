@@ -78,18 +78,22 @@
 
     <plurals name="tts_distance_meters">
         <item quantity="one">%1$s mètre</item>
+        <item quantity="many">%1$s mètres</item>
         <item quantity="other">%1$s mètres</item>
     </plurals>
     <plurals name="tts_distance_kilometers">
         <item quantity="one">%1$s kilomètre</item>
+        <item quantity="many">%1$s kilomètres</item>
         <item quantity="other">%1$s kilomètres</item>
     </plurals>
     <plurals name="tts_distance_feet">
         <item quantity="one">%1$s pied</item>
+        <item quantity="many">%1$s pieds</item>
         <item quantity="other">%1$s pieds</item>
     </plurals>
     <plurals name="tts_distance_miles">
         <item quantity="one">%1$s mile</item>
+        <item quantity="many">%1$s miles</item>
         <item quantity="other">%1$s miles</item>
     </plurals>
 
@@ -143,6 +147,7 @@
     <string name="nav_notice_already_on_trip">%1$s fait déjà partie de ce trajet.</string>
     <plurals name="nav_notice_max_stops">
         <item quantity="one">Un trajet peut comporter jusqu\'à %1$d étape.</item>
+        <item quantity="many">Un trajet peut comporter jusqu\'à %1$d étapes.</item>
         <item quantity="other">Un trajet peut comporter jusqu\'à %1$d étapes.</item>
     </plurals>
     <string name="nav_notice_need_gps_add_stop">Radr a besoin d\'un signal GPS pour ajouter une étape.</string>
@@ -163,6 +168,7 @@
     <string name="route_plan_retry_balanced">Vérifiez la couverture des cartes hors ligne ou essayez Équilibré.</string>
     <plurals name="route_plan_stops_need_offline_maps">
         <item quantity="one">Les trajets de plus de %1$d étape nécessitent des cartes téléchargées sur tout le parcours.</item>
+        <item quantity="many">Les trajets de plus de %1$d étapes nécessitent des cartes téléchargées sur tout le parcours.</item>
         <item quantity="other">Les trajets de plus de %1$d étapes nécessitent des cartes téléchargées sur tout le parcours.</item>
     </plurals>
     <string name="route_plan_try_again_offline">Réessayez hors ligne.</string>
@@ -182,6 +188,7 @@
     <string name="gpx_summary_single">Radr peut calculer un itinéraire vers %1$s.</string>
     <plurals name="gpx_summary_multi">
         <item quantity="one">%1$d lieu. Radr peut calculer son propre itinéraire en passant par ce lieu, jusqu\'à %2$s.</item>
+        <item quantity="many">%1$d lieux. Radr peut calculer son propre itinéraire en passant par ces lieux, jusqu\'à %2$s.</item>
         <item quantity="other">%1$d lieux. Radr peut calculer son propre itinéraire en passant par ces lieux, jusqu\'à %2$s.</item>
     </plurals>
     <string name="gpx_effect_ends_ride">Cela termine votre trajet en cours.</string>
@@ -194,14 +201,17 @@
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
         <item quantity="one">Radr gère jusqu\'à %1$d étape ; les autres ont été ignorées.</item>
+        <item quantity="many">Radr gère jusqu\'à %1$d étapes ; les autres ont été ignorées.</item>
         <item quantity="other">Radr gère jusqu\'à %1$d étapes ; les autres ont été ignorées.</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">%1$d étape a été ignorée, car le lien n\'indique pas sa position.</item>
+        <item quantity="many">%1$d étapes ont été ignorées, car le lien n\'indique pas leur position.</item>
         <item quantity="other">%1$d étapes ont été ignorées, car le lien n\'indique pas leur position.</item>
     </plurals>
     <plurals name="incoming_place_with_stops">
         <item quantity="one">%1$s avec %2$d étape</item>
+        <item quantity="many">%1$s avec %2$d étapes</item>
         <item quantity="other">%1$s avec %2$d étapes</item>
     </plurals>
     <string name="incoming_shared_location">Lieu partagé</string>

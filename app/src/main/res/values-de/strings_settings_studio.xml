@@ -149,7 +149,7 @@
     <string name="settings_free_roam_on">Freie Fahrt an</string>
     <string name="settings_free_roam_off">Nur Nav</string>
     <string name="settings_watch_none">Keine Watch</string>
-    <string name="settings_watch_checking">Prüfe...</string>
+    <string name="settings_watch_checking">Prüfe\u2026</string>
     <string name="settings_watch_subtitle">%1$s | %2$s | %3$s</string>
 
     <string name="settings_section_tools_advanced">Werkzeuge &amp; Erweitert</string>
@@ -187,7 +187,7 @@
     <string name="settings_dim_map_motion_note">Weniger Aktualisierungen sparen Akku. Vor einer Abbiegung läuft die Karte immer flüssig.</string>
 
     <string name="settings_watch_disconnected">Keine Watch verbunden</string>
-    <string name="settings_watch_checking_long">Watch wird geprüft...</string>
+    <string name="settings_watch_checking_long">Watch wird geprüft\u2026</string>
     <string name="settings_watch_status_confirmed">Verbunden über Wearable Data Layer v1 (beidseitige Einstellungen)</string>
     <string name="settings_watch_status_paired">Gekoppelt; öffne Radr auf der Watch, falls das HUD inaktiv bleibt</string>
     <string name="settings_watch_status_install">Installiere Radr auf einer gekoppelten Wear OS-Watch und lasse Bluetooth an</string>
@@ -273,7 +273,7 @@
     <string name="auth_or_with_email">oder per E-Mail</string>
     <string name="auth_verify_title">E-Mail bestätigen</string>
     <string name="auth_verify_body">Öffne den Bestätigungslink in deinem Posteingang (oder tippe ihn an, um direkt zu Radr zurückzukehren). Dein Konto bleibt gesperrt, bis deine E-Mail bestätigt ist.</string>
-    <string name="auth_checking">Prüfe...</string>
+    <string name="auth_checking">Prüfe\u2026</string>
     <string name="auth_ive_verified">Ich habe meine E-Mail bestätigt</string>
     <string name="auth_resend_email">E-Mail erneut senden</string>
     <string name="auth_use_another">Andere verwenden</string>
@@ -288,7 +288,7 @@
     <string name="auth_reset_complete_in_app">Schließe das Zurücksetzen direkt in Radr ab</string>
     <string name="auth_reset_email_hint">Wir mailen dir einen Link, den du direkt wieder in Radr öffnen kannst</string>
     <string name="auth_email_label">E-Mail-Adresse</string>
-    <string name="auth_sending">Sende...</string>
+    <string name="auth_sending">Sende\u2026</string>
     <string name="auth_send_reset_email">Link zum Zurücksetzen senden</string>
     <string name="auth_have_reset_code">Ich habe einen Link/Code</string>
     <string name="auth_reset_code_label">Link oder Code aus der E-Mail</string>
@@ -300,7 +300,7 @@
     <string name="auth_show_password">Passwort anzeigen</string>
     <string name="auth_confirm_new_password_label">Neues Passwort bestätigen</string>
     <string name="auth_passwords_no_match">Passwörter stimmen nicht überein</string>
-    <string name="auth_updating_password">Passwort wird aktualisiert...</string>
+    <string name="auth_updating_password">Passwort wird aktualisiert\u2026</string>
     <string name="auth_update_password">Passwort aktualisieren</string>
     <string name="auth_continue_with_google">Weiter mit Google</string>
     <string name="auth_rider_name_optional">Fahrername (optional)</string>
@@ -308,8 +308,8 @@
     <string name="auth_confirm_password_label">Passwort bestätigen</string>
     <string name="auth_signup_verify_note">Wir senden einen Bestätigungslink, bevor dein Konto aktiviert wird</string>
     <string name="auth_forgot_password">Passwort vergessen?</string>
-    <string name="auth_creating_account">Konto wird erstellt...</string>
-    <string name="auth_signing_in">Anmeldung läuft...</string>
+    <string name="auth_creating_account">Konto wird erstellt\u2026</string>
+    <string name="auth_signing_in">Anmeldung läuft\u2026</string>
     <string name="auth_create_account">Konto erstellen</string>
     <string name="auth_sign_in">Anmelden</string>
     <string name="auth_firebase_not_configured">Firebase ist in diesem Build nicht konfiguriert. Nutze den Gastmodus oder füge FIREBASE_WEB_API_KEY und FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu.</string>
@@ -351,7 +351,7 @@
     <string name="offline_refresh_catalog_cd">Regionskatalog aktualisieren</string>
     <string name="offline_filter_placeholder">Länder oder Bundesländer filtern</string>
     <string name="offline_clear_filter_cd">Filter leeren</string>
-    <string name="offline_catalog_loading">Regionskatalog wird geladen...</string>
+    <string name="offline_catalog_loading">Regionskatalog wird geladen\u2026</string>
     <string name="offline_catalog_empty">Keine Regionen passend zu \"%1$s\".</string>
     <string name="offline_country_header">%1$s (%2$d)</string>
     <string name="offline_catalog_entry_subtitle">%1$s Download | %2$s entpackt | Build %3$s</string>
@@ -371,11 +371,11 @@
     <string name="offline_installed_complete">%1$s | %2$s | Karte + Valhalla + Suche</string>
     <string name="offline_download_queued_wifi">Eingereiht (wartet auf Wi-Fi)</string>
     <string name="offline_download_queued">Eingereiht</string>
-    <string name="offline_download_downloading_file">%1$s wird heruntergeladen...</string>
-    <string name="offline_download_downloading">Wird heruntergeladen...</string>
-    <string name="offline_download_verifying_file">SHA-256 für %1$s wird geprüft...</string>
-    <string name="offline_download_verifying">Prüfsumme wird geprüft...</string>
-    <string name="offline_download_extracting">Routing- und Suchpaket wird entpackt...</string>
+    <string name="offline_download_downloading_file">%1$s wird heruntergeladen\u2026</string>
+    <string name="offline_download_downloading">Wird heruntergeladen\u2026</string>
+    <string name="offline_download_verifying_file">SHA-256 für %1$s wird geprüft\u2026</string>
+    <string name="offline_download_verifying">Prüfsumme wird geprüft\u2026</string>
+    <string name="offline_download_extracting">Routing- und Suchpaket wird entpackt\u2026</string>
     <string name="offline_download_paused">Pausiert (Teildownload zum Fortsetzen behalten)</string>
     <string name="offline_download_failed">Download fehlgeschlagen</string>
     <string name="offline_download_canceled">Abgebrochen</string>
@@ -526,8 +526,8 @@
     <string name="upgrade_refresh_prices">Preise aktualisieren</string>
     <string name="upgrade_restore_purchases">Käufe wiederherstellen</string>
     <string name="upgrade_store_unavailable">Store-Käufe sind nicht verfügbar. Du kannst offline weiterfahren.</string>
-    <string name="upgrade_checking_prices">Preise werden geprüft...</string>
-    <string name="upgrade_waiting_for_play">Warte auf Google Play...</string>
+    <string name="upgrade_checking_prices">Preise werden geprüft\u2026</string>
+    <string name="upgrade_waiting_for_play">Warte auf Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Preise sind nicht verfügbar. Du kannst offline weiterfahren.</string>
     <string name="upgrade_terms_once">%1$s einmalig</string>
     <plurals name="upgrade_terms_per_days">

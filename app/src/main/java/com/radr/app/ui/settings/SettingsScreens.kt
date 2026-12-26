@@ -217,8 +217,11 @@ private fun SettingsRoot(
     val context = LocalContext.current
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
+    // Translated labels can exceed two lines when badges and icons share a compact screen.
+    val settingsTextLines = 5
     SurfaceGroup {
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = account.title,
             subtitle = account.subtitle,
             leading = { AvatarBadge(account.initials, size = 44) },
@@ -228,6 +231,7 @@ private fun SettingsRoot(
         actions.onOpenPlans?.let { open ->
             GroupDivider()
             RadrListItem(
+                maxTextLines = settingsTextLines,
                 title = stringResource(R.string.brand_radr_pro),
                 subtitle = stringResource(R.string.settings_current_plan, diagnostics.planName),
                 leadingIcon = RadrIcons.Star,
@@ -239,6 +243,7 @@ private fun SettingsRoot(
     SectionHeading(stringResource(R.string.settings_section_maps_appearance))
     SurfaceGroup {
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_offline_maps),
             subtitle = if (diagnostics.regionCount == 0) {
                 stringResource(R.string.settings_offline_maps_none)
@@ -257,6 +262,7 @@ private fun SettingsRoot(
             }
         }
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_basemaps),
             subtitle = stringResource(R.string.settings_basemap_row_subtitle, basemapSubtitle),
             leadingIcon = RadrIcons.Globe,
@@ -264,6 +270,7 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_studio),
             subtitle = stringResource(R.string.settings_theme_studio_subtitle, diagnostics.phoneThemeLabel, diagnostics.watchThemeLabel),
             leadingIcon = RadrIcons.Palette,
@@ -310,6 +317,7 @@ private fun SettingsRoot(
         }
         GroupDivider()
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_seed_color_title),
             subtitle = stringResource(R.string.settings_seed_color_subtitle),
             trailing = {
@@ -326,6 +334,7 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_language_title),
             subtitle = currentLanguage.displayLabel(context),
             leadingIcon = RadrIcons.Globe,
@@ -338,6 +347,7 @@ private fun SettingsRoot(
         val units = stringResource(if (settings.unitSystem == UnitSystem.IMPERIAL) R.string.settings_units_imperial else R.string.settings_units_metric)
         val ttsState = stringResource(if (settings.ttsEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_nav),
             subtitle = stringResource(R.string.settings_nav_subtitle, RadrFormat.profile(context, settings.riderProfile), units, ttsState),
             leadingIcon = RadrIcons.Navigation,
@@ -347,6 +357,7 @@ private fun SettingsRoot(
         val freeRoamNote = stringResource(if (settings.watchFreeRoamMap) R.string.settings_free_roam_on else R.string.settings_free_roam_off)
         val watchName = watchLink.nodeName ?: stringResource(if (watchLink.checked) R.string.settings_watch_none else R.string.settings_watch_checking)
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_watch),
             subtitle = stringResource(R.string.settings_watch_subtitle, RadrFormat.hudStyle(context, settings.hudStyle), freeRoamNote, watchName),
             leadingIcon = RadrIcons.Watch,
@@ -358,6 +369,7 @@ private fun SettingsRoot(
     SurfaceGroup {
         val replayState = stringResource(if (settings.developerReplayEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_developer),
             subtitle = stringResource(R.string.settings_developer_subtitle, replayState),
             leadingIcon = RadrIcons.Code,
@@ -365,6 +377,7 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_safety_notice_title),
             subtitle = stringResource(R.string.settings_safety_notice_subtitle),
             leadingIcon = RadrIcons.Shield,
@@ -372,6 +385,7 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_attribution),
             subtitle = stringResource(R.string.settings_attribution_subtitle),
             leadingIcon = RadrIcons.Info,
@@ -416,7 +430,11 @@ private fun LanguagePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_language_dialog_title)) },
         text = {
-            Column(modifier = Modifier.selectableGroup()) {
+            Column(
+                modifier = Modifier
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 AppLanguage.entries.forEach { language ->
                     val selected = language == currentLanguage
                     Row(

@@ -153,7 +153,7 @@
     <string name="settings_free_roam_on">Free-Roam On</string>
     <string name="settings_free_roam_off">Nav Only</string>
     <string name="settings_watch_none">No watch</string>
-    <string name="settings_watch_checking">Checking...</string>
+    <string name="settings_watch_checking">Checking\u2026</string>
     <string name="settings_watch_subtitle">%1$s | %2$s | %3$s</string>
 
     <string name="settings_section_tools_advanced">Tools &amp; Advanced</string>
@@ -191,7 +191,7 @@
     <string name="settings_dim_map_motion_note">Fewer updates use less battery. The map always moves smoothly near a turn.</string>
 
     <string name="settings_watch_disconnected">No watch connected</string>
-    <string name="settings_watch_checking_long">Checking watch...</string>
+    <string name="settings_watch_checking_long">Checking watch\u2026</string>
     <string name="settings_watch_status_confirmed">Connected via Wearable Data Layer v1 (bidirectional prefs)</string>
     <string name="settings_watch_status_paired">Paired; open Radr on the watch if the HUD stays idle</string>
     <string name="settings_watch_status_install">Install Radr on a paired Wear OS watch and keep Bluetooth on</string>
@@ -280,7 +280,7 @@
     <string name="auth_or_with_email">or with email</string>
     <string name="auth_verify_title">Verify your email</string>
     <string name="auth_verify_body">Open the verification link in your inbox (or tap it to return straight to Radr). Your account stays locked until your email is verified.</string>
-    <string name="auth_checking">Checking...</string>
+    <string name="auth_checking">Checking\u2026</string>
     <string name="auth_ive_verified">I\'ve verified my email</string>
     <string name="auth_resend_email">Resend email</string>
     <string name="auth_use_another">Use another</string>
@@ -296,7 +296,7 @@
     <string name="auth_reset_email_hint">We\'ll email a reset link you can open right back in Radr</string>
     <string name="auth_email_label">Email address</string>
     <string name="auth_email_placeholder" translatable="false">rider@example.com</string>
-    <string name="auth_sending">Sending...</string>
+    <string name="auth_sending">Sending\u2026</string>
     <string name="auth_send_reset_email">Send reset email</string>
     <string name="auth_have_reset_code">I have a reset link/code</string>
     <string name="auth_reset_code_label">Reset link or code from email</string>
@@ -308,7 +308,7 @@
     <string name="auth_show_password">Show password</string>
     <string name="auth_confirm_new_password_label">Confirm new password</string>
     <string name="auth_passwords_no_match">Passwords do not match</string>
-    <string name="auth_updating_password">Updating password...</string>
+    <string name="auth_updating_password">Updating password\u2026</string>
     <string name="auth_update_password">Update Password</string>
     <string name="auth_continue_with_google">Continue with Google</string>
     <string name="auth_rider_name_optional">Rider name (optional)</string>
@@ -316,8 +316,8 @@
     <string name="auth_confirm_password_label">Confirm password</string>
     <string name="auth_signup_verify_note">We\'ll email a verification link before activating your account</string>
     <string name="auth_forgot_password">Forgot password?</string>
-    <string name="auth_creating_account">Creating account...</string>
-    <string name="auth_signing_in">Signing in...</string>
+    <string name="auth_creating_account">Creating account\u2026</string>
+    <string name="auth_signing_in">Signing in\u2026</string>
     <string name="auth_create_account">Create Account</string>
     <string name="auth_sign_in">Sign In</string>
     <string name="auth_firebase_not_configured">Firebase is not configured in this build. Use Guest mode or add FIREBASE_WEB_API_KEY and FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties.</string>
@@ -359,7 +359,7 @@
     <string name="offline_refresh_catalog_cd">Refresh regional catalog</string>
     <string name="offline_filter_placeholder">Filter countries or states</string>
     <string name="offline_clear_filter_cd">Clear filter</string>
-    <string name="offline_catalog_loading">Loading regional catalog...</string>
+    <string name="offline_catalog_loading">Loading regional catalog\u2026</string>
     <string name="offline_catalog_empty">No regions match \"%1$s\".</string>
     <string name="offline_country_header">%1$s (%2$d)</string>
     <string name="offline_catalog_entry_subtitle">%1$s download | %2$s unpacked | Build %3$s</string>
@@ -379,11 +379,11 @@
     <string name="offline_installed_complete">%1$s | %2$s | Map + Valhalla + Search</string>
     <string name="offline_download_queued_wifi">Queued (waiting for Wi-Fi)</string>
     <string name="offline_download_queued">Queued</string>
-    <string name="offline_download_downloading_file">Downloading %1$s...</string>
-    <string name="offline_download_downloading">Downloading...</string>
-    <string name="offline_download_verifying_file">Verifying SHA-256 for %1$s...</string>
-    <string name="offline_download_verifying">Verifying checksum...</string>
-    <string name="offline_download_extracting">Extracting routing and search pack...</string>
+    <string name="offline_download_downloading_file">Downloading %1$s\u2026</string>
+    <string name="offline_download_downloading">Downloading\u2026</string>
+    <string name="offline_download_verifying_file">Verifying SHA-256 for %1$s\u2026</string>
+    <string name="offline_download_verifying">Verifying checksum\u2026</string>
+    <string name="offline_download_extracting">Extracting routing and search pack\u2026</string>
     <string name="offline_download_paused">Paused (partial download kept for resume)</string>
     <string name="offline_download_failed">Download failed</string>
     <string name="offline_download_canceled">Canceled</string>
@@ -539,8 +539,8 @@
     <string name="upgrade_refresh_prices">Refresh prices</string>
     <string name="upgrade_restore_purchases">Restore purchases</string>
     <string name="upgrade_store_unavailable">Store purchases are unavailable. You can keep riding offline.</string>
-    <string name="upgrade_checking_prices">Checking prices...</string>
-    <string name="upgrade_waiting_for_play">Waiting for Google Play...</string>
+    <string name="upgrade_checking_prices">Checking prices\u2026</string>
+    <string name="upgrade_waiting_for_play">Waiting for Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prices are unavailable. You can keep riding offline.</string>
     <string name="upgrade_terms_once">%1$s once</string>
     <plurals name="upgrade_terms_per_days">

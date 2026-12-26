@@ -132,6 +132,7 @@
     <string name="region_catalog_http_failed">La requête du catalogue a échoué avec HTTP %1$d</string>
     <plurals name="region_download_quota_gate">
         <item quantity="one">La version gratuite inclut jusqu\'à %1$d pack régional. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
+        <item quantity="many">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
         <item quantity="other">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
     </plurals>
     <string name="region_download_update_locked">Les mises à jour mensuelles nécessitent Radr Pro. Votre prochaine mise à jour trimestrielle gratuite se débloque le %1$s.</string>

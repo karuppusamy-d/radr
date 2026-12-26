@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Maneuver labels (compact for small watch screens and ongoing chip). -->
+    <string name="maneuver_left">左折</string>
+    <string name="maneuver_right">右折</string>
+    <string name="maneuver_slight_left">斜め左</string>
+    <string name="maneuver_slight_right">斜め右</string>
+    <string name="maneuver_sharp_left">急左折</string>
+    <string name="maneuver_sharp_right">急右折</string>
+    <string name="maneuver_straight">直進</string>
+    <string name="maneuver_uturn">Uターン</string>
+    <string name="maneuver_roundabout">環状交差点</string>
+    <string name="maneuver_exit">出口</string>
+    <string name="maneuver_merge_left">左合流</string>
+    <string name="maneuver_merge_right">右合流</string>
+    <string name="maneuver_merge">合流</string>
+    <string name="maneuver_keep_left">左寄り</string>
+    <string name="maneuver_keep_right">右寄り</string>
+    <string name="maneuver_fork">分岐</string>
+    <string name="maneuver_depart">出発</string>
+    <string name="maneuver_arrived">到着</string>
+    <string name="maneuver_stop">経由地</string>
+    <string name="maneuver_dest">目的地</string>
+    <string name="maneuver_route">ルート</string>
+
+    <!-- Units and telemetry formatting. -->
+    <string name="unit_m">m</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_ft">%1$s ft</string>
+    <string name="distance_mi">%1$s mi</string>
+    <string name="speed_kmh">%1$s km/h</string>
+    <string name="speed_mph">%1$s mph</string>
+    <string name="hud_telemetry_with_eta">%1$s | %2$s</string>
+
+    <!-- HUD styles and rider profiles. -->
+    <string name="hud_style_turn_only">ターンHUD</string>
+    <string name="profile_bike">自転車</string>
+    <string name="profile_moto">バイク</string>
+
+    <!-- Compass indicator. -->
+    <string name="hud_north">北</string>
+    <string name="north_pip_cd">北</string>
+
+    <!-- Screen modes. -->
+    <string name="screen_mode_always_on">常にオン</string>
+    <string name="screen_mode_wake_for_turns">案内時に点灯</string>
+    <string name="screen_mode_watch_decides">ウォッチ任せ</string>
+
+    <!-- Theme switcher. -->
+    <string name="theme_button_use">使用</string>
+    <string name="theme_button_current">使用中</string>
+    <string name="theme_button_sending">送信中</string>
+    <string name="theme_button_offline">オフライン</string>
+    <string name="theme_button_retry">再試行</string>
+    <string name="theme_cd_previous">前のテーマ、%1$s</string>
+    <string name="theme_cd_next">次のテーマ、%1$s</string>
+    <string name="theme_cd_current">現在のテーマ、%1$s</string>
+    <string name="theme_cd_use">%1$sを使用</string>
+    <string name="theme_action_show_all">すべてのテーマ</string>
+    <string name="theme_page_count">%1$d / %2$d</string>
+    <string name="theme_phone_no_reply">スマホから応答なし</string>
+    <string name="theme_list_title">全テーマ</string>
+
+    <!-- Status banners and ambient notices. -->
+    <string name="status_gps_lost">GPS信号なし</string>
+    <string name="status_reconnecting">再接続中\u2026</string>
+    <string name="status_hud_paused_tap">HUD一時停止 - タップで再開</string>
+    <string name="status_off_route_waiting">ルート外れ - 信号待ち</string>
+    <string name="status_rerouting">再検索中\u2026</string>
+    <string name="status_delayed">遅延</string>
+    <string name="status_stop_for_menu">停車してメニューを開く</string>
+    <string name="ambient_reconnecting">再接続中</string>
+    <string name="ambient_hud_paused">HUD一時停止</string>
+    <string name="ambient_off_route">ルート外れ</string>
+    <string name="ambient_rerouting">再検索中</string>
+
+    <!-- Confirmation dialogs. -->
+    <string name="dialog_stop_free_roam_title">フリーロームを停止？</string>
+    <string name="dialog_end_nav_title">ナビを終了？</string>
+    <string name="dialog_stop_free_roam_body">スマホからのミニマップ送信を停止します。</string>
+    <string name="dialog_end_nav_body">スマホ側でライドを終了し、ウォッチHUDを閉じます。</string>
+
+    <!-- Main HUD screens. -->
+    <string name="cd_ride_controls_locked">停車するとライド操作が開きます</string>
+    <string name="cd_show_ride_controls">ライド操作を表示</string>
+    <string name="hud_free_roam_badge">フリーローム</string>
+    <!-- Keep "Chase Radar" untranslated. -->
+    <string name="free_roam_switch_radar">道路表示は設定で Chase Radar に切替</string>
+    <string name="free_roam_waiting_map">スマホのGPSと地図データ待ち\u2026</string>
+    <!-- Keep "Radr" untranslated. -->
+    <string name="idle_ready">Radr 準備完了</string>
+    <string name="idle_start_on_phone">スマホでルートを開始</string>
+    <string name="idle_mode_profile">%1$s | %2$s</string>
+    <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
+    <string name="idle_notifications_off_aod">通知オフ - AODでHUDが閉じる恐れあり</string>
+    <string name="signal_lost_title">信号ロスト</string>
+    <string name="signal_lost_body">古い案内を消去し、振動を停止しました。</string>
+
+    <!-- Compact watch actions. -->
+    <string name="action_prefs">設定</string>
+    <string name="action_theme">テーマ</string>
+    <string name="action_stop">停止</string>
+    <string name="action_enable">有効化</string>
+    <string name="action_done">完了</string>
+    <string name="action_map">マップ</string>
+    <string name="action_back">戻る</string>
+    <string name="action_stop_free_roam">フリーローム停止</string>
+    <string name="action_end_ride">ライド終了</string>
+
+    <!-- Controls and preferences screens. -->
+    <string name="controls_title">ライド操作</string>
+    <string name="pref_title">設定</string>
+    <string name="pref_watch_theme">ウォッチテーマ</string>
+    <string name="pref_hud_style">HUDスタイル</string>
+    <string name="pref_synced_with_phone">スマホと同期</string>
+    <string name="pref_screen_on_rides">走行中の画面</string>
+    <string name="pref_notifications_off">通知オフ</string>
+    <!-- AOD means always-on display; keep "AOD" untranslated. -->
+    <string name="pref_needed_for_aod">AODに必要</string>
+    <string name="pref_free_roam_map">フリーローム地図</string>
+    <string name="pref_free_roam_on">ナビなしでも表示</string>
+    <string name="pref_free_roam_off">ナビ中のみ</string>
+    <string name="pref_wrist_haptics">手首バイブ</string>
+    <string name="pref_wrist_haptics_on">振動オン</string>
+    <string name="pref_wrist_haptics_off">ミュート</string>
+    <string name="pref_units">単位</string>
+    <string name="pref_units_imperial">ヤード・ポンド法 (mi)</string>
+    <string name="pref_units_metric">メートル法 (km)</string>
+    <string name="pref_mirror_hazards">危険箇所を表示</string>
+    <string name="pref_mirror_hazards_on">レーダーに表示</string>
+    <string name="pref_mirror_hazards_off">非表示</string>
+
+    <!-- Ongoing activity and foreground service notifications. -->
+    <string name="ongoing_free_roam_map">フリーローム地図</string>
+    <string name="ongoing_maneuver_distance">%1$s %2$s</string>
+    <!-- Keep "Radr" and "HUD" untranslated. -->
+    <string name="ongoing_hud_active">Radr HUD 作動中</string>
+    <string name="notification_channel_hud">Radr ナビHUD</string>
+    <string name="notification_hud_title">Radr HUD</string>
+    <string name="notification_hud_paused_title">Radr HUD 一時停止中</string>
+    <string name="notification_hud_paused_text">タップしてナビHUDを再開</string>
+    <string name="notification_ride_active_title">Radr ライド中</string>
+    <string name="notification_ride_active_text">タップしてウォッチHUDを開く</string>
+</resources>

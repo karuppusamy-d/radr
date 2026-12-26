@@ -21,6 +21,13 @@ enum class AppLanguage(val tag: String?, val nativeName: String) {
     ENGLISH("en", "English"),
     GERMAN("de", "Deutsch"),
     FRENCH("fr", "Fran\u00e7ais"),
+    SPANISH("es", "Espa\u00f1ol"),
+    ITALIAN("it", "Italiano"),
+    DUTCH("nl", "Nederlands"),
+    JAPANESE("ja", "\u65e5\u672c\u8a9e"),
+    KOREAN("ko", "\ud55c\uad6d\uc5b4"),
+    TAMIL("ta", "\u0ba4\u0bae\u0bbf\u0bb4\u0bcd"),
+    HINDI("hi", "\u0939\u093f\u0928\u094d\u0926\u0940"),
     ;
 
     fun displayLabel(context: Context): String =
@@ -30,7 +37,7 @@ enum class AppLanguage(val tag: String?, val nativeName: String) {
     fun systemLabelRes(): Int? = if (this == SYSTEM) R.string.language_system_default else null
 
     companion object {
-        val SUPPORTED_TAGS: Set<String> = setOf("en", "de", "fr")
+        val SUPPORTED_TAGS: Set<String> = setOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
 
         fun normalizeTag(tag: String?): String? {
             val trimmed = tag?.trim()?.takeIf { it.isNotEmpty() } ?: return null

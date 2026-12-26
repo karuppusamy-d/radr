@@ -38,8 +38,8 @@
     <string name="explore_recovery_resume_prompt">Resume ride to %1$s?</string>
 
     <!-- Search and Save Place dialog -->
-    <string name="explore_search_stop_placeholder">Search for a stop...</string>
-    <string name="explore_search_places_placeholder">Search places, addresses, POIs...</string>
+    <string name="explore_search_stop_placeholder">Search for a stop\u2026</string>
+    <string name="explore_search_places_placeholder">Search places, addresses, POIs\u2026</string>
     <string name="explore_chip_home_named">Home: %1$s</string>
     <string name="explore_chip_set_home">Set Home</string>
     <string name="explore_chip_work_named">Work: %1$s</string>
@@ -123,8 +123,8 @@
         <item quantity="other">%1$d stops: %2$s</item>
     </plurals>
     <string name="trip_cd_search_stop">Search for a stop</string>
-    <string name="trip_finding_place">Finding this place...</string>
-    <string name="trip_finding_route">Finding a route...</string>
+    <string name="trip_finding_place">Finding this place\u2026</string>
+    <string name="trip_finding_route">Finding a route\u2026</string>
     <string name="trip_duration_distance">%1$s (%2$s)</string>
     <string name="trip_no_route">No route</string>
     <string name="trip_arrive_about">Arrive about %1$s</string>
@@ -149,7 +149,7 @@
     <string name="trip_style_scenic">Scenic</string>
     <string name="trip_style_pro">%1$s (Pro)</string>
     <string name="trip_style_fallback">%1$s unavailable. Showing a standard offline route.</string>
-    <string name="trip_style_checking_pack">Checking your downloaded regional pack...</string>
+    <string name="trip_style_checking_pack">Checking your downloaded regional pack\u2026</string>
     <string name="trip_style_hint_curvy">Favors paved back roads over highways. Bends vary by area.</string>
     <string name="trip_style_hint_scenic">Prefers paved roads with fewer highways and tolls.</string>
     <string name="trip_style_hint_fastest">Favors highways and allows tolls.</string>
@@ -165,7 +165,7 @@
     <string name="stop_editor_a11y_move_down">Move down</string>
     <string name="stop_editor_cd_drag">Drag to move %1$s</string>
     <string name="stop_editor_cd_remove">Remove %1$s</string>
-    <string name="stop_editor_finding">Finding %1$s...</string>
+    <string name="stop_editor_finding">Finding %1$s\u2026</string>
     <string name="stop_editor_hint_changed">The route updates when you tap Done.</string>
     <string name="stop_editor_hint_reorder">Drag the handles to change the order.</string>
 
@@ -252,15 +252,15 @@
     <string name="map_prompt_status_waiting_start">Waiting to start. It starts by itself.</string>
     <string name="map_prompt_status_paused_percent">Paused at %1$d%%</string>
     <string name="map_prompt_status_failed">Download failed</string>
-    <string name="map_prompt_status_verifying">Checking the download...</string>
-    <string name="map_prompt_status_extracting">Getting directions and search ready...</string>
+    <string name="map_prompt_status_verifying">Checking the download\u2026</string>
+    <string name="map_prompt_status_extracting">Getting directions and search ready\u2026</string>
     <string name="map_prompt_status_progress">%1$s of %2$s (%3$d%%)</string>
 
     <!-- Active ride, battery saver, and locked ride -->
-    <string name="ride_state_starting">Starting...</string>
+    <string name="ride_state_starting">Starting\u2026</string>
     <string name="ride_state_gps_lost">GPS signal lost</string>
     <string name="ride_state_off_route">Off route</string>
-    <string name="ride_state_rerouting">Rerouting...</string>
+    <string name="ride_state_rerouting">Rerouting\u2026</string>
     <string name="ride_state_arrived">Arrived</string>
     <string name="ride_arrive_at_stop">Arrive at stop</string>
     <string name="ride_waiting_for_fix">Waiting for first fix</string>
@@ -350,7 +350,7 @@
     <string name="saved_action_import_gpx">Import GPX Waypoints</string>
     <string name="saved_create_list_title">New Place List</string>
     <string name="saved_create_list_label">List name</string>
-    <string name="saved_create_list_placeholder">Mountain Passes, Coffee Stops...</string>
+    <string name="saved_create_list_placeholder">Mountain Passes, Coffee Stops\u2026</string>
     <string name="saved_action_create">Create</string>
     <string name="saved_manage_pin_shortcut">Pin shortcut</string>
     <string name="saved_manage_move_to_list">Move to list</string>

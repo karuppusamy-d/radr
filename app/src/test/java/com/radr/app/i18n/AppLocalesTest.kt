@@ -19,6 +19,7 @@ import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
+import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.SearchResult
@@ -34,6 +35,7 @@ import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
+import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.UnitSystem
@@ -150,7 +152,15 @@ class AppLocalesTest {
         assertEquals("de", AppLanguage.normalizeTag("de-AT"))
         assertEquals("de", AppLanguage.normalizeTag("DE-de"))
         assertEquals("fr", AppLanguage.normalizeTag(" fr-CA "))
-        assertNull(AppLanguage.normalizeTag("ja-JP"))
+        assertEquals("es", AppLanguage.normalizeTag("es-MX"))
+        assertEquals("it", AppLanguage.normalizeTag("it-CH"))
+        assertEquals("nl", AppLanguage.normalizeTag("nl-BE"))
+        assertEquals("ja", AppLanguage.normalizeTag("ja-JP"))
+        assertEquals("ko", AppLanguage.normalizeTag("ko-KR"))
+        assertEquals("ta", AppLanguage.normalizeTag("ta-IN"))
+        assertEquals("hi", AppLanguage.normalizeTag("hi-IN"))
+        assertNull(AppLanguage.normalizeTag("pt-BR"))
+        assertNull(AppLanguage.normalizeTag("ar-SA"))
         assertNull(AppLanguage.normalizeTag(""))
         assertNull(AppLanguage.normalizeTag("   "))
         assertNull(AppLanguage.normalizeTag(null))
@@ -158,13 +168,20 @@ class AppLocalesTest {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("en-US"))
         assertEquals(AppLanguage.GERMAN, AppLanguage.fromTag("de-AT"))
         assertEquals(AppLanguage.FRENCH, AppLanguage.fromTag("fr-CA"))
-        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag("ja-JP"))
+        assertEquals(AppLanguage.SPANISH, AppLanguage.fromTag("es-ES"))
+        assertEquals(AppLanguage.ITALIAN, AppLanguage.fromTag("it-IT"))
+        assertEquals(AppLanguage.DUTCH, AppLanguage.fromTag("nl-NL"))
+        assertEquals(AppLanguage.JAPANESE, AppLanguage.fromTag("ja-JP"))
+        assertEquals(AppLanguage.KOREAN, AppLanguage.fromTag("ko-KR"))
+        assertEquals(AppLanguage.TAMIL, AppLanguage.fromTag("ta-IN"))
+        assertEquals(AppLanguage.HINDI, AppLanguage.fromTag("hi-IN"))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag("pt-BR"))
         assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag(""))
         assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag(null))
     }
 
     @Test
-    fun radrFormatFormatsValuesAcrossEnglishGermanAndFrench() {
+    fun radrFormatFormatsValuesAcrossAllSupportedLanguages() {
         val enInstruction = withLanguage(AppLanguage.ENGLISH) { ctx ->
             assertEquals("1.5 km", RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC))
             assertEquals("330 ft", RadrFormat.distance(ctx, 100, UnitSystem.IMPERIAL))
@@ -180,17 +197,25 @@ class AppLocalesTest {
                 assertEquals("Turn left onto Anna Salai", it)
             }
         }
-        for (lang in listOf(AppLanguage.GERMAN, AppLanguage.FRENCH)) {
+        val nonEnglish = AppLanguage.entries.filter { it != AppLanguage.SYSTEM && it != AppLanguage.ENGLISH }
+        for (lang in nonEnglish) {
+            val locale = Locale.forLanguageTag(lang.tag!!)
+            val onePointFive = RadrFormat.formatOneDecimal(1.5, locale)
+            val twoPointZero = RadrFormat.formatOneDecimal(2.0, locale)
+            val fiftyNine = RadrFormat.formatInt(59, locale)
+            val one = RadrFormat.formatInt(1, locale)
+            val two = RadrFormat.formatInt(2, locale)
+            val five = RadrFormat.formatInt(5, locale)
             withLanguage(lang) { ctx ->
-                assertEquals(ctx.getString(R.string.unit_kilometers_short, "1,5"), RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC))
-                assertTrue(RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC).contains("1,5"))
+                assertEquals(ctx.getString(R.string.unit_kilometers_short, onePointFive), RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC))
+                assertTrue(RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC).contains(onePointFive))
                 assertEquals(ctx.getString(R.string.unit_kmh_label), RadrFormat.speedParts(ctx, 80, UnitSystem.METRIC).unit)
                 assertEquals(ctx.getString(R.string.unit_mph_label), RadrFormat.speedParts(ctx, 80, UnitSystem.IMPERIAL).unit)
-                assertEquals(ctx.getString(R.string.unit_min_short, "59"), RadrFormat.duration(ctx, 59))
-                assertEquals(ctx.getString(R.string.unit_hr_short, "1"), RadrFormat.duration(ctx, 60))
-                assertEquals(ctx.getString(R.string.unit_hr_min_short, "2", "5"), RadrFormat.duration(ctx, 125))
-                assertEquals(ctx.getString(R.string.unit_mb, "1,5"), RadrFormat.storage(ctx, 1_572_864L))
-                assertEquals(ctx.getString(R.string.unit_gb, "2,0"), RadrFormat.storage(ctx, 2_147_483_648L))
+                assertEquals(ctx.getString(R.string.unit_min_short, fiftyNine), RadrFormat.duration(ctx, 59))
+                assertEquals(ctx.getString(R.string.unit_hr_short, one), RadrFormat.duration(ctx, 60))
+                assertEquals(ctx.getString(R.string.unit_hr_min_short, two, five), RadrFormat.duration(ctx, 125))
+                assertEquals(ctx.getString(R.string.unit_mb, onePointFive), RadrFormat.storage(ctx, 1_572_864L))
+                assertEquals(ctx.getString(R.string.unit_gb, twoPointZero), RadrFormat.storage(ctx, 2_147_483_648L))
                 val instruction = RadrFormat.instruction(ctx, ManeuverType.TURN_LEFT, ManeuverModifier.LEFT, "Anna Salai")
                 val expected = ctx.getString(R.string.nav_instruction_onto, ctx.getString(R.string.maneuver_turn_left), "Anna Salai")
                 assertEquals(expected, instruction)
@@ -211,14 +236,17 @@ class AppLocalesTest {
             assertNull(VoiceCueFormatter.formatAnnouncement(ctx, tick(cue = HapticCueStage.NONE), Locale.ENGLISH))
             VoiceCueFormatter.formatAnnouncement(ctx, tick(meters = 1_000), Locale.ENGLISH)!!
         }
-        for (lang in listOf(AppLanguage.GERMAN, AppLanguage.FRENCH)) {
+        val nonEnglish = AppLanguage.entries.filter { it != AppLanguage.SYSTEM && it != AppLanguage.ENGLISH }
+        for (lang in nonEnglish) {
             val locale = Locale.forLanguageTag(lang.tag!!)
+            val oneDecimal = RadrFormat.formatOneDecimal(1.0, locale)
+            val twoDecimal = RadrFormat.formatOneDecimal(2.0, locale)
             withLanguage(lang) { ctx ->
                 val action = ctx.getString(R.string.tts_maneuver_turn_right)
-                val oneKm = ctx.resources.getQuantityString(R.plurals.tts_distance_kilometers, 1, "1,0")
-                val twoKm = ctx.resources.getQuantityString(R.plurals.tts_distance_kilometers, 2, "2,0")
-                val oneMi = ctx.resources.getQuantityString(R.plurals.tts_distance_miles, 1, "1,0")
-                val twoMi = ctx.resources.getQuantityString(R.plurals.tts_distance_miles, 2, "2,0")
+                val oneKm = ctx.resources.getQuantityString(R.plurals.tts_distance_kilometers, 1, oneDecimal)
+                val twoKm = ctx.resources.getQuantityString(R.plurals.tts_distance_kilometers, 2, twoDecimal)
+                val oneMi = ctx.resources.getQuantityString(R.plurals.tts_distance_miles, 1, oneDecimal)
+                val twoMi = ctx.resources.getQuantityString(R.plurals.tts_distance_miles, 2, twoDecimal)
                 val actualOneKm = VoiceCueFormatter.formatAnnouncement(ctx, tick(meters = 1_000), locale)!!
                 assertEquals(ctx.getString(R.string.tts_in_distance_onto, oneKm, action, "Anna Salai"), actualOneKm)
                 assertNotEquals(enMetricOne, actualOneKm)
@@ -237,7 +265,8 @@ class AppLocalesTest {
         val enTitle = withLanguage(AppLanguage.ENGLISH) { ctx ->
             NavNotificationFormatter.ride(ctx, tick(meters = 280), 20_000, "Home", null).title
         }
-        for (lang in listOf(AppLanguage.ENGLISH, AppLanguage.GERMAN, AppLanguage.FRENCH)) {
+        val allLanguages = AppLanguage.entries.filter { it != AppLanguage.SYSTEM }
+        for (lang in allLanguages) {
             withLanguage(lang) { ctx ->
                 val sample = NavNotificationFormatter.ride(ctx, tick(meters = 280), 20_000, "Home", null)
                 assertEquals(
@@ -265,26 +294,37 @@ class AppLocalesTest {
     fun offlineMapStyleAndMapTapPreferLocalizedNames() {
         val enStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, "en")
         assertTrue(enStyle.contains("""["coalesce",["get","name:en"],["get","name_en"],["get","name:latin"],["get","name"]]"""))
-        val deStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, "de")
-        assertTrue(deStyle.contains("""["coalesce",["get","name:de"],["get","name_de"],["get","name:latin"],["get","name:en"],["get","name"]]"""))
-        val frStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, "fr")
-        assertTrue(frStyle.contains("""["coalesce",["get","name:fr"],["get","name_fr"],["get","name:latin"],["get","name:en"],["get","name"]]"""))
-
         val pmtiles = File(tmp.root, "region.pmtiles")
-        val deOffline = OfflineMapStyleBuilder.buildStyleJson(pmtiles, ThemeId.ATLAS_NIGHT, "de")
-        assertTrue(deOffline.contains("""["coalesce",["get","name:de"],["get","name"],["get","name:en"]]"""))
-        val frOffline = OfflineMapStyleBuilder.buildStyleJson(pmtiles, ThemeId.ATLAS_NIGHT, "fr")
-        assertTrue(frOffline.contains("""["coalesce",["get","name:fr"],["get","name"],["get","name:en"]]"""))
+        for (lang in listOf("de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")) {
+            val onlineStyle = OfflineMapStyleBuilder.buildStyleJson(null, ThemeId.ATLAS_NIGHT, lang)
+            assertTrue(onlineStyle.contains("""["coalesce",["get","name:$lang"],["get","name_$lang"],["get","name:latin"],["get","name:en"],["get","name"]]"""))
+            assertTrue(onlineStyle.contains(""""font-faces":"""))
+            assertTrue(onlineStyle.contains(OfflineMapStyleBuilder.FONT_DEVANAGARI_REGULAR))
+            assertTrue(onlineStyle.contains(OfflineMapStyleBuilder.FONT_TAMIL_REGULAR))
+            val offlineStyle = OfflineMapStyleBuilder.buildStyleJson(pmtiles, ThemeId.ATLAS_NIGHT, lang)
+            assertTrue(offlineStyle.contains("""["coalesce",["get","name:$lang"],["get","name"],["get","name:en"]]"""))
+        }
 
         val finger = GeoPoint(48.137, 11.576)
         val candidate = TapCandidate(
             layerId = RadrMapLayers.LABELS_PLACES,
             point = finger,
-            properties = mapOf("name" to "Lokal", "name:en" to "Munich", "name:de" to "M\u00fcnchen", "name_fr" to "Munich FR"),
+            properties = mapOf(
+                "name" to "Lokal",
+                "name:en" to "Munich",
+                "name:de" to "M\u00fcnchen",
+                "name_fr" to "Munich FR",
+                "name:ja" to "\u30df\u30e5\u30f3\u30d8\u30f3",
+                "name:ta" to "\u0bae\u0bbf\u0baf\u0bc2\u0ba9\u0bbf\u0b95\u0bcd",
+                "name:hi" to "\u092e\u094d\u092f\u0942\u0928\u093f\u0916",
+            ),
         )
         assertEquals("Munich", pickTapped(listOf(candidate), finger, "en")?.name)
         assertEquals("M\u00fcnchen", pickTapped(listOf(candidate), finger, "de")?.name)
         assertEquals("Munich FR", pickTapped(listOf(candidate), finger, "fr")?.name)
+        assertEquals("\u30df\u30e5\u30f3\u30d8\u30f3", pickTapped(listOf(candidate), finger, "ja")?.name)
+        assertEquals("\u0bae\u0bbf\u0baf\u0bc2\u0ba9\u0bbf\u0b95\u0bcd", pickTapped(listOf(candidate), finger, "ta")?.name)
+        assertEquals("\u092e\u094d\u092f\u0942\u0928\u093f\u0916", pickTapped(listOf(candidate), finger, "hi")?.name)
     }
 
     @Test
@@ -347,7 +387,7 @@ class AppLocalesTest {
     }
 
     @Test
-    fun outgoingShareDestinationInHandlesEnglishGermanAndFrenchTitles() {
+    fun outgoingShareDestinationInPreservesEmbeddedViaText() {
         assertEquals("Hill", OutgoingShare.destinationIn("Ride to Hill", hasStops = false))
         assertEquals("Cafe via Road", OutgoingShare.destinationIn("Ride to Cafe via Road via Tea", hasStops = true))
         assertNull(OutgoingShare.destinationIn("Ride to a dropped pin", hasStops = false))
@@ -362,7 +402,41 @@ class AppLocalesTest {
     }
 
     @Test
-    fun sharedLocationParserIgnoresGermanAndFrenchPlaceholderNames() {
+    fun localizedSharesRoundTripThroughTheIncomingParser() {
+        val pin = SharedPoint(GeoPoint(13.05, 80.25))
+        val stop = SharedPoint(GeoPoint(13.06, 80.24), "Station (North)")
+        for (language in AppLanguage.entries.filter { it != AppLanguage.SYSTEM }) {
+            withLanguage(language) { ctx ->
+                fun parse(share: OutgoingShare): SharedLocation.Place =
+                    SharedLocationParser.parse(share.message(ctx)) as SharedLocation.Place
+
+                assertEquals(language.name, pin, parse(OutgoingShare.Place(pin)).destination)
+                for (destination in listOf(pin, pin.copy(label = "Cafe (East)"))) {
+                    for (stops in listOf(emptyList(), listOf(stop))) {
+                        val trip = OutgoingShare.Trip(destination, stops, RiderProfile.MOTORCYCLE)
+                        val parsed = parse(trip)
+                        assertEquals(trip.title(ctx), destination, parsed.destination)
+                        assertEquals(trip.title(ctx), stops.map { it.point }, parsed.stops.map { it.point })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun localizedLocationPlaceholdersAreNeverImportedAsNames() {
+        for (language in AppLanguage.entries.filter { it != AppLanguage.SYSTEM }) {
+            withLanguage(language) { ctx ->
+                for (id in listOf(R.string.incoming_shared_location, R.string.explore_your_location, R.string.place_dropped_pin)) {
+                    val label = ctx.getString(id)
+                    assertEquals(label, SharedLocation.Unreadable, SharedLocationParser.parse(label))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun sharedLocationParserIgnoresLocalizedPlaceholderNames() {
         val placeholders = listOf(
             "Gesetzte Markierung",
             "Geteilter Standort",
@@ -374,6 +448,40 @@ class AppLocalesTest {
             "Ma position",
             "Position actuelle",
             "Position",
+            "Marcador colocado",
+            "Ubicaci\u00f3n compartida",
+            "Mi ubicaci\u00f3n",
+            "Ubicaci\u00f3n actual",
+            "Ubicaci\u00f3n",
+            "Segnaposto",
+            "Posizione condivisa",
+            "La mia posizione",
+            "Posizione attuale",
+            "Posizione",
+            "Geplaatste pin",
+            "Gedeelde locatie",
+            "Mijn locatie",
+            "Huidige locatie",
+            "Locatie",
+            "\u30c9\u30ed\u30c3\u30d7\u3057\u305f\u30d4\u30f3",
+            "\u5171\u6709\u3055\u308c\u305f\u4f4d\u7f6e\u60c5\u5831",
+            "\u73fe\u5728\u5730",
+            "\u4f4d\u7f6e\u60c5\u5831",
+            "\uc9c0\uc815\ud55c \ud540",
+            "\uacf5\uc720\ub41c \uc704\uce58",
+            "\ub0b4 \uc704\uce58",
+            "\ud604\uc7ac \uc704\uce58",
+            "\uc704\uce58",
+            "\u0b95\u0bc1\u0bb1\u0bbf\u0ba4\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd",
+            "\u0baa\u0b95\u0bbf\u0bb0\u0bcd\u0ba8\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd",
+            "\u0b8e\u0ba9\u0bcd \u0b87\u0b9f\u0bae\u0bcd",
+            "\u0ba4\u0bb1\u0bcd\u0baa\u0bcb\u0ba4\u0bc8\u0baf \u0b87\u0b9f\u0bae\u0bcd",
+            "\u0b87\u0b9f\u0bae\u0bcd",
+            "\u092a\u093f\u0928 \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928",
+            "\u0938\u093e\u091d\u093e \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928",
+            "\u092e\u0947\u0930\u093e \u0938\u094d\u0925\u093e\u0928",
+            "\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u0938\u094d\u0925\u093e\u0928",
+            "\u0938\u094d\u0925\u093e\u0928",
         )
         for (placeholder in placeholders) {
             assertEquals(placeholder, SharedLocation.Unreadable, SharedLocationParser.parse(placeholder))
@@ -433,7 +541,18 @@ class AppLocalesTest {
         val a = GeoPoint(13.0500, 80.2500)
         val fiftyMetersAway = GeoPoint(13.05045, 80.2500)
         val oneMeterAway = GeoPoint(13.050008, 80.2500)
-        val sentinels = listOf(DROPPED_PIN, "Gesetzte Markierung", "Rep\u00e8re plac\u00e9")
+        val sentinels = listOf(
+            DROPPED_PIN,
+            "Gesetzte Markierung",
+            "Rep\u00e8re plac\u00e9",
+            "Marcador colocado",
+            "Segnaposto",
+            "Geplaatste pin",
+            "\u30c9\u30ed\u30c3\u30d7\u3057\u305f\u30d4\u30f3",
+            "\uc9c0\uc815\ud55c \ud540",
+            "\u0b95\u0bc1\u0bb1\u0bbf\u0ba4\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd",
+            "\u092a\u093f\u0928 \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928",
+        )
         for (first in sentinels) {
             for (second in sentinels) {
                 assertFalse("$first vs $second", samePlace(a, first, fiftyMetersAway, second))

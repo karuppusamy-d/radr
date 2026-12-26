@@ -37,8 +37,8 @@
     <string name="explore_recovery_resume_prompt">Fahrt nach %1$s fortsetzen?</string>
 
     <!-- Search and Save Place dialog -->
-    <string name="explore_search_stop_placeholder">Nach einem Stopp suchen...</string>
-    <string name="explore_search_places_placeholder">Orte, Adressen, POIs suchen...</string>
+    <string name="explore_search_stop_placeholder">Nach einem Stopp suchen\u2026</string>
+    <string name="explore_search_places_placeholder">Orte, Adressen, POIs suchen\u2026</string>
     <string name="explore_chip_home_named">Zuhause: %1$s</string>
     <string name="explore_chip_set_home">Zuhause festlegen</string>
     <string name="explore_chip_work_named">Arbeit: %1$s</string>
@@ -122,8 +122,8 @@
         <item quantity="other">%1$d Stopps: %2$s</item>
     </plurals>
     <string name="trip_cd_search_stop">Nach einem Stopp suchen</string>
-    <string name="trip_finding_place">Ort wird gesucht...</string>
-    <string name="trip_finding_route">Route wird gesucht...</string>
+    <string name="trip_finding_place">Ort wird gesucht\u2026</string>
+    <string name="trip_finding_route">Route wird gesucht\u2026</string>
     <string name="trip_duration_distance">%1$s (%2$s)</string>
     <string name="trip_no_route">Keine Route</string>
     <string name="trip_arrive_about">Ankunft ca. %1$s</string>
@@ -148,7 +148,7 @@
     <string name="trip_style_scenic">Landschaftlich</string>
     <string name="trip_style_pro">%1$s (Pro)</string>
     <string name="trip_style_fallback">%1$s nicht verfügbar. Es wird eine Standard-Offline-Route gezeigt.</string>
-    <string name="trip_style_checking_pack">Heruntergeladenes Regionspaket wird geprüft...</string>
+    <string name="trip_style_checking_pack">Heruntergeladenes Regionspaket wird geprüft\u2026</string>
     <string name="trip_style_hint_curvy">Bevorzugt befestigte Nebenstraßen statt Autobahnen. Kurven hängen von der Region ab.</string>
     <string name="trip_style_hint_scenic">Bevorzugt befestigte Straßen mit weniger Autobahnen und Maut.</string>
     <string name="trip_style_hint_fastest">Bevorzugt Autobahnen und erlaubt Maut.</string>
@@ -164,7 +164,7 @@
     <string name="stop_editor_a11y_move_down">Nach unten</string>
     <string name="stop_editor_cd_drag">Ziehen, um %1$s zu verschieben</string>
     <string name="stop_editor_cd_remove">%1$s entfernen</string>
-    <string name="stop_editor_finding">%1$s wird gesucht...</string>
+    <string name="stop_editor_finding">%1$s wird gesucht\u2026</string>
     <string name="stop_editor_hint_changed">Die Route aktualisiert sich, wenn du auf Fertig tippst.</string>
     <string name="stop_editor_hint_reorder">Ziehe die Griffe, um die Reihenfolge zu ändern.</string>
 
@@ -251,15 +251,15 @@
     <string name="map_prompt_status_waiting_start">Wartet auf den Start. Startet automatisch.</string>
     <string name="map_prompt_status_paused_percent">Pausiert bei %1$d%%</string>
     <string name="map_prompt_status_failed">Download fehlgeschlagen</string>
-    <string name="map_prompt_status_verifying">Download wird geprüft...</string>
-    <string name="map_prompt_status_extracting">Navigation und Suche werden vorbereitet...</string>
+    <string name="map_prompt_status_verifying">Download wird geprüft\u2026</string>
+    <string name="map_prompt_status_extracting">Navigation und Suche werden vorbereitet\u2026</string>
     <string name="map_prompt_status_progress">%1$s von %2$s (%3$d%%)</string>
 
     <!-- Active ride, battery saver, and locked ride -->
-    <string name="ride_state_starting">Startet...</string>
+    <string name="ride_state_starting">Startet\u2026</string>
     <string name="ride_state_gps_lost">GPS-Signal verloren</string>
     <string name="ride_state_off_route">Route verlassen</string>
-    <string name="ride_state_rerouting">Neuberechnung...</string>
+    <string name="ride_state_rerouting">Neuberechnung\u2026</string>
     <string name="ride_state_arrived">Angekommen</string>
     <string name="ride_arrive_at_stop">Stopp erreicht</string>
     <string name="ride_waiting_for_fix">Warte auf erstes Signal</string>
@@ -346,7 +346,7 @@
     <string name="saved_action_import_gpx">GPX-Wegpunkte importieren</string>
     <string name="saved_create_list_title">Neue Ortsliste</string>
     <string name="saved_create_list_label">Listenname</string>
-    <string name="saved_create_list_placeholder">Alpenpässe, Kaffeestopps...</string>
+    <string name="saved_create_list_placeholder">Alpenpässe, Kaffeestopps\u2026</string>
     <string name="saved_action_create">Erstellen</string>
     <string name="saved_manage_pin_shortcut">Schnellzugriff anheften</string>
     <string name="saved_manage_move_to_list">In Liste verschieben</string>

@@ -14,12 +14,25 @@ private const val TRIP_TO = "Ride to "
 private const val TRIP_VIA = " via "
 private const val UNNAMED_END = "a dropped pin"
 
-private data class TripTitlePattern(val prefix: String, val via: String, val unnamedEnd: String)
+private data class TripTitlePattern(
+    val prefix: String,
+    val suffix: String = "",
+    val viaPrefix: String,
+    val viaSuffix: String = "",
+    val unnamedEnd: String,
+)
 
 private val KNOWN_TRIP_PATTERNS: List<TripTitlePattern> = listOf(
-    TripTitlePattern("Ride to ", " via ", "a dropped pin"),
-    TripTitlePattern("Fahrt nach ", " \u00fcber ", "eine gesetzte Markierung"),
-    TripTitlePattern("Trajet vers ", " via ", "un rep\u00e8re plac\u00e9"),
+    TripTitlePattern(prefix = "Ride to ", viaPrefix = " via ", unnamedEnd = "a dropped pin"),
+    TripTitlePattern(prefix = "Fahrt nach ", viaPrefix = " \u00fcber ", unnamedEnd = "eine gesetzte Markierung"),
+    TripTitlePattern(prefix = "Trajet vers ", viaPrefix = " via ", unnamedEnd = "un rep\u00e8re plac\u00e9"),
+    TripTitlePattern(prefix = "Ruta hacia ", viaPrefix = " por ", unnamedEnd = "un marcador colocado"),
+    TripTitlePattern(prefix = "Percorso verso ", viaPrefix = " via ", unnamedEnd = "un segnaposto"),
+    TripTitlePattern(prefix = "Rit naar ", viaPrefix = " via ", unnamedEnd = "een geplaatste pin"),
+    TripTitlePattern(prefix = "", suffix = "\u3078\u306e\u30e9\u30a4\u30c9", viaPrefix = "\uff08", viaSuffix = "\u7d4c\u7531\uff09", unnamedEnd = "\u30c9\u30ed\u30c3\u30d7\u3057\u305f\u30d4\u30f3"),
+    TripTitlePattern(prefix = "", suffix = " \ub77c\uc774\ub4dc", viaPrefix = " (", viaSuffix = " \uacbd\uc720)", unnamedEnd = "\uc9c0\uc815\ud55c \ud540"),
+    TripTitlePattern(prefix = "", suffix = " \u0baa\u0baf\u0ba3\u0bae\u0bcd", viaPrefix = " (", viaSuffix = " \u0bb5\u0bb4\u0bbf\u0baf\u0bbe\u0b95)", unnamedEnd = "\u0b95\u0bc1\u0bb1\u0bbf\u0ba4\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd"),
+    TripTitlePattern(prefix = "", suffix = " \u0915\u0940 \u0938\u0935\u093e\u0930\u0940", viaPrefix = " (", viaSuffix = " \u0939\u094b\u0924\u0947 \u0939\u0941\u090f)", unnamedEnd = "\u092a\u093f\u0928 \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928"),
 )
 
 // What a rider sends to someone else. The link is Google's documented form, which opens in any browser and needs no key.
@@ -96,10 +109,19 @@ sealed interface OutgoingShare {
 
         // The place a [Trip.title] names, for a trip shared from one Radr to another. Null for a pin without a name.
         fun destinationIn(title: String, hasStops: Boolean): String? {
-            val pattern = KNOWN_TRIP_PATTERNS.firstOrNull { title.startsWith(it.prefix) } ?: return title
-            val end = title.removePrefix(pattern.prefix)
-            val destination = if (hasStops && pattern.via in end) end.substringBeforeLast(pattern.via) else end
-            return destination.takeIf { it != pattern.unnamedEnd }
+            for (pattern in KNOWN_TRIP_PATTERNS) {
+                if (!title.startsWith(pattern.prefix)) continue
+                val body = title.removePrefix(pattern.prefix)
+                // Include the ride suffix in the delimiter because a stop name may itself contain parentheses.
+                val destination = if (hasStops && body.endsWith(pattern.viaSuffix) && pattern.suffix + pattern.viaPrefix in body) {
+                    body.substringBeforeLast(pattern.suffix + pattern.viaPrefix)
+                } else {
+                    if (!body.endsWith(pattern.suffix)) continue
+                    body.removeSuffix(pattern.suffix)
+                }
+                return destination.takeIf { it != pattern.unnamedEnd }
+            }
+            return title
         }
 
         fun coordinates(point: GeoPoint): String = String.format(Locale.US, "%.6f,%.6f", point.latitude, point.longitude)

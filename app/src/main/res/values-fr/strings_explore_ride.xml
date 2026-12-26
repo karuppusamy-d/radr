@@ -37,8 +37,8 @@
     <string name="explore_recovery_resume_prompt">Reprendre le trajet vers %1$s ?</string>
 
     <!-- Search and Save Place dialog -->
-    <string name="explore_search_stop_placeholder">Rechercher une étape...</string>
-    <string name="explore_search_places_placeholder">Rechercher lieux, adresses, POI...</string>
+    <string name="explore_search_stop_placeholder">Rechercher une étape\u2026</string>
+    <string name="explore_search_places_placeholder">Rechercher lieux, adresses, POI\u2026</string>
     <string name="explore_chip_home_named">Domicile : %1$s</string>
     <string name="explore_chip_set_home">Définir Domicile</string>
     <string name="explore_chip_work_named">Travail : %1$s</string>
@@ -113,17 +113,19 @@
     <string name="place_action_start">Démarrer</string>
     <plurals name="place_max_stops_reached">
         <item quantity="one">Un trajet peut comporter jusqu\'à %1$d étape. Retirez-la pour ajouter celle-ci.</item>
+        <item quantity="many">Un trajet peut comporter jusqu\'à %1$d étapes. Retirez-en une pour ajouter celle-ci.</item>
         <item quantity="other">Un trajet peut comporter jusqu\'à %1$d étapes. Retirez-en une pour ajouter celle-ci.</item>
     </plurals>
 
     <!-- Trip planning and route options -->
     <plurals name="trip_stops_summary">
         <item quantity="one">%1$d étape : %2$s</item>
+        <item quantity="many">%1$d étapes : %2$s</item>
         <item quantity="other">%1$d étapes : %2$s</item>
     </plurals>
     <string name="trip_cd_search_stop">Rechercher une étape</string>
-    <string name="trip_finding_place">Recherche du lieu...</string>
-    <string name="trip_finding_route">Calcul de l\'itinéraire...</string>
+    <string name="trip_finding_place">Recherche du lieu\u2026</string>
+    <string name="trip_finding_route">Calcul de l\'itinéraire\u2026</string>
     <string name="trip_duration_distance">%1$s (%2$s)</string>
     <string name="trip_no_route">Aucun itinéraire</string>
     <string name="trip_arrive_about">Arrivée vers %1$s</string>
@@ -136,6 +138,7 @@
     <string name="trip_hint_add_stop">Touchez un lieu sur la carte pour l\'ajouter comme étape.</string>
     <plurals name="trip_max_stops_reached">
         <item quantity="one">Ce trajet contient déjà la seule étape autorisée (%1$d).</item>
+        <item quantity="many">Ce trajet contient déjà le maximum de %1$d étapes.</item>
         <item quantity="other">Ce trajet contient déjà le maximum de %1$d étapes.</item>
     </plurals>
     <string name="trip_avoid_highways">les autoroutes</string>
@@ -148,7 +151,7 @@
     <string name="trip_style_scenic">Panoramique</string>
     <string name="trip_style_pro">%1$s (Pro)</string>
     <string name="trip_style_fallback">%1$s indisponible. Affichage d\'un itinéraire hors ligne standard.</string>
-    <string name="trip_style_checking_pack">Vérification de votre pack régional téléchargé...</string>
+    <string name="trip_style_checking_pack">Vérification de votre pack régional téléchargé\u2026</string>
     <string name="trip_style_hint_curvy">Privilégie les petites routes goudronnées aux autoroutes. Les virages varient selon la région.</string>
     <string name="trip_style_hint_scenic">Privilégie les routes goudronnées avec moins d\'autoroutes et de péages.</string>
     <string name="trip_style_hint_fastest">Privilégie les autoroutes et autorise les péages.</string>
@@ -164,7 +167,7 @@
     <string name="stop_editor_a11y_move_down">Descendre</string>
     <string name="stop_editor_cd_drag">Glisser pour déplacer %1$s</string>
     <string name="stop_editor_cd_remove">Retirer %1$s</string>
-    <string name="stop_editor_finding">Recherche de %1$s...</string>
+    <string name="stop_editor_finding">Recherche de %1$s\u2026</string>
     <string name="stop_editor_hint_changed">L\'itinéraire se met à jour lorsque vous appuyez sur OK.</string>
     <string name="stop_editor_hint_reorder">Glissez les poignées pour changer l\'ordre.</string>
 
@@ -176,6 +179,7 @@
     <string name="share_include_location_off">L\'itinéraire part de l\'autre personne</string>
     <plurals name="share_browser_stops_limit">
         <item quantity="one">Dans un navigateur mobile, les liens gèrent jusqu\'à %1$d étape. Le fichier GPX les garde toutes.</item>
+        <item quantity="many">Dans un navigateur mobile, les liens gèrent jusqu\'à %1$d étapes. Le fichier GPX les garde toutes.</item>
         <item quantity="other">Dans un navigateur mobile, les liens gèrent jusqu\'à %1$d étapes. Le fichier GPX les garde toutes.</item>
     </plurals>
     <string name="share_action_send">Envoyer</string>
@@ -232,10 +236,12 @@
     <string name="map_prompt_limit_body_two_with_pro">Vous avez utilisé vos deux régions gratuites. Supprimez-en une ou débloquez des régions illimitées avec Radr Pro. La carte en ligne continue ici.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">Vous avez utilisé votre %1$d région gratuite. Supprimez-la pour libérer de la place. La carte en ligne continue ici.</item>
+        <item quantity="many">Vous avez utilisé vos %1$d régions gratuites. Supprimez-en une pour libérer de la place. La carte en ligne continue ici.</item>
         <item quantity="other">Vous avez utilisé vos %1$d régions gratuites. Supprimez-en une pour libérer de la place. La carte en ligne continue ici.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
         <item quantity="one">Vous avez utilisé votre %1$d région gratuite. Supprimez-la ou débloquez des régions illimitées avec Radr Pro. La carte en ligne continue ici.</item>
+        <item quantity="many">Vous avez utilisé vos %1$d régions gratuites. Supprimez-en une ou débloquez des régions illimitées avec Radr Pro. La carte en ligne continue ici.</item>
         <item quantity="other">Vous avez utilisé vos %1$d régions gratuites. Supprimez-en une ou débloquez des régions illimitées avec Radr Pro. La carte en ligne continue ici.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Gérer les cartes</string>
@@ -251,15 +257,15 @@
     <string name="map_prompt_status_waiting_start">En attente. Démarrage automatique.</string>
     <string name="map_prompt_status_paused_percent">En pause à %1$d%%</string>
     <string name="map_prompt_status_failed">Échec du téléchargement</string>
-    <string name="map_prompt_status_verifying">Vérification du téléchargement...</string>
-    <string name="map_prompt_status_extracting">Préparation du guidage et de la recherche...</string>
+    <string name="map_prompt_status_verifying">Vérification du téléchargement\u2026</string>
+    <string name="map_prompt_status_extracting">Préparation du guidage et de la recherche\u2026</string>
     <string name="map_prompt_status_progress">%1$s sur %2$s (%3$d%%)</string>
 
     <!-- Active ride, battery saver, and locked ride -->
-    <string name="ride_state_starting">Démarrage...</string>
+    <string name="ride_state_starting">Démarrage\u2026</string>
     <string name="ride_state_gps_lost">Signal GPS perdu</string>
     <string name="ride_state_off_route">Hors itinéraire</string>
-    <string name="ride_state_rerouting">Recalcul...</string>
+    <string name="ride_state_rerouting">Recalcul\u2026</string>
     <string name="ride_state_arrived">Arrivé</string>
     <string name="ride_arrive_at_stop">Arrivée à l\'étape</string>
     <string name="ride_waiting_for_fix">En attente du premier signal</string>
@@ -346,7 +352,7 @@
     <string name="saved_action_import_gpx">Importer des points GPX</string>
     <string name="saved_create_list_title">Nouvelle liste de lieux</string>
     <string name="saved_create_list_label">Nom de la liste</string>
-    <string name="saved_create_list_placeholder">Cols de montagne, pauses café...</string>
+    <string name="saved_create_list_placeholder">Cols de montagne, pauses café\u2026</string>
     <string name="saved_action_create">Créer</string>
     <string name="saved_manage_pin_shortcut">Raccourci épinglé</string>
     <string name="saved_manage_move_to_list">Déplacer vers la liste</string>

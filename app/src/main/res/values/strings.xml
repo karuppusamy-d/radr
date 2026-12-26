@@ -116,7 +116,7 @@
     <string name="vm_replay_enabled">Route replay enabled on route previews</string>
     <string name="vm_replay_hidden">Route replay hidden</string>
     <string name="vm_basemap_set">Basemap set to %1$s</string>
-    <string name="vm_importing_custom_pmtiles">Importing custom .pmtiles...</string>
+    <string name="vm_importing_custom_pmtiles">Importing custom .pmtiles\u2026</string>
     <string name="vm_using_custom_pmtiles">Using custom .pmtiles: %1$s</string>
     <string name="vm_import_failed">Import failed: %1$s</string>
     <string name="vm_invalid_file">invalid file</string>
@@ -133,7 +133,7 @@
     <string name="vm_region_start_failed">Could not start download for %1$s</string>
     <string name="vm_region_resume_failed">Could not resume %1$s</string>
     <string name="vm_region_retry_failed">Could not retry %1$s</string>
-    <string name="vm_importing_pmtiles">Importing PMTiles...</string>
+    <string name="vm_importing_pmtiles">Importing PMTiles\u2026</string>
     <string name="vm_imported_file">Imported %1$s</string>
     <string name="vm_watch_resynced">Settings and theme tokens re-sent to the watch</string>
 </resources>

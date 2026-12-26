@@ -67,10 +67,10 @@
 
     <!-- Status banners and ambient notices. -->
     <string name="status_gps_lost">GPS perdu</string>
-    <string name="status_reconnecting">Reconnexion...</string>
+    <string name="status_reconnecting">Reconnexion\u2026</string>
     <string name="status_hud_paused_tap">HUD en pause - touchez pour reprendre</string>
     <string name="status_off_route_waiting">Hors trajet - attente du signal</string>
-    <string name="status_rerouting">Recalcul...</string>
+    <string name="status_rerouting">Recalcul\u2026</string>
     <string name="status_delayed">Retardé</string>
     <string name="status_stop_for_menu">Arrêtez-vous pour le menu</string>
     <string name="ambient_reconnecting">Reconnexion</string>
@@ -90,7 +90,7 @@
     <string name="hud_free_roam_badge">CARTE LIBRE</string>
     <!-- Keep "Chase Radar" untranslated. -->
     <string name="free_roam_switch_radar">Passez en Chase Radar dans Préf. pour voir les routes</string>
-    <string name="free_roam_waiting_map">Attente du GPS téléphone et de la carte hors ligne...</string>
+    <string name="free_roam_waiting_map">Attente du GPS téléphone et de la carte hors ligne\u2026</string>
     <!-- Keep "Radr" untranslated. -->
     <string name="idle_ready">RADR PRÊT</string>
     <string name="idle_start_on_phone">Lancez un trajet sur le téléphone</string>

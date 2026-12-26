@@ -17,15 +17,15 @@ class TranslationParityTest {
     )
 
     @Test
-    fun appResourcesHaveParityAcrossEnglishGermanAndFrench() {
+    fun appResourcesHaveParityAcrossAllSupportedLocales() {
         val resDir = resolveResDir("src/main/res", "app/src/main/res")
-        assertModuleParity("app", resDir, listOf("de", "fr"))
+        assertModuleParity("app", resDir, SUPPORTED_NON_ENGLISH_LOCALES)
     }
 
     @Test
-    fun wearResourcesHaveParityAcrossEnglishGermanAndFrench() {
+    fun wearResourcesHaveParityAcrossAllSupportedLocales() {
         val resDir = resolveResDir("../wear/src/main/res", "wear/src/main/res")
-        assertModuleParity("wear", resDir, listOf("de", "fr"))
+        assertModuleParity("wear", resDir, SUPPORTED_NON_ENGLISH_LOCALES)
     }
 
     private fun resolveResDir(vararg candidates: String): File {
@@ -52,7 +52,7 @@ class TranslationParityTest {
             val translated = loadLocaleResources(targetDir, "$moduleName/values-$locale", errors)
             val prefix = "$moduleName/values-$locale"
             checkStrings(prefix, base, translated, errors)
-            checkPlurals(prefix, base, translated, errors)
+            checkPlurals(prefix, locale, base, translated, errors)
         }
         if (errors.isNotEmpty()) {
             fail("Translation parity violations (${errors.size}):\n${errors.joinToString("\n")}")
@@ -100,6 +100,7 @@ class TranslationParityTest {
 
     private fun checkPlurals(
         prefix: String,
+        locale: String,
         base: LocaleResources,
         translated: LocaleResources,
         errors: MutableList<String>,
@@ -120,10 +121,13 @@ class TranslationParityTest {
                 }
                 continue
             }
-            for (quantity in baseItems.keys) {
-                if (quantity !in targetItems) {
-                    errors += "$prefix: plurals '$key' missing quantity '$quantity'"
-                }
+            val quantities = when (locale) {
+                "ja", "ko" -> setOf("other")
+                "es", "fr", "it" -> setOf("one", "many", "other")
+                else -> baseItems.keys
+            }
+            if (targetItems.keys != quantities) {
+                errors += "$prefix: plurals '$key' expected $quantities, got ${targetItems.keys.sorted()}"
             }
             for ((quantity, targetValue) in targetItems) {
                 if (targetValue.isBlank()) {
@@ -224,6 +228,7 @@ class TranslationParityTest {
             .toSet()
 
     companion object {
+        private val SUPPORTED_NON_ENGLISH_LOCALES = listOf("de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
         private val SPECIFIER_REGEX = Regex("""%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[bBhHsScCdoxXeEfgGaAtT]""")
     }
 }

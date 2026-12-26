@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s분</string>
+    <string name="unit_hr_short">%1$s시간</string>
+    <string name="unit_hr_min_short">%1$s시간 %2$s분</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">오토바이</string>
+    <string name="nav_profile_bicycle">자전거</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">회전 HUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">출발</string>
+    <string name="maneuver_turn_left">좌회전</string>
+    <string name="maneuver_turn_right">우회전</string>
+    <string name="maneuver_slight_left">약간 좌측</string>
+    <string name="maneuver_slight_right">약간 우측</string>
+    <string name="maneuver_sharp_left">급좌회전</string>
+    <string name="maneuver_sharp_right">급우회전</string>
+    <string name="maneuver_uturn">유턴</string>
+    <string name="maneuver_merge">합류</string>
+    <string name="maneuver_merge_left">좌측 합류</string>
+    <string name="maneuver_merge_right">우측 합류</string>
+    <string name="maneuver_keep_left">좌측 유지</string>
+    <string name="maneuver_keep_right">우측 유지</string>
+    <string name="maneuver_fork">갈림길</string>
+    <string name="maneuver_enter_roundabout">회전교차로 진입</string>
+    <string name="maneuver_exit_roundabout">회전교차로 진출</string>
+    <string name="maneuver_arrive">도착</string>
+    <string name="maneuver_arrive_at_stop">경유지 도착</string>
+    <string name="maneuver_continue">직진</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%2$s에서 %1$s</string>
+    <string name="nav_instruction_towards">%2$s 방면으로 %1$s</string>
+    <string name="nav_instruction_on">%2$s 따라 %1$s</string>
+    <string name="nav_instruction_onto">%2$s 방면 %1$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">경로를 이탈했습니다. 새 경로를 탐색합니다.</string>
+    <string name="tts_arrived">목적지에 도착했습니다.</string>
+    <string name="tts_arrive_at_stop">경유지에 도착합니다</string>
+    <string name="tts_maneuver_turn_left">좌회전하세요</string>
+    <string name="tts_maneuver_turn_right">우회전하세요</string>
+    <string name="tts_maneuver_slight_left">약간 왼쪽으로 이동하세요</string>
+    <string name="tts_maneuver_slight_right">약간 오른쪽으로 이동하세요</string>
+    <string name="tts_maneuver_sharp_left">급좌회전하세요</string>
+    <string name="tts_maneuver_sharp_right">급우회전하세요</string>
+    <string name="tts_maneuver_straight">계속 직진하세요</string>
+    <string name="tts_maneuver_uturn">유턴하세요</string>
+    <string name="tts_maneuver_roundabout">회전교차로에 진입하세요</string>
+    <string name="tts_maneuver_exit_roundabout">회전교차로를 빠져나가세요</string>
+    <string name="tts_maneuver_merge">합류하세요</string>
+    <string name="tts_maneuver_merge_left">왼쪽으로 합류하세요</string>
+    <string name="tts_maneuver_merge_right">오른쪽으로 합류하세요</string>
+    <string name="tts_maneuver_keep_left">왼쪽 차선을 유지하세요</string>
+    <string name="tts_maneuver_keep_right">오른쪽 차선을 유지하세요</string>
+    <string name="tts_maneuver_fork">갈림길로 진입하세요</string>
+    <string name="tts_maneuver_arrive">목적지에 도착합니다</string>
+    <string name="tts_now">지금 %1$s.</string>
+    <string name="tts_now_onto">지금 %2$s 방면으로 %1$s.</string>
+    <string name="tts_in_distance">%1$s 앞, %2$s.</string>
+    <string name="tts_in_distance_onto">%1$s 앞, %3$s 방면으로 %2$s.</string>
+    <string name="tts_action_only">%1$s.</string>
+    <string name="tts_action_onto">%2$s 방면으로 %1$s.</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="other">%1$s미터</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="other">%1$s킬로미터</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="other">%1$s피트</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="other">%1$s마일</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">라이드 길안내</string>
+    <string name="notif_channel_watch_map">워치 지도</string>
+    <string name="notif_action_stop">중지</string>
+    <string name="notif_action_end_ride">라이드 종료</string>
+    <string name="notif_action_mute">음소거</string>
+    <string name="notif_action_unmute">음소거 해제</string>
+    <string name="notif_starting_navigation">내비게이션 시작 중</string>
+    <string name="notif_free_roam_title">워치 지도 켜짐</string>
+    <string name="notif_free_roam_text">주변 지도를 워치로 전송하는 중</string>
+    <string name="notif_navigating">안내 중</string>
+    <string name="notif_off_route">경로 이탈</string>
+    <string name="notif_looking_for_route">새 경로를 탐색하는 중</string>
+    <string name="notif_gps_lost_title">GPS 신호 끊김</string>
+    <string name="notif_gps_lost_text">신호가 잡히면 안내가 재개됩니다</string>
+    <string name="notif_arrived">도착했습니다</string>
+    <string name="notif_waiting_for_gps_title">GPS 수신 대기 중</string>
+    <string name="notif_waiting_for_gps_text">위치 수신 후 안내를 시작합니다</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">%1$s 남음</string>
+    <string name="notif_summary_pair">%1$s, %2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">대기 중</string>
+    <string name="nav_status_active">Radr 내비게이션 활성</string>
+    <string name="nav_status_free_roam_active">워치 자유 주행 지도 활성</string>
+    <string name="nav_status_perm_required">정확한 위치 권한이 필요합니다</string>
+    <string name="nav_status_perm_required_free_roam">워치 자유 주행 지도를 위해 정확한 위치 권한이 필요합니다</string>
+    <string name="nav_status_perm_revoked">위치 권한이 철회되었습니다</string>
+    <string name="nav_status_open_radr">내비게이션을 시작하려면 Radr 앱을 여세요</string>
+    <string name="nav_status_open_radr_free_roam">워치 자유 주행 지도를 시작하려면 Radr 앱을 여세요</string>
+    <string name="nav_status_waiting_gps_fix">GPS 수신 대기 중 (%1$s)</string>
+    <string name="nav_status_off_route">경로 이탈 - %1$s</string>
+    <string name="nav_status_looking_for_route">새 경로 탐색 중</string>
+    <string name="nav_status_arrived">%1$s 도착</string>
+    <string name="nav_status_gps_lost">GPS 끊김</string>
+    <string name="nav_status_next_turn">%2$s 앞 %1$s (%3$s)</string>
+    <string name="nav_status_default_route">경로</string>
+
+    <string name="nav_notice_replay_no_stop">경로 재생은 기존 경로를 따르므로 새 경유지를 추가할 수 없습니다.</string>
+    <string name="nav_notice_rerouting">재탐색 중</string>
+    <string name="nav_notice_no_new_route">새 경로 없음: %1$s</string>
+    <string name="nav_notice_no_route_short">경로 없음</string>
+    <string name="nav_notice_need_gps_skip_stop">경유지를 건너뛰려면 GPS 위치가 필요합니다.</string>
+    <string name="nav_notice_skip_stop_failed">%1$s 경유지를 건너뛰지 못했습니다. %2$s</string>
+    <string name="nav_notice_no_route_found">경로를 찾지 못했습니다.</string>
+    <string name="nav_notice_already_arrived">이미 도착한 라이드입니다.</string>
+    <string name="nav_notice_already_on_trip">%1$s 장소는 이미 이 라이드에 포함되어 있습니다.</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="other">경유지는 최대 %1$d개까지 추가할 수 있습니다.</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">경유지를 추가하려면 GPS 위치가 필요합니다.</string>
+    <string name="nav_notice_ride_ended">라이드가 종료되었습니다.</string>
+    <string name="nav_notice_add_stop_failed">%1$s 경유지를 추가하지 못했습니다. %2$s</string>
+    <string name="nav_added_stop">경유지 %1$s번으로 추가됨</string>
+    <string name="nav_added_stop_extra_min">경유지 %1$s번으로 추가됨 (+%2$s분)</string>
+    <string name="nav_added_stop_no_extra_time">경유지 %1$s번으로 추가됨 (추가 시간 없음)</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">%1$s 삭제됨</string>
+    <string name="route_plan_updated">경로가 업데이트되었습니다</string>
+    <string name="route_plan_going_to">목적지: %1$s</string>
+    <string name="route_plan_change_no_route">변경된 조건으로 경로를 찾지 못했습니다</string>
+    <string name="route_plan_location_unavailable">현재 위치를 가져올 수 없습니다. 위치 권한을 허용하고 GPS 수신을 기다리세요.</string>
+    <string name="route_plan_location_unavailable_short">현재 위치를 사용할 수 없음</string>
+    <string name="route_plan_no_route_reason">경로를 찾지 못했습니다. %1$s</string>
+    <string name="route_plan_retry_balanced">오프라인 지도 범위를 확인하거나 균형 경로를 시도하세요.</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="other">경유지가 %1$d개를 초과하는 라이드는 전체 구간의 다운로드된 지도가 필요합니다.</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">오프라인 상태에서 다시 시도하세요.</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">Stadia Maps API 키 또는 백엔드 프록시가 설정되지 않았습니다</string>
+    <string name="routing_valhalla_http_failed">Valhalla 경로 탐색 실패 (HTTP %1$d)</string>
+    <string name="routing_outside_downloaded_regions">일부 구간이 다운로드된 지역 범위를 벗어납니다</string>
+    <string name="routing_destination_too_far">오프라인 경로 탐색을 수행하기에 목적지가 너무 멉니다</string>
+    <string name="routing_outside_installed_maps">출발지 또는 목적지가 설치된 오프라인 지도 범위를 벗어납니다</string>
+    <string name="routing_no_road_route_offline">오프라인 지도에서 도로 경로를 찾지 못했습니다</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (트랙 끝)</string>
+    <string name="gpx_summary_inexact">Radr이 이 파일의 정확한 선형을 따라갈 수 없습니다. 종점인 %1$s까지 자체 경로를 계획할 수 있습니다.</string>
+    <string name="gpx_summary_single">Radr이 %1$s까지 경로를 계획할 수 있습니다.</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="other">장소 %1$d개. 이 장소들을 지나 %2$s에 도착하는 Radr 경로를 계획할 수 있습니다.</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">현재 라이드가 종료됩니다.</string>
+    <string name="gpx_effect_uses_trial">경로 계획 시 이번 달 무료 온라인 요청 횟수가 차감될 수 있습니다.</string>
+    <string name="gpx_received_locked">GPX 파일을 받았습니다. 정차하면 열 수 있습니다.</string>
+    <string name="gpx_action_plan_route">경로 계획</string>
+    <string name="gpx_action_save_places">장소 저장</string>
+    <string name="gpx_action_close">닫기</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="other">Radr은 최대 %1$d개의 경유지만 계획하므로 나머지는 제외되었습니다.</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="other">링크에 위치 정보가 없어 경유지 %1$d개가 제외되었습니다.</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="other">%1$s (경유지 %2$d개 포함)</item>
+    </plurals>
+    <string name="incoming_shared_location">공유된 위치</string>
+    <string name="incoming_short_link_error">이 단축 링크는 위치를 숨기고 있습니다. 대신 주소나 좌표를 붙여넣으세요.</string>
+    <string name="incoming_unreadable_link_error">해당 링크에서 장소를 찾지 못했습니다.</string>
+    <string name="incoming_received_locked">공유된 장소를 받았습니다. 정차하면 열 수 있습니다.</string>
+    <string name="incoming_unreadable_share">공유된 항목에서 장소를 찾지 못했습니다.</string>
+    <string name="incoming_short_link_title">위치를 숨기는 링크입니다</string>
+    <string name="incoming_short_link_body">단축 링크의 실제 위치는 해당 지도 서비스만 알 수 있습니다. 장소의 주소나 좌표를 복사하여 Radr 검색창에 붙여넣으세요.</string>
+    <string name="incoming_shared_place_title">공유된 장소</string>
+    <string name="incoming_effect_ends_ride">이곳으로 이동하면 현재 라이드가 종료됩니다.</string>
+    <string name="incoming_effect_keeps_riding">검색 결과를 선택하기 전까지 현재 라이드를 계속합니다.</string>
+    <string name="incoming_effect_uses_trial">경로 계획 시 이번 달 무료 온라인 요청 횟수가 차감될 수 있습니다.</string>
+    <string name="incoming_action_ok">확인</string>
+    <string name="incoming_action_go_there">이동하기</string>
+    <string name="incoming_action_search">검색</string>
+    <string name="incoming_action_save">저장</string>
+    <string name="incoming_action_keep_riding">계속 주행</string>
+    <string name="incoming_action_plan_route">경로 계획</string>
+    <string name="incoming_action_close">닫기</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">지정한 핀</string>
+    <string name="place_area_type">지역</string>
+    <string name="place_near_road">%1$s 인근</string>
+    <string name="place_detail_in">%2$s 내 %1$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">지정한 핀</string>
+    <string name="share_trip_to">%1$s 라이드</string>
+    <string name="share_trip_to_via">%1$s 라이드 (%2$s 경유)</string>
+    <string name="share_trip_unnamed_end">지정한 핀</string>
+    <string name="share_trip_start">출발</string>
+</resources>

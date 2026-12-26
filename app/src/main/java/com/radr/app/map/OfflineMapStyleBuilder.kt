@@ -69,6 +69,10 @@ object OfflineMapStyleBuilder {
     const val OSM_ATTRIBUTION: String = "OpenStreetMap contributors"
 
     const val BUNDLED_GLYPHS_URL: String = "asset://glyphs/{fontstack}/{range}.pbf"
+    internal const val FONT_DEVANAGARI_REGULAR: String = "asset://fonts/NotoSansDevanagari-Regular.ttf"
+    internal const val FONT_DEVANAGARI_MEDIUM: String = "asset://fonts/NotoSansDevanagari-Medium.ttf"
+    internal const val FONT_TAMIL_REGULAR: String = "asset://fonts/NotoSansTamil-Regular.ttf"
+    internal const val FONT_TAMIL_MEDIUM: String = "asset://fonts/NotoSansTamil-Medium.ttf"
 
     // Rider stops that exist as Protomaps v4 `pois.kind` values.
     val RIDER_POI_KINDS: List<String> = MapTokenPaint.POI_KIND_COLORS.keys.toList()
@@ -133,6 +137,9 @@ object OfflineMapStyleBuilder {
             put("version", 8)
             put("name", "radr-hud-${tokens.id.lowercase(Locale.ROOT)}")
             glyphsUrl?.let { put("glyphs", it) }
+            if (glyphsUrl == BUNDLED_GLYPHS_URL) {
+                put("font-faces", bundledFontFaces())
+            }
             putJsonObject("transition") {
                 put("duration", 250)
                 put("delay", 0)
@@ -697,6 +704,32 @@ object OfflineMapStyleBuilder {
     private fun classIn(classes: List<String>): JsonArray = expr("match", get("class"), classes, true, false)
 
     private fun get(key: String): JsonArray = expr("get", key)
+
+    private fun bundledFontFaces(): JsonObject = buildJsonObject {
+        put(
+            RadrMapLayers.FONT_REGULAR,
+            JsonArray(
+                listOf(
+                    fontFaceEntry(FONT_DEVANAGARI_REGULAR, listOf("U+0900-097F", "U+A8E0-A8FF")),
+                    fontFaceEntry(FONT_TAMIL_REGULAR, listOf("U+0B80-0BFF")),
+                ),
+            ),
+        )
+        put(
+            RadrMapLayers.FONT_MEDIUM,
+            JsonArray(
+                listOf(
+                    fontFaceEntry(FONT_DEVANAGARI_MEDIUM, listOf("U+0900-097F", "U+A8E0-A8FF")),
+                    fontFaceEntry(FONT_TAMIL_MEDIUM, listOf("U+0B80-0BFF")),
+                ),
+            ),
+        )
+    }
+
+    private fun fontFaceEntry(url: String, unicodeRanges: List<String>): JsonObject = buildJsonObject {
+        put("url", url)
+        put("unicode-range", JsonArray(unicodeRanges.map(::JsonPrimitive)))
+    }
 
     private fun emptyGeoJsonSource(): JsonObject = buildJsonObject {
         put("type", "geojson")

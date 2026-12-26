@@ -36,10 +36,12 @@
     <string name="app_scope_rides_detail">Archive privée optionnelle des trajets</string>
     <plurals name="app_saved_places_count">
         <item quantity="one">%1$d lieu enregistré</item>
+        <item quantity="many">%1$d lieux enregistrés</item>
         <item quantity="other">%1$d lieux enregistrés</item>
     </plurals>
     <plurals name="app_saved_lists_count">
         <item quantity="one">%1$d liste</item>
+        <item quantity="many">%1$d listes</item>
         <item quantity="other">%1$d listes</item>
     </plurals>
     <string name="app_scope_saved_detail">%1$s dans %2$s</string>
@@ -86,6 +88,7 @@
     <string name="lib_gpx_saved_full">" Vos lieux enregistrés sont pleins."</string>
     <plurals name="lib_gpx_imported_count">
         <item quantity="one">%1$d lieu importé depuis %2$s%3$s</item>
+        <item quantity="many">%1$d lieux importés depuis %2$s%3$s</item>
         <item quantity="other">%1$d lieux importés depuis %2$s%3$s</item>
     </plurals>
     <string name="lib_gpx_open_failed">Impossible d\'ouvrir ce fichier.</string>
@@ -115,7 +118,7 @@
     <string name="vm_replay_enabled">Simulation d\'itinéraire activée sur les aperçus</string>
     <string name="vm_replay_hidden">Simulation d\'itinéraire masquée</string>
     <string name="vm_basemap_set">Fond de carte défini sur %1$s</string>
-    <string name="vm_importing_custom_pmtiles">Import du .pmtiles personnalisé...</string>
+    <string name="vm_importing_custom_pmtiles">Import du .pmtiles personnalisé\u2026</string>
     <string name="vm_using_custom_pmtiles">Utilisation du .pmtiles personnalisé : %1$s</string>
     <string name="vm_import_failed">Échec de l\'import : %1$s</string>
     <string name="vm_invalid_file">fichier invalide</string>
@@ -132,7 +135,7 @@
     <string name="vm_region_start_failed">Impossible de lancer le téléchargement de %1$s</string>
     <string name="vm_region_resume_failed">Impossible de reprendre %1$s</string>
     <string name="vm_region_retry_failed">Impossible de relancer %1$s</string>
-    <string name="vm_importing_pmtiles">Import PMTiles...</string>
+    <string name="vm_importing_pmtiles">Import PMTiles\u2026</string>
     <string name="vm_imported_file">%1$s importé</string>
     <string name="vm_watch_resynced">Paramètres et jetons de thème renvoyés à la montre</string>
 </resources>

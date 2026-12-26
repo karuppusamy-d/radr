@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_system_default">システムのデフォルト</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">探索</string>
+    <string name="tab_saved">保存済み</string>
+    <string name="tab_settings">設定</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">元に戻す</string>
+    <string name="app_copied">コピーしました</string>
+    <string name="app_notifications_off_notice">通知がオフのため、ライド中のステータスが表示されない場合があります。</string>
+    <string name="app_location_required_notice">現在地の取得とターンバイターン案内には、正確な位置情報が必要です。</string>
+    <string name="app_no_share_app">送信できるアプリがこのスマホに見つかりません。</string>
+    <string name="app_gpx_send_failed">GPXファイルを送信できませんでした。</string>
+
+    <string name="app_safety_dialog_title">安全に関する注意</string>
+    <string name="app_safety_dialog_body">常に前方に注意し、交通法規を守ってください。目的地の設定は停車中のみ行ってください。ナビ中は時速8 km以上で注意散漫になりやすい操作がロックされます（同乗者がそのライド限定で解除できます）。</string>
+    <string name="app_safety_dialog_confirm">理解しました</string>
+
+    <string name="app_sign_in_download_title">ログインしてダウンロード</string>
+    <string name="app_sign_in_download_body">%1$sのダウンロードには無料アカウントが必要です。ログイン後すぐに開始されます。ゲストのままオンラインマップで走行を続けることもできます。</string>
+    <string name="app_sign_in_download_confirm">ログイン</string>
+    <string name="app_sign_in_download_dismiss">今はしない</string>
+
+    <string name="app_location_settings_title">正確な位置情報が必要です</string>
+    <string name="app_location_settings_body">GPS位置情報とターンバイターン案内のため、アプリ設定で「正確な位置情報」を有効にしてください。</string>
+    <string name="app_location_settings_confirm">設定を開く</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">最終: %1$s</string>
+    <string name="app_cloud_events_none">なし（ローカルのみ）</string>
+    <string name="app_scope_themes_detail">スマホ: %1$s | ウォッチ: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s、%2$s</string>
+    <string name="app_scope_rides_detail">任意のプライベート走行アーカイブ</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="other">%1$d件の保存した場所</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="other">%1$d件のリスト</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%2$s内に%1$s</string>
+    <string name="app_account_default_name">Radrライダー</string>
+    <string name="app_account_guest_title">ゲストモード</string>
+    <string name="app_account_signed_out_title">Radrにログイン</string>
+    <string name="app_account_guest_subtitle">ローカル優先のオフライン走行。いつでもログインして同期できます。</string>
+    <string name="app_account_signed_out_subtitle">クラウド同期とPro購入履歴用の任意Firebaseアカウント</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">場所を保存できませんでした</string>
+    <string name="lib_err_update_pin">ピン留めした場所を更新できませんでした</string>
+    <string name="lib_err_move_place">場所を移動できませんでした</string>
+    <string name="lib_err_create_list">リストを作成できませんでした</string>
+    <string name="lib_err_delete_list">リストを削除できませんでした</string>
+    <string name="lib_err_remove_place">場所を削除できませんでした</string>
+    <string name="lib_err_remove_ride">ライドを削除できませんでした</string>
+    <string name="lib_err_gpx_import">GPXのインポートに失敗しました</string>
+    <string name="lib_err_gpx_export">GPXのエクスポートに失敗しました</string>
+    <string name="lib_err_guest_mode">ゲストモードに入れませんでした</string>
+    <string name="lib_err_sign_out">ログアウトに失敗しました</string>
+    <string name="lib_err_update_sync">同期設定を更新できませんでした</string>
+    <string name="lib_err_io">I/Oエラー</string>
+    <string name="lib_err_unexpected">予期しないエラー</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">選択したファイルを開けません</string>
+    <string name="lib_err_write_file">選択したファイルに書き込めません</string>
+    <string name="lib_role_home">自宅</string>
+    <string name="lib_role_work">職場</string>
+    <string name="lib_default_list">保存済み</string>
+    <string name="lib_default_list_lower">リスト</string>
+    <string name="lib_default_ride_name">ライド</string>
+    <string name="lib_pinned_as_role">「%1$s」を%2$sにピン留めしました</string>
+    <string name="lib_moved_pin_to_list">「%1$s」を%2$sへ移動しました</string>
+    <string name="lib_saved_pin_to_list">「%1$s」を%2$sに保存しました</string>
+    <string name="lib_pinned_home">自宅にピン留めしました</string>
+    <string name="lib_pinned_work">職場にピン留めしました</string>
+    <string name="lib_unpinned_role">自宅/職場のピン留めを解除しました</string>
+    <string name="lib_moved_to_list">%1$sへ移動しました</string>
+    <string name="lib_created_list">リスト「%1$s」を作成しました</string>
+    <string name="lib_invalid_list_name">有効なリスト名を入力してください</string>
+    <string name="lib_deleted_list">リストを削除しました（場所はお気に入りに保持）</string>
+    <string name="lib_gpx_empty">そのGPXファイルにウェイポイントやトラックポイントが見つかりません</string>
+    <string name="lib_gpx_saved_full">" 保存した場所が上限に達しています。"</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="other">%2$sから%1$d件の場所をインポートしました%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">そのファイルを開けませんでした。</string>
+    <string name="lib_gpx_open_failed_reason">そのファイルを開けませんでした。%1$s</string>
+    <string name="lib_gpx_no_places">そのGPXファイルには場所が含まれていません。</string>
+    <string name="lib_gpx_exported">%1$sをGPXとしてエクスポートしました</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$sはオフラインで利用できます。</string>
+    <string name="vm_could_not_open_place">%1$sを開けませんでした。%2$s</string>
+    <string name="vm_could_not_add_stop">%1$sを追加できませんでした。%2$s</string>
+    <string name="vm_new_place">新しい場所</string>
+    <string name="vm_kept_ride">出発したため、ライドを継続します。</string>
+    <string name="vm_still_adding_stop">前の経由地を追加中です。少し待ってからもう一度お試しください。</string>
+    <string name="vm_finding_route_keep_ride">%1$sへのルートを検索中です。それまでライドを継続します。</string>
+    <string name="vm_no_route_keep_ride">%1$sへのルートが見つかりませんでした。ライドを継続します。</string>
+    <string name="vm_search_online_fallback">%1$s インストール済みのマップのみ表示しています。</string>
+    <string name="vm_search_failed">検索に失敗しました: %1$s</string>
+    <string name="vm_offline">オフライン</string>
+    <string name="vm_online_search_unavailable">現在オンライン検索は利用できません。</string>
+    <string name="vm_select_destination">続行するには目的地を選択してください。</string>
+    <string name="vm_style_unavailable_balanced">このルートスタイルは利用できません。バランスルートを作成します。</string>
+    <string name="vm_waiting_for_position">現在地を取得中です。少し待ってからもう一度お試しください。</string>
+    <string name="vm_started_from_here">共有された出発地にいないため、現在地を出発地に設定しました。</string>
+    <string name="vm_free_roam_start_failed">ウォッチのフリーロームマップを開始できませんでした。位置情報の権限を確認してください</string>
+    <string name="vm_free_roam_permission">ウォッチへフリーロームマップを送信するため、正確な位置情報を許可してください</string>
+    <string name="vm_replay_enabled">ルートプレビューでルート再生を有効にしました</string>
+    <string name="vm_replay_hidden">ルート再生を非表示にしました</string>
+    <string name="vm_basemap_set">ベースマップを%1$sに設定しました</string>
+    <string name="vm_importing_custom_pmtiles">カスタム .pmtiles をインポート中\u2026</string>
+    <string name="vm_using_custom_pmtiles">カスタム .pmtiles を使用中: %1$s</string>
+    <string name="vm_import_failed">インポートに失敗しました: %1$s</string>
+    <string name="vm_invalid_file">無効なファイル</string>
+    <string name="vm_used_on_both">スマホとウォッチの両方で使用中</string>
+    <string name="vm_theme_saved">「%1$s」を保存しました</string>
+    <string name="vm_theme_save_failed">テーマを保存できませんでした</string>
+    <string name="vm_prompt_snoozed">わかりました。7日後にまた確認します。</string>
+    <string name="vm_prompt_disabled">今後表示しません。設定 &gt; オフラインマップ で再びオンにできます。</string>
+    <string name="vm_prompt_hidden">進捗は 設定 &gt; オフラインマップ で確認できます。</string>
+    <string name="vm_catalog_refresh_failed">カタログの更新に失敗しました: %1$s</string>
+    <string name="vm_queued_wifi_only">" (Wi-Fiのみ)"</string>
+    <string name="vm_queued_region">%1$sをキューに追加しました%2$s</string>
+    <string name="vm_region_unavailable">%1$sはまだダウンロードできません。</string>
+    <string name="vm_region_start_failed">%1$sのダウンロードを開始できませんでした</string>
+    <string name="vm_region_resume_failed">%1$sを再開できませんでした</string>
+    <string name="vm_region_retry_failed">%1$sを再試行できませんでした</string>
+    <string name="vm_importing_pmtiles">PMTiles をインポート中\u2026</string>
+    <string name="vm_imported_file">%1$sをインポートしました</string>
+    <string name="vm_watch_resynced">設定とテーマ情報をウォッチへ再送信しました</string>
+</resources>

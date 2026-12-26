@@ -115,7 +115,7 @@
     <string name="vm_replay_enabled">Routenwiedergabe in Routenvorschauen aktiviert</string>
     <string name="vm_replay_hidden">Routenwiedergabe ausgeblendet</string>
     <string name="vm_basemap_set">Basiskarte auf %1$s gesetzt</string>
-    <string name="vm_importing_custom_pmtiles">Eigene .pmtiles-Datei wird importiert...</string>
+    <string name="vm_importing_custom_pmtiles">Eigene .pmtiles-Datei wird importiert\u2026</string>
     <string name="vm_using_custom_pmtiles">Eigene .pmtiles aktiv: %1$s</string>
     <string name="vm_import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="vm_invalid_file">ungültige Datei</string>
@@ -132,7 +132,7 @@
     <string name="vm_region_start_failed">Download für %1$s konnte nicht gestartet werden</string>
     <string name="vm_region_resume_failed">%1$s konnte nicht fortgesetzt werden</string>
     <string name="vm_region_retry_failed">%1$s konnte nicht erneut versucht werden</string>
-    <string name="vm_importing_pmtiles">PMTiles wird importiert...</string>
+    <string name="vm_importing_pmtiles">PMTiles wird importiert\u2026</string>
     <string name="vm_imported_file">%1$s importiert</string>
     <string name="vm_watch_resynced">Einstellungen und Theme-Tokens erneut an die Watch gesendet</string>
 </resources>
