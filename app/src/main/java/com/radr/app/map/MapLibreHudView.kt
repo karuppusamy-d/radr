@@ -89,6 +89,8 @@ internal fun isTurned(degrees: Float): Boolean = (((degrees % 360f) + 360f) % 36
 
 private const val TURNED_DEGREES = 1f
 
+private enum class Resting { RIDER, ROUTE, FOCUS }
+
 // Camera bookkeeping that must survive recomposition without causing one.
 private class CameraMemory(var handledRecenter: Int, var handledNorth: Int, var handledOverview: Int) {
     var styleGeneration = 0
@@ -96,10 +98,8 @@ private class CameraMemory(var handledRecenter: Int, var handledNorth: Int, var 
     var cameraPlaced = false
     // A region-wide fit is only a placeholder until the first GPS fix arrives.
     var placedOnRegionOnly = false
-    // True while the idle camera still sits where we put it, on the rider.
-    var restingOnRider = false
-    var restingOnRoute = false
-    var restingOnFocus = false
+    // What the camera was last put on, until the rider moves the map. A sheet that changes height moves that back into view.
+    var restingOn: Resting? = null
     var focused = false
     var focusedOn: List<GeoPoint>? = null
     // The padding and tilt of the last follow move, which steps need to already be in place.
@@ -283,9 +283,7 @@ fun MapLibreHudView(
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     memory.cameraPlaced = true
                     memory.placedOnRegionOnly = false
-                    memory.restingOnRider = false
-                    memory.restingOnRoute = false
-                    memory.restingOnFocus = false
+                    memory.restingOn = null
                     latestUserPanned()
                 }
             }
@@ -439,8 +437,7 @@ fun MapLibreHudView(
         }
         memory.lastFittedRoute = routeGeometry
         memory.cameraPlaced = true
-        memory.restingOnRider = false
-        memory.restingOnRoute = true
+        memory.restingOn = Resting.ROUTE
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
     }
 
@@ -459,7 +456,7 @@ fun MapLibreHudView(
                 )
                 memory.cameraPlaced = true
                 memory.placedOnRegionOnly = false
-                memory.restingOnRider = true
+                memory.restingOn = Resting.RIDER
             }
             currentRegion != null && (target == null || !currentRegion.contains(GeoPoint(target.latitude, target.longitude))) -> {
                 fitPoints(readyMap, currentRegion.outline, tilt, insets, 0.0, animate = false)
@@ -470,28 +467,27 @@ fun MapLibreHudView(
     }
 
     // The sheet that opens with a place gets its height a moment later, so the insets move the place again.
-    LaunchedEffect(map, focus, insets) {
+    // A ride stops following only after the place opens, so that change has to bring the map to it too.
+    LaunchedEffect(map, focus, insets, following) {
         val readyMap = map ?: return@LaunchedEffect
         if (focus.isEmpty()) {
             // Closing a place shows the whole route again.
             if (memory.focused && routeGeometry.size >= 2 && !navigating) {
                 memory.lastFittedRoute = routeGeometry
-                memory.restingOnRoute = true
+                memory.restingOn = Resting.ROUTE
                 fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
             }
             memory.focused = false
             memory.focusedOn = null
             return@LaunchedEffect
         }
-        val moved = memory.focusedOn == focus && !memory.restingOnFocus
+        val moved = memory.focusedOn == focus && memory.restingOn != Resting.FOCUS
         if (following || moved) return@LaunchedEffect
         memory.focused = true
         memory.focusedOn = focus
-        memory.restingOnFocus = true
+        memory.restingOn = Resting.FOCUS
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
-        memory.restingOnRider = false
-        memory.restingOnRoute = false
         val single = focus.singleOrNull()
         if (single != null) focusOn(readyMap, single, insets) else fitPoints(readyMap, focus, tilt, insets, fitMarginPx, animate = true)
     }
@@ -507,6 +503,7 @@ fun MapLibreHudView(
         val readyMap = map ?: return@LaunchedEffect
         if (overviewRequests == memory.handledOverview) return@LaunchedEffect
         memory.handledOverview = overviewRequests
+        memory.restingOn = Resting.ROUTE
         fitPoints(readyMap, routeGeometry, 0.0, insets, fitMarginPx, animate = true)
     }
 
@@ -514,7 +511,7 @@ fun MapLibreHudView(
     LaunchedEffect(map, insets) {
         val readyMap = map ?: return@LaunchedEffect
         val currentRider = rider ?: return@LaunchedEffect
-        if (following || !memory.restingOnRider) return@LaunchedEffect
+        if (following || memory.restingOn != Resting.RIDER) return@LaunchedEffect
         val camera = riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = false)
         val keepZoom = CameraPosition.Builder(camera).zoom(readyMap.cameraPosition.zoom).build()
         readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(keepZoom), CAMERA_EASE_MS)
@@ -523,7 +520,7 @@ fun MapLibreHudView(
     // The route card gets its final height only after the route is drawn, and grows with each stop.
     LaunchedEffect(map, insets) {
         val readyMap = map ?: return@LaunchedEffect
-        if (!memory.restingOnRoute || focus.isNotEmpty() || !shouldAutoFitRoute(routeGeometry.size, following, navigating, alreadyFitted = false)) {
+        if (memory.restingOn != Resting.ROUTE || focus.isNotEmpty() || !shouldAutoFitRoute(routeGeometry.size, following, navigating, alreadyFitted = false)) {
             return@LaunchedEffect
         }
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
@@ -535,8 +532,7 @@ fun MapLibreHudView(
         memory.handledRecenter = recenterRequests
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
-        memory.restingOnRider = rider != null
-        memory.restingOnRoute = rider == null
+        memory.restingOn = if (rider != null) Resting.RIDER else Resting.ROUTE
         val currentRider = rider
         val currentRegion = region
         when {
