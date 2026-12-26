@@ -7,6 +7,10 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.core.protocol.RiderProfile
 import java.util.Locale
 
+private const val TRIP_TO = "Ride to "
+private const val TRIP_VIA = " via "
+private const val UNNAMED_END = "a dropped pin"
+
 // What a rider sends to someone else. The link is Google's documented form, which opens in any browser and needs no key.
 sealed interface OutgoingShare {
     val title: String
@@ -28,7 +32,7 @@ sealed interface OutgoingShare {
         override val title: String
             get() {
                 val via = stops.mapNotNull { it.label }
-                return "Ride to ${destination.label ?: "a dropped pin"}" + if (via.isEmpty()) "" else " via ${via.joinToString(", ")}"
+                return "$TRIP_TO${destination.label ?: UNNAMED_END}" + if (via.isEmpty()) "" else "$TRIP_VIA${via.joinToString(", ")}"
             }
         override val link: String
             get() = buildString {
@@ -50,6 +54,13 @@ sealed interface OutgoingShare {
 
     companion object {
         const val BROWSER_STOPS = 3
+
+        // The place a [Trip.title] names, for a trip shared from one Radr to another. Null for a pin without a name.
+        fun destinationIn(title: String, hasStops: Boolean): String? {
+            if (!title.startsWith(TRIP_TO)) return title
+            val end = title.removePrefix(TRIP_TO)
+            return (if (hasStops) end.substringBeforeLast(TRIP_VIA) else end).takeIf { it != UNNAMED_END }
+        }
 
         fun coordinates(point: GeoPoint): String = String.format(Locale.US, "%.6f,%.6f", point.latitude, point.longitude)
     }

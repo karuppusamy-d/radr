@@ -40,7 +40,7 @@ internal suspend fun shareGpx(context: Context, trip: OutgoingShare.Trip): Boole
 internal fun writeTrip(folder: File, trip: OutgoingShare.Trip): File {
     folder.deleteRecursively()
     if (!folder.mkdirs()) throw IOException("Could not create ${folder.name}")
-    val name = trip.title.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(60).ifEmpty { "ride" }
+    val name = trip.title.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(60)
     return File(folder, "$name.gpx").apply { writeText(trip.gpx()) }
 }
 

@@ -28,6 +28,13 @@ class TripShareTest {
         val read = SharedLocationParser.parse(trip.message) as SharedLocation.Place
         assertEquals(trip.destination.point, read.destination.point)
         assertEquals(trip.stops.map { it.point }, read.stops.map { it.point })
+        assertEquals("Mahabalipuram & Beach", read.destination.label)
+        val direct = OutgoingShare.Trip(place(12.6, 80.1, "Cafe via Road"), emptyList(), RiderProfile.MOTORCYCLE)
+        assertEquals("Cafe via Road", (SharedLocationParser.parse(direct.message) as SharedLocation.Place).destination.label)
+        val both = trip.copy(destination = place(12.6, 80.1, "Cafe via Road"))
+        assertEquals("Cafe via Road", (SharedLocationParser.parse(both.message) as SharedLocation.Place).destination.label)
+        val unnamed = trip.copy(destination = place(12.6, 80.1))
+        assertEquals(null, (SharedLocationParser.parse(unnamed.message) as SharedLocation.Place).destination.label)
         val spot = OutgoingShare.Place(place(13.0604, 80.258, "Tea"))
         assertEquals(spot.place.point, (SharedLocationParser.parse(spot.message) as SharedLocation.Place).destination.point)
     }
@@ -64,6 +71,6 @@ class TripShareTest {
         val file = writeTrip(folder, trip)
         assertEquals("Ride-to-Mahabalipuram-Beach-via-Tea.gpx", file.name)
         assertEquals(listOf(file), folder.listFiles()!!.toList())
-        assertEquals("ride.gpx", writeTrip(folder, trip.copy(destination = place(1.0, 2.0, "\u0b95"), stops = emptyList())).name.replace("Ride-to", "ride"))
+        assertEquals("Ride-to.gpx", writeTrip(folder, trip.copy(destination = place(1.0, 2.0, "\u0b95"), stops = emptyList())).name)
     }
 }
