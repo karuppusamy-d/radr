@@ -64,6 +64,24 @@ object GpxCodec {
         return out.toString()
     }
 
+    // Only the places, without the planned line: the line would show where the rider set off from.
+    fun exportTrip(name: String, places: List<GpxWaypoint>, creator: String = "Radr"): String {
+        val title = escapeXml(name.trim().ifEmpty { DEFAULT_RIDE_NAME })
+        val out = StringBuilder(512 + places.size * 96)
+        out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        out.append("<gpx version=\"1.1\" creator=\"").append(escapeXml(creator)).append("\" xmlns=\"").append(GPX_NAMESPACE).append("\">\n")
+        out.append("  <metadata>\n    <name>").append(title).append("</name>\n  </metadata>\n")
+        out.append("  <rte>\n    <name>").append(title).append("</name>\n")
+        for (place in places) {
+            out.append("    <rtept lat=\"").append(formatCoordinate(place.point.latitude))
+                .append("\" lon=\"").append(formatCoordinate(place.point.longitude)).append("\">")
+            place.name?.takeIf { it.isNotBlank() }?.let { out.append("<name>").append(escapeXml(it.trim())).append("</name>") }
+            out.append("</rtept>\n")
+        }
+        out.append("  </rte>\n</gpx>\n")
+        return out.toString()
+    }
+
     fun parse(input: InputStream): GpxDocument {
         val bytes = readBounded(input)
         val utf16 = bytes.size >= 2 &&

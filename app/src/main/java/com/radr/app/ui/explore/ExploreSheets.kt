@@ -1,9 +1,5 @@
 package com.radr.app.ui.explore
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,20 +26,15 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedFilterChip
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,15 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,27 +56,14 @@ import androidx.compose.ui.unit.sp
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
-import com.radr.app.data.settings.BasemapSourceType
-import com.radr.app.data.settings.MapLayerPreset
-import com.radr.app.data.settings.MapOverlay
-import com.radr.app.data.settings.OVERLAYS_WITHOUT_OFFLINE_DATA
-import com.radr.app.data.settings.RadrSettings
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.SearchResult
-import com.radr.app.map.MapTokenPaint
 import com.radr.app.ui.SearchState
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
 import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
-import com.radr.app.ui.components.SyncBadge
-import com.radr.app.ui.components.SyncTone
-import com.radr.app.ui.studio.hexColor
-import com.radr.core.protocol.ThemeCatalog
-import com.radr.core.protocol.ThemeId
-import com.radr.core.protocol.ThemeTokens
-import com.radr.offline.valhalla.search.SqlitePlaceSearch
 
 data class PinUi(
     val id: String,
@@ -102,176 +74,17 @@ data class PinUi(
     val listName: String? = null,
 )
 
-private val QUICK_PHONE_THEMES: List<ThemeTokens> = listOf(
-    ThemeCatalog.forThemeId(ThemeId.ATLAS_DAY),
-    ThemeCatalog.forThemeId(ThemeId.ATLAS_NIGHT),
-    ThemeCatalog.forThemeId(ThemeId.DUSK_SLATE),
-    ThemeCatalog.forThemeId(ThemeId.PHOSPHOR),
-    ThemeCatalog.forThemeId(ThemeId.WIREFRAME),
-    ThemeCatalog.forThemeId(ThemeId.WET_ASPHALT),
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapOptionsSheet(
-    settings: RadrSettings,
-    activePhoneThemeKey: String,
-    showProBadgeForStudio: Boolean,
-    onDismiss: () -> Unit,
-    onSelectPhoneTheme: (String) -> Unit,
-    onToggleCamera: () -> Unit,
-    onOpenBasemaps: () -> Unit,
-    onToggleOverlay: (MapOverlay) -> Unit,
-    onApplyPreset: (MapLayerPreset) -> Unit,
-    onMirrorHazards: (Boolean) -> Unit,
-    onOpenStudio: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Map Options & Layers", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Done") }
-            }
-
-            SectionHeading("Phone Map Theme")
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QUICK_PHONE_THEMES.forEach { theme ->
-                    ThemeThumbCard(
-                        theme = theme,
-                        selected = activePhoneThemeKey == theme.id,
-                        onClick = { onSelectPhoneTheme(theme.id) },
-                    )
-                }
-            }
-
-            SectionHeading("Camera & Basemap")
-            SurfaceGroup {
-                RadrListItem(
-                    title = "3D Perspective Camera",
-                    subtitle = if (settings.camera3d) "Tilted 3D horizon with buildings" else "Flat top-down 2D map",
-                    leadingIcon = RadrIcons.Map,
-                    onClick = onToggleCamera,
-                    trailing = { Switch(checked = settings.camera3d, onCheckedChange = { onToggleCamera() }) },
-                )
-                GroupDivider()
-                val basemapSummary = when (settings.basemap.sourceType) {
-                    BasemapSourceType.AUTOMATIC -> "downloaded regions, then OpenFreeMap"
-                    BasemapSourceType.CUSTOM_PMTILES -> settings.basemap.customPmtilesPath.substringAfterLast('/').ifBlank { "Custom .pmtiles" }
-                    BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { settings.basemap.tileServerUrl }
-                }
-                RadrListItem(
-                    title = "Basemap Source",
-                    subtitle = "${settings.basemap.sourceType.title}: $basemapSummary",
-                    leadingIcon = RadrIcons.Globe,
-                    onClick = onOpenBasemaps,
-                )
-            }
-
-            SectionHeading("Quick Presets")
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MapLayerPreset.entries.forEach { preset ->
-                    FilterChip(selected = settings.mapPreset == preset, onClick = { onApplyPreset(preset) }, label = { Text(preset.title) })
-                }
-            }
-
-            SectionHeading("Map Overlays")
-            SurfaceGroup {
-                MapOverlay.entries.forEachIndexed { index, overlay ->
-                    if (index > 0) GroupDivider()
-                    val on = overlay in settings.mapOverlays
-                    val subtitle = if (overlay in OVERLAYS_WITHOUT_OFFLINE_DATA) "${overlay.description}. No offline data yet." else overlay.description
-                    RadrListItem(
-                        title = overlay.title,
-                        subtitle = subtitle,
-                        onClick = { onToggleOverlay(overlay) },
-                        trailing = { Switch(checked = on, onCheckedChange = { onToggleOverlay(overlay) }) },
-                    )
-                }
-                GroupDivider()
-                RadrListItem(
-                    title = "Mirror Hazards to Watch",
-                    subtitle = "Project hazard blips onto the watch Chase Radar",
-                    onClick = { onMirrorHazards(!settings.mirrorHazards) },
-                    trailing = { Switch(checked = settings.mirrorHazards, onCheckedChange = onMirrorHazards) },
-                )
-            }
-
-            FilledTonalButton(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(RadrIcons.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Customize in Theme Studio")
-                    if (showProBadgeForStudio) {
-                        SyncBadge("PRO", SyncTone.QUEUED)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeThumbCard(theme: ThemeTokens, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    val bg = hexColor(theme.background)
-    val major = hexColor(theme.majorRoads.color)
-    val minor = hexColor(theme.minorRoads.color)
-    val route = hexColor(theme.hudAccent)
-    Column(
-        modifier = Modifier
-            .width(96.dp)
-            .clip(shape)
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-            .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(8.dp)).background(bg)) {
-            val sx = size.width / 80f
-            val sy = size.height / 36f
-            drawLine(minor, Offset(8 * sx, 8 * sy), Offset(72 * sx, 28 * sy), strokeWidth = 1.5f * sx, cap = StrokeCap.Round)
-            drawLine(major, Offset(6 * sx, 30 * sy), Offset(42 * sx, 18 * sy), strokeWidth = 2.6f * sx, cap = StrokeCap.Round)
-            drawLine(major, Offset(42 * sx, 18 * sy), Offset(74 * sx, 6 * sy), strokeWidth = 2.6f * sx, cap = StrokeCap.Round)
-            drawCircle(route, radius = 3.5f * sx, center = Offset(42 * sx, 18 * sy))
-        }
-        Text(
-            text = theme.label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-// The dot repeats the colour of that place's marker on the map.
-@Composable
-fun NearbyChips(selected: NearbyPlace?, onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) {
+fun NearbyChips(onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         NearbyPlace.entries.forEach { place ->
             ElevatedFilterChip(
-                selected = place == selected,
+                selected = false,
                 onClick = { onSelect(place) },
-                leadingIcon = {
-                    val color = hexColor(MapTokenPaint.POI_KIND_COLORS[place.kind] ?: MapTokenPaint.POI_DEFAULT_COLOR)
-                    Box(Modifier.size(10.dp).border(2.dp, color, CircleShape))
-                },
+                leadingIcon = { NearbyDot(place) },
                 label = { Text(place.label) },
             )
         }
@@ -294,6 +107,7 @@ fun InlineSearchOverlay(
     onPin: (PinUi) -> Unit,
     onSetHomeOrWorkHint: () -> Unit,
     choosingStop: Boolean = false,
+    showNearby: Boolean = true,
 ) {
     var query by rememberSaveable { mutableStateOf(search.query) }
     val focus = remember { FocusRequester() }
@@ -373,8 +187,8 @@ fun InlineSearchOverlay(
             }
 
             if (!isMotionLocked) {
-                // A nearby button already answers the search, so the keyboard would only cover the results.
-                LaunchedEffect(Unit) { if (search.nearby == null) runCatching { focus.requestFocus() } }
+                // Back from a place shows its results again, which the keyboard would cover.
+                LaunchedEffect(Unit) { if (search.results.isEmpty()) runCatching { focus.requestFocus() } }
             }
 
             Row(
@@ -396,15 +210,15 @@ fun InlineSearchOverlay(
                 )
             }
 
-            NearbyChips(
-                selected = search.nearby,
-                onSelect = { place ->
-                    query = ""
-                    keyboard?.hide()
-                    onNearby(place)
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-            )
+            if (showNearby) {
+                NearbyChips(
+                    onSelect = { place ->
+                        keyboard?.hide()
+                        onNearby(place)
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                )
+            }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -433,7 +247,7 @@ fun InlineSearchOverlay(
                 search.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
                 if (!isMotionLocked && search.results.isNotEmpty()) {
-                    SectionHeading(search.nearby?.let { "Nearest ${it.plural}" } ?: "Search Results")
+                    SectionHeading("Search Results")
                     SurfaceGroup {
                         search.results.forEachIndexed { index, result ->
                             if (index > 0) GroupDivider()
@@ -445,12 +259,6 @@ fun InlineSearchOverlay(
                             )
                         }
                     }
-                } else if (!isMotionLocked && search.nearby != null && !search.isSearching && search.error == null) {
-                    Text(
-                        "No ${search.nearby.plural} within ${SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM.toInt()} km in your installed maps.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 } else if (!isMotionLocked && query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
                     val empty = if (search.canSearchOnline) "No places found in your installed maps." else "No places found."
                     Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -468,7 +276,7 @@ fun InlineSearchOverlay(
                 }
 
                 // Saved places stay tappable during motion lockout so one tap routes without typing.
-                if (pins.isNotEmpty() && ((query.isBlank() && search.nearby == null) || isMotionLocked)) {
+                if (pins.isNotEmpty() && (query.isBlank() || isMotionLocked)) {
                     SectionHeading("Saved Places")
                     SurfaceGroup {
                         pins.take(10).forEachIndexed { index, pin ->

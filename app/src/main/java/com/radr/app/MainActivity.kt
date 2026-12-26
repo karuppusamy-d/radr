@@ -42,7 +42,9 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.LockedRideScreen
 import com.radr.app.ui.ride.RideLockScreenController
+import com.radr.app.ui.ride.keepsScreenOn
 import com.radr.app.ui.ride.rememberDimViewBrightness
+import com.radr.app.ui.ride.rememberInTheOpen
 import com.radr.app.ui.ride.setSystemBarsHidden
 import com.radr.app.ui.theme.RadrAppTheme
 import kotlinx.coroutines.delay
@@ -178,8 +180,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Above the lock screen the normal timeout applies, so a phone woken in a pocket goes dark again.
-            val keepScreenOn = riding && settings.keepScreenOn && !locked
+            val inTheOpen = rememberInTheOpen(riding && settings.keepScreenOn && locked)
+            val keepScreenOn = keepsScreenOn(riding, settings.keepScreenOn, locked, inTheOpen)
             // Set on the window, because View.keepScreenOn stayed on after the ride ended.
             DisposableEffect(keepScreenOn) {
                 if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

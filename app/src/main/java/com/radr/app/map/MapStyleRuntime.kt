@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.MAX_STOPS
+import com.radr.app.domain.navigation.stopLetter
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeTokens
 import org.maplibre.android.maps.Style
@@ -36,6 +39,8 @@ internal object MapStyleRuntime {
             RadrMapLayers.SOURCE_SAVED_PINS,
             RadrMapLayers.SOURCE_STOPS,
             RadrMapLayers.SOURCE_DESTINATION,
+            RadrMapLayers.SOURCE_RESULTS,
+            RadrMapLayers.SOURCE_SELECTED,
             RadrMapLayers.SOURCE_RIDER,
         ).forEach { sourceId ->
             if (style.getSource(sourceId) == null) {
@@ -79,12 +84,16 @@ internal object MapStyleRuntime {
         if (style.getLayer(RadrMapLayers.STOP_PINS) == null) {
             style.addLayer(
                 CircleLayer(RadrMapLayers.STOP_PINS, RadrMapLayers.SOURCE_STOPS).withProperties(
-                    PropertyFactory.circleRadius(5.5f),
+                    PropertyFactory.circleRadius(10f),
                     PropertyFactory.circleColor(MapTokenPaint.MARKER_STROKE),
                     PropertyFactory.circleStrokeColor(tokens.hudAccent),
-                    PropertyFactory.circleStrokeWidth(3f),
+                    PropertyFactory.circleStrokeWidth(2.5f),
                 ),
             )
+        }
+        if (style.getLayer(RadrMapLayers.STOP_LETTERS) == null) {
+            val image = Expression.concat(Expression.literal(RadrMapLayers.IMAGE_STOP_LETTER_PREFIX), Expression.get(RadrMapLayers.PROP_LETTER))
+            style.addLayer(iconLayer(RadrMapLayers.STOP_LETTERS, RadrMapLayers.SOURCE_STOPS, image, Property.ICON_ANCHOR_CENTER))
         }
         if (style.getLayer(RadrMapLayers.DESTINATION_PIN) == null) {
             style.addLayer(
@@ -95,6 +104,20 @@ internal object MapStyleRuntime {
                     PropertyFactory.circleStrokeWidth(2.5f),
                 ),
             )
+        }
+        if (style.getLayer(RadrMapLayers.RESULT_PINS) == null) {
+            style.addLayer(
+                CircleLayer(RadrMapLayers.RESULT_PINS, RadrMapLayers.SOURCE_RESULTS).withProperties(
+                    PropertyFactory.circleRadius(8f),
+                    PropertyFactory.circleColor(tokens.hudAccent),
+                    PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
+                    PropertyFactory.circleStrokeWidth(2.5f),
+                ),
+            )
+        }
+        if (style.getLayer(RadrMapLayers.SELECTED_PIN) == null) {
+            val image = Expression.literal(RadrMapLayers.IMAGE_SELECTED)
+            style.addLayer(iconLayer(RadrMapLayers.SELECTED_PIN, RadrMapLayers.SOURCE_SELECTED, image, Property.ICON_ANCHOR_BOTTOM))
         }
         if (style.getLayer(RadrMapLayers.RIDER_HALO) == null) {
             style.addLayer(
@@ -124,6 +147,13 @@ internal object MapStyleRuntime {
             )
         }
     }
+
+    private fun iconLayer(id: String, source: String, image: Expression, anchor: String) = SymbolLayer(id, source).withProperties(
+        PropertyFactory.iconImage(image),
+        PropertyFactory.iconAnchor(anchor),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    )
 
     fun applyTokens(style: Style, tokens: ThemeTokens) {
         if (!style.isFullyLoaded) return
@@ -173,15 +203,21 @@ internal object MapStyleRuntime {
     fun applyOverlays(style: Style, overlays: Set<MapOverlay>) {
         if (!style.isFullyLoaded) return
         for (layer in style.layers) {
-            val overlay = RadrMapLayers.overlayFor(layer.id) ?: continue
-            layer.setProperties(PropertyFactory.visibility(if (overlay in overlays) Property.VISIBLE else Property.NONE))
+            val shown = RadrMapLayers.isShown(layer.id, overlays) ?: continue
+            layer.setProperties(PropertyFactory.visibility(if (shown) Property.VISIBLE else Property.NONE))
         }
     }
 
-    fun updateRiderImages(style: Style, accentHex: String, density: Float) {
+    fun updateMarkerImages(style: Style, accentHex: String, density: Float) {
         if (!style.isFullyLoaded) return
-        style.addImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accentHex, density))
-        style.addImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accentHex, density))
+        RiderMarkerBitmaps.all(accentHex, density).forEach { (id, bitmap) -> style.addImage(id, bitmap) }
+    }
+
+    fun setStops(style: Style, stops: List<GeoPoint>) {
+        val features = stops.mapIndexed { i, stop ->
+            Feature.fromGeometry(stop.toPoint()).apply { addStringProperty(RadrMapLayers.PROP_LETTER, stopLetter(i)) }
+        }
+        setSource(style, RadrMapLayers.SOURCE_STOPS, FeatureCollection.fromFeatures(features))
     }
 
     fun setRoute(style: Style, points: List<GeoPoint>) {
@@ -238,6 +274,64 @@ internal object MapStyleRuntime {
 internal object RiderMarkerBitmaps {
     private const val ARROW_SIZE_DP = 34f
     private const val DOT_SIZE_DP = 22f
+    private const val LETTER_SIZE_DP = 20f
+    private const val PLACE_DOT_SIZE_DP = 11f
+    private const val PIN_WIDTH_DP = 30f
+    private const val PIN_HEIGHT_DP = 40f
+    private const val PIN_COLOR = "#DC2626"
+
+    // Letters are drawn here rather than as map text, because a rider's own basemap may bring no font.
+    fun all(accentHex: String, density: Float): Map<String, Bitmap> = buildMap {
+        put(RadrMapLayers.IMAGE_RIDER_ARROW, arrow(accentHex, density))
+        put(RadrMapLayers.IMAGE_RIDER_DOT, dot(accentHex, density))
+        put(RadrMapLayers.IMAGE_PLACE_DOT, placeDot(density))
+        put(RadrMapLayers.IMAGE_SELECTED, selectedPin(density))
+        repeat(MAX_STOPS) { i -> put(RadrMapLayers.imageForStop(stopLetter(i)), letter(stopLetter(i), accentHex, density)) }
+    }
+
+    private fun letter(text: String, accentHex: String, density: Float): Bitmap {
+        val size = (LETTER_SIZE_DP * density).toInt().coerceAtLeast(8)
+        val bitmap = createBitmap(size, size)
+        val paint = fillPaint(accentHex).apply {
+            textSize = 13f * density
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        Canvas(bitmap).drawText(text, size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2f, paint)
+        return bitmap
+    }
+
+    private fun placeDot(density: Float): Bitmap {
+        val size = (PLACE_DOT_SIZE_DP * density).toInt().coerceAtLeast(4)
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val radius = size / 2f - 1.5f * density
+        canvas.drawCircle(size / 2f, size / 2f, radius, fillPaint(MapTokenPaint.POI_DEFAULT_COLOR))
+        canvas.drawCircle(size / 2f, size / 2f, radius, rimPaint(1.5f * density).apply { color = SidecarColors.toArgb(MapTokenPaint.POI_FILL) })
+        return bitmap
+    }
+
+    // Red like the destination of every map app, with the tip at the bottom centre where the icon is anchored.
+    private fun selectedPin(density: Float): Bitmap {
+        val width = (PIN_WIDTH_DP * density).toInt().coerceAtLeast(8)
+        val height = (PIN_HEIGHT_DP * density).toInt().coerceAtLeast(12)
+        val bitmap = createBitmap(width, height)
+        val canvas = Canvas(bitmap)
+        val inset = 2f * density
+        val cx = width / 2f
+        val radius = cx - inset
+        val path = Path().apply {
+            moveTo(cx, height - inset)
+            cubicTo(cx - radius * 0.25f, height * 0.72f, inset, height * 0.6f, inset, inset + radius)
+            arcTo(inset, inset, width - inset, inset + 2 * radius, 180f, 180f, false)
+            cubicTo(width - inset, height * 0.6f, cx + radius * 0.25f, height * 0.72f, cx, height - inset)
+            close()
+        }
+        canvas.drawPath(path, fillPaint(PIN_COLOR))
+        canvas.drawPath(path, rimPaint(2f * density))
+        canvas.drawCircle(cx, inset + radius, radius * 0.36f, fillPaint("#FFFFFF"))
+        return bitmap
+    }
 
     fun arrow(accentHex: String, density: Float): Bitmap {
         val size = (ARROW_SIZE_DP * density).toInt().coerceAtLeast(8)

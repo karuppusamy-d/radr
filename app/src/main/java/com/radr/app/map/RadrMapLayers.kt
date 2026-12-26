@@ -20,12 +20,17 @@ object RadrMapLayers {
     const val BUILDINGS_FLAT = "buildings-flat"
     const val BUILDINGS_3D = "buildings-3d"
     const val POIS = "pois"
+    const val POI_NAMES = "poi-names"
+    const val PLACE_NAMES = "place-names"
     const val HAZARDS = "hazards"
     const val LABELS_ROADS = "labels-roads"
     const val LABELS_PLACES = "labels-places"
     const val SAVED_PINS = "saved-pins"
     const val STOP_PINS = "stop-pins"
+    const val STOP_LETTERS = "stop-letters"
     const val DESTINATION_PIN = "destination-pin"
+    const val RESULT_PINS = "result-pins"
+    const val SELECTED_PIN = "selected-pin"
     const val RIDER_HALO = "rider-halo"
     const val RIDER = "rider"
 
@@ -36,11 +41,17 @@ object RadrMapLayers {
     const val SOURCE_SAVED_PINS = "radr-saved-pins"
     const val SOURCE_STOPS = "radr-stops"
     const val SOURCE_DESTINATION = "radr-destination"
+    const val SOURCE_RESULTS = "radr-results"
+    const val SOURCE_SELECTED = "radr-selected"
     const val SOURCE_RIDER = "radr-rider"
     const val SOURCE_PMTILES_BOUNDS = "radr-pmtiles-bounds"
 
     const val IMAGE_RIDER_ARROW = "radr-rider-arrow"
     const val IMAGE_RIDER_DOT = "radr-rider-dot"
+    const val IMAGE_PLACE_DOT = "radr-place-dot"
+    const val IMAGE_SELECTED = "radr-selected-pin"
+    const val IMAGE_STOP_LETTER_PREFIX = "radr-stop-"
+    const val PROP_LETTER = "letter"
     const val PROP_HEADING = "heading"
     const val PROP_HAS_HEADING = "hasHeading"
 
@@ -58,20 +69,25 @@ object RadrMapLayers {
     // Every layer whose paint comes from ThemeTokens, in draw order.
     val TOKEN_LAYERS: List<String> = listOf(
         BACKGROUND, EARTH, LANDUSE, WATER, WATER_LINES, ROADS_MINOR, ROADS_MEDIUM, ROADS_MAJOR, BIKE_LANES, PMTILES_BOUNDS,
-        ROUTE_GLOW, ROUTE_CORE, BUILDINGS_FLAT, BUILDINGS_3D, HAZARDS, LABELS_ROADS, LABELS_PLACES,
-        SAVED_PINS, STOP_PINS, DESTINATION_PIN, RIDER_HALO,
+        ROUTE_GLOW, ROUTE_CORE, BUILDINGS_FLAT, BUILDINGS_3D, HAZARDS, LABELS_ROADS, POI_NAMES, PLACE_NAMES, LABELS_PLACES,
+        SAVED_PINS, STOP_PINS, DESTINATION_PIN, RESULT_PINS, RIDER_HALO,
     )
 
-    // TRAFFIC and TERRAIN have no offline source, so they map to no layer rather than to invented data.
     fun layersFor(overlay: MapOverlay): List<String> = when (overlay) {
         MapOverlay.HAZARDS -> listOf(HAZARDS)
         MapOverlay.BUILDINGS -> listOf(BUILDINGS_FLAT, BUILDINGS_3D)
-        MapOverlay.LABELS -> listOf(LABELS_ROADS, LABELS_PLACES)
+        MapOverlay.LABELS -> listOf(LABELS_ROADS, LABELS_PLACES, PLACE_NAMES, POI_NAMES)
         MapOverlay.BIKE_LANES -> listOf(BIKE_LANES)
-        MapOverlay.POIS -> listOf(POIS)
+        MapOverlay.POIS -> listOf(POIS, POI_NAMES)
         MapOverlay.PMTILES_BOUNDS -> listOf(PMTILES_BOUNDS)
-        MapOverlay.TRAFFIC, MapOverlay.TERRAIN -> emptyList()
     }
 
-    fun overlayFor(layerId: String): MapOverlay? = MapOverlay.entries.firstOrNull { baseId(layerId) in layersFor(it) }
+    // A layer can need two overlays: the name of a fuel station needs both rider stops and names. Null when no switch controls it.
+    fun isShown(layerId: String, overlays: Set<MapOverlay>): Boolean? =
+        MapOverlay.entries.filter { baseId(layerId) in layersFor(it) }.takeIf { it.isNotEmpty() }?.all { it in overlays }
+
+    // Everything a rider can tap to open. Order breaks ties: what the rider placed there wins over what the map drew.
+    val TAP_LAYERS: List<String> = listOf(STOP_PINS, DESTINATION_PIN, RESULT_PINS, SAVED_PINS, POIS, POI_NAMES, PLACE_NAMES, LABELS_PLACES)
+
+    fun imageForStop(letter: String): String = IMAGE_STOP_LETTER_PREFIX + letter
 }

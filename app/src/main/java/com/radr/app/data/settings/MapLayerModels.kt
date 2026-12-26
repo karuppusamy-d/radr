@@ -4,20 +4,16 @@ import com.radr.core.protocol.LayerStyleToken
 import com.radr.core.protocol.ThemeTokens
 
 enum class MapOverlay(val title: String, val description: String) {
-    TRAFFIC("Live Traffic Flow", "Congestion colouring on major roads"),
+    // Names are saved with the settings; one that no longer exists, such as TRAFFIC, is skipped when they are read.
     HAZARDS("Speed Cameras & Hazards", "Hazard blips on the map and the watch radar"),
     BUILDINGS("3D Building Footprints", "Extruded footprints in the 3D camera"),
     LABELS("Street & Area Labels", "Road and place names"),
     BIKE_LANES("Bike Lanes & Scenic Loops", "Cycleways and paths"),
     POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs"),
-    TERRAIN("Terrain Contours", "Elevation contour lines"),
     PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of your downloaded regions"),
 }
 
-// Overlays whose data is not in the offline Protomaps basemap; the UI says so instead of pretending they render.
-val OVERLAYS_WITHOUT_OFFLINE_DATA: Set<MapOverlay> = setOf(MapOverlay.TRAFFIC, MapOverlay.TERRAIN)
-
-val DEFAULT_MAP_OVERLAYS: Set<MapOverlay> = setOf(MapOverlay.TRAFFIC, MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS)
+val DEFAULT_MAP_OVERLAYS: Set<MapOverlay> = setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS)
 
 // Phone-map base looks; the watch keeps the theme's OLED tokens regardless of this choice.
 enum class MapBaseStyle(val title: String, val description: String) {
@@ -53,17 +49,17 @@ enum class MapLayerPreset(val title: String, val overlays: Set<MapOverlay>, val 
     STEALTH_HUD("Stealth HUD", setOf(MapOverlay.HAZARDS), MapBaseStyle.OLED_STEALTH),
     MOTO_TOURING(
         "Moto Touring",
-        setOf(MapOverlay.TRAFFIC, MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS),
+        setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS),
         MapBaseStyle.OLED_STEALTH,
     ),
     URBAN_BIKE(
         "Urban Bike",
-        setOf(MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.BIKE_LANES, MapOverlay.POIS, MapOverlay.TERRAIN),
+        setOf(MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.BIKE_LANES, MapOverlay.POIS),
         MapBaseStyle.SLATE_NIGHT,
     ),
     DAYLIGHT(
         "Daylight",
-        setOf(MapOverlay.TRAFFIC, MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS),
+        setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS),
         MapBaseStyle.DAY_CONTRAST,
     ),
 }

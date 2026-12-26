@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,31 +11,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedFilterChip
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,39 +75,47 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.data.entitlement.EntitlementState
-import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.map.CoverageLevel
 import com.radr.app.data.map.MapBounds
 import com.radr.app.data.map.download.MapDownloadPrompt
 import com.radr.app.data.map.online.NetworkState
-import com.radr.app.data.navigation.PersistedActiveRoute
-import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.navigation.NearbyPlace
-import com.radr.app.data.navigation.requiresPro
+import com.radr.app.data.navigation.PersistedActiveRoute
+import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.navigation.RouteLine
+import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverLayout
-import com.radr.app.data.settings.MapLayerPreset
-import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.share.OutgoingShare
+import com.radr.app.data.share.SharedPoint
+import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.map.MapBearing
 import com.radr.app.map.MapLibreHudView
+import com.radr.app.map.MapTap
 import com.radr.app.map.RiderMarker
+import com.radr.app.ui.EditorStop
+import com.radr.app.ui.NearbyState
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.RoutePlanState
 import com.radr.app.ui.SearchState
+import com.radr.app.ui.SelectedPlace
+import com.radr.app.ui.TripRole
 import com.radr.app.ui.ViewCoverage
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
 import com.radr.app.ui.components.SyncTone
-import com.radr.app.ui.title
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverRideOverlay
 import com.radr.app.ui.ride.BatterySaverTone
@@ -114,17 +124,22 @@ import com.radr.app.ui.ride.IdleTouchClock
 import com.radr.app.ui.settings.AccountSummary
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
+import com.radr.app.ui.title
+import com.radr.app.ui.toSelectedPlace
+import com.radr.app.ui.tripRole
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import com.radr.offline.valhalla.RideStyle
 import java.io.File
-import okhttp3.Call
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import okhttp3.Call
 
 data class ExploreUiState(
     val settings: RadrSettings,
@@ -138,10 +153,16 @@ data class ExploreUiState(
     val mapPrompt: MapDownloadPrompt = MapDownloadPrompt.Hidden,
     val mapHttpClient: Call.Factory? = null,
     val plan: RoutePlanState,
+    val place: SelectedPlace? = null,
+    val isPlaceSaved: Boolean = false,
+    val nearby: NearbyState? = null,
+    val choosingStop: Boolean = false,
+    val editorStop: EditorStop? = null,
     val isNavigating: Boolean,
     val isFreeRoamActive: Boolean = false,
     val rideRoute: NavigationRoute?,
     val nextStop: String? = null,
+    val voiceOn: Boolean = false,
     val tick: NavTickPayload?,
     val status: String,
     val pins: List<PinUi>,
@@ -152,7 +173,6 @@ data class ExploreUiState(
     val recoverable: PersistedActiveRoute?,
     val isMotionLocked: Boolean,
     val search: SearchState,
-    val isPlanSaved: Boolean,
     // Live GPS while idle; navigation ticks take over once a ride starts.
     val currentFix: LocationFix? = null,
     val permissionState: PhonePermissionState = PhonePermissionState(),
@@ -167,43 +187,66 @@ data class ExploreUiState(
 )
 
 data class ExploreActions(
-    val onMapLongPress: (GeoPoint) -> Unit,
-    val onOpenAccount: () -> Unit,
+    val place: PlaceCommands,
+    val trip: TripCommands,
+    val ride: RideCommands,
+    val share: ShareActions,
+    val layers: MapLayerActions,
     val mapPrompt: MapPromptActions,
+    val onOpenAccount: () -> Unit,
     val onMapViewport: (MapBounds, zoom: Double) -> Unit,
-    val onOpenBasemaps: () -> Unit,
     val onOpenSavedPlaces: () -> Unit,
-    val onOpenPlans: (() -> Unit)?,
-    val onRideStyle: (RideStyle) -> Unit,
-    val onProfile: (RiderProfile) -> Unit,
-    val onSelectPhoneTheme: (String) -> Unit,
-    val onToggleOverlay: (MapOverlay) -> Unit,
-    val onToggleCamera: () -> Unit,
-    val onOpenStudio: () -> Unit,
-    val onApplyPreset: (MapLayerPreset) -> Unit,
-    val onMirrorHazards: (Boolean) -> Unit,
     val onSearchQuery: (String) -> Unit,
     val onSearchOnline: (String) -> Unit,
-    val onSearchNearby: (NearbyPlace) -> Unit,
     val onSearchResult: (SearchResult) -> Unit,
     val onClearSearch: () -> Unit,
     val onPin: (PinUi) -> Unit,
-    val onClearPlan: () -> Unit,
-    val onSavePlace: (label: String, listId: String, role: PinRole) -> Unit,
-    val onPlanFromHere: () -> Unit,
     val onSharedRequestHandled: () -> Unit,
-    val onStart: (useLiveGps: Boolean) -> Unit,
-    val onEndRide: () -> Unit,
-    val onSkipStop: () -> Unit = {},
-    val onChooseStop: (Boolean) -> Unit = {},
-    val onRemoveStop: (Int) -> Unit = {},
     val onResumeRecovered: () -> Unit,
     val onDiscardRecovered: () -> Unit,
     val onRequestLocationPermission: () -> Unit = {},
     val onRequestNotificationPermission: () -> Unit = {},
     val onSearchOverlayVisibilityChanged: (Boolean) -> Unit = {},
-    val onEnterBatterySaver: () -> Unit = {},
-    val onExitBatterySaver: () -> Unit = {},
+)
+
+data class PlaceCommands(
+    val onMapTap: (MapTap) -> Unit,
+    val onMapLongPress: (MapTap) -> Unit,
+    val onOpen: (SelectedPlace) -> Unit,
+    val onClose: () -> Unit,
+    // Looks up an online result's position first, which is the only time opening a place costs a request.
+    val withLocated: ((SelectedPlace) -> Unit) -> Unit,
+    val onDirections: (startNow: Boolean) -> Unit,
+    val onAddStop: () -> Unit,
+    val onGoInstead: () -> Unit,
+    val onSave: (label: String, point: GeoPoint, listId: String, role: PinRole) -> Unit,
+    val onCopyCoordinates: (GeoPoint) -> Unit,
+    val onOpenNearby: (NearbyPlace) -> Unit,
+    val onCloseNearby: () -> Unit,
+)
+
+data class TripCommands(
+    val onClear: () -> Unit,
+    val onLeave: () -> Unit,
+    val onProfile: (RiderProfile) -> Unit,
+    val onRideStyle: (RideStyle) -> Unit,
+    val onAvoid: (RouteAvoid) -> Unit,
+    val onOpenPlans: (() -> Unit)?,
+    val onPlanFromHere: () -> Unit,
+    val onChooseStop: (Boolean) -> Unit,
+    val onFindStop: (SearchResult) -> Unit,
+    val onEditorStopHandled: () -> Unit,
+    val onRemoveStop: (Int) -> Unit,
+    val onEdit: (List<RouteStop>) -> Unit,
+    val onStart: (useLiveGps: Boolean) -> Unit,
+)
+
+data class RideCommands(
+    val onEnd: () -> Unit,
+    val onSkipStop: () -> Unit,
+    val onVoice: () -> Unit,
+    val onEnterDim: () -> Unit,
+    val onExitDim: () -> Unit,
 )
 
 private val SyncOkDot = Color(0xFF22C55E)
@@ -213,6 +256,7 @@ private val SyncGuestDot = Color(0xFF6B7280)
 enum class SharedRequest { SEARCH, PLAN }
 
 private const val END_RIDE_CONFIRM_MS = 4_000L
+private val SHORT_SCREEN = 480.dp
 
 @Composable
 fun ExploreScreen(
@@ -220,26 +264,45 @@ fun ExploreScreen(
     actions: ExploreActions,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    snackbar: @Composable () -> Unit = {},
 ) {
-    var showMapOptions by rememberSaveable { mutableStateOf(false) }
+    var showLayers by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
-    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var showRouteOptions by rememberSaveable { mutableStateOf(false) }
+    var showLeaveRide by rememberSaveable { mutableStateOf(false) }
+    var showRideMenu by rememberSaveable { mutableStateOf(false) }
+    var saving by rememberSaveable(stateSaver = SavingSaver) { mutableStateOf<RouteStop?>(null) }
+    var sharing by rememberSaveable(stateSaver = SharingSaver) { mutableStateOf<OutgoingShare?>(null) }
+    var draft by rememberSaveable(stateSaver = TripDraftSaver) { mutableStateOf<TripDraft?>(null) }
     // An open overlay keeps its own text, so a shared name needs a new one.
     var searchSession by rememberSaveable { mutableIntStateOf(0) }
     var followRider by rememberSaveable { mutableStateOf(true) }
+    var northUp by rememberSaveable { mutableStateOf(false) }
+    var wasNavigating by rememberSaveable { mutableStateOf(false) }
     var recenterRequests by remember { mutableIntStateOf(0) }
-    var promptHeightPx by remember { mutableIntStateOf(0) }
-    var planHeightPx by remember { mutableIntStateOf(0) }
+    var northRequests by remember { mutableIntStateOf(0) }
+    var overviewRequests by remember { mutableIntStateOf(0) }
+    var topHeightPx by remember { mutableIntStateOf(0) }
+    var sheetHeightPx by remember { mutableIntStateOf(0) }
+    val bearing = remember { MapBearing() }
     val touchClock = remember { IdleTouchClock() }
 
     val navigating = state.isNavigating
     val batterySaver = navigating && state.batterySaverActive
-    val planning = !navigating && (state.plan.destination != null || state.plan.isLocating)
+    val plan = state.plan
+    val planning = !navigating && (plan.destination != null || plan.isLocating)
+    val place = state.place
+    val nearby = state.nearby
+    val editing = draft != null && planning
     // A moving rider should be watching the road, not choosing a download.
-    val showMapPrompt = !navigating && !planning && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
-    val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else state.plan.route?.geometry.orEmpty()
-    val destination = if (navigating) state.rideRoute?.geometry?.lastOrNull() else state.plan.destination
-    val stops = if (navigating) state.rideRoute?.stops.orEmpty() else state.plan.stops
+    val showMapPrompt = !navigating && !planning && place == null && nearby == null && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
+    val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else plan.route?.geometry.orEmpty()
+    val stops = if (navigating) state.rideRoute?.stops.orEmpty() else plan.stops
+    val destination = if (navigating) {
+        state.rideRoute?.let { ride -> ride.geometry.lastOrNull()?.let { RouteStop(it, ride.destinationLabel) } }
+    } else {
+        plan.destination?.let { RouteStop(it, plan.label ?: DROPPED_PIN) }
+    }
     val tick = state.tick
     val idleFix = state.currentFix
     val rider = if (navigating && tick?.latitude != null && tick.longitude != null) {
@@ -250,28 +313,18 @@ fun ExploreScreen(
         null
     }
 
+    val readingPlace = place != null || nearby != null
+    val overlayOpen = showSearch || showLayers || showRouteOptions || showLeaveRide || showRideMenu || saving != null || sharing != null || readingPlace || state.blockingUiOpen
+
     val autoDimMs = state.settings.batterySaverDelay.timeoutMs
-    LaunchedEffect(
-        navigating,
-        batterySaver,
-        autoDimMs,
-        showSearch,
-        showMapOptions,
-        showSaveDialog,
-        state.blockingUiOpen,
-        state.onExploreTab,
-    ) {
-        if (!navigating || batterySaver || autoDimMs == null || showSearch || showMapOptions || showSaveDialog ||
-            state.blockingUiOpen || !state.onExploreTab
-        ) {
-            return@LaunchedEffect
-        }
+    LaunchedEffect(navigating, batterySaver, autoDimMs, overlayOpen, state.onExploreTab) {
+        if (!navigating || batterySaver || autoDimMs == null || overlayOpen || !state.onExploreTab) return@LaunchedEffect
         touchClock.markTouched()
         while (true) {
             val elapsed = android.os.SystemClock.elapsedRealtime() - touchClock.lastTouchElapsedMs
             val remaining = autoDimMs - elapsed
             if (remaining <= 0L) {
-                actions.onEnterBatterySaver()
+                actions.ride.onEnterDim()
                 return@LaunchedEffect
             }
             delay(remaining)
@@ -280,13 +333,61 @@ fun ExploreScreen(
 
     // Re-engage auto-follow whenever a new turn-by-turn ride begins.
     LaunchedEffect(navigating) {
-        if (navigating) followRider = true
+        if (navigating) {
+            followRider = true
+            // Turning the phone starts this again in the same ride, which must keep the rider's choice.
+            if (!wasNavigating) northUp = false
+        }
+        wasNavigating = navigating
+        showRideMenu = false
+        showLeaveRide = false
+    }
+
+    LaunchedEffect(planning) {
+        if (!planning) {
+            draft = null
+            showRouteOptions = false
+        }
+    }
+
+    LaunchedEffect(editing, state.editorStop) {
+        val added = state.editorStop ?: return@LaunchedEffect
+        if (editing && added is EditorStop.Finding) return@LaunchedEffect
+        if (editing && added is EditorStop.Found) draft = draft?.add(added.stop, plan.start?.point ?: rider?.point)
+        actions.trip.onEditorStopHandled()
+    }
+
+    val focus = when {
+        batterySaver -> emptyList()
+        place != null -> listOfNotNull(place.point)
+        else -> nearby?.results.orEmpty().mapNotNull { it.place.point }
+    }
+
+    // The map stops following while a place is open on it, and picks the rider up again when it closes. The compass turns following back on, so each new place or list stops it again.
+    var leftRiderForPlace by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(navigating, readingPlace, focus) {
+        if (navigating && readingPlace) {
+            leftRiderForPlace = true
+            followRider = false
+        } else if (leftRiderForPlace) {
+            leftRiderForPlace = false
+            followRider = true
+            recenterRequests += 1
+        }
     }
 
     LaunchedEffect(state.sharedRequest) {
         val request = state.sharedRequest ?: return@LaunchedEffect
-        showMapOptions = false
-        showSaveDialog = false
+        showLayers = false
+        showRouteOptions = false
+        showLeaveRide = false
+        showRideMenu = false
+        saving = null
+        sharing = null
+        draft = null
+        actions.place.onClose()
+        actions.place.onCloseNearby()
+        actions.trip.onChooseStop(false)
         showSearch = request == SharedRequest.SEARCH
         if (!showSearch) actions.onClearSearch()
         searchSession += 1
@@ -297,17 +398,59 @@ fun ExploreScreen(
         actions.onSearchOverlayVisibilityChanged(showSearch)
     }
 
-    // Exit Battery Saver whenever search, map options, save dialog, or a shared-place/app dialog opens over the ride.
-    LaunchedEffect(batterySaver, showSearch, showMapOptions, showSaveDialog, state.blockingUiOpen) {
-        if (batterySaver && (showSearch || showMapOptions || showSaveDialog || state.blockingUiOpen)) {
-            actions.onExitBatterySaver()
-        }
+    // Exit Battery Saver whenever anything opens over the ride.
+    LaunchedEffect(batterySaver, overlayOpen) {
+        if (batterySaver && overlayOpen) actions.ride.onExitDim()
     }
 
-    BackHandler(enabled = showSearch) {
+    fun openSearch() {
+        searchSession += 1
+        showSearch = true
+    }
+
+    fun addStop() {
+        actions.trip.onChooseStop(true)
+        openSearch()
+    }
+
+    fun closeSearch() {
         showSearch = false
+        actions.trip.onChooseStop(false)
         actions.onClearSearch()
     }
+
+    fun openNearby(kind: NearbyPlace) {
+        closeSearch()
+        actions.place.onOpenNearby(kind)
+    }
+
+    fun shareTrip() {
+        val end = destination ?: return
+        sharing = OutgoingShare.Trip(
+            destination = SharedPoint(end.point, end.label),
+            stops = stops.map { SharedPoint(it.point, it.label) },
+            profile = if (navigating) state.rideRoute?.riderProfile ?: plan.profile else plan.profile,
+            from = plan.start?.point.takeIf { !navigating },
+        )
+    }
+
+    fun recenter() {
+        followRider = true
+        recenterRequests += 1
+    }
+
+    // Back closes one layer at a time. The handler added last wins, so the lowest layer comes first.
+    val arrived = tick?.state == SessionState.ARRIVED
+    BackHandler(enabled = state.onExploreTab && navigating && !batterySaver && !arrived) { showLeaveRide = true }
+    BackHandler(enabled = state.onExploreTab && planning) { actions.trip.onLeave() }
+    BackHandler(enabled = state.onExploreTab && nearby != null) { actions.place.onCloseNearby() }
+    BackHandler(enabled = state.onExploreTab && place != null) {
+        actions.place.onClose()
+        if (place?.fromSearch == true) openSearch()
+    }
+    BackHandler(enabled = state.onExploreTab && showRideMenu) { showRideMenu = false }
+    BackHandler(enabled = state.onExploreTab && editing) { draft = null }
+    BackHandler(enabled = state.onExploreTab && showSearch) { closeSearch() }
 
     val usesMapInSaver = state.settings.batterySaverLayout != BatterySaverLayout.TURN_ONLY
     val useRouteOnlyCanvas = state.spec.basemap.isRasterTileServer || state.spec.basemap.isExternalStyleJson
@@ -318,6 +461,9 @@ fun ExploreScreen(
         state.spec
     }
     val attributionLabel = state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions())
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Sideways, the camera cut-out and the navigation buttons sit beside the map.
+    val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
     BoxWithConstraints(
         modifier = modifier
@@ -331,40 +477,59 @@ fun ExploreScreen(
                 }
             },
     ) {
+        val topHeight = with(LocalDensity.current) { topHeightPx.toDp() } + statusBar + 16.dp
+        val sheetShown = readingPlace || planning || showMapPrompt
+        val mapTappable = !batterySaver && !editing
+        // A phone mounted sideways has no height for cards above and below the map, so they share a panel on the left.
+        val sidePanel = maxWidth > maxHeight && maxHeight < SHORT_SCREEN
+        val panelWidth = (maxWidth * 0.46f).coerceAtMost(420.dp)
+        val cardWidth = if (sidePanel) Modifier.width(panelWidth) else Modifier.fillMaxWidth()
         MapLibreHudView(
             regionFiles = state.regionFiles,
             spec = activeSpec,
             routeGeometry = routeGeometry,
-            destinationPin = destination,
+            destinationPin = destination?.point,
             savedPins = if (batterySaver) emptyList() else state.pins.map { it.point },
             stopPins = stops.map { it.point },
             rider = rider,
             followRider = if (batterySaver) true else (navigating && followRider),
-            cameraPadding = PaddingValues(
-                // The search bar, quick chips and nearby buttons are taller than the ride banner.
+            cameraPadding = if (sidePanel && !batterySaver) {
+                PaddingValues(start = if (sheetShown || navigating) panelWidth + 24.dp else 0.dp, top = statusBar + 16.dp, bottom = 40.dp)
+            } else PaddingValues(
                 top = when {
                     batterySaver -> 140.dp
                     navigating -> 150.dp
-                    else -> 200.dp
+                    // Capped with the bottom, so a short screen keeps a strip of map to fit the route into.
+                    else -> topHeight.coerceIn(120.dp, (maxHeight * 0.4f).coerceAtLeast(120.dp))
                 },
                 bottom = when {
                     batterySaver -> 120.dp
+                    // The sheet's height depends on what it lists, so clear its measured size plus the credit row.
+                    sheetShown && sheetHeightPx > 0 ->
+                        (with(LocalDensity.current) { sheetHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 82.dp)
+                            .coerceAtMost((maxHeight - 340.dp).coerceAtLeast(230.dp))
                     navigating -> 230.dp
-                    // Capped so a strip of map is left to fit the route into on a short screen.
-                    planning -> (with(LocalDensity.current) { planHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 8.dp)
-                        .coerceIn(230.dp, (maxHeight - 340.dp).coerceAtLeast(230.dp))
-                    // The card's height depends on how many regions it lists, so clear its measured size plus the credit row.
-                    showMapPrompt && promptHeightPx > 0 ->
-                        with(LocalDensity.current) { promptHeightPx.toDp() } + contentPadding.calculateBottomPadding() + 82.dp
                     else -> 110.dp
                 },
             ),
-            onMapLongClick = { point -> if (!batterySaver) actions.onMapLongPress(point) },
+            onMapLongClick = { tap -> if (mapTappable) actions.place.onMapLongPress(tap) },
+            onMapClick = { tap ->
+                if (mapTappable) {
+                    showRideMenu = false
+                    actions.place.onMapTap(tap)
+                }
+            },
             onUserPannedMap = {
                 if (navigating && !batterySaver) followRider = false
             },
             navigating = navigating,
-            showCompass = !batterySaver,
+            resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
+            selectedPin = place?.point.takeIf { !batterySaver },
+            focus = focus,
+            northUp = northUp,
+            northRequests = northRequests,
+            overviewRequests = overviewRequests,
+            bearing = bearing,
             paused = mapOccludedBySaver,
             followMotion = BatterySaverPolicy.mapMotion(batterySaver, state.batterySaverTone, state.settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
@@ -397,160 +562,249 @@ fun ExploreScreen(
                 rider = rider,
                 locked = false,
                 hiddenDestination = null,
-                onWake = actions.onExitBatterySaver,
+                onWake = actions.ride.onExitDim,
             )
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp)) { snackbar() }
         } else {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (navigating) {
-                NavBanner(tick = tick, settings = state.settings, onSearch = { showSearch = true })
-            } else {
-                SearchPill(account = state.account, onSearch = { showSearch = true }, onAvatar = actions.onOpenAccount)
-                QuickChips(
-                    settings = state.settings,
-                    homePin = state.homePin,
-                    workPin = state.workPin,
-                    isFreeRoamActive = state.isFreeRoamActive,
-                    actions = actions,
-                )
-                NearbyChips(
-                    selected = null,
-                    onSelect = { place ->
-                        actions.onSearchNearby(place)
-                        showSearch = true
-                    },
-                )
-                PermissionBanner(
-                    permissionState = state.permissionState,
-                    onAllowLocation = actions.onRequestLocationPermission,
-                    onAllowNotifications = actions.onRequestNotificationPermission,
-                )
-            }
-            val recoverable = state.recoverable
-            if (recoverable != null && !navigating) {
-                RecoverySnackbar(recoverable, state.entitlement, actions)
-            }
-            // Single top-right circular Map Options & Layers trigger replaces the cluttered 4-FAB stack.
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                SmallFloatingActionButton(
-                    onClick = { showMapOptions = true },
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(46.dp),
-                ) {
-                    BadgedBox(badge = { Badge { Text("${state.settings.mapOverlays.size}") } }) {
-                        Icon(RadrIcons.Layers, contentDescription = "Map options and layers")
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = contentPadding.calculateBottomPadding())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
-            if (navigating && !followRider) {
-                // Keep the map credit on its own line when both Recenter and Dim view are shown.
-                AttributionPill(attributionLabel)
-            }
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                if (navigating && !followRider) {
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            followRider = true
-                            recenterRequests += 1
-                        },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        icon = { Icon(RadrIcons.Crosshair, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        text = { Text("Recenter", fontWeight = FontWeight.Bold) },
-                    )
-                    Spacer(Modifier.weight(1f))
-                } else {
-                    // Map credit is a licence term, so it stays on screen in every state.
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomStart) {
-                        AttributionPill(attributionLabel)
-                    }
-                }
-                if (navigating) {
-                    Spacer(Modifier.width(8.dp))
-                    FilledTonalButton(
-                        onClick = actions.onEnterBatterySaver,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    ) {
-                        Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Dim view", fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    Spacer(Modifier.width(8.dp))
-                    SmallFloatingActionButton(
-                        onClick = {
-                            if (!state.permissionState.fineLocationGranted) {
-                                actions.onRequestLocationPermission()
-                            } else {
-                                recenterRequests += 1
+            val topCards: @Composable () -> Unit = {
+                Column(modifier = cardWidth.onSizeChanged { topHeightPx = it.height }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val edited = draft
+                    when {
+                        // In the side panel an open sheet needs this height, and would lie over the search bar.
+                        sidePanel && readingPlace && !navigating && !planning -> Unit
+                        navigating -> NavBanner(tick = tick, settings = state.settings, onSearch = ::openSearch)
+                        edited != null && planning -> StopEditor(
+                            draft = edited,
+                            startLabel = plan.start?.title() ?: "Your location",
+                            onChange = { draft = it },
+                            onAdd = ::addStop,
+                            finding = (state.editorStop as? EditorStop.Finding)?.name,
+                            onDiscard = { draft = null },
+                            onDone = {
+                                draft = null
+                                actions.trip.onEdit(edited.places)
+                            },
+                            // Leaves the route and its Start button in view under a long trip.
+                            modifier = Modifier.heightIn(max = (this@BoxWithConstraints.maxHeight * if (sidePanel) 0.9f else 0.62f).coerceAtLeast(220.dp)),
+                        )
+                        planning -> TripCard(
+                            plan = plan,
+                            motionLocked = state.isMotionLocked,
+                            onOpen = { actions.place.onOpen(SelectedPlace(it.label.ifBlank { DROPPED_PIN }, it.point)) },
+                            onEdit = {
+                                // A stop added or removed from an open sheet would be lost when the draft is saved.
+                                actions.place.onClose()
+                                actions.place.onCloseNearby()
+                                actions.onClearSearch()
+                                destination?.let { draft = TripDraft.of(stops, it) }
+                            },
+                            onAddStop = ::addStop,
+                        )
+                        else -> {
+                            SearchPill(account = state.account, onSearch = ::openSearch, onAvatar = actions.onOpenAccount)
+                            if (place == null) {
+                                QuickChips(
+                                    homePin = state.homePin,
+                                    workPin = state.workPin,
+                                    onPin = actions.onPin,
+                                    onNearby = ::openNearby,
+                                    selected = nearby?.kind,
+                                ) { if (state.isFreeRoamActive) FreeRoamChip() }
                             }
-                        },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(RadrIcons.Crosshair, contentDescription = "Center on my location")
+                            if (!readingPlace) {
+                                PermissionBanner(
+                                    permissionState = state.permissionState,
+                                    onAllowLocation = actions.onRequestLocationPermission,
+                                    onAllowNotifications = actions.onRequestNotificationPermission,
+                                )
+                                state.recoverable?.let { RecoverySnackbar(it, state.entitlement, actions) }
+                            }
+                        }
                     }
                 }
             }
-            when {
-                navigating -> ActiveNavSheet(
-                    tick = tick,
-                    settings = state.settings,
-                    status = state.status,
-                    onEndRide = actions.onEndRide,
-                    nextStop = state.nextStop,
-                    onSkipStop = actions.onSkipStop,
-                )
-                planning -> RoutePreviewSheet(
-                    modifier = Modifier.onSizeChanged { planHeightPx = it.height },
-                    plan = state.plan,
-                    entitlement = state.entitlement,
-                    motionLocked = state.isMotionLocked,
-                    settings = state.settings,
-                    isSaved = state.isPlanSaved,
-                    onSaveClick = { showSaveDialog = true },
-                    onClearPlan = actions.onClearPlan,
-                    onRideStyle = actions.onRideStyle,
-                    onOpenPlans = actions.onOpenPlans,
-                    onPlanFromHere = actions.onPlanFromHere,
-                    onAddStop = {
-                        actions.onChooseStop(true)
-                        searchSession += 1
-                        showSearch = true
-                    },
-                    onCancelStop = { actions.onChooseStop(false) },
-                    onRemoveStop = actions.onRemoveStop,
-                    onStart = actions.onStart,
-                )
-                showMapPrompt -> MapDownloadPromptCard(
-                    prompt = state.mapPrompt,
-                    waitsForWifi = state.settings.wifiOnlyDownloads && !state.network.unmetered,
-                    actions = actions.mapPrompt,
-                    modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
+            val mapButtons: @Composable () -> Unit = {
+                if (navigating) {
+                    RideButtons(
+                        bearing = bearing,
+                        northUp = northUp,
+                        voiceOn = state.voiceOn,
+                        onNorthUp = {
+                            northUp = !northUp
+                            recenter()
+                        },
+                        onVoice = actions.ride.onVoice,
+                        onOverview = {
+                            followRider = false
+                            overviewRequests += 1
+                        },
+                    )
+                } else if (!editing) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MapButton(RadrIcons.Layers, "Map layers", { showLayers = true })
+                        CompassButton(bearing, "Turn the map to north", { northRequests += 1 })
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .windowInsetsPadding(sideInsets)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!sidePanel) topCards()
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (sidePanel) topCards()
+                    // The layers sheet covers the lower credit while the map above it is still in view.
+                    if (showLayers) AttributionPill(attributionLabel)
+                    Spacer(Modifier.weight(1f))
+                    mapButtons()
+                }
+            }
+
+            // Map credit is a licence term, so it stays on screen in every state.
+            val mapCorner: @Composable (Modifier) -> Unit = { corner ->
+                Row(modifier = corner, verticalAlignment = Alignment.Bottom) {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomStart) { AttributionPill(attributionLabel) }
+                    if (!navigating) {
+                        Spacer(Modifier.width(8.dp))
+                        MapButton(RadrIcons.Crosshair, "Center on my location", {
+                            if (state.permissionState.fineLocationGranted) recenterRequests += 1 else actions.onRequestLocationPermission()
+                        })
+                    }
+                }
+            }
+            if (sidePanel) {
+                mapCorner(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .windowInsetsPadding(sideInsets)
+                        .padding(bottom = contentPadding.calculateBottomPadding())
+                        .padding(12.dp)
+                        .width(this@BoxWithConstraints.maxWidth - panelWidth - 84.dp),
                 )
             }
-        }
+
+            Column(
+                modifier = Modifier
+                    .align(if (sidePanel) Alignment.BottomStart else Alignment.BottomCenter)
+                    .windowInsetsPadding(sideInsets)
+                    // Never over the next turn or the trip, however tall the sheet or the font.
+                    .padding(top = if (navigating || planning) topHeight else 0.dp)
+                    .padding(bottom = contentPadding.calculateBottomPadding())
+                    .padding(12.dp)
+                    .then(cardWidth),
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+            ) {
+                offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
+                // An open sheet needs the whole height of the side panel.
+                if (navigating && !(sidePanel && (showRideMenu || readingPlace))) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        SpeedBubble(tick?.speedKmh ?: 0, state.settings)
+                        Spacer(Modifier.weight(1f))
+                        if (!followRider && !readingPlace) {
+                            ExtendedFloatingActionButton(
+                                onClick = ::recenter,
+                                shape = CircleShape,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                // This button hides its text from TalkBack and reads the icon's label instead.
+                                icon = { Icon(RadrIcons.Crosshair, contentDescription = "Recenter", modifier = Modifier.size(20.dp)) },
+                                text = { Text("Recenter", fontWeight = FontWeight.Bold) },
+                            )
+                        }
+                    }
+                }
+                if (!sidePanel) mapCorner(Modifier.fillMaxWidth())
+                if (!showSearch) snackbar()
+                Box(modifier = Modifier.onSizeChanged { sheetHeightPx = it.height }) {
+                    val tallest = if (sidePanel) Modifier else Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * 0.6f)
+                    when {
+                        place != null -> {
+                            val role = remember(place, stops, destination) { tripRole(place, stops, destination) }
+                            val offset = remember(place.point, routeGeometry) {
+                                place.point?.takeIf { routeGeometry.size >= 2 }?.let { RouteLine(routeGeometry).offsetOf(it).offMeters }
+                            }
+                            PlaceSheet(
+                                place = place,
+                                distance = if (role == TripRole.None) placeDistance(place.point, offset, rider?.point, state.settings.unitSystem) else null,
+                                role = role,
+                                hasTrip = destination != null,
+                                stopCount = stops.size,
+                                isSaved = state.isPlaceSaved,
+                                riding = navigating,
+                                tripBusy = !navigating && plan.isAddingStop,
+                                modifier = tallest.verticalScroll(rememberScrollState()),
+                                actions = PlaceActions(
+                                    onDirections = { actions.place.onDirections(false) },
+                                    onStart = { actions.place.onDirections(true) },
+                                    onAddStop = actions.place.onAddStop,
+                                    onGoInstead = actions.place.onGoInstead,
+                                    onRemoveStop = actions.trip.onRemoveStop,
+                                    onSave = { actions.place.withLocated { found -> found.point?.let { saving = RouteStop(it, found.name) } } },
+                                    onShare = { actions.place.withLocated { found -> found.point?.let { sharing = OutgoingShare.Place(SharedPoint(it, found.name)) } } },
+                                    onCopyCoordinates = { place.point?.let(actions.place.onCopyCoordinates) },
+                                    onClose = {
+                                        actions.place.onClose()
+                                        actions.onClearSearch()
+                                    },
+                                ),
+                            )
+                        }
+                        nearby != null -> NearbySheet(
+                            state = nearby,
+                            units = state.settings.unitSystem,
+                            onOpen = { actions.place.onOpen(it.place.toSelectedPlace()) },
+                            onClose = actions.place.onCloseNearby,
+                        )
+                        navigating -> RideBar(
+                            tick = tick,
+                            settings = state.settings,
+                            status = state.status,
+                            expanded = showRideMenu,
+                            onExpand = { showRideMenu = it },
+                            onLeave = { if (arrived) actions.ride.onEnd() else showLeaveRide = true },
+                            nextStop = state.nextStop,
+                            motionLocked = state.isMotionLocked,
+                            actions = RideMenuActions(
+                                onSkipStop = actions.ride.onSkipStop,
+                                onAddStop = ::addStop,
+                                onShare = ::shareTrip,
+                                onLayers = { showLayers = true },
+                                onDim = actions.ride.onEnterDim,
+                            ),
+                        )
+                        editing -> Unit
+                        planning -> TripSummary(
+                            plan = plan,
+                            entitlement = state.entitlement,
+                            motionLocked = state.isMotionLocked,
+                            settings = state.settings,
+                            modifier = tallest,
+                            // The side panel shows only part of the summary, and Start must not need scrolling.
+                            startFirst = sidePanel,
+                            actions = TripActions(
+                                onClose = actions.trip.onClear,
+                                onProfile = actions.trip.onProfile,
+                                onRideStyle = actions.trip.onRideStyle,
+                                onOpenPlans = actions.trip.onOpenPlans,
+                                onOptions = { showRouteOptions = true },
+                                onPlanFromHere = actions.trip.onPlanFromHere,
+                                onAddStop = ::addStop,
+                                onShare = ::shareTrip,
+                                onStart = actions.trip.onStart,
+                            ),
+                        )
+                        showMapPrompt -> MapDownloadPromptCard(
+                            prompt = state.mapPrompt,
+                            waitsForWifi = state.settings.wifiOnlyDownloads && !state.network.unmetered,
+                            actions = actions.mapPrompt,
+                        )
+                    }
+                }
+            }
         }
 
         if (showSearch) {
@@ -558,69 +812,101 @@ fun ExploreScreen(
                 InlineSearchOverlay(
                     search = state.search,
                     isMotionLocked = state.isMotionLocked,
-                    choosingStop = state.plan.choosingStop,
+                    choosingStop = state.choosingStop,
+                    showNearby = !editing && !(navigating && state.isMotionLocked),
                     pins = state.pins,
                     homePin = state.homePin,
                     workPin = state.workPin,
-                    onDismiss = {
-                        showSearch = false
-                        actions.onClearSearch()
-                    },
+                    onDismiss = ::closeSearch,
                     onQuery = actions.onSearchQuery,
                     onSearchOnline = actions.onSearchOnline,
-                    onNearby = actions.onSearchNearby,
+                    onNearby = ::openNearby,
                     onResult = { result ->
                         showSearch = false
-                        actions.onSearchResult(result)
+                        if (editing) {
+                            actions.trip.onChooseStop(false)
+                            actions.trip.onFindStop(result)
+                        } else {
+                            actions.onSearchResult(result)
+                        }
                     },
                     onPin = { pin ->
                         showSearch = false
                         actions.onClearSearch()
-                        actions.onPin(pin)
+                        if (editing) {
+                            actions.trip.onChooseStop(false)
+                            draft = draft?.add(RouteStop(pin.point, pin.label), plan.start?.point ?: rider?.point)
+                        } else {
+                            actions.onPin(pin)
+                        }
                     },
                     onSetHomeOrWorkHint = {
-                        showSearch = false
-                        actions.onClearSearch()
+                        closeSearch()
                         actions.onOpenSavedPlaces()
                     },
                 )
             }
+            Box(Modifier.align(Alignment.BottomCenter).imePadding().padding(bottom = contentPadding.calculateBottomPadding())) { snackbar() }
         }
     }
 
-    if (showMapOptions) {
-        MapOptionsSheet(
+    if (showLayers) {
+        MapLayersSheet(
             settings = state.settings,
-            activePhoneThemeKey = state.activePhoneThemeKey,
+            themeKey = state.activePhoneThemeKey,
             showProBadgeForStudio = state.showProBadgeForStudio,
-            onDismiss = { showMapOptions = false },
-            onSelectPhoneTheme = actions.onSelectPhoneTheme,
-            onToggleCamera = actions.onToggleCamera,
-            onOpenBasemaps = {
-                showMapOptions = false
-                actions.onOpenBasemaps()
-            },
-            onToggleOverlay = actions.onToggleOverlay,
-            onApplyPreset = actions.onApplyPreset,
-            onMirrorHazards = actions.onMirrorHazards,
-            onOpenStudio = {
-                showMapOptions = false
-                actions.onOpenStudio()
-            },
+            actions = actions.layers.copy(
+                onOpenBasemaps = {
+                    showLayers = false
+                    actions.layers.onOpenBasemaps()
+                },
+                onOpenStudio = {
+                    showLayers = false
+                    actions.layers.onOpenStudio()
+                },
+            ),
+            onDismiss = { showLayers = false },
         )
     }
 
-    if (showSaveDialog && state.plan.destination != null) {
+    if (showRouteOptions) RouteOptionsSheet(plan.avoid, plan.profile, actions.trip.onAvoid, onDismiss = { showRouteOptions = false })
+
+    if (showLeaveRide && navigating) {
+        LeaveRideSheet(state.nextStop, onSkip = actions.ride.onSkipStop, onEnd = actions.ride.onEnd, onDismiss = { showLeaveRide = false })
+    }
+
+    sharing?.let { ShareSheet(it, here = rider?.point, actions = actions.share, onDismiss = { sharing = null }) }
+
+    saving?.let { target ->
         SavePlaceDialog(
-            initialLabel = state.plan.label ?: "Dropped pin",
+            initialLabel = target.label,
             lists = state.placeLists,
-            onDismiss = { showSaveDialog = false },
+            onDismiss = { saving = null },
             onSave = { label, listId, role ->
-                showSaveDialog = false
-                actions.onSavePlace(label, listId, role)
+                saving = null
+                actions.place.onSave(label, target.point, listId, role)
             },
         )
     }
+}
+
+// A straight line is all that is known before the rider asks for a route, so the text says so.
+internal fun placeDistance(point: GeoPoint?, metersFromRoute: Double?, rider: GeoPoint?, units: UnitSystem): String? = when {
+    point == null -> null
+    metersFromRoute != null && metersFromRoute < 30 -> "On your route"
+    metersFromRoute != null -> "${RadrFormat.distance(metersFromRoute.roundToInt(), units)} from your route"
+    rider != null -> "${RadrFormat.distance(ReplayNavigationEngine.haversineMeters(rider, point).roundToInt(), units)} away in a straight line"
+    else -> null
+}
+
+@Composable
+private fun FreeRoamChip() {
+    ElevatedFilterChip(
+        selected = true,
+        onClick = {},
+        leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        label = { Text("Watch Free-Roam") },
+    )
 }
 
 // Says why part of the map is blank, so a rider without signal does not take it for a fault.
@@ -659,7 +945,7 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
         ) {
             Icon(RadrIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Text(
-                text = "Search places or long-press map",
+                text = "Search places or tap the map",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
@@ -683,60 +969,6 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
             ) {
                 AvatarBadge(account.initials, size = 34, dotColor = dot)
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickChips(
-    settings: RadrSettings,
-    homePin: PinUi?,
-    workPin: PinUi?,
-    isFreeRoamActive: Boolean,
-    actions: ExploreActions,
-) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (homePin != null) {
-            ElevatedFilterChip(
-                selected = false,
-                onClick = { actions.onPin(homePin) },
-                leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Home") },
-            )
-        }
-        if (workPin != null) {
-            ElevatedFilterChip(
-                selected = false,
-                onClick = { actions.onPin(workPin) },
-                leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Work") },
-            )
-        }
-        ElevatedFilterChip(
-            selected = settings.riderProfile == RiderProfile.MOTORCYCLE,
-            onClick = { actions.onProfile(RiderProfile.MOTORCYCLE) },
-            label = { Text("Motorcycle") },
-        )
-        ElevatedFilterChip(
-            selected = settings.riderProfile == RiderProfile.BICYCLE,
-            onClick = { actions.onProfile(RiderProfile.BICYCLE) },
-            label = { Text("Bicycle") },
-        )
-        ElevatedFilterChip(
-            selected = MapOverlay.HAZARDS in settings.mapOverlays,
-            onClick = { actions.onToggleOverlay(MapOverlay.HAZARDS) },
-            label = { Text("Hazards") },
-        )
-        if (isFreeRoamActive) {
-            ElevatedFilterChip(
-                selected = true,
-                onClick = {},
-                leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Watch Free-Roam") },
-            )
         }
     }
 }
@@ -907,171 +1139,6 @@ internal fun BottomCard(modifier: Modifier = Modifier, content: @Composable () -
             content()
         }
     }
-}
-
-@Composable
-internal fun RoutePreviewSheet(
-    plan: RoutePlanState,
-    entitlement: EntitlementState,
-    motionLocked: Boolean,
-    settings: RadrSettings,
-    isSaved: Boolean,
-    onSaveClick: () -> Unit,
-    onClearPlan: () -> Unit,
-    onRideStyle: (RideStyle) -> Unit,
-    onOpenPlans: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    onPlanFromHere: () -> Unit = {},
-    onAddStop: () -> Unit = {},
-    onCancelStop: () -> Unit = {},
-    onRemoveStop: (Int) -> Unit = {},
-    onStart: (Boolean) -> Unit,
-) {
-    val profile = plan.profile
-    BottomCard(modifier = modifier.verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = plan.label ?: "Dropped pin",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val meta = when {
-                    plan.isLocating -> "Finding this place..."
-                    plan.isRouting -> "Routing (${RadrFormat.profile(profile).lowercase()})..."
-                    plan.error != null -> plan.error
-                    plan.route != null -> {
-                        val meters = plan.route.totalDistanceMeters
-                        "${RadrFormat.distance(meters, settings.unitSystem)} | ${RadrFormat.previewMinutes(meters, profile)} min | ${RadrFormat.profile(profile)}"
-                    }
-                    else -> ""
-                }
-                Text(
-                    text = meta,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (plan.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                )
-            }
-            IconButton(onClick = onSaveClick, enabled = plan.destination != null) {
-                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = if (isSaved) "Edit saved place" else "Save place")
-            }
-            IconButton(onClick = onClearPlan) { Icon(RadrIcons.Close, contentDescription = "Close route preview") }
-        }
-        plan.start?.let { start ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "From ${start.title()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onPlanFromHere) { Text("Start from here") }
-            }
-        }
-        if (plan.destination != null) StopList(plan, motionLocked, onAddStop, onCancelStop, onRemoveStop)
-        if (profile == RiderProfile.MOTORCYCLE) {
-            RideStylePicker(plan, entitlement, motionLocked, onRideStyle, onOpenPlans)
-        }
-        if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { onStart(true) },
-                enabled = plan.canStart(entitlement),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Start Navigation")
-            }
-            if (settings.developerReplayEnabled) {
-                FilledTonalButton(
-                    onClick = { onStart(false) },
-                    enabled = plan.canStart(entitlement),
-                    modifier = Modifier.weight(0.7f),
-                ) {
-                    Text("Replay")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StopList(plan: RoutePlanState, motionLocked: Boolean, onAdd: () -> Unit, onCancel: () -> Unit, onRemove: (Int) -> Unit) {
-    Column {
-        // Three and a half rows, so a longer list shows it scrolls and still leaves room for the map.
-        Column(modifier = Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState())) {
-            plan.stops.forEachIndexed { i, stop ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Stop ${i + 1}: ${stop.label}",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { onRemove(i) }, enabled = !motionLocked) {
-                        Icon(RadrIcons.Close, contentDescription = "Remove stop ${stop.label}", modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-        if (plan.choosingStop) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Search, or press and hold the map, to add a stop.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onCancel) { Text("Cancel") }
-            }
-        } else if (plan.canAddStop) {
-            TextButton(onClick = onAdd, enabled = !motionLocked) { Text("Add stop") }
-        }
-    }
-}
-
-private val RideStyle.label: String
-    get() = when (this) {
-        RideStyle.BALANCED -> "Balanced"
-        RideStyle.FASTEST -> "Fastest"
-        RideStyle.CURVY -> "Curvy"
-        RideStyle.SCENIC -> "Scenic"
-    }
-
-@Composable
-private fun RideStylePicker(
-    plan: RoutePlanState,
-    entitlement: EntitlementState,
-    motionLocked: Boolean,
-    onRideStyle: (RideStyle) -> Unit,
-    onOpenPlans: (() -> Unit)?,
-) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (style in listOf(RideStyle.BALANCED, RideStyle.FASTEST, RideStyle.CURVY, RideStyle.SCENIC)) {
-            val locked = style.allowedFor(plan.profile, entitlement) != style
-            if (locked && onOpenPlans == null) continue
-            ElevatedFilterChip(
-                selected = !locked && style == (plan.route?.rideStyle ?: plan.requestedStyle),
-                enabled = !motionLocked,
-                onClick = { if (locked) onOpenPlans?.invoke() else onRideStyle(style) },
-                label = { Text(if (locked) "${style.label} (Pro)" else style.label) },
-            )
-        }
-    }
-    val hint = when {
-        plan.usedFallback -> "${plan.requestedStyle.label} unavailable. Showing a standard offline route."
-        plan.error != null -> null
-        plan.isRouting && plan.requestedStyle.requiresPro && !entitlement.hasAccess(ProFeature.ONLINE_STADIA_ROUTING) ->
-            "Checking your downloaded regional pack..."
-        plan.requestedStyle == RideStyle.CURVY -> "Favors paved back roads over highways. Bends vary by area."
-        plan.requestedStyle == RideStyle.SCENIC -> "Prefers paved roads with fewer highways and tolls."
-        plan.requestedStyle == RideStyle.FASTEST -> "Favors highways and allows tolls."
-        else -> null
-    }
-    if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

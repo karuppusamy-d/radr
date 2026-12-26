@@ -1,11 +1,16 @@
 package com.radr.app.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.alreadyOnTrip
 import com.radr.app.domain.navigation.reroute
+import com.radr.app.domain.navigation.samePlace
+import com.radr.app.domain.navigation.withStop
+import com.radr.app.ui.addedStopMessage
 import com.radr.core.protocol.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +78,25 @@ internal class RideRerouter(
                 onFailure = { "Could not skip ${stops.first().label}. ${it.message ?: "No route found."}" },
             )
         }
+    }
+
+    // Returns what to tell the rider, whether or not the stop could be added.
+    suspend fun addStop(stop: RouteStop): String = requests.withLock {
+        if (hasArrived()) return "This ride has already arrived."
+        val stops = remainingStops()
+        // A second tap can wait here for the first one's route, which already has the stop.
+        if ((stops + RouteStop(route.geometry.last(), route.destinationLabel)).any { samePlace(it.point, it.label, stop.point, stop.label) }) return alreadyOnTrip(stop.label)
+        if (stops.size >= MAX_STOPS) return "A trip can have up to $MAX_STOPS stops."
+        val latest = progress.value
+        val here = latest.riderLocation ?: return "Radr needs a GPS fix before it can add a stop."
+        val longer = stops.withStop(stop, here, route.geometry.last())
+        findRoute(here, latest, longer).fold(
+            onSuccess = {
+                val before = latest.remainingDistanceMeters
+                if (ride(it)) addedStopMessage(longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile) else "The ride has ended."
+            },
+            onFailure = { "Could not add ${stop.label}. ${it.message ?: "No route found."}" },
+        )
     }
 
     private suspend fun findRoute(here: GeoPoint, latest: NavigationProgress, stops: List<RouteStop>) =

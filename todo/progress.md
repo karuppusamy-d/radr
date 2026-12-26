@@ -7,6 +7,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 ### Ride notifications, lock screen and shared places
 See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Test on real phones: the lock screen ride view on Samsung, Xiaomi, OPPO, vivo and OnePlus (some need an extra "show on lock screen" permission), Live Updates in Samsung's Now Bar, and battery use with the screen kept on.
+- [ ] On a real phone, check that the locked ride view stays on in a handlebar mount with Keep Screen On, and goes dark in a pocket (`app/src/main/java/com/radr/app/ui/ride/PocketSensor.kt`). A rider confirmed the fix on a Galaxy S25; a mount, rain on the sensor and other phones are still open.
 - [ ] Ask Samsung to approve Radr for the Now Bar. One UI shows other apps' Live Updates there only if they are on Samsung's list or the phone's developer option "Live notifications for all apps" is on (reported in https://github.com/nightscout/AndroidAPS/issues/5407). Do not use the hidden `android.ongoingActivityNoti.automation` extra: it skips that list and is reported to label the ride "Gemini Intelligence".
 - [ ] Share a location from Telegram, Signal and Google Messages on a real phone and compare it with `SharedLocationParserTest`. WhatsApp is confirmed.
 - [ ] With a paired Wear OS 7 watch, check that the phone's ride notification does not appear next to the watch app's own (`wear/src/main/java/com/radr/app/sidecar/RideNotificationBridging.kt`).
@@ -20,7 +21,18 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Follow a GPX track exactly. Radr only plans its own route to the end of one (`data/gpx/GpxTrip.kt`).
 - [x] Plan routes with stops, also from shared directions (`docs/offline-routing-and-search.md`, "Routes with stops").
 - [ ] Remember which stops were visited when a ride is resumed after Android closed Radr. The saved route keeps all its stops, so a reroute right after resuming away from the line can go back to one already visited (`navigation/NavigationService.kt`, `data/navigation/ActiveRouteStore.kt`).
-- [ ] Let riders change the order of stops in the route preview (`ui/explore/ExploreScreen.kt`, `StopList`).
+- [x] Let riders change the order of stops (`ui/explore/StopEditor.kt`).
+- [x] Build phase 1 of the map controls: tap a place, place sheet, add stop by tapping, edit stops, share, layers tiles, compass (`docs/map-controls-revamp.md`).
+- [x] Build phase 2: ride controls, leave ride sheet, route options, nearby along the route (`docs/map-controls-revamp.md`).
+- [ ] Check the new map controls on a real phone: tapping small names with gloves, the ride buttons in sunlight, TalkBack with speech, sending a trip to WhatsApp, and Skip next stop and Go here instead during a ride. So far they ran only on a Pixel 10 emulator, without a Pro account or online routing.
+- [x] Do not open the Save or Share window over a moving ride, or end the ride for Go here instead, when the rider sets off before an online result is found (`ui/SelectedPlace.kt`, `OpenPlace.hide`). Add stop still finishes.
+- [ ] Open the Save or Share window when the phone was turned while its online result was still looked up. The answer goes to the old screen, so nothing opens (`ui/explore/ExploreScreen.kt`, `withLocated`).
+- [ ] Keep the whole destination name when a trip shared from Radr has only unnamed stops and the name itself contains " via ". It is cut there, but the position is right (`data/share/TripShare.kt`, `destinationIn`).
+- [ ] Keep the ride until the new route is found when a map link pasted into search replaces it, as Go here instead does. Without a signal the rider is left with no route (`ui/RadrAppViewModel.kt`, `openSearchResult`).
+- [ ] Test that a map tap keeps a pending stop through `RadrAppViewModel.closePlace`, and that the Route options badge follows `avoidSummary`. Only the logic below them has tests.
+- [ ] Let a rider call off a slow stop lookup in the stop editor and keep their other changes. Until it ends, only Discard gets them out (`ui/explore/StopEditor.kt`).
+- [ ] Show search result distances in the rider's units. They are always in km, while the place and nearby sheets follow the setting (`data/navigation/SqliteGeocoder.kt`).
+- [ ] Offer Undo when Back or the cross closes a route with stops. The whole trip is dropped at once (`RadrAppViewModel.leaveDirections`).
 
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.
@@ -62,7 +74,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Rebuild the phone UI as Material 3 (Explore, Saved, Studio, Settings; Dark/Light and four seeds) with Theme Studio, layer presets, saved pins, ride log and GPX, and local-first Account & Cloud Sync (`docs/m3-hud-prototype-implementation.md`).
 - [x] Build the watch Chase Radar (2D/3D canvas, perimeter progress, N pip, tap controls, Turn-Only, ambient wireframe) on Wear Compose M3 1.7.2.
 - [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`. Firebase sign-in works independently of sync (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
-- [ ] Find offline data sources for the Live Traffic Flow and Terrain Contours overlays, or hide those toggles (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
+- [x] Remove the Live Traffic Flow and Terrain Contours toggles, which had no data source (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
 - [ ] Add a `TEST_HAPTIC` sidecar command for the prototype's Test Buzz button on the Watch Sidecar screen (`core/protocol`, `ui/settings/SettingsScreens.kt`).
 - [x] Persist whether a recovered ride used live GPS so Resume restarts it the same way (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
 - [x] Pause the follow camera when the rider pans the map during a ride; `MapLibreHudView` now notifies `onUserPannedMap` and pauses follow mode until the rider taps Recenter.
@@ -113,7 +125,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] M6C: Add plan comparison, Studio honor access and motorcycle preview presets with offline fallback and rerouting. See [Pro plans and ride styles](../docs/pro-plans-and-ride-styles.md).
 - [ ] Retry on-device Balanced when a downgrade lands during a native reroute; today that one reroute falls through to PMTiles and can fail without its coverage, and the next one recovers (`FallbackProviders.kt`).
 - [ ] Bind M6B purchases to `RadrApp(upgrade = ...)` per `docs/pro-plans-and-ride-styles.md`. Check pricing, pending, cancellation, restore and verified access changes with the combined implementation.
-- [ ] Check the Explore preview and Studio dialog on small screens (`RoutePreviewSheetTest` passes on a Pixel 10 emulator), and compare Curvy and Scenic on installed regional routes, including PMTiles fallback (`ui/explore/ExploreScreen.kt`, `ValhallaRouteRequest.kt`).
+- [ ] Check the Explore preview and Studio dialog on small screens (`TripSummaryTest` passes on a Pixel 10 emulator), and compare Curvy and Scenic on installed regional routes, including PMTiles fallback (`ui/explore/ExploreScreen.kt`, `ValhallaRouteRequest.kt`).
 - [ ] Milestone 6: Implement opt-in encrypted sync.
 - [ ] Profile startup staging reads in `RegionDownloadManager.kt` and the no-preference pack scan in `AppContainer.kt` with a large installed library. Check main-thread startup cost before moving restore off-thread.
 - [x] Exercise publisher keys, private bucket emulation, host-only signed grants, 206 resume, expiry, a changed build, failed verification and offline routing from the installed pack with `tools/region-builder/infra/staging/smoke.sh` (see `docs/region-staging.md`).

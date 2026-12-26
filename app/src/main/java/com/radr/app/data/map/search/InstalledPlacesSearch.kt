@@ -15,6 +15,8 @@ interface PlacesDatabase : Closeable {
     suspend fun search(query: String, focus: LatLon?, limit: Int): Result<List<PlaceSearchResult>>
 
     suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int): Result<List<PlaceSearchResult>>
+
+    suspend fun around(focus: LatLon, radiusKm: Double, limit: Int): Result<List<PlaceSearchResult>> = Result.success(emptyList())
 }
 
 // Asks every downloaded region's place index at once and merges the answers into one ranked list.
@@ -30,6 +32,11 @@ class InstalledPlacesSearch(
     // The closest hospital can be across the border, so every region is asked. Two pumps of one brand can face each other there, so only exact copies are dropped.
     suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int): Result<List<PlaceSearchResult>> =
         merge(limit, SAME_SPOT_METERS, compareBy { it.distanceMeters ?: Double.MAX_VALUE }) { it.nearest(focus, category, kind, limit) }
+
+    // The town or area that the places closest to a point belong to. Map tiles name a shop but not the area it is in.
+    suspend fun areaAt(point: LatLon): String? =
+        merge(AREA_SAMPLE, SAME_SPOT_METERS, compareBy { it.distanceMeters ?: Double.MAX_VALUE }) { it.around(point, AREA_RADIUS_KM, AREA_SAMPLE) }
+            .getOrNull()?.firstNotNullOfOrNull { place -> place.context?.trim()?.takeIf { it.isNotEmpty() } }
 
     private suspend fun merge(
         limit: Int,
@@ -80,6 +87,8 @@ class InstalledPlacesSearch(
 
         override suspend fun nearest(focus: LatLon, category: String, kind: String, limit: Int) = delegate.nearest(focus, category, kind, limit)
 
+        override suspend fun around(focus: LatLon, radiusKm: Double, limit: Int) = delegate.nearby(focus, radiusKm, limit = limit)
+
         override fun close() = delegate.close()
     }
 
@@ -88,5 +97,7 @@ class InstalledPlacesSearch(
         const val SAME_STREET_METERS = 50_000.0
         const val SAME_PLACE_METERS = 250.0
         const val SAME_SPOT_METERS = 50.0
+        const val AREA_RADIUS_KM = 2.0
+        const val AREA_SAMPLE = 10
     }
 }

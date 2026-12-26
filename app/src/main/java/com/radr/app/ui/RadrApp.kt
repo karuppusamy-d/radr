@@ -1,14 +1,14 @@
 package com.radr.app.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -16,8 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,16 +28,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
@@ -44,16 +48,23 @@ import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
 import com.radr.app.ui.explore.ExploreUiState
+import com.radr.app.ui.explore.MapLayerActions
 import com.radr.app.ui.explore.MapPromptActions
 import com.radr.app.ui.explore.PinUi
+import com.radr.app.ui.explore.PlaceCommands
+import com.radr.app.ui.explore.RideCommands
+import com.radr.app.ui.explore.ShareActions
 import com.radr.app.ui.explore.SharedRequest
+import com.radr.app.ui.explore.TripCommands
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
@@ -80,9 +91,11 @@ import com.radr.app.ui.upgrade.UpgradeUiState
 import com.radr.app.ui.upgrade.canEnterStudio
 import com.radr.app.ui.upgrade.planName
 import com.radr.core.protocol.UnitSystem
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.merge
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 enum class RadrTab(val title: String, val icon: ImageVector) {
     EXPLORE("Explore", RadrIcons.Map),
@@ -129,10 +142,15 @@ fun RadrApp(
     val status by app.statusSummary.collectAsStateWithLifecycle()
     val plan by app.plan.collectAsStateWithLifecycle()
     val search by app.search.collectAsStateWithLifecycle()
+    val place by app.place.collectAsStateWithLifecycle()
+    val nearby by app.nearby.collectAsStateWithLifecycle()
+    val choosingStop by app.choosingStop.collectAsStateWithLifecycle()
+    val voiceOn by app.voiceOn.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
     val rideHasMoved by app.rideHasMoved.collectAsStateWithLifecycle()
     val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
     val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
+    val editorStop by app.editorStop.collectAsStateWithLifecycle()
     val currentFix by app.currentFix.collectAsStateWithLifecycle()
     val watchLink by app.watchLink.collectAsStateWithLifecycle()
     val pins by library.pins.collectAsStateWithLifecycle()
@@ -173,7 +191,16 @@ fun RadrApp(
     val activity = remember(context) { findActivity(context) }
     val snackbar = remember { SnackbarHostState() }
 
+    val scope = rememberCoroutineScope()
+
     LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        // Undo only covers the last change, so a newer one replaces the offer.
+        app.tripChanges.collectLatest { change ->
+            val answer = snackbar.showSnackbar(change, actionLabel = "Undo".takeIf { app.canUndoTrip }, duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) app.undoTrip()
+        }
+    }
     LaunchedEffect(openAccountPending) {
         if (openAccountPending) {
             tab = RadrTab.SETTINGS
@@ -286,6 +313,19 @@ fun RadrApp(
         }
         pendingStart = route to useLiveGps
         launchPermissions(missing, fromRideStart = true)
+    }
+
+    val startPlanned by rememberUpdatedState { route: NavigationRoute -> startWithPermission(route, true) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        // Android refuses to start a ride from the background, so the finished route waits on the map instead.
+        app.readyToStart.collect { route -> if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startPlanned(route) }
+    }
+
+    fun copyText(text: String) {
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Radr", text))
+        // Newer Android versions show their own confirmation.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) app.notify("Copied")
     }
 
     LifecycleResumeEffect(Unit) {
@@ -486,10 +526,11 @@ fun RadrApp(
         PinUi(pin.id, pin.label, String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude), pin.point, pin.role, listNameById[pin.listId])
     }
     val showProBadgeForStudio = play && !entitlement.canEnterStudio(settings.studioHonorUnlocked)
-    val hideBottomBar = tab == RadrTab.EXPLORE && isNavigating
+    // The tabs would take the room an open sheet needs, and Back leads out of each of them.
+    val hideBottomBar = tab == RadrTab.EXPLORE && (isNavigating || plan.destination != null || plan.isLocating || place != null || nearby != null)
 
     Scaffold(
-        // On Explore the snackbar moves to the top so it never covers the route or ride sheet buttons.
+        // Explore places its own snackbar above whichever sheet is open.
         snackbarHost = { if (tab != RadrTab.EXPLORE) SnackbarHost(snackbar) },
         bottomBar = {
             if (!hideBottomBar) {
@@ -526,6 +567,12 @@ fun RadrApp(
                         mapPrompt = mapPrompt,
                         mapHttpClient = app.mapHttpClient,
                         plan = plan,
+                        place = place,
+                        isPlaceSaved = library.isSaved(place?.point),
+                        nearby = nearby,
+                        choosingStop = choosingStop,
+                        editorStop = editorStop,
+                        voiceOn = voiceOn,
                         isNavigating = isNavigating,
                         isFreeRoamActive = isFreeRoamActive,
                         rideRoute = rideRoute,
@@ -540,7 +587,6 @@ fun RadrApp(
                         recoverable = recoverable,
                         isMotionLocked = motionLocked,
                         search = search,
-                        isPlanSaved = library.isSaved(plan.destination),
                         currentFix = currentFix,
                         permissionState = permissionState,
                         sharedRequest = sharedRequest,
@@ -552,8 +598,59 @@ fun RadrApp(
                         onExploreTab = tab == RadrTab.EXPLORE,
                     ),
                     actions = ExploreActions(
-                        onMapLongPress = { point -> if (!isNavigating) app.planRouteTo(point) },
-                        onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                        place = PlaceCommands(
+                            onMapTap = { tap -> app.onMapTap(tap, pins.map { RouteStop(it.point, it.label) }) },
+                            onMapLongPress = app::onMapLongPress,
+                            onOpen = app::openPlace,
+                            onClose = app::closePlace,
+                            withLocated = app::withLocatedPlace,
+                            onDirections = app::directionsToPlace,
+                            onAddStop = app::addPlaceAsStop,
+                            onGoInstead = app::goToPlaceInstead,
+                            onSave = { label, point, listId, role -> library.savePin(label = label, point = point, listId = listId, role = role) },
+                            onCopyCoordinates = { point -> copyText(OutgoingShare.coordinates(point)) },
+                            onOpenNearby = app::openNearby,
+                            onCloseNearby = app::closeNearby,
+                        ),
+                        trip = TripCommands(
+                            onClear = app::clearPlan,
+                            onLeave = app::leaveDirections,
+                            onProfile = app::setRiderProfile,
+                            onRideStyle = app::setRideStyle,
+                            onAvoid = app::setRouteAvoid,
+                            onOpenPlans = openPlans,
+                            onPlanFromHere = app::planFromHere,
+                            onChooseStop = app::chooseStop,
+                            onFindStop = app::findStop,
+                            onEditorStopHandled = app::clearEditorStop,
+                            onRemoveStop = app::removeStop,
+                            onEdit = app::editTrip,
+                            onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
+                        ),
+                        ride = RideCommands(
+                            onEnd = app::stopRide,
+                            onSkipStop = app::skipStop,
+                            onVoice = app::toggleVoice,
+                            onEnterDim = app::enterBatterySaver,
+                            onExitDim = app::exitBatterySaver,
+                        ),
+                        share = ShareActions(
+                            onSend = { if (!shareText(context, it)) app.notify("No app on this phone can send it.") },
+                            onCopy = { copyText(it.message) },
+                            onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify("Could not send the GPX file.") } },
+                        ),
+                        layers = MapLayerActions(
+                            onSelectTheme = { key ->
+                                app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
+                                app.selectTheme(ThemeTarget.PHONE, key)
+                            },
+                            onToggleCamera = { app.setCamera3d(!settings.camera3d) },
+                            onToggleOverlay = app::toggleOverlay,
+                            onApplyPreset = app::applyPreset,
+                            onMirrorHazards = app::setMirrorHazards,
+                            onOpenBasemaps = { openSettings(SettingsSub.BASEMAPS) },
+                            onOpenStudio = ::openStudioWithGate,
+                        ),
                         mapPrompt = MapPromptActions(
                             onDownload = ::downloadRegion,
                             onNotNow = app::snoozeMapPrompt,
@@ -564,65 +661,26 @@ fun RadrApp(
                             onResumeDownload = { id -> app.resumeRegionDownload(id, regionCatalog.regions.firstOrNull { it.regionId == id }) },
                             onHideDownload = app::hideDownloadProgress,
                         ),
+                        onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                         onMapViewport = app::onMapViewport,
-                        onOpenBasemaps = { openSettings(SettingsSub.BASEMAPS) },
                         onOpenSavedPlaces = {
                             savedTab = SavedTab.PLACES
                             openTab(RadrTab.SAVED)
                         },
-                        onProfile = app::setRiderProfile,
-                        onRideStyle = app::setRideStyle,
-                        onOpenPlans = openPlans,
-                        onSelectPhoneTheme = { key ->
-                            app.setBaseStyle(MapBaseStyle.OLED_STEALTH)
-                            app.selectTheme(ThemeTarget.PHONE, key)
-                        },
-                        onToggleOverlay = app::toggleOverlay,
-                        onToggleCamera = { app.setCamera3d(!settings.camera3d) },
-                        onOpenStudio = ::openStudioWithGate,
-                        onApplyPreset = app::applyPreset,
-                        onMirrorHazards = app::setMirrorHazards,
                         onSearchQuery = app::search,
                         onSearchOnline = app::searchOnline,
-                        onSearchNearby = app::searchNearby,
-                        onSearchResult = app::planRouteTo,
+                        onSearchResult = app::openSearchResult,
                         onClearSearch = app::clearSearch,
-                        onPin = { pin ->
-                            if (isNavigating) app.stopRide()
-                            app.planRouteTo(pin.point, pin.label)
-                        },
-                        onClearPlan = app::clearPlan,
-                        onSavePlace = { label, listId, role ->
-                            plan.destination?.let { point ->
-                                library.savePin(label = label, point = point, listId = listId, role = role)
-                            }
-                        },
-                        onPlanFromHere = app::planFromHere,
+                        onPin = { pin -> app.openSaved(pin.point, pin.label) },
                         onSharedRequestHandled = { sharedRequest = null },
-                        onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
-                        onEndRide = app::stopRide,
-                        onSkipStop = app::skipStop,
-                        onChooseStop = app::chooseStop,
-                        onRemoveStop = app::removeStop,
                         onResumeRecovered = { recoverable?.let { startWithPermission(it.toNavigationRoute(), it.useLiveGps) } },
                         onDiscardRecovered = app::discardRecovered,
                         onRequestLocationPermission = ::requestLocationPermission,
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
-                        onEnterBatterySaver = app::enterBatterySaver,
-                        onExitBatterySaver = app::exitBatterySaver,
                     ),
+                    snackbar = { if (tab == RadrTab.EXPLORE) SnackbarHost(snackbar) },
                     contentPadding = innerPadding,
-                )
-            }
-
-            if (tab == RadrTab.EXPLORE) {
-                SnackbarHost(
-                    hostState = snackbar,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 120.dp),
                 )
             }
 
@@ -640,8 +698,11 @@ fun RadrApp(
                             syncLabel = if (account.isSignedIn) account.syncBadge else if (account.isGuest) "Guest" else "Local Only",
                             actions = SavedActions(
                                 onTab = { savedTab = it },
+                                onOpenPin = { pin ->
+                                    app.openSaved(pin.point, pin.label)
+                                    openTab(RadrTab.EXPLORE)
+                                },
                                 onRouteToPin = { pin ->
-                                    if (isNavigating) app.stopRide()
                                     app.planRouteTo(pin.point, pin.label)
                                     openTab(RadrTab.EXPLORE)
                                 },

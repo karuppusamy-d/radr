@@ -10,7 +10,10 @@ import com.radr.app.map.RadrMapLayers.HAZARDS
 import com.radr.app.map.RadrMapLayers.LABELS_PLACES
 import com.radr.app.map.RadrMapLayers.LABELS_ROADS
 import com.radr.app.map.RadrMapLayers.LANDUSE
+import com.radr.app.map.RadrMapLayers.PLACE_NAMES
 import com.radr.app.map.RadrMapLayers.PMTILES_BOUNDS
+import com.radr.app.map.RadrMapLayers.POI_NAMES
+import com.radr.app.map.RadrMapLayers.RESULT_PINS
 import com.radr.app.map.RadrMapLayers.RIDER
 import com.radr.app.map.RadrMapLayers.RIDER_HALO
 import com.radr.app.map.RadrMapLayers.ROADS_MAJOR
@@ -127,8 +130,8 @@ object MapTokenPaint {
             opacity = tokens.buildings.opacity,
         )
         HAZARDS -> LayerPaint(tokens.hazards.color, opacity = tokens.hazards.opacity, strokeColor = MARKER_STROKE)
-        LABELS_ROADS, LABELS_PLACES -> LayerPaint(tokens.labels.color, opacity = tokens.labels.opacity, strokeColor = tokens.background)
-        SAVED_PINS, DESTINATION_PIN -> LayerPaint(tokens.hudAccent, strokeColor = MARKER_STROKE)
+        LABELS_ROADS, LABELS_PLACES, POI_NAMES, PLACE_NAMES -> LayerPaint(tokens.labels.color, opacity = tokens.labels.opacity, strokeColor = tokens.background)
+        SAVED_PINS, DESTINATION_PIN, RESULT_PINS -> LayerPaint(tokens.hudAccent, strokeColor = MARKER_STROKE)
         STOP_PINS -> LayerPaint(MARKER_STROKE, strokeColor = tokens.hudAccent)
         RIDER_HALO -> LayerPaint(tokens.hudAccent, opacity = RIDER_HALO_OPACITY)
         RIDER -> LayerPaint(tokens.hudAccent)

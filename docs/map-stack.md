@@ -45,10 +45,10 @@ Phones download only their own ABI from an app bundle, so the store download is 
 
 `OfflineMapStyleBuilder.buildStyleJson(regionFiles, spec, glyphsUrl)` builds the whole style from every downloaded region and a `MapRenderSpec`: the active Theme Studio tokens, the base style (OLED Stealth, Slate Night, Day Contrast), the enabled overlays and the 2D/3D camera.
 
-- **Layer ids** (`RadrMapLayers`, bottom to top): `background`, `earth`, `landuse`, `water`, `roads-minor`, `roads-medium`, `roads-major`, `bike-lanes`, `pmtiles-bounds`, `route-glow`, `route-core`, `buildings-flat` or `buildings-3d` (by camera mode), `pois`, `hazards`, `labels-roads`, `labels-places`, `saved-pins`, `destination-pin`, `rider-halo`, `rider`.
+- **Layer ids** (`RadrMapLayers`, bottom to top): `background`, `earth`, `landuse`, `water`, `roads-minor`, `roads-medium`, `roads-major`, `bike-lanes`, `pmtiles-bounds`, `route-glow`, `route-core`, `buildings-flat` or `buildings-3d` (by camera mode), `pois`, `hazards`, `labels-roads`, `poi-names`, `place-names`, `labels-places`, `saved-pins`, `stop-pins`, `stop-letters`, `destination-pin`, `result-pins`, `selected-pin`, `rider-halo`, `rider`.
 - **Protomaps v4 quirks**: There is no `medium_road` kind; secondary and tertiary roads are `major_road` with that `kind_detail`, so `roads-medium` filters on `kind_detail`. Hazards come from `speed_camera`, `traffic_signals`, `level_crossing` and `railway_crossing` points.
 - **Token paint**: `MapTokenPaint` turns each layer token (color, width, opacity) into paint properties, and `MapStyleRuntime` re-applies paint, overlay visibility, route, pins and the rider marker on the loaded style instead of reloading it, so Studio edits and overlay toggles show instantly.
-- **Missing data**: Live Traffic Flow and Terrain Contours have toggles but draw nothing, because the Protomaps extract carries no traffic or contour layers.
+- **Missing data**: there are no traffic or terrain layers, because the Protomaps extract carries neither.
 
 ## Regions and the online map together
 

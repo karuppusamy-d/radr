@@ -11,6 +11,7 @@ import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.SearchResult
 import java.util.Locale
 

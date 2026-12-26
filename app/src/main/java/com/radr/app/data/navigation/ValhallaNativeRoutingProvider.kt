@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
@@ -37,10 +38,11 @@ class ValhallaNativeRoutingProvider(
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
         stops: List<RouteStop>,
+        avoid: RouteAvoid,
     ): Result<NavigationRoute> {
         return try {
             val style = rideStyle.forProfile(profile)
-            val (costing, costingOptions) = costingFor(profile, style)
+            val (costing, costingOptions) = costingFor(profile, style, avoid)
             val request = ValhallaRouteRequest(
                 origin = LatLon(origin.latitude, origin.longitude),
                 destination = LatLon(destination.latitude, destination.longitude),
@@ -58,7 +60,7 @@ class ValhallaNativeRoutingProvider(
                 routeId = routeIdFactory(),
                 stops = stops,
             )
-            Result.success(route.copy(rideStyle = style))
+            Result.success(route.copy(rideStyle = style, avoid = avoid))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -78,9 +80,9 @@ class ValhallaNativeRoutingProvider(
         return last
     }
 
-    private fun costingFor(profile: RiderProfile, style: RideStyle): Pair<ValhallaCosting, CostingOptions?> = when (profile) {
-        RiderProfile.BICYCLE -> ValhallaCosting.BICYCLE to bicycleOptions()
+    private fun costingFor(profile: RiderProfile, style: RideStyle, avoid: RouteAvoid): Pair<ValhallaCosting, CostingOptions?> = when (profile) {
+        RiderProfile.BICYCLE -> ValhallaCosting.BICYCLE to bicycleOptions().avoiding(avoid)
         RiderProfile.MOTORCYCLE, RiderProfile.UNKNOWN -> ValhallaCosting.MOTORCYCLE to
-            if (style == RideStyle.BALANCED) motorcycleOptions() else MotorcycleCostingOptions.forStyle(style)
+            (if (style == RideStyle.BALANCED) motorcycleOptions() else MotorcycleCostingOptions.forStyle(style)).avoiding(avoid)
     }
 }

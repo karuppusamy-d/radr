@@ -7,6 +7,7 @@ import com.radr.app.data.map.mvtTile
 import com.radr.app.data.map.pmtiles.TileCoord
 import com.radr.app.data.map.search.PmtilesPlaceSearch
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
@@ -75,6 +76,23 @@ class PmtilesRoutingProviderTest {
         val expected = (3596 + 2000 + 1548) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
         assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
         provider.close()
+    }
+
+    @Test
+    fun onlyAMotorcycleLeavesTheHighwayBecauseABicycleHasNoSwitchForIt() = runBlocking {
+        val roads = MvtTestLayer("roads").apply {
+            line(mapOf("kind" to "major_road", "kind_detail" to "trunk", "name" to "Highway"), 100 to 2048, 4000 to 2048)
+            line(primary, 100 to 2048, 100 to 1500, 4000 to 1500, 4000 to 2048)
+        }
+        val file = tempFolder.newFile("highway.pmtiles")
+        PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(west, mvtTile(roads))), minZoom = 15, maxZoom = 15, bounds = PmtilesTestWriter.tileBounds(west))
+        PmtilesRoutingProvider { listOf(file) }.use { provider ->
+            suspend fun meters(profile: RiderProfile, avoid: RouteAvoid) =
+                provider.computeRoute(point(west, 150, 2048), point(west, 3950, 2048), "Goal", profile, avoid = avoid).getOrThrow().totalDistanceMeters
+            val avoid = RouteAvoid(highways = true)
+            assertTrue(meters(RiderProfile.MOTORCYCLE, avoid) > meters(RiderProfile.MOTORCYCLE, RouteAvoid()))
+            assertEquals(meters(RiderProfile.BICYCLE, RouteAvoid()), meters(RiderProfile.BICYCLE, avoid))
+        }
     }
 
     @Test

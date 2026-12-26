@@ -60,7 +60,7 @@ object SharedLocationParser {
         val name = nameIn(prose)
         val fromLinks = links.map(::link)
         fromLinks.filterIsInstance<SharedLocation.Place>().firstOrNull()?.let { place ->
-            val label = place.destination.label ?: name
+            val label = place.destination.label ?: if (links.any { "/maps/dir/" in it }) name?.let { OutgoingShare.destinationIn(it, place.stops.isNotEmpty()) } else name
             return place.copy(destination = place.destination.copy(label = label))
         }
         for (match in TEXT_PAIR.findAll(prose)) {

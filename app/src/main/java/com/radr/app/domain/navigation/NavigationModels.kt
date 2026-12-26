@@ -45,6 +45,11 @@ data class RouteStop(
     val label: String,
 )
 
+// Roads the rider would rather not use. Routers go around them where they can, and still use them when there is no other way.
+data class RouteAvoid(val highways: Boolean = false, val tolls: Boolean = false, val ferries: Boolean = false) {
+    val any: Boolean get() = highways || tolls || ferries
+}
+
 data class NavigationRoute(
     val routeId: String,
     val destinationLabel: String,
@@ -59,6 +64,9 @@ data class NavigationRoute(
     val fallbackFrom: RideStyle? = null,
     // Each stop has its own ARRIVE maneuver before the final one, in the same order.
     val stops: List<RouteStop> = emptyList(),
+    val avoid: RouteAvoid = RouteAvoid(),
+    // The basic offline router reads the map tiles, which do not say where tolls are.
+    val tollsUnchecked: Boolean = false,
 )
 
 // Turns one route per leg into a single ride that arrives at each stop on the way.
@@ -107,6 +115,19 @@ data class NavigationProgress(
     // Stops not reached yet, so a reroute does not send the rider back to one they have been to.
     val remainingStops: List<RouteStop> = emptyList(),
 )
+
+// What is left of the ride on one route, for the phone's own screens.
+data class RideLeft(val routeId: String?, val meters: Int?, val stops: List<RouteStop>)
+
+// Off the route the engine counts a straight line to the next turn, so what was left where the rider turned off still says more.
+internal fun RideLeft?.after(progress: NavigationProgress): RideLeft {
+    val offRoute = progress.isOffRoute && progress.state != SessionState.ARRIVED
+    val meters = if (offRoute) this?.takeIf { it.routeId == progress.routeId }?.meters else progress.remainingDistanceMeters
+    return RideLeft(progress.routeId, meters, progress.remainingStops)
+}
+
+// Until the first fix on a new route, the progress still describes the old one.
+internal fun RideLeft?.on(route: NavigationRoute): RideLeft = this?.takeIf { it.routeId == route.routeId } ?: RideLeft(route.routeId, null, route.stops)
 
 interface NavigationEngine {
     val progress: StateFlow<NavigationProgress>

@@ -25,7 +25,10 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RideLeft
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.domain.navigation.RouteStop
+import com.radr.app.domain.navigation.after
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -131,8 +134,15 @@ class NavigationService : Service() {
                     notificationGate.onDismissed()
                     return START_NOT_STICKY
                 }
-                voiceMuted = !voiceMuted
-                if (voiceMuted) voiceGuidance?.silence()
+                if (voiceGuidance == null) {
+                    // Voice was off in Settings when the ride began, and the rider now wants it for this ride.
+                    voiceGuidance = VoiceGuidanceController(applicationContext)
+                    voiceMuted = false
+                } else {
+                    voiceMuted = !voiceMuted
+                    if (voiceMuted) voiceGuidance?.silence()
+                }
+                _voiceOn.value = !voiceMuted
                 shownContent?.let { postOngoing(it) }
                 return START_NOT_STICKY
             }
@@ -142,6 +152,16 @@ class NavigationService : Service() {
                     if (!_isRunning.value) stopSelf(startId)
                 } else {
                     mainScope.launch { current.skipStop()?.let(_notices::tryEmit) }
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_ADD_STOP -> {
+                val current = rerouter
+                val stop = intent.stopExtra()
+                if (current == null) {
+                    if (_isRunning.value) _notices.tryEmit("A replay keeps its own route, so it cannot take a new stop.") else stopSelf(startId)
+                } else if (stop != null) {
+                    mainScope.launch { _notices.tryEmit(current.addStop(stop)) }
                 }
                 return START_NOT_STICKY
             }
@@ -209,6 +229,7 @@ class NavigationService : Service() {
                 // Before the first notification, so it already offers Mute.
                 voiceGuidance?.shutdown()
                 voiceGuidance = if (ttsEnabled) VoiceGuidanceController(applicationContext) else null
+                _voiceOn.value = ttsEnabled
                 notificationGate.reset()
                 notifications.cancelArrival()
                 try {
@@ -340,7 +361,9 @@ class NavigationService : Service() {
                     finishActiveNavigation(newCoordinator)
                 }
                 _liveTick.value = tick
-                _nextStop.value = if (useLiveGps) engine.progress.value.remainingStops.firstOrNull()?.label else null
+                val progress = engine.progress.value
+                _nextStop.value = if (useLiveGps) progress.remainingStops.firstOrNull()?.label else null
+                _rideLeft.value = _rideLeft.value.after(progress)
                 val lat = tick.latitude
                 val lon = tick.longitude
                 // Steps between the bike and the door are not part of the ride.
@@ -580,6 +603,7 @@ class NavigationService : Service() {
         _currentSpeedKmh.value = 0
         _liveTick.value = null
         _nextStop.value = null
+        _rideLeft.value = null
     }
 
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
@@ -645,6 +669,7 @@ class NavigationService : Service() {
         const val ACTION_START_FREE_ROAM = "com.radr.app.action.START_FREE_ROAM"
         const val ACTION_STOP = "com.radr.app.action.STOP"
         const val ACTION_SKIP_STOP = "com.radr.app.action.SKIP_STOP"
+        const val ACTION_ADD_STOP = "com.radr.app.action.ADD_STOP"
         const val ACTION_STOP_FREE_ROAM = "com.radr.app.action.STOP_FREE_ROAM"
         const val ACTION_TOGGLE_VOICE = "com.radr.app.action.TOGGLE_VOICE"
         const val ACTION_NOTIFICATION_DISMISSED = "com.radr.app.action.NOTIFICATION_DISMISSED"
@@ -654,6 +679,17 @@ class NavigationService : Service() {
         const val EXTRA_UNIT_SYSTEM = "extra_unit_system"
         const val EXTRA_HAPTICS_ENABLED = "extra_haptics_enabled"
         const val EXTRA_TTS_ENABLED = "extra_tts_enabled"
+
+        private const val EXTRA_STOP_LABEL = "extra_stop_label"
+        private const val EXTRA_STOP_LATITUDE = "extra_stop_latitude"
+        private const val EXTRA_STOP_LONGITUDE = "extra_stop_longitude"
+
+        private fun Intent.stopExtra(): RouteStop? {
+            val latitude = getDoubleExtra(EXTRA_STOP_LATITUDE, Double.NaN)
+            val longitude = getDoubleExtra(EXTRA_STOP_LONGITUDE, Double.NaN)
+            if (latitude.isNaN() || longitude.isNaN()) return null
+            return RouteStop(GeoPoint(latitude, longitude), getStringExtra(EXTRA_STOP_LABEL).orEmpty())
+        }
 
         private const val FREE_ROAM_FIX_INTERVAL_MS = 1_000L
         private const val TAG = "NavigationService"
@@ -683,6 +719,12 @@ class NavigationService : Service() {
         // The stop the rider can skip, null when there is none left or the ride is a replay.
         private val _nextStop = MutableStateFlow<String?>(null)
         val nextStop: StateFlow<String?> = _nextStop.asStateFlow()
+
+        private val _rideLeft = MutableStateFlow<RideLeft?>(null)
+        val rideLeft: StateFlow<RideLeft?> = _rideLeft.asStateFlow()
+
+        private val _voiceOn = MutableStateFlow(false)
+        val voiceOn: StateFlow<Boolean> = _voiceOn.asStateFlow()
 
         private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 4)
         val notices: SharedFlow<String> = _notices.asSharedFlow()
@@ -765,6 +807,21 @@ class NavigationService : Service() {
 
         fun skipStop(context: Context) {
             context.startService(Intent(context, NavigationService::class.java).apply { action = ACTION_SKIP_STOP })
+        }
+
+        fun addStop(context: Context, stop: RouteStop) {
+            context.startService(
+                Intent(context, NavigationService::class.java).apply {
+                    action = ACTION_ADD_STOP
+                    putExtra(EXTRA_STOP_LABEL, stop.label)
+                    putExtra(EXTRA_STOP_LATITUDE, stop.point.latitude)
+                    putExtra(EXTRA_STOP_LONGITUDE, stop.point.longitude)
+                },
+            )
+        }
+
+        fun toggleVoice(context: Context) {
+            context.startService(Intent(context, NavigationService::class.java).apply { action = ACTION_TOGGLE_VOICE })
         }
 
         fun stopFreeRoam(context: Context) {

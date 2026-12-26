@@ -7,7 +7,6 @@ import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.MapRenderSpec
-import com.radr.app.data.settings.OVERLAYS_WITHOUT_OFFLINE_DATA
 import com.radr.app.data.settings.TileServerKind
 import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.ThemeId
@@ -80,8 +79,9 @@ class OfflineMapStyleBuilderTest {
                 RadrMapLayers.ROADS_MINOR, RadrMapLayers.ROADS_MEDIUM, RadrMapLayers.ROADS_MAJOR,
                 RadrMapLayers.BIKE_LANES, RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE,
                 RadrMapLayers.BUILDINGS_FLAT, RadrMapLayers.POIS, RadrMapLayers.HAZARDS,
-                RadrMapLayers.LABELS_ROADS, RadrMapLayers.LABELS_PLACES, RadrMapLayers.SAVED_PINS,
-                RadrMapLayers.STOP_PINS, RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
+                RadrMapLayers.LABELS_ROADS, RadrMapLayers.PLACE_NAMES, RadrMapLayers.POI_NAMES, RadrMapLayers.LABELS_PLACES, RadrMapLayers.SAVED_PINS,
+                RadrMapLayers.STOP_PINS, RadrMapLayers.STOP_LETTERS, RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RESULT_PINS, RadrMapLayers.SELECTED_PIN,
+                RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
             ),
             ids,
         )
@@ -149,19 +149,11 @@ class OfflineMapStyleBuilderTest {
     }
 
     @Test
-    fun trafficAndTerrainCreateNoLayersEvenWhenEnabled() {
-        val ids = style(spec(overlays = MapOverlay.entries.toSet())).layerIds()
-
-        assertTrue(ids.none { "traffic" in it || "terrain" in it || "contour" in it })
-        OVERLAYS_WITHOUT_OFFLINE_DATA.forEach { assertTrue(RadrMapLayers.layersFor(it).isEmpty()) }
-    }
-
-    @Test
     fun everyOfflineOverlayHasALayerToToggle() {
         val ids2d = style(spec(camera3d = false)).layerIds()
         val ids3d = style(spec(camera3d = true)).layerIds()
 
-        (MapOverlay.entries - OVERLAYS_WITHOUT_OFFLINE_DATA).forEach { overlay ->
+        MapOverlay.entries.forEach { overlay ->
             val layers = RadrMapLayers.layersFor(overlay)
             assertTrue("$overlay has no layer", layers.isNotEmpty())
             assertTrue("$overlay missing in 2D", layers.any { it in ids2d })
@@ -240,7 +232,7 @@ class OfflineMapStyleBuilderTest {
         // Land is the background colour, and OpenFreeMap carries no hazard points to draw.
         assertEquals(
             RadrMapLayers.TOKEN_LAYERS.toSet() - setOf(RadrMapLayers.EARTH, RadrMapLayers.HAZARDS, RadrMapLayers.BUILDINGS_3D),
-            bases - setOf(RadrMapLayers.POIS, RadrMapLayers.RIDER),
+            bases - setOf(RadrMapLayers.POIS, RadrMapLayers.STOP_LETTERS, RadrMapLayers.SELECTED_PIN, RadrMapLayers.RIDER),
         )
     }
 
@@ -453,5 +445,22 @@ class OfflineMapStyleBuilderTest {
         assertFalse(shouldAutoFitRoute(routePointCount = 5, following = true, navigating = false, alreadyFitted = false))
         assertFalse(shouldAutoFitRoute(routePointCount = 5, following = false, navigating = false, alreadyFitted = true))
         assertFalse(shouldAutoFitRoute(routePointCount = 1, following = false, navigating = false, alreadyFitted = false))
+    }
+
+    @Test
+    fun namesFollowBothOfTheirSwitches() {
+        fun shown(id: String, vararg on: MapOverlay) = RadrMapLayers.isShown(id, on.toSet())
+        assertEquals(true, shown("poi-names@1", MapOverlay.POIS, MapOverlay.LABELS))
+        assertEquals(false, shown("poi-names@1", MapOverlay.POIS))
+        assertEquals(false, shown("poi-names@1", MapOverlay.LABELS))
+        assertEquals(true, shown("place-names@ofm", MapOverlay.LABELS))
+        assertNull("no switch may hide the route", shown(RadrMapLayers.ROUTE_CORE))
+        assertNull(shown(RadrMapLayers.SELECTED_PIN))
+    }
+
+    @Test
+    fun everythingARiderCanTapIsOnTheMap() {
+        val bases = style(spec()).layerIds().map(RadrMapLayers::baseId).toSet()
+        assertEquals(emptySet<String>(), RadrMapLayers.TAP_LAYERS.toSet() - bases)
     }
 }

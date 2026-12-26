@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.data.settings.defaultUnitSystemForLocale
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -222,5 +223,21 @@ class ValhallaAndPersistenceTest {
             v = v ushr 5
         }
         sb.append((v + 63).toChar())
+    }
+
+    @Test
+    fun roadsToAvoidReachTheServerAndSurviveARestart() {
+        fun ask(profile: RiderProfile, avoid: RouteAvoid) =
+            ValhallaRouteCodec.buildRequestJson(GeoPoint(13.0, 80.2), GeoPoint(13.1, 80.3), profile, avoid = avoid)
+        val all = RouteAvoid(highways = true, tolls = true, ferries = true)
+        val motorcycle = ask(RiderProfile.MOTORCYCLE, all)
+        for (option in listOf("use_highways", "use_tolls", "use_ferry")) assertTrue(motorcycle, motorcycle.contains("\"$option\":0.0"))
+        val bicycle = ask(RiderProfile.BICYCLE, all)
+        assertTrue(bicycle, bicycle.contains("\"use_ferry\":0.0") && !bicycle.contains("use_tolls"))
+        assertEquals(ValhallaRouteCodec.buildRequestJson(GeoPoint(13.0, 80.2), GeoPoint(13.1, 80.3), RiderProfile.MOTORCYCLE), ask(RiderProfile.MOTORCYCLE, RouteAvoid()))
+
+        val store = ActiveRouteStore(File(tempFolder.root, "avoid.json"))
+        store.save(PersistedActiveRoute.from("ride", 1, ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(avoid = all)))
+        assertEquals(all, store.load()!!.toNavigationRoute().avoid)
     }
 }

@@ -119,7 +119,6 @@ fun LockedRideScreen(
             onMapLongClick = {},
             onUserPannedMap = { if (!batterySaverActive) follow = false },
             navigating = true,
-            showCompass = false,
             paused = mapOccludedBySaver,
             followMotion = BatterySaverPolicy.mapMotion(batterySaverActive, batterySaverTone, settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),

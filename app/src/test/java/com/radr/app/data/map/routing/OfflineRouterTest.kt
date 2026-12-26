@@ -227,4 +227,17 @@ class OfflineRouterTest {
         assertEquals(listOf(4096.0, 4000.0), pieces[1].first.toList())
         assertEquals(listOf(200.0, 200.0), pieces[1].second.toList())
     }
+
+    @Test
+    fun highwaysAreLeftOutOnlyWhenThereIsAnotherWay() {
+        val highway = road(0.0 to 0.0, 4000.0 to 0.0, name = "NH", roadClass = RoadClass.MOTORWAY)
+        val around = road(0.0 to 0.0, 0.0 to 400.0, 4000.0 to 400.0, 4000.0 to 0.0, name = "Old Road", roadClass = RoadClass.SECONDARY)
+        fun names(lines: List<RoadLine>, avoid: Boolean) = OfflineRouter(RoadGraphBuilder(lines).build()).let { router ->
+            val found = router.route(baseX, baseY, baseX + 4000, baseY, RiderProfile.MOTORCYCLE, null, avoidHighways = avoid)!!
+            router.toNavigationRoute(found, "Goal", RiderProfile.MOTORCYCLE).maneuvers.mapNotNull { it.roadName }
+        }
+        assertTrue("NH" in names(listOf(highway, around), avoid = false))
+        assertTrue("NH" !in names(listOf(highway, around), avoid = true))
+        assertTrue("NH" in names(listOf(highway), avoid = true))
+    }
 }

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.ThemeId
@@ -52,6 +53,7 @@ data class RadrSettings(
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
     val basemap: CustomBasemapConfig = CustomBasemapConfig(),
+    val routeAvoid: RouteAvoid = RouteAvoid(),
 ) {
     fun toWirePayload(timestampMs: Long = System.currentTimeMillis()): SettingsPayload = SettingsPayload(
         themeId = themeId,
@@ -119,6 +121,11 @@ class RadrPreferencesRepository(
             dimMapMotion = enumOrNull<DimMapMotion>(prefs[KEY_DIM_MAP_MOTION]) ?: DimMapMotion.TEN_PER_SECOND,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
+            routeAvoid = RouteAvoid(
+                highways = prefs[KEY_AVOID_HIGHWAYS] ?: false,
+                tolls = prefs[KEY_AVOID_TOLLS] ?: false,
+                ferries = prefs[KEY_AVOID_FERRIES] ?: false,
+            ),
             basemap = CustomBasemapConfig(
                 sourceType = enumOrNull<BasemapSourceType>(prefs[KEY_BASEMAP_SOURCE]) ?: BasemapSourceType.AUTOMATIC,
                 customPmtilesPath = prefs[KEY_BASEMAP_PMTILES].orEmpty(),
@@ -269,6 +276,14 @@ class RadrPreferencesRepository(
         }
     }
 
+    suspend fun setRouteAvoid(avoid: RouteAvoid) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AVOID_HIGHWAYS] = avoid.highways
+            prefs[KEY_AVOID_TOLLS] = avoid.tolls
+            prefs[KEY_AVOID_FERRIES] = avoid.ferries
+        }
+    }
+
     suspend fun setBaseStyle(style: MapBaseStyle) {
         dataStore.edit { prefs ->
             prefs[KEY_BASE_STYLE] = style.name
@@ -326,6 +341,9 @@ class RadrPreferencesRepository(
         val KEY_SEED = stringPreferencesKey("app_seed")
         val KEY_HUD = stringPreferencesKey("watch_hud_style")
         val KEY_CAMERA_3D = booleanPreferencesKey("map_camera_3d")
+        val KEY_AVOID_HIGHWAYS = booleanPreferencesKey("avoid_highways")
+        val KEY_AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")
+        val KEY_AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
         val KEY_OVERLAYS = stringPreferencesKey("map_overlays")
         val KEY_BASE_STYLE = stringPreferencesKey("map_base_style")
         val KEY_PRESET = stringPreferencesKey("map_preset")

@@ -2,8 +2,10 @@ package com.radr.app.navigation
 
 import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.core.protocol.RiderProfile
@@ -25,11 +27,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RideRerouterTest {
-    private data class Request(val from: GeoPoint, val heading: Double?, val stops: List<String>)
+    private data class Request(val from: GeoPoint, val heading: Double?, val stops: List<String>, val avoid: RouteAvoid)
 
     private val here = GeoPoint(13.0590, 80.2600)
     private val stops = listOf(RouteStop(GeoPoint(13.06, 80.25), "Cafe"), RouteStop(GeoPoint(13.07, 80.26), "Fuel"))
-    private val planned = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(routeId = "r0", stops = stops)
+    private val planned = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(routeId = "r0", stops = stops, avoid = RouteAvoid(tolls = true))
     private val progress = MutableStateFlow(NavigationProgress(SessionState.NAVIGATING, riderLocation = here, routeId = "r0", remainingStops = stops))
     private val requests = mutableListOf<Request>()
     private val notes = mutableListOf<String?>()
@@ -49,8 +51,9 @@ class RideRerouterTest {
             originHeadingDegrees: Double?,
             rideStyle: RideStyle,
             stops: List<RouteStop>,
+            avoid: RouteAvoid,
         ): Result<NavigationRoute> {
-            requests += Request(origin, originHeadingDegrees, stops.map { it.label })
+            requests += Request(origin, originHeadingDegrees, stops.map { it.label }, avoid)
             val id = "r${requests.size}"
             pause?.await()
             return answer.map { planned.copy(routeId = id, stops = stops) }
@@ -96,6 +99,7 @@ class RideRerouterTest {
         fix(1)
         assertEquals(1, requests.size)
         assertEquals(progress.value.riderLocation, requests.single().from)
+        assertEquals("what the rider avoids still counts", RouteAvoid(tolls = true), requests.single().avoid)
         assertEquals("r1", ridden.single().routeId)
         assertNull(notes.last())
     }
@@ -223,5 +227,44 @@ class RideRerouterTest {
         runCurrent()
         assertEquals(listOf(listOf("Cafe", "Fuel"), listOf("Fuel")), requests.map { it.stops })
         assertEquals(listOf("r1", "r2"), ridden.map { it.routeId })
+    }
+
+    @Test
+    fun aStopIsAddedWhereItFitsTheRideAndStopsAlreadyPassedStayGone() = runTest {
+        progress.value = progress.value.copy(remainingStops = stops.drop(1), remainingDistanceMeters = 0)
+        val message = rerouter.addStop(RouteStop(planned.geometry.last().let { it.copy(longitude = it.longitude - 0.002) }, "Lunch"))
+        assertTrue(message, message.startsWith("Added as stop B"))
+        assertEquals(listOf("Fuel", "Lunch"), requests.single().stops)
+        assertEquals("r1", ridden.single().routeId)
+    }
+
+    @Test
+    fun aSecondTapAddsTheStopOnlyOnce() = runTest {
+        val lunch = RouteStop(GeoPoint(13.08, 80.27), "Lunch")
+        val said = mutableListOf<String>()
+        pause = CompletableDeferred()
+        repeat(2) { backgroundScope.launch { said += rerouter.addStop(lunch) } }
+        runCurrent()
+        pause!!.complete(Unit)
+        runCurrent()
+        assertEquals(1, requests.size)
+        assertEquals("Lunch is already on this trip.", said.last())
+        val end = RouteStop(planned.geometry.last(), planned.destinationLabel)
+        assertEquals("${end.label} is already on this trip.", rerouter.addStop(end))
+    }
+
+    @Test
+    fun aStopThatCannotBeAddedLeavesTheRideAloneAndSaysWhy() = runTest {
+        val lunch = RouteStop(GeoPoint(13.08, 80.27), "Lunch")
+        answer = Result.failure(IOException("no signal"))
+        assertEquals("Could not add Lunch. no signal", rerouter.addStop(lunch))
+        progress.value = progress.value.copy(remainingStops = List(MAX_STOPS) { stops[0] })
+        assertEquals("A trip can have up to 8 stops.", rerouter.addStop(lunch))
+        progress.value = progress.value.copy(remainingStops = stops, riderLocation = null)
+        assertEquals("Radr needs a GPS fix before it can add a stop.", rerouter.addStop(lunch))
+        arrived = true
+        assertEquals("This ride has already arrived.", rerouter.addStop(lunch))
+        assertEquals(1, requests.size)
+        assertTrue(ridden.isEmpty())
     }
 }

@@ -3,12 +3,14 @@ package com.radr.app.data.navigation
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteManeuver
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.joinLegs
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarJson
+import com.radr.offline.valhalla.BicycleCostingOptions
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.MotorcycleCostingOptions
 import com.radr.offline.valhalla.RideStyle
@@ -19,6 +21,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.math.roundToInt
+
+// Valhalla reads 0 as "avoid where possible", and leaves an option that is not sent at its own default.
+internal fun MotorcycleCostingOptions?.avoiding(avoid: RouteAvoid): MotorcycleCostingOptions? = if (!avoid.any) this else (this ?: MotorcycleCostingOptions()).let {
+    it.copy(
+        useHighways = if (avoid.highways) 0.0 else it.useHighways,
+        useTolls = if (avoid.tolls) 0.0 else it.useTolls,
+        useFerry = if (avoid.ferries) 0.0 else it.useFerry,
+    )
+}
+
+// Bicycles are never sent down motorways and pay no tolls, so only ferries are a choice.
+internal fun BicycleCostingOptions?.avoiding(avoid: RouteAvoid): BicycleCostingOptions? =
+    if (avoid.ferries) (this ?: BicycleCostingOptions()).copy(useFerry = 0.0) else this
 
 object ValhallaRouteCodec {
 
@@ -66,12 +81,17 @@ object ValhallaRouteCodec {
         originHeadingDegrees: Double? = null,
         rideStyle: RideStyle = RideStyle.BALANCED,
         stops: List<RouteStop> = emptyList(),
+        avoid: RouteAvoid = RouteAvoid(),
     ): String = ValhallaRouteRequest(
         origin = LatLon(origin.latitude, origin.longitude),
         destination = LatLon(destination.latitude, destination.longitude),
         costing = if (profile == RiderProfile.BICYCLE) ValhallaCosting.BICYCLE else ValhallaCosting.MOTORCYCLE,
         originHeadingDegrees = originHeadingDegrees,
-        costingOptions = if (profile == RiderProfile.MOTORCYCLE) MotorcycleCostingOptions.forStyle(rideStyle) else null,
+        costingOptions = when (profile) {
+            RiderProfile.MOTORCYCLE -> MotorcycleCostingOptions.forStyle(rideStyle).avoiding(avoid)
+            RiderProfile.BICYCLE -> (null as BicycleCostingOptions?).avoiding(avoid)
+            RiderProfile.UNKNOWN -> (null as MotorcycleCostingOptions?).avoiding(avoid)
+        },
         stops = stops.map { LatLon(it.point.latitude, it.point.longitude) },
     ).toJson()
 

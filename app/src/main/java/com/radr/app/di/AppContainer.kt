@@ -52,6 +52,7 @@ import com.radr.app.navigation.NavigationService
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.sidecar.SidecarStatePublisher
 import com.radr.app.sidecar.WearablePhoneSidecarTransport
+import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.OfflineValhallaRouter
 import com.radr.offline.valhalla.ValhallaTileSource
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +91,7 @@ class AppContainer(
     val liveLocations: LocationProvider = FusedLocationProviderAdapter(context.applicationContext),
     sidecar: PhoneSidecarTransport? = null,
     routing: RoutingProvider? = null,
+    onlinePlaces: Geocoder? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -189,9 +191,11 @@ class AppContainer(
         primary = SqliteGeocoder(installedPlaces::search),
         fallback = pmtilesPlaces,
     )
+    val placeAreas: suspend (GeoPoint) -> String? = { installedPlaces.areaAt(LatLon(it.latitude, it.longitude)) }
     val nearbyPlaces = NearbyPlaces(installedPlaces::nearest)
     val geocoder = OfflineFirstGeocoder(
         online = when {
+            onlinePlaces != null -> onlinePlaces
             stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
             backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
             else -> null

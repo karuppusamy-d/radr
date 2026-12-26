@@ -20,8 +20,11 @@ import com.radr.app.map.RadrMapLayers.LABELS_PLACES
 import com.radr.app.map.RadrMapLayers.LABELS_ROADS
 import com.radr.app.map.RadrMapLayers.LANDUSE
 import com.radr.app.map.RadrMapLayers.PMTILES_BOUNDS
+import com.radr.app.map.RadrMapLayers.PLACE_NAMES
 import com.radr.app.map.RadrMapLayers.POIS
+import com.radr.app.map.RadrMapLayers.POI_NAMES
 import com.radr.app.map.RadrMapLayers.RASTER_BASEMAP
+import com.radr.app.map.RadrMapLayers.RESULT_PINS
 import com.radr.app.map.RadrMapLayers.RIDER
 import com.radr.app.map.RadrMapLayers.RIDER_HALO
 import com.radr.app.map.RadrMapLayers.ROADS_MAJOR
@@ -35,10 +38,14 @@ import com.radr.app.map.RadrMapLayers.SOURCE_OPENFREEMAP
 import com.radr.app.map.RadrMapLayers.SOURCE_PMTILES_BOUNDS
 import com.radr.app.map.RadrMapLayers.SOURCE_PROTOMAPS
 import com.radr.app.map.RadrMapLayers.SOURCE_RASTER
+import com.radr.app.map.RadrMapLayers.SOURCE_RESULTS
 import com.radr.app.map.RadrMapLayers.SOURCE_RIDER
 import com.radr.app.map.RadrMapLayers.SOURCE_ROUTE
 import com.radr.app.map.RadrMapLayers.SOURCE_SAVED_PINS
+import com.radr.app.map.RadrMapLayers.SOURCE_SELECTED
 import com.radr.app.map.RadrMapLayers.SOURCE_STOPS
+import com.radr.app.map.RadrMapLayers.SELECTED_PIN
+import com.radr.app.map.RadrMapLayers.STOP_LETTERS
 import com.radr.app.map.RadrMapLayers.STOP_PINS
 import com.radr.app.map.RadrMapLayers.WATER
 import com.radr.app.map.RadrMapLayers.WATER_LINES
@@ -70,6 +77,13 @@ object OfflineMapStyleBuilder {
         "restaurant", "fast_food", "cafe", "food_court", "hotel", "motel", "guest_house", "hostel", "atm", "bank",
     )
     const val STREET_POI_MIN_ZOOM: Int = 15
+    const val POI_NAME_MIN_ZOOM: Int = 15
+
+    // Named now and then, but nobody rides to them, and they would crowd out shops and landmarks.
+    val UNNAMED_POI_KINDS: List<String> = listOf(
+        "bench", "waste_basket", "recycling", "post_box", "bollard", "gate", "lift_gate", "traffic_signals", "crossing", "speed_camera",
+        "level_crossing", "railway_crossing", "street_lamp", "power_tower", "power_pole", "telephone", "bus_stop",
+    )
 
     // Real OSM hazard points in the offline data; speed_camera is absent today and is listed only so it renders if an archive carries it.
     val HAZARD_POI_KINDS: List<String> = listOf("speed_camera", "traffic_signals", "level_crossing", "railway_crossing")
@@ -126,7 +140,7 @@ object OfflineMapStyleBuilder {
                 }
                 vectorSources.forEach { put(it.sourceId, it.json) }
                 if (vectorSources.isNotEmpty()) put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
-                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_STOPS, SOURCE_DESTINATION, SOURCE_RIDER).forEach {
+                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_STOPS, SOURCE_DESTINATION, SOURCE_RESULTS, SOURCE_SELECTED, SOURCE_RIDER).forEach {
                     put(it, emptyGeoJsonSource())
                 }
             }
@@ -193,7 +207,7 @@ object OfflineMapStyleBuilder {
 
     private class LayerLook(val spec: MapRenderSpec, val tokens: ThemeTokens) {
         fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RadrMapLayers.baseId(id), tokens)) { "No token paint for $id" }
-        fun visible(id: String) = RadrMapLayers.overlayFor(id)?.let(spec::shows) ?: true
+        fun visible(id: String) = RadrMapLayers.isShown(id, spec.overlays) ?: true
     }
 
     private fun layers(
@@ -308,6 +322,8 @@ object OfflineMapStyleBuilder {
                 expr("all", expr("has", "name"), kindIn(listOf("highway", "major_road", "medium_road", "minor_road"))),
                 name, look,
             ),
+            placeNames(source, "pois", "kind", expr("coalesce", get("min_zoom"), 16), name, look),
+            poiNames(source, "pois", "kind", expr("coalesce", get("min_zoom"), 16), name, look),
             placeLabels(
                 source, "places",
                 expr("<=", expr("coalesce", get("min_zoom"), 0), expr("zoom")),
@@ -371,6 +387,8 @@ object OfflineMapStyleBuilder {
                 expr("all", expr("has", "name"), classIn(listOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"))),
                 name, look,
             ),
+            placeNames(source, "poi", "subclass", expr("coalesce", get("rank"), 99), name, look),
+            poiNames(source, "poi", "subclass", expr("coalesce", get("rank"), 99), name, look),
             // These tiles carry no per-place zoom, so smaller places wait for closer views as they do in the regions.
             placeLabels(
                 source, "place",
@@ -458,6 +476,38 @@ object OfflineMapStyleBuilder {
         ) { text(look.paint(id), haloWidth = 1.4) }
     }
 
+    // Fuel, food and other rider stops already have a dot, so only their name is added below it.
+    private fun poiNames(source: VectorSource, sourceLayer: String, kindKey: String, order: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
+        val id = RadrMapLayers.idFor(POI_NAMES, source.tag)
+        val filter = expr("all", expr("has", "name"), expr("match", get(kindKey), RIDER_POI_KINDS, true, false))
+        return layer(id, "symbol", look.visible(id), source.sourceId, sourceLayer, POI_NAME_MIN_ZOOM, filter, layout = { nameBelowDot(name, order) }) {
+            text(look.paint(id), haloWidth = 1.4)
+        }
+    }
+
+    // Shops, landmarks and everything else with a name. The dot belongs to the label, so a name that does not fit leaves no dot behind.
+    private fun placeNames(source: VectorSource, sourceLayer: String, kindKey: String, order: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
+        val id = RadrMapLayers.idFor(PLACE_NAMES, source.tag)
+        val filter = expr("all", expr("has", "name"), expr("match", get(kindKey), RIDER_POI_KINDS + UNNAMED_POI_KINDS, false, true))
+        return layer(
+            id, "symbol", look.visible(id), source.sourceId, sourceLayer, POI_NAME_MIN_ZOOM, filter,
+            layout = {
+                put("icon-image", RadrMapLayers.IMAGE_PLACE_DOT)
+                nameBelowDot(name, order)
+            },
+        ) { text(look.paint(id), haloWidth = 1.4) }
+    }
+
+    private fun JsonObjectBuilder.nameBelowDot(name: JsonElement, order: JsonElement) {
+        put("text-field", name)
+        put("text-font", expr(RadrMapLayers.FONT_REGULAR))
+        put("text-size", 11)
+        put("text-max-width", 8)
+        put("text-anchor", "top")
+        put("text-offset", expr(0, 0.7))
+        put("symbol-sort-key", order)
+    }
+
     private fun placeLabels(
         source: VectorSource,
         sourceLayer: String,
@@ -481,8 +531,11 @@ object OfflineMapStyleBuilder {
 
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
-        layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 5.5, strokeWidth = 3) },
+        layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 10, strokeWidth = 2.5) },
+        iconLayer(STOP_LETTERS, SOURCE_STOPS, expr("concat", RadrMapLayers.IMAGE_STOP_LETTER_PREFIX, get(RadrMapLayers.PROP_LETTER)), anchor = "center"),
         layer(DESTINATION_PIN, "circle", true, SOURCE_DESTINATION) { marker(look.paint(DESTINATION_PIN), radius = 8, strokeWidth = 2.5) },
+        layer(RESULT_PINS, "circle", true, SOURCE_RESULTS) { marker(look.paint(RESULT_PINS), radius = 8, strokeWidth = 2.5) },
+        iconLayer(SELECTED_PIN, SOURCE_SELECTED, JsonPrimitive(RadrMapLayers.IMAGE_SELECTED), anchor = "bottom"),
         layer(RIDER_HALO, "circle", true, SOURCE_RIDER) {
             val halo = look.paint(RIDER_HALO)
             put("circle-radius", 15)
@@ -510,6 +563,17 @@ object OfflineMapStyleBuilder {
             },
         ) {},
     )
+
+    private fun iconLayer(id: String, source: String, image: JsonElement, anchor: String): JsonObject =
+        layer(
+            id, "symbol", true, source,
+            layout = {
+                put("icon-image", image)
+                put("icon-anchor", anchor)
+                put("icon-allow-overlap", true)
+                put("icon-ignore-placement", true)
+            },
+        ) {}
 
     private fun buildingsLayer(
         source: VectorSource,

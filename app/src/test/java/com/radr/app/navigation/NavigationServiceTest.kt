@@ -7,17 +7,28 @@ import android.content.Intent
 import android.os.Looper
 import com.radr.app.RadrApplication
 import com.radr.app.data.navigation.ActiveRouteStore
+import com.radr.app.data.navigation.NearbyPlace
+import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.di.AppContainer
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RideLeft
+import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.domain.navigation.on
+import com.radr.app.map.MapTap
 import com.radr.app.sidecar.PhoneSidecarTransport
+import com.radr.app.ui.RadrAppViewModel
+import com.radr.app.ui.SelectedPlace
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
@@ -29,9 +40,14 @@ import com.radr.core.protocol.ThemeId
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchCommandPayload
 import com.radr.offline.valhalla.RideStyle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,6 +107,7 @@ class FakeRouting : RoutingProvider {
     val requestedStops = CopyOnWriteArrayList<List<String>>()
 
     @Volatile var fails = false
+    @Volatile var pause: CompletableDeferred<Unit>? = null
 
     override suspend fun computeRoute(
         origin: GeoPoint,
@@ -100,10 +117,26 @@ class FakeRouting : RoutingProvider {
         originHeadingDegrees: Double?,
         rideStyle: RideStyle,
         stops: List<RouteStop>,
+        avoid: RouteAvoid,
     ): Result<NavigationRoute> {
         requestedStops += stops.map { it.label }
+        val id = "new-${requestedStops.size}"
+        pause?.await()
         if (fails) return Result.failure(IOException("No road there."))
-        return Result.success(ReplayNavigationEngine.sampleRoute(profile).copy(routeId = "new-${requestedStops.size}", stops = stops))
+        return Result.success(ReplayNavigationEngine.sampleRoute(profile).copy(routeId = id, stops = stops))
+    }
+}
+
+// An online result has no position until it is looked up.
+class FakeOnlinePlaces : Geocoder {
+    @Volatile var answer = CompletableDeferred<Result<GeoPoint>>()
+    @Volatile var lookups = 0
+
+    override suspend fun search(query: String, focusPoint: GeoPoint?): Result<List<SearchResult>> = Result.success(emptyList())
+
+    override suspend fun locate(result: SearchResult): Result<GeoPoint> {
+        lookups += 1
+        return answer.await()
     }
 }
 
@@ -111,8 +144,9 @@ class TestRadrApplication : RadrApplication() {
     val gps = FakeGps()
     val watch = FakeWatch()
     val routing = FakeRouting()
+    val onlinePlaces = FakeOnlinePlaces()
 
-    override fun createContainer() = AppContainer(this, liveLocations = gps, sidecar = watch, routing = routing)
+    override fun createContainer() = AppContainer(this, liveLocations = gps, sidecar = watch, routing = routing, onlinePlaces = onlinePlaces)
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -125,6 +159,7 @@ class NavigationServiceTest {
     private val farAway = GeoPoint(13.0700, 80.2400)
     private lateinit var controller: ServiceController<NavigationService>
     private var startId = 0
+    private val watching = mutableListOf<Job>()
 
     private val savedRoute get() = ActiveRouteStore(app).load()
     private val notifications get() = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -138,12 +173,14 @@ class NavigationServiceTest {
         runBlocking {
             app.container.settingsRepository.setWatchFreeRoamMap(false)
             app.container.settingsRepository.setUnitSystem(UnitSystem.METRIC)
+            app.container.settingsRepository.setMotionLockout(true)
         }
         controller = Robolectric.buildService(NavigationService::class.java).create()
     }
 
     @After
     fun tearDown() {
+        watching.forEach { it.cancel() }
         controller.destroy()
     }
 
@@ -294,6 +331,236 @@ class NavigationServiceTest {
     }
 
     @Test
+    fun `a stop the rider has been to is no longer part of the ride on screen`() {
+        val cafe = route.maneuvers[0].copy(maneuverType = ManeuverType.ARRIVE)
+        startRide(route.copy(maneuvers = listOf(cafe, route.maneuvers[1]), stops = listOf(RouteStop(cafe.location, "Cafe"))))
+        val screen = RadrAppViewModel(app)
+        app.gps.at(start)
+        await("the stop on screen") { screen.rideRoute.value?.stops?.map { it.label } == listOf("Cafe") }
+
+        app.gps.at(cafe.location)
+
+        await("the stop to be done") { screen.rideRoute.value?.stops?.isEmpty() == true }
+        assertEquals(route.geometry, screen.rideRoute.value?.geometry)
+    }
+
+    @Test
+    fun `the app can be opened while the ride is already moving`() {
+        startRide()
+        ride(speedMps = 10.0)
+        // A crash in the screen's own coroutines closes the app, but a test only sees it here.
+        val main = Thread.currentThread()
+        val before = main.uncaughtExceptionHandler
+        var crash: Throwable? = null
+        main.setUncaughtExceptionHandler { _, thrown -> crash = thrown }
+
+        val screen = try {
+            screen()
+        } finally {
+            main.uncaughtExceptionHandler = before
+        }
+
+        assertNull(crash)
+        assertTrue(screen.isMotionLocked.value)
+        assertNull(screen.place.value)
+    }
+
+    @Test
+    fun `a nearby button at speed leaves the ride bar and the map alone`() {
+        startRide()
+        val screen = screen()
+        ride(speedMps = 10.0)
+        await("the motion lock") { screen.isMotionLocked.value }
+
+        val said = saidBy(screen) { screen.openNearby(NearbyPlace.FUEL) }
+
+        assertNull(screen.nearby.value)
+        assertEquals(NearbyPlaces.MOVING_MESSAGE, said)
+    }
+
+    @Test
+    fun `Go here instead ends the ride only once the new route is there`() {
+        startRide()
+        val screen = screen()
+        ride(speedMps = 0.0)
+        app.routing.fails = true
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+        screen.goToPlaceInstead()
+        await("the failed route") { app.routing.requestedStops.size == 1 && screen.plan.value.destination == null }
+        assertNull("the ride goes on", shadowOf(app).nextStartedService)
+
+        app.routing.fails = false
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+        screen.goToPlaceInstead()
+        await("the new route") { screen.plan.value.route != null }
+        deliver(shadowOf(app).nextStartedService)
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals("Cafe", screen.plan.value.label)
+    }
+
+    @Test
+    fun `without a position Go here instead leaves the ride alone`() {
+        startRide()
+        val screen = screen()
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+
+        val said = saidBy(screen, skip = 1) { screen.goToPlaceInstead() }
+
+        assertEquals("No route found to Cafe. Your ride goes on.", said)
+        assertNull(screen.plan.value.destination)
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test
+    fun `a rider who sets off before the new route is there keeps the ride`() = keepsTheRide { }
+
+    @Test
+    fun `stopping again before the new route is there keeps the ride too`() = keepsTheRide { ride(speedMps = 0.0) }
+
+    @Test
+    fun `setting off keeps the ride with the motion lockout off`() {
+        runBlocking { app.container.settingsRepository.setMotionLockout(false) }
+        keepsTheRide { }
+    }
+
+    @Test
+    fun `setting off during a lookup keeps the ride with the motion lockout off`() {
+        runBlocking { app.container.settingsRepository.setMotionLockout(false) }
+        startRide()
+        val screen = screen()
+        ride(speedMps = 0.0)
+        await("the setting") { !screen.settings.value.motionLockout }
+        screen.openSearchResult(SearchResult("1", "Cafe", "Cafe", null))
+        screen.goToPlaceInstead()
+        await("the lookup") { app.onlinePlaces.lookups == 1 }
+
+        ride(speedMps = 10.0)
+        ride(speedMps = 0.0)
+        val said = saidBy(screen) { app.onlinePlaces.answer.complete(Result.success(farAway)) }
+
+        assertEquals("You set off, so your ride goes on.", said)
+        assertTrue(app.routing.requestedStops.isEmpty())
+        assertNull(shadowOf(app).nextStartedService)
+    }
+
+    private fun keepsTheRide(then: () -> Unit) {
+        startRide()
+        val screen = screen()
+        ride(speedMps = 0.0)
+        app.routing.pause = CompletableDeferred()
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+        screen.goToPlaceInstead()
+        await("the request") { app.routing.requestedStops.size == 1 }
+
+        ride(speedMps = 10.0)
+        then()
+        app.routing.pause!!.complete(Unit)
+
+        await("the change to be dropped") { screen.plan.value.destination == null }
+        assertNull(shadowOf(app).nextStartedService)
+        assertTrue(NavigationService.isRunning.value)
+    }
+
+    @Test
+    fun `a rider who sets off during a lookup gets the stop they added, but not a new destination`() {
+        startRide()
+        val screen = screen()
+        fun lookUp(action: () -> Unit) {
+            ride(speedMps = 0.0)
+            await("the rider to stop") { !screen.isMotionLocked.value }
+            val before = app.onlinePlaces.lookups
+            app.onlinePlaces.answer = CompletableDeferred()
+            screen.openSearchResult(SearchResult("1", "Cafe", "Cafe", null))
+            action()
+            await("the lookup") { app.onlinePlaces.lookups == before + 1 }
+            ride(speedMps = 10.0)
+            await("the sheet to close") { screen.place.value == null }
+            app.onlinePlaces.answer.complete(Result.success(farAway))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        lookUp(screen::goToPlaceInstead)
+        assertTrue(app.routing.requestedStops.isEmpty())
+        assertNull(shadowOf(app).nextStartedService)
+
+        lookUp(screen::addPlaceAsStop)
+        assertEquals(NavigationService.ACTION_ADD_STOP, shadowOf(app).nextStartedService?.action)
+    }
+
+    @Test
+    fun `a stop found online that is already on the trip is not added again`() {
+        val screen = screen()
+        app.gps.at(start, speedMps = 0.0)
+        screen.planRouteTo(farAway, "Beach")
+        await("the route") { screen.plan.value.route != null }
+        val planned = screen.plan.value
+
+        screen.chooseStop(true)
+        app.onlinePlaces.answer.complete(Result.success(farAway))
+        val said = saidBy(screen) { screen.openSearchResult(SearchResult("1", "Beach", "Beach", null)) }
+
+        assertEquals("Beach is already on this trip.", said)
+        await("the route to come back") { screen.plan.value == planned }
+        assertEquals(1, app.routing.requestedStops.size)
+    }
+
+    @Test
+    fun `leaving a search result on the map does not fill the next search`() {
+        val screen = screen()
+        screen.search("Marina")
+        idleFor(1_000)
+        await("results") { screen.search.value.results.isNotEmpty() }
+
+        screen.openSearchResult(screen.search.value.results.first())
+        screen.closePlace()
+        assertEquals("Back shows them again", "Marina", screen.search.value.query)
+
+        screen.openSearchResult(screen.search.value.results.first())
+        screen.onMapTap(MapTap(farAway), emptyList())
+        assertNull(screen.place.value)
+        assertEquals("", screen.search.value.query)
+    }
+
+    @Test
+    fun `a new route shows all its stops until its first position`() {
+        val stops = listOf(RouteStop(start, "Cafe"), RouteStop(end, "Fuel"))
+        val ride = route.copy(stops = stops)
+        assertEquals(stops, null.on(ride).stops)
+        assertEquals(RideLeft(ride.routeId, null, stops), RideLeft("old", 900, emptyList()).on(ride))
+        assertEquals(400 to stops.drop(1), RideLeft(ride.routeId, 400, stops.drop(1)).on(ride).let { it.meters to it.stops })
+    }
+
+    // The next turn of this U-shaped road is 3 km away in a straight line and 13 km by road.
+    @Test
+    fun `parking beside the road keeps the distance still to ride`() {
+        val road = listOf(GeoPoint(13.00, 80.20), GeoPoint(13.05, 80.20), GeoPoint(13.05, 80.23), GeoPoint(13.00, 80.23))
+        startRide(route.copy(geometry = road, maneuvers = listOf(route.maneuvers.last().copy(location = road.last(), distanceFromStartMeters = 14_000))))
+        app.gps.at(GeoPoint(13.002, 80.20))
+        await("the ride to begin") { NavigationService.rideLeft.value?.meters != null }
+        val left = NavigationService.rideLeft.value!!.meters!!
+        assertTrue("$left", left > 13_000)
+
+        app.gps.at(GeoPoint(13.002, 80.1994), speedMps = 0.0)
+        await("the rider to be off the route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        assertTrue("${NavigationService.liveTick.value}", NavigationService.liveTick.value!!.remainingDistanceMeters!! < 4_000)
+        assertEquals(left, NavigationService.rideLeft.value?.meters)
+    }
+
+    @Test
+    fun `adding a stop to a replay says why nothing changed`() {
+        startRide(live = false)
+        val notices = CopyOnWriteArrayList<String>()
+        val listening = Thread { runBlocking { notices += NavigationService.notices.first() } }.apply { start() }
+        await("a listener") { listening.state == Thread.State.WAITING || listening.state == Thread.State.TIMED_WAITING }
+
+        NavigationService.addStop(app, RouteStop(farAway, "Fuel"))
+        deliver(shadowOf(app).nextStartedService)
+
+        await("the reason") { notices.isNotEmpty() }
+        assertEquals("A replay keeps its own route, so it cannot take a new stop.", notices.single())
+    }
+
+    @Test
     fun `a ride ends itself 30 seconds after arriving and leaves an arrival notification`() {
         startRide()
         arrive()
@@ -412,12 +679,37 @@ class NavigationServiceTest {
         await("miles") { NavigationService.liveTick.value?.unitSystem == UnitSystem.IMPERIAL }
     }
 
-    private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false): Intent {
-        NavigationService.startNavigation(app, ride, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true, ttsEnabled = voice, useLiveGps = true)
+    private fun screen() = RadrAppViewModel(app).also {
+        it.onLocationPermission(true)
+        // The screen always watches these, which keeps them up to date.
+        watching += Job()
+        CoroutineScope(Dispatchers.Main + watching.last()).launch { it.currentFix.collect {} }
+        shadowOf(Looper.getMainLooper()).idle()
+        while (shadowOf(app).nextStartedService != null) Unit
+    }
+
+    private fun ride(speedMps: Double) {
+        app.gps.at(start, speedMps)
+        await("the speed") { NavigationService.currentSpeedKmh.value == (speedMps * 3.6).toInt() && NavigationService.liveTick.value != null }
+    }
+
+    // The first message after [skip] others.
+    private fun saidBy(screen: RadrAppViewModel, skip: Int = 0, action: () -> Unit): String {
+        val said = CopyOnWriteArrayList<String>()
+        watching += Job()
+        CoroutineScope(Dispatchers.Main + watching.last()).launch { screen.messages.collect { said += it } }
+        shadowOf(Looper.getMainLooper()).idle()
+        action()
+        await("a message") { said.size > skip }
+        return said[skip]
+    }
+
+    private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false, live: Boolean = true): Intent {
+        NavigationService.startNavigation(app, ride, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true, ttsEnabled = voice, useLiveGps = live)
         return shadowOf(app).nextStartedService
     }
 
-    private fun startRide(ride: NavigationRoute = route, voice: Boolean = false) = deliver(startIntent(ride, voice))
+    private fun startRide(ride: NavigationRoute = route, voice: Boolean = false, live: Boolean = true) = deliver(startIntent(ride, voice, live))
 
     private fun arrive() {
         app.gps.at(start)

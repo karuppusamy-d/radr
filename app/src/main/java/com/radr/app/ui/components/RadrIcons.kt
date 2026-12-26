@@ -135,5 +135,24 @@ object RadrIcons {
         )
     }
     val Moon by lazy { icon("moon", "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z") }
+    val Share by lazy { icon("share", circle(18f, 5f, 3f), circle(6f, 12f, 3f), circle(18f, 19f, 3f), "M8.6 13.5l6.8 4", "M15.4 6.5l-6.8 4") }
+    val Directions by lazy { icon("directions", "M12 2l10 10-10 10L2 12z", "M9 15v-3a1 1 0 0 1 1-1h5", "M13 8.5l2.5 2.5L13 13.5") }
+    val Grip by lazy { icon("grip", line(5f, 9f, 19f, 9f), line(5f, 15f, 19f, 15f)) }
+    val Options by lazy { icon("options", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6") }
+    val Copy by lazy { icon("copy", "M9 9h12v12H9z", "M5 15H3V3h12v2") }
+    val File by lazy { icon("file", "M14 2H6v20h12V6z", "M14 2v4h4") }
+    val Send by lazy { icon("send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4z") }
+    val VolumeOff by lazy { icon("volume_off", poly("11 5 6 9 2 9 2 15 6 15 11 19 11 5", true), line(22f, 9f, 16f, 15f), line(16f, 9f, 22f, 15f)) }
+    val Overview by lazy { icon("overview", circle(6f, 18.5f, 2.5f), circle(18f, 5.5f, 2.5f), "M8.5 18.5H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5") }
+    val Skip by lazy { icon("skip", poly("5 4 15 12 5 20 5 4", true), line(19f, 5f, 19f, 19f)) }
+    val ChevronUp by lazy { icon("chevron_up", poly("18 15 12 9 6 15")) }
+    val ChevronDown by lazy { icon("chevron_down", poly("6 9 12 15 18 9")) }
+    val Cube by lazy { icon("cube", "M12 2L3 7v10l9 5 9-5V7z", "M3 7l9 5 9-5", "M12 12v10") }
+    val Names by lazy { icon("names", "M4 6V4h16v2", "M12 4v16", "M9 20h6") }
+    val Hazard by lazy { icon("hazard", "M12 3L2 20h20z", "M12 10v4", "M12 17v.1") }
+    val Frame by lazy { icon("frame", "M4 8V4h4", "M16 4h4v4", "M20 16v4h-4", "M8 20H4v-4") }
+    val Motorcycle by lazy { icon("motorcycle", circle(5f, 15.5f, 3.5f), circle(19f, 15.5f, 3.5f), "M5 15.5h6l4-5H8", "M19 15.5L15 6h-3") }
+    val Bicycle by lazy { icon("bicycle", circle(5.5f, 16.5f, 3.5f), circle(18.5f, 16.5f, 3.5f), "M5.5 16.5L9 9h6l3.5 7.5", "M9 9l3 7.500L15 9", "M8 6h3", "M15 9l-1-3h3") }
+    val Fuel by lazy { icon("fuel", "M5 21V4h9v17", "M3 21h13", "M5 11h9", "M14 8l4 3v6a1.5 1.5 0 0 0 3 0V9l-3-3") }
     val Lock by lazy { icon("lock", "M5 11h14v10H5z", "M7 11V7a5 5 0 0 1 10 0v4") }
 }

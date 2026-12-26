@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,13 +55,15 @@ import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.style.layers.TransitionOptions
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 
 data class RiderMarker(val point: GeoPoint, val headingDegrees: Double?)
 
 private const val FOLLOW_ZOOM = 16.5
+private const val PLACE_ZOOM = 15.5
 private const val TILT_3D_DEGREES = 58.0
-private const val TILT_FIT_ZOOM_OUT = 0.8
+private const val TILT_FIT_ZOOM_OUT = 0.5
 private const val CAMERA_EASE_MS = 650
 private const val FOLLOW_EASE_MS = 900
 private const val FOLLOW_STEPS = 10
@@ -75,16 +79,29 @@ private data class CameraInsets(val left: Double, val top: Double, val right: Do
     fun toArray(): DoubleArray = doubleArrayOf(left, top, right, bottom)
 }
 
+// Which way the map is turned. Only the compass reads it, so turning the map does not redraw the whole screen.
+@Stable
+class MapBearing {
+    var degrees by mutableFloatStateOf(0f)
+}
+
+internal fun isTurned(degrees: Float): Boolean = (((degrees % 360f) + 360f) % 360f).let { it > TURNED_DEGREES && it < 360f - TURNED_DEGREES }
+
+private const val TURNED_DEGREES = 1f
+
+private enum class Resting { RIDER, ROUTE, FOCUS }
+
 // Camera bookkeeping that must survive recomposition without causing one.
-private class CameraMemory(var handledRecenter: Int) {
+private class CameraMemory(var handledRecenter: Int, var handledNorth: Int, var handledOverview: Int) {
     var styleGeneration = 0
     var lastFittedRoute: List<GeoPoint>? = null
     var cameraPlaced = false
     // A region-wide fit is only a placeholder until the first GPS fix arrives.
     var placedOnRegionOnly = false
-    // True while the idle camera still sits where we put it, on the rider.
-    var restingOnRider = false
-    var restingOnRoute = false
+    // What the camera was last put on, until the rider moves the map. A sheet that changes height moves that back into view.
+    var restingOn: Resting? = null
+    var focused = false
+    var focusedOn: List<GeoPoint>? = null
     // The padding and tilt of the last follow move, which steps need to already be in place.
     var followFraming: Pair<CameraInsets, Double>? = null
     var midStep = false
@@ -134,14 +151,22 @@ fun MapLibreHudView(
     rider: RiderMarker?,
     followRider: Boolean,
     cameraPadding: PaddingValues,
-    onMapLongClick: (GeoPoint) -> Unit,
+    onMapLongClick: (MapTap) -> Unit,
     modifier: Modifier = Modifier,
     stopPins: List<GeoPoint> = emptyList(),
     recenterRequests: Int = 0,
     onUserPannedMap: () -> Unit = {},
     navigating: Boolean = false,
-    // Off where nothing covers the corner it draws in.
-    showCompass: Boolean = true,
+    // Null where the map cannot be tapped, such as above the lock screen.
+    onMapClick: ((MapTap) -> Unit)? = null,
+    resultPins: List<GeoPoint> = emptyList(),
+    selectedPin: GeoPoint? = null,
+    // Moves the map to these places when they change: one is centred, several are fitted.
+    focus: List<GeoPoint> = emptyList(),
+    northUp: Boolean = false,
+    northRequests: Int = 0,
+    overviewRequests: Int = 0,
+    bearing: MapBearing? = null,
     // Pauses MapLibre GL rendering when fully occluded by Turn-Only or the route-only fallback.
     paused: Boolean = false,
     followMotion: DimMapMotion = DimMapMotion.SMOOTH,
@@ -152,6 +177,7 @@ fun MapLibreHudView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
+    val latestClick by rememberUpdatedState(onMapClick)
     val latestLongClick by rememberUpdatedState(onMapLongClick)
     val latestUserPanned by rememberUpdatedState(onUserPannedMap)
     val latestSpec by rememberUpdatedState(spec)
@@ -173,7 +199,7 @@ fun MapLibreHudView(
             .foregroundLoadColor(backgroundArgb)
         MapView(context, options).apply { onCreate(null) }
     }
-    val memory = remember { CameraMemory(handledRecenter = recenterRequests) }
+    val memory = remember { CameraMemory(recenterRequests, northRequests, overviewRequests) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
 
@@ -235,28 +261,29 @@ fun MapLibreHudView(
         syncMapRenderState()
     }
 
-    LaunchedEffect(map, showCompass) {
-        map?.uiSettings?.isCompassEnabled = showCompass
-    }
-
     DisposableEffect(mapView) {
         var disposed = false
         mapView.getMapAsync { readyMap ->
             if (disposed) return@getMapAsync
             readyMap.uiSettings.isLogoEnabled = false
             readyMap.uiSettings.isAttributionEnabled = false
-            readyMap.uiSettings.isCompassEnabled = showCompass
+            readyMap.uiSettings.isCompassEnabled = false
             readyMap.cameraPosition = lastCamera ?: CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
-                latestLongClick(GeoPoint(latLng.latitude, latLng.longitude))
+                latestLongClick(readyMap.tapAt(latLng, mapView, density.density, withPlace = false))
                 true
             }
+            readyMap.addOnMapClickListener { latLng ->
+                val click = latestClick ?: return@addOnMapClickListener false
+                click(readyMap.tapAt(latLng, mapView, density.density))
+                true
+            }
+            readyMap.addOnCameraMoveListener { bearing?.degrees = readyMap.cameraPosition.bearing.toFloat() }
             readyMap.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     memory.cameraPlaced = true
                     memory.placedOnRegionOnly = false
-                    memory.restingOnRider = false
-                    memory.restingOnRoute = false
+                    memory.restingOn = null
                     latestUserPanned()
                 }
             }
@@ -302,8 +329,7 @@ fun MapLibreHudView(
         } else {
             Style.Builder().fromJson(OfflineMapStyleBuilder.buildStyleJson(files, current))
         }
-            .withImage(RadrMapLayers.IMAGE_RIDER_ARROW, RiderMarkerBitmaps.arrow(accent, density.density))
-            .withImage(RadrMapLayers.IMAGE_RIDER_DOT, RiderMarkerBitmaps.dot(accent, density.density))
+        RiderMarkerBitmaps.all(accent, density.density).forEach { (id, bitmap) -> builder.withImage(id, bitmap) }
         readyMap.setStyle(builder) { style ->
             if (generation == memory.styleGeneration) {
                 if (current.basemap.isExternalStyleJson) {
@@ -325,14 +351,18 @@ fun MapLibreHudView(
         }
     }
     LaunchedEffect(style, tokens.hudAccent) {
-        style?.let { MapStyleRuntime.updateRiderImages(it, tokens.hudAccent, density.density) }
+        style?.let { MapStyleRuntime.updateMarkerImages(it, tokens.hudAccent, density.density) }
     }
     LaunchedEffect(style, spec.overlays) { style?.let { MapStyleRuntime.applyOverlays(it, spec.overlays) } }
     LaunchedEffect(style, routeGeometry) { style?.let { MapStyleRuntime.setRoute(it, routeGeometry) } }
     LaunchedEffect(style, destinationPin) {
         style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_DESTINATION, listOfNotNull(destinationPin)) }
     }
-    LaunchedEffect(style, stopPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_STOPS, stopPins) } }
+    LaunchedEffect(style, stopPins) { style?.let { MapStyleRuntime.setStops(it, stopPins) } }
+    LaunchedEffect(style, resultPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_RESULTS, resultPins) } }
+    LaunchedEffect(style, selectedPin) {
+        style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SELECTED, listOfNotNull(selectedPin)) }
+    }
     LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
     LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
@@ -357,7 +387,7 @@ fun MapLibreHudView(
         if (fade != null && style?.isFullyLoaded == true) style.transition = fade
     }
 
-    LaunchedEffect(map, following, rider, insets, tilt, paused, followMotion) {
+    LaunchedEffect(map, following, rider, insets, tilt, paused, followMotion, northUp) {
         val readyMap = map ?: return@LaunchedEffect
         if (paused || !followRider || rider == null) return@LaunchedEffect
         val glide = shouldGlideToRider(memory.cameraPlaced, memory.placedOnRegionOnly)
@@ -366,7 +396,7 @@ fun MapLibreHudView(
         val framing = insets to tilt
         val framingInPlace = memory.followFraming == framing
         if (!framingInPlace) memory.followFraming = null
-        val target = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true)
+        val target = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true, northUp = northUp)
         val camera = CameraUpdateFactory.newCameraPosition(target)
         when (followMotion(followMotion, glide, framingInPlace)) {
             // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
@@ -395,20 +425,19 @@ fun MapLibreHudView(
         readyMap.animateCamera(CameraUpdateFactory.tiltTo(tilt), CAMERA_EASE_MS)
     }
 
-    LaunchedEffect(map, routeGeometry, following, navigating) {
+    LaunchedEffect(map, routeGeometry, following, navigating, focus.isEmpty()) {
         val readyMap = map ?: return@LaunchedEffect
         if (routeGeometry.size < 2) {
             memory.lastFittedRoute = null
             return@LaunchedEffect
         }
         // Only auto-fit in route preview; panning during active navigation must preserve the rider's viewport.
-        if (!shouldAutoFitRoute(routeGeometry.size, following, navigating, memory.lastFittedRoute == routeGeometry)) {
+        if (focus.isNotEmpty() || !shouldAutoFitRoute(routeGeometry.size, following, navigating, memory.lastFittedRoute == routeGeometry)) {
             return@LaunchedEffect
         }
         memory.lastFittedRoute = routeGeometry
         memory.cameraPlaced = true
-        memory.restingOnRider = false
-        memory.restingOnRoute = true
+        memory.restingOn = Resting.ROUTE
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
     }
 
@@ -427,7 +456,7 @@ fun MapLibreHudView(
                 )
                 memory.cameraPlaced = true
                 memory.placedOnRegionOnly = false
-                memory.restingOnRider = true
+                memory.restingOn = Resting.RIDER
             }
             currentRegion != null && (target == null || !currentRegion.contains(GeoPoint(target.latitude, target.longitude))) -> {
                 fitPoints(readyMap, currentRegion.outline, tilt, insets, 0.0, animate = false)
@@ -437,11 +466,52 @@ fun MapLibreHudView(
         }
     }
 
+    // The sheet that opens with a place gets its height a moment later, so the insets move the place again.
+    // A ride stops following only after the place opens, so that change has to bring the map to it too.
+    LaunchedEffect(map, focus, insets, following) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (focus.isEmpty()) {
+            // Closing a place shows the whole route again.
+            if (memory.focused && routeGeometry.size >= 2 && !navigating) {
+                memory.lastFittedRoute = routeGeometry
+                memory.restingOn = Resting.ROUTE
+                fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
+            }
+            memory.focused = false
+            memory.focusedOn = null
+            return@LaunchedEffect
+        }
+        val moved = memory.focusedOn == focus && memory.restingOn != Resting.FOCUS
+        if (following || moved) return@LaunchedEffect
+        memory.focused = true
+        memory.focusedOn = focus
+        memory.restingOn = Resting.FOCUS
+        memory.cameraPlaced = true
+        memory.placedOnRegionOnly = false
+        val single = focus.singleOrNull()
+        if (single != null) focusOn(readyMap, single, insets) else fitPoints(readyMap, focus, tilt, insets, fitMarginPx, animate = true)
+    }
+
+    LaunchedEffect(map, northRequests) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (northRequests == memory.handledNorth) return@LaunchedEffect
+        memory.handledNorth = northRequests
+        readyMap.animateCamera(CameraUpdateFactory.bearingTo(0.0), CAMERA_EASE_MS)
+    }
+
+    LaunchedEffect(map, overviewRequests) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (overviewRequests == memory.handledOverview) return@LaunchedEffect
+        memory.handledOverview = overviewRequests
+        memory.restingOn = Resting.ROUTE
+        fitPoints(readyMap, routeGeometry, 0.0, insets, fitMarginPx, animate = true)
+    }
+
     // A card opening at the bottom would otherwise cover the rider's own position.
     LaunchedEffect(map, insets) {
         val readyMap = map ?: return@LaunchedEffect
         val currentRider = rider ?: return@LaunchedEffect
-        if (following || !memory.restingOnRider) return@LaunchedEffect
+        if (following || memory.restingOn != Resting.RIDER) return@LaunchedEffect
         val camera = riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = false)
         val keepZoom = CameraPosition.Builder(camera).zoom(readyMap.cameraPosition.zoom).build()
         readyMap.easeCamera(CameraUpdateFactory.newCameraPosition(keepZoom), CAMERA_EASE_MS)
@@ -450,7 +520,7 @@ fun MapLibreHudView(
     // The route card gets its final height only after the route is drawn, and grows with each stop.
     LaunchedEffect(map, insets) {
         val readyMap = map ?: return@LaunchedEffect
-        if (!memory.restingOnRoute || !shouldAutoFitRoute(routeGeometry.size, following, navigating, alreadyFitted = false)) {
+        if (memory.restingOn != Resting.ROUTE || focus.isNotEmpty() || !shouldAutoFitRoute(routeGeometry.size, following, navigating, alreadyFitted = false)) {
             return@LaunchedEffect
         }
         fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
@@ -462,13 +532,12 @@ fun MapLibreHudView(
         memory.handledRecenter = recenterRequests
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
-        memory.restingOnRider = rider != null
-        memory.restingOnRoute = rider == null
+        memory.restingOn = if (rider != null) Resting.RIDER else Resting.ROUTE
         val currentRider = rider
         val currentRegion = region
         when {
             currentRider != null -> readyMap.easeCamera(
-                CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = followRider)),
+                CameraUpdateFactory.newCameraPosition(riderCamera(readyMap, currentRider, tilt, insets, alignToHeading = followRider, northUp = followRider && northUp)),
                 CAMERA_EASE_MS,
             )
             routeGeometry.size >= 2 -> fitPoints(readyMap, routeGeometry, tilt, insets, fitMarginPx, animate = true)
@@ -488,6 +557,8 @@ fun MapLibreHudView(
         }
     }
 
+    LaunchedEffect(map, bearing) { map?.let { bearing?.degrees = it.cameraPosition.bearing.toFloat() } }
+
     Box(modifier = modifier.background(Color(backgroundArgb))) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
     }
@@ -500,8 +571,9 @@ private fun riderCamera(
     tilt: Double,
     insets: CameraInsets,
     alignToHeading: Boolean,
+    northUp: Boolean = false,
 ): CameraPosition {
-    val heading = rider.headingDegrees?.takeIf { alignToHeading && it.isFinite() }
+    val heading = if (northUp) 0.0 else rider.headingDegrees?.takeIf { alignToHeading && it.isFinite() }
     return CameraPosition.Builder()
         .target(LatLng(rider.point.latitude, rider.point.longitude))
         .zoom(FOLLOW_ZOOM)
@@ -509,6 +581,16 @@ private fun riderCamera(
         .tilt(tilt)
         .padding(insets.toArray())
         .build()
+}
+
+// Keeps a closer zoom the rider already has, and never leaves the place under the sheet.
+private fun focusOn(map: MapLibreMap, place: GeoPoint, insets: CameraInsets) {
+    val camera = CameraPosition.Builder(map.cameraPosition)
+        .target(LatLng(place.latitude, place.longitude))
+        .zoom(map.cameraPosition.zoom.coerceAtLeast(PLACE_ZOOM))
+        .padding(insets.toArray())
+        .build()
+    map.easeCamera(CameraUpdateFactory.newCameraPosition(camera), CAMERA_EASE_MS)
 }
 
 // The first nine of ten equal moves that cover the second until the next GPS position.
@@ -527,6 +609,13 @@ private suspend fun stepCamera(map: MapLibreMap, target: CameraPosition) {
             delay(FOLLOW_STEP_MS)
         }
     }
+}
+
+internal fun tiltedBounds(north: Double, south: Double, east: Double, west: Double, tilt: Double): LatLngBounds {
+    val middle = (north + south) / 2
+    // Never quite flat, because a box without height has no fitting zoom.
+    val half = ((north - south) / 2 * cos(Math.toRadians(tilt))).coerceAtLeast(1e-7)
+    return LatLngBounds.from(middle + half, east, middle - half, west)
 }
 
 private fun fitPoints(
@@ -560,8 +649,8 @@ private fun fitPoints(
             (insets.right + marginPx).roundToInt(),
             (insets.bottom + marginPx).roundToInt(),
         )
-        // MapLibre sizes tilted fits as if flat, which crops the near end of long routes; fit flat, then back off for the tilt.
-        val flat = if (tilt > 0.0) map.getCameraForLatLngBounds(bounds, padding, 0.0, 0.0) else null
+        // MapLibre sizes tilted fits as if flat. Tilting shortens the view north to south, and the near end still needs some room to grow.
+        val flat = if (tilt > 0.0) map.getCameraForLatLngBounds(tiltedBounds(north, south, east, west, tilt), padding, 0.0, 0.0) else null
         if (flat != null) {
             CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder()
