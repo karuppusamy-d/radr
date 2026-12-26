@@ -1,7 +1,7 @@
 package com.radr.app.sidecar
 
-import com.radr.app.radar.RadarCorridor
-import com.radr.app.radar.RadarRoute
+import com.radr.core.hud.RadarCorridor
+import com.radr.core.hud.RadarRoute
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.SidecarConstants
@@ -97,7 +97,8 @@ class WatchSidecarStore(
     private var baseDistanceToManeuverMeters: Int? = null
     private var pendingRoute: RouteMetadataPayload? = null
     private var pendingCorridor: CorridorPayload? = null
-    private var localThemeHoldUntilMs: Long = Long.MIN_VALUE
+    private var themeHoldUntilMs: Long = Long.MIN_VALUE
+    private var lastTokensKey: String? = null
     private var screenModeEditedLocally: Boolean = false
     private var lastNavTickElapsedMs: Long? = null
     private var lastNavTickSessionId: String? = null
@@ -146,23 +147,14 @@ class WatchSidecarStore(
         val active = payload.activeTokens.sanitized()
         val choices = payload.themes.map { it.sanitized() }.distinctBy { it.id }.ifEmpty { ThemeCatalog.BUILT_IN }
         val key = payload.activeThemeKey.ifBlank { active.id }
-        localThemeHoldUntilMs = Long.MIN_VALUE
+        // Compared with the last colours, because the settings message may have switched the theme just before.
+        if (key != lastTokensKey) themeHoldUntilMs = monotonicClockMs() + THEME_HOLD_MS
+        lastTokensKey = key
         _uiState.value = _uiState.value.copy(
             themeKey = key,
             themeTokens = active,
             themeChoices = choices,
             themeId = ThemeCatalog.themeIdFor(key).takeIf { it != ThemeId.UNKNOWN } ?: _uiState.value.themeId,
-        )
-    }
-
-    // Optimistic local switch so NEXT THEME and HUD style respond before the phone echoes the change.
-    @Synchronized
-    fun selectThemeLocally(tokens: ThemeTokens) {
-        localThemeHoldUntilMs = monotonicClockMs() + LOCAL_THEME_HOLD_MS
-        _uiState.value = _uiState.value.copy(
-            themeKey = tokens.id,
-            themeTokens = tokens,
-            themeId = ThemeCatalog.themeIdFor(tokens.id).takeIf { it != ThemeId.UNKNOWN } ?: _uiState.value.themeId,
         )
     }
 
@@ -203,6 +195,8 @@ class WatchSidecarStore(
     ) {
         onSettings(settings)
         themeTokens?.let { onThemeTokens(it) }
+        // Saved colours are not a change the phone just made, so its first message still counts.
+        themeHoldUntilMs = Long.MIN_VALUE
         _uiState.value = _uiState.value.copy(
             screenMode = if (screenModeEditedLocally) _uiState.value.screenMode else screenMode,
             notificationPrompted = notificationPrompted,
@@ -245,8 +239,8 @@ class WatchSidecarStore(
     // Legacy phones only send a ThemeId; switch tokens unless the active key already maps to that id.
     private fun applyThemeIdLocked(themeId: ThemeId) {
         if (themeId == ThemeId.UNKNOWN) return
-        // Ticks queued before the phone handled our SET_THEME still carry the old id; do not flash back to it.
-        if (monotonicClockMs() < localThemeHoldUntilMs) return
+        // Ticks the phone queued before the theme changed still carry the old id; do not flash back to it.
+        if (monotonicClockMs() < themeHoldUntilMs) return
         val current = _uiState.value
         if (themeId == ThemeId.CUSTOM || ThemeCatalog.themeIdFor(current.themeKey) == themeId) {
             _uiState.value = current.copy(themeId = themeId)
@@ -486,6 +480,6 @@ class WatchSidecarStore(
     }
 
     private companion object {
-        const val LOCAL_THEME_HOLD_MS = 4_000L
+        const val THEME_HOLD_MS = 4_000L
     }
 }

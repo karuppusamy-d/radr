@@ -1,6 +1,9 @@
 package com.radr.app.ui.explore
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +93,7 @@ import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.DROPPED_PIN
@@ -122,6 +126,7 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.ride.IdleTouchClock
 import com.radr.app.ui.settings.AccountSummary
+import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.studio.hexColor
 import com.radr.app.ui.theme.LocalRadrColors
 import com.radr.app.ui.title
@@ -144,7 +149,8 @@ import okhttp3.Call
 data class ExploreUiState(
     val settings: RadrSettings,
     val spec: MapRenderSpec,
-    val activePhoneThemeKey: String,
+    val studio: ThemeStudioState,
+    val watch: WatchPresence,
     val entitlement: EntitlementState,
     val showProBadgeForStudio: Boolean,
     val regionFiles: List<File>?,
@@ -534,11 +540,13 @@ fun ExploreScreen(
             followMotion = BatterySaverPolicy.mapMotion(batterySaver, state.batterySaverTone, state.settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
+            onTilted = if (batterySaver) null else ({ is3d -> if (is3d != state.settings.camera3d) actions.layers.onToggleCamera() }),
             httpClient = state.mapHttpClient,
             onViewport = actions.onMapViewport,
         )
 
-        if (!batterySaver && state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
+        val showsHorizon = !batterySaver && state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer
+        AnimatedVisibility(showsHorizon, enter = fadeIn(), exit = fadeOut()) {
             // Blends the tilted camera horizon edge into the active map theme background behind the top chrome.
             val bg = hexColor(state.spec.effectiveTokens.background)
             Box(
@@ -853,7 +861,8 @@ fun ExploreScreen(
     if (showLayers) {
         MapLayersSheet(
             settings = state.settings,
-            themeKey = state.activePhoneThemeKey,
+            studio = state.studio,
+            watch = state.watch,
             showProBadgeForStudio = state.showProBadgeForStudio,
             actions = actions.layers.copy(
                 onOpenBasemaps = {
@@ -1056,7 +1065,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
         val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
         if (name == null && it.arrivesAtStop) "Arrive at stop" else RadrFormat.instruction(it.maneuverType, it.maneuverModifier, name)
     } ?: "Waiting for first fix"
-    Surface(shape = RoundedCornerShape(22.dp), color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.medium, color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.16f)),

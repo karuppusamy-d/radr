@@ -360,14 +360,43 @@ class WatchSidecarStoreTest {
         store.onNavTick(poseTick("s-1", 1, ThemeId.CUSTOM), fromLiveMessage = true)
         assertEquals("CUSTOM_COASTAL", store.uiState.value.themeKey)
 
-        // NEXT THEME on the watch applies at once and survives ticks queued before the phone handled it.
-        store.selectThemeLocally(ThemeCatalog.forThemeId(ThemeId.DEEP_SWEEP))
-        store.onNavTick(poseTick("s-1", 2, ThemeId.CUSTOM), fromLiveMessage = true)
+        // The phone's new theme survives ticks it queued before the change.
+        val deepSweep = ThemeCatalog.forThemeId(ThemeId.DEEP_SWEEP)
+        store.onThemeTokens(ThemeTokensPayload(activeThemeKey = deepSweep.id, activeTokens = deepSweep, themes = ThemeCatalog.BUILT_IN, timestampMs = 4L))
+        store.onNavTick(poseTick("s-1", 2, ThemeId.VOLTAGE), fromLiveMessage = true)
         assertEquals(ThemeId.DEEP_SWEEP.name, store.uiState.value.themeKey)
 
         nowMs += 5_000L
         store.onNavTick(poseTick("s-1", 3, ThemeId.DUSK_SLATE), fromLiveMessage = true)
         assertEquals("Dusk Slate", store.uiState.value.themeTokens.label)
+    }
+
+    @Test
+    fun aNewThemeStaysWhenItsSettingsArriveBeforeItsColours() {
+        fun colours(id: ThemeId, at: Long) = ThemeCatalog.forThemeId(id).let { ThemeTokensPayload(activeThemeKey = it.id, activeTokens = it, themes = ThemeCatalog.BUILT_IN, timestampMs = at) }
+        // A new watch has no colours of its own yet.
+        listOf(colours(ThemeId.VOLTAGE, 1L), null).forEach { saved ->
+            val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+            store.applyPersistedSettings(SettingsPayload(themeId = ThemeId.VOLTAGE, timestampMs = 1L), saved, WatchScreenMode.ALWAYS_ON, notificationPrompted = false)
+            store.onSettings(SettingsPayload(themeId = ThemeId.LAPIS, timestampMs = 2L))
+            store.onThemeTokens(colours(ThemeId.LAPIS, 2L))
+            store.onNavTick(poseTick("s-1", 1, ThemeId.VOLTAGE), fromLiveMessage = true)
+            assertEquals("Lapis", store.uiState.value.themeTokens.label)
+        }
+    }
+
+    @Test
+    fun coloursSavedOnTheWatchDoNotHoldBackThePhonesFirstMessage() {
+        val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+        val saved = ThemeCatalog.forThemeId(ThemeId.VOLTAGE)
+        store.applyPersistedSettings(
+            settings = SettingsPayload(themeId = ThemeId.DEEP_SWEEP, timestampMs = 1L),
+            themeTokens = ThemeTokensPayload(activeThemeKey = saved.id, activeTokens = saved, themes = ThemeCatalog.BUILT_IN, timestampMs = 1L),
+            screenMode = WatchScreenMode.ALWAYS_ON,
+            notificationPrompted = false,
+        )
+        store.onSettings(SettingsPayload(themeId = ThemeId.LAPIS, timestampMs = 2L))
+        assertEquals("Lapis", store.uiState.value.themeTokens.label)
     }
 
     @Test

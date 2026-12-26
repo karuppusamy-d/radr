@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 enum class ThemeTarget(val label: String) {
-    PHONE("Phone Map"),
+    PHONE("Phone map"),
     WATCH("Watch HUD"),
 }
 
@@ -30,6 +30,8 @@ data class ThemeStudioState(
     // Theme the unsaved phone edits started from, so Reset returns to it.
     val phoneBaseKey: String = ThemeCatalog.DEFAULT_PHONE_DARK.id,
     val customThemes: List<ThemeTokens> = emptyList(),
+    // The watch theme the watch last received, or null when no watch has been connected yet.
+    val shownOnWatch: ThemeTokens? = null,
 ) {
     // Watch cycle catalog stays strictly the 10 OLED HUD themes plus saved customs.
     val allThemes: List<ThemeTokens> get() = ThemeCatalog.BUILT_IN + customThemes
@@ -54,10 +56,14 @@ data class ThemeStudioState(
         ThemeTarget.WATCH -> isUnsavedEdit
     }
 
-    fun themesFor(target: ThemeTarget): List<ThemeTokens> = when (target) {
-        ThemeTarget.PHONE -> allPhoneThemes
-        ThemeTarget.WATCH -> allThemes
-    }
+    // Edits an older version left unsaved come first, or the rider could not see what is in use.
+    fun themesFor(target: ThemeTarget): List<ThemeTokens> =
+        listOf(activeTokensFor(target)).filter { isUnsavedFor(target) } + when (target) {
+            ThemeTarget.PHONE -> allPhoneThemes
+            ThemeTarget.WATCH -> allThemes
+        }
+
+    fun themeFor(target: ThemeTarget, key: String): ThemeTokens? = themesFor(target).firstOrNull { it.id == key }
 
     fun toWire(timestampMs: Long): ThemeTokensPayload = ThemeTokensPayload(
         activeThemeKey = activeKey,
@@ -85,46 +91,54 @@ object ThemeStudioReducer {
         }
     }
 
-    fun edit(state: ThemeStudioState, tokens: ThemeTokens): ThemeStudioState =
-        edit(state, ThemeTarget.WATCH, tokens)
-
-    fun edit(state: ThemeStudioState, target: ThemeTarget, tokens: ThemeTokens): ThemeStudioState = when (target) {
-        ThemeTarget.WATCH -> {
-            val base = if (state.isUnsavedEdit) state.baseKey else state.activeKey
-            val label = find(state, base)?.label ?: state.activeTokens.label
-            state.copy(
-                activeKey = ThemeTokens.UNSAVED_CUSTOM_ID,
-                activeTokens = tokens.copy(id = ThemeTokens.UNSAVED_CUSTOM_ID, label = "Custom", inspiration = "Edited from $label").sanitized(),
-                baseKey = base,
-            )
-        }
-        ThemeTarget.PHONE -> {
-            val base = if (state.isPhoneUnsavedEdit) state.phoneBaseKey else state.phoneActiveKey
-            val label = find(state, base)?.label ?: state.phoneActiveTokens.label
-            state.copy(
-                phoneActiveKey = ThemeTokens.UNSAVED_CUSTOM_ID,
-                phoneActiveTokens = tokens.copy(id = ThemeTokens.UNSAVED_CUSTOM_ID, label = "Custom", inspiration = "Edited from $label").sanitized(),
-                phoneBaseKey = base,
-            )
-        }
+    // Null for the phone-only street map themes, which the watch cannot show.
+    fun selectBoth(state: ThemeStudioState, key: String): ThemeStudioState? {
+        if (state.allThemes.none { it.id == key }) return null
+        return select(state, ThemeTarget.PHONE, key)?.let { select(it, ThemeTarget.WATCH, key) }
     }
 
-    fun saveCustom(state: ThemeStudioState, name: String): ThemeStudioState? =
-        saveCustom(state, ThemeTarget.WATCH, name)
+    fun sameName(state: ThemeStudioState, name: String): ThemeTokens? =
+        state.customThemes.firstOrNull { it.label.equals(cleanName(name), ignoreCase = true) }
 
-    fun saveCustom(state: ThemeStudioState, target: ThemeTarget, name: String): ThemeStudioState? {
-        val trimmed = name.trim().take(ThemeTokens.MAX_LABEL_CHARS)
-        if (trimmed.isEmpty()) return null
-        val key = ThemeCatalog.customKeyFor(trimmed)
-        val sourceTokens = state.activeTokensFor(target)
-        val saved = sourceTokens.copy(id = key, label = trimmed, inspiration = "Custom theme").sanitized()
-        val others = state.customThemes.filterNot { it.id == key }
-        val customs = (others + saved).takeLast(MAX_CUSTOM_THEMES)
-        return when (target) {
-            ThemeTarget.WATCH -> state.copy(activeKey = key, activeTokens = saved, baseKey = key, customThemes = customs)
-            ThemeTarget.PHONE -> state.copy(phoneActiveKey = key, phoneActiveTokens = saved, phoneBaseKey = key, customThemes = customs)
-        }
+    fun canSaveAs(state: ThemeStudioState, name: String): Boolean =
+        cleanName(name).isNotEmpty() && (state.customThemes.size < MAX_CUSTOM_THEMES || sameName(state, name) != null)
+
+    // Names in other alphabets all shorten to the same key, so a taken key gets a number instead of replacing that theme.
+    fun keyFor(state: ThemeStudioState, name: String): String {
+        sameName(state, name)?.let { return it.id }
+        val key = ThemeCatalog.customKeyFor(cleanName(name))
+        val taken = state.customThemes.mapTo(mutableSetOf()) { it.id }
+        return generateSequence(1) { it + 1 }.map { if (it == 1) key else "${key}_$it" }.first { it !in taken }
     }
+
+    // Saves under a name and replaces the theme that already has it. Null when the name is empty or the list is full.
+    fun saveNew(state: ThemeStudioState, tokens: ThemeTokens, name: String, useOn: ThemeTarget?): ThemeStudioState? {
+        if (!canSaveAs(state, name)) return null
+        val saved = tokens.copy(id = keyFor(state, name), label = cleanName(name), inspiration = CUSTOM_INSPIRATION).sanitized()
+        val kept = if (state.customThemes.any { it.id == saved.id }) {
+            state.customThemes.map { if (it.id == saved.id) saved else it }
+        } else {
+            state.customThemes + saved
+        }
+        val next = withCustoms(state, kept)
+        return if (useOn == null) next else select(next, useOn, saved.id)
+    }
+
+    // Updates a saved theme where it is, and with it every device that uses it. Null when it has been deleted meanwhile.
+    fun saveChanges(state: ThemeStudioState, tokens: ThemeTokens): ThemeStudioState? {
+        if (state.customThemes.none { it.id == tokens.id }) return null
+        return withCustoms(state, state.customThemes.map { if (it.id == tokens.id) tokens.sanitized() else it })
+    }
+
+    private fun withCustoms(state: ThemeStudioState, customs: List<ThemeTokens>): ThemeStudioState = state.copy(
+        customThemes = customs,
+        activeTokens = customs.firstOrNull { it.id == state.activeKey } ?: state.activeTokens,
+        phoneActiveTokens = customs.firstOrNull { it.id == state.phoneActiveKey } ?: state.phoneActiveTokens,
+    )
+
+    private fun cleanName(name: String): String = name.trim().take(ThemeTokens.MAX_LABEL_CHARS).trim()
+
+    private const val CUSTOM_INSPIRATION = "Saved by you"
 
     fun deleteCustom(state: ThemeStudioState, key: String): ThemeStudioState {
         val customs = state.customThemes.filterNot { it.id == key }
@@ -137,38 +151,6 @@ object ThemeStudioReducer {
         }
         return next
     }
-
-    fun reset(state: ThemeStudioState, target: ThemeTarget = ThemeTarget.WATCH): ThemeStudioState = when (target) {
-        ThemeTarget.WATCH -> {
-            val fallback = if (state.isUnsavedEdit) state.baseKey else state.activeKey
-            select(state, ThemeTarget.WATCH, fallback) ?: select(state, ThemeTarget.WATCH, ThemeCatalog.DEFAULT.id) ?: state
-        }
-        ThemeTarget.PHONE -> {
-            val fallback = if (state.isPhoneUnsavedEdit) state.phoneBaseKey else state.phoneActiveKey
-            select(state, ThemeTarget.PHONE, fallback) ?: select(state, ThemeTarget.PHONE, ThemeCatalog.DEFAULT_PHONE_DARK.id) ?: state
-        }
-    }
-
-    fun copyToOther(state: ThemeStudioState, from: ThemeTarget): ThemeStudioState = when (from) {
-        ThemeTarget.PHONE -> {
-            val validWatchKey = !state.isPhoneUnsavedEdit && (
-                ThemeCatalog.BUILT_IN.any { it.id == state.phoneActiveKey } ||
-                    state.customThemes.any { it.id == state.phoneActiveKey }
-                )
-            if (validWatchKey) {
-                select(state, ThemeTarget.WATCH, state.phoneActiveKey) ?: edit(state, ThemeTarget.WATCH, state.phoneActiveTokens)
-            } else {
-                edit(state, ThemeTarget.WATCH, state.phoneActiveTokens)
-            }
-        }
-        ThemeTarget.WATCH -> {
-            if (state.isUnsavedEdit) {
-                edit(state, ThemeTarget.PHONE, state.activeTokens)
-            } else {
-                select(state, ThemeTarget.PHONE, state.activeKey) ?: edit(state, ThemeTarget.PHONE, state.activeTokens)
-            }
-        }
-    }
 }
 
 class ThemeStudioRepository(
@@ -178,30 +160,24 @@ class ThemeStudioRepository(
 
     val state: Flow<ThemeStudioState> = dataStore.data.map { prefs -> read(prefs) }
 
-    suspend fun select(key: String): Boolean = select(ThemeTarget.WATCH, key)
-
     suspend fun select(target: ThemeTarget, key: String): Boolean = update { ThemeStudioReducer.select(it, target, key) }
 
-    suspend fun edit(tokens: ThemeTokens) = edit(ThemeTarget.WATCH, tokens)
+    // The watch asked for this theme, so it is there to receive it.
+    suspend fun selectFromWatch(key: String): Boolean =
+        update { state -> ThemeStudioReducer.select(state, ThemeTarget.WATCH, key)?.let { it.copy(shownOnWatch = it.activeTokens) } }
 
-    suspend fun edit(target: ThemeTarget, tokens: ThemeTokens) {
-        update { ThemeStudioReducer.edit(it, target, tokens) }
-    }
+    suspend fun selectBoth(key: String): Boolean = update { ThemeStudioReducer.selectBoth(it, key) }
 
-    suspend fun saveCustom(name: String): Boolean = saveCustom(ThemeTarget.WATCH, name)
+    suspend fun saveNew(tokens: ThemeTokens, name: String, useOn: ThemeTarget?): Boolean = update { ThemeStudioReducer.saveNew(it, tokens, name, useOn) }
 
-    suspend fun saveCustom(target: ThemeTarget, name: String): Boolean = update { ThemeStudioReducer.saveCustom(it, target, name) }
+    suspend fun saveChanges(tokens: ThemeTokens): Boolean = update { ThemeStudioReducer.saveChanges(it, tokens) }
 
     suspend fun deleteCustom(key: String) {
         update { ThemeStudioReducer.deleteCustom(it, key) }
     }
 
-    suspend fun reset(target: ThemeTarget = ThemeTarget.WATCH) {
-        update { ThemeStudioReducer.reset(it, target) }
-    }
-
-    suspend fun copyToOther(from: ThemeTarget) {
-        update { ThemeStudioReducer.copyToOther(it, from) }
+    suspend fun markShownOnWatch(tokens: ThemeTokens) {
+        update { state -> if (state.shownOnWatch == tokens) null else state.copy(shownOnWatch = tokens) }
     }
 
     // Automatically swaps Atlas Day and Atlas Night when the rider toggles light/dark app mode.
@@ -237,7 +213,11 @@ class ThemeStudioRepository(
         val phoneKey = prefs[KEY_PHONE_ACTIVE] ?: defaultPhoneKey
         val phoneBase = prefs[KEY_PHONE_BASE] ?: phoneKey
 
-        var resolved = ThemeStudioState(customThemes = customs)
+        val shownOnWatch = prefs[KEY_WATCH_SHOWN]?.let { json ->
+            runCatching { SidecarJson.decodeFromString<ThemeTokens>(json) }.getOrNull()
+        }?.sanitized()
+
+        var resolved = ThemeStudioState(customThemes = customs, shownOnWatch = shownOnWatch)
         resolved = if (watchKey == ThemeTokens.UNSAVED_CUSTOM_ID) {
             val edited = prefs[KEY_EDITED]?.let { json ->
                 runCatching { SidecarJson.decodeFromString<ThemeTokens>(json) }.getOrNull()
@@ -279,6 +259,7 @@ class ThemeStudioRepository(
         prefs[KEY_CUSTOMS] = SidecarJson.encodeToString(state.customThemes)
         if (state.isUnsavedEdit) prefs[KEY_EDITED] = SidecarJson.encodeToString(state.activeTokens) else prefs.remove(KEY_EDITED)
         if (state.isPhoneUnsavedEdit) prefs[KEY_PHONE_EDITED] = SidecarJson.encodeToString(state.phoneActiveTokens) else prefs.remove(KEY_PHONE_EDITED)
+        state.shownOnWatch?.let { prefs[KEY_WATCH_SHOWN] = SidecarJson.encodeToString(it) }
         val themeId = state.themeId
         if (themeId != ThemeId.UNKNOWN) prefs[KEY_LEGACY_THEME_ID] = themeId.name
     }
@@ -291,6 +272,7 @@ class ThemeStudioRepository(
         val KEY_PHONE_BASE = stringPreferencesKey("phone_theme_base_key")
         val KEY_PHONE_EDITED = stringPreferencesKey("phone_theme_edited_tokens")
         val KEY_CUSTOMS = stringPreferencesKey("theme_custom_list")
+        val KEY_WATCH_SHOWN = stringPreferencesKey("watch_shown_tokens")
         val KEY_LEGACY_THEME_ID = stringPreferencesKey("theme_id")
         val KEY_APP_DARK = androidx.datastore.preferences.core.booleanPreferencesKey("app_dark_theme")
     }

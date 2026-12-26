@@ -1,4 +1,4 @@
-package com.radr.app.radar
+package com.radr.core.hud
 
 import com.radr.core.protocol.WatchHudStyle
 import kotlin.math.abs

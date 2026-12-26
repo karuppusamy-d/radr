@@ -8,6 +8,7 @@ import com.radr.app.domain.navigation.NavigationEngine
 import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.sidecar.SidecarStatePublisher
@@ -71,6 +72,9 @@ class CoordinatorHudExtensionsTest {
         override suspend fun putSession(payload: SessionStatePayload) = Unit
         override suspend fun putNavSnapshot(payload: NavTickPayload) = Unit
         override suspend fun putSettings(payload: SettingsPayload) { settingsPuts.add(payload) }
+        val themePuts = mutableListOf<ThemeTokensPayload>()
+        var losesThemes = false
+        override suspend fun putThemeTokens(payload: ThemeTokensPayload) { if (losesThemes) error("not sent") else themePuts.add(payload) }
         override suspend fun sendNavTick(payload: NavTickPayload) { ticks.add(payload) }
         override suspend fun sendCommandAck(payload: CommandAckPayload) { acks.add(payload) }
         override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) { syncs.add(payload) }
@@ -410,5 +414,32 @@ class CoordinatorHudExtensionsTest {
         assertFalse(idleTransport.settingsPuts.single().freeRoamMap)
         publisher.stop()
         runCurrent()
+    }
+
+    @Test
+    fun aWatchThatAsksAgainGetsAThemeThatWasNotDelivered() = runTest {
+        val transport = FakeTransport()
+        val studio = MutableStateFlow(ThemeStudioState())
+        val publisher = SidecarStatePublisher(
+            settings = MutableStateFlow(RadrSettings()),
+            themeStudio = studio,
+            transport = { transport },
+            scope = this,
+            debounceMs = 0L,
+            onWatchThemeSelected = { key ->
+                studio.value = ThemeStudioReducer.select(studio.value, key)!!
+                true
+            },
+        )
+        publisher.start()
+        runCurrent()
+        transport.losesThemes = true
+        transport.commandStream.emit(WatchCommandPayload(commandId = "one", type = CommandType.SET_THEME, themeKey = ThemeId.VOLTAGE.name, timestampMs = 1L))
+        runCurrent()
+        transport.losesThemes = false
+        transport.commandStream.emit(WatchCommandPayload(commandId = "two", type = CommandType.SET_THEME, themeKey = ThemeId.VOLTAGE.name, timestampMs = 2L))
+        runCurrent()
+        assertEquals(ThemeId.VOLTAGE.name, transport.themePuts.last().activeThemeKey)
+        publisher.stop()
     }
 }

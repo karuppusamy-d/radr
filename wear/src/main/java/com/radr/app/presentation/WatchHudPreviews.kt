@@ -3,9 +3,9 @@ package com.radr.app.presentation
 import androidx.compose.runtime.Composable
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
-import com.radr.app.radar.RadarCorridor
-import com.radr.app.radar.RadarRoute
 import com.radr.app.sidecar.WatchHudUiState
+import com.radr.core.hud.RadarCorridor
+import com.radr.core.hud.RadarRoute
 import com.radr.core.protocol.CorridorBuilding
 import com.radr.core.protocol.CorridorLine
 import com.radr.core.protocol.CorridorPayload

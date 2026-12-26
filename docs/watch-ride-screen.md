@@ -38,12 +38,12 @@ A saved `Keep screen on` choice carries over: on becomes Always on, off becomes 
 
 ## Menus while moving
 
-From 8 km/h (`SidecarConstants.MOTION_LOCK_SPEED_KMH`, the same limit as the phone's search lock), the ride controls and Preferences do not open, and close if they were open. Tapping the screen shows "Stop to open the menu". The theme button on the Turn HUD and the Preferences button on the free-roam screen are hidden too. The Turn HUD's Stop button stays, with its confirmation; for Chase Radar, end a ride while moving from the phone.
+From 8 km/h (`SidecarConstants.MOTION_LOCK_SPEED_KMH`, the same limit as the phone's search lock), the ride controls, Preferences and the theme switcher do not open, and close if they were open. Tapping the screen shows "Stop to open the menu". The theme button on the Turn HUD and the Preferences button on the free-roam screen are hidden too. The Turn HUD's Stop button stays, with its confirmation; for Chase Radar, end a ride while moving from the phone.
 
 The watch learns its speed from the phone, so the lock works during a ride or with the free-roam map on. It opens again when the phone has been silent for 15 s, or 30 s after GPS is lost, because the last speed is then out of date. When positions stop coming altogether, as in a tunnel, the phone reports GPS as lost after 30 s.
 
 ## Files
 
 - Rules: `wear/src/main/java/com/radr/app/presentation/WatchTurnWake.kt`, `wear/src/main/java/com/radr/app/presentation/WatchKeepScreenOn.kt`, `wear/src/main/java/com/radr/app/presentation/WatchMotionLock.kt`, `wear/src/main/java/com/radr/app/sidecar/WatchScreenMode.kt`, `core/protocol/src/main/kotlin/com/radr/core/protocol/TurnLead.kt`
-- Drawing: `wear/src/main/java/com/radr/app/radar/RouteBranches.kt`, `wear/src/main/java/com/radr/app/presentation/radar/ChaseRadarCanvas.kt`, `wear/src/main/java/com/radr/app/presentation/radar/HudOverlays.kt`, `wear/src/main/java/com/radr/app/presentation/WatchHudApp.kt`
-- Tests: `wear/src/test/java/com/radr/app/presentation/WatchTurnWakeTest.kt`, `wear/src/test/java/com/radr/app/radar/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/com/radr/core/protocol/TurnLeadTest.kt`
+- Drawing: `core/hud/src/main/java/com/radr/core/hud/RouteBranches.kt`, `core/hud/src/main/java/com/radr/core/hud/ChaseRadarCanvas.kt`, `wear/src/main/java/com/radr/app/presentation/radar/HudOverlays.kt`, `wear/src/main/java/com/radr/app/presentation/WatchHudApp.kt`
+- Tests: `wear/src/test/java/com/radr/app/presentation/WatchTurnWakeTest.kt`, `core/hud/src/test/java/com/radr/core/hud/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/com/radr/core/protocol/TurnLeadTest.kt`

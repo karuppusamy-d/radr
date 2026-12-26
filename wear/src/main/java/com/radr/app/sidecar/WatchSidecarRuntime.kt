@@ -32,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -198,6 +200,16 @@ internal class WatchSyncRecoveryCoordinator(
     }
 }
 
+private const val THEME_REPLY_TIMEOUT_MS = 4_000L
+
+// One limit for sending and for the answer, so the rider never waits longer than this.
+internal suspend fun themeAnswered(state: Flow<WatchHudUiState>, key: String, send: suspend () -> Boolean): Boolean =
+    withTimeoutOrNull(THEME_REPLY_TIMEOUT_MS) {
+        if (!send()) return@withTimeoutOrNull false
+        state.first { it.themeKey == key }
+        true
+    } ?: false
+
 internal fun shouldRequestIdleSyncOnPhoneReachable(before: WatchHudUiState, isReachable: Boolean): Boolean =
     isReachable && !before.sessionState.isActiveSession()
 
@@ -358,8 +370,8 @@ object WatchSidecarRuntime {
         syncRecoveryCoordinator.markRecoveryNeededAndRequest()
     }
 
-    suspend fun sendThemeCommand(context: Context, tokens: ThemeTokens) {
-        store.selectThemeLocally(tokens)
+    // True once the phone answers with this theme. Until then the watch keeps its old one.
+    suspend fun requestTheme(context: Context, tokens: ThemeTokens): Boolean = themeAnswered(store.uiState, tokens.id) {
         sendCommand(
             context = context,
             command = WatchCommandPayload(

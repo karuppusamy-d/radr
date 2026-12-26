@@ -16,7 +16,7 @@ Material 3 phone UI for Radr: a single `Scaffold` with a four-tab `NavigationBar
 - theme: [./theme/README.md](./theme/README.md) - `RadrAppTheme` Material 3 light and dark schemes per `AppSeed`, extended warn colors, and `Typography`.
 - explore (no README) - `ExploreScreen`: full-screen `MapLibreHudView` with search pill, nearby chips, map buttons, place sheet, trip card and summary, and ride controls, one file per part; `ExploreSheets.kt` holds the inline search. See `docs/map-controls-revamp.md`.
 - saved (no README) - `SavedScreen` with Saved Pins, Offline Maps, and Ride Log tabs (`SavedTab`).
-- studio (no README) - `StudioScreen` Theme Studio: built-in and custom HUD themes, per-layer token editor, and `ColorPickerDialog`.
+- studio (no README) - `StudioScreen` Theme Studio: pictures of every theme on the phone map and the watch, `EditColoursScreen` for a rider's own colours, and `PhoneMapPicture`.
 - settings (no README) - `SettingsScreen` root plus Account & Cloud Sync, Navigation & Rider, Watch Sidecar & Haptics, Extras/GPX/Diagnostics, and Attribution & Privacy subpages (`SettingsSub`); `AccountScreen`.
 - components (no README) - Shared M3 blocks (`SurfaceGroup`, `RadrListItem`, `SyncBadge`, `AvatarBadge`, `SwatchDot`, `StatRow`, ...) and `RadrIcons` stroke icons that avoid an icon library dependency.
 

@@ -54,28 +54,32 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.radr.app.R
 import com.radr.app.presentation.radar.AmbientLegProgress
-import com.radr.app.presentation.radar.ChaseRadarCanvas
+import com.radr.core.hud.ChaseRadarCanvas
 import com.radr.app.presentation.radar.HudTone
 import com.radr.app.presentation.radar.ManeuverPill
 import com.radr.app.presentation.radar.NorthPip
 import com.radr.app.presentation.radar.PerimeterProgress
-import com.radr.app.presentation.radar.RadarPose
+import com.radr.core.hud.RadarPose
 import com.radr.app.presentation.radar.StatusPill
 import com.radr.app.presentation.radar.TelemetryPill
 import com.radr.app.presentation.radar.ambientShift
-import com.radr.app.presentation.theme.AmbientInk
-import com.radr.app.presentation.theme.AmbientRoute
+import com.radr.core.hud.AmbientInk
+import com.radr.core.hud.AmbientRoute
 import com.radr.app.presentation.theme.RadrWearTheme
-import com.radr.app.presentation.theme.White
-import com.radr.app.radar.RadarHudMath
-import com.radr.app.radar.RadarScene
+import com.radr.core.hud.White
+import com.radr.core.hud.RadarHudMath
+import com.radr.core.hud.ManeuverArrowIcon
+import com.radr.core.hud.RadarScene
 import com.radr.app.sidecar.WatchHudUiState
 import com.radr.core.protocol.FreshnessState
 import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.SessionState
+import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 import com.radr.core.protocol.withSide
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -88,7 +92,8 @@ internal fun shouldSnapPose(from: RadarPose, to: RadarPose, isAmbient: Boolean):
     isAmbient || hypot(to.x - from.x, to.y - from.y) >= POSE_SNAP_DISTANCE_M
 
 class WatchHudActions(
-    val onNextTheme: () -> Unit = {},
+    // Completes with false when the phone does not answer, and then the old theme stays.
+    val onUseTheme: (ThemeTokens) -> Deferred<Boolean> = { CompletableDeferred(true) },
     val onCycleHudStyle: () -> Unit = {},
     val onNextScreenMode: () -> Unit = {},
     val onToggleFreeRoam: (Boolean) -> Unit = {},
@@ -112,33 +117,63 @@ fun WatchHudApp(
         AppScaffold {
             var controlsOpen by rememberSaveable { mutableStateOf(false) }
             var prefsOpen by rememberSaveable { mutableStateOf(false) }
+            var themesOpen by rememberSaveable { mutableStateOf(false) }
+            var themeListOpen by rememberSaveable { mutableStateOf(false) }
             var confirmStop by remember { mutableStateOf(false) }
             val sid = state.activeSessionId
             val motionLocked = rememberMotionLocked(state)
-            LaunchedEffect(motionLocked) {
+            fun openThemes() {
+                themeListOpen = false
+                themesOpen = true
+            }
+            LaunchedEffect(motionLocked, isAmbient) {
+                // A dimmed screen may stay that way for the whole ride, so it must not come back to half a choice.
+                if (motionLocked || isAmbient) themesOpen = false
                 if (motionLocked) {
                     controlsOpen = false
                     prefsOpen = false
                 }
             }
-            val showPrefs = prefsOpen && !isAmbient && !motionLocked
-            val showControls = !showPrefs && controlsOpen && !isAmbient && !motionLocked && sid != null && state.sessionState.isActiveSession()
-            BackHandler(enabled = showPrefs || showControls) {
-                if (showPrefs) prefsOpen = false else controlsOpen = false
+            val showThemes = themesOpen && !isAmbient && !motionLocked
+            val showPrefs = !showThemes && prefsOpen && !isAmbient && !motionLocked
+            val showControls = !showThemes && !showPrefs && controlsOpen && !isAmbient && !motionLocked && sid != null && state.sessionState.isActiveSession()
+            BackHandler(enabled = showThemes || showPrefs || showControls) {
+                when {
+                    showThemes && themeListOpen -> themeListOpen = false
+                    showThemes -> themesOpen = false
+                    showPrefs -> prefsOpen = false
+                    else -> controlsOpen = false
+                }
             }
 
             when {
+                showThemes -> ThemeSwitcherScreen(
+                    state = state,
+                    isRound = isRound,
+                    listOpen = themeListOpen,
+                    onListOpen = { themeListOpen = it },
+                    onUse = actions.onUseTheme,
+                    onDone = {
+                        themesOpen = false
+                        prefsOpen = false
+                        controlsOpen = false
+                    },
+                )
+
                 showPrefs -> WatchPreferencesScreen(
                     state = state,
                     notificationsGranted = notificationsGranted,
                     actions = actions,
+                    isRound = isRound,
+                    onOpenThemes = ::openThemes,
                     onBack = { prefsOpen = false },
                 )
 
                 showControls -> HudControlsScreen(
                     state = state,
                     notificationsGranted = notificationsGranted,
-                    onNextTheme = actions.onNextTheme,
+                    isRound = isRound,
+                    onOpenThemes = ::openThemes,
                     onCycleHudStyle = actions.onCycleHudStyle,
                     onOpenPreferences = { prefsOpen = true },
                     onNextScreenMode = actions.onNextScreenMode,
@@ -157,7 +192,7 @@ fun WatchHudApp(
                     onOpenPreferences = { prefsOpen = true },
                     onEnableNotifications = actions.onEnableNotifications,
                     onResumeService = actions.onResumeService,
-                    onNextTheme = actions.onNextTheme,
+                    onOpenThemes = ::openThemes,
                     onStop = { confirmStop = true },
                     onDone = { sid?.let(actions.onConfirmStop) },
                 )
@@ -206,7 +241,7 @@ private fun HudScreen(
     onOpenPreferences: () -> Unit,
     onEnableNotifications: () -> Unit,
     onResumeService: () -> Unit,
-    onNextTheme: () -> Unit,
+    onOpenThemes: () -> Unit,
     onStop: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -248,7 +283,7 @@ private fun HudScreen(
                 showsRadar && radarScene != null -> RadarHud(state, radarScene, isAmbient, isRound)
                 state.sessionState == SessionState.FREE_ROAM ->
                     FreeRoamFallbackHud(state, isAmbient, motionLocked, onOpenPreferences)
-                else -> TurnOnlyHud(state, isAmbient, motionLocked, onNextTheme, onStop)
+                else -> TurnOnlyHud(state, isAmbient, motionLocked, onOpenThemes, onStop)
             }
             if (lockNotices > 0 && !isAmbient) {
                 StatusPill("Stop to open the menu", HudTone.WARN, modifier = Modifier.align(Alignment.Center))
@@ -439,7 +474,7 @@ private fun AmbientManeuver(state: WatchHudUiState) {
 }
 
 @Composable
-private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked: Boolean, onNextTheme: () -> Unit, onStop: () -> Unit) {
+private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked: Boolean, onOpenThemes: () -> Unit, onStop: () -> Unit) {
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     val alpha = if (isDimmed(state) && !isAmbient) 0.45f else 1f
     val status = statusFor(state)
@@ -486,7 +521,7 @@ private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked
             )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!motionLocked) CompactButton(onClick = onNextTheme, label = { Text("THEME") })
+                if (!motionLocked) CompactButton(onClick = onOpenThemes, label = { Text("THEME") })
                 CompactButton(
                     onClick = onStop,
                     colors = ButtonDefaults.buttonColors(
@@ -632,7 +667,8 @@ private fun SignalLostHud(isAmbient: Boolean) {
 private fun HudControlsScreen(
     state: WatchHudUiState,
     notificationsGranted: Boolean,
-    onNextTheme: () -> Unit,
+    isRound: Boolean,
+    onOpenThemes: () -> Unit,
     onCycleHudStyle: () -> Unit,
     onOpenPreferences: () -> Unit,
     onNextScreenMode: () -> Unit,
@@ -642,7 +678,6 @@ private fun HudControlsScreen(
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
-    val nextTheme = nextThemeLabel(state)
     val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
     ScreenScaffold(
         scrollState = listState,
@@ -666,14 +701,16 @@ private fun HudControlsScreen(
                     modifier = Modifier.transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
                 ) {
-                    Text(state.themeTokens.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Ride controls", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             item {
                 Button(
-                    onClick = onNextTheme,
-                    label = { Text("Next theme", maxLines = 1) },
-                    secondaryLabel = { Text(nextTheme, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = onOpenThemes,
+                    icon = { ThemeIcon(state.themeTokens, state, isRound) },
+                    label = { Text("Watch theme", maxLines = 1) },
+                    secondaryLabel = { Text(state.themeTokens.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
                         .transformedHeight(this, spec)
@@ -760,11 +797,12 @@ private fun WatchPreferencesScreen(
     state: WatchHudUiState,
     notificationsGranted: Boolean,
     actions: WatchHudActions,
+    isRound: Boolean,
+    onOpenThemes: () -> Unit,
     onBack: () -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
-    val nextTheme = nextThemeLabel(state)
     ScreenScaffold(
         scrollState = listState,
         edgeButton = {
@@ -811,9 +849,10 @@ private fun WatchPreferencesScreen(
             }
             item {
                 Button(
-                    onClick = actions.onNextTheme,
+                    onClick = onOpenThemes,
+                    icon = { ThemeIcon(state.themeTokens, state, isRound) },
                     label = { Text("Watch theme", maxLines = 1) },
-                    secondaryLabel = { Text("${state.themeTokens.label} -> $nextTheme", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(state.themeTokens.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -910,13 +949,3 @@ private fun WatchPreferencesScreen(
         }
     }
 }
-
-fun nextThemeIndex(state: WatchHudUiState): Int {
-    val choices = state.themeChoices
-    if (choices.isEmpty()) return -1
-    val current = choices.indexOfFirst { it.id == state.themeKey }
-    return (current + 1).mod(choices.size)
-}
-
-private fun nextThemeLabel(state: WatchHudUiState): String =
-    nextThemeIndex(state).takeIf { it >= 0 }?.let { state.themeChoices[it].label } ?: state.themeTokens.label

@@ -1,4 +1,4 @@
-package com.radr.app.presentation.radar
+package com.radr.core.hud
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -15,16 +15,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import com.radr.app.presentation.theme.AmbientInk
-import com.radr.app.presentation.theme.AmbientRoad
-import com.radr.app.presentation.theme.AmbientRoute
-import com.radr.app.presentation.theme.Black
-import com.radr.app.presentation.theme.over
-import com.radr.app.presentation.theme.shifted
-import com.radr.app.presentation.theme.tokenColor
-import com.radr.app.radar.ChaseCamera
-import com.radr.app.radar.RadarBuildingProjector
-import com.radr.app.radar.RadarScene
 import com.radr.core.protocol.CorridorRoadClass
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.WatchHudStyle
@@ -34,7 +24,7 @@ import kotlin.math.max
 data class RadarPose(val x: Float, val y: Float, val headingDeg: Float)
 
 @Immutable
-private class RadarPalette(tokens: ThemeTokens) {
+internal class RadarPalette(tokens: ThemeTokens) {
     val background = tokenColor(tokens.background)
     val accent = tokenColor(tokens.hudAccent)
     val water = tokenColor(tokens.water.color).over(background, tokens.water.opacity)
@@ -89,7 +79,7 @@ fun ChaseRadarCanvas(
     }
 }
 
-private class Scratch {
+internal class Scratch {
     val a = FloatArray(2)
     val b = FloatArray(2)
     val path = Path()
@@ -107,7 +97,7 @@ private fun DrawScope.widthUnit(camera: ChaseCamera): Float {
     return size.width / PROTOTYPE_VIEWPORT * PROTOTYPE_WORLD_SCALE * (REFERENCE_LOOKAHEAD_M / lookahead)
 }
 
-private fun DrawScope.drawInteractiveRadar(
+internal fun DrawScope.drawInteractiveRadar(
     scene: RadarScene,
     camera: ChaseCamera,
     pose: RadarPose,

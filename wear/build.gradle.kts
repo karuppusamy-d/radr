@@ -48,6 +48,7 @@ dependencies {
         }
     }
     implementation(project(":core:protocol"))
+    implementation(project(":core:hud"))
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)

@@ -23,11 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -42,14 +39,16 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
-import com.radr.app.presentation.ManeuverArrowIcon
-import com.radr.app.presentation.theme.AmbientRoute
-import com.radr.app.presentation.theme.AmbientTrack
-import com.radr.app.presentation.theme.Black
-import com.radr.app.presentation.theme.DangerRed
-import com.radr.app.presentation.theme.WarnAmber
-import com.radr.app.presentation.theme.White
-import com.radr.app.radar.RadarHudMath
+import com.radr.core.hud.AmbientRoute
+import com.radr.core.hud.AmbientTrack
+import com.radr.core.hud.BezelPath
+import com.radr.core.hud.Black
+import com.radr.core.hud.DangerRed
+import com.radr.core.hud.ManeuverArrowIcon
+import com.radr.core.hud.RadarHudMath
+import com.radr.core.hud.WarnAmber
+import com.radr.core.hud.White
+import com.radr.core.hud.drawSquareProgress
 import com.radr.core.protocol.ManeuverType
 import kotlin.math.roundToInt
 
@@ -73,38 +72,8 @@ fun PerimeterProgress(progress: () -> Float, isRound: Boolean, color: Color, mod
         )
         return
     }
-    val track = remember { Path() }
-    val segment = remember { Path() }
-    val measure = remember { PathMeasure() }
-    Canvas(modifier.fillMaxSize()) {
-        val stroke = 5.5f * size.width / 280f
-        val inset = stroke / 2f + 2.dp.toPx()
-        val corner = size.width * 38f / 320f
-        val l = inset
-        val t = inset
-        val r = size.width - inset
-        val b = size.height - inset
-        val cx = size.width / 2f
-        track.reset()
-        // Start at top-centre and run clockwise so progress reads like the round bezel arc.
-        track.moveTo(cx, t)
-        track.lineTo(r - corner, t)
-        track.arcTo(Rect(r - 2 * corner, t, r, t + 2 * corner), 270f, 90f, false)
-        track.lineTo(r, b - corner)
-        track.arcTo(Rect(r - 2 * corner, b - 2 * corner, r, b), 0f, 90f, false)
-        track.lineTo(l + corner, b)
-        track.arcTo(Rect(l, b - 2 * corner, l + 2 * corner, b), 90f, 90f, false)
-        track.lineTo(l, t + corner)
-        track.arcTo(Rect(l, t, l + 2 * corner, t + 2 * corner), 180f, 90f, false)
-        track.close()
-        drawPath(track, color.copy(alpha = 0.18f), style = Stroke(stroke))
-        measure.setPath(track, false)
-        segment.reset()
-        val length = measure.length * progress().coerceIn(0f, 1f)
-        if (length > 0f && measure.getSegment(0f, length, segment, true)) {
-            drawPath(segment, color, style = Stroke(stroke, cap = StrokeCap.Round))
-        }
-    }
+    val path = remember { BezelPath() }
+    Canvas(modifier.fillMaxSize()) { drawSquareProgress(path, progress(), color, strokePx = 5.5f * size.width / 280f, gapPx = 2.dp.toPx()) }
 }
 
 // Leg progress on the always-on screen: a short arc under the next turn, filling from left to right.

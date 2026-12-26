@@ -17,8 +17,8 @@ This document captures the implemented mobile app revamp, independent phone/watc
 
 ## 2. Independent Phone & Watch Themes and Studio Honor Gate
 
-- **Separate Phone & Watch Themes (`SidecarThemes.kt`, `ThemeStudioRepository.kt`, `StudioScreen.kt`)**: `ThemeStudioState` persists independent selections for `ThemeTarget.PHONE` (defaulting to beginner-friendly `ATLAS_NIGHT` / `ATLAS_DAY` and auto-syncing with app Dark/Light mode while on Atlas) and `ThemeTarget.WATCH` (defaulting to OLED `PHOSPHOR`). `StudioScreen` provides a **Phone Map | Watch HUD** segmented toggle and a **Copy Theme to Watch / Phone** action.
-- **Cashew-Style Soft Paywall (`StudioScreen.kt`, `RadrApp.kt`, `RadrPreferencesRepository.kt`)**: Opening Theme Studio on the Free tier presents `StudioUpgradeDialog` inviting the rider to upgrade to Radr Pro alongside an explicit **Continue without upgrading** button that sets `studioHonorUnlocked` and opens Theme Studio immediately.
+- **Separate Phone & Watch Themes (`SidecarThemes.kt`, `ThemeStudioRepository.kt`, `StudioScreen.kt`)**: `ThemeStudioState` persists independent selections for `ThemeTarget.PHONE` (defaulting to beginner-friendly `ATLAS_NIGHT` / `ATLAS_DAY` and auto-syncing with app Dark/Light mode while on Atlas) and `ThemeTarget.WATCH` (defaulting to OLED `PHOSPHOR`). `StudioScreen` provides a **Phone Map | Watch HUD** segmented toggle and a **Use on phone and watch** action.
+- **Cashew-Style Soft Paywall (`StudioScreen.kt`, `RadrApp.kt`, `RadrPreferencesRepository.kt`)**: Tapping Edit colours in Theme Studio on the Free tier presents `StudioUpgradeDialog` inviting the rider to upgrade to Radr Pro alongside an explicit **Continue without upgrading** button that sets `studioHonorUnlocked` and opens the editor immediately.
 
 ## 3. Custom Basemaps (`CustomBasemapsScreen.kt`, `OfflineMapStyleBuilder.kt`, `MapStyleRuntime.kt`)
 

@@ -5,6 +5,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import com.radr.core.hud.AmbientInk
+import com.radr.core.hud.Black
+import com.radr.core.hud.DangerRed
+import com.radr.core.hud.WarnAmber
+import com.radr.core.hud.White
+import com.radr.core.hud.over
+import com.radr.core.hud.tokenColor
 import com.radr.core.protocol.ThemeTokens
 
 // Builds the Wear M3 scheme from the synced theme tokens; surfaces stay black for OLED power and burn-in safety.
