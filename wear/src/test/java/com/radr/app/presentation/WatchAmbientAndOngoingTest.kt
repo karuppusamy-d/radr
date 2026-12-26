@@ -2,7 +2,9 @@ package com.radr.app.presentation
 
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.foundation.AmbientMode
+import com.radr.app.R
 import com.radr.app.sidecar.OngoingStatusSnapshot
+import com.radr.app.sidecar.OngoingStatusSpec
 import com.radr.app.sidecar.OngoingStatusThrottler
 import com.radr.app.sidecar.StartCommandDecision
 import com.radr.app.sidecar.WatchHudUiState
@@ -29,14 +31,14 @@ class WatchAmbientAndOngoingTest {
 
     @Test
     fun forkAndMergeLabelsNameTheSide() {
-        assertEquals("KEEP L", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
-        assertEquals("KEEP R", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.SLIGHT_RIGHT, SessionState.NAVIGATING))
-        assertEquals("MERGE L", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
-        assertEquals("MERGE", HudFormatters.maneuverLabel(ManeuverType.MERGE, ManeuverModifier.STRAIGHT, SessionState.NAVIGATING))
-        assertEquals("DEST", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING))
-        assertEquals("STOP", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING, isStop = true))
-        assertEquals("ARRIVED", HudFormatters.maneuverLabel(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.ARRIVED, isStop = true))
-        assertEquals("FORK", HudFormatters.maneuverLabel(ManeuverType.FORK, ManeuverModifier.NONE, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_keep_left, HudFormatters.maneuverLabelRes(ManeuverType.FORK, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_keep_right, HudFormatters.maneuverLabelRes(ManeuverType.FORK, ManeuverModifier.SLIGHT_RIGHT, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_merge_left, HudFormatters.maneuverLabelRes(ManeuverType.MERGE, ManeuverModifier.SLIGHT_LEFT, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_merge, HudFormatters.maneuverLabelRes(ManeuverType.MERGE, ManeuverModifier.STRAIGHT, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_dest, HudFormatters.maneuverLabelRes(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING))
+        assertEquals(R.string.maneuver_stop, HudFormatters.maneuverLabelRes(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.NAVIGATING, isStop = true))
+        assertEquals(R.string.maneuver_arrived, HudFormatters.maneuverLabelRes(ManeuverType.ARRIVE, ManeuverModifier.NONE, SessionState.ARRIVED, isStop = true))
+        assertEquals(R.string.maneuver_fork, HudFormatters.maneuverLabelRes(ManeuverType.FORK, ManeuverModifier.NONE, SessionState.NAVIGATING))
     }
 
     @Test
@@ -231,11 +233,11 @@ class WatchAmbientAndOngoingTest {
     }
 
     @Test
-    fun ongoingStatusTextReflectsManeuverUnitsAndAlerts() {
-        assertEquals("Radr HUD active", WatchNavigationService.ongoingStatusText(WatchHudUiState()))
+    fun ongoingStatusSpecReflectsManeuverUnitsAndAlerts() {
+        assertEquals(OngoingStatusSpec.Fixed(R.string.ongoing_hud_active), WatchNavigationService.ongoingStatusSpec(WatchHudUiState()))
         assertEquals(
-            "RIGHT 150 m",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Maneuver(R.string.maneuver_right, 150, UnitSystem.METRIC),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     maneuverType = ManeuverType.TURN_RIGHT,
@@ -245,8 +247,8 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "LEFT 328 ft",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Maneuver(R.string.maneuver_left, 100, UnitSystem.IMPERIAL),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     maneuverType = ManeuverType.TURN_LEFT,
@@ -256,20 +258,20 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "Off route",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.ambient_off_route),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(sessionState = SessionState.OFF_ROUTE, distanceToManeuverMeters = 150),
             ),
         )
         assertEquals(
-            "Rerouting",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.ambient_rerouting),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(sessionState = SessionState.REROUTING, distanceToManeuverMeters = 150),
             ),
         )
         assertEquals(
-            "GPS lost",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.status_gps_lost),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     freshness = FreshnessState.GPS_UNAVAILABLE,
@@ -278,8 +280,8 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "Reconnecting...",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.status_reconnecting),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     clearGuidance = true,
@@ -288,8 +290,8 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "Reconnecting...",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.status_reconnecting),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     showReconnectingBanner = true,
@@ -298,8 +300,8 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "Reconnecting...",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.status_reconnecting),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     freshness = FreshnessState.DISCONNECTED,
@@ -308,8 +310,8 @@ class WatchAmbientAndOngoingTest {
             ),
         )
         assertEquals(
-            "Reconnecting...",
-            WatchNavigationService.ongoingStatusText(
+            OngoingStatusSpec.Fixed(R.string.status_reconnecting),
+            WatchNavigationService.ongoingStatusSpec(
                 WatchHudUiState(
                     sessionState = SessionState.NAVIGATING,
                     freshness = FreshnessState.STALE,
@@ -383,24 +385,32 @@ class WatchAmbientAndOngoingTest {
     @Test
     fun consecutiveSameDirectionManeuversWithDistinctIdsFlushImmediately() {
         val throttler = OngoingStatusThrottler(minRoutineIntervalMs = 5_000L)
-        val firstTurn = WatchNavigationService.ongoingStatusSnapshot(
-            WatchHudUiState(
-                sessionState = SessionState.NAVIGATING,
-                freshness = FreshnessState.LIVE,
-                maneuverType = ManeuverType.TURN_RIGHT,
-                maneuverId = "m-1",
-                distanceToManeuverMeters = 20,
+        val firstTurn = OngoingStatusSnapshot(
+            text = "RIGHT 20 m",
+            structuralKey = WatchNavigationService.ongoingStatusStructuralKey(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    freshness = FreshnessState.LIVE,
+                    maneuverType = ManeuverType.TURN_RIGHT,
+                    maneuverId = "m-1",
+                    distanceToManeuverMeters = 20,
+                ),
+                localeTag = "en",
             ),
         )
         throttler.recordPublished(firstTurn, nowElapsedMs = 1_000L)
 
-        val secondTurn = WatchNavigationService.ongoingStatusSnapshot(
-            WatchHudUiState(
-                sessionState = SessionState.NAVIGATING,
-                freshness = FreshnessState.LIVE,
-                maneuverType = ManeuverType.TURN_RIGHT,
-                maneuverId = "m-2",
-                distanceToManeuverMeters = 150,
+        val secondTurn = OngoingStatusSnapshot(
+            text = "RIGHT 150 m",
+            structuralKey = WatchNavigationService.ongoingStatusStructuralKey(
+                WatchHudUiState(
+                    sessionState = SessionState.NAVIGATING,
+                    freshness = FreshnessState.LIVE,
+                    maneuverType = ManeuverType.TURN_RIGHT,
+                    maneuverId = "m-2",
+                    distanceToManeuverMeters = 150,
+                ),
+                localeTag = "en",
             ),
         )
         assertTrue(throttler.shouldPublish(secondTurn, nowElapsedMs = 1_500L))
@@ -417,22 +427,22 @@ class WatchAmbientAndOngoingTest {
 
     @Test
     fun statusForShowsPausedBannerAfterFgsTimeoutAndBlockedStart() {
-        val timeoutStatus = statusFor(
+        val timeoutStatus = statusForRes(
             WatchHudUiState(
                 sessionState = SessionState.NAVIGATING,
                 freshness = FreshnessState.LIVE,
                 serviceDegradedReason = WatchServiceDegradedReason.FGS_TIMEOUT,
             ),
         )
-        assertEquals("HUD paused - tap to resume", timeoutStatus?.first)
+        assertEquals(R.string.status_hud_paused_tap, timeoutStatus?.first)
 
-        val blockedStatus = statusFor(
+        val blockedStatus = statusForRes(
             WatchHudUiState(
                 sessionState = SessionState.NAVIGATING,
                 freshness = FreshnessState.LIVE,
                 serviceDegradedReason = WatchServiceDegradedReason.BACKGROUND_START_BLOCKED,
             ),
         )
-        assertEquals("HUD paused - tap to resume", blockedStatus?.first)
+        assertEquals(R.string.status_hud_paused_tap, blockedStatus?.first)
     }
 }

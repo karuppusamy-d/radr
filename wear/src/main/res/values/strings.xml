@@ -1,4 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Radr</string>
-    <string name="hello_world">Hello, %1$s!</string>
+    <string name="app_name" translatable="false">Radr</string>
+
+    <!-- Maneuver labels (short uppercase for small watch screens and ongoing chip). -->
+    <string name="maneuver_left">LEFT</string>
+    <string name="maneuver_right">RIGHT</string>
+    <string name="maneuver_slight_left">SLIGHT L</string>
+    <string name="maneuver_slight_right">SLIGHT R</string>
+    <string name="maneuver_sharp_left">SHARP L</string>
+    <string name="maneuver_sharp_right">SHARP R</string>
+    <string name="maneuver_straight">STRAIGHT</string>
+    <string name="maneuver_uturn">U-TURN</string>
+    <string name="maneuver_roundabout">ROUNDABOUT</string>
+    <string name="maneuver_exit">EXIT</string>
+    <string name="maneuver_merge_left">MERGE L</string>
+    <string name="maneuver_merge_right">MERGE R</string>
+    <string name="maneuver_merge">MERGE</string>
+    <string name="maneuver_keep_left">KEEP L</string>
+    <string name="maneuver_keep_right">KEEP R</string>
+    <string name="maneuver_fork">FORK</string>
+    <string name="maneuver_depart">DEPART</string>
+    <string name="maneuver_arrived">ARRIVED</string>
+    <string name="maneuver_stop">STOP</string>
+    <string name="maneuver_dest">DEST</string>
+    <string name="maneuver_route">ROUTE</string>
+
+    <!-- Units and telemetry formatting. -->
+    <string name="unit_m">m</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_ft">%1$s ft</string>
+    <string name="distance_mi">%1$s mi</string>
+    <string name="speed_kmh">%1$s km/h</string>
+    <string name="speed_mph">%1$s mph</string>
+    <string name="hud_telemetry_with_eta">%1$s | %2$s</string>
+
+    <!-- HUD styles and rider profiles. -->
+    <string name="hud_style_chase_radar_3d" translatable="false">Chase Radar 3D</string>
+    <string name="hud_style_chase_radar_2d" translatable="false">Chase Radar 2D</string>
+    <string name="hud_style_turn_only">Turn HUD</string>
+    <string name="profile_bike">Bike</string>
+    <string name="profile_moto">Moto</string>
+
+    <!-- Compass indicator. -->
+    <string name="hud_north">N</string>
+    <string name="north_pip_cd">North</string>
+
+    <!-- Screen modes. -->
+    <string name="screen_mode_always_on">Always on</string>
+    <string name="screen_mode_wake_for_turns">Wake for turns</string>
+    <string name="screen_mode_watch_decides">Watch decides</string>
+
+    <!-- Theme switcher. -->
+    <string name="theme_button_use">Use</string>
+    <string name="theme_button_current">Current</string>
+    <string name="theme_button_sending">Sending</string>
+    <string name="theme_button_offline">Offline</string>
+    <string name="theme_button_retry">Retry</string>
+    <string name="theme_cd_previous">Previous theme, %1$s</string>
+    <string name="theme_cd_next">Next theme, %1$s</string>
+    <string name="theme_cd_current">Current theme, %1$s</string>
+    <string name="theme_cd_use">Use %1$s</string>
+    <string name="theme_action_show_all">Show all themes</string>
+    <string name="theme_page_count">%1$d of %2$d</string>
+    <string name="theme_phone_no_reply">Phone did not reply</string>
+    <string name="theme_list_title">All themes</string>
+
+    <!-- Status banners and ambient notices. -->
+    <string name="status_gps_lost">GPS lost</string>
+    <string name="status_reconnecting">Reconnecting...</string>
+    <string name="status_hud_paused_tap">HUD paused - tap to resume</string>
+    <string name="status_off_route_waiting">Off route - waiting for signal</string>
+    <string name="status_rerouting">Rerouting...</string>
+    <string name="status_delayed">Delayed</string>
+    <string name="status_stop_for_menu">Stop to open the menu</string>
+    <string name="ambient_reconnecting">Reconnecting</string>
+    <string name="ambient_hud_paused">HUD paused</string>
+    <string name="ambient_off_route">Off route</string>
+    <string name="ambient_rerouting">Rerouting</string>
+
+    <!-- Confirmation dialogs. -->
+    <string name="dialog_stop_free_roam_title">Stop free-roam?</string>
+    <string name="dialog_end_nav_title">End navigation?</string>
+    <string name="dialog_stop_free_roam_body">Stops streaming the live minimap from your phone.</string>
+    <string name="dialog_end_nav_body">The phone ends this ride and clears the watch HUD.</string>
+
+    <!-- Main HUD screens. -->
+    <string name="cd_ride_controls_locked">Ride controls open when you stop</string>
+    <string name="cd_show_ride_controls">Show ride controls</string>
+    <string name="hud_free_roam_badge">FREE ROAM</string>
+    <!-- Keep "Chase Radar" untranslated. -->
+    <string name="free_roam_switch_radar">Switch to Chase Radar in Prefs to show roads</string>
+    <string name="free_roam_waiting_map">Waiting for phone GPS &amp; offline map corridor...</string>
+    <!-- Keep "Radr" untranslated. -->
+    <string name="idle_ready">RADR READY</string>
+    <string name="idle_start_on_phone">Start route on phone</string>
+    <string name="idle_mode_profile">%1$s | %2$s</string>
+    <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
+    <string name="idle_notifications_off_aod">Notifications off - AOD may close HUD</string>
+    <string name="signal_lost_title">SIGNAL LOST</string>
+    <string name="signal_lost_body">Obsolete turn cleared. Haptics suppressed.</string>
+
+    <!-- Compact watch actions. -->
+    <string name="action_prefs">PREFS</string>
+    <string name="action_theme">THEME</string>
+    <string name="action_stop">STOP</string>
+    <string name="action_enable">ENABLE</string>
+    <string name="action_done">DONE</string>
+    <string name="action_map">Map</string>
+    <string name="action_back">Back</string>
+    <string name="action_stop_free_roam">Stop free-roam</string>
+    <string name="action_end_ride">End ride</string>
+
+    <!-- Controls and preferences screens. -->
+    <string name="controls_title">Ride controls</string>
+    <string name="pref_title">Preferences</string>
+    <string name="pref_watch_theme">Watch theme</string>
+    <string name="pref_hud_style">HUD style</string>
+    <string name="pref_synced_with_phone">Synced with phone</string>
+    <string name="pref_screen_on_rides">Screen on rides</string>
+    <string name="pref_notifications_off">Notifications off</string>
+    <!-- AOD means always-on display; keep "AOD" untranslated. -->
+    <string name="pref_needed_for_aod">Needed for AOD</string>
+    <string name="pref_free_roam_map">Free-roam map</string>
+    <string name="pref_free_roam_on">Map without nav</string>
+    <string name="pref_free_roam_off">Nav only</string>
+    <string name="pref_wrist_haptics">Wrist haptics</string>
+    <string name="pref_wrist_haptics_on">Turn pulses on</string>
+    <string name="pref_wrist_haptics_off">Muted</string>
+    <string name="pref_units">Units</string>
+    <string name="pref_units_imperial">Imperial (mi)</string>
+    <string name="pref_units_metric">Metric (km)</string>
+    <string name="pref_mirror_hazards">Mirror hazards</string>
+    <string name="pref_mirror_hazards_on">Show on radar</string>
+    <string name="pref_mirror_hazards_off">Hidden</string>
+
+    <!-- Ongoing activity and foreground service notifications. -->
+    <string name="ongoing_free_roam_map">Free-roam map</string>
+    <string name="ongoing_maneuver_distance">%1$s %2$s</string>
+    <!-- Keep "Radr" and "HUD" untranslated. -->
+    <string name="ongoing_hud_active">Radr HUD active</string>
+    <string name="notification_channel_hud">Radr Navigation HUD</string>
+    <string name="notification_hud_title">Radr HUD</string>
+    <string name="notification_hud_paused_title">Radr HUD paused</string>
+    <string name="notification_hud_paused_text">Tap to resume navigation HUD</string>
+    <string name="notification_ride_active_title">Radr ride active</string>
+    <string name="notification_ride_active_text">Tap to open watch HUD</string>
 </resources>
