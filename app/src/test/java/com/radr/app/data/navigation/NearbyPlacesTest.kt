@@ -159,6 +159,28 @@ class NearbyPlacesTest {
         assertEquals(15, found.size)
     }
 
+    // Crowds of pumps in side streets fill the lists asked for around the start and the end, 5 km apart.
+    @Test
+    fun aCrowdNearTheStartDoesNotHideAPumpOnTheRoad() = runTest {
+        val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.044, 78.0))
+        val crowds = List(40) { pump(it + 2L, "Side street $it", if (it < 20) 10.0 else 10.044, 78.004 + it % 20 / 5_000.0) }
+        val all = crowds + pump(1, "On the road", 10.022, 78.0)
+        val nearby = NearbyPlaces { focus, _, _, limit ->
+            val here = GeoPoint(focus.latitude, focus.longitude)
+            Result.success(all.map { it.copy(distanceMeters = ReplayNavigationEngine.haversineMeters(here, GeoPoint(it.location.latitude, it.location.longitude))) }.sortedBy { it.distanceMeters }.take(limit))
+        }
+
+        assertEquals("On the road", nearby.findAlong(NearbyPlace.FUEL, road).getOrThrow().first().place.title)
+    }
+
+    @Test
+    fun aSparseRouteIsAskedAboutOnceEveryFewKilometres() = runTest {
+        var asked = 0
+        val nearby = NearbyPlaces { _, _, _, _ -> Result.success(listOf(pump(1, "Pump", 10.1, 78.0))).also { asked += 1 } }
+        nearby.findAlong(NearbyPlace.FUEL, listOf(GeoPoint(10.0, 78.0), GeoPoint(10.2, 78.0))).getOrThrow()
+        assertEquals(6, asked)
+    }
+
     @Test
     fun aRoundTripKeepsTheRoadStillAhead() {
         val loop = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.1, 78.0), GeoPoint(10.1, 78.1), GeoPoint(10.0, 78.1), GeoPoint(10.0, 78.0))
@@ -180,5 +202,6 @@ class NearbyPlacesTest {
         assertEquals(1, partly.findAlong(NearbyPlace.FUEL, road).getOrThrow().size)
         val none = NearbyPlaces { _, _, _, _ -> Result.failure(PlaceSearchException.NotInstalled("maps")) }
         assertEquals("Download this region in Offline Maps to find fuel stations near you.", none.findAlong(NearbyPlace.FUEL, road).exceptionOrNull()?.message)
+        assertTrue(partly.findAlong(NearbyPlace.FUEL, emptyList()).isFailure)
     }
 }

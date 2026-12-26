@@ -53,7 +53,7 @@ class NearbyPlaces(
     // Places beside the road come in the order the rider reaches them, so a long route cannot push out the next pump. The others follow, closest to the route first.
     suspend fun findAlong(place: NearbyPlace, route: List<GeoPoint>): Result<List<NearbyResult>> = withContext(Dispatchers.Default) {
         val line = RouteLine(route)
-        val answers = line.samples(SAMPLE_EVERY_METERS, MAX_SAMPLES).map { nearest(LatLon(it.latitude, it.longitude), place.category, place.kind, LIMIT) }
+        val answers = if (route.isEmpty()) emptyList() else answersAlong(line) { nearest(LatLon(it.latitude, it.longitude), place.category, place.kind, LIMIT) }
         val failure = answers.firstNotNullOfOrNull { it.exceptionOrNull() }
         if (answers.isEmpty() || (failure != null && answers.all { it.isFailure })) {
             return@withContext Result.failure(NearbyPlacesException(problem(place, failure ?: IllegalStateException("No route")), failure))
@@ -70,6 +70,24 @@ class NearbyPlaces(
         Result.success(found)
     }
 
+    // In a city the closest places can all lie within a kilometre, so it looks again between two points until their answers meet, starting where the rider is.
+    private suspend fun answersAlong(line: RouteLine, ask: suspend (GeoPoint) -> Result<List<PlaceSearchResult>>): List<Result<List<PlaceSearchResult>>> {
+        suspend fun look(along: Double) = Look(along, ask(line.pointAt(along)))
+        val count = (line.lengthMeters / SAMPLE_EVERY_METERS).toInt().plus(2).coerceAtMost(MAX_SAMPLES)
+        val looks = MutableList(count) { look(line.lengthMeters * it / (count - 1)) }
+        var i = 0
+        while (i < looks.lastIndex && looks.size < MAX_LOOKS) {
+            val gap = looks[i + 1].along - looks[i].along
+            if (gap <= CLOSEST_LOOKS_METERS || looks[i].reach + looks[i + 1].reach >= gap + 2 * BESIDE_ROUTE_METERS) i++ else looks.add(i + 1, look(looks[i].along + gap / 2))
+        }
+        return looks.map { it.answer }
+    }
+
+    private class Look(val along: Double, val answer: Result<List<PlaceSearchResult>>) {
+        // How far around the point nothing is missing. A list that is not full has every place there is, and asking again would not repair a failure.
+        val reach: Double = answer.getOrNull()?.takeIf { it.size >= LIMIT }?.maxOf { it.distanceMeters ?: 0.0 } ?: Double.MAX_VALUE
+    }
+
     private fun problem(place: NearbyPlace, failure: Throwable): String = when (failure) {
         is PlaceSearchException.NotInstalled -> "Download this region in Offline Maps to find ${place.plural} near you."
         else -> "Could not read ${place.plural} from your installed maps. Try downloading the region again."
@@ -82,5 +100,7 @@ class NearbyPlaces(
         private const val LIMIT = 15
         private const val SAMPLE_EVERY_METERS = 5_000.0
         private const val MAX_SAMPLES = 40
+        private const val MAX_LOOKS = 80
+        private const val CLOSEST_LOOKS_METERS = 500.0
     }
 }

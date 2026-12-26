@@ -58,16 +58,15 @@ internal class RouteLine(points: List<GeoPoint>) {
         return LineOffset(best, bestAlong)
     }
 
-    // Places to look around so that nothing near the line is missed, at most [max] of them.
-    fun samples(everyMeters: Double, max: Int): List<GeoPoint> {
-        if (line.size < 2) return line
-        val count = (lengthMeters / everyMeters).toInt().plus(2).coerceAtMost(max)
-        var i = 0
-        return List(count) { n ->
-            val target = lengthMeters * n / (count - 1)
-            while (i < line.lastIndex && along[i] < target) i++
-            line[i]
-        }.distinct()
+    fun pointAt(alongMeters: Double): GeoPoint {
+        val i = along.indexOfFirst { it >= alongMeters }
+        if (i < 0) return line.last()
+        if (i == 0) return line.first()
+        val part = (alongMeters - along[i - 1]) / (along[i] - along[i - 1])
+        return GeoPoint(
+            line[i - 1].latitude + (line[i].latitude - line[i - 1].latitude) * part,
+            line[i - 1].longitude + (line[i].longitude - line[i - 1].longitude) * part,
+        )
     }
 
     private companion object {
