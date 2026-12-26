@@ -59,10 +59,11 @@ class PmtilesRoutingProvider(
             Result.success(
                 mutex.withLock {
                     val ends = stops + RouteStop(destination, destinationLabel)
+                    // Riders cannot see or change the highway switch for a bicycle, so a choice made for a motorcycle must not count.
                     val legs = ends.mapIndexed { i, end ->
                         val from = if (i == 0) origin else ends[i - 1].point
                         // The rider pulls over at a stop, so they can leave it either way.
-                        routeLocked(from, end.point, end.label, profile, originHeadingDegrees.takeIf { i == 0 }, avoid.highways)
+                        routeLocked(from, end.point, end.label, profile, originHeadingDegrees.takeIf { i == 0 }, avoid.highways && profile != RiderProfile.BICYCLE)
                     }
                     joinLegs(legs, stops).copy(avoid = avoid, tollsUnchecked = avoid.tolls && profile != RiderProfile.BICYCLE)
                 },
