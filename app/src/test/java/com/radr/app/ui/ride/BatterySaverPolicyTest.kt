@@ -213,18 +213,18 @@ class BatterySaverPolicyTest {
     @Test
     fun `incoming share waiting while moving does not report blocking ui open`() {
         val place = SharedLocation.Place(SharedPoint(GeoPoint(13.06, 80.26), "Cafe"))
-        val waitingStep = incomingStep(shared = place, moving = true, navigating = true)
+        val waitingStep = incomingStep(shared = place, locked = true, navigating = true)
         assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, waitingStep)
         assertFalse(isBlockingUiOpen(incomingStep = waitingStep))
 
-        val stoppedStep = incomingStep(shared = place, moving = false, navigating = true)
+        val stoppedStep = incomingStep(shared = place, locked = false, navigating = true)
         assertEquals(IncomingStep.ASK_ABOUT_RIDE, stoppedStep)
         assertTrue(isBlockingUiOpen(incomingStep = stoppedStep))
 
-        val shortLinkStep = incomingStep(shared = SharedLocation.ShortLink, moving = false, navigating = true)
+        val shortLinkStep = incomingStep(shared = SharedLocation.ShortLink, locked = false, navigating = true)
         assertTrue(isBlockingUiOpen(incomingStep = shortLinkStep))
 
-        val trialStep = incomingStep(shared = place, moving = false, navigating = false, usesTrial = true)
+        val trialStep = incomingStep(shared = place, locked = false, navigating = false, usesTrial = true)
         assertTrue(isBlockingUiOpen(incomingStep = trialStep))
 
         assertFalse(isBlockingUiOpen(incomingStep = IncomingStep.NONE))

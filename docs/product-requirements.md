@@ -10,7 +10,7 @@ Radr is an Android phone and Wear OS watch rider navigation HUD built around the
 
 - **v1 rider profiles (user-selectable)**: Radr supports both **Motorcycles / Scooters** and **Bicycles / E-bikes** in v1 via a selectable rider profile stored on the phone and applied per route.
 - **Routing costing**: Selecting Motorcycle maps to Valhalla `motorcycle` costing; selecting Bicycle maps to Valhalla `bicycle` costing (bike lanes, highway avoidance). Both profiles share the same `RoutingProvider` interface and must be validated across the test matrix.
-- **Ergonomics**: All primary ride controls must be large, high-contrast, and operable with riding gloves. Free-text destination entry is locked out while the rider is in motion (pin-drop or stop-to-search safety guard), with a first-run rider-distraction notice.
+- **Ergonomics**: All primary ride controls must be large, high-contrast, and operable with riding gloves. Distracting controls (search, places, nearby lists, stop edits, Save, Share and Map layers) lock during active navigation at 8 km/h or more with a per-ride "I'm a passenger" unlock option and a first-run rider-distraction notice; outside navigation they stay unlocked so passengers and bus riders are not blocked.
 - **Units**: Default distance and speed units (km/h vs mph) from device `Locale`, with an explicit user override in settings synced to the watch.
 
 ## 3. Offline Guarantee

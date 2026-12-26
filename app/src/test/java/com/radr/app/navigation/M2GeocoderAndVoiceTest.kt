@@ -4,6 +4,9 @@ import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RiderSafetyPolicy
+import com.radr.app.ui.explore.PASSENGER_CARD_A11Y_TIMEOUT_MS
+import com.radr.app.ui.explore.PASSENGER_CARD_TIMEOUT_MS
+import com.radr.app.ui.explore.passengerCardTimeoutMs
 import com.radr.core.protocol.HapticCueStage
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -61,6 +64,35 @@ class M2GeocoderAndVoiceTest {
         assertFalse(RiderSafetyPolicy.isMoving(fix(5.0, ageMs = 2_000), now))
         assertFalse(RiderSafetyPolicy.isMoving(fix(40.0, ageMs = 60_000), now))
         assertFalse(RiderSafetyPolicy.isMoving(null, now))
+    }
+
+    @Test
+    fun rideLockPolicyMatchesTheRuleTable() {
+        // Not navigating (including free roam): never locked at any speed.
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = false, currentSpeedKmh = 0, lockoutEnabled = true, passengerUnlocked = false))
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = false, currentSpeedKmh = 60, lockoutEnabled = true, passengerUnlocked = false))
+
+        // Navigating below 8 km/h: not locked.
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 0, lockoutEnabled = true, passengerUnlocked = false))
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 7, lockoutEnabled = true, passengerUnlocked = false))
+
+        // Navigating at 8 km/h or more with setting on and not a passenger: locked.
+        assertTrue(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 8, lockoutEnabled = true, passengerUnlocked = false))
+        assertTrue(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 60, lockoutEnabled = true, passengerUnlocked = false))
+
+        // Passenger confirmed: unlocked even at speed.
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 60, lockoutEnabled = true, passengerUnlocked = true))
+
+        // Lock setting off: unlocked even at speed.
+        assertFalse(RiderSafetyPolicy.isRideLocked(navigating = true, currentSpeedKmh = 60, lockoutEnabled = false, passengerUnlocked = false))
+    }
+
+    @Test
+    fun passengerCardTimeoutGivesTalkBackUsersMoreTime() {
+        assertEquals(PASSENGER_CARD_TIMEOUT_MS, passengerCardTimeoutMs(touchExploration = false) { it })
+        assertEquals(PASSENGER_CARD_A11Y_TIMEOUT_MS, passengerCardTimeoutMs(touchExploration = true) { it })
+        assertEquals(30_000L, passengerCardTimeoutMs(touchExploration = false) { 30_000L })
+        assertEquals(30_000L, passengerCardTimeoutMs(touchExploration = true) { 30_000L })
     }
 
     @Test

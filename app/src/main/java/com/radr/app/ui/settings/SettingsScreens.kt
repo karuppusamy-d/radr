@@ -405,7 +405,12 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
         GroupDivider()
         SwitchRow("Helmet Voice TTS", "Transient audio ducking for Bluetooth helmet intercoms", settings.ttsEnabled, actions.onTts)
         GroupDivider()
-        SwitchRow("Motion Search Lockout", "Disable keyboard address entry at speeds >= 8 km/h", settings.motionLockout, actions.onMotionLockout)
+        SwitchRow(
+            "Lock Controls While Riding",
+            "Lock search, places and map edits during navigation at 8 km/h or more; passengers can unlock for the ride",
+            settings.motionLockout,
+            actions.onMotionLockout,
+        )
     }
 
     SectionHeading("Screen During Rides")

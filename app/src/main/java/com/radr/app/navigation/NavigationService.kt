@@ -604,6 +604,7 @@ class NavigationService : Service() {
         _liveTick.value = null
         _nextStop.value = null
         _rideLeft.value = null
+        _passengerUnlocked.value = false
     }
 
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
@@ -731,6 +732,14 @@ class NavigationService : Service() {
 
         private val _activeTheme = MutableStateFlow<ThemeId?>(null)
         val activeTheme: StateFlow<ThemeId?> = _activeTheme.asStateFlow()
+
+        // In-memory only: cleared whenever a ride starts, ends, or drops to free roam.
+        private val _passengerUnlocked = MutableStateFlow(false)
+        val passengerUnlocked: StateFlow<Boolean> = _passengerUnlocked.asStateFlow()
+
+        fun setPassengerUnlocked(unlocked: Boolean) {
+            _passengerUnlocked.value = unlocked && _isRunning.value && !_isFreeRoam.value
+        }
 
         fun startNavigation(
             context: Context,

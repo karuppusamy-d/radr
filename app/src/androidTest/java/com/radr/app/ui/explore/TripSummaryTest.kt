@@ -33,7 +33,6 @@ class TripSummaryTest {
                 TripSummary(
                     plan = RoutePlanState(label = "Beach", route = route, requestedStyle = RideStyle.CURVY),
                     entitlement = EntitlementState(RadrTier.PRO_LIFETIME, DistributionChannel.PLAY, true),
-                    motionLocked = false,
                     settings = RadrSettings(developerReplayEnabled = true),
                     actions = TripActions({}, {}, {}, null, {}, {}, {}, {}, onStart = { started = it }),
                 )

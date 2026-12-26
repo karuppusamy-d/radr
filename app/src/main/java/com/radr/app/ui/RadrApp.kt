@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,11 +106,9 @@ enum class RadrTab(val title: String, val icon: ImageVector) {
     SETTINGS("Settings", RadrIcons.Settings),
 }
 
-// Long enough for a first fix in the open, short enough not to look stuck under a roof.
-private const val FIRST_FIX_WAIT_MS = 5_000L
 private const val WATCH_CHECK_MS = 5_000L
 
-private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; address entry locks automatically at speeds >= 8 km/h."
+private const val SAFETY_TEXT = "Keep your eyes on the road and obey all traffic laws. Set destinations only while parked; distracting controls lock during navigation at 8 km/h or more, unless a passenger unlocks them for that ride."
 
 @Composable
 fun RadrApp(
@@ -150,6 +149,7 @@ fun RadrApp(
     val choosingStop by app.choosingStop.collectAsStateWithLifecycle()
     val voiceOn by app.voiceOn.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
+    val passengerUnlocked by app.isPassengerUnlocked.collectAsStateWithLifecycle()
     val rideHasMoved by app.rideHasMoved.collectAsStateWithLifecycle()
     val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
     val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
@@ -195,10 +195,12 @@ fun RadrApp(
     var permissionState by remember { mutableStateOf(readPhonePermissionState(context)) }
     val activity = remember(context) { findActivity(context) }
     val snackbar = remember { SnackbarHostState() }
+    var lockedPromptTick by remember { mutableIntStateOf(0) }
 
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { merge(app.messages, library.messages).collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { app.lockedPrompts.collect { lockedPromptTick += 1 } }
     LaunchedEffect(Unit) {
         // Undo only covers the last change, so a newer one replaces the offer.
         app.tripChanges.collectLatest { change ->
@@ -475,33 +477,18 @@ fun RadrApp(
 
     // A share that arrives before the first-run notice waits behind it.
     val shareChecks = if (settingsLoaded && settings.safetyNoticeAccepted && accountLoaded) {
-        // Under a roof the last fix keeps its riding speed, so look again once it is too old to trust. The ride speed expires in NavigationService.
-        var fixesStopped by remember(currentFix) { mutableStateOf(false) }
-        LaunchedEffect(currentFix) {
-            delay(RiderSafetyPolicy.FIX_MAX_AGE_MS + 1)
-            fixesStopped = true
-        }
-        val sharedAt = remember(incoming, incomingGpx) { System.currentTimeMillis() }
-        var waitedForFix by remember(incoming, incomingGpx) { mutableStateOf(false) }
         // Null until checked, so a place is never planned before it is known whether that costs a request.
         var usesTrial by remember(incoming, incomingGpx, entitlement, account) { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(incoming, incomingGpx) {
-            delay(FIRST_FIX_WAIT_MS)
-            waitedForFix = true
-        }
         LaunchedEffect(incoming, incomingGpx, entitlement, account) { usesTrial = app.routeUsesTrial() }
-        val awaitingPosition = settings.motionLockout && permissionState.fineLocationGranted &&
-            awaitingPosition(currentFix, sharedAt, waitedForFix)
         ShareChecks(
-            // Speed from the ride alone misses a rider who is moving without a route.
-            moving = motionLocked || (settings.motionLockout && !fixesStopped && RiderSafetyPolicy.isMoving(currentFix, System.currentTimeMillis())),
-            ready = !awaitingPosition && usesTrial != null,
+            locked = motionLocked,
+            ready = usesTrial != null,
             usesTrial = usesTrial == true,
         )
     } else {
         null
     }
-    val activeIncomingStep = shareChecks?.let { incomingStep(incoming, it.moving, isNavigating, it.ready, it.usesTrial) } ?: IncomingStep.NONE
+    val activeIncomingStep = shareChecks?.let { incomingStep(incoming, it.locked, isNavigating, it.ready, it.usesTrial) } ?: IncomingStep.NONE
     // One question at a time.
     val asksAboutGpx = incoming == null && incomingGpx != null && shareChecks?.mayAsk == true
     val blockingUiOpen = isBlockingUiOpen(
@@ -599,6 +586,8 @@ fun RadrApp(
                         account = accountSummary,
                         recoverable = recoverable,
                         isMotionLocked = motionLocked,
+                        isPassengerUnlocked = passengerUnlocked,
+                        lockedPromptTick = lockedPromptTick,
                         search = search,
                         currentFix = currentFix,
                         permissionState = permissionState,
@@ -646,6 +635,7 @@ fun RadrApp(
                             onVoice = app::toggleVoice,
                             onEnterDim = app::enterBatterySaver,
                             onExitDim = app::exitBatterySaver,
+                            onPassengerUnlock = app::setPassengerUnlocked,
                         ),
                         share = ShareActions(
                             onSend = { if (!shareText(context, it)) app.notify("No app on this phone can send it.") },

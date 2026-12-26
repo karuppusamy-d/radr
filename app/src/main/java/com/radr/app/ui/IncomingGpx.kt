@@ -39,8 +39,8 @@ internal fun IncomingGpxHandler(
     onDone: () -> Unit,
 ) {
     val trip = document?.trip(MAX_STOPS) ?: return
-    LaunchedEffect(document, checks.moving) {
-        if (checks.moving) onNotify("GPX file received. It opens when you stop.")
+    LaunchedEffect(document, checks.locked) {
+        if (checks.locked) onNotify("GPX file received. It opens when you stop.")
     }
     if (!checks.mayAsk) return
     AlertDialog(

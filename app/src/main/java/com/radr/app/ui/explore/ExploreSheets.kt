@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,11 +47,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPlaceList
@@ -95,7 +92,6 @@ fun NearbyChips(onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) 
 @Composable
 fun InlineSearchOverlay(
     search: SearchState,
-    isMotionLocked: Boolean,
     pins: List<PinUi>,
     homePin: PinUi?,
     workPin: PinUi?,
@@ -142,11 +138,7 @@ fun InlineSearchOverlay(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = when {
-                                    isMotionLocked -> "Search locked while riding"
-                                    choosingStop -> "Search for a stop..."
-                                    else -> "Search places, addresses, POIs..."
-                                },
+                                text = if (choosingStop) "Search for a stop..." else "Search places, addresses, POIs...",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,
@@ -156,19 +148,16 @@ fun InlineSearchOverlay(
                         BasicTextField(
                             value = query,
                             onValueChange = { next ->
-                                if (!isMotionLocked) {
-                                    // Long enough for a pasted map link.
-                                    query = next.take(500)
-                                    onQuery(query)
-                                }
+                                // Long enough for a pasted map link.
+                                query = next.take(500)
+                                onQuery(query)
                             },
-                            enabled = !isMotionLocked,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = {
-                                if (!isMotionLocked && query.isNotBlank()) onSearchOnline(query)
+                                if (query.isNotBlank()) onSearchOnline(query)
                             }),
                             modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         )
@@ -186,10 +175,8 @@ fun InlineSearchOverlay(
                 }
             }
 
-            if (!isMotionLocked) {
-                // Back from a place shows its results again, which the keyboard would cover.
-                LaunchedEffect(Unit) { if (search.results.isEmpty()) runCatching { focus.requestFocus() } }
-            }
+            // Back from a place shows its results again, which the keyboard would cover.
+            LaunchedEffect(Unit) { if (search.results.isEmpty()) runCatching { focus.requestFocus() } }
 
             Row(
                 modifier = Modifier
@@ -229,24 +216,9 @@ fun InlineSearchOverlay(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (isMotionLocked) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ) {
-                        Text(
-                            "Motion lockout active (>= 8 km/h). Stop riding before typing an address, or tap Home, Work, or a saved place below.",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    }
-                }
-
                 search.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
-                if (!isMotionLocked && search.results.isNotEmpty()) {
+                if (search.results.isNotEmpty()) {
                     SectionHeading("Search Results")
                     SurfaceGroup {
                         search.results.forEachIndexed { index, result ->
@@ -259,12 +231,12 @@ fun InlineSearchOverlay(
                             )
                         }
                     }
-                } else if (!isMotionLocked && query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
+                } else if (query.trim().length >= 2 && !search.isSearching && search.error == null && search.query == query.trim()) {
                     val empty = if (search.canSearchOnline) "No places found in your installed maps." else "No places found."
                     Text(empty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                if (!isMotionLocked && search.canSearchOnline && !search.isSearching && search.query == query.trim()) {
+                if (search.canSearchOnline && !search.isSearching && search.query == query.trim()) {
                     SurfaceGroup {
                         RadrListItem(
                             title = "Search online for \"${search.query}\"",
@@ -275,8 +247,7 @@ fun InlineSearchOverlay(
                     }
                 }
 
-                // Saved places stay tappable during motion lockout so one tap routes without typing.
-                if (pins.isNotEmpty() && (query.isBlank() || isMotionLocked)) {
+                if (pins.isNotEmpty() && query.isBlank()) {
                     SectionHeading("Saved Places")
                     SurfaceGroup {
                         pins.take(10).forEachIndexed { index, pin ->
