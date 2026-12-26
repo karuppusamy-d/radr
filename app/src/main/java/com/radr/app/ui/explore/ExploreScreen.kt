@@ -1,6 +1,9 @@
 package com.radr.app.ui.explore
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -534,11 +537,13 @@ fun ExploreScreen(
             followMotion = BatterySaverPolicy.mapMotion(batterySaver, state.batterySaverTone, state.settings.dimMapMotion),
             modifier = Modifier.fillMaxSize(),
             recenterRequests = recenterRequests,
+            onTilted = if (batterySaver) null else ({ is3d -> if (is3d != state.settings.camera3d) actions.layers.onToggleCamera() }),
             httpClient = state.mapHttpClient,
             onViewport = actions.onMapViewport,
         )
 
-        if (!batterySaver && state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer) {
+        val showsHorizon = !batterySaver && state.settings.camera3d && !state.spec.basemap.isExternalStyleJson && !state.spec.basemap.isRasterTileServer
+        AnimatedVisibility(showsHorizon, enter = fadeIn(), exit = fadeOut()) {
             // Blends the tilted camera horizon edge into the active map theme background behind the top chrome.
             val bg = hexColor(state.spec.effectiveTokens.background)
             Box(

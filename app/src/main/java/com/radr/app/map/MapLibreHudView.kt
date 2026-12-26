@@ -65,6 +65,7 @@ private const val PLACE_ZOOM = 15.5
 private const val TILT_3D_DEGREES = 58.0
 private const val TILT_FIT_ZOOM_OUT = 0.5
 private const val CAMERA_EASE_MS = 650
+private const val TILT_SETTLE_MS = 240
 private const val FOLLOW_EASE_MS = 900
 private const val FOLLOW_STEPS = 10
 private const val FOLLOW_STEP_MS = 100L
@@ -105,6 +106,8 @@ private class CameraMemory(var handledRecenter: Int, var handledNorth: Int, var 
     // The padding and tilt of the last follow move, which steps need to already be in place.
     var followFraming: Pair<CameraInsets, Double>? = null
     var midStep = false
+    // While two fingers tilt the map, following the rider must keep their tilt instead of the setting's.
+    var heldTilt: Double? = null
 }
 
 internal fun shouldAutoFitRoute(
@@ -170,6 +173,8 @@ fun MapLibreHudView(
     // Pauses MapLibre GL rendering when fully occluded by Turn-Only or the route-only fallback.
     paused: Boolean = false,
     followMotion: DimMapMotion = DimMapMotion.SMOOTH,
+    // Called when two fingers leave the map in the 3D or the flat view. Null where the view cannot be changed by hand.
+    onTilted: ((is3d: Boolean) -> Unit)? = null,
     httpClient: Call.Factory? = null,
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
 ) {
@@ -181,6 +186,7 @@ fun MapLibreHudView(
     val latestLongClick by rememberUpdatedState(onMapLongClick)
     val latestUserPanned by rememberUpdatedState(onUserPannedMap)
     val latestSpec by rememberUpdatedState(spec)
+    val latestTilted by rememberUpdatedState(onTilted)
     val tokens = spec.effectiveTokens
     val backgroundArgb = SidecarColors.toArgb(tokens.background)
 
@@ -268,6 +274,26 @@ fun MapLibreHudView(
             readyMap.uiSettings.isLogoEnabled = false
             readyMap.uiSettings.isAttributionEnabled = false
             readyMap.uiSettings.isCompassEnabled = false
+            // MapLibre's own tilt would leave the 3D view setting behind, so the touch listener below does it.
+            readyMap.uiSettings.isTiltGesturesEnabled = false
+            mapView.setOnTouchListener(
+                TiltTouchListener(
+                    density = density.density,
+                    enabled = { latestTilted != null },
+                    tiltNow = { (readyMap.cameraPosition.tilt / TILT_3D_DEGREES).toFloat().coerceIn(0f, 1f) },
+                    is3d = { latestSpec.camera3d },
+                    onTilt = { tilt ->
+                        memory.heldTilt = tilt * TILT_3D_DEGREES
+                        memory.followFraming = null
+                        readyMap.moveCamera(CameraUpdateFactory.tiltTo(tilt * TILT_3D_DEGREES))
+                    },
+                    onRelease = { settles3d ->
+                        memory.heldTilt = null
+                        readyMap.animateCamera(CameraUpdateFactory.tiltTo(if (settles3d) TILT_3D_DEGREES else 0.0), TILT_SETTLE_MS)
+                        if (settles3d != latestSpec.camera3d) latestTilted?.invoke(settles3d)
+                    },
+                ),
+            )
             readyMap.cameraPosition = lastCamera ?: CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
                 latestLongClick(readyMap.tapAt(latLng, mapView, density.density, withPlace = false))
@@ -305,6 +331,7 @@ fun MapLibreHudView(
         }
         onDispose {
             disposed = true
+            mapView.setOnTouchListener(null)
             map?.let { lastCamera = it.cameraPosition }
         }
     }
@@ -393,10 +420,11 @@ fun MapLibreHudView(
         val glide = shouldGlideToRider(memory.cameraPlaced, memory.placedOnRegionOnly)
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
-        val framing = insets to tilt
+        val wantedTilt = memory.heldTilt ?: tilt
+        val framing = insets to wantedTilt
         val framingInPlace = memory.followFraming == framing
         if (!framingInPlace) memory.followFraming = null
-        val target = riderCamera(readyMap, rider, tilt, insets, alignToHeading = true, northUp = northUp)
+        val target = riderCamera(readyMap, rider, wantedTilt, insets, alignToHeading = true, northUp = northUp)
         val camera = CameraUpdateFactory.newCameraPosition(target)
         when (followMotion(followMotion, glide, framingInPlace)) {
             // Linear easing keeps 1 Hz fixes gliding into each other instead of pulsing.
