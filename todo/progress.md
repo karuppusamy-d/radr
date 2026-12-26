@@ -25,7 +25,10 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Build phase 1 of the map controls: tap a place, place sheet, add stop by tapping, edit stops, share, layers tiles, compass (`docs/map-controls-revamp.md`).
 - [x] Build phase 2: ride controls, leave ride sheet, route options, nearby along the route (`docs/map-controls-revamp.md`).
 - [ ] Check the new map controls on a real phone: tapping small names with gloves, the ride buttons in sunlight, TalkBack with speech, sending a trip to WhatsApp, and Skip next stop and Go here instead during a ride. So far they ran only on a Pixel 10 emulator, without a Pro account or online routing.
-- [ ] Do not open the Save or Share window over a moving ride. When a rider taps one on an online result and sets off before its position is found, the window still opens (`ui/SelectedPlace.kt`, `OpenPlace.hide`). Add stop should still finish.
+- [x] Do not open the Save or Share window over a moving ride, or end the ride for Go here instead, when the rider sets off before an online result is found (`ui/SelectedPlace.kt`, `OpenPlace.hide`). Add stop still finishes.
+- [ ] Open the Save or Share window when the phone was turned while its online result was still looked up. The answer goes to the old screen, so nothing opens (`ui/explore/ExploreScreen.kt`, `withLocated`).
+- [ ] Keep the whole destination name when a trip shared from Radr has only unnamed stops and the name itself contains " via ". It is cut there, but the position is right (`data/share/TripShare.kt`, `destinationIn`).
+- [ ] Keep the ride until the new route is found when a map link pasted into search replaces it, as Go here instead does. Without a signal the rider is left with no route (`ui/RadrAppViewModel.kt`, `openSearchResult`).
 - [ ] Test that a map tap keeps a pending stop through `RadrAppViewModel.closePlace`, and that the Route options badge follows `avoidSummary`. Only the logic below them has tests.
 - [ ] Let a rider call off a slow stop lookup in the stop editor and keep their other changes. Until it ends, only Discard gets them out (`ui/explore/StopEditor.kt`).
 - [ ] Show search result distances in the rider's units. They are always in km, while the place and nearby sheets follow the setting (`data/navigation/SqliteGeocoder.kt`).
@@ -71,7 +74,7 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Rebuild the phone UI as Material 3 (Explore, Saved, Studio, Settings; Dark/Light and four seeds) with Theme Studio, layer presets, saved pins, ride log and GPX, and local-first Account & Cloud Sync (`docs/m3-hud-prototype-implementation.md`).
 - [x] Build the watch Chase Radar (2D/3D canvas, perimeter progress, N pip, tap controls, Turn-Only, ambient wireframe) on Wear Compose M3 1.7.2.
 - [ ] Implement a real `CloudSyncBackend` (opt-in, end-to-end encrypted, no third-party analytics) behind `AccountRepository`. Firebase sign-in works independently of sync (`app/src/main/java/com/radr/app/data/account/AccountRepository.kt`).
-- [ ] Find offline data sources for the Live Traffic Flow and Terrain Contours overlays, or hide those toggles (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
+- [x] Remove the Live Traffic Flow and Terrain Contours toggles, which had no data source (`app/src/main/java/com/radr/app/data/settings/MapLayerModels.kt`).
 - [ ] Add a `TEST_HAPTIC` sidecar command for the prototype's Test Buzz button on the Watch Sidecar screen (`core/protocol`, `ui/settings/SettingsScreens.kt`).
 - [x] Persist whether a recovered ride used live GPS so Resume restarts it the same way (`ui/RadrApp.kt`, `data/navigation/ActiveRouteStore.kt`).
 - [x] Pause the follow camera when the rider pans the map during a ride; `MapLibreHudView` now notifies `onUserPannedMap` and pauses follow mode until the rider taps Recenter.
