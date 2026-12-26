@@ -28,10 +28,13 @@ class TwoFingerTilt(private val startTilt: Float, private val was3d: Boolean, x0
             val up = abs(midY - startY)
             val sideways = abs((x0 + x1) / 2f - startX)
             val pinch = abs(hypot(x1 - x0, y1 - y0) - startGap)
-            // Turning the map also moves fingers up and down, but in opposite directions.
-            val opposite = (y0 - firstY[0]) * (y1 - firstY[1]) < 0f
+            // Turning the map also moves fingers up and down, but in opposite directions, or one of them around the other.
+            val first = abs(y0 - firstY[0])
+            val second = abs(y1 - firstY[1])
+            val opposite = (y0 - firstY[0]) * (y1 - firstY[1]) < 0f && maxOf(first, second) > SLOP_DP
+            val oneOnly = minOf(first, second) < SLOP_DP / 2f && maxOf(first, second) > SLOP_DP * 1.5f
             step = when {
-                maxOf(sideways, pinch) > maxOf(up, SLOP_DP) || (opposite && maxOf(abs(y0 - firstY[0]), abs(y1 - firstY[1])) > SLOP_DP) -> TwoFingerStep.MAP
+                maxOf(sideways, pinch) > maxOf(up, SLOP_DP) || opposite || oneOnly -> TwoFingerStep.MAP
                 up >= SLOP_DP -> TwoFingerStep.TILT
                 else -> TwoFingerStep.WAIT
             }

@@ -45,6 +45,12 @@ class TwoFingerTiltTest {
         assertEquals(TwoFingerStep.MAP, flat().move(80f, 500f, 220f, 500f))
         assertEquals(TwoFingerStep.MAP, flat().move(100f, 520f, 200f, 480f))
         assertEquals(TwoFingerStep.MAP, flat().move(130f, 505f, 230f, 505f))
+        // Turning the map around a thumb that stays put.
+        val turn = flat()
+        turn.move(100f, 500f, 199f, 486f)
+        assertEquals(TwoFingerStep.MAP, turn.move(100f, 500f, 195f, 469f))
+        // Two fingers rarely move by the same amount.
+        assertEquals(TwoFingerStep.TILT, flat().move(100f, 490f, 200f, 481f))
         // Once it is the map's, moving up later must not take it over.
         val pinch = flat()
         pinch.move(80f, 500f, 220f, 500f)
