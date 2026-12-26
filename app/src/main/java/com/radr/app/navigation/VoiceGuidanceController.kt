@@ -1,12 +1,16 @@
 package com.radr.app.navigation
 
 import android.content.Context
+import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.radr.app.R
+import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.RadrFormat
 import com.radr.core.protocol.HapticCueDeduplicator
 import com.radr.core.protocol.HapticCueKey
 import com.radr.core.protocol.HapticCueStage
@@ -18,8 +22,106 @@ import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.arrivesAtStop
 import com.radr.core.protocol.withSide
 import java.util.Locale
+import kotlin.math.abs
 
 object VoiceCueFormatter {
+    fun formatAnnouncement(
+        context: Context,
+        tick: NavTickPayload,
+        ttsLocale: Locale = AppLocales.effectiveLocale(context),
+    ): String? {
+        if (tick.hapticCue == HapticCueStage.NONE || tick.hapticCue == HapticCueStage.UNKNOWN) {
+            return null
+        }
+        val localized = contextForLocale(context, ttsLocale)
+        return when (tick.state) {
+            SessionState.OFF_ROUTE -> localized.getString(R.string.tts_off_route)
+            SessionState.ARRIVED -> localized.getString(R.string.tts_arrived)
+            SessionState.NAVIGATING -> {
+                val actionRes = if (tick.arrivesAtStop) {
+                    R.string.tts_arrive_at_stop
+                } else {
+                    maneuverPhraseRes(tick.maneuverType, tick.maneuverModifier) ?: return null
+                }
+                val action = localized.getString(actionRes)
+                val hasRoad = tick.maneuverType != ManeuverType.ROUNDABOUT && tick.maneuverType != ManeuverType.ARRIVE
+                val road = tick.roadName?.takeIf { it.isNotBlank() && hasRoad }
+                val dist = tick.distanceToManeuverMeters
+                when {
+                    dist != null && tick.hapticCue == HapticCueStage.IMMINENT -> {
+                        if (road != null) localized.getString(R.string.tts_now_onto, action, road)
+                        else localized.getString(R.string.tts_now, action)
+                    }
+                    dist != null -> {
+                        val spoken = spokenDistance(localized, dist, tick.unitSystem, ttsLocale)
+                        if (road != null) localized.getString(R.string.tts_in_distance_onto, spoken, action, road)
+                        else localized.getString(R.string.tts_in_distance, spoken, action)
+                    }
+                    road != null -> localized.getString(R.string.tts_action_onto, action, road)
+                    else -> localized.getString(R.string.tts_action_only, action)
+                }
+            }
+            else -> null
+        }
+    }
+
+    private fun contextForLocale(context: Context, locale: Locale): Context {
+        val base = AppLocales.localizedContext(context)
+        val resources = base.resources ?: return base
+        val config = Configuration(resources.configuration)
+        config.setLocale(locale)
+        return base.createConfigurationContext(config)
+    }
+
+    private fun maneuverPhraseRes(type: ManeuverType, modifier: ManeuverModifier): Int? = when (type) {
+        ManeuverType.TURN_LEFT -> R.string.tts_maneuver_turn_left
+        ManeuverType.TURN_RIGHT -> R.string.tts_maneuver_turn_right
+        ManeuverType.SLIGHT_LEFT -> R.string.tts_maneuver_slight_left
+        ManeuverType.SLIGHT_RIGHT -> R.string.tts_maneuver_slight_right
+        ManeuverType.SHARP_LEFT -> R.string.tts_maneuver_sharp_left
+        ManeuverType.SHARP_RIGHT -> R.string.tts_maneuver_sharp_right
+        ManeuverType.STRAIGHT -> R.string.tts_maneuver_straight
+        ManeuverType.UTURN -> R.string.tts_maneuver_uturn
+        ManeuverType.ROUNDABOUT -> R.string.tts_maneuver_roundabout
+        ManeuverType.EXIT_ROUNDABOUT -> R.string.tts_maneuver_exit_roundabout
+        ManeuverType.MERGE -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> R.string.tts_maneuver_merge_left
+            ManeuverType.SLIGHT_RIGHT -> R.string.tts_maneuver_merge_right
+            else -> R.string.tts_maneuver_merge
+        }
+        ManeuverType.FORK -> when (type.withSide(modifier)) {
+            ManeuverType.SLIGHT_LEFT -> R.string.tts_maneuver_keep_left
+            ManeuverType.SLIGHT_RIGHT -> R.string.tts_maneuver_keep_right
+            else -> R.string.tts_maneuver_fork
+        }
+        ManeuverType.ARRIVE -> R.string.tts_maneuver_arrive
+        ManeuverType.DEPART, ManeuverType.UNKNOWN -> null
+    }
+
+    private fun spokenDistance(context: Context, meters: Int, unitSystem: UnitSystem, locale: Locale): String = when (unitSystem) {
+        UnitSystem.IMPERIAL -> {
+            val feet = ((meters * 3.28084) / 50.0).toInt().coerceAtLeast(1) * 50
+            if (feet >= 1000) {
+                val miles = meters / 1609.34
+                val quantity = if (abs(miles - 1.0) < 0.05) 1 else 2
+                context.resources.getQuantityString(R.plurals.tts_distance_miles, quantity, RadrFormat.formatOneDecimal(miles, locale))
+            } else {
+                context.resources.getQuantityString(R.plurals.tts_distance_feet, feet, RadrFormat.formatInt(feet, locale))
+            }
+        }
+        UnitSystem.METRIC, UnitSystem.UNKNOWN -> {
+            val rounded = ((meters + 25) / 50).coerceAtLeast(1) * 50
+            if (rounded >= 1000) {
+                val km = meters / 1000.0
+                val quantity = if (abs(km - 1.0) < 0.05) 1 else 2
+                context.resources.getQuantityString(R.plurals.tts_distance_kilometers, quantity, RadrFormat.formatOneDecimal(km, locale))
+            } else {
+                context.resources.getQuantityString(R.plurals.tts_distance_meters, rounded, RadrFormat.formatInt(rounded, locale))
+            }
+        }
+    }
+
+    @Deprecated("Use Context overload for localized voice cues")
     fun formatAnnouncement(tick: NavTickPayload): String? {
         if (tick.hapticCue == HapticCueStage.NONE || tick.hapticCue == HapticCueStage.UNKNOWN) {
             return null
@@ -85,7 +187,8 @@ object VoiceCueFormatter {
 class VoiceGuidanceController(
     context: Context,
 ) {
-    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(AudioManager::class.java)
     private val deduplicator = HapticCueDeduplicator()
     private val navAudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -95,14 +198,20 @@ class VoiceGuidanceController(
     private var tts: TextToSpeech? = null
     @Volatile
     private var isReady = false
+    @Volatile
+    private var requestedLocale: Locale = AppLocales.effectiveLocale(appContext)
+    @Volatile
+    private var activeTtsLocale: Locale = requestedLocale
     // Ticks, the Mute button and the speech engine all change this from different threads.
     private var activeFocusRequest: AudioFocusRequest? = null
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
+        tts = TextToSpeech(appContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.setAudioAttributes(navAudioAttributes)
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                val engine = tts ?: return@TextToSpeech
+                engine.setAudioAttributes(navAudioAttributes)
+                activeTtsLocale = applyLocale(engine, requestedLocale)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) = abandonAudioFocus()
                     @Deprecated("Deprecated in Android API")
@@ -116,7 +225,7 @@ class VoiceGuidanceController(
 
     fun onNavTick(tick: NavTickPayload) {
         if (!isReady) return
-        val announcement = VoiceCueFormatter.formatAnnouncement(tick) ?: return
+        val announcement = VoiceCueFormatter.formatAnnouncement(appContext, tick, activeTtsLocale) ?: return
         val key = HapticCueKey(
             sessionId = tick.sessionId,
             routeRevision = tick.routeRevision,
@@ -127,6 +236,33 @@ class VoiceGuidanceController(
 
         requestDuckingAudioFocus()
         tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
+    }
+
+    @Synchronized
+    fun updateLocale(locale: Locale) {
+        requestedLocale = locale
+        val engine = tts
+        if (isReady && engine != null) {
+            activeTtsLocale = applyLocale(engine, locale)
+        } else {
+            activeTtsLocale = locale
+        }
+    }
+
+    private fun applyLocale(engine: TextToSpeech, requested: Locale): Locale {
+        val candidates = buildList {
+            add(requested)
+            val languageOnly = Locale.forLanguageTag(requested.language)
+            if (languageOnly.language.isNotEmpty() && languageOnly != requested) add(languageOnly)
+            if (requested != Locale.US && languageOnly != Locale.US) add(Locale.US)
+        }
+        for (candidate in candidates) {
+            val result = engine.setLanguage(candidate)
+            if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                return candidate
+            }
+        }
+        return Locale.US
     }
 
     fun silence() {

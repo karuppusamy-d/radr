@@ -238,10 +238,15 @@ class SidecarHudExtensionsTest {
         assertEquals(FreshnessState.DELAYED, delayedOffRoute.freshness)
         assertFalse(delayedOffRoute.allowHaptics)
 
-        val settings = SettingsPayload(freeRoamMap = true, timestampMs = 42L)
+        val settings = SettingsPayload(freeRoamMap = true, languageTag = "de", timestampMs = 42L)
         val settingsJson = SidecarJson.encodeToString(settings)
         assertTrue(settingsJson.contains("\"freeRoam\":true"))
+        assertTrue(settingsJson.contains("\"lang\":\"de\""))
         assertEquals(settings, SidecarJson.decodeFromString<SettingsPayload>(settingsJson))
+
+        // Older phones omit "lang", so decoded settings keep null (follow watch system locale).
+        val legacySettings = SidecarJson.decodeFromString<SettingsPayload>("""{"v":1,"ts":42}""")
+        assertEquals(null, legacySettings.languageTag)
 
         val cmd = WatchCommandPayload(
             commandId = "c-prefs",

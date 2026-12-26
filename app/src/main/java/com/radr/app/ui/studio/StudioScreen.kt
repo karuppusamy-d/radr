@@ -37,15 +37,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SurfaceGroup
+import com.radr.app.ui.i18n.labelRes
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.WatchHudStyle
 
@@ -154,20 +159,25 @@ private fun ThemeGallery(
         if (canEdit && editAfterUpgrade) actions.onDraft(StudioDraft(target, shown))
     }
 
+    val context = LocalContext.current
     Column(modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding())) {
         TopAppBar(
-            title = { Text("Theme Studio", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.studio_title), fontWeight = FontWeight.SemiBold) },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = "Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                    }
                 }
             },
             actions = {
                 Box {
-                    IconButton(onClick = { showMenu = true }) { Icon(RadrIcons.Options, contentDescription = "More options") }
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(RadrIcons.Options, contentDescription = stringResource(R.string.common_more_options))
+                    }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Use on phone and watch") },
+                            text = { Text(stringResource(R.string.studio_use_both)) },
                             enabled = !comparing && studio.allThemes.any { it.id == shown.id },
                             onClick = {
                                 showMenu = false
@@ -175,7 +185,7 @@ private fun ThemeGallery(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete this theme") },
+                            text = { Text(stringResource(R.string.studio_delete_theme)) },
                             enabled = !comparing && studio.customThemes.any { it.id == shown.id },
                             onClick = {
                                 showMenu = false
@@ -193,18 +203,27 @@ private fun ThemeGallery(
                     selected = target == item,
                     onClick = { onTarget(item) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemeTarget.entries.size),
-                ) { Text(item.label) }
+                ) {
+                    Text(stringResource(item.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-        ThemeSample(target, if (comparing) onDevice else shown, hudStyle, tag = if (comparing) "In use now" else null, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+        ThemeSample(
+            target,
+            if (comparing) onDevice else shown,
+            hudStyle,
+            tag = if (comparing) stringResource(R.string.studio_in_use_now) else null,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        )
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(if (comparing) onDevice.label else shown.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
-                        !comparing -> view.status
-                        target == ThemeTarget.WATCH && watch == WatchPresence.AWAY -> "Last seen on your watch"
-                        else -> "On your ${target.device} now"
+                        !comparing -> view.statusText(context, shown)
+                        target == ThemeTarget.WATCH && watch == WatchPresence.AWAY -> stringResource(R.string.studio_last_seen_watch)
+                        target == ThemeTarget.PHONE -> stringResource(R.string.studio_on_phone_now)
+                        else -> stringResource(R.string.studio_on_watch_now)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -213,7 +232,17 @@ private fun ThemeGallery(
                 )
             }
             if (view.canCompare) {
-                FilterChip(selected = comparing, onClick = { wantsCompare = !comparing }, label = { Text(if (comparing) "Back to preview" else "Compare with current") })
+                FilterChip(
+                    selected = comparing,
+                    onClick = { wantsCompare = !comparing },
+                    label = {
+                        Text(
+                            stringResource(if (comparing) R.string.studio_back_to_preview else R.string.studio_compare_with_current),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
             }
         }
         key(target) {
@@ -221,10 +250,10 @@ private fun ThemeGallery(
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = ::edit, enabled = !comparing, contentPadding = PAIRED_BUTTON_PADDING, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                ButtonLabel("Edit colours", RadrIcons.Edit)
+                ButtonLabel(stringResource(R.string.studio_edit_colors), RadrIcons.Edit)
             }
             Button(onClick = { actions.onUse(target, shown.id) }, enabled = view.canUse && !comparing, contentPadding = PAIRED_BUTTON_PADDING, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                ButtonLabel(view.useLabel)
+                ButtonLabel(stringResource(view.useLabelRes))
             }
         }
     }
@@ -232,9 +261,19 @@ private fun ThemeGallery(
     if (showFull) {
         AlertDialog(
             onDismissRequest = { showFull = false },
-            title = { Text("You have ${ThemeStudioReducer.MAX_CUSTOM_THEMES} saved themes") },
-            text = { Text("That is the most Radr keeps. Delete one you no longer use, or edit one of them instead.") },
-            confirmButton = { FilledTonalButton(onClick = { showFull = false }) { Text("Back to themes") } },
+            title = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.studio_max_themes_title,
+                        ThemeStudioReducer.MAX_CUSTOM_THEMES,
+                        ThemeStudioReducer.MAX_CUSTOM_THEMES,
+                    ),
+                )
+            },
+            text = { Text(stringResource(R.string.studio_max_themes_body)) },
+            confirmButton = {
+                FilledTonalButton(onClick = { showFull = false }) { Text(stringResource(R.string.studio_back_to_themes)) }
+            },
         )
     }
 }
@@ -249,23 +288,25 @@ fun StudioUpgradeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(RadrIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text(if (onUpgrade == null) "Theme Studio" else "Support Radr Pro") },
+        title = {
+            Text(stringResource(if (onUpgrade == null) R.string.studio_title else R.string.studio_upgrade_title_support))
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Making your own colours for the phone map and the watch is part of Radr Pro. Picking any ready-made theme is always free.",
+                    stringResource(R.string.studio_upgrade_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (onUpgrade != null) SurfaceGroup {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Radr Pro includes:", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                        Text("- Unlimited offline regional packs & monthly updates", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("- Full Phone & Watch Theme Studio with custom presets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("- Funds open-source map hosting & offline routing builds", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.studio_upgrade_includes_title), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.studio_upgrade_bullet_packs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.studio_upgrade_bullet_studio), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.studio_upgrade_bullet_funding), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(
-                    if (onUpgrade == null) "This build has no store. You can use Theme Studio for free." else "We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.",
+                    stringResource(if (onUpgrade == null) R.string.studio_upgrade_no_store else R.string.studio_upgrade_honor_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -274,10 +315,10 @@ fun StudioUpgradeDialog(
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 if (onUpgrade != null) Button(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
-                    Text("Upgrade to Radr Pro")
+                    Text(stringResource(R.string.studio_upgrade_cta))
                 }
                 OutlinedButton(onClick = onContinueWithoutUpgrading, modifier = Modifier.fillMaxWidth()) {
-                    Text("Continue without upgrading")
+                    Text(stringResource(R.string.studio_upgrade_continue))
                 }
             }
         },

@@ -1,11 +1,15 @@
 package com.radr.app.data.navigation
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.RideStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,6 +25,9 @@ class StadiaValhallaRoutingProvider(
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
     httpClient: OkHttpClient = OkHttpClient(),
     private val proxyConfig: BackendProxyConfig? = null,
+    private val languageProvider: () -> String = { "en" },
+    private val unitSystemProvider: () -> UnitSystem = { UnitSystem.METRIC },
+    private val context: Context? = null,
 ) : RoutingProvider {
 
     private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
@@ -41,15 +48,25 @@ class StadiaValhallaRoutingProvider(
     ): Result<NavigationRoute> = withContext(Dispatchers.IO) {
         val useDirectDebugKey = apiKey.isNotBlank()
         val activeProxy = proxyConfig?.takeIf { it.isConfigured }
+        val localized = context?.let(AppLocales::localizedContext)
         if (!useDirectDebugKey && activeProxy == null) {
             return@withContext Result.failure(
-                IllegalStateException("No Stadia Maps API key or backend proxy configured")
+                IllegalStateException(localized?.getString(R.string.routing_no_api_or_proxy) ?: "No Stadia Maps API key or backend proxy configured")
             )
         }
 
         runCatching {
-            val requestBody = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, originHeadingDegrees, rideStyle, stops, avoid)
-                .toRequestBody(JSON_MEDIA_TYPE)
+            val requestBody = ValhallaRouteCodec.buildRequestJson(
+                origin = origin,
+                destination = destination,
+                profile = profile,
+                originHeadingDegrees = originHeadingDegrees,
+                rideStyle = rideStyle,
+                stops = stops,
+                avoid = avoid,
+                units = unitSystemProvider(),
+                language = languageProvider(),
+            ).toRequestBody(JSON_MEDIA_TYPE)
             val requestBuilder = Request.Builder().post(requestBody)
             if (useDirectDebugKey) {
                 requestBuilder.url("$endpointBaseUrl?api_key=$apiKey")
@@ -64,7 +81,9 @@ class StadiaValhallaRoutingProvider(
                 if (!useDirectDebugKey) activeProxy?.recordTrial(response)
                 val body = response.body.string()
                 if (!response.isSuccessful) {
-                    throw IOException("Valhalla routing failed with HTTP ${response.code}")
+                    val message = localized?.getString(R.string.routing_valhalla_http_failed, response.code)
+                        ?: "Valhalla routing failed with HTTP ${response.code}"
+                    throw IOException(message)
                 }
                 ValhallaRouteCodec.parseValhallaResponse(
                     rawJson = body,

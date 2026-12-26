@@ -12,6 +12,7 @@ import com.radr.app.domain.navigation.SearchResult
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
 import com.radr.offline.valhalla.search.PlaceSearchException
+import java.util.Locale
 
 internal val RideStyle.requiresPro: Boolean
     get() = this == RideStyle.CURVY || this == RideStyle.SCENIC
@@ -89,7 +90,7 @@ class OfflineFirstGeocoder(
     override suspend fun search(query: String, focusPoint: GeoPoint?): Result<List<SearchResult>> {
         val local = offline.search(query, focusPoint)
         val extras = bundled.search(query, focusPoint).getOrDefault(emptyList())
-        val merged = (local.getOrDefault(emptyList()) + extras).distinctBy { it.title.lowercase() }
+        val merged = (local.getOrDefault(emptyList()) + extras).distinctBy { it.title.lowercase(Locale.ROOT) }
         // With no map installed, a rider who can search online needs that offer rather than an error on every typing pause.
         val onlineOnly = online != null && local.exceptionOrNull() is PlaceSearchException.NotInstalled
         return if (merged.isNotEmpty() || local.isSuccess || onlineOnly) Result.success(merged) else local
@@ -99,8 +100,8 @@ class OfflineFirstGeocoder(
         val remote = online?.search(query, focusPoint) ?: return OnlineSearch(search(query, focusPoint))
         val found = remote.getOrDefault(emptyList())
         // An online result without coordinates needs a signal and another request to open, so it never hides an installed one.
-        val titles = found.filter { it.point != null }.mapTo(HashSet()) { it.title.lowercase() }
-        val local = search(query, focusPoint).map { places -> found + places.filter { it.title.lowercase() !in titles } }
+        val titles = found.filter { it.point != null }.mapTo(HashSet()) { it.title.lowercase(Locale.ROOT) }
+        val local = search(query, focusPoint).map { places -> found + places.filter { it.title.lowercase(Locale.ROOT) !in titles } }
         return OnlineSearch(if (remote.isSuccess && local.isFailure) remote else local, remote.exceptionOrNull())
     }
 

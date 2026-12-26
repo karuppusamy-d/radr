@@ -1,6 +1,7 @@
 package com.radr.app.ui.settings
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,32 +10,47 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.BuildConfig
@@ -46,6 +62,7 @@ import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.RadrSettings
+import com.radr.app.i18n.AppLanguage
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.WatchLinkStatus
@@ -59,20 +76,23 @@ import com.radr.app.ui.components.SurfaceGroup
 import com.radr.app.ui.components.SwatchDot
 import com.radr.app.ui.components.SyncBadge
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.i18n.labelRes
+import com.radr.app.ui.i18n.shortLabelRes
+import com.radr.app.ui.i18n.titleRes
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 
-enum class SettingsSub(val title: String) {
-    ACCOUNT("Account & Cloud Sync"),
-    OFFLINE_MAPS("Offline Maps"),
-    BASEMAPS("Custom Basemaps"),
-    STUDIO("Theme Studio"),
-    NAV("Navigation & Rider"),
-    WATCH("Watch Sidecar & HUD"),
-    DEVELOPER("Developer Options"),
-    ATTRIBUTION("Attribution & Privacy"),
+enum class SettingsSub(@StringRes val titleRes: Int) {
+    ACCOUNT(R.string.settings_sub_account),
+    OFFLINE_MAPS(R.string.settings_sub_offline_maps),
+    BASEMAPS(R.string.settings_sub_basemaps),
+    STUDIO(R.string.settings_sub_studio),
+    NAV(R.string.settings_sub_nav),
+    WATCH(R.string.settings_sub_watch),
+    DEVELOPER(R.string.settings_sub_developer),
+    ATTRIBUTION(R.string.settings_sub_attribution),
 }
 
 data class AccountSummary(
@@ -123,6 +143,7 @@ data class SettingsActions(
     val onRequestLocationPermission: () -> Unit = {},
     val onRequestNotificationPermission: () -> Unit = {},
     val onOpenBatterySettings: () -> Unit = {},
+    val onLanguage: (AppLanguage) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -142,6 +163,7 @@ fun SettingsScreen(
     studioContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     permissionState: PhonePermissionState = PhonePermissionState(),
+    currentLanguage: AppLanguage = AppLanguage.SYSTEM,
 ) {
     // StudioScreen owns its own TopAppBar and LazyColumn so it mounts full-bleed without nested scroll.
     if (sub == SettingsSub.STUDIO) {
@@ -151,10 +173,12 @@ fun SettingsScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(sub?.title ?: "Settings", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(sub?.titleRes ?: R.string.settings_title), fontWeight = FontWeight.SemiBold) },
             navigationIcon = {
                 if (sub != null) {
-                    IconButton(onClick = actions.onBack) { Icon(RadrIcons.Back, contentDescription = "Back") }
+                    IconButton(onClick = actions.onBack) {
+                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                    }
                 }
             },
         )
@@ -166,7 +190,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (sub) {
-                null -> SettingsRoot(settings, isDarkTheme, account, watchLink, diagnostics, actions)
+                null -> SettingsRoot(settings, isDarkTheme, account, watchLink, diagnostics, currentLanguage, actions)
                 SettingsSub.ACCOUNT -> accountContent()
                 SettingsSub.OFFLINE_MAPS -> offlineMapsContent()
                 SettingsSub.BASEMAPS -> basemapsContent()
@@ -187,10 +211,17 @@ private fun SettingsRoot(
     account: AccountSummary,
     watchLink: WatchLinkStatus,
     diagnostics: SettingsDiagnostics,
+    currentLanguage: AppLanguage,
     actions: SettingsActions,
 ) {
+    val context = LocalContext.current
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+
+    // Translated labels can exceed two lines when badges and icons share a compact screen.
+    val settingsTextLines = 5
     SurfaceGroup {
         RadrListItem(
+            maxTextLines = settingsTextLines,
             title = account.title,
             subtitle = account.subtitle,
             leading = { AvatarBadge(account.initials, size = 44) },
@@ -200,46 +231,52 @@ private fun SettingsRoot(
         actions.onOpenPlans?.let { open ->
             GroupDivider()
             RadrListItem(
-                title = "Radr Pro",
-                subtitle = "Current plan - ${diagnostics.planName}",
+                maxTextLines = settingsTextLines,
+                title = stringResource(R.string.brand_radr_pro),
+                subtitle = stringResource(R.string.settings_current_plan, diagnostics.planName),
                 leadingIcon = RadrIcons.Star,
                 onClick = open,
             )
         }
     }
 
-    SectionHeading("Maps & Appearance")
+    SectionHeading(stringResource(R.string.settings_section_maps_appearance))
     SurfaceGroup {
         RadrListItem(
-            title = "Offline Maps",
-            subtitle = when (diagnostics.regionCount) {
-                0 -> "Nothing downloaded - using the online map"
-                1 -> "1 region downloaded"
-                else -> "${diagnostics.regionCount} regions downloaded, used together"
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_offline_maps),
+            subtitle = if (diagnostics.regionCount == 0) {
+                stringResource(R.string.settings_offline_maps_none)
+            } else {
+                pluralStringResource(R.plurals.settings_offline_maps_count, diagnostics.regionCount, diagnostics.regionCount)
             },
             leadingIcon = RadrIcons.Download,
             onClick = { actions.onOpenSub(SettingsSub.OFFLINE_MAPS) },
         )
         GroupDivider()
         val basemapSubtitle = when (settings.basemap.sourceType) {
-            BasemapSourceType.AUTOMATIC -> "Automatic: downloaded regions, then OpenFreeMap"
-            BasemapSourceType.CUSTOM_PMTILES -> "Custom .pmtiles"
-            BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { "Custom Tile Server" }
+            BasemapSourceType.AUTOMATIC -> stringResource(R.string.settings_basemap_auto_subtitle)
+            BasemapSourceType.CUSTOM_PMTILES -> stringResource(R.string.settings_basemap_custom_pmtiles_subtitle)
+            BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank {
+                stringResource(R.string.settings_basemap_tile_server_fallback)
+            }
         }
         RadrListItem(
-            title = "Custom Basemaps",
-            subtitle = "$basemapSubtitle | PMTiles & tile servers",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_basemaps),
+            subtitle = stringResource(R.string.settings_basemap_row_subtitle, basemapSubtitle),
             leadingIcon = RadrIcons.Globe,
             onClick = { actions.onOpenSub(SettingsSub.BASEMAPS) },
         )
         GroupDivider()
         RadrListItem(
-            title = "Theme Studio",
-            subtitle = "Phone: ${diagnostics.phoneThemeLabel} | Watch: ${diagnostics.watchThemeLabel}",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_studio),
+            subtitle = stringResource(R.string.settings_theme_studio_subtitle, diagnostics.phoneThemeLabel, diagnostics.watchThemeLabel),
             leadingIcon = RadrIcons.Palette,
             onClick = actions.onOpenStudio,
             trailing = if (diagnostics.showProBadgeForStudio) {
-                { SyncBadge("PRO", SyncTone.QUEUED) }
+                { SyncBadge(stringResource(R.string.badge_pro), SyncTone.QUEUED) }
             } else {
                 null
             },
@@ -252,15 +289,16 @@ private fun SettingsRoot(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "App Theme",
+                text = stringResource(R.string.settings_app_theme_title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = if (settings.themeMode == AppThemeMode.AUTO) {
-                    "Follows system (${if (isDarkTheme) "Dark" else "Light"}) and syncs Atlas Day / Night"
+                    val modeLabel = stringResource(if (isDarkTheme) R.string.app_theme_mode_dark else R.string.app_theme_mode_light)
+                    stringResource(R.string.settings_app_theme_auto_subtitle, modeLabel)
                 } else {
-                    "Syncs Atlas Day / Night when on Atlas map theme"
+                    stringResource(R.string.settings_app_theme_manual_subtitle)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -272,15 +310,16 @@ private fun SettingsRoot(
                         onClick = { actions.onThemeMode(mode) },
                         shape = SegmentedButtonDefaults.itemShape(index, AppThemeMode.entries.size),
                     ) {
-                        Text(mode.title)
+                        Text(stringResource(mode.titleRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
         GroupDivider()
         RadrListItem(
-            title = "Dynamic Seed Color",
-            subtitle = "Adapts buttons, chips & navigation bar",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_seed_color_title),
+            subtitle = stringResource(R.string.settings_seed_color_subtitle),
             trailing = {
                 AppSeed.entries.forEach { seed ->
                     SwatchDot(
@@ -288,51 +327,67 @@ private fun SettingsRoot(
                         size = 24,
                         selected = settings.seed == seed,
                         onClick = { actions.onSeed(seed) },
-                        contentDescription = "${seed.title} seed",
+                        contentDescription = stringResource(R.string.settings_seed_color_cd, stringResource(seed.titleRes())),
                     )
                 }
             },
         )
+        GroupDivider()
+        RadrListItem(
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_language_title),
+            subtitle = currentLanguage.displayLabel(context),
+            leadingIcon = RadrIcons.Globe,
+            onClick = { showLanguageDialog = true },
+        )
     }
 
-    SectionHeading("Riding & Watch")
+    SectionHeading(stringResource(R.string.settings_section_riding_watch))
     SurfaceGroup {
-        val units = if (settings.unitSystem == UnitSystem.IMPERIAL) "Imperial (mi)" else "Metric (km)"
+        val units = stringResource(if (settings.unitSystem == UnitSystem.IMPERIAL) R.string.settings_units_imperial else R.string.settings_units_metric)
+        val ttsState = stringResource(if (settings.ttsEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
-            title = "Navigation & Rider",
-            subtitle = "${RadrFormat.profile(settings.riderProfile)} | $units | TTS ${if (settings.ttsEnabled) "On" else "Off"}",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_nav),
+            subtitle = stringResource(R.string.settings_nav_subtitle, RadrFormat.profile(context, settings.riderProfile), units, ttsState),
             leadingIcon = RadrIcons.Navigation,
             onClick = { actions.onOpenSub(SettingsSub.NAV) },
         )
         GroupDivider()
-        val freeRoamNote = if (settings.watchFreeRoamMap) "Free-Roam On" else "Nav Only"
+        val freeRoamNote = stringResource(if (settings.watchFreeRoamMap) R.string.settings_free_roam_on else R.string.settings_free_roam_off)
+        val watchName = watchLink.nodeName ?: stringResource(if (watchLink.checked) R.string.settings_watch_none else R.string.settings_watch_checking)
         RadrListItem(
-            title = "Watch Sidecar & HUD",
-            subtitle = "${RadrFormat.hudStyle(settings.hudStyle)} | $freeRoamNote | ${watchLink.nodeName ?: if (watchLink.checked) "No watch" else "Checking..."}",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_watch),
+            subtitle = stringResource(R.string.settings_watch_subtitle, RadrFormat.hudStyle(context, settings.hudStyle), freeRoamNote, watchName),
             leadingIcon = RadrIcons.Watch,
             onClick = { actions.onOpenSub(SettingsSub.WATCH) },
         )
     }
 
-    SectionHeading("Tools & Advanced")
+    SectionHeading(stringResource(R.string.settings_section_tools_advanced))
     SurfaceGroup {
+        val replayState = stringResource(if (settings.developerReplayEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
-            title = "Developer Options",
-            subtitle = "Route replay (${if (settings.developerReplayEnabled) "On" else "Off"}), GPX tools & Sidecar diagnostics",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_developer),
+            subtitle = stringResource(R.string.settings_developer_subtitle, replayState),
             leadingIcon = RadrIcons.Code,
             onClick = { actions.onOpenSub(SettingsSub.DEVELOPER) },
         )
         GroupDivider()
         RadrListItem(
-            title = "Rider Safety Notice",
-            subtitle = "Review hands-free operating terms",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_safety_notice_title),
+            subtitle = stringResource(R.string.settings_safety_notice_subtitle),
             leadingIcon = RadrIcons.Shield,
             onClick = actions.onShowSafetyNotice,
         )
         GroupDivider()
         RadrListItem(
-            title = "Attribution & Privacy",
-            subtitle = "OSM, Protomaps, MapLibre, Ferrostar & privacy",
+            maxTextLines = settingsTextLines,
+            title = stringResource(R.string.settings_sub_attribution),
+            subtitle = stringResource(R.string.settings_attribution_subtitle),
             leadingIcon = RadrIcons.Info,
             onClick = { actions.onOpenSub(SettingsSub.ATTRIBUTION) },
         )
@@ -345,11 +400,65 @@ private fun SettingsRoot(
             .size(36.dp).background(colorResource(R.color.apex_background), CircleShape),
     )
     Text(
-        text = "Radr v${BuildConfig.VERSION_NAME} | Sidecar Protocol v${SidecarConstants.PROTOCOL_VERSION}",
+        text = stringResource(R.string.settings_footer_version, BuildConfig.VERSION_NAME, SidecarConstants.PROTOCOL_VERSION),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    )
+
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            currentLanguage = currentLanguage,
+            onSelect = { selected ->
+                showLanguageDialog = false
+                actions.onLanguage(selected)
+            },
+            onDismiss = { showLanguageDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun LanguagePickerDialog(
+    currentLanguage: AppLanguage,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_language_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                AppLanguage.entries.forEach { language ->
+                    val selected = language == currentLanguage
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(language) })
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(
+                            text = language.displayLabel(context),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+        confirmButton = {},
     )
 }
 
@@ -375,51 +484,70 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @Composable
 private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions) {
-    SectionHeading("Routing Profile")
+    val activeLabel = stringResource(R.string.settings_selection_active)
+    SectionHeading(stringResource(R.string.settings_nav_section_profile))
     SurfaceGroup {
         RadrListItem(
-            title = "Motorcycle",
-            subtitle = "Valhalla motorcycle costing, higher-speed haptic lead times",
+            title = stringResource(R.string.settings_profile_motorcycle_title),
+            subtitle = stringResource(R.string.settings_profile_motorcycle_subtitle),
             onClick = { actions.onProfile(RiderProfile.MOTORCYCLE) },
-            trailing = { SelectionLabel(settings.riderProfile == RiderProfile.MOTORCYCLE, "Active") },
+            trailing = { SelectionLabel(settings.riderProfile == RiderProfile.MOTORCYCLE, activeLabel) },
         )
         GroupDivider()
         RadrListItem(
-            title = "Bicycle / E-Bike",
-            subtitle = "Prefers bike lanes, avoids expressways, shorter haptic windows",
+            title = stringResource(R.string.settings_profile_bicycle_title),
+            subtitle = stringResource(R.string.settings_profile_bicycle_subtitle),
             onClick = { actions.onProfile(RiderProfile.BICYCLE) },
-            trailing = { SelectionLabel(settings.riderProfile == RiderProfile.BICYCLE, "Active") },
+            trailing = { SelectionLabel(settings.riderProfile == RiderProfile.BICYCLE, activeLabel) },
         )
     }
 
-    SectionHeading("Units, Audio & Safety")
+    SectionHeading(stringResource(R.string.settings_nav_section_units_audio))
     SurfaceGroup {
         RadrListItem(
-            title = "Distance Units",
-            subtitle = "Synced live to the watch via /radr/v1/settings",
+            title = stringResource(R.string.settings_distance_units_title),
+            subtitle = stringResource(R.string.settings_distance_units_subtitle),
             trailing = {
-                FilterChip(selected = settings.unitSystem == UnitSystem.METRIC, onClick = { actions.onUnits(UnitSystem.METRIC) }, label = { Text("km") })
-                FilterChip(selected = settings.unitSystem == UnitSystem.IMPERIAL, onClick = { actions.onUnits(UnitSystem.IMPERIAL) }, label = { Text("mi") })
+                FilterChip(
+                    selected = settings.unitSystem == UnitSystem.METRIC,
+                    onClick = { actions.onUnits(UnitSystem.METRIC) },
+                    label = { Text(stringResource(R.string.unit_km)) },
+                )
+                FilterChip(
+                    selected = settings.unitSystem == UnitSystem.IMPERIAL,
+                    onClick = { actions.onUnits(UnitSystem.IMPERIAL) },
+                    label = { Text(stringResource(R.string.unit_mi)) },
+                )
             },
         )
         GroupDivider()
-        SwitchRow("Helmet Voice TTS", "Transient audio ducking for Bluetooth helmet intercoms", settings.ttsEnabled, actions.onTts)
+        SwitchRow(
+            stringResource(R.string.settings_tts_title),
+            stringResource(R.string.settings_tts_subtitle),
+            settings.ttsEnabled,
+            actions.onTts,
+        )
         GroupDivider()
         SwitchRow(
-            "Lock Controls While Riding",
-            "Lock search, places and map edits during navigation at 8 km/h or more; passengers can unlock for the ride",
+            stringResource(R.string.settings_motion_lockout_title),
+            stringResource(R.string.settings_motion_lockout_subtitle),
             settings.motionLockout,
             actions.onMotionLockout,
         )
     }
 
-    SectionHeading("Screen During Rides")
+    SectionHeading(stringResource(R.string.settings_nav_section_screen))
     SurfaceGroup {
-        SwitchRow("Keep Screen On", "Stops the phone sleeping during a ride; uses more battery", settings.keepScreenOn, actions.onKeepScreenOn)
+        SwitchRow(
+            stringResource(R.string.settings_keep_screen_on_title),
+            stringResource(R.string.settings_keep_screen_on_subtitle),
+            settings.keepScreenOn,
+            actions.onKeepScreenOn,
+        )
         GroupDivider()
         SwitchRow(
-            "Show Ride on Lock Screen",
-            "Anyone holding the phone can see your route or end the ride.",
+            stringResource(R.string.settings_ride_lock_screen_title),
+            stringResource(R.string.settings_ride_lock_screen_subtitle),
             settings.rideOnLockScreen,
             actions.onRideOnLockScreen,
         )
@@ -431,17 +559,17 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Battery Saver Ride View",
+                text = stringResource(R.string.settings_battery_saver_title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Dims to pure black when idle during a ride and brightens before turns. Tap anywhere to return. Best on OLED screens.",
+                text = stringResource(R.string.settings_battery_saver_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Auto-dim delay",
+                text = stringResource(R.string.settings_battery_saver_delay_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -453,12 +581,12 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
                         onClick = { actions.onBatterySaverDelay(delay) },
                         shape = SegmentedButtonDefaults.itemShape(index, BatterySaverDelay.entries.size),
                     ) {
-                        Text(delay.label, maxLines = 1)
+                        Text(stringResource(delay.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             Text(
-                text = "Dimmed layout",
+                text = stringResource(R.string.settings_battery_saver_layout_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -470,12 +598,12 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
                         onClick = { actions.onBatterySaverLayout(layout) },
                         shape = SegmentedButtonDefaults.itemShape(index, BatterySaverLayout.entries.size),
                     ) {
-                        Text(layout.shortLabel, maxLines = 1)
+                        Text(stringResource(layout.shortLabelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             Text(
-                text = "Map movement between turns",
+                text = stringResource(R.string.settings_dim_map_motion_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -488,12 +616,12 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
                         shape = SegmentedButtonDefaults.itemShape(index, DimMapMotion.entries.size),
                         icon = {},
                     ) {
-                        Text(motion.label, maxLines = 1)
+                        Text(stringResource(motion.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             Text(
-                text = "Fewer updates use less battery. The map always moves smoothly near a turn.",
+                text = stringResource(R.string.settings_dim_map_motion_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -516,165 +644,213 @@ private fun WatchSettings(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = watchLink.nodeName ?: if (watchLink.checked) "No watch connected" else "Checking watch...",
+                    text = watchLink.nodeName ?: stringResource(
+                        if (watchLink.checked) R.string.settings_watch_disconnected else R.string.settings_watch_checking_long,
+                    ),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = when {
-                        watchLink.radrConfirmed -> "Connected via Wearable Data Layer v1 (bidirectional prefs)"
-                        watchLink.connected -> "Paired; open Radr on the watch if the HUD stays idle"
-                        else -> "Install Radr on a paired Wear OS watch and keep Bluetooth on"
-                    },
+                    text = stringResource(
+                        when {
+                            watchLink.radrConfirmed -> R.string.settings_watch_status_confirmed
+                            watchLink.connected -> R.string.settings_watch_status_paired
+                            else -> R.string.settings_watch_status_install
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (watchLink.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalButton(onClick = actions.onRefreshWatch) { Text("Refresh") }
+            FilledTonalButton(onClick = actions.onRefreshWatch) { Text(stringResource(R.string.common_refresh)) }
         }
     }
 
-    SectionHeading("Watch Free-Roam Minimap")
+    SectionHeading(stringResource(R.string.settings_watch_section_free_roam))
     SurfaceGroup {
         SwitchRow(
-            title = "Show Map Without Navigation",
-            subtitle = "Streams live heading-up road minimap to the watch while idle (runs phone GPS service; uses extra battery)",
+            title = stringResource(R.string.settings_watch_free_roam_title),
+            subtitle = stringResource(R.string.settings_watch_free_roam_subtitle),
             checked = settings.watchFreeRoamMap,
             onChange = actions.onWatchFreeRoamMap,
         )
     }
 
-    SectionHeading("Watch HUD Layout")
+    SectionHeading(stringResource(R.string.settings_watch_section_hud_layout))
     val chase = settings.hudStyle != WatchHudStyle.TURN_ONLY
+    val selectedLabel = stringResource(R.string.settings_selection_selected)
+    val useLabel = stringResource(R.string.settings_selection_use)
     SurfaceGroup {
         RadrListItem(
-            title = "Chase Radar",
-            subtitle = "Heading-up vector roads, glowing route ribbon, north pip",
+            title = stringResource(R.string.settings_watch_chase_title),
+            subtitle = stringResource(R.string.settings_watch_chase_subtitle),
             onClick = { actions.onHudStyle(if (settings.camera3d) WatchHudStyle.CHASE_RADAR_3D else WatchHudStyle.CHASE_RADAR_2D) },
-            trailing = { SelectionLabel(chase, "Selected", "Use") },
+            trailing = { SelectionLabel(chase, selectedLabel, useLabel) },
         )
         GroupDivider()
         RadrListItem(
-            title = "Minimal Turn-Only HUD",
-            subtitle = "Oversized maneuver arrow and distance for maximum battery",
+            title = stringResource(R.string.settings_watch_turn_only_title),
+            subtitle = stringResource(R.string.settings_watch_turn_only_subtitle),
             onClick = { actions.onHudStyle(WatchHudStyle.TURN_ONLY) },
-            trailing = { SelectionLabel(!chase, "Selected", "Use") },
+            trailing = { SelectionLabel(!chase, selectedLabel, useLabel) },
         )
         GroupDivider()
         SwitchRow(
-            title = "3D Chase Camera Pitch",
-            subtitle = "Angled horizon perspective with 3D buildings on phone & watch",
+            title = stringResource(R.string.settings_watch_camera_3d_title),
+            subtitle = stringResource(R.string.settings_watch_camera_3d_subtitle),
             checked = settings.camera3d,
             onChange = actions.onCamera3d,
         )
     }
 
-    SectionHeading("Wrist Guidance & Safety")
+    SectionHeading(stringResource(R.string.settings_watch_section_guidance))
     SurfaceGroup {
-        SwitchRow("Directional Wrist Haptics", "Speed-aware advance (~8 s) and imminent (~3 s) pulses", settings.hapticsEnabled, actions.onHaptics)
+        SwitchRow(
+            stringResource(R.string.settings_watch_haptics_title),
+            stringResource(R.string.settings_watch_haptics_subtitle),
+            settings.hapticsEnabled,
+            actions.onHaptics,
+        )
         GroupDivider()
-        SwitchRow("Mirror Hazards on Radar", "Project hazard blips onto the watch corridor", settings.mirrorHazards, actions.onMirrorHazards)
+        SwitchRow(
+            stringResource(R.string.settings_watch_mirror_hazards_title),
+            stringResource(R.string.settings_watch_mirror_hazards_subtitle),
+            settings.mirrorHazards,
+            actions.onMirrorHazards,
+        )
     }
 
-    SectionHeading("Permissions & Background")
+    SectionHeading(stringResource(R.string.settings_watch_section_permissions))
+    val okLabel = stringResource(R.string.common_ok)
+    val allowLabel = stringResource(R.string.settings_perm_allow)
     SurfaceGroup {
         RadrListItem(
-            title = "Precise Location",
-            subtitle = when {
-                permissionState.fineLocationGranted -> "Granted"
-                permissionState.coarseLocationGranted -> "Approximate only"
-                else -> "Required"
-            },
+            title = stringResource(R.string.settings_perm_location_title),
+            subtitle = stringResource(
+                when {
+                    permissionState.fineLocationGranted -> R.string.settings_perm_granted
+                    permissionState.coarseLocationGranted -> R.string.settings_perm_location_coarse
+                    else -> R.string.settings_perm_location_required
+                },
+            ),
             onClick = actions.onRequestLocationPermission,
-            trailing = { SelectionLabel(permissionState.fineLocationGranted, "OK", "Allow") },
+            trailing = { SelectionLabel(permissionState.fineLocationGranted, okLabel, allowLabel) },
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             GroupDivider()
             RadrListItem(
-                title = "Ride Notifications",
-                subtitle = if (permissionState.notificationsGranted) "Granted" else "Off",
+                title = stringResource(R.string.settings_perm_notifications_title),
+                subtitle = stringResource(if (permissionState.notificationsGranted) R.string.settings_perm_granted else R.string.common_off),
                 onClick = actions.onRequestNotificationPermission,
-                trailing = { SelectionLabel(permissionState.notificationsGranted, "OK", "Allow") },
+                trailing = { SelectionLabel(permissionState.notificationsGranted, okLabel, allowLabel) },
             )
         }
         GroupDivider()
         RadrListItem(
-            title = "Battery Optimization",
-            subtitle = if (permissionState.ignoringBatteryOptimizations) "Unrestricted" else "Optimized - tap to allow background sync",
+            title = stringResource(R.string.settings_perm_battery_title),
+            subtitle = stringResource(
+                if (permissionState.ignoringBatteryOptimizations) {
+                    R.string.settings_perm_battery_unrestricted
+                } else {
+                    R.string.settings_perm_battery_optimized
+                },
+            ),
             onClick = actions.onOpenBatterySettings,
-            trailing = { SelectionLabel(permissionState.ignoringBatteryOptimizations, "OK", "Open") },
+            trailing = {
+                SelectionLabel(
+                    permissionState.ignoringBatteryOptimizations,
+                    okLabel,
+                    stringResource(R.string.common_open),
+                )
+            },
         )
     }
 }
 
 @Composable
 private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagnostics, actions: SettingsActions) {
-    SectionHeading("Simulation & Testing")
+    SectionHeading(stringResource(R.string.settings_dev_section_sim))
     SurfaceGroup {
         SwitchRow(
-            title = "Enable Route Replay",
-            subtitle = "Show the simulated GPS Replay button on route preview sheets",
+            title = stringResource(R.string.settings_dev_replay_title),
+            subtitle = stringResource(R.string.settings_dev_replay_subtitle),
             checked = settings.developerReplayEnabled,
             onChange = actions.onDeveloperReplay,
         )
     }
 
-    SectionHeading("Routes & Data Tools")
+    SectionHeading(stringResource(R.string.settings_dev_section_tools))
     SurfaceGroup {
         RadrListItem(
-            title = "Import GPX Route File",
-            subtitle = "Add GPX waypoints and track end points to Saved Places",
+            title = stringResource(R.string.settings_dev_import_gpx_title),
+            subtitle = stringResource(R.string.settings_dev_import_gpx_subtitle),
             leadingIcon = RadrIcons.Upload,
             onClick = actions.onImportGpx,
         )
     }
 
-    SectionHeading("Sidecar Link Diagnostics")
+    SectionHeading(stringResource(R.string.settings_dev_section_diagnostics))
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatRow("Live ticks sent (this ride)", "${diagnostics.liveTicks} RPCs")
-            StatRow("Durable snapshots", "${diagnostics.durableSnapshots} DataItems")
-            StatRow("Cloud sync events", diagnostics.cloudEvents)
-            StatRow("Downloaded regions", "${diagnostics.regionCount}")
+            StatRow(
+                stringResource(R.string.settings_dev_stat_live_ticks),
+                stringResource(R.string.settings_dev_stat_live_ticks_value, diagnostics.liveTicks),
+            )
+            StatRow(
+                stringResource(R.string.settings_dev_stat_snapshots),
+                stringResource(R.string.settings_dev_stat_snapshots_value, diagnostics.durableSnapshots),
+            )
+            StatRow(stringResource(R.string.settings_dev_stat_cloud_events), diagnostics.cloudEvents)
+            StatRow(stringResource(R.string.settings_dev_stat_regions), diagnostics.regionCount.toString())
             FilledTonalButton(onClick = actions.onForceResync, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text("Force Full Watch Resync")
+                Text(stringResource(R.string.settings_dev_force_resync))
             }
         }
     }
 }
 
-val ATTRIBUTION_LINES: List<Pair<String, String>> = listOf(
-    "Map Data" to "(c) OpenStreetMap contributors (ODbL)",
-    "Offline Basemap" to "Protomaps PMTiles basemap",
-    "Online Basemap" to "OpenFreeMap (c) OpenMapTiles",
-    "Map Renderer" to "MapLibre Native 13.8.0 (BSD-2-Clause)",
-    "Map Font" to "Noto Sans glyphs (SIL Open Font License 1.1)",
-    "Navigation Core" to "Ferrostar 0.61.0 (BSD-3-Clause)",
-    "Routing & Search" to "Valhalla / Pelias (offline packs + optional online fallback)",
+private val ATTRIBUTION_ROWS: List<Pair<Int, Int>> = listOf(
+    R.string.attribution_label_map_data to R.string.attribution_value_map_data,
+    R.string.attribution_label_offline_basemap to R.string.attribution_value_offline_basemap,
+    R.string.attribution_label_online_basemap to R.string.attribution_value_online_basemap,
+    R.string.attribution_label_map_renderer to R.string.attribution_value_map_renderer,
+    R.string.attribution_label_map_font to R.string.attribution_value_map_font,
+    R.string.attribution_label_nav_core to R.string.attribution_value_nav_core,
+    R.string.attribution_label_routing_search to R.string.attribution_value_routing_search,
 )
 
 @Composable
 private fun AttributionScreen(settings: RadrSettings) {
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ATTRIBUTION_LINES.forEach { (label, value) ->
-                Text("$label: $value", style = MaterialTheme.typography.bodyMedium)
+            ATTRIBUTION_ROWS.forEach { (labelRes, valueRes) ->
+                Text(
+                    stringResource(R.string.attribution_line_format, stringResource(labelRes), stringResource(valueRes)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             if (settings.basemap.sourceType == BasemapSourceType.TILE_SERVER && settings.basemap.tileServerAttribution.isNotBlank()) {
-                Text("Active Tile Server: ${settings.basemap.tileServerAttribution}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.attribution_active_tile_server, settings.basemap.tileServerAttribution),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Privacy Commitment", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(
-                "Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; Radr never requests background location.",
+                stringResource(R.string.attribution_privacy_title),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                stringResource(R.string.attribution_privacy_body_1),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Map tiles that lie fully inside a downloaded region are never requested.",
+                stringResource(R.string.attribution_privacy_body_2),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

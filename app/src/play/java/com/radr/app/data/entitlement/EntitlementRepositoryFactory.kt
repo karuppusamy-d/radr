@@ -71,7 +71,9 @@ object EntitlementRepositoryFactory {
         val configured = url.startsWith("https://") && (subs + life).isNotEmpty() && subs.intersect(life).isEmpty()
         val repository = PlayEntitlementRepository(
             subject, scope, if (configured) GooglePlayStore(app, subs, life) else null,
-            WorkerBillingBackend(url, authProvider, { subject.value }), FileGrants(app.noBackupFilesDir),
+            WorkerBillingBackend(url, authProvider, { subject.value }, context = app),
+            FileGrants(app.noBackupFilesDir),
+            context = app,
         )
         if (configured) scope.launch(Dispatchers.Main.immediate) {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

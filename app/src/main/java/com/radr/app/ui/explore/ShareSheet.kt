@@ -22,10 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.ui.components.RadrIcons
@@ -52,7 +55,7 @@ internal fun ShareSheet(share: OutgoingShare, here: GeoPoint?, actions: ShareAct
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                if (share is OutgoingShare.Trip) "Share trip" else "Share place",
+                stringResource(if (share is OutgoingShare.Trip) R.string.share_trip_title else R.string.share_place_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
@@ -63,20 +66,25 @@ internal fun ShareSheet(share: OutgoingShare, here: GeoPoint?, actions: ShareAct
             if (share is OutgoingShare.Trip) {
                 // A trip someone else shared already starts at a fixed place, which is not where the rider is.
                 if (here != null && share.from == null) {
-                    SwitchRow("Include where I am now", includeMe, { includeMe = it }, subtitle = if (includeMe) "Directions start from your position" else "Directions start from the other person")
+                    SwitchRow(
+                        stringResource(R.string.share_include_location),
+                        includeMe,
+                        { includeMe = it },
+                        subtitle = stringResource(if (includeMe) R.string.share_include_location_on else R.string.share_include_location_off),
+                    )
                 }
                 if (share.exceedsBrowserStops) {
                     Text(
-                        "In a phone browser, map links support up to ${OutgoingShare.BROWSER_STOPS} stops. The GPX file keeps them all.",
+                        pluralStringResource(R.plurals.share_browser_stops_limit, OutgoingShare.BROWSER_STOPS, OutgoingShare.BROWSER_STOPS),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
-            SheetButton("Send", RadrIcons.Send, { send(actions.onSend) }, Modifier.fillMaxWidth())
+            SheetButton(stringResource(R.string.share_action_send), RadrIcons.Send, { send(actions.onSend) }, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetButton("Copy", RadrIcons.Copy, { send(actions.onCopy) }, Modifier.weight(1f), primary = false)
+                SheetButton(stringResource(R.string.explore_action_copy), RadrIcons.Copy, { send(actions.onCopy) }, Modifier.weight(1f), primary = false)
                 if (share is OutgoingShare.Trip) {
-                    SheetButton("GPX file", RadrIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, Modifier.weight(1f), primary = false)
+                    SheetButton(stringResource(R.string.share_action_gpx_file), RadrIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, Modifier.weight(1f), primary = false)
                 }
             }
         }

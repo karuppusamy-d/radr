@@ -1,26 +1,49 @@
 package com.radr.app.data.settings
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.LayerStyleToken
 import com.radr.core.protocol.ThemeTokens
 
-enum class MapOverlay(val title: String, val description: String) {
+enum class MapOverlay(
+    val title: String,
+    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+) {
     // Names are saved with the settings; one that no longer exists, such as TRAFFIC, is skipped when they are read.
-    HAZARDS("Speed Cameras & Hazards", "Hazard blips on the map and the watch radar"),
-    BUILDINGS("3D Building Footprints", "Extruded footprints in the 3D camera"),
-    LABELS("Street & Area Labels", "Road and place names"),
-    BIKE_LANES("Bike Lanes & Scenic Loops", "Cycleways and paths"),
-    POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs"),
-    PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of your downloaded regions"),
+    HAZARDS("Speed Cameras & Hazards", "Hazard blips on the map and the watch radar", R.string.map_overlay_hazards_title, R.string.map_overlay_hazards_desc),
+    BUILDINGS("3D Building Footprints", "Extruded footprints in the 3D camera", R.string.map_overlay_buildings_title, R.string.map_overlay_buildings_desc),
+    LABELS("Street & Area Labels", "Road and place names", R.string.map_overlay_labels_title, R.string.map_overlay_labels_desc),
+    BIKE_LANES("Bike Lanes & Scenic Loops", "Cycleways and paths", R.string.map_overlay_bike_lanes_title, R.string.map_overlay_bike_lanes_desc),
+    POIS("Fuel, Emergency & Rider Stops", "Fuel, hospitals, police, toilets, stations, airports, food, hotels and ATMs", R.string.map_overlay_pois_title, R.string.map_overlay_pois_desc),
+    PMTILES_BOUNDS("Offline PMTiles Boundary", "Outline of your downloaded regions", R.string.map_overlay_pmtiles_bounds_title, R.string.map_overlay_pmtiles_bounds_desc),
+    ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
+
+    fun displayDescription(context: Context): String = AppLocales.localizedContext(context).getString(descriptionRes)
 }
 
 val DEFAULT_MAP_OVERLAYS: Set<MapOverlay> = setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS)
 
 // Phone-map base looks; the watch keeps the theme's OLED tokens regardless of this choice.
-enum class MapBaseStyle(val title: String, val description: String) {
-    OLED_STEALTH("OLED Stealth", "Theme colours on true black"),
-    SLATE_NIGHT("Slate Night", "Blue-grey night palette"),
-    DAY_CONTRAST("Day Contrast", "Light map for bright sun"),
+enum class MapBaseStyle(
+    val title: String,
+    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+) {
+    OLED_STEALTH("OLED Stealth", "Theme colors on true black", R.string.map_base_style_oled_title, R.string.map_base_style_oled_desc),
+    SLATE_NIGHT("Slate Night", "Blue-gray night palette", R.string.map_base_style_slate_title, R.string.map_base_style_slate_desc),
+    DAY_CONTRAST("Day Contrast", "Light map for bright sun", R.string.map_base_style_day_title, R.string.map_base_style_day_desc),
     ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
+
+    fun displayDescription(context: Context): String = AppLocales.localizedContext(context).getString(descriptionRes)
 
     fun applyTo(tokens: ThemeTokens): ThemeTokens = when (this) {
         OLED_STEALTH -> tokens
@@ -45,30 +68,43 @@ enum class MapBaseStyle(val title: String, val description: String) {
     }
 }
 
-enum class MapLayerPreset(val title: String, val overlays: Set<MapOverlay>, val baseStyle: MapBaseStyle) {
-    STEALTH_HUD("Stealth HUD", setOf(MapOverlay.HAZARDS), MapBaseStyle.OLED_STEALTH),
+enum class MapLayerPreset(
+    val title: String,
+    val overlays: Set<MapOverlay>,
+    val baseStyle: MapBaseStyle,
+    @StringRes val titleRes: Int,
+) {
+    STEALTH_HUD("Stealth HUD", setOf(MapOverlay.HAZARDS), MapBaseStyle.OLED_STEALTH, R.string.map_preset_stealth_hud),
     MOTO_TOURING(
         "Moto Touring",
         setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.POIS),
         MapBaseStyle.OLED_STEALTH,
+        R.string.map_preset_moto_touring,
     ),
     URBAN_BIKE(
         "Urban Bike",
         setOf(MapOverlay.BUILDINGS, MapOverlay.LABELS, MapOverlay.BIKE_LANES, MapOverlay.POIS),
         MapBaseStyle.SLATE_NIGHT,
+        R.string.map_preset_urban_bike,
     ),
     DAYLIGHT(
         "Daylight",
         setOf(MapOverlay.HAZARDS, MapOverlay.BUILDINGS, MapOverlay.LABELS),
         MapBaseStyle.DAY_CONTRAST,
+        R.string.map_preset_daylight,
     ),
+    ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
 }
 
-enum class AppThemeMode(val title: String) {
-    AUTO("Auto"),
-    LIGHT("Light"),
-    DARK("Dark"),
+enum class AppThemeMode(val title: String, @StringRes val titleRes: Int) {
+    AUTO("Auto", R.string.app_theme_mode_auto),
+    LIGHT("Light", R.string.app_theme_mode_light),
+    DARK("Dark", R.string.app_theme_mode_dark),
     ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
 
     fun isDark(systemDark: Boolean): Boolean = when (this) {
         AUTO -> systemDark
@@ -77,23 +113,46 @@ enum class AppThemeMode(val title: String) {
     }
 }
 
-enum class AppSeed(val title: String, val swatchHex: Long) {
-    EMERALD("Emerald", 0xFF6EE79C),
-    CYAN("Cyan", 0xFF5CE1F6),
-    AMBER("Amber", 0xFFFFB77C),
-    VIOLET("Violet", 0xFFD0BCFF),
+enum class AppSeed(val title: String, val swatchHex: Long, @StringRes val titleRes: Int) {
+    EMERALD("Emerald", 0xFF6EE79C, R.string.app_seed_emerald),
+    CYAN("Cyan", 0xFF5CE1F6, R.string.app_seed_cyan),
+    AMBER("Amber", 0xFFFFB77C, R.string.app_seed_amber),
+    VIOLET("Violet", 0xFFD0BCFF, R.string.app_seed_violet),
+    ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
 }
 
-enum class BasemapSourceType(val title: String, val description: String) {
-    AUTOMATIC("Automatic", "Your downloaded regions, and OpenFreeMap online everywhere else"),
-    CUSTOM_PMTILES("Custom .pmtiles", "Local or remote Protomaps .pmtiles archive"),
-    TILE_SERVER("Custom Tile Server", "Vector style JSON, TileJSON, or XYZ raster tile URL"),
+enum class BasemapSourceType(
+    val title: String,
+    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+) {
+    AUTOMATIC("Automatic", "Your downloaded regions, and OpenFreeMap online everywhere else", R.string.basemap_source_automatic_title, R.string.basemap_source_automatic_desc),
+    CUSTOM_PMTILES("Custom .pmtiles", "Local or remote Protomaps .pmtiles archive", R.string.basemap_source_custom_pmtiles_title, R.string.basemap_source_custom_pmtiles_desc),
+    TILE_SERVER("Custom Tile Server", "Vector style JSON, TileJSON, or XYZ raster tile URL", R.string.basemap_source_tile_server_title, R.string.basemap_source_tile_server_desc),
+    ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
+
+    fun displayDescription(context: Context): String = AppLocales.localizedContext(context).getString(descriptionRes)
 }
 
-enum class TileServerKind(val title: String, val description: String) {
-    VECTOR("Style JSON / XYZ", "Complete MapLibre style JSON URL or vector {z}/{x}/{y} tiles"),
-    TILEJSON("Vector TileJSON", "TileJSON URL for a Protomaps v4 vector tile source"),
-    RASTER("XYZ Raster", "PNG/WebP {z}/{x}/{y} tiles (Theme Studio layer recoloring off)"),
+enum class TileServerKind(
+    val title: String,
+    val description: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
+) {
+    VECTOR("Style JSON / XYZ", "Complete MapLibre style JSON URL or vector {z}/{x}/{y} tiles", R.string.tile_server_kind_vector_title, R.string.tile_server_kind_vector_desc),
+    TILEJSON("Vector TileJSON", "TileJSON URL for a Protomaps v4 vector tile source", R.string.tile_server_kind_tilejson_title, R.string.tile_server_kind_tilejson_desc),
+    RASTER("XYZ Raster", "PNG/WebP {z}/{x}/{y} tiles (Theme Studio layer recoloring off)", R.string.tile_server_kind_raster_title, R.string.tile_server_kind_raster_desc),
+    ;
+
+    fun displayTitle(context: Context): String = AppLocales.localizedContext(context).getString(titleRes)
+
+    fun displayDescription(context: Context): String = AppLocales.localizedContext(context).getString(descriptionRes)
 }
 
 data class TileServerPreset(
@@ -179,6 +238,20 @@ data class CustomBasemapConfig(
             "$name | (c) OpenStreetMap"
         }
         BasemapSourceType.TILE_SERVER -> tileServerAttribution.ifBlank { tileServerLabel.ifBlank { "Custom Tile Server" } }
+    }
+
+    fun attributionLabel(context: Context, onlyOfflineRegions: List<String>): String {
+        val localized = AppLocales.localizedContext(context)
+        return when (sourceType) {
+            BasemapSourceType.AUTOMATIC ->
+                if (onlyOfflineRegions.isEmpty()) OPENFREEMAP_ATTRIBUTION else "${onlyOfflineRegions.joinToString(" + ")} | (c) OpenStreetMap"
+            BasemapSourceType.CUSTOM_PMTILES -> {
+                val name = customPmtilesPath.substringAfterLast('/').ifBlank { localized.getString(R.string.basemap_custom_pmtiles_fallback) }
+                "$name | (c) OpenStreetMap"
+            }
+            BasemapSourceType.TILE_SERVER ->
+                tileServerAttribution.ifBlank { tileServerLabel.ifBlank { localized.getString(R.string.basemap_custom_tile_server_fallback) } }
+        }
     }
 }
 

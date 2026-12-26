@@ -12,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.radr.app.R
 import com.radr.app.data.entitlement.EntitlementRepository
 import com.radr.app.data.map.OfflineRegionStore
 import com.radr.app.data.map.catalog.RegionCatalogClient
@@ -22,6 +23,8 @@ import com.radr.app.data.map.catalog.RegionDownloadGate
 import com.radr.app.data.map.catalog.RegionEntitlementPolicy
 import com.radr.app.data.map.catalog.RegionPackManifest
 import com.radr.app.data.settings.RadrPreferencesRepository
+import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.RadrFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -98,6 +101,7 @@ class RegionDownloadManager(
     private val scope: CoroutineScope,
     private val availableBytesProvider: () -> Long,
     private val httpClient: OkHttpClient = OkHttpClient(),
+    private val context: Context? = null,
 ) {
     constructor(
         context: Context,
@@ -116,9 +120,12 @@ class RegionDownloadManager(
         scope = scope,
         availableBytesProvider = { queryAllocatableBytes(context.applicationContext) },
         httpClient = httpClient,
+        context = context.applicationContext,
     ) {
         observeWorkManager(context.applicationContext)
     }
+
+    private fun localized(): Context? = context?.let(AppLocales::localizedContext)
 
     val wifiOnlyDownloads: StateFlow<Boolean> = settingsRepository.settings
         .map { it.wifiOnlyDownloads }
@@ -136,6 +143,7 @@ class RegionDownloadManager(
         catalogClient = catalogClient,
         fileDownloader = ResumableFileDownloader(httpClient = httpClient),
         availableBytesProvider = availableBytesProvider,
+        context = context,
     )
 
     // Only an explicit pause suppresses live work. Staging alone does not tell us if WorkManager is still running.
@@ -155,7 +163,11 @@ class RegionDownloadManager(
             return synchronized(this) {
                 if (pendingManifests[regionId] !== request) throw CancellationException("Manifest request superseded")
                 val manifest = result.getOrElse { return Result.failure(it) }
-                if (manifest.regionId != regionId) return Result.failure(IllegalArgumentException("Manifest does not match $regionId"))
+                if (manifest.regionId != regionId) {
+                    val msg = localized()?.getString(R.string.region_download_manifest_mismatch, regionId)
+                        ?: "Manifest does not match $regionId"
+                    return Result.failure(IllegalArgumentException(msg))
+                }
                 enqueueDownload(manifest)
             }
         } finally {
@@ -197,28 +209,37 @@ class RegionDownloadManager(
             activeNewDownloadIds = activeNewIds,
             entitlement = entitlements.state.value,
         )
+        val ctx = localized()
         when (gate) {
             RegionDownloadGate.Allowed -> Unit
             is RegionDownloadGate.QuotaReached -> throw RegionDownloadGateException(
                 gate = gate,
-                message = "Free plan includes up to ${gate.freeRegionQuota} regional packs. Delete a pack or upgrade to Radr Pro for unlimited regions.",
+                message = ctx?.resources?.getQuantityString(
+                    R.plurals.region_download_quota_gate,
+                    gate.freeRegionQuota,
+                    gate.freeRegionQuota,
+                ) ?: "Free plan includes up to ${gate.freeRegionQuota} regional packs. Delete a pack or upgrade to Radr Pro for unlimited regions.",
             )
 
             is RegionDownloadGate.UpdateLockedUntilQuarter -> throw RegionDownloadGateException(
                 gate = gate,
-                message = "Monthly map updates require Radr Pro. Your next Free quarterly update unlocks on ${gate.nextFreeEligibleDate}.",
+                message = ctx?.getString(R.string.region_download_update_locked, gate.nextFreeEligibleDate)
+                    ?: "Monthly map updates require Radr Pro. Your next Free quarterly update unlocks on ${gate.nextFreeEligibleDate}.",
             )
         }
 
         val stagedBytes = store.stagedBytesFor(manifest)
         val budget = store.checkStorageBudget(manifest, availableBytesProvider(), stagedBytes)
         if (!budget.hasSufficientSpace) {
-            val needMb = String.format(Locale.US, "%.0f MB", budget.requiredBytes / 1_048_576.0)
-            val freeMb = String.format(Locale.US, "%.0f MB", budget.availableBytes / 1_048_576.0)
+            val needMb = ctx?.let { RadrFormat.megabytes(it, budget.requiredBytes) }
+                ?: String.format(Locale.US, "%.0f MB", budget.requiredBytes / 1_048_576.0)
+            val freeMb = ctx?.let { RadrFormat.megabytes(it, budget.availableBytes) }
+                ?: String.format(Locale.US, "%.0f MB", budget.availableBytes / 1_048_576.0)
             throw InsufficientStorageException(
                 requiredBytes = budget.requiredBytes,
                 availableBytes = budget.availableBytes,
-                message = "Not enough free storage for ${manifest.displayName} (needs $needMb, $freeMb free).",
+                message = ctx?.getString(R.string.region_download_insufficient_storage, manifest.displayName, needMb, freeMb)
+                    ?: "Not enough free storage for ${manifest.displayName} (needs $needMb, $freeMb free).",
             )
         }
 
@@ -301,7 +322,13 @@ class RegionDownloadManager(
 
     private fun observeWorkManager(context: Context) {
         scope.launch {
-            WorkManager.getInstance(context)
+            val workManager = try {
+                WorkManager.getInstance(context)
+            } catch (_: IllegalStateException) {
+                // Headless Robolectric runs may construct AppContainer without initializing WorkManager.
+                return@launch
+            }
+            workManager
                 .getWorkInfosByTagFlow(RegionDownloadWorker.WORK_TAG)
                 .collect { infos ->
                     reconcileWorkInfos(infos)
@@ -343,7 +370,9 @@ class RegionDownloadManager(
                     progress.copy(
                         status = RegionDownloadStatus.FAILED,
                         downloadedBytes = store.retainedStagingBytes(regionId),
-                        errorMessage = info.outputData.getString(RegionDownloadWorker.KEY_ERROR) ?: "Download failed",
+                        errorMessage = info.outputData.getString(RegionDownloadWorker.KEY_ERROR)
+                            ?: localized()?.getString(R.string.region_download_failed)
+                            ?: "Download failed",
                     )
                 }
                 WorkInfo.State.CANCELLED -> continue

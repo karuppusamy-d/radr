@@ -87,7 +87,7 @@ class FirebaseProxySessionTest {
     private fun session(
         refresh: suspend (String) -> RefreshedToken = auth::refresh,
         appCheck: suspend () -> String = { "app-${++checks}" },
-    ) = FirebaseProxySession(store, "demo", cipher, refresh, appCheck) { clock }
+    ) = FirebaseProxySession(store, "demo", cipher, refresh, appCheck, elapsedMs = { clock })
 
     private fun account(session: FirebaseProxySession) =
         LocalFirstAccountRepository(store, firebaseAuth = auth, proxySession = session)

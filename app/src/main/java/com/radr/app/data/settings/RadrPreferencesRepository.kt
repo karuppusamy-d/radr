@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.radr.app.domain.navigation.RouteAvoid
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SettingsPayload
 import com.radr.core.protocol.ThemeId
@@ -77,7 +78,10 @@ class RadrPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
     private val defaultLocale: () -> Locale = { Locale.getDefault() },
 ) {
-    constructor(context: Context) : this(context.applicationContext.radrDataStore)
+    constructor(context: Context) : this(
+        context.applicationContext.radrDataStore,
+        defaultLocale = { AppLocales.systemLocale(context.applicationContext) },
+    )
 
     val settings: Flow<RadrSettings> = dataStore.data.map { prefs ->
         RadrSettings(

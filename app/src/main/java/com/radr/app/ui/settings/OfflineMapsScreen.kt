@@ -38,8 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.ProFeature
@@ -54,6 +56,7 @@ import com.radr.app.data.map.catalog.RegionEntitlementPolicy
 import com.radr.app.data.map.catalog.RegionUpdateStatus
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.download.RegionDownloadStatus
+import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
@@ -65,6 +68,7 @@ import com.radr.app.ui.components.SyncTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
+import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 
@@ -97,10 +101,16 @@ data class OfflineMapsActions(
     val onSuggestMaps: (Boolean) -> Unit = {},
 )
 
-internal fun suggestMapsSubtitle(enabled: Boolean, snoozedUntilMs: Long, nowMs: Long): String = when {
-    !enabled -> "Off. We won't ask when you have no offline map"
-    snoozedUntilMs > nowMs -> "Next reminder ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(snoozedUntilMs))}"
-    else -> "Ask when you have no offline map where you are"
+internal fun suggestMapsSubtitle(context: Context, enabled: Boolean, snoozedUntilMs: Long, nowMs: Long): String {
+    val locale = AppLocales.effectiveLocale(context)
+    return when {
+        !enabled -> context.getString(R.string.offline_suggest_off)
+        snoozedUntilMs > nowMs -> context.getString(
+            R.string.offline_suggest_next_reminder,
+            DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(snoozedUntilMs)),
+        )
+        else -> context.getString(R.string.offline_suggest_ask)
+    }
 }
 
 // Counts cache the system may clear for us, which plain usable space leaves out.
@@ -122,6 +132,10 @@ fun OfflineMapsContent(
     val regions = state.regions
     val totalBytes = regions.sumOf { it.sizeBytes }
     val context = LocalContext.current
+    val effectiveLocale = AppLocales.effectiveLocale(context)
+    val percentFormat = remember(effectiveLocale) {
+        NumberFormat.getPercentInstance(effectiveLocale).apply { maximumFractionDigits = 0 }
+    }
     val freeBytes by produceState(initialValue = 0L, regions) {
         value = withContext(Dispatchers.IO) { allocatableBytes(context) }
     }
@@ -152,33 +166,34 @@ fun OfflineMapsContent(
         wifiOnlyDownloads = state.wifiOnlyDownloads,
         onWifiOnlyDownloads = actions.onWifiOnlyDownloads,
         suggestMaps = state.suggestMaps,
-        suggestMapsSubtitle = suggestMapsSubtitle(state.suggestMaps, state.mapPromptSnoozedUntilMs, System.currentTimeMillis()),
+        suggestMapsSubtitle = suggestMapsSubtitle(context, state.suggestMaps, state.mapPromptSnoozedUntilMs, System.currentTimeMillis()),
         onSuggestMaps = actions.onSuggestMaps,
     )
 
     if (!unlimitedDownloads && actions.onOpenPlans != null) {
-        FilledTonalButton(onClick = actions.onOpenPlans) { Text("Compare Radr Pro plans") }
+        FilledTonalButton(onClick = actions.onOpenPlans) { Text(stringResource(R.string.offline_compare_pro_plans)) }
     }
 
-    val activeDownloads = state.downloads.values.sortedBy { it.displayName.lowercase(Locale.US) }
+    val activeDownloads = state.downloads.values.sortedBy { it.displayName.lowercase(effectiveLocale) }
     if (activeDownloads.isNotEmpty()) {
-        SectionHeading("Active Downloads")
+        SectionHeading(stringResource(R.string.offline_section_active_downloads))
         SurfaceGroup {
             activeDownloads.forEachIndexed { index, download ->
                 if (index > 0) GroupDivider()
                 DownloadProgressRow(
                     progress = download,
                     entry = catalogById[download.regionId],
+                    percentFormat = percentFormat,
                     actions = actions,
                 )
             }
         }
     }
 
-    SectionHeading("Downloaded Regions")
+    SectionHeading(stringResource(R.string.offline_section_downloaded_regions))
     if (regions.isNotEmpty()) {
         Text(
-            "Radr uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.",
+            stringResource(R.string.offline_downloaded_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -187,7 +202,7 @@ fun OfflineMapsContent(
     SurfaceGroup {
         if (regions.isEmpty()) {
             Text(
-                "Nothing downloaded yet, so Radr uses the online map. Download a region below to ride without signal.",
+                stringResource(R.string.offline_empty_state),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(18.dp),
@@ -201,7 +216,7 @@ fun OfflineMapsContent(
             } else {
                 RegionUpdateStatus.UpToDate
             }
-            val subtitle = buildInstalledRegionSubtitle(region, updateStatus)
+            val subtitle = buildInstalledRegionSubtitle(context, region, updateStatus)
             RadrListItem(
                 title = region.displayName,
                 subtitle = subtitle,
@@ -211,12 +226,16 @@ fun OfflineMapsContent(
                         FilledTonalButton(
                             onClick = { actions.onDownloadRegion(catalogEntry) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        ) { Text("Update") }
+                        ) { Text(stringResource(R.string.common_update)) }
                     } else if (catalogEntry != null && updateStatus is RegionUpdateStatus.ProMonthlyUpdateLocked) {
-                        SyncBadge("Pro Update", SyncTone.QUEUED)
+                        SyncBadge(stringResource(R.string.offline_badge_pro_update), SyncTone.QUEUED)
                     }
                     IconButton(onClick = { confirmDelete = region }) {
-                        Icon(RadrIcons.Trash, contentDescription = "Delete ${region.displayName}", tint = MaterialTheme.colorScheme.error)
+                        Icon(
+                            RadrIcons.Trash,
+                            contentDescription = stringResource(R.string.offline_delete_cd, region.displayName),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 },
             )
@@ -230,12 +249,16 @@ fun OfflineMapsContent(
         installedPackBuildDates = installedPackBuildDates,
         activeNewDownloadIds = activeNewDownloadIds,
         downloads = state.downloads,
+        effectiveLocale = effectiveLocale,
+        percentFormat = percentFormat,
         actions = actions,
     )
 
-    Button(onClick = actions.onImportRegion, modifier = Modifier.fillMaxWidth()) { Text("Import .pmtiles Region") }
+    Button(onClick = actions.onImportRegion, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.offline_import_button))
+    }
     Text(
-        "Manual .pmtiles imports stay local and do not count toward the Free regional pack quota.",
+        stringResource(R.string.offline_import_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -244,13 +267,13 @@ fun OfflineMapsContent(
     confirmDelete?.let { region ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete ${region.displayName}?") },
+            title = { Text(stringResource(R.string.offline_delete_dialog_title, region.displayName)) },
             text = {
                 Text(
                     if (region.source == RegionSource.CATALOG_PACK) {
-                        "This removes the offline map, routing tiles, and places index for ${region.displayName}. You can download it again later."
+                        stringResource(R.string.offline_delete_dialog_catalog_body, region.displayName)
                     } else {
-                        "The offline map file is removed from this phone. You can import it again later."
+                        stringResource(R.string.offline_delete_dialog_manual_body)
                     },
                 )
             },
@@ -258,9 +281,11 @@ fun OfflineMapsContent(
                 TextButton(onClick = {
                     confirmDelete = null
                     actions.onDeleteRegion(region.fileName)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
         )
     }
 }
@@ -279,12 +304,21 @@ private fun StorageAndPlanCard(
     suggestMapsSubtitle: String,
     onSuggestMaps: (Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Offline Storage", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.offline_storage_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (freeBytes > 0) "${RadrFormat.storage(totalBytes)} used, ${RadrFormat.storage(freeBytes)} free" else "${RadrFormat.storage(totalBytes)} used",
+                    if (freeBytes > 0) {
+                        stringResource(
+                            R.string.offline_storage_used_and_free,
+                            RadrFormat.storage(context, totalBytes),
+                            RadrFormat.storage(context, freeBytes),
+                        )
+                    } else {
+                        stringResource(R.string.offline_storage_used, RadrFormat.storage(context, totalBytes))
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -297,25 +331,29 @@ private fun StorageAndPlanCard(
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (unlimitedDownloads) "Radr Pro: Unlimited regional packs" else "Free plan: $installedPackCount / $freeQuota regional packs",
+                    if (unlimitedDownloads) {
+                        stringResource(R.string.offline_quota_unlimited)
+                    } else {
+                        stringResource(R.string.offline_quota_free, installedPackCount, freeQuota)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                 )
                 SyncBadge(
-                    text = if (monthlyUpdates) "Monthly Updates" else "Quarterly Updates",
+                    text = stringResource(if (monthlyUpdates) R.string.offline_badge_monthly_updates else R.string.offline_badge_quarterly_updates),
                     tone = if (monthlyUpdates) SyncTone.OK else SyncTone.GUEST,
                 )
             }
             Text(
-                "Regional packs bundle vector maps, offline Valhalla routing, and local FTS5 place search for zero-signal riding.",
+                stringResource(R.string.offline_storage_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         GroupDivider()
         RadrListItem(
-            title = "Wi-Fi only downloads",
-            subtitle = "Hold large pack transfers until connected to unmetered Wi-Fi",
+            title = stringResource(R.string.offline_wifi_only_title),
+            subtitle = stringResource(R.string.offline_wifi_only_subtitle),
             leadingIcon = RadrIcons.Cloud,
             trailing = {
                 Switch(checked = wifiOnlyDownloads, onCheckedChange = onWifiOnlyDownloads)
@@ -323,7 +361,7 @@ private fun StorageAndPlanCard(
         )
         GroupDivider()
         RadrListItem(
-            title = "Suggest maps for my area",
+            title = stringResource(R.string.offline_suggest_maps_title),
             subtitle = suggestMapsSubtitle,
             leadingIcon = RadrIcons.Download,
             trailing = {
@@ -337,14 +375,16 @@ private fun StorageAndPlanCard(
 private fun DownloadProgressRow(
     progress: RegionDownloadProgress,
     entry: RegionCatalogEntry?,
+    percentFormat: NumberFormat,
     actions: OfflineMapsActions,
 ) {
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(progress.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    formatDownloadStatusLine(progress),
+                    formatDownloadStatusLine(context, progress),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (progress.status == RegionDownloadStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -355,19 +395,27 @@ private fun DownloadProgressRow(
                     RegionDownloadStatus.DOWNLOADING,
                     -> {
                         IconButton(onClick = { actions.onPauseDownload(progress.regionId) }) {
-                            Icon(RadrIcons.Pause, contentDescription = "Pause ${progress.displayName}")
+                            Icon(RadrIcons.Pause, contentDescription = stringResource(R.string.offline_pause_cd, progress.displayName))
                         }
                     }
 
                     RegionDownloadStatus.PAUSED -> {
                         IconButton(onClick = { actions.onResumeDownload(progress.regionId, entry) }) {
-                            Icon(RadrIcons.Play, contentDescription = "Resume ${progress.displayName}", tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                RadrIcons.Play,
+                                contentDescription = stringResource(R.string.offline_resume_cd, progress.displayName),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
 
                     RegionDownloadStatus.FAILED -> {
                         IconButton(onClick = { actions.onRetryDownload(progress.regionId, entry) }) {
-                            Icon(RadrIcons.Refresh, contentDescription = "Retry ${progress.displayName}", tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                RadrIcons.Refresh,
+                                contentDescription = stringResource(R.string.offline_retry_cd, progress.displayName),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
 
@@ -378,7 +426,11 @@ private fun DownloadProgressRow(
                     -> Unit
                 }
                 IconButton(onClick = { actions.onCancelDownload(progress.regionId) }) {
-                    Icon(RadrIcons.Close, contentDescription = "Cancel ${progress.displayName}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        RadrIcons.Close,
+                        contentDescription = stringResource(R.string.offline_cancel_cd, progress.displayName),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -395,12 +447,16 @@ private fun DownloadProgressRow(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "${RadrFormat.storage(progress.downloadedBytes)} / ${RadrFormat.storage(progress.totalBytes)}",
+                stringResource(
+                    R.string.offline_bytes_progress,
+                    RadrFormat.storage(context, progress.downloadedBytes),
+                    RadrFormat.storage(context, progress.totalBytes),
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "${(progress.progressFraction * 100).toInt()}%",
+                percentFormat.format(progress.progressFraction.coerceIn(0f, 1f)),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
@@ -417,23 +473,40 @@ private fun RegionalCatalogSection(
     installedPackBuildDates: Map<String, String>,
     activeNewDownloadIds: Set<String>,
     downloads: Map<String, RegionDownloadProgress>,
+    effectiveLocale: Locale,
+    percentFormat: NumberFormat,
     actions: OfflineMapsActions,
 ) {
+    val context = LocalContext.current
     var filterQuery by rememberSaveable { mutableStateOf("") }
     var selectedCountryCode by rememberSaveable { mutableStateOf<String?>(null) }
-    val groups = remember(catalog) { catalog.groupedByCountry() }
-    val filteredGroups = remember(groups, filterQuery, selectedCountryCode) {
-        val query = filterQuery.trim().lowercase(Locale.US)
+    val groups = remember(catalog, effectiveLocale) {
+        catalog.groupedByCountry().map { group ->
+            val localizedCountry = group.regions.firstOrNull()?.countryName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: Locale.Builder().setRegion(group.countryCode.uppercase(Locale.ROOT)).build()
+                    .getDisplayCountry(effectiveLocale)
+                    .ifBlank { group.countryCode }
+            group.copy(
+                countryName = localizedCountry,
+                regions = group.regions.sortedBy { it.displayName.lowercase(effectiveLocale) },
+            )
+        }.sortedBy { it.countryName.lowercase(effectiveLocale) }
+    }
+    val filteredGroups = remember(groups, filterQuery, selectedCountryCode, effectiveLocale) {
+        val query = filterQuery.trim().lowercase(effectiveLocale)
+        val wireQuery = filterQuery.trim().lowercase(Locale.ROOT)
         groups
             .filter { selectedCountryCode == null || it.countryCode == selectedCountryCode }
             .mapNotNull { group ->
-                val matchesCountry = query.isEmpty() || group.countryName.lowercase(Locale.US).contains(query) || group.countryCode.lowercase(Locale.US) == query
+                val matchesCountry = query.isEmpty() ||
+                    group.countryName.lowercase(effectiveLocale).contains(query) ||
+                    group.countryCode.lowercase(Locale.ROOT) == wireQuery
                 val matchedRegions = if (matchesCountry) {
                     group.regions
                 } else {
                     group.regions.filter {
-                        it.displayName.lowercase(Locale.US).contains(query) ||
-                            it.regionId.lowercase(Locale.US).contains(query)
+                        it.displayName.lowercase(effectiveLocale).contains(query) ||
+                            it.regionId.lowercase(Locale.ROOT).contains(wireQuery)
                     }
                 }
                 if (matchedRegions.isEmpty()) null else group.copy(regions = matchedRegions)
@@ -441,9 +514,13 @@ private fun RegionalCatalogSection(
     }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        SectionHeading("Regional Catalog")
+        SectionHeading(stringResource(R.string.offline_section_catalog))
         IconButton(onClick = actions.onRefreshCatalog, enabled = !catalogLoading) {
-            Icon(RadrIcons.Refresh, contentDescription = "Refresh regional catalog", modifier = Modifier.size(18.dp))
+            Icon(
+                RadrIcons.Refresh,
+                contentDescription = stringResource(R.string.offline_refresh_catalog_cd),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 
@@ -452,12 +529,16 @@ private fun RegionalCatalogSection(
         onValueChange = { filterQuery = it },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        placeholder = { Text("Filter countries or states") },
+        placeholder = { Text(stringResource(R.string.offline_filter_placeholder)) },
         leadingIcon = { Icon(RadrIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
         trailingIcon = if (filterQuery.isNotEmpty()) {
             {
                 IconButton(onClick = { filterQuery = "" }) {
-                    Icon(RadrIcons.Close, contentDescription = "Clear filter", modifier = Modifier.size(16.dp))
+                    Icon(
+                        RadrIcons.Close,
+                        contentDescription = stringResource(R.string.offline_clear_filter_cd),
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
         } else {
@@ -473,7 +554,7 @@ private fun RegionalCatalogSection(
             FilterChip(
                 selected = selectedCountryCode == null,
                 onClick = { selectedCountryCode = null },
-                label = { Text("All") },
+                label = { Text(stringResource(R.string.common_all)) },
             )
             groups.forEach { group ->
                 FilterChip(
@@ -488,7 +569,11 @@ private fun RegionalCatalogSection(
     if (filteredGroups.isEmpty()) {
         SurfaceGroup {
             Text(
-                if (catalogLoading) "Loading regional catalog..." else "No regions match \"$filterQuery\".",
+                if (catalogLoading) {
+                    stringResource(R.string.offline_catalog_loading)
+                } else {
+                    stringResource(R.string.offline_catalog_empty, filterQuery)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(18.dp),
@@ -499,7 +584,7 @@ private fun RegionalCatalogSection(
 
     filteredGroups.forEach { group ->
         Text(
-            "${group.countryName} (${group.regions.size})",
+            stringResource(R.string.offline_country_header, group.countryName, group.regions.size),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,9 +604,18 @@ private fun RegionalCatalogSection(
                     entitlement = entitlement,
                 )
                 val shortDate = RegionDates.formatShortDate(entry.buildDate)
-                val baseSubtitle = "${RadrFormat.storage(entry.resolvedDownloadBytes)} download | ${RadrFormat.storage(entry.resolvedInstallBytes)} unpacked | Build $shortDate"
+                val baseSubtitle = stringResource(
+                    R.string.offline_catalog_entry_subtitle,
+                    RadrFormat.storage(context, entry.resolvedDownloadBytes),
+                    RadrFormat.storage(context, entry.resolvedInstallBytes),
+                    shortDate,
+                )
                 val subtitle = when (updateStatus) {
-                    is RegionUpdateStatus.ProMonthlyUpdateLocked -> "$baseSubtitle | Free update on ${updateStatus.nextFreeEligibleDate}"
+                    is RegionUpdateStatus.ProMonthlyUpdateLocked -> stringResource(
+                        R.string.offline_catalog_entry_pro_update_subtitle,
+                        baseSubtitle,
+                        updateStatus.nextFreeEligibleDate,
+                    )
                     else -> baseSubtitle
                 }
                 RadrListItem(
@@ -532,35 +626,38 @@ private fun RegionalCatalogSection(
                         when {
                             download != null -> {
                                 val badgeText = when (download.status) {
-                                    RegionDownloadStatus.PAUSED -> "Paused"
-                                    RegionDownloadStatus.FAILED -> "Failed"
-                                    RegionDownloadStatus.VERIFYING -> "Verify"
-                                    RegionDownloadStatus.EXTRACTING -> "Unpack"
-                                    else -> "${(download.progressFraction * 100).toInt()}%"
+                                    RegionDownloadStatus.PAUSED -> stringResource(R.string.offline_status_paused_short)
+                                    RegionDownloadStatus.FAILED -> stringResource(R.string.offline_status_failed_short)
+                                    RegionDownloadStatus.VERIFYING -> stringResource(R.string.offline_status_verify_short)
+                                    RegionDownloadStatus.EXTRACTING -> stringResource(R.string.offline_status_unpack_short)
+                                    else -> percentFormat.format(download.progressFraction.coerceIn(0f, 1f))
                                 }
                                 SyncBadge(badgeText, SyncTone.QUEUED)
                             }
 
                             updateStatus is RegionUpdateStatus.UpToDate -> {
-                                SyncBadge("Installed", SyncTone.OK)
+                                SyncBadge(stringResource(R.string.offline_status_installed), SyncTone.OK)
                             }
 
                             updateStatus is RegionUpdateStatus.UpdateAvailable -> {
                                 FilledTonalButton(
                                     onClick = { actions.onDownloadRegion(entry) },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                ) { Text("Update") }
+                                ) { Text(stringResource(R.string.common_update)) }
                             }
 
                             updateStatus is RegionUpdateStatus.ProMonthlyUpdateLocked -> {
                                 TextButton(onClick = { actions.onDownloadRegion(entry) }) {
-                                    SyncBadge("Pro", SyncTone.QUEUED)
+                                    SyncBadge(stringResource(R.string.badge_pro), SyncTone.QUEUED)
                                 }
                             }
 
                             gate is RegionDownloadGate.QuotaReached -> {
                                 TextButton(onClick = { actions.onDownloadRegion(entry) }) {
-                                    SyncBadge("Quota ${gate.usedSlots}/${gate.freeRegionQuota}", SyncTone.GUEST)
+                                    SyncBadge(
+                                        stringResource(R.string.offline_badge_quota, gate.usedSlots, gate.freeRegionQuota),
+                                        SyncTone.GUEST,
+                                    )
                                 }
                             }
 
@@ -568,7 +665,7 @@ private fun RegionalCatalogSection(
                                 IconButton(onClick = { actions.onDownloadRegion(entry) }) {
                                     Icon(
                                         RadrIcons.Download,
-                                        contentDescription = "Download ${entry.displayName}",
+                                        contentDescription = stringResource(R.string.offline_download_cd, entry.displayName),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
@@ -581,26 +678,44 @@ private fun RegionalCatalogSection(
     }
 }
 
-private fun buildInstalledRegionSubtitle(region: InstalledRegion, updateStatus: RegionUpdateStatus): String {
-    val size = RadrFormat.storage(region.sizeBytes)
+private fun buildInstalledRegionSubtitle(context: Context, region: InstalledRegion, updateStatus: RegionUpdateStatus): String {
+    val size = RadrFormat.storage(context, region.sizeBytes)
     if (region.source != RegionSource.CATALOG_PACK) {
-        return "$size | Manual .pmtiles import"
+        return context.getString(R.string.offline_installed_manual_subtitle, size)
     }
-    val build = region.buildDate?.let { "Build ${RegionDates.formatShortDate(it)}" } ?: "Pack verified"
+    val build = region.buildDate?.let {
+        context.getString(R.string.offline_installed_build, RegionDates.formatShortDate(it))
+    } ?: context.getString(R.string.offline_installed_verified)
     return when (updateStatus) {
-        is RegionUpdateStatus.UpdateAvailable -> "$size | $build | Update ${RegionDates.formatShortDate(updateStatus.availableBuildDate)} ready"
-        is RegionUpdateStatus.ProMonthlyUpdateLocked -> "$size | $build | Free update ${updateStatus.nextFreeEligibleDate}"
-        else -> "$size | $build | Map + Valhalla + Search"
+        is RegionUpdateStatus.UpdateAvailable -> context.getString(
+            R.string.offline_installed_update_ready,
+            size,
+            build,
+            RegionDates.formatShortDate(updateStatus.availableBuildDate),
+        )
+        is RegionUpdateStatus.ProMonthlyUpdateLocked -> context.getString(
+            R.string.offline_installed_pro_update,
+            size,
+            build,
+            updateStatus.nextFreeEligibleDate,
+        )
+        else -> context.getString(R.string.offline_installed_complete, size, build)
     }
 }
 
-private fun formatDownloadStatusLine(progress: RegionDownloadProgress): String = when (progress.status) {
-    RegionDownloadStatus.QUEUED -> progress.errorMessage ?: if (progress.requiresWifi) "Queued (waiting for Wi-Fi)" else "Queued"
-    RegionDownloadStatus.DOWNLOADING -> progress.currentFile?.let { "Downloading $it..." } ?: "Downloading..."
-    RegionDownloadStatus.VERIFYING -> progress.currentFile?.let { "Verifying SHA-256 for $it..." } ?: "Verifying checksum..."
-    RegionDownloadStatus.EXTRACTING -> "Extracting routing and search pack..."
-    RegionDownloadStatus.PAUSED -> "Paused (partial download kept for resume)"
-    RegionDownloadStatus.COMPLETED -> "Installed"
-    RegionDownloadStatus.FAILED -> progress.errorMessage ?: "Download failed"
-    RegionDownloadStatus.CANCELLED -> "Cancelled"
+private fun formatDownloadStatusLine(context: Context, progress: RegionDownloadProgress): String = when (progress.status) {
+    RegionDownloadStatus.QUEUED -> progress.errorMessage ?: context.getString(
+        if (progress.requiresWifi) R.string.offline_download_queued_wifi else R.string.offline_download_queued,
+    )
+    RegionDownloadStatus.DOWNLOADING -> progress.currentFile?.let {
+        context.getString(R.string.offline_download_downloading_file, it)
+    } ?: context.getString(R.string.offline_download_downloading)
+    RegionDownloadStatus.VERIFYING -> progress.currentFile?.let {
+        context.getString(R.string.offline_download_verifying_file, it)
+    } ?: context.getString(R.string.offline_download_verifying)
+    RegionDownloadStatus.EXTRACTING -> context.getString(R.string.offline_download_extracting)
+    RegionDownloadStatus.PAUSED -> context.getString(R.string.offline_download_paused)
+    RegionDownloadStatus.COMPLETED -> context.getString(R.string.offline_status_installed)
+    RegionDownloadStatus.FAILED -> progress.errorMessage ?: context.getString(R.string.offline_download_failed)
+    RegionDownloadStatus.CANCELLED -> context.getString(R.string.offline_download_canceled)
 }

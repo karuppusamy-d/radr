@@ -39,7 +39,20 @@ android {
     buildFeatures {
         compose = true
     }
+    // The rider can switch languages while both devices are offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+    testOptions.unitTests.isIncludeAndroidResources = true
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
+    }
 }
+
+apply(from = rootProject.file("gradle/robolectric.gradle.kts"))
 
 dependencies {
     constraints {
@@ -68,6 +81,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

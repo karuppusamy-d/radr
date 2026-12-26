@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonPrimitive
+import java.text.Collator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -221,6 +222,8 @@ data class RegionPackManifest(
     val resolvedCountryName: String
         get() = resolveCountryDisplayName(countryCode, countryName)
 
+    fun resolvedCountryName(locale: Locale): String = resolveCountryDisplayName(countryCode, countryName, locale)
+
     fun toCatalogEntry(tier: String = TIER_FREE, manifestKey: String? = null): RegionCatalogEntry = RegionCatalogEntry(
         regionId = regionId,
         displayName = displayName,
@@ -286,12 +289,19 @@ data class RegionPackManifest(
         internal val COUNTRY_CODE_REGEX = Regex("^[A-Za-z]{2}$")
         internal val VALID_TIERS = setOf(TIER_FREE, TIER_PRO)
 
-        internal fun resolveCountryDisplayName(countryCode: String, explicitName: String?): String {
+        internal fun resolveCountryDisplayName(
+            countryCode: String,
+            explicitName: String?,
+            locale: Locale = Locale.getDefault(),
+        ): String {
+            val code = countryCode.trim().uppercase(Locale.US)
+            if (COUNTRY_CODE_REGEX.matches(code)) {
+                val display = Locale.Builder().setRegion(code).build().getDisplayCountry(locale)
+                if (display.isNotBlank() && !display.equals(code, ignoreCase = true)) return display
+            }
             val explicit = explicitName?.trim()?.takeIf { it.isNotEmpty() }
             if (explicit != null) return explicit
-            val code = countryCode.uppercase(Locale.US)
-            val display = Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH)
-            return display.ifBlank { code }
+            return code
         }
     }
 }
@@ -326,6 +336,8 @@ data class RegionCatalogEntry(
 
     val resolvedCountryName: String
         get() = RegionPackManifest.resolveCountryDisplayName(countryCode, countryName)
+
+    fun resolvedCountryName(locale: Locale): String = RegionPackManifest.resolveCountryDisplayName(countryCode, countryName, locale)
 
     fun toInlineManifestOrNull(): RegionPackManifest? {
         val inlineFiles = files ?: return null
@@ -402,17 +414,20 @@ data class RegionCatalog(
         regions.forEach { it.validate().getOrThrow() }
     }
 
-    fun groupedByCountry(): List<CountryCatalogGroup> = regions
-        .groupBy { it.countryCode.uppercase(Locale.US) }
-        .map { (code, items) ->
-            val sorted = items.sortedBy { it.displayName.lowercase(Locale.US) }
-            CountryCatalogGroup(
-                countryCode = code,
-                countryName = sorted.first().resolvedCountryName,
-                regions = sorted,
-            )
-        }
-        .sortedBy { it.countryName.lowercase(Locale.US) }
+    fun groupedByCountry(locale: Locale = Locale.getDefault()): List<CountryCatalogGroup> {
+        val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+        return regions
+            .groupBy { it.countryCode.uppercase(Locale.US) }
+            .map { (code, items) ->
+                val sorted = items.sortedWith { a, b -> collator.compare(a.displayName, b.displayName) }
+                CountryCatalogGroup(
+                    countryCode = code,
+                    countryName = sorted.first().resolvedCountryName(locale),
+                    regions = sorted,
+                )
+            }
+            .sortedWith { a, b -> collator.compare(a.countryName, b.countryName) }
+    }
 }
 
 @Serializable

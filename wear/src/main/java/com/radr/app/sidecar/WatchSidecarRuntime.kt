@@ -6,6 +6,7 @@ import android.util.Log
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
+import com.radr.app.i18n.WatchLocales
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.CorridorPayload
 import com.radr.core.protocol.FreshnessState
@@ -270,6 +271,9 @@ object WatchSidecarRuntime {
                         screenMode = persisted.screenMode,
                         notificationPrompted = persisted.notificationPrompted,
                     )
+                    if (WatchLocales.applyFromPhone(appContext, persisted.settings.languageTag)) {
+                        WatchNavigationService.refreshIfRunning(appContext)
+                    }
                 }
                 .onFailure {
                     Log.w(TAG, "Failed to load persisted watch settings", it)
@@ -302,6 +306,9 @@ object WatchSidecarRuntime {
                 val settings = SidecarJson.decodeFromString<SettingsPayload>(jsonPayload)
                 store.onSettings(settings)
                 val appContext = context.applicationContext
+                if (WatchLocales.applyFromPhone(appContext, settings.languageTag)) {
+                    WatchNavigationService.refreshIfRunning(appContext)
+                }
                 runtimeScope.launch {
                     runCatching { WatchPreferencesRepository(appContext).save(settings) }
                 }
@@ -339,6 +346,11 @@ object WatchSidecarRuntime {
                 val maneuverType = snapshot.nav?.let { it.maneuverType.withSide(it.maneuverModifier) } ?: ManeuverType.UNKNOWN
                 if (cue != null) WatchHapticsController(context).play(cue, maneuverType)
                 val appContext = context.applicationContext
+                snapshot.settings?.let {
+                    if (WatchLocales.applyFromPhone(appContext, it.languageTag)) {
+                        WatchNavigationService.refreshIfRunning(appContext)
+                    }
+                }
                 runtimeScope.launch {
                     val prefs = WatchPreferencesRepository(appContext)
                     snapshot.settings?.let { runCatching { prefs.save(it) } }

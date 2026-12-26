@@ -64,7 +64,7 @@ class PmtilesRoutingProviderTest {
     @Test
     fun routesAcrossTheTileSeamAndTurnsAtAnUnnodedCrossing() = runBlocking {
         val file = archive()
-        val provider = PmtilesRoutingProvider { listOf(file) }
+        val provider = PmtilesRoutingProvider(regionFiles = { listOf(file) })
         val route = provider.computeRoute(point(west, 500, 2048), point(east, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
         assertEquals(
             listOf(ManeuverType.DEPART, ManeuverType.TURN_LEFT, ManeuverType.ARRIVE),
@@ -86,7 +86,7 @@ class PmtilesRoutingProviderTest {
         }
         val file = tempFolder.newFile("highway.pmtiles")
         PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(west, mvtTile(roads))), minZoom = 15, maxZoom = 15, bounds = PmtilesTestWriter.tileBounds(west))
-        PmtilesRoutingProvider { listOf(file) }.use { provider ->
+        PmtilesRoutingProvider(regionFiles = { listOf(file) }).use { provider ->
             suspend fun meters(profile: RiderProfile, avoid: RouteAvoid) =
                 provider.computeRoute(point(west, 150, 2048), point(west, 3950, 2048), "Goal", profile, avoid = avoid).getOrThrow().totalDistanceMeters
             val avoid = RouteAvoid(highways = true)
@@ -99,7 +99,7 @@ class PmtilesRoutingProviderTest {
     fun aStopSplitsTheTripIntoLegs() = runBlocking {
         val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
         val file = archive()
-        val route = PmtilesRoutingProvider { listOf(file) }.use {
+        val route = PmtilesRoutingProvider(regionFiles = { listOf(file) }).use {
             it.computeRoute(point(west, 500, 2048), point(west, 1500, 2048), "Goal", RiderProfile.MOTORCYCLE, stops = listOf(stop)).getOrThrow()
         }
         assertEquals(listOf("Tea Stall", "Goal"), route.maneuvers.filter { it.maneuverType == ManeuverType.ARRIVE }.map { it.roadName })
@@ -156,13 +156,13 @@ class PmtilesRoutingProviderTest {
                 ),
             ),
         )
-        val provider = PmtilesRoutingProvider { listOf(first, second) }
+        val provider = PmtilesRoutingProvider(regionFiles = { listOf(first, second) })
         val route = provider.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
         assertEquals(listOf("Long Road", "Cross Street"), route.maneuvers.take(2).map { it.roadName })
         val expected = (3596 + 2000 + 1548) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
         assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)
         provider.close()
-        val alone = PmtilesRoutingProvider { listOf(first) }
+        val alone = PmtilesRoutingProvider(regionFiles = { listOf(first) })
         assertTrue(alone.computeRoute(point(start, 500, 2048), point(end, 2000, 500), "Goal", RiderProfile.MOTORCYCLE).isFailure)
         alone.close()
     }
@@ -181,7 +181,7 @@ class PmtilesRoutingProviderTest {
     }
 
     private fun passes(file: File, tiles: List<TileCoord>, from: Int, to: Int, y: Int): Boolean = runBlocking {
-        val route = PmtilesRoutingProvider { listOf(file) }.use {
+        val route = PmtilesRoutingProvider(regionFiles = { listOf(file) }).use {
             it.computeRoute(point(tiles[from], 1000, 2048), point(tiles[to], 3000, 2048), "Goal", RiderProfile.MOTORCYCLE).getOrThrow()
         }
         val latitude = point(tiles[7], 0, y).latitude
@@ -225,7 +225,7 @@ class PmtilesRoutingProviderTest {
         fun meters(vararg layers: MvtTestLayer): Int = runBlocking {
             val file = tempFolder.newFile()
             PmtilesTestWriter.write(file, listOf(PmtilesTestWriter.Run(west, mvtTile(*layers))), minZoom = 15, maxZoom = 15, bounds = PmtilesTestWriter.tileBounds(west))
-            PmtilesRoutingProvider { listOf(file) }.use {
+            PmtilesRoutingProvider(regionFiles = { listOf(file) }).use {
                 it.computeRoute(point(west, 500, 2048), point(west, 2048, 1500), "Goal", RiderProfile.MOTORCYCLE).getOrThrow().totalDistanceMeters
             }
         }
@@ -235,7 +235,7 @@ class PmtilesRoutingProviderTest {
     @Test
     fun pointsOutsideEveryRegionFailWithAReason() = runBlocking {
         val file = archive()
-        val provider = PmtilesRoutingProvider { listOf(file) }
+        val provider = PmtilesRoutingProvider(regionFiles = { listOf(file) })
         val result = provider.computeRoute(point(west, 500, 2048), GeoPoint(12.0, 79.0), "Far", RiderProfile.MOTORCYCLE)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()!!.message!!.contains("outside"))
@@ -265,7 +265,7 @@ class PmtilesRoutingProviderTest {
             maxZoom = 14,
             bounds = b12,
         )
-        val search = PmtilesPlaceSearch { listOf(file) }
+        val search = PmtilesPlaceSearch(regionFiles = { listOf(file) })
         val guindy = search.search("guin", focus).getOrThrow()
         assertEquals(listOf("Guindy", "Guindy Industrial Estate"), guindy.map { it.title })
         assertTrue(guindy[0].subtitle.startsWith("Suburb"))

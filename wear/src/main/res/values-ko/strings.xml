@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Maneuver labels (short labels for small watch screens and ongoing chip). -->
+    <string name="maneuver_left">좌회전</string>
+    <string name="maneuver_right">우회전</string>
+    <string name="maneuver_slight_left">약간 좌</string>
+    <string name="maneuver_slight_right">약간 우</string>
+    <string name="maneuver_sharp_left">급좌회전</string>
+    <string name="maneuver_sharp_right">급우회전</string>
+    <string name="maneuver_straight">직진</string>
+    <string name="maneuver_uturn">유턴</string>
+    <string name="maneuver_roundabout">회전교차로</string>
+    <string name="maneuver_exit">진출</string>
+    <string name="maneuver_merge_left">좌 합류</string>
+    <string name="maneuver_merge_right">우 합류</string>
+    <string name="maneuver_merge">합류</string>
+    <string name="maneuver_keep_left">좌 유지</string>
+    <string name="maneuver_keep_right">우 유지</string>
+    <string name="maneuver_fork">갈림길</string>
+    <string name="maneuver_depart">출발</string>
+    <string name="maneuver_arrived">도착</string>
+    <string name="maneuver_stop">경유</string>
+    <string name="maneuver_dest">목적지</string>
+    <string name="maneuver_route">경로</string>
+
+    <!-- Units and telemetry formatting. -->
+    <string name="unit_m">m</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_ft">%1$s ft</string>
+    <string name="distance_mi">%1$s mi</string>
+    <string name="speed_kmh">%1$s km/h</string>
+    <string name="speed_mph">%1$s mph</string>
+    <string name="hud_telemetry_with_eta">%1$s | %2$s</string>
+
+    <!-- HUD styles and rider profiles. -->
+    <string name="hud_style_turn_only">회전 HUD</string>
+    <string name="profile_bike">자전거</string>
+    <string name="profile_moto">오토바이</string>
+
+    <!-- Compass indicator. -->
+    <string name="hud_north">북</string>
+    <string name="north_pip_cd">북쪽</string>
+
+    <!-- Screen modes. -->
+    <string name="screen_mode_always_on">항상 켜짐</string>
+    <string name="screen_mode_wake_for_turns">회전 시 켜기</string>
+    <string name="screen_mode_watch_decides">워치 자동</string>
+
+    <!-- Theme switcher. -->
+    <string name="theme_button_use">사용</string>
+    <string name="theme_button_current">사용 중</string>
+    <string name="theme_button_sending">전송 중</string>
+    <string name="theme_button_offline">오프라인</string>
+    <string name="theme_button_retry">재시도</string>
+    <string name="theme_cd_previous">이전 테마, %1$s</string>
+    <string name="theme_cd_next">다음 테마, %1$s</string>
+    <string name="theme_cd_current">현재 테마, %1$s</string>
+    <string name="theme_cd_use">%1$s 사용</string>
+    <string name="theme_action_show_all">모든 테마 보기</string>
+    <string name="theme_page_count">%2$d 중 %1$d</string>
+    <string name="theme_phone_no_reply">휴대전화 응답 없음</string>
+    <string name="theme_list_title">모든 테마</string>
+
+    <!-- Status banners and ambient notices. -->
+    <string name="status_gps_lost">GPS 끊김</string>
+    <string name="status_reconnecting">재연결 중\u2026</string>
+    <string name="status_hud_paused_tap">HUD 일시정지 - 탭하여 재개</string>
+    <string name="status_off_route_waiting">경로 이탈 - 신호 대기 중</string>
+    <string name="status_rerouting">재탐색 중\u2026</string>
+    <string name="status_delayed">지연됨</string>
+    <string name="status_stop_for_menu">정차 후 메뉴 열기</string>
+    <string name="ambient_reconnecting">재연결 중</string>
+    <string name="ambient_hud_paused">HUD 일시정지</string>
+    <string name="ambient_off_route">경로 이탈</string>
+    <string name="ambient_rerouting">재탐색 중</string>
+
+    <!-- Confirmation dialogs. -->
+    <string name="dialog_stop_free_roam_title">자유 주행 중지?</string>
+    <string name="dialog_end_nav_title">내비게이션 종료?</string>
+    <string name="dialog_stop_free_roam_body">휴대전화의 실시간 미니맵 전송을 중지합니다.</string>
+    <string name="dialog_end_nav_body">휴대전화에서 라이드를 종료하고 워치 HUD를 닫습니다.</string>
+
+    <!-- Main HUD screens. -->
+    <string name="cd_ride_controls_locked">정차하면 라이드 제어가 열립니다</string>
+    <string name="cd_show_ride_controls">라이드 제어 표시</string>
+    <string name="hud_free_roam_badge">자유 주행</string>
+    <!-- Keep "Chase Radar" untranslated. -->
+    <string name="free_roam_switch_radar">도로 표시: 설정에서 Chase Radar로 전환</string>
+    <string name="free_roam_waiting_map">휴대전화 GPS 및 오프라인 지도 대기 중\u2026</string>
+    <!-- Keep "Radr" untranslated. -->
+    <string name="idle_ready">Radr 준비</string>
+    <string name="idle_start_on_phone">휴대전화에서 경로 시작</string>
+    <string name="idle_mode_profile">%1$s | %2$s</string>
+    <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
+    <string name="idle_notifications_off_aod">알림 꺼짐 - AOD에서 HUD가 닫힐 수 있음</string>
+    <string name="signal_lost_title">신호 끊김</string>
+    <string name="signal_lost_body">이전 안내 해제됨. 햅틱 중지됨.</string>
+
+    <!-- Compact watch actions. -->
+    <string name="action_prefs">설정</string>
+    <string name="action_theme">테마</string>
+    <string name="action_stop">중지</string>
+    <string name="action_enable">켜기</string>
+    <string name="action_done">완료</string>
+    <string name="action_map">지도</string>
+    <string name="action_back">뒤로</string>
+    <string name="action_stop_free_roam">자유 주행 중지</string>
+    <string name="action_end_ride">라이드 종료</string>
+
+    <!-- Controls and preferences screens. -->
+    <string name="controls_title">라이드 제어</string>
+    <string name="pref_title">설정</string>
+    <string name="pref_watch_theme">워치 테마</string>
+    <string name="pref_hud_style">HUD 스타일</string>
+    <string name="pref_synced_with_phone">휴대전화와 동기화됨</string>
+    <string name="pref_screen_on_rides">라이드 중 화면</string>
+    <string name="pref_notifications_off">알림 꺼짐</string>
+    <!-- AOD means always-on display; keep "AOD" untranslated. -->
+    <string name="pref_needed_for_aod">AOD에 필요</string>
+    <string name="pref_free_roam_map">자유 주행 지도</string>
+    <string name="pref_free_roam_on">안내 없이 지도 표시</string>
+    <string name="pref_free_roam_off">안내 전용</string>
+    <string name="pref_wrist_haptics">손목 햅틱</string>
+    <string name="pref_wrist_haptics_on">회전 진동 켜짐</string>
+    <string name="pref_wrist_haptics_off">꺼짐</string>
+    <string name="pref_units">단위</string>
+    <string name="pref_units_imperial">야드파운드 (mi)</string>
+    <string name="pref_units_metric">미터법 (km)</string>
+    <string name="pref_mirror_hazards">위험 요소 표시</string>
+    <string name="pref_mirror_hazards_on">레이더에 표시</string>
+    <string name="pref_mirror_hazards_off">숨김</string>
+
+    <!-- Ongoing activity and foreground service notifications. -->
+    <string name="ongoing_free_roam_map">자유 주행 지도</string>
+    <string name="ongoing_maneuver_distance">%1$s %2$s</string>
+    <!-- Keep "Radr" and "HUD" untranslated. -->
+    <string name="ongoing_hud_active">Radr HUD 활성</string>
+    <string name="notification_channel_hud">Radr 내비게이션 HUD</string>
+    <string name="notification_hud_title">Radr HUD</string>
+    <string name="notification_hud_paused_title">Radr HUD 일시정지</string>
+    <string name="notification_hud_paused_text">탭하여 내비게이션 HUD 재개</string>
+    <string name="notification_ride_active_title">Radr 라이드 활성</string>
+    <string name="notification_ride_active_text">탭하여 워치 HUD 열기</string>
+</resources>

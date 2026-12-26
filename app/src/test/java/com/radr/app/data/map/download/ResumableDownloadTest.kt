@@ -603,7 +603,7 @@ class ResumableDownloadTest {
     fun rejectsCleartextPackUrlsBeforeNetworkAccess() = runTest {
         val client = StaticGrantCatalogClient("http://192.0.2.1", testRegion)
         val http = OkHttpClient.Builder().addInterceptor { throw IOException("Unexpected network call") }.build()
-        val engine = RegionPackDownloadEngine(testStore, client, ResumableFileDownloader(http)) { Long.MAX_VALUE }
+        val engine = RegionPackDownloadEngine(testStore, client, ResumableFileDownloader(http), availableBytesProvider = { Long.MAX_VALUE })
         val error = runCatching { engine.downloadAndInstall(testRegion) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }

@@ -114,23 +114,22 @@ android {
         compose = true
         buildConfig = true
     }
+    // The rider can switch languages while both devices are offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 
-// Gradle fetches and caches the Android build Robolectric runs on, so the tests themselves never use the network.
-val robolectricAndroid: Configuration by configurations.creating { isTransitive = false }
-val robolectricAndroidDir = tasks.register<Sync>("robolectricAndroid") {
-    from(robolectricAndroid)
-    into(layout.buildDirectory.dir("robolectric"))
-}
-tasks.withType<Test>().configureEach {
-    dependsOn(robolectricAndroidDir)
-    systemProperty("robolectric.offline", "true")
-    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
-}
+apply(from = rootProject.file("gradle/robolectric.gradle.kts"))
 
 dependencies {
-    robolectricAndroid(libs.robolectric.android.all)
     add("playImplementation", libs.play.billing)
     add("playImplementation", libs.androidx.lifecycle.process)
     coreLibraryDesugaring(libs.desugar.jdk.libs)

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.map.catalog.ChecksumMismatchException
 import com.radr.app.data.map.catalog.ProMonthlyUpdatesRequiredException
@@ -12,6 +13,7 @@ import com.radr.app.data.map.catalog.RegionCatalogHttpException
 import com.radr.app.data.map.catalog.RegionCatalogJson
 import com.radr.app.data.map.catalog.RegionEntitlementPolicy
 import com.radr.app.data.map.catalog.RegionQuotaExceededException
+import com.radr.app.i18n.AppLocales
 import com.radr.offline.valhalla.archive.ZstdDecompressionException
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -23,11 +25,12 @@ class RegionDownloadWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        val localized = AppLocales.localizedContext(applicationContext)
         val manifestJson = inputData.getString(KEY_MANIFEST_JSON)
-            ?: return Result.failure(workDataOf(KEY_ERROR to "Missing region manifest payload"))
+            ?: return Result.failure(workDataOf(KEY_ERROR to localized.getString(R.string.region_download_missing_manifest)))
         val requiresWifi = inputData.getBoolean(KEY_REQUIRES_WIFI, true)
         val manifest = RegionCatalogJson.decodeManifest(manifestJson).getOrElse { err ->
-            return Result.failure(workDataOf(KEY_ERROR to (err.message ?: "Invalid region manifest")))
+            return Result.failure(workDataOf(KEY_ERROR to (err.message ?: localized.getString(R.string.region_download_invalid_manifest))))
         }
 
         val container = applicationContext.appContainer
@@ -60,7 +63,7 @@ class RegionDownloadWorker(
             if (retryable) {
                 Result.retry()
             } else {
-                val message = e.message ?: "Region download failed"
+                val message = e.message ?: localized.getString(R.string.region_download_failed_generic)
                 Result.failure(workDataOf(KEY_REGION_ID to manifest.regionId, KEY_ERROR to message))
             }
         }

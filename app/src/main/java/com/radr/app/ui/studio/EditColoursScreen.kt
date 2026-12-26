@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
@@ -82,7 +85,7 @@ internal fun EditColoursScreen(
     modifier: Modifier = Modifier,
 ) {
     var open by rememberSaveable { mutableStateOf<TokenField?>(TokenField.GLOW) }
-    // What the rider typed while it is not a colour yet. It never reaches the draft.
+    // What the rider typed while it is not a color yet. It never reaches the draft.
     var unfinishedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var askName by rememberSaveable { mutableStateOf(false) }
@@ -94,35 +97,52 @@ internal fun EditColoursScreen(
     fun leave() = if (draft.isChanged || unfinishedCode != null) askDiscard = true else actions.onDraft(null)
     BackHandler(onBack = ::leave)
 
-    // The Turn HUD only uses the accent, so every other colour is shown on the radar while it is edited.
+    // The Turn HUD only uses the accent, so every other color is shown on the radar while it is edited.
     val unseen = draft.target == ThemeTarget.WATCH && hudStyle == WatchHudStyle.TURN_ONLY && open != null && open != TokenField.HUD
 
     Column(modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding()).imePadding()) {
         TopAppBar(
-            title = { Text("Edit colours", fontWeight = FontWeight.SemiBold) },
-            navigationIcon = { IconButton(onClick = ::leave) { Icon(RadrIcons.Back, contentDescription = "Back") } },
-            actions = { TextButton(onClick = { change(draft.base) }, enabled = draft.isChanged || unfinishedCode != null) { Text("Reset") } },
+            title = { Text(stringResource(R.string.studio_edit_colors), fontWeight = FontWeight.SemiBold) },
+            navigationIcon = {
+                IconButton(onClick = ::leave) {
+                    Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                }
+            },
+            actions = {
+                TextButton(onClick = { change(draft.base) }, enabled = draft.isChanged || unfinishedCode != null) {
+                    Text(stringResource(R.string.common_reset))
+                }
+            },
         )
         ThemeSample(
             draft.target,
             draft.preview,
             if (unseen) WatchHudStyle.CHASE_RADAR_3D else hudStyle,
-            tag = if (unseen) "Shown on the radar" else "Your changes",
+            tag = stringResource(if (unseen) R.string.studio_shown_on_radar else R.string.studio_your_changes),
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
-                "${if (draft.isOwnTheme) "Editing" else "Based on"} ${draft.base.label}",
+                stringResource(
+                    if (draft.isOwnTheme) R.string.studio_editing_theme else R.string.studio_based_on_theme,
+                    draft.base.label,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("Nothing changes on your ${draft.target.device} until you save", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(
+                    if (draft.target == ThemeTarget.PHONE) R.string.studio_edit_hint_phone else R.string.studio_edit_hint_watch,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             tokenGroups(draft.target).forEach { group ->
-                SectionHeading(group.title)
+                SectionHeading(stringResource(group.titleRes))
                 SurfaceGroup {
                     group.rows.forEachIndexed { index, spec ->
                         if (index > 0) GroupDivider()
@@ -140,7 +160,9 @@ internal fun EditColoursScreen(
             val ready = unfinishedCode == null
             val button = Modifier.weight(1f).heightIn(min = 48.dp)
             if (draft.isOwnTheme) {
-                OutlinedButton(onClick = { askName = true }, enabled = ready, contentPadding = PAIRED_BUTTON_PADDING, modifier = button) { ButtonLabel("Save as new") }
+                OutlinedButton(onClick = { askName = true }, enabled = ready, contentPadding = PAIRED_BUTTON_PADDING, modifier = button) {
+                    ButtonLabel(stringResource(R.string.studio_save_as_new))
+                }
                 Button(
                     onClick = {
                         actions.onSaveChanges(draft) { onSaved(draft.base.id) }
@@ -148,9 +170,11 @@ internal fun EditColoursScreen(
                     enabled = ready && draft.isChanged,
                     contentPadding = PAIRED_BUTTON_PADDING,
                     modifier = button,
-                ) { ButtonLabel("Save changes") }
+                ) { ButtonLabel(stringResource(R.string.studio_save_changes)) }
             } else {
-                Button(onClick = { askName = true }, enabled = ready, modifier = button) { Text("Save as new theme") }
+                Button(onClick = { askName = true }, enabled = ready, modifier = button) {
+                    Text(stringResource(R.string.studio_save_as_new_theme))
+                }
             }
         }
     }
@@ -158,7 +182,9 @@ internal fun EditColoursScreen(
     if (askName) {
         SaveThemeSheet(
             studio = studio,
-            saveLabel = "Save and use on ${draft.target.device}",
+            saveLabel = stringResource(
+                if (draft.target == ThemeTarget.PHONE) R.string.studio_save_and_use_phone else R.string.studio_save_and_use_watch,
+            ),
             onSave = { name ->
                 askName = false
                 val key = ThemeStudioReducer.keyFor(studio, name)
@@ -170,27 +196,34 @@ internal fun EditColoursScreen(
     if (askDiscard) {
         AlertDialog(
             onDismissRequest = { askDiscard = false },
-            title = { Text("Discard your changes?") },
-            text = { Text("The colours you changed are not saved yet.") },
-            confirmButton = { Button(onClick = { askDiscard = false }) { Text("Keep editing") } },
-            dismissButton = { TextButton(onClick = { actions.onDraft(null) }) { Text("Discard") } },
+            title = { Text(stringResource(R.string.studio_discard_title)) },
+            text = { Text(stringResource(R.string.studio_discard_body)) },
+            confirmButton = { Button(onClick = { askDiscard = false }) { Text(stringResource(R.string.studio_keep_editing)) } },
+            dismissButton = { TextButton(onClick = { actions.onDraft(null) }) { Text(stringResource(R.string.studio_discard)) } },
         )
     }
 }
 
 @Composable
 private fun ColourRow(spec: TokenRowSpec, hex: String, expanded: Boolean, onClick: () -> Unit) {
+    val clickLabel = stringResource(if (expanded) R.string.studio_row_close else R.string.studio_row_change_color)
+    val stateLabel = stringResource(if (expanded) R.string.studio_row_state_open else R.string.studio_row_state_closed)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = if (expanded) "Close" else "Change colour", onClick = onClick)
-            .semantics { stateDescription = if (expanded) "Open" else "Closed" }
+            .clickable(onClickLabel = clickLabel, onClick = onClick)
+            .semantics { stateDescription = stateLabel }
             .heightIn(min = 52.dp)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(spec.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(
+            stringResource(spec.labelRes),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
         Text(hex, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val square = MaterialTheme.shapes.small
         Box(Modifier.size(28.dp).clip(square).background(hexColor(hex)).border(1.dp, MaterialTheme.colorScheme.outline, square))
@@ -200,7 +233,8 @@ private fun ColourRow(spec: TokenRowSpec, hex: String, expanded: Boolean, onClic
 @Composable
 private fun ColourControls(spec: TokenRowSpec, tokens: ThemeTokens, unfinishedCode: String?, onCode: (String?) -> Unit, onChange: (ThemeTokens) -> Unit) {
     val hex = TokenAccess.color(tokens, spec.field)
-    // Greys have no hue and black has no strength, so the sliders remember where the rider left them.
+    val rowLabel = stringResource(spec.labelRes)
+    // Grays have no hue and black has no strength, so the sliders remember where the rider left them.
     var slid by remember(spec.field) { mutableStateOf(Hsv.of(hex)) }
     val hsv = if (slid.toHex() == hex) slid else Hsv.of(hex)
     fun use(colour: String) = onChange(TokenAccess.withColor(tokens, spec.field, colour))
@@ -211,19 +245,20 @@ private fun ColourControls(spec: TokenRowSpec, tokens: ThemeTokens, unfinishedCo
 
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            QUICK_COLOURS.forEach { (colour, name) ->
+            QUICK_COLOURS.forEach { (colour, nameRes) ->
+                val colorCd = stringResource(R.string.studio_use_color_for, stringResource(nameRes), rowLabel)
                 Box(
-                    Modifier.weight(1f).height(48.dp).clip(CircleShape).clickable { use(colour) }.semantics { contentDescription = "Use $name for ${spec.label}" },
+                    Modifier.weight(1f).height(48.dp).clip(CircleShape).clickable { use(colour) }.semantics { contentDescription = colorCd },
                     contentAlignment = Alignment.Center,
                 ) { SwatchDot(hexColor(colour), size = 30, selected = colour == hex) }
             }
         }
-        LabeledSlider("Hue", hsv.hue, 0f..360f) { slide(hsv.copy(hue = it)) }
-        LabeledSlider("Strength", hsv.strength, 0f..1f) { slide(hsv.copy(strength = it)) }
-        LabeledSlider("Brightness", hsv.brightness, 0f..1f) { slide(hsv.copy(brightness = it)) }
+        LabeledSlider(stringResource(R.string.studio_slider_hue), hsv.hue, 0f..360f) { slide(hsv.copy(hue = it)) }
+        LabeledSlider(stringResource(R.string.studio_slider_strength), hsv.strength, 0f..1f) { slide(hsv.copy(strength = it)) }
+        LabeledSlider(stringResource(R.string.studio_slider_brightness), hsv.brightness, 0f..1f) { slide(hsv.copy(brightness = it)) }
         spec.slider?.let { slider ->
             val layer = TokenAccess.layer(tokens, spec.field)!!
-            LabeledSlider(slider.label, if (slider.isWidth) layer.width else layer.opacity, slider.min..slider.max) {
+            LabeledSlider(stringResource(slider.labelRes), if (slider.isWidth) layer.width else layer.opacity, slider.min..slider.max) {
                 val value = slider.snap(it)
                 onChange(TokenAccess.withLayer(tokens, spec.field, if (slider.isWidth) layer.copy(width = value) else layer.copy(opacity = value)))
             }
@@ -234,9 +269,9 @@ private fun ColourControls(spec: TokenRowSpec, tokens: ThemeTokens, unfinishedCo
                 val code = cleanColourCode(typed)
                 if (SidecarColors.isValid(code)) use(code) else onCode(code)
             },
-            label = { Text("Colour code") },
+            label = { Text(stringResource(R.string.studio_color_code_label)) },
             isError = unfinishedCode != null,
-            supportingText = unfinishedCode?.let { { Text("Use # and six letters or digits, like #39FF14") } },
+            supportingText = unfinishedCode?.let { { Text(stringResource(R.string.studio_color_code_hint)) } },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -247,7 +282,14 @@ private fun ColourControls(spec: TokenRowSpec, tokens: ThemeTokens, unfinishedCo
 @Composable
 private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(80.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(min = 80.dp, max = 112.dp),
+        )
         Slider(
             value = value.coerceIn(range),
             onValueChange = onChange,
@@ -266,8 +308,12 @@ private fun SaveThemeSheet(studio: ThemeStudioState, saveLabel: String, onSave: 
     val canSave = ThemeStudioReducer.canSaveAs(studio, name)
     val note = when {
         name.isBlank() -> null
-        ThemeStudioReducer.sameName(studio, name) != null -> "You have a theme with this name. Saving replaces it."
-        !canSave -> "You have ${ThemeStudioReducer.MAX_CUSTOM_THEMES} saved themes, the most Radr keeps. Use an existing name to replace one."
+        ThemeStudioReducer.sameName(studio, name) != null -> stringResource(R.string.studio_save_replaces_existing)
+        !canSave -> pluralStringResource(
+            R.plurals.studio_save_max_themes_note,
+            ThemeStudioReducer.MAX_CUSTOM_THEMES,
+            ThemeStudioReducer.MAX_CUSTOM_THEMES,
+        )
         else -> null
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = null) {
@@ -276,13 +322,15 @@ private fun SaveThemeSheet(studio: ThemeStudioState, saveLabel: String, onSave: 
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Save theme", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(RadrIcons.Close, contentDescription = "Cancel") }
+                Text(stringResource(R.string.studio_save_theme_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss) {
+                    Icon(RadrIcons.Close, contentDescription = stringResource(R.string.common_cancel))
+                }
             }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.take(ThemeTokens.MAX_LABEL_CHARS) },
-                label = { Text("Theme name") },
+                label = { Text(stringResource(R.string.studio_theme_name_label)) },
                 supportingText = note?.let { { Text(it) } },
                 isError = name.isNotBlank() && !canSave,
                 singleLine = true,

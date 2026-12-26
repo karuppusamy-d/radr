@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,7 @@ class SidecarStatePublisher(
     private val onWatchHudStyleSelected: suspend (WatchHudStyle) -> Boolean = { true },
     // Returns null when accepted or a short machine-readable rejection reason when persistence/activation fails.
     private val onWatchPrefsUpdated: suspend (WatchPrefsUpdate) -> String? = { null },
+    private val languageTag: Flow<String?> = flowOf(null),
 ) {
     @Volatile
     var latestSettings: SettingsPayload? = null
@@ -57,7 +59,7 @@ class SidecarStatePublisher(
         if (jobs.isNotEmpty()) return
         // Timestamps are zeroed before distinctUntilChanged so only real changes reach the Data Layer.
         val settingsJob = scope.launch {
-            combine(settings, themeStudio) { s, studio -> wireSettings(s, studio) }
+            combine(settings, themeStudio, languageTag) { s, studio, lang -> wireSettings(s, studio, lang) }
                 .distinctUntilChanged()
                 .debounce(debounceMs)
                 .collect { payload ->
@@ -197,7 +199,7 @@ class SidecarStatePublisher(
 
     // Reads live settings directly so rejection reconciliation works even before the initial debounce settles.
     private suspend fun republishAuthoritativeSettings(currentTransport: PhoneSidecarTransport) {
-        val current = runCatching { wireSettings(settings.first(), themeStudio.first()) }.getOrNull()
+        val current = runCatching { wireSettings(settings.first(), themeStudio.first(), languageTag.first()) }.getOrNull()
             ?: latestSettings
             ?: return
         val stamped = current.copy(timestampMs = now())
@@ -230,9 +232,9 @@ class SidecarStatePublisher(
     companion object {
         const val DEFAULT_DEBOUNCE_MS = 260L
 
-        fun wireSettings(settings: RadrSettings, studio: ThemeStudioState): SettingsPayload {
+        fun wireSettings(settings: RadrSettings, studio: ThemeStudioState, languageTag: String? = null): SettingsPayload {
             val themeId = studio.themeId.takeIf { it != ThemeId.UNKNOWN } ?: settings.themeId
-            return settings.copy(themeId = themeId).toWirePayload(timestampMs = 0L)
+            return settings.copy(themeId = themeId).toWirePayload(timestampMs = 0L).copy(languageTag = languageTag)
         }
     }
 }

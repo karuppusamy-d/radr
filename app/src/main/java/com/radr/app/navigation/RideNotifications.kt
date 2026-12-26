@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.radr.app.MainActivity
 import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import com.radr.core.protocol.SidecarConstants
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -24,19 +25,23 @@ class RideNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val largeIcons = ConcurrentHashMap<NavIcon, Bitmap>()
 
+    private fun localized(): Context = AppLocales.localizedContext(context)
+
     fun ensureChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val localized = localized()
         // Android hides low-importance notifications from the lock screen, so rides use a normal one without sound.
-        val ride = NotificationChannel(RIDE_CHANNEL_ID, "Ride directions", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        val ride = NotificationChannel(RIDE_CHANNEL_ID, localized.getString(R.string.notif_channel_ride), NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null)
             enableVibration(false)
         }
-        val watchMap = NotificationChannel(WATCH_MAP_CHANNEL_ID, "Watch map", NotificationManager.IMPORTANCE_LOW)
+        val watchMap = NotificationChannel(WATCH_MAP_CHANNEL_ID, localized.getString(R.string.notif_channel_watch_map), NotificationManager.IMPORTANCE_LOW)
         manager?.createNotificationChannels(listOf(ride, watchMap))
     }
 
     // voiceMuted is null when this ride has no spoken directions to mute.
     fun ongoing(content: NavNotificationContent, voiceMuted: Boolean?, promote: Boolean): Notification {
+        val localized = localized()
         val builder = base(content, if (content.isFreeRoam) WATCH_MAP_CHANNEL_ID else RIDE_CHANNEL_ID)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -47,15 +52,16 @@ class RideNotifications(private val context: Context) {
             // The watch app shows the ride itself and filters this tag, so a wrist never gets it twice.
             .extend(NotificationCompat.WearableExtender().setBridgeTag(SidecarConstants.RIDE_NOTIFICATION_BRIDGE_TAG))
         if (content.isFreeRoam) {
-            builder.addAction(0, "Stop", serviceIntent(4, NavigationService.ACTION_STOP_FREE_ROAM))
+            builder.addAction(0, localized.getString(R.string.notif_action_stop), serviceIntent(4, NavigationService.ACTION_STOP_FREE_ROAM))
         } else {
-            builder.addAction(0, "End ride", serviceIntent(1, NavigationService.ACTION_STOP))
+            builder.addAction(0, localized.getString(R.string.notif_action_end_ride), serviceIntent(1, NavigationService.ACTION_STOP))
         }
         content.chip?.let(builder::setShortCriticalText)
         if (content.icon != NavIcon.APP) builder.setLargeIcon(largeIcons.getOrPut(content.icon) { drawLargeIcon(content.icon) })
         content.progressPercent?.let { builder.setStyle(NotificationCompat.ProgressStyle().setProgress(it)) }
         if (voiceMuted != null) {
-            builder.addAction(0, if (voiceMuted) "Unmute" else "Mute", serviceIntent(2, NavigationService.ACTION_TOGGLE_VOICE))
+            val labelRes = if (voiceMuted) R.string.notif_action_unmute else R.string.notif_action_mute
+            builder.addAction(0, localized.getString(labelRes), serviceIntent(2, NavigationService.ACTION_TOGGLE_VOICE))
         }
         return builder.build()
     }
@@ -63,7 +69,7 @@ class RideNotifications(private val context: Context) {
     fun post(notification: Notification) = notify(ONGOING_ID, notification)
 
     fun postArrival(destinationLabel: String) {
-        val hidden = NavNotificationContent(title = "You have arrived", icon = NavIcon.ARRIVE, stageKey = "arrived")
+        val hidden = NavNotificationContent(title = localized().getString(R.string.notif_arrived), icon = NavIcon.ARRIVE, stageKey = "arrived")
         val notification = base(hidden.copy(text = destinationLabel))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)

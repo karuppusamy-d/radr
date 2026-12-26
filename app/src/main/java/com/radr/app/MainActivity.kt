@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.radr.app.data.settings.AppThemeMode
+import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.LibraryViewModel
 import com.radr.app.ui.RadrApp
 import com.radr.app.ui.RadrAppViewModel
@@ -70,6 +71,10 @@ class MainActivity : ComponentActivity() {
             val screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive != false
             if (screenOn) lockScreen.onShown() else lockScreen.onScreenOff()
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrapContext(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -222,6 +227,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppLocales.syncFromSystem(this)
     }
 
     override fun onStart() {

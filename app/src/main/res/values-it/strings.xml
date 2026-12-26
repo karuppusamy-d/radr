@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_system_default">Predefinita di sistema</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">Esplora</string>
+    <string name="tab_saved">Salvati</string>
+    <string name="tab_settings">Impostazioni</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">Annulla</string>
+    <string name="app_copied">Copiato</string>
+    <string name="app_notifications_off_notice">Le notifiche sono disattivate; lo stato del percorso attivo potrebbe rimanere nascosto.</string>
+    <string name="app_location_required_notice">Per la tua posizione e la navigazione svolta per svolta serve la posizione precisa.</string>
+    <string name="app_no_share_app">Nessuna app su questo telefono può inviarlo.</string>
+    <string name="app_gpx_send_failed">Impossibile inviare il file GPX.</string>
+
+    <string name="app_safety_dialog_title">Avviso di sicurezza alla guida</string>
+    <string name="app_safety_dialog_body">Tieni gli occhi sulla strada e rispetta il codice della strada. Imposta le destinazioni solo da fermo; i comandi che distraggono si bloccano durante la navigazione a 8 km/h o più, salvo sblocco da parte di un passeggero per quel percorso.</string>
+    <string name="app_safety_dialog_confirm">Ho capito</string>
+
+    <string name="app_sign_in_download_title">Accedi per scaricare</string>
+    <string name="app_sign_in_download_body">Per scaricare %1$s serve un account gratuito. Il download parte subito dopo l\'accesso. Come ospite puoi continuare a usare la mappa online.</string>
+    <string name="app_sign_in_download_confirm">Accedi</string>
+    <string name="app_sign_in_download_dismiss">Non ora</string>
+
+    <string name="app_location_settings_title">Posizione precisa richiesta</string>
+    <string name="app_location_settings_body">Attiva la posizione precisa nelle impostazioni dell\'app per la posizione GPS e la navigazione svolta per svolta.</string>
+    <string name="app_location_settings_confirm">Apri impostazioni</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">Ultimo: %1$s</string>
+    <string name="app_cloud_events_none">Nessuno (solo in locale)</string>
+    <string name="app_scope_themes_detail">Telefono: %1$s | Orologio: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s, %2$s</string>
+    <string name="app_scope_rides_detail">Archivio privato facoltativo dei percorsi</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="one">%1$d luogo salvato</item>
+        <item quantity="many">%1$d luoghi salvati</item>
+        <item quantity="other">%1$d luoghi salvati</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="one">%1$d elenco</item>
+        <item quantity="many">%1$d elenchi</item>
+        <item quantity="other">%1$d elenchi</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%1$s in %2$s</string>
+    <string name="app_account_default_name">Utente Radr</string>
+    <string name="app_account_guest_title">Modalità ospite</string>
+    <string name="app_account_signed_out_title">Accedi a Radr</string>
+    <string name="app_account_guest_subtitle">Guida offline locale. Accedi quando vuoi per sincronizzare.</string>
+    <string name="app_account_signed_out_subtitle">Account Firebase facoltativo per sincronizzazione cloud e ricevute Pro</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">Impossibile salvare il luogo</string>
+    <string name="lib_err_update_pin">Impossibile aggiornare la scorciatoia</string>
+    <string name="lib_err_move_place">Impossibile spostare il luogo</string>
+    <string name="lib_err_create_list">Impossibile creare l\'elenco</string>
+    <string name="lib_err_delete_list">Impossibile eliminare l\'elenco</string>
+    <string name="lib_err_remove_place">Impossibile rimuovere il luogo</string>
+    <string name="lib_err_remove_ride">Impossibile rimuovere il percorso</string>
+    <string name="lib_err_gpx_import">Importazione GPX non riuscita</string>
+    <string name="lib_err_gpx_export">Esportazione GPX non riuscita</string>
+    <string name="lib_err_guest_mode">Impossibile attivare la modalità ospite</string>
+    <string name="lib_err_sign_out">Disconnessione non riuscita</string>
+    <string name="lib_err_update_sync">Impossibile aggiornare la sincronizzazione</string>
+    <string name="lib_err_io">Errore di I/O</string>
+    <string name="lib_err_unexpected">Errore imprevisto</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">Impossibile aprire il file selezionato</string>
+    <string name="lib_err_write_file">Impossibile scrivere il file selezionato</string>
+    <string name="lib_role_home">Casa</string>
+    <string name="lib_role_work">Lavoro</string>
+    <string name="lib_default_list">Salvati</string>
+    <string name="lib_default_list_lower">elenco</string>
+    <string name="lib_default_ride_name">percorso</string>
+    <string name="lib_pinned_as_role">\"%1$s\" fissato come %2$s</string>
+    <string name="lib_moved_pin_to_list">\"%1$s\" spostato in %2$s</string>
+    <string name="lib_saved_pin_to_list">\"%1$s\" salvato in %2$s</string>
+    <string name="lib_pinned_home">Fissato come Casa</string>
+    <string name="lib_pinned_work">Fissato come Lavoro</string>
+    <string name="lib_unpinned_role">Casa/Lavoro rimosso dalle scorciatoie</string>
+    <string name="lib_moved_to_list">Spostato in %1$s</string>
+    <string name="lib_created_list">Elenco \"%1$s\" creato</string>
+    <string name="lib_invalid_list_name">Inserisci un nome elenco valido</string>
+    <string name="lib_deleted_list">Elenco rimosso; luoghi conservati nei Preferiti</string>
+    <string name="lib_gpx_empty">Nessun waypoint o punto traccia trovato nel file GPX</string>
+    <string name="lib_gpx_saved_full">" I luoghi salvati hanno raggiunto il limite."</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="one">Importato %1$d luogo da %2$s%3$s</item>
+        <item quantity="many">Importati %1$d luoghi da %2$s%3$s</item>
+        <item quantity="other">Importati %1$d luoghi da %2$s%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">Impossibile aprire il file.</string>
+    <string name="lib_gpx_open_failed_reason">Impossibile aprire il file. %1$s</string>
+    <string name="lib_gpx_no_places">Il file GPX non contiene luoghi.</string>
+    <string name="lib_gpx_exported">%1$s esportato come GPX</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$s è pronta per l\'uso offline.</string>
+    <string name="vm_could_not_open_place">Impossibile aprire %1$s. %2$s</string>
+    <string name="vm_could_not_add_stop">Impossibile aggiungere %1$s. %2$s</string>
+    <string name="vm_new_place">il nuovo luogo</string>
+    <string name="vm_kept_ride">Sei già partito, quindi il percorso continua.</string>
+    <string name="vm_still_adding_stop">Radr sta ancora aggiungendo l\'ultima tappa. Riprova tra un attimo.</string>
+    <string name="vm_finding_route_keep_ride">Cerco un itinerario verso %1$s. Nel frattempo il percorso continua.</string>
+    <string name="vm_no_route_keep_ride">Nessun itinerario trovato verso %1$s. Il percorso continua.</string>
+    <string name="vm_search_online_fallback">%1$s Mostro solo le mappe installate.</string>
+    <string name="vm_search_failed">Ricerca non riuscita: %1$s</string>
+    <string name="vm_offline">offline</string>
+    <string name="vm_online_search_unavailable">La ricerca online non è disponibile al momento.</string>
+    <string name="vm_select_destination">Seleziona una destinazione per continuare.</string>
+    <string name="vm_style_unavailable_balanced">Stile di percorso non disponibile. Pianifico un percorso Bilanciato.</string>
+    <string name="vm_waiting_for_position">In attesa della tua posizione. Riprova tra un attimo.</string>
+    <string name="vm_started_from_here">Non sei al punto di partenza condiviso, quindi il percorso parte dalla tua posizione.</string>
+    <string name="vm_free_roam_start_failed">Impossibile avviare la mappa libera sull\'orologio; controlla il permesso posizione</string>
+    <string name="vm_free_roam_permission">Consenti la posizione precisa per trasmettere la mappa libera all\'orologio</string>
+    <string name="vm_replay_enabled">Replay percorso attivo nelle anteprime itinerario</string>
+    <string name="vm_replay_hidden">Replay percorso nascosto</string>
+    <string name="vm_basemap_set">Mappa di base impostata su %1$s</string>
+    <string name="vm_importing_custom_pmtiles">Importazione .pmtiles personalizzato\u2026</string>
+    <string name="vm_using_custom_pmtiles">Uso .pmtiles personalizzato: %1$s</string>
+    <string name="vm_import_failed">Importazione non riuscita: %1$s</string>
+    <string name="vm_invalid_file">file non valido</string>
+    <string name="vm_used_on_both">In uso su telefono e orologio</string>
+    <string name="vm_theme_saved">\"%1$s\" salvato</string>
+    <string name="vm_theme_save_failed">Impossibile salvare il tema</string>
+    <string name="vm_prompt_snoozed">OK. Te lo chiederemo di nuovo tra 7 giorni.</string>
+    <string name="vm_prompt_disabled">Non te lo chiederemo più. Puoi riattivarlo in Impostazioni &gt; Mappe offline.</string>
+    <string name="vm_prompt_hidden">Controlla l\'avanzamento in Impostazioni &gt; Mappe offline.</string>
+    <string name="vm_catalog_refresh_failed">Aggiornamento catalogo non riuscito: %1$s</string>
+    <string name="vm_queued_wifi_only">" (solo Wi-Fi)"</string>
+    <string name="vm_queued_region">%1$s in coda%2$s</string>
+    <string name="vm_region_unavailable">%1$s non è ancora disponibile per il download.</string>
+    <string name="vm_region_start_failed">Impossibile avviare il download di %1$s</string>
+    <string name="vm_region_resume_failed">Impossibile riprendere %1$s</string>
+    <string name="vm_region_retry_failed">Impossibile riprovare %1$s</string>
+    <string name="vm_importing_pmtiles">Importazione PMTiles\u2026</string>
+    <string name="vm_imported_file">Importato %1$s</string>
+    <string name="vm_watch_resynced">Impostazioni e parametri tema inviati di nuovo all\'orologio</string>
+</resources>

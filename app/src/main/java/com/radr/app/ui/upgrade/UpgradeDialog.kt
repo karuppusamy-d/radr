@@ -15,9 +15,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.RadrTier
+import com.radr.app.ui.i18n.planNameRes
 
 @Composable
 internal fun UpgradeDialog(
@@ -25,43 +30,61 @@ internal fun UpgradeDialog(
     store: UpgradeUiState,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val state = store.forAccess(access)
+    val messageText = state.message ?: state.messageRes?.let { stringResource(it) }
     LaunchedEffect(access.billingAvailable) { state.onLoadOffers?.invoke() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Radr Pro") },
+        title = { Text(stringResource(R.string.brand_radr_pro)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Current plan - ${access.tier.planName}", color = MaterialTheme.colorScheme.primary)
-                state.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text("Free includes ${access.freeRegionQuota} regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.")
+                Text(
+                    stringResource(R.string.upgrade_current_plan, stringResource(access.tier.planNameRes())),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                messageText?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(
+                    pluralStringResource(
+                        R.plurals.upgrade_free_summary,
+                        access.freeRegionQuota,
+                        access.freeRegionQuota,
+                    ),
+                )
                 for (tier in listOf(RadrTier.PRO_LIFETIME, RadrTier.PRO_SUBSCRIPTION)) {
-                    Text(tier.planName, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(tier.planNameRes()), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (tier == RadrTier.PRO_LIFETIME) {
-                            "Unlimited regional packs, monthly updates, Theme Studio and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial."
-                        } else {
-                            "All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play."
-                        },
+                        stringResource(
+                            if (tier == RadrTier.PRO_LIFETIME) {
+                                R.string.upgrade_lifetime_desc
+                            } else {
+                                R.string.upgrade_subscription_desc
+                            },
+                        ),
                     )
                     for (option in state.options.filter { it.tier == tier }) {
+                        val terms = option.formatTerms(context) ?: continue
                         Button(onClick = option.onPurchase, modifier = Modifier.fillMaxWidth()) {
-                            Text("Choose ${option.terms}")
+                            Text(stringResource(R.string.upgrade_choose, terms))
                         }
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (state.options.isEmpty() && access.tier != RadrTier.PRO_SUBSCRIPTION) {
-                    state.onLoadOffers?.let { TextButton(onClick = it) { Text("Refresh prices") } }
+                    state.onLoadOffers?.let {
+                        TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
+                    }
                 }
                 state.onRestore?.let {
-                    OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("Restore purchases") }
+                    OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.upgrade_restore_purchases))
+                    }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
     )
 }

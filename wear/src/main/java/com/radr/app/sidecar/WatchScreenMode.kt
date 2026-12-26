@@ -1,10 +1,16 @@
 package com.radr.app.sidecar
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.radr.app.R
+
 // What the watch screen does during a ride.
-enum class WatchScreenMode(val label: String) {
-    ALWAYS_ON("Always on"),
-    WAKE_FOR_TURNS("Wake for turns"),
-    WATCH_DECIDES("Watch decides");
+enum class WatchScreenMode(@StringRes val labelRes: Int) {
+    ALWAYS_ON(R.string.screen_mode_always_on),
+    WAKE_FOR_TURNS(R.string.screen_mode_wake_for_turns),
+    WATCH_DECIDES(R.string.screen_mode_watch_decides);
+
+    fun label(context: Context): String = context.getString(labelRes)
 
     fun next(): WatchScreenMode = entries[(ordinal + 1) % entries.size]
 

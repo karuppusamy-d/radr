@@ -1,7 +1,10 @@
 package com.radr.app.data.entitlement
 
 import android.app.Activity
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.navigation.BackendProxyAuthHeaders
+import com.radr.app.i18n.AppLocales
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -48,7 +51,10 @@ class PlayEntitlementRepository internal constructor(
     private val backend: BillingBackend,
     private val cache: OfflineGrants,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val context: Context? = null,
 ) : EntitlementRepository, PurchaseController {
+    private fun msg(resId: Int, fallback: String): String =
+        context?.let(AppLocales::localizedContext)?.getString(resId) ?: fallback
     private val lock = Mutex()
     private val snapshot = MutableStateFlow(Snapshot(null))
     private val mutableStatus = MutableStateFlow(PurchaseStatus.IDLE)
@@ -122,7 +128,9 @@ class PlayEntitlementRepository internal constructor(
     internal suspend fun checkout(offer: StoreOffer, launch: suspend (String, () -> Boolean) -> Unit): Result<Unit> {
         val rider = subject.value
         return lock.withLock {
-            if (status.value == PurchaseStatus.LAUNCHED) return Result.failure(IllegalStateException("Checkout open"))
+            if (status.value == PurchaseStatus.LAUNCHED) {
+                return Result.failure(IllegalStateException(msg(R.string.billing_checkout_open, "Checkout is already open")))
+            }
             attempt {
                 check(store != null && !rider.isNullOrBlank() && rider == subject.value)
                 val owner = sha256Hex(rider)
@@ -147,8 +155,13 @@ class PlayEntitlementRepository internal constructor(
     private suspend fun reconcile(explicit: Boolean, fromUpdate: Boolean = false): Result<EntitlementState> {
         val rider = subject.value
         if (store == null || rider.isNullOrBlank()) {
-            return if (explicit) Result.failure(IllegalStateException("Verified rider and Play required"))
-            else Result.success(currentState())
+            return if (explicit) {
+                Result.failure(
+                    IllegalStateException(msg(R.string.billing_verified_rider_required, "Verified rider and Google Play required")),
+                )
+            } else {
+                Result.success(currentState())
+            }
         }
         return attempt {
             lock.withLock {
@@ -161,7 +174,9 @@ class PlayEntitlementRepository internal constructor(
                 val receipts = store.owned()
                 check(subject.value == rider)
                 // Play can notify before the purchase appears in inventory. Retry once before treating absence as removal.
-                check(!fromUpdate || receipts.isNotEmpty()) { "Play inventory has not updated" }
+                check(!fromUpdate || receipts.isNotEmpty()) {
+                    msg(R.string.billing_inventory_stale, "Google Play inventory has not updated")
+                }
                 val verified = mutableListOf<Grant>()
                 var failure: Throwable? = null
                 for (receipt in receipts.filterNot { it.pending }) {

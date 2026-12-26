@@ -1,8 +1,11 @@
 package com.radr.app.data.navigation
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.i18n.AppLocales
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -13,7 +16,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.util.Locale
 
 // The message is shown to the rider as is.
 class OnlineSearchException(message: String) : IOException(message)
@@ -24,6 +26,8 @@ class StadiaPeliasGeocoder(
     private val endpointBaseUrl: String = DEFAULT_ENDPOINT,
     httpClient: OkHttpClient = OkHttpClient(),
     private val proxyConfig: BackendProxyConfig? = null,
+    private val languageProvider: () -> String = { "en" },
+    private val context: Context? = null,
 ) : Geocoder {
 
     private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
@@ -31,6 +35,8 @@ class StadiaPeliasGeocoder(
     } else {
         httpClient
     }
+
+    private fun currentLang(): String = languageProvider().trim().ifEmpty { "en" }
 
     override suspend fun search(
         query: String,
@@ -54,12 +60,12 @@ class StadiaPeliasGeocoder(
             val urlBuilder = targetBaseUrl.toHttpUrl().newBuilder()
                 .addQueryParameter("text", trimmed)
                 .addQueryParameter("size", "6")
+                .addQueryParameter("lang", currentLang())
             if (useDirectDebugKey) {
                 urlBuilder.addQueryParameter("api_key", apiKey)
             } else {
                 // Full search reduces "Mysore Palace" to "Mysore"; the Worker still uses it when autocomplete finds nothing.
                 urlBuilder.addQueryParameter("mode", "autocomplete")
-                urlBuilder.addQueryParameter("lang", Locale.getDefault().language.ifEmpty { "en" })
             }
             if (focusPoint != null) {
                 urlBuilder.addQueryParameter("focus.point.lat", focusPoint.latitude.toString())
@@ -73,20 +79,28 @@ class StadiaPeliasGeocoder(
         val proxy = proxyConfig?.takeIf { it.isConfigured }
         if (result.point != null || proxy == null) return@withContext super.locate(result)
         runCatching {
-            val url = proxy.placeEndpoint().toHttpUrl().newBuilder().addQueryParameter("id", result.id).build()
-            fetchPlaces(url, proxy).firstNotNullOfOrNull { it.point } ?: throw IOException("Place lookup returned no coordinates")
+            val url = proxy.placeEndpoint().toHttpUrl().newBuilder()
+                .addQueryParameter("id", result.id)
+                .addQueryParameter("lang", currentLang())
+                .build()
+            val message = context?.let(AppLocales::localizedContext)?.getString(R.string.geocode_place_lookup_no_coords)
+                ?: "Place lookup returned no coordinates"
+            fetchPlaces(url, proxy).firstNotNullOfOrNull { it.point } ?: throw IOException(message)
         }
     }
 
     private suspend fun fetchPlaces(url: HttpUrl, proxy: BackendProxyConfig?): List<SearchResult> {
         val request = Request.Builder().url(url).get()
         proxy?.authProvider?.getHeaders()?.toHeaderMap()?.forEach { (name, value) -> request.header(name, value) }
+        val localized = context?.let(AppLocales::localizedContext)
         return httpClient.newCall(request.build()).execute().use { response ->
             proxy?.recordTrial(response)
             val body = response.body.string()
             if (!response.isSuccessful) {
-                riderMessage(body)?.let { throw OnlineSearchException(it) }
-                throw IOException("Pelias geocoding failed with HTTP ${response.code}")
+                riderMessage(localized, body)?.let { throw OnlineSearchException(it) }
+                val message = localized?.getString(R.string.geocode_http_failed, response.code)
+                    ?: "Pelias geocoding failed with HTTP ${response.code}"
+                throw IOException(message)
             }
             parsePeliasGeoJson(body)
         }
@@ -139,10 +153,12 @@ class StadiaPeliasGeocoder(
             SearchResult("poi-tnagar", "T. Nagar", "Usman Road, Chennai (local)", GeoPoint(13.0418, 80.2341)),
         )
 
-        private fun riderMessage(errorBody: String): String? =
+        private fun riderMessage(context: Context?, errorBody: String): String? =
             when (runCatching { json.decodeFromString<ProxyError>(errorBody) }.getOrNull()?.error?.code) {
-                "TRIAL_QUOTA_EXCEEDED" -> "You have used all your free online requests for this month."
-                "RATE_LIMIT_EXCEEDED" -> "Too many online requests. Wait a minute and try again."
+                "TRIAL_QUOTA_EXCEEDED" -> context?.getString(R.string.geocode_trial_quota_exceeded)
+                    ?: "You have used all your free online requests for this month."
+                "RATE_LIMIT_EXCEEDED" -> context?.getString(R.string.geocode_rate_limit_exceeded)
+                    ?: "Too many online requests. Wait a minute and try again."
                 else -> null
             }
 

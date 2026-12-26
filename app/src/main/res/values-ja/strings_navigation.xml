@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s分</string>
+    <string name="unit_hr_short">%1$s時間</string>
+    <string name="unit_hr_min_short">%1$s時間%2$s分</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">バイク（オートバイ）</string>
+    <string name="nav_profile_bicycle">自転車</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">ターンHUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">出発</string>
+    <string name="maneuver_turn_left">左折</string>
+    <string name="maneuver_turn_right">右折</string>
+    <string name="maneuver_slight_left">斜め左</string>
+    <string name="maneuver_slight_right">斜め右</string>
+    <string name="maneuver_sharp_left">急左折</string>
+    <string name="maneuver_sharp_right">急右折</string>
+    <string name="maneuver_uturn">Uターン</string>
+    <string name="maneuver_merge">合流</string>
+    <string name="maneuver_merge_left">左へ合流</string>
+    <string name="maneuver_merge_right">右へ合流</string>
+    <string name="maneuver_keep_left">左寄り</string>
+    <string name="maneuver_keep_right">右寄り</string>
+    <string name="maneuver_fork">分岐</string>
+    <string name="maneuver_enter_roundabout">環状交差点に入る</string>
+    <string name="maneuver_exit_roundabout">環状交差点を出る</string>
+    <string name="maneuver_arrive">到着</string>
+    <string name="maneuver_arrive_at_stop">経由地に到着</string>
+    <string name="maneuver_continue">直進</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%2$sで%1$s</string>
+    <string name="nav_instruction_towards">%2$s方面へ%1$s</string>
+    <string name="nav_instruction_on">%2$sを%1$s</string>
+    <string name="nav_instruction_onto">%2$sへ%1$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">ルートを外れました。新しいルートを検索しています。</string>
+    <string name="tts_arrived">目的地に到着しました。</string>
+    <string name="tts_arrive_at_stop">経由地に到着します</string>
+    <string name="tts_maneuver_turn_left">左折してください</string>
+    <string name="tts_maneuver_turn_right">右折してください</string>
+    <string name="tts_maneuver_slight_left">斜め左方向へ進んでください</string>
+    <string name="tts_maneuver_slight_right">斜め右方向へ進んでください</string>
+    <string name="tts_maneuver_sharp_left">左へ大きく曲がってください</string>
+    <string name="tts_maneuver_sharp_right">右へ大きく曲がってください</string>
+    <string name="tts_maneuver_straight">直進してください</string>
+    <string name="tts_maneuver_uturn">Uターンしてください</string>
+    <string name="tts_maneuver_roundabout">環状交差点に入ってください</string>
+    <string name="tts_maneuver_exit_roundabout">環状交差点を出てください</string>
+    <string name="tts_maneuver_merge">合流してください</string>
+    <string name="tts_maneuver_merge_left">左へ合流してください</string>
+    <string name="tts_maneuver_merge_right">右へ合流してください</string>
+    <string name="tts_maneuver_keep_left">左寄りに進んでください</string>
+    <string name="tts_maneuver_keep_right">右寄りに進んでください</string>
+    <string name="tts_maneuver_fork">分岐へ進んでください</string>
+    <string name="tts_maneuver_arrive">目的地に到着します</string>
+    <string name="tts_now">ここで%1$s。</string>
+    <string name="tts_now_onto">ここで%2$sへ%1$s。</string>
+    <string name="tts_in_distance">%1$s先、%2$s。</string>
+    <string name="tts_in_distance_onto">%1$s先、%3$sへ%2$s。</string>
+    <string name="tts_action_only">%1$s。</string>
+    <string name="tts_action_onto">%2$sへ%1$s。</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="other">%1$sメートル</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="other">%1$sキロメートル</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="other">%1$sフィート</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="other">%1$sマイル</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">ルート案内</string>
+    <string name="notif_channel_watch_map">ウォッチマップ</string>
+    <string name="notif_action_stop">停止</string>
+    <string name="notif_action_end_ride">ライド終了</string>
+    <string name="notif_action_mute">ミュート</string>
+    <string name="notif_action_unmute">ミュート解除</string>
+    <string name="notif_starting_navigation">ナビを開始しています</string>
+    <string name="notif_free_roam_title">ウォッチマップがオン</string>
+    <string name="notif_free_roam_text">周辺マップをウォッチへ送信中</string>
+    <string name="notif_navigating">ナビ中</string>
+    <string name="notif_off_route">ルート外れ</string>
+    <string name="notif_looking_for_route">新しいルートを検索中</string>
+    <string name="notif_gps_lost_title">GPS信号を受信できません</string>
+    <string name="notif_gps_lost_text">信号が戻ると案内を再開します</string>
+    <string name="notif_arrived">到着しました</string>
+    <string name="notif_waiting_for_gps_title">GPS受信待機中</string>
+    <string name="notif_waiting_for_gps_text">位置を測位次第、案内を開始します</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">残り%1$s</string>
+    <string name="notif_summary_pair">%1$s、%2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">待機中</string>
+    <string name="nav_status_active">Radrナビ作動中</string>
+    <string name="nav_status_free_roam_active">ウォッチ フリーロームマップ作動中</string>
+    <string name="nav_status_perm_required">正確な位置情報の権限が必要です</string>
+    <string name="nav_status_perm_required_free_roam">ウォッチ フリーロームマップには正確な位置情報の権限が必要です</string>
+    <string name="nav_status_perm_revoked">位置情報の権限が取り消されました</string>
+    <string name="nav_status_open_radr">ナビを開始するにはRadrを開いてください</string>
+    <string name="nav_status_open_radr_free_roam">ウォッチ フリーロームマップを開始するにはRadrを開いてください</string>
+    <string name="nav_status_waiting_gps_fix">GPS測位待機中 (%1$s)</string>
+    <string name="nav_status_off_route">ルート外れ - %1$s</string>
+    <string name="nav_status_looking_for_route">新しいルートを検索中</string>
+    <string name="nav_status_arrived">%1$sに到着しました</string>
+    <string name="nav_status_gps_lost">GPS信号なし</string>
+    <string name="nav_status_next_turn">%2$s先で%1$s (%3$s)</string>
+    <string name="nav_status_default_route">ルート</string>
+
+    <string name="nav_notice_replay_no_stop">ルート再生は元のルートを使用するため、新しい経由地を追加できません。</string>
+    <string name="nav_notice_rerouting">再検索中</string>
+    <string name="nav_notice_no_new_route">新しいルートが見つかりません: %1$s</string>
+    <string name="nav_notice_no_route_short">ルートなし</string>
+    <string name="nav_notice_need_gps_skip_stop">経由地をスキップするにはGPS測位が必要です。</string>
+    <string name="nav_notice_skip_stop_failed">%1$sをスキップできませんでした。%2$s</string>
+    <string name="nav_notice_no_route_found">ルートが見つかりませんでした。</string>
+    <string name="nav_notice_already_arrived">このライドはすでに到着しています。</string>
+    <string name="nav_notice_already_on_trip">%1$sはすでにこのルートに含まれています。</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="other">経由地は最大%1$d件までです。</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">経由地を追加するにはGPS測位が必要です。</string>
+    <string name="nav_notice_ride_ended">ライドは終了しました。</string>
+    <string name="nav_notice_add_stop_failed">%1$sを追加できませんでした。%2$s</string>
+    <string name="nav_added_stop">経由地%1$sに追加しました</string>
+    <string name="nav_added_stop_extra_min">経由地%1$sに追加しました (+%2$s分)</string>
+    <string name="nav_added_stop_no_extra_time">経由地%1$sに追加しました (所要時間変わらず)</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">%1$sを削除しました</string>
+    <string name="route_plan_updated">ルートを更新しました</string>
+    <string name="route_plan_going_to">%1$sへ向かいます</string>
+    <string name="route_plan_change_no_route">その変更ではルートが見つかりませんでした</string>
+    <string name="route_plan_location_unavailable">現在地を取得できません。位置情報へのアクセスを許可し、GPS測位をお待ちください。</string>
+    <string name="route_plan_location_unavailable_short">現在地を取得できません</string>
+    <string name="route_plan_no_route_reason">ルートが見つかりませんでした。%1$s</string>
+    <string name="route_plan_retry_balanced">オフラインマップの範囲を確認するか、「バランス」をお試しください。</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="other">経由地が%1$d件を超える場合は、全行程のダウンロード済みマップが必要です。</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">オフラインでもう一度お試しください。</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">Stadia Maps APIキーまたはバックエンドプロキシが設定されていません</string>
+    <string name="routing_valhalla_http_failed">Valhallaのルート計算に失敗しました (HTTP %1$d)</string>
+    <string name="routing_outside_downloaded_regions">ルートの一部がダウンロード済み地域の範囲外です</string>
+    <string name="routing_destination_too_far">目的地が遠すぎるためオフラインでルートを作成できません</string>
+    <string name="routing_outside_installed_maps">出発地または目的地がインストール済みオフラインマップの範囲外です</string>
+    <string name="routing_no_road_route_offline">オフラインマップ内に道路ルートが見つかりませんでした</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (トラック終点)</string>
+    <string name="gpx_summary_inexact">このファイルの正確な軌跡はたどれませんが、終点の%1$sまでのルートを作成できます。</string>
+    <string name="gpx_summary_single">%1$sまでのルートを作成できます。</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="other">%1$d件の場所。これらを経由し、%2$sを終点とするルートを作成できます。</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">現在のライドは終了します。</string>
+    <string name="gpx_effect_uses_trial">ルート作成に今月の無料オンラインリクエスト枠を1回使用する場合があります。</string>
+    <string name="gpx_received_locked">GPXファイルを受信しました。停車後に開きます。</string>
+    <string name="gpx_action_plan_route">ルート作成</string>
+    <string name="gpx_action_save_places">場所を保存</string>
+    <string name="gpx_action_close">閉じる</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="other">経由地は最大%1$d件までのため、残りは除外しました。</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="other">リンクに位置情報が含まれていないため、%1$d件の経由地を除外しました。</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="other">%1$s（経由地%2$d件）</item>
+    </plurals>
+    <string name="incoming_shared_location">共有された場所</string>
+    <string name="incoming_short_link_error">この短縮リンクには位置情報が隠れています。代わりに住所または座標を貼り付けてください。</string>
+    <string name="incoming_unreadable_link_error">そのリンクから場所を見つけられませんでした。</string>
+    <string name="incoming_received_locked">共有された場所を受信しました。停車後に開きます。</string>
+    <string name="incoming_unreadable_share">その共有内容から場所を見つけられませんでした。</string>
+    <string name="incoming_short_link_title">このリンクは位置情報を隠しています</string>
+    <string name="incoming_short_link_body">短縮リンクの行き先は地図サービスにしかわかりません。代わりにその場所の住所や座標をコピーし、Radrの検索欄に貼り付けてください。</string>
+    <string name="incoming_shared_place_title">共有された場所</string>
+    <string name="incoming_effect_ends_ride">ここへ向かうと現在のライドは終了します。</string>
+    <string name="incoming_effect_keeps_riding">検索結果を選ぶまで現在のライドを継続します。</string>
+    <string name="incoming_effect_uses_trial">ルート作成に今月の無料オンラインリクエスト枠を1回使用する場合があります。</string>
+    <string name="incoming_action_ok">OK</string>
+    <string name="incoming_action_go_there">そこへ行く</string>
+    <string name="incoming_action_search">検索</string>
+    <string name="incoming_action_save">保存</string>
+    <string name="incoming_action_keep_riding">走行を続ける</string>
+    <string name="incoming_action_plan_route">ルート作成</string>
+    <string name="incoming_action_close">閉じる</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">ドロップしたピン</string>
+    <string name="place_area_type">エリア</string>
+    <string name="place_near_road">%1$s付近</string>
+    <string name="place_detail_in">%2$sの%1$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">ドロップしたピン</string>
+    <string name="share_trip_to">%1$sへのライド</string>
+    <string name="share_trip_to_via">%1$sへのライド（%2$s経由）</string>
+    <string name="share_trip_unnamed_end">ドロップしたピン</string>
+    <string name="share_trip_start">出発</string>
+</resources>

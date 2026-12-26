@@ -1,7 +1,10 @@
 package com.radr.app.data.entitlement
 
+import android.content.Context
+import com.radr.app.R
 import com.radr.app.data.navigation.BackendProxyAuthHeaders
 import com.radr.app.data.navigation.BackendProxyAuthProvider
+import com.radr.app.i18n.AppLocales
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +41,7 @@ internal class WorkerBillingBackend(
     private val auth: BackendProxyAuthProvider,
     private val currentSubject: () -> String?,
     private val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).build(),
+    private val context: Context? = null,
 ) : BillingBackend {
     private val endpoint = baseUrl.trimEnd('/') + "/v1/entitlement"
 
@@ -56,7 +60,10 @@ internal class WorkerBillingBackend(
             val post = request.build()
             check(post.url.isHttps && currentSubject() == subject)
             client.newCall(post).execute().use {
-                check(it.isSuccessful) { "Play verification unavailable" }
+                check(it.isSuccessful) {
+                    context?.let(AppLocales::localizedContext)?.getString(R.string.billing_verification_unavailable)
+                        ?: "Google Play verification unavailable"
+                }
                 json.decodeFromString<Decision>(it.body.string())
             }
         }

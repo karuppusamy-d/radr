@@ -14,6 +14,8 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -39,12 +41,13 @@ object GoogleSignInHelper {
     private val secureRandom = SecureRandom()
 
     suspend fun requestGoogleIdToken(context: Context, webClientId: String): GoogleCredentialResult {
+        val localized = AppLocales.localizedContext(context)
         val trimmedClientId = webClientId.trim()
         if (trimmedClientId.isEmpty()) {
-            return GoogleCredentialResult.NotConfigured(NOT_CONFIGURED_MESSAGE)
+            return GoogleCredentialResult.NotConfigured(localized.getString(R.string.google_signin_not_configured))
         }
         val activity = context.findActivity()
-            ?: return GoogleCredentialResult.Error("Unable to open Google Sign-In from this screen. Try again or use email.")
+            ?: return GoogleCredentialResult.Error(localized.getString(R.string.google_signin_unable_to_open))
 
         val rawNonce = generateRawNonce()
         val hashedNonce = sha256Hex(rawNonce)
@@ -69,22 +72,22 @@ object GoogleSignInHelper {
                     email = googleId.id.takeIf { it.isNotBlank() },
                 )
             } else {
-                GoogleCredentialResult.Error("Google Sign-In returned an unexpected credential. Try email sign-in or Guest mode.")
+                GoogleCredentialResult.Error(localized.getString(R.string.google_signin_unexpected_credential))
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: GetCredentialCancellationException) {
             GoogleCredentialResult.Cancelled
         } catch (_: NoCredentialException) {
-            GoogleCredentialResult.Error("No Google account is available on this device. Add one in Android Settings or sign in with email.")
+            GoogleCredentialResult.Error(localized.getString(R.string.google_signin_no_account))
         } catch (_: GetCredentialUnsupportedException) {
-            GoogleCredentialResult.Error("Google Sign-In is unavailable on this device. Use email sign-in or continue as Guest.")
+            GoogleCredentialResult.Error(localized.getString(R.string.google_signin_unavailable))
         } catch (_: GoogleIdTokenParsingException) {
-            GoogleCredentialResult.Error("Could not verify the Google account token. Please try again.")
+            GoogleCredentialResult.Error(localized.getString(R.string.google_signin_token_invalid))
         } catch (_: GetCredentialException) {
-            GoogleCredentialResult.Error("Google Sign-In could not complete. Check your Firebase SHA-1 and Web Client ID or try email.")
+            GoogleCredentialResult.Error(localized.getString(R.string.google_signin_incomplete))
         } catch (_: Exception) {
-            GoogleCredentialResult.Error("Google Sign-In failed. Check your connection or continue as Guest.")
+            GoogleCredentialResult.Error(localized.getString(R.string.google_signin_failed))
         }
     }
 

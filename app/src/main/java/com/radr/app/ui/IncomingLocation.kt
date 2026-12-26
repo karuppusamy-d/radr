@@ -1,5 +1,6 @@
 package com.radr.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -7,11 +8,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.radr.app.R
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.i18n.AppLocales
 import java.util.Locale
 
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
@@ -42,6 +47,16 @@ internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): Share
     waiting?.takeIf { next == SharedLocation.Unreadable && (it is SharedLocation.Place || it is SharedLocation.Named) } ?: next
 
 // Null when every shared stop is part of the plan.
+internal fun leftOutStops(context: Context, place: SharedLocation.Place): String? {
+    val localized = AppLocales.localizedContext(context)
+    return when {
+        place.stops.size > MAX_STOPS -> localized.resources.getQuantityString(R.plurals.incoming_left_out_max_stops, MAX_STOPS, MAX_STOPS)
+        place.skippedStops > 0 -> localized.resources.getQuantityString(R.plurals.incoming_left_out_skipped_stops, place.skippedStops, place.skippedStops)
+        else -> null
+    }
+}
+
+@Deprecated("Use Context overload for localized warnings")
 internal fun leftOutStops(place: SharedLocation.Place): String? = when {
     place.stops.size > MAX_STOPS -> "Radr plans up to $MAX_STOPS stops, so the others were left out."
     place.skippedStops == 1 -> "One stop was left out, because the link does not say where it is."
@@ -49,15 +64,38 @@ internal fun leftOutStops(place: SharedLocation.Place): String? = when {
     else -> null
 }
 
-private fun SharedLocation.Place.summary(): String = destination.title() + when (stops.size) {
-    0 -> ""
-    1 -> " with 1 stop"
-    else -> " with ${stops.size} stops"
+private fun SharedLocation.Place.summary(context: Context): String {
+    val localized = AppLocales.localizedContext(context)
+    val base = destination.title()
+    return if (stops.isEmpty()) base else localized.resources.getQuantityString(R.plurals.incoming_place_with_stops, stops.size, base, stops.size)
 }
 
 internal fun SharedPoint.title(): String = label ?: String.format(Locale.US, "%.4f, %.4f", point.latitude, point.longitude)
 
 // Null when the text still has to be looked up.
+internal fun pastedResult(context: Context, text: String, pasted: SharedLocation): SearchState? {
+    val localized = AppLocales.localizedContext(context)
+    return when (pasted) {
+        is SharedLocation.Place -> {
+            val point = pasted.destination
+            SearchState(
+                query = text,
+                results = listOf(SearchResult("shared", point.title(), localized.getString(R.string.incoming_shared_location), point.point)),
+                shared = pasted,
+            )
+        }
+        SharedLocation.ShortLink -> SearchState(query = text, error = localized.getString(R.string.incoming_short_link_error))
+        // Searching for a web address finds nothing and would use up an online search.
+        SharedLocation.Unreadable -> if (SharedLocationParser.containsLink(text)) {
+            SearchState(query = text, error = localized.getString(R.string.incoming_unreadable_link_error))
+        } else {
+            null
+        }
+        is SharedLocation.Named -> null
+    }
+}
+
+@Deprecated("Use Context overload for localized results")
 internal fun pastedResult(text: String, pasted: SharedLocation): SearchState? = when (pasted) {
     is SharedLocation.Place -> {
         val point = pasted.destination
@@ -86,11 +124,14 @@ internal fun IncomingLocationHandler(
     step: IncomingStep,
     actions: IncomingLocationActions,
 ) {
+    val context = LocalContext.current
+    val lockedMessage = stringResource(R.string.incoming_received_locked)
+    val unreadableMessage = stringResource(R.string.incoming_unreadable_share)
     LaunchedEffect(shared, step) {
         when (step) {
-            IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify("Shared place received. It opens when you stop.")
+            IncomingStep.WAIT_UNTIL_STOPPED -> actions.onNotify(lockedMessage)
             IncomingStep.SAY_UNREADABLE -> {
-                actions.onNotify("Radr could not find a place in that share.")
+                actions.onNotify(unreadableMessage)
                 actions.onDone()
             }
             IncomingStep.OPEN -> {
@@ -103,25 +144,23 @@ internal fun IncomingLocationHandler(
     when (step) {
         IncomingStep.EXPLAIN_SHORT_LINK -> AlertDialog(
             onDismissRequest = actions.onDone,
-            title = { Text("This link hides its location") },
-            text = { Text("Only the map service knows where a short link leads. Copy the address or coordinates from the place instead, then paste them into Radr's search.") },
-            confirmButton = { Button(onClick = actions.onDone) { Text("OK") } },
+            title = { Text(stringResource(R.string.incoming_short_link_title)) },
+            text = { Text(stringResource(R.string.incoming_short_link_body)) },
+            confirmButton = { Button(onClick = actions.onDone) { Text(stringResource(R.string.incoming_action_ok)) } },
         )
         IncomingStep.ASK_ABOUT_RIDE -> {
             val place = shared as? SharedLocation.Place
-            val name = place?.summary() ?: (shared as? SharedLocation.Named)?.query.orEmpty()
+            val name = place?.summary(context) ?: (shared as? SharedLocation.Named)?.query.orEmpty()
+            val effectRes = if (place != null) R.string.incoming_effect_ends_ride else R.string.incoming_effect_keeps_riding
             AlertDialog(
                 onDismissRequest = actions.onDone,
-                title = { Text("Shared place") },
-                text = {
-                    val effect = if (place != null) "Going there ends your current ride." else "Your ride goes on until you pick a search result."
-                    Text("$name\n\n$effect")
-                },
+                title = { Text(stringResource(R.string.incoming_shared_place_title)) },
+                text = { Text("$name\n\n${stringResource(effectRes)}") },
                 confirmButton = {
                     Button(onClick = {
                         shared?.let(actions.onOpen)
                         actions.onDone()
-                    }) { Text(if (place != null) "Go there" else "Search") }
+                    }) { Text(stringResource(if (place != null) R.string.incoming_action_go_there else R.string.incoming_action_search)) }
                 },
                 dismissButton = {
                     Row {
@@ -129,9 +168,9 @@ internal fun IncomingLocationHandler(
                             TextButton(onClick = {
                                 actions.onSave(place.destination)
                                 actions.onDone()
-                            }) { Text("Save") }
+                            }) { Text(stringResource(R.string.incoming_action_save)) }
                         }
-                        TextButton(onClick = actions.onDone) { Text("Keep riding") }
+                        TextButton(onClick = actions.onDone) { Text(stringResource(R.string.incoming_action_keep_riding)) }
                     }
                 },
             )
@@ -139,21 +178,21 @@ internal fun IncomingLocationHandler(
         IncomingStep.ASK_BEFORE_PLANNING -> (shared as? SharedLocation.Place)?.let { place ->
             AlertDialog(
                 onDismissRequest = actions.onDone,
-                title = { Text("Shared place") },
-                text = { Text("${place.summary()}\n\nPlanning a route can use one of your free online requests for this month.") },
+                title = { Text(stringResource(R.string.incoming_shared_place_title)) },
+                text = { Text("${place.summary(context)}\n\n${stringResource(R.string.incoming_effect_uses_trial)}") },
                 confirmButton = {
                     Button(onClick = {
                         actions.onOpen(place)
                         actions.onDone()
-                    }) { Text("Plan route") }
+                    }) { Text(stringResource(R.string.incoming_action_plan_route)) }
                 },
                 dismissButton = {
                     Row {
                         TextButton(onClick = {
                             actions.onSave(place.destination)
                             actions.onDone()
-                        }) { Text("Save") }
-                        TextButton(onClick = actions.onDone) { Text("Close") }
+                        }) { Text(stringResource(R.string.incoming_action_save)) }
+                        TextButton(onClick = actions.onDone) { Text(stringResource(R.string.incoming_action_close)) }
                     }
                 },
             )

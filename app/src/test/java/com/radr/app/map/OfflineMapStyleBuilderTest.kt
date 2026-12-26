@@ -177,7 +177,14 @@ class OfflineMapStyleBuilderTest {
     @Test
     fun labelsUseEnglishNameFallbackAndBundledFontStacks() {
         val json = style(spec())
-        val localized = arr("coalesce", arr("get", "name:en"), arr("get", "name"))
+        val english = arr("get", "name:en")
+        val local = arr("get", "name")
+        val localized = arr(
+            "case",
+            arr("!=", arr("string", english, ""), ""), english,
+            arr("!=", arr("string", local, ""), ""), local,
+            "",
+        )
 
         assertEquals(localized, json.layer(RadrMapLayers.LABELS_ROADS).layout("text-field"))
         assertEquals(localized, json.layer(RadrMapLayers.LABELS_PLACES).layout("text-field"))
@@ -204,6 +211,46 @@ class OfflineMapStyleBuilderTest {
                 // Glyph protobufs start with field 1 (fontstack), wire type 2.
                 assertEquals(0x0A, pbf.inputStream().use { it.read() })
             }
+        }
+    }
+
+    @Test
+    fun bundledFontFacesExistForIndicScripts() {
+        val json = style(spec())
+        val fontFaces = json.getValue("font-faces").jsonObject
+        val expectedStacks = mapOf(
+            RadrMapLayers.FONT_REGULAR to listOf(
+                OfflineMapStyleBuilder.FONT_DEVANAGARI_REGULAR to arr("U+0900-097F", "U+A8E0-A8FF"),
+                OfflineMapStyleBuilder.FONT_TAMIL_REGULAR to arr("U+0B80-0BFF"),
+            ),
+            RadrMapLayers.FONT_MEDIUM to listOf(
+                OfflineMapStyleBuilder.FONT_DEVANAGARI_MEDIUM to arr("U+0900-097F", "U+A8E0-A8FF"),
+                OfflineMapStyleBuilder.FONT_TAMIL_MEDIUM to arr("U+0B80-0BFF"),
+            ),
+        )
+        expectedStacks.forEach { (stack, expectedEntries) ->
+            val actual = fontFaces.getValue(stack).jsonArray.map { it.jsonObject }
+            assertEquals(expectedEntries.size, actual.size)
+            expectedEntries.forEachIndexed { idx, (url, ranges) ->
+                assertEquals(url, actual[idx].string("url"))
+                assertEquals(ranges, actual[idx].getValue("unicode-range"))
+            }
+        }
+
+        assertNull(style(spec(), glyphs = null)["font-faces"])
+        assertNull(style(spec(), glyphs = "https://example.com/glyphs/{fontstack}/{range}.pbf")["font-faces"])
+
+        val fontsRoot = listOf(File("src/main/assets/fonts"), File("app/src/main/assets/fonts")).first { it.isDirectory }
+        listOf(
+            "NotoSansDevanagari-Regular.ttf",
+            "NotoSansDevanagari-Medium.ttf",
+            "NotoSansTamil-Regular.ttf",
+            "NotoSansTamil-Medium.ttf",
+        ).forEach { name ->
+            val ttf = File(fontsRoot, name)
+            assertTrue("$ttf missing", ttf.isFile && ttf.length() > 10_000)
+            val header = ttf.inputStream().use { input -> ByteArray(4).also { input.read(it) } }
+            assertEquals(listOf<Byte>(0x00, 0x01, 0x00, 0x00), header.toList())
         }
     }
 

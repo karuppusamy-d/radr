@@ -18,6 +18,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import java.util.Locale
 
 enum class BatterySaverTone {
     DIMMED,
@@ -325,7 +326,7 @@ object BatterySaverPolicy {
         val r = (((rgb shr 16) and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
         val g = (((rgb shr 8) and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
         val b = ((rgb and 0xFF) * clamped).roundToInt().coerceIn(0, 255)
-        return "#%02X%02X%02X".format(r, g, b)
+        return String.format(Locale.ROOT, "#%02X%02X%02X", r, g, b)
     }
 
     private data class WireframePalette(

@@ -20,6 +20,7 @@ Last updated: 2026-12-21.
 | Ferrostar Core (`0.61.0`) | BSD-3-Clause | Retain license notice in app attribution screen | Present in Settings > Attribution & Privacy |
 | Stadia Maps (Valhalla routing & Pelias search) | Stadia Maps Terms of Service | Retain Stadia Maps attribution; do not redistribute cached responses; dev API keys stay in git-ignored `local.properties` | Verified (`BuildConfig.STADIA_MAPS_API_KEY`, zero keys in git) |
 | Bundled offline glyphs (Noto Sans Regular and Medium PBF ranges, `app/src/main/assets/glyphs/`) | [SIL Open Font License 1.1](../app/src/main/assets/glyphs/OFL.txt) | Font license notice in the app attribution screen | Present in Settings > Attribution & Privacy ("Noto Sans glyphs (SIL Open Font License 1.1)"); no sprite is bundled |
+| Bundled Indic map shaping fonts (Noto Sans Devanagari and Noto Sans Tamil Regular/Medium TTFs, `app/src/main/assets/fonts/`) | [SIL Open Font License 1.1](../app/src/main/assets/glyphs/OFL.txt) | Font license notice in the app attribution screen | Covered by the Noto Sans SIL OFL 1.1 notice in Settings > Attribution & Privacy; documented in `app/src/main/assets/fonts/README.md` |
 
 ## Privacy & Release Hygiene Checklist
 

@@ -1,12 +1,15 @@
 package com.radr.app.ui.studio
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.graphics.Color
+import com.radr.app.R
 import com.radr.app.data.settings.ThemeTarget
 import com.radr.core.protocol.LayerStyleToken
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.SidecarJson
 import com.radr.core.protocol.ThemeTokens
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -16,48 +19,68 @@ fun hexColor(hex: String, alpha: Float = 1f): Color = Color(SidecarColors.toArgb
 enum class TokenField { HUD, BG, MAJOR, MEDIUM, MINOR, GLOW, ROUTE, WATER, BUILDINGS, LABELS, BIKE, HAZARDS }
 
 data class SliderSpec(val isWidth: Boolean, val min: Float, val max: Float, val step: Float) {
-    val label: String get() = if (isWidth) "Width" else "Opacity"
+    @get:StringRes
+    val labelRes: Int get() = if (isWidth) R.string.studio_slider_width else R.string.studio_slider_opacity
 
     fun snap(value: Float): Float = (((value - min) / step).roundToInt() * step + min).coerceIn(min, max)
 }
 
-data class TokenRowSpec(val field: TokenField, val label: String, val slider: SliderSpec? = null)
+data class TokenRowSpec(val field: TokenField, @StringRes val labelRes: Int, val slider: SliderSpec? = null)
 
-data class TokenGroup(val title: String, val rows: List<TokenRowSpec>)
+data class TokenGroup(@StringRes val titleRes: Int, val rows: List<TokenRowSpec>)
 
 private fun width(min: Float, max: Float, step: Float) = SliderSpec(true, min, max, step)
 private fun opacity(min: Float) = SliderSpec(false, min, 1f, 0.1f)
 
 private val TOKEN_GROUPS = listOf(
-    TokenGroup("Route", listOf(TokenRowSpec(TokenField.GLOW, "Route glow", width(3.5f, 8.5f, 0.5f)), TokenRowSpec(TokenField.ROUTE, "Route line"))),
     TokenGroup(
-        "Roads",
+        R.string.studio_group_route,
         listOf(
-            TokenRowSpec(TokenField.MAJOR, "Highways", width(2f, 7.5f, 0.5f)),
-            TokenRowSpec(TokenField.MEDIUM, "Main roads", width(1f, 5f, 0.4f)),
-            TokenRowSpec(TokenField.MINOR, "Streets", opacity(0.1f)),
-            TokenRowSpec(TokenField.BIKE, "Cycleways", width(1.5f, 5f, 0.5f)),
+            TokenRowSpec(TokenField.GLOW, R.string.studio_token_glow, width(3.5f, 8.5f, 0.5f)),
+            TokenRowSpec(TokenField.ROUTE, R.string.studio_token_route),
         ),
     ),
     TokenGroup(
-        "Map",
+        R.string.studio_group_roads,
         listOf(
-            TokenRowSpec(TokenField.BG, "Background"),
-            TokenRowSpec(TokenField.WATER, "Water", opacity(0.2f)),
-            TokenRowSpec(TokenField.BUILDINGS, "Buildings", opacity(0.1f)),
-            TokenRowSpec(TokenField.LABELS, "Names", opacity(0.2f)),
+            TokenRowSpec(TokenField.MAJOR, R.string.studio_token_major, width(2f, 7.5f, 0.5f)),
+            TokenRowSpec(TokenField.MEDIUM, R.string.studio_token_medium, width(1f, 5f, 0.4f)),
+            TokenRowSpec(TokenField.MINOR, R.string.studio_token_minor, opacity(0.1f)),
+            TokenRowSpec(TokenField.BIKE, R.string.studio_token_bike, width(1.5f, 5f, 0.5f)),
         ),
     ),
-    TokenGroup("Rider and alerts", listOf(TokenRowSpec(TokenField.HUD, "Rider and accent"), TokenRowSpec(TokenField.HAZARDS, "Cameras and hazards"))),
+    TokenGroup(
+        R.string.studio_group_map,
+        listOf(
+            TokenRowSpec(TokenField.BG, R.string.studio_token_background),
+            TokenRowSpec(TokenField.WATER, R.string.studio_token_water, opacity(0.2f)),
+            TokenRowSpec(TokenField.BUILDINGS, R.string.studio_token_buildings, opacity(0.1f)),
+            TokenRowSpec(TokenField.LABELS, R.string.studio_token_labels, opacity(0.2f)),
+        ),
+    ),
+    TokenGroup(
+        R.string.studio_group_rider_alerts,
+        listOf(
+            TokenRowSpec(TokenField.HUD, R.string.studio_token_hud),
+            TokenRowSpec(TokenField.HAZARDS, R.string.studio_token_hazards),
+        ),
+    ),
 )
 
-// The watch radar draws no names, so there is nothing to colour.
+// The watch radar draws no names, so there is nothing to color.
 fun tokenGroups(target: ThemeTarget): List<TokenGroup> = when (target) {
     ThemeTarget.PHONE -> TOKEN_GROUPS
     ThemeTarget.WATCH -> TOKEN_GROUPS.map { group -> group.copy(rows = group.rows.filterNot { it.field == TokenField.LABELS }) }
 }
 
-val QUICK_COLOURS = listOf("#39FF14" to "green", "#00F0FF" to "cyan", "#FF6B00" to "orange", "#FF2EDB" to "pink", "#FACC15" to "yellow", "#FFFFFF" to "white")
+val QUICK_COLOURS: List<Pair<String, Int>> = listOf(
+    "#39FF14" to R.string.studio_quick_color_green,
+    "#00F0FF" to R.string.studio_quick_color_cyan,
+    "#FF6B00" to R.string.studio_quick_color_orange,
+    "#FF2EDB" to R.string.studio_quick_color_pink,
+    "#FACC15" to R.string.studio_quick_color_yellow,
+    "#FFFFFF" to R.string.studio_quick_color_white,
+)
 
 object TokenAccess {
     fun color(t: ThemeTokens, f: TokenField): String = when (f) {
@@ -128,7 +151,7 @@ data class Hsv(val hue: Float, val strength: Float, val brightness: Float) {
             val k = (n + hue / 60f) % 6f
             return (255f * (brightness - brightness * strength * max(0f, min(min(k, 4f - k), 1f)))).roundToInt()
         }
-        return listOf(5, 3, 1).joinToString("", prefix = "#") { channel(it).toString(16).padStart(2, '0').uppercase() }
+        return listOf(5, 3, 1).joinToString("", prefix = "#") { channel(it).toString(16).padStart(2, '0').uppercase(Locale.ROOT) }
     }
 
     companion object {
@@ -150,4 +173,4 @@ data class Hsv(val hue: Float, val strength: Float, val brightness: Float) {
     }
 }
 
-fun cleanColourCode(typed: String): String = typed.uppercase().filter { it == '#' || it.isDigit() || it in 'A'..'F' }.take(7)
+fun cleanColourCode(typed: String): String = typed.uppercase(Locale.ROOT).filter { it == '#' || it.isDigit() || it in 'A'..'F' }.take(7)

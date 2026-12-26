@@ -1,8 +1,13 @@
 package com.radr.app.data.navigation
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.radr.app.R
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.i18n.AppLocales
+import com.radr.core.protocol.UnitSystem
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.search.PlaceSearchException
 import com.radr.offline.valhalla.search.PlaceSearchResult
@@ -12,12 +17,24 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 // Both are needed in region packs: "health" also holds clinics, and a shop that sells firewood has the kind "fuel" too.
-enum class NearbyPlace(val category: String, val kind: String, val label: String, val plural: String) {
-    FUEL("fuel", "fuel", "Fuel", "fuel stations"),
-    CHARGING("charging", "charging_station", "Charging", "charging stations"),
-    HOSPITAL("health", "hospital", "Hospital", "hospitals"),
-    POLICE("emergency", "police", "Police", "police stations"),
-    TOILETS("toilets", "toilets", "Toilets", "toilets"),
+enum class NearbyPlace(
+    val category: String,
+    val kind: String,
+    val label: String,
+    val plural: String,
+    @StringRes val labelRes: Int,
+    @StringRes val pluralRes: Int,
+) {
+    FUEL("fuel", "fuel", "Fuel", "fuel stations", R.string.nearby_fuel_label, R.string.nearby_fuel_plural),
+    CHARGING("charging", "charging_station", "Charging", "charging stations", R.string.nearby_charging_label, R.string.nearby_charging_plural),
+    HOSPITAL("health", "hospital", "Hospital", "hospitals", R.string.nearby_hospital_label, R.string.nearby_hospital_plural),
+    POLICE("emergency", "police", "Police", "police stations", R.string.nearby_police_label, R.string.nearby_police_plural),
+    TOILETS("toilets", "toilets", "Toilets", "toilets", R.string.nearby_toilets_label, R.string.nearby_toilets_plural),
+    ;
+
+    fun label(context: Context): String = AppLocales.localizedContext(context).getString(labelRes)
+
+    fun plural(context: Context): String = AppLocales.localizedContext(context).getString(pluralRes)
 }
 
 // The offset is set for places along a route, and null for places around the rider.
@@ -28,7 +45,14 @@ class NearbyPlacesException(message: String, cause: Throwable? = null) : Excepti
 // Finds the closest places of one type in the installed regions. It never goes online, so it costs no monthly requests.
 class NearbyPlaces(
     private val nearest: suspend (focus: LatLon, category: String, kind: String, limit: Int) -> Result<List<PlaceSearchResult>>,
+    private val contextProvider: () -> Context? = { null },
+    private val unitSystemProvider: () -> UnitSystem = { UnitSystem.METRIC },
 ) {
+    private fun localized(): Context? = contextProvider()?.let(AppLocales::localizedContext)
+
+    private fun toSearchResult(context: Context?, result: PlaceSearchResult, units: UnitSystem): SearchResult =
+        if (context != null) SqliteGeocoder.toSearchResult(context, result, units) else SqliteGeocoder.toSearchResult(result)
+
     suspend fun find(
         place: NearbyPlace,
         locate: suspend () -> LocationFix?,
@@ -36,27 +60,33 @@ class NearbyPlaces(
         val fix = locate()
         // A cancelled location request can return null, and that answer must not replace a newer search.
         currentCoroutineContext().ensureActive()
+        val ctx = localized()
         if (fix == null) {
-            return Result.failure(NearbyPlacesException("Turn on location to find the nearest ${place.plural}."))
+            val message = ctx?.getString(R.string.nearby_error_location_off, place.plural(ctx))
+                ?: "Turn on location to find the nearest ${place.plural}."
+            return Result.failure(NearbyPlacesException(message))
         }
+        val units = unitSystemProvider()
         return nearest(LatLon(fix.point.latitude, fix.point.longitude), place.category, place.kind, LIMIT).fold(
-            onSuccess = { places -> Result.success(places.map(SqliteGeocoder::toSearchResult)) },
-            onFailure = { Result.failure(NearbyPlacesException(problem(place, it), it)) },
+            onSuccess = { places -> Result.success(places.map { toSearchResult(ctx, it, units) }) },
+            onFailure = { Result.failure(NearbyPlacesException(problem(ctx, place, it), it)) },
         )
     }
 
     // Places beside the road come in the order the rider reaches them, so a long route cannot push out the next pump. The others follow, closest to the route first.
     suspend fun findAlong(place: NearbyPlace, route: List<GeoPoint>): Result<List<NearbyResult>> = withContext(Dispatchers.Default) {
+        val ctx = localized()
+        val units = unitSystemProvider()
         val line = RouteLine(route)
         val answers = if (route.isEmpty()) emptyList() else answersAlong(line) { nearest(LatLon(it.latitude, it.longitude), place.category, place.kind, LIMIT) }
         val failure = answers.firstNotNullOfOrNull { it.exceptionOrNull() }
         if (answers.isEmpty() || (failure != null && answers.all { it.isFailure })) {
-            return@withContext Result.failure(NearbyPlacesException(problem(place, failure ?: IllegalStateException("No route")), failure))
+            return@withContext Result.failure(NearbyPlacesException(problem(ctx, place, failure ?: IllegalStateException("No route")), failure))
         }
         val found = answers.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.name to it.location }
             // The distance in each answer is from the sample point, which means nothing to the rider.
-            .map { NearbyResult(SqliteGeocoder.toSearchResult(it.copy(distanceMeters = null)), line.offsetOf(GeoPoint(it.location.latitude, it.location.longitude))) }
+            .map { NearbyResult(toSearchResult(ctx, it.copy(distanceMeters = null), units), line.offsetOf(GeoPoint(it.location.latitude, it.location.longitude))) }
             .filter { it.offset!!.offMeters <= MAX_OFF_ROUTE_METERS }
             .sortedWith(compareBy({ (it.offset!!.offMeters - BESIDE_ROUTE_METERS).coerceAtLeast(0.0) }, { it.offset!!.alongMeters }))
             .take(LIMIT)
@@ -83,9 +113,11 @@ class NearbyPlaces(
         val reach: Double = answer.getOrNull()?.takeIf { it.size >= LIMIT }?.maxOf { it.distanceMeters ?: 0.0 } ?: Double.MAX_VALUE
     }
 
-    private fun problem(place: NearbyPlace, failure: Throwable): String = when (failure) {
-        is PlaceSearchException.NotInstalled -> "Download this region in Offline Maps to find ${place.plural} near you."
-        else -> "Could not read ${place.plural} from your installed maps. Try downloading the region again."
+    private fun problem(context: Context?, place: NearbyPlace, failure: Throwable): String = when (failure) {
+        is PlaceSearchException.NotInstalled -> context?.getString(R.string.nearby_error_region_missing, place.plural(context))
+            ?: "Download this region in Offline Maps to find ${place.plural} near you."
+        else -> context?.getString(R.string.nearby_error_read_failed, place.plural(context))
+            ?: "Could not read ${place.plural} from your installed maps. Try downloading the region again."
     }
 
     companion object {

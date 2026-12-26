@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_system_default">Systeemstandaard</string>
+
+    <!-- Bottom navigation tabs -->
+    <string name="tab_explore">Ontdekken</string>
+    <string name="tab_saved">Opgeslagen</string>
+    <string name="tab_settings">Instellingen</string>
+
+    <!-- Shared app dialogs and notices -->
+    <string name="app_undo">Ongedaan maken</string>
+    <string name="app_copied">Gekopieerd</string>
+    <string name="app_notifications_off_notice">Meldingen staan uit; de status van een actieve rit kan verborgen blijven.</string>
+    <string name="app_location_required_notice">Exacte locatie is vereist voor je positie en stapsgewijze navigatie.</string>
+    <string name="app_no_share_app">Geen enkele app op deze telefoon kan dit versturen.</string>
+    <string name="app_gpx_send_failed">Kan het GPX-bestand niet versturen.</string>
+
+    <string name="app_safety_dialog_title">Veiligheidsmelding voor rijders</string>
+    <string name="app_safety_dialog_body">Houd je ogen op de weg en volg alle verkeersregels. Stel bestemmingen alleen in als je geparkeerd staat; afleidende bediening wordt tijdens navigatie vergrendeld vanaf 8 km/h, tenzij een passagier deze voor die rit ontgrendelt.</string>
+    <string name="app_safety_dialog_confirm">Begrepen</string>
+
+    <string name="app_sign_in_download_title">Log in om te downloaden</string>
+    <string name="app_sign_in_download_body">Voor het downloaden van %1$s is een gratis account nodig. De download start direct nadat je inlogt. Als gast kun je blijven rijden met de online kaart.</string>
+    <string name="app_sign_in_download_confirm">Inloggen</string>
+    <string name="app_sign_in_download_dismiss">Niet nu</string>
+
+    <string name="app_location_settings_title">Exacte locatie vereist</string>
+    <string name="app_location_settings_body">Schakel Exacte locatie in via App-instellingen voor GPS-positie en stapsgewijze navigatie.</string>
+    <string name="app_location_settings_confirm">Instellingen openen</string>
+
+    <!-- Diagnostics, account summary, and sync scopes -->
+    <string name="app_cloud_events_last">Laatste: %1$s</string>
+    <string name="app_cloud_events_none">Geen (alleen lokaal)</string>
+    <string name="app_scope_themes_detail">Telefoon: %1$s | Horloge: %2$s</string>
+    <string name="app_scope_prefs_detail">%1$s, %2$s</string>
+    <string name="app_scope_rides_detail">Optioneel privé-ritarchief</string>
+    <plurals name="app_saved_places_count">
+        <item quantity="one">%1$d opgeslagen plaats</item>
+        <item quantity="other">%1$d opgeslagen plaatsen</item>
+    </plurals>
+    <plurals name="app_saved_lists_count">
+        <item quantity="one">%1$d lijst</item>
+        <item quantity="other">%1$d lijsten</item>
+    </plurals>
+    <string name="app_scope_saved_detail">%1$s in %2$s</string>
+    <string name="app_account_default_name">Radr-rijder</string>
+    <string name="app_account_guest_title">Gastmodus</string>
+    <string name="app_account_signed_out_title">Inloggen bij Radr</string>
+    <string name="app_account_guest_subtitle">Lokaal en offline rijden. Log op elk moment in om te synchroniseren.</string>
+    <string name="app_account_signed_out_subtitle">Optioneel Firebase-account voor cloudsynchronisatie &amp; Pro-bonnen</string>
+
+    <!-- LibraryViewModel notices and errors -->
+    <string name="lib_err_save_place">Kan plaats niet opslaan</string>
+    <string name="lib_err_update_pin">Kan vastgezette plaats niet bijwerken</string>
+    <string name="lib_err_move_place">Kan plaats niet verplaatsen</string>
+    <string name="lib_err_create_list">Kan lijst niet maken</string>
+    <string name="lib_err_delete_list">Kan lijst niet verwijderen</string>
+    <string name="lib_err_remove_place">Kan plaats niet verwijderen</string>
+    <string name="lib_err_remove_ride">Kan rit niet verwijderen</string>
+    <string name="lib_err_gpx_import">GPX importeren mislukt</string>
+    <string name="lib_err_gpx_export">GPX exporteren mislukt</string>
+    <string name="lib_err_guest_mode">Kan gastmodus niet openen</string>
+    <string name="lib_err_sign_out">Uitloggen mislukt</string>
+    <string name="lib_err_update_sync">Kan synchronisatie niet bijwerken</string>
+    <string name="lib_err_io">I/O-fout</string>
+    <string name="lib_err_unexpected">Onverwachte fout</string>
+    <string name="lib_err_format">%1$s: %2$s</string>
+    <string name="lib_err_open_file">Kan het geselecteerde bestand niet openen</string>
+    <string name="lib_err_write_file">Kan het geselecteerde bestand niet schrijven</string>
+    <string name="lib_role_home">Thuis</string>
+    <string name="lib_role_work">Werk</string>
+    <string name="lib_default_list">Opgeslagen</string>
+    <string name="lib_default_list_lower">lijst</string>
+    <string name="lib_default_ride_name">rit</string>
+    <string name="lib_pinned_as_role">\"%1$s\" vastgezet als %2$s</string>
+    <string name="lib_moved_pin_to_list">\"%1$s\" verplaatst naar %2$s</string>
+    <string name="lib_saved_pin_to_list">\"%1$s\" opgeslagen in %2$s</string>
+    <string name="lib_pinned_home">Vastgezet als Thuis</string>
+    <string name="lib_pinned_work">Vastgezet als Werk</string>
+    <string name="lib_unpinned_role">Thuis/Werk losgemaakt</string>
+    <string name="lib_moved_to_list">Verplaatst naar %1$s</string>
+    <string name="lib_created_list">Lijst \"%1$s\" gemaakt</string>
+    <string name="lib_invalid_list_name">Voer een geldige lijstnaam in</string>
+    <string name="lib_deleted_list">Lijst verwijderd; plaatsen bewaard in Favorieten</string>
+    <string name="lib_gpx_empty">Geen routepunten of trackpunten gevonden in dat GPX-bestand</string>
+    <string name="lib_gpx_saved_full">" Je opgeslagen plaatsen zijn vol."</string>
+    <plurals name="lib_gpx_imported_count">
+        <item quantity="one">%1$d plaats geïmporteerd uit %2$s%3$s</item>
+        <item quantity="other">%1$d plaatsen geïmporteerd uit %2$s%3$s</item>
+    </plurals>
+    <string name="lib_gpx_open_failed">Kan dat bestand niet openen.</string>
+    <string name="lib_gpx_open_failed_reason">Kan dat bestand niet openen. %1$s</string>
+    <string name="lib_gpx_no_places">Dat GPX-bestand bevat geen plaatsen.</string>
+    <string name="lib_gpx_exported">%1$s geëxporteerd als GPX</string>
+
+    <!-- RadrAppViewModel notices and errors -->
+    <string name="vm_region_ready_offline">%1$s is klaar voor offline gebruik.</string>
+    <string name="vm_could_not_open_place">Kan %1$s niet openen. %2$s</string>
+    <string name="vm_could_not_add_stop">Kan %1$s niet toevoegen. %2$s</string>
+    <string name="vm_new_place">de nieuwe plaats</string>
+    <string name="vm_kept_ride">Je bent vertrokken, dus je rit gaat gewoon door.</string>
+    <string name="vm_still_adding_stop">Radr voegt je vorige tussenstop nog toe. Probeer het zo meteen opnieuw.</string>
+    <string name="vm_finding_route_keep_ride">Route naar %1$s zoeken. Je rit gaat tot die tijd door.</string>
+    <string name="vm_no_route_keep_ride">Geen route gevonden naar %1$s. Je rit gaat door.</string>
+    <string name="vm_search_online_fallback">%1$s Alleen geïnstalleerde kaarten worden getoond.</string>
+    <string name="vm_search_failed">Zoeken mislukt: %1$s</string>
+    <string name="vm_offline">offline</string>
+    <string name="vm_online_search_unavailable">Online zoeken is nu niet beschikbaar.</string>
+    <string name="vm_select_destination">Selecteer een bestemming om door te gaan.</string>
+    <string name="vm_style_unavailable_balanced">Routestijl niet beschikbaar. Er wordt een Gebalanceerde route gepland.</string>
+    <string name="vm_waiting_for_position">Wachten op je positie. Probeer het zo meteen opnieuw.</string>
+    <string name="vm_started_from_here">Je bent niet bij het gedeelde startpunt, dus de route begint nu waar je bent.</string>
+    <string name="vm_free_roam_start_failed">Kan vrij rijden-kaart op het horloge niet starten; controleer locatierechten</string>
+    <string name="vm_free_roam_permission">Sta exacte locatie toe om de vrij rijden-kaart naar je horloge te streamen</string>
+    <string name="vm_replay_enabled">Route afspelen ingeschakeld bij routevoorbeelden</string>
+    <string name="vm_replay_hidden">Route afspelen verborgen</string>
+    <string name="vm_basemap_set">Basiskaart ingesteld op %1$s</string>
+    <string name="vm_importing_custom_pmtiles">Aangepast .pmtiles-bestand importeren\u2026</string>
+    <string name="vm_using_custom_pmtiles">Aangepast .pmtiles-bestand actief: %1$s</string>
+    <string name="vm_import_failed">Importeren mislukt: %1$s</string>
+    <string name="vm_invalid_file">ongeldig bestand</string>
+    <string name="vm_used_on_both">Gebruikt op je telefoon en horloge</string>
+    <string name="vm_theme_saved">\"%1$s\" opgeslagen</string>
+    <string name="vm_theme_save_failed">Kan het thema niet opslaan</string>
+    <string name="vm_prompt_snoozed">Oké. We vragen het over 7 dagen opnieuw.</string>
+    <string name="vm_prompt_disabled">We vragen het niet meer. Zet dit weer aan via Instellingen &gt; Offline kaarten.</string>
+    <string name="vm_prompt_hidden">Volg de voortgang in Instellingen &gt; Offline kaarten.</string>
+    <string name="vm_catalog_refresh_failed">Catalogus vernieuwen mislukt: %1$s</string>
+    <string name="vm_queued_wifi_only">" (alleen via Wi-Fi)"</string>
+    <string name="vm_queued_region">%1$s in wachtrij geplaatst%2$s</string>
+    <string name="vm_region_unavailable">%1$s is nog niet beschikbaar om te downloaden.</string>
+    <string name="vm_region_start_failed">Kan download voor %1$s niet starten</string>
+    <string name="vm_region_resume_failed">Kan %1$s niet hervatten</string>
+    <string name="vm_region_retry_failed">Kan %1$s niet opnieuw proberen</string>
+    <string name="vm_importing_pmtiles">PMTiles importeren\u2026</string>
+    <string name="vm_imported_file">%1$s geïmporteerd</string>
+    <string name="vm_watch_resynced">Instellingen en thematokens opnieuw naar het horloge gestuurd</string>
+</resources>

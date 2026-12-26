@@ -1,6 +1,7 @@
 package com.radr.app.ui.explore
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.R
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.MapLayerPreset
 import com.radr.app.data.settings.MapOverlay
@@ -70,17 +73,33 @@ import com.radr.app.ui.studio.ThemeGrid
 import com.radr.app.ui.studio.ThemeTile
 import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.studio.keyInUse
-import com.radr.app.ui.studio.watchStatus
+import com.radr.app.ui.studio.watchStatusRes
 import com.radr.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.collectLatest
 
-private val DETAILS: List<Triple<MapOverlay, String, ImageVector>> = listOf(
-    Triple(MapOverlay.POIS, "Rider stops", RadrIcons.Fuel),
-    Triple(MapOverlay.LABELS, "Names", RadrIcons.Names),
-    Triple(MapOverlay.HAZARDS, "Hazards", RadrIcons.Hazard),
-    Triple(MapOverlay.BIKE_LANES, "Cycleways", RadrIcons.Bicycle),
-    Triple(MapOverlay.PMTILES_BOUNDS, "Offline areas", RadrIcons.Frame),
+private val DETAILS: List<Triple<MapOverlay, Int, ImageVector>> = listOf(
+    Triple(MapOverlay.POIS, R.string.map_layers_detail_pois, RadrIcons.Fuel),
+    Triple(MapOverlay.LABELS, R.string.map_layers_detail_labels, RadrIcons.Names),
+    Triple(MapOverlay.HAZARDS, R.string.map_layers_detail_hazards, RadrIcons.Hazard),
+    Triple(MapOverlay.BIKE_LANES, R.string.map_layers_detail_bike_lanes, RadrIcons.Bicycle),
+    Triple(MapOverlay.PMTILES_BOUNDS, R.string.map_layers_detail_offline_areas, RadrIcons.Frame),
 )
+
+// File-local mappers avoid symbol collisions with SettingsLabels in the shared i18n package.
+@StringRes
+private fun MapLayerPreset.localTitleRes(): Int = when (this) {
+    MapLayerPreset.STEALTH_HUD -> R.string.map_layers_preset_stealth_hud
+    MapLayerPreset.MOTO_TOURING -> R.string.map_layers_preset_moto_touring
+    MapLayerPreset.URBAN_BIKE -> R.string.map_layers_preset_urban_bike
+    MapLayerPreset.DAYLIGHT -> R.string.map_layers_preset_daylight
+}
+
+@StringRes
+private fun BasemapSourceType.localTitleRes(): Int = when (this) {
+    BasemapSourceType.AUTOMATIC -> R.string.map_layers_source_auto
+    BasemapSourceType.CUSTOM_PMTILES -> R.string.map_layers_source_custom_pmtiles
+    BasemapSourceType.TILE_SERVER -> R.string.map_layers_source_tile_server
+}
 
 data class MapLayerActions(
     val onSelectTheme: (ThemeTarget, String) -> Unit,
@@ -116,14 +135,14 @@ internal fun MapLayersSheet(
         Column(Modifier.fillMaxWidth().heightIn(max = SHEET_HEIGHT).padding(top = 8.dp)) {
             val target = allOf
             if (target == null) {
-                SheetTitle("Map layers", onDismiss)
+                SheetTitle(stringResource(R.string.map_layers_title), onDismiss)
                 LayerList(settings, studio, watch, showProBadgeForStudio, showMore, { showMore = !showMore }, { allOf = it }, actions)
             } else {
                 BackHandler { allOf = null }
-                SheetTitle(if (target == ThemeTarget.PHONE) "Phone map" else "Watch theme", onDismiss, onBack = { allOf = null })
+                SheetTitle(stringResource(if (target == ThemeTarget.PHONE) R.string.map_layers_phone_map else R.string.map_layers_watch_theme), onDismiss, onBack = { allOf = null })
                 if (target == ThemeTarget.WATCH) {
                     Text(
-                        "${studio.activeTokens.label}. ${studio.watchStatus(watch)}.",
+                        stringResource(R.string.map_layers_watch_status_format, studio.activeTokens.label, stringResource(studio.watchStatusRes(watch))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -149,9 +168,9 @@ private fun navigationBarHeight() = WindowInsets.navigationBars.asPaddingValues(
 @Composable
 private fun SheetTitle(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {
     Row(Modifier.padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = "Back to map layers") }
+        if (onBack != null) IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.map_layers_cd_back)) }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-        IconButton(onClick = onDismiss) { Icon(RadrIcons.Close, contentDescription = "Close map layers") }
+        IconButton(onClick = onDismiss) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.map_layers_cd_close)) }
     }
 }
 
@@ -173,27 +192,28 @@ private fun LayerList(
     }
     Column(Modifier.verticalScroll(scroll).padding(bottom = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val inset = Modifier.padding(horizontal = 16.dp)
-        SectionHeading("Show on map", inset)
-        val details: List<DetailTile> = listOf(DetailTile("3D view", RadrIcons.Cube, settings.camera3d, actions.onToggleCamera)) +
-            DETAILS.map { (overlay, label, icon) -> DetailTile(label, icon, overlay in settings.mapOverlays) { actions.onToggleOverlay(overlay) } }
+        SectionHeading(stringResource(R.string.map_layers_show_on_map), inset)
+        val details: List<DetailTile> = listOf(DetailTile(stringResource(R.string.map_layers_detail_3d), RadrIcons.Cube, settings.camera3d, actions.onToggleCamera)) +
+            DETAILS.map { (overlay, labelRes, icon) -> DetailTile(stringResource(labelRes), icon, overlay in settings.mapOverlays) { actions.onToggleOverlay(overlay) } }
         // Three in a row would break "Cycleways" in two once the text is large.
         details.chunked(if (LocalDensity.current.fontScale > 1.3f) 2 else 3).forEach { row ->
             Row(inset.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { DetailTileCard(it, Modifier.weight(1f)) } }
         }
         val phoneKey = studio.keyInUse(ThemeTarget.PHONE, settings.mapBaseStyle)
-        ThemeStrip(ThemeTarget.PHONE, "Phone map", if (phoneKey == null) "Colours from a quick preset" else studio.phoneActiveTokens.label, studio, phoneKey, settings.hudStyle, actions, onShowAll)
+        val phoneLabel = if (phoneKey == null) stringResource(R.string.map_layers_preset_colors) else studio.phoneActiveTokens.label
+        ThemeStrip(ThemeTarget.PHONE, stringResource(R.string.map_layers_phone_map), phoneLabel, studio, phoneKey, settings.hudStyle, actions, onShowAll)
         if (watch == WatchPresence.NEVER) {
-            RadrListItem("Watch theme", subtitle = "No watch connected yet. Choose one for later.", leadingIcon = RadrIcons.Watch, onClick = { onShowAll(ThemeTarget.WATCH) })
+            RadrListItem(stringResource(R.string.map_layers_watch_theme), subtitle = stringResource(R.string.map_layers_no_watch_subtitle), leadingIcon = RadrIcons.Watch, onClick = { onShowAll(ThemeTarget.WATCH) })
         } else {
-            val status = if (watch == WatchPresence.AWAY) studio.watchStatus(watch) else studio.activeTokens.label
-            ThemeStrip(ThemeTarget.WATCH, "Watch theme", status, studio, studio.activeKey, settings.hudStyle, actions, onShowAll)
+            val status = if (watch == WatchPresence.AWAY) stringResource(studio.watchStatusRes(watch)) else studio.activeTokens.label
+            ThemeStrip(ThemeTarget.WATCH, stringResource(R.string.map_layers_watch_theme), status, studio, studio.activeKey, settings.hudStyle, actions, onShowAll)
         }
         RadrListItem(
-            title = "More map settings",
-            subtitle = "Map source, presets, watch hazards",
+            title = stringResource(R.string.map_layers_more_settings),
+            subtitle = stringResource(R.string.map_layers_more_settings_subtitle),
             leadingIcon = RadrIcons.Settings,
             onClick = onToggleMore,
-            trailing = { Icon(if (showMore) RadrIcons.ChevronUp else RadrIcons.ChevronDown, contentDescription = if (showMore) "Hide" else "Show", modifier = Modifier.size(20.dp)) },
+            trailing = { Icon(if (showMore) RadrIcons.ChevronUp else RadrIcons.ChevronDown, contentDescription = stringResource(if (showMore) R.string.map_layers_cd_hide else R.string.map_layers_cd_show), modifier = Modifier.size(20.dp)) },
         )
         if (showMore) MoreMapSettings(settings, showProBadgeForStudio, actions)
     }
@@ -229,7 +249,9 @@ private fun ThemeStrip(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).alignByBaseline().semantics { liveRegion = LiveRegionMode.Polite },
             )
-            TextButton(onClick = { onShowAll(target) }, modifier = Modifier.alignByBaseline()) { Text("All ${themes.size}") }
+            TextButton(onClick = { onShowAll(target) }, modifier = Modifier.alignByBaseline()) {
+                Text(stringResource(R.string.map_layers_all_themes, themes.size), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         LazyRow(state = list, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.selectableGroup()) {
             items(themes, key = { it.id }) { theme ->
@@ -242,26 +264,35 @@ private fun ThemeStrip(
 
 @Composable
 private fun MoreMapSettings(settings: RadrSettings, showProBadgeForStudio: Boolean, actions: MapLayerActions) {
-    SectionHeading("Quick presets", Modifier.padding(horizontal = 16.dp))
+    SectionHeading(stringResource(R.string.map_layers_quick_presets), Modifier.padding(horizontal = 16.dp))
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MapLayerPreset.entries.forEach { preset ->
-            FilterChip(selected = settings.mapPreset == preset, onClick = { actions.onApplyPreset(preset) }, label = { Text(preset.title) })
+            FilterChip(
+                selected = settings.mapPreset == preset,
+                onClick = { actions.onApplyPreset(preset) },
+                label = { Text(stringResource(preset.localTitleRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
     val source = when (settings.basemap.sourceType) {
-        BasemapSourceType.AUTOMATIC -> "downloaded regions, then OpenFreeMap"
-        BasemapSourceType.CUSTOM_PMTILES -> settings.basemap.customPmtilesPath.substringAfterLast('/').ifBlank { "Custom .pmtiles" }
+        BasemapSourceType.AUTOMATIC -> stringResource(R.string.map_layers_source_auto_detail)
+        BasemapSourceType.CUSTOM_PMTILES -> settings.basemap.customPmtilesPath.substringAfterLast('/').ifBlank { stringResource(R.string.map_layers_source_custom_pmtiles) }
         BasemapSourceType.TILE_SERVER -> settings.basemap.tileServerLabel.ifBlank { settings.basemap.tileServerUrl }
     }
-    SwitchRow("3D buildings", MapOverlay.BUILDINGS in settings.mapOverlays, { actions.onToggleOverlay(MapOverlay.BUILDINGS) }, subtitle = "Raised in the 3D view")
-    SwitchRow("Hazards on the watch", settings.mirrorHazards, actions.onMirrorHazards, subtitle = "Shows them on the watch radar too")
-    RadrListItem("Map source", subtitle = "${settings.basemap.sourceType.title}: $source", leadingIcon = RadrIcons.Globe, onClick = actions.onOpenBasemaps)
+    SwitchRow(stringResource(R.string.map_layers_3d_buildings), MapOverlay.BUILDINGS in settings.mapOverlays, { actions.onToggleOverlay(MapOverlay.BUILDINGS) }, subtitle = stringResource(R.string.map_layers_3d_buildings_subtitle))
+    SwitchRow(stringResource(R.string.map_layers_watch_hazards), settings.mirrorHazards, actions.onMirrorHazards, subtitle = stringResource(R.string.map_layers_watch_hazards_subtitle))
     RadrListItem(
-        "Theme Studio",
-        subtitle = "Compare themes and make your own",
+        stringResource(R.string.map_layers_map_source),
+        subtitle = stringResource(R.string.map_layers_source_subtitle, stringResource(settings.basemap.sourceType.localTitleRes()), source),
+        leadingIcon = RadrIcons.Globe,
+        onClick = actions.onOpenBasemaps,
+    )
+    RadrListItem(
+        stringResource(R.string.map_layers_theme_studio),
+        subtitle = stringResource(R.string.map_layers_theme_studio_subtitle),
         leadingIcon = RadrIcons.Palette,
         onClick = actions.onOpenStudio,
-        trailing = { if (showProBadgeForStudio) SyncBadge("PRO", SyncTone.QUEUED) },
+        trailing = { if (showProBadgeForStudio) SyncBadge(stringResource(R.string.explore_badge_pro), SyncTone.QUEUED) },
     )
 }
 

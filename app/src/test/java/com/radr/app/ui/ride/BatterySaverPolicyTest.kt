@@ -1,5 +1,7 @@
 package com.radr.app.ui.ride
 
+import android.app.Application
+import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.BatterySaverLayout
@@ -32,13 +34,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.math.abs
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
 class BatterySaverPolicyTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    private val context: Context get() = RuntimeEnvironment.getApplication()
 
     private fun tick(
         state: SessionState = SessionState.NAVIGATING,
@@ -240,11 +250,11 @@ class BatterySaverPolicyTest {
         val stopTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
             .copy(roadName = "Tea stall", remainingDistanceMeters = 5_000)
 
-        val open = buildSaverCopy(stopTick, RadrSettings(), hiddenDestination = null, locked = false)
+        val open = buildSaverCopy(context, stopTick, RadrSettings(), hiddenDestination = null, locked = false)
         assertEquals("Arrive at stop", open.shortAction)
         assertEquals("Tea stall", open.streetLine)
 
-        val locked = buildSaverCopy(stopTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val locked = buildSaverCopy(context, stopTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
         assertEquals("Arrive at stop", locked.shortAction)
         assertEquals("Arrive at stop", locked.instruction)
         assertEquals("Arrive at stop", locked.streetLine)
@@ -254,12 +264,12 @@ class BatterySaverPolicyTest {
     fun `locked saver copy redacts destination name on arrival and destination-named roads`() {
         val arriveTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
             .copy(roadName = "Home Base")
-        val lockedArrive = buildSaverCopy(arriveTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val lockedArrive = buildSaverCopy(context, arriveTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
         assertFalse(lockedArrive.instruction.contains("Home Base", ignoreCase = true))
         assertFalse(lockedArrive.streetLine.contains("Home Base", ignoreCase = true))
 
         val streetTick = tick(maneuver = ManeuverType.TURN_LEFT, distanceMeters = 80).copy(roadName = "Home Base")
-        val lockedStreet = buildSaverCopy(streetTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val lockedStreet = buildSaverCopy(context, streetTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
         assertFalse(lockedStreet.instruction.contains("Home Base", ignoreCase = true))
         assertFalse(lockedStreet.streetLine.contains("Home Base", ignoreCase = true))
     }

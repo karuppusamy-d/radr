@@ -3,17 +3,23 @@ package com.radr.app
 import android.app.Activity
 import android.content.ClipData
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.IntentCompat
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
+import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.waitingShare
 import kotlinx.coroutines.flow.update
 
 // Shows nothing: takes the shared place or GPX file, then opens Radr in its own task instead of inside the chat app.
 class ShareReceiverActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocales.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_VIEW) {

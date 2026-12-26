@@ -1,5 +1,7 @@
 package com.radr.app.ui.explore
 
+import android.app.Application
+import android.content.Context
 import com.radr.app.data.navigation.LineOffset
 import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.settings.RadrSettings
@@ -16,8 +18,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class)
 class TripPanelsTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
     private fun north(steps: Int, name: String) = RouteStop(GeoPoint(13.0 + steps / 100.0, 80.2), name)
     private val draft = TripDraft.of(listOf(north(20, "Tea"), north(60, "Lunch")), north(90, "Hill"))
     private fun TripDraft.names() = places.map { it.label }
@@ -56,9 +65,9 @@ class TripPanelsTest {
     @Test
     fun theSummarySaysWhatIsAvoided() {
         val all = RouteAvoid(highways = true, tolls = true, ferries = true)
-        assertEquals("avoiding highways, tolls and ferries", avoidSummary(all, RiderProfile.MOTORCYCLE))
-        assertEquals("avoiding ferries", avoidSummary(all, RiderProfile.BICYCLE))
-        assertNull(avoidSummary(RouteAvoid(), RiderProfile.MOTORCYCLE))
+        assertEquals("avoiding highways, tolls and ferries", avoidSummary(context, all, RiderProfile.MOTORCYCLE))
+        assertEquals("avoiding ferries", avoidSummary(context, all, RiderProfile.BICYCLE))
+        assertNull(avoidSummary(context, RouteAvoid(), RiderProfile.MOTORCYCLE))
     }
 
     @Test
@@ -66,21 +75,21 @@ class TripPanelsTest {
         val metric = UnitSystem.METRIC
         val here = GeoPoint(13.0, 80.2)
         val place = GeoPoint(13.1, 80.2)
-        assertEquals("On your route", placeDistance(place, 12.0, here, metric))
-        assertEquals("${RadrFormat.distance(400, metric)} from your route", placeDistance(place, 400.0, here, metric))
-        assertTrue(placeDistance(place, null, here, metric)!!.endsWith(" away in a straight line"))
-        assertNull(placeDistance(place, null, null, metric))
-        assertNull(placeDistance(null, null, here, metric))
+        assertEquals("On your route", placeDistance(context, place, 12.0, here, metric))
+        assertEquals("${RadrFormat.distance(context, 400, metric)} from your route", placeDistance(context, place, 400.0, here, metric))
+        assertTrue(placeDistance(context, place, null, here, metric)!!.endsWith(" away in a straight line"))
+        assertNull(placeDistance(context, place, null, null, metric))
+        assertNull(placeDistance(context, null, null, here, metric))
         val result = SearchResult("1", "Pump", "Fuel - 1 km (offline)", place)
-        assertEquals("Fuel - 1 km (offline)", nearbySubtitle(NearbyResult(result), metric))
-        assertEquals("On your route, ${RadrFormat.distance(2_000, metric)} ahead", nearbySubtitle(NearbyResult(result, LineOffset(5.0, 2_000.0)), metric))
+        assertEquals("Fuel - 1 km (offline)", nearbySubtitle(context, NearbyResult(result), metric))
+        assertEquals("On your route, ${RadrFormat.distance(context, 2_000, metric)} ahead", nearbySubtitle(context, NearbyResult(result, LineOffset(5.0, 2_000.0)), metric))
     }
 
     @Test
-    fun theRideBarWaitsForTheFirstPosition() = assertNull(rideSummary(null, RadrSettings(), 0))
+    fun theRideBarWaitsForTheFirstPosition() = assertNull(rideSummary(context, null, RadrSettings(), 0))
 
     @Test
     fun longRidesAreShownInHours() {
-        assertEquals(listOf("59 min", "1 hr", "2 hr 5 min"), listOf(59, 60, 125).map(RadrFormat::duration))
+        assertEquals(listOf("59 min", "1 hr", "2 hr 5 min"), listOf(59, 60, 125).map { RadrFormat.duration(context, it) })
     }
 }

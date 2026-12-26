@@ -2,6 +2,7 @@ package com.radr.app.data.share
 
 import com.radr.app.domain.navigation.GeoPoint
 import java.net.URLDecoder
+import java.util.Locale
 
 data class SharedPoint(val point: GeoPoint, val label: String? = null)
 
@@ -44,7 +45,67 @@ object SharedLocationParser {
     // Settings such as am=t and data=... follow the stops of a directions link.
     private val LINK_SETTING = Regex("""[a-z]+=.*""")
     private val WHITESPACE = Regex("""\s+""")
-    private val PLACEHOLDER_NAMES = setOf("dropped pin", "shared location", "location", "my location", "your location", "current location")
+    private val PLACEHOLDER_NAMES = setOf(
+        "dropped pin",
+        "shared location",
+        "location",
+        "my location",
+        "your location",
+        "current location",
+        "gesetzte markierung",
+        "geteilter standort",
+        "mein standort",
+        "dein standort",
+        "aktueller standort",
+        "standort",
+        "rep\u00e8re plac\u00e9",
+        "position partag\u00e9e",
+        "lieu partag\u00e9",
+        "ma position",
+        "votre position",
+        "position actuelle",
+        "position",
+        "marcador colocado",
+        "ubicaci\u00f3n compartida",
+        "mi ubicaci\u00f3n",
+        "tu ubicaci\u00f3n",
+        "ubicaci\u00f3n actual",
+        "ubicaci\u00f3n",
+        "segnaposto",
+        "posizione condivisa",
+        "la mia posizione",
+        "la tua posizione",
+        "posizione attuale",
+        "posizione",
+        "geplaatste pin",
+        "gedeelde locatie",
+        "mijn locatie",
+        "jouw locatie",
+        "huidige locatie",
+        "locatie",
+        "\u30c9\u30ed\u30c3\u30d7\u3057\u305f\u30d4\u30f3",
+        "\u5171\u6709\u3055\u308c\u305f\u4f4d\u7f6e\u60c5\u5831",
+        "\u5171\u6709\u3055\u308c\u305f\u5834\u6240",
+        "\u73fe\u5728\u5730",
+        "\u4f4d\u7f6e\u60c5\u5831",
+        "\uc9c0\uc815\ud55c \ud540",
+        "\uacf5\uc720\ub41c \uc704\uce58",
+        "\ub0b4 \uc704\uce58",
+        "\ud604\uc7ac \uc704\uce58",
+        "\uc704\uce58",
+        "\u0b95\u0bc1\u0bb1\u0bbf\u0ba4\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd",
+        "\u0baa\u0b95\u0bbf\u0bb0\u0bcd\u0ba8\u0bcd\u0ba4 \u0b87\u0b9f\u0bae\u0bcd",
+        "\u0b8e\u0ba9\u0bcd \u0b87\u0b9f\u0bae\u0bcd",
+        "\u0b89\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0b87\u0bb0\u0bc1\u0baa\u0bcd\u0baa\u0bbf\u0b9f\u0bae\u0bcd",
+        "\u0ba4\u0bb1\u0bcd\u0baa\u0bcb\u0ba4\u0bc8\u0baf \u0b87\u0b9f\u0bae\u0bcd",
+        "\u0b87\u0b9f\u0bae\u0bcd",
+        "\u092a\u093f\u0928 \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928",
+        "\u0938\u093e\u091d\u093e \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0938\u094d\u0925\u093e\u0928",
+        "\u092e\u0947\u0930\u093e \u0938\u094d\u0925\u093e\u0928",
+        "\u0906\u092a\u0915\u0940 \u0932\u094b\u0915\u0947\u0936\u0928",
+        "\u0935\u0930\u094d\u0924\u092e\u093e\u0928 \u0938\u094d\u0925\u093e\u0928",
+        "\u0938\u094d\u0925\u093e\u0928",
+    )
 
     fun parse(raw: String?): SharedLocation {
         val text = raw?.take(MAX_CHARS)?.trim().orEmpty()
@@ -89,7 +150,7 @@ object SharedLocationParser {
     }
 
     private fun signed(number: String, hemisphere: String): String =
-        if (hemisphere.uppercase() == "S" || hemisphere.uppercase() == "W") "-" + number.trimStart('-', '+') else number
+        if (hemisphere.uppercase(Locale.ROOT) == "S" || hemisphere.uppercase(Locale.ROOT) == "W") "-" + number.trimStart('-', '+') else number
 
     fun containsLink(text: String): Boolean = LINK.containsMatchIn(text)
 
@@ -116,7 +177,7 @@ object SharedLocationParser {
         val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
         // "https://maps.google.com@evil.example/" is not a Google link.
         if ('@' in authority) return SharedLocation.Unreadable
-        val host = authority.substringBefore(':').lowercase()
+        val host = authority.substringBefore(':').lowercase(Locale.ROOT)
         val path = rest.removePrefix(authority).substringBefore('?').substringBefore('#')
         val q = query(rest)
         return when {
@@ -198,7 +259,7 @@ object SharedLocationParser {
     private fun query(link: String): Map<String, String> {
         // A question mark after # belongs to the page, not to the place.
         return link.substringBefore('#').substringAfter('?', "").split('&')
-            .map { it.substringBefore('=').lowercase() to decode(it.substringAfter('=', "")) }
+            .map { it.substringBefore('=').lowercase(Locale.ROOT) to decode(it.substringAfter('=', "")) }
             .filter { (key, value) -> key.isNotEmpty() && value.isNotBlank() }
             .toMap()
     }
@@ -213,5 +274,5 @@ object SharedLocationParser {
         .replace(WHITESPACE, " ")
         .trim()
         .take(MAX_NAME_CHARS)
-        .takeIf { name -> name.any(Char::isLetterOrDigit) && name.lowercase().trimEnd(':') !in PLACEHOLDER_NAMES }
+        .takeIf { name -> name.any(Char::isLetterOrDigit) && name.lowercase(Locale.ROOT).trimEnd(':') !in PLACEHOLDER_NAMES }
 }

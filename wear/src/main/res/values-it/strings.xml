@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Maneuver labels (short uppercase for small watch screens and ongoing chip). -->
+    <string name="maneuver_left">SX</string>
+    <string name="maneuver_right">DX</string>
+    <string name="maneuver_slight_left">POCO SX</string>
+    <string name="maneuver_slight_right">POCO DX</string>
+    <string name="maneuver_sharp_left">FORTE SX</string>
+    <string name="maneuver_sharp_right">FORTE DX</string>
+    <string name="maneuver_straight">DRITTO</string>
+    <string name="maneuver_uturn">INVER.</string>
+    <string name="maneuver_roundabout">ROTONDA</string>
+    <string name="maneuver_exit">USCITA</string>
+    <string name="maneuver_merge_left">IMM. SX</string>
+    <string name="maneuver_merge_right">IMM. DX</string>
+    <string name="maneuver_merge">IMMETT.</string>
+    <string name="maneuver_keep_left">TIENI SX</string>
+    <string name="maneuver_keep_right">TIENI DX</string>
+    <string name="maneuver_fork">BIVIO</string>
+    <string name="maneuver_depart">PARTI</string>
+    <string name="maneuver_arrived">ARRIVO</string>
+    <string name="maneuver_stop">TAPPA</string>
+    <string name="maneuver_dest">META</string>
+    <string name="maneuver_route">ROTTA</string>
+
+    <!-- Units and telemetry formatting. -->
+    <string name="unit_m">m</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_mi">mi</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_km">%1$s km</string>
+    <string name="distance_ft">%1$s ft</string>
+    <string name="distance_mi">%1$s mi</string>
+    <string name="speed_kmh">%1$s km/h</string>
+    <string name="speed_mph">%1$s mph</string>
+    <string name="hud_telemetry_with_eta">%1$s | %2$s</string>
+
+    <!-- HUD styles and rider profiles. -->
+    <string name="hud_style_turn_only">HUD Svolte</string>
+    <string name="profile_bike">Bici</string>
+    <string name="profile_moto">Moto</string>
+
+    <!-- Compass indicator. -->
+    <string name="hud_north">N</string>
+    <string name="north_pip_cd">Nord</string>
+
+    <!-- Screen modes. -->
+    <string name="screen_mode_always_on">Sempre acceso</string>
+    <string name="screen_mode_wake_for_turns">Attiva alle svolte</string>
+    <string name="screen_mode_watch_decides">Decide l\'orologio</string>
+
+    <!-- Theme switcher. -->
+    <string name="theme_button_use">Usa</string>
+    <string name="theme_button_current">Attuale</string>
+    <string name="theme_button_sending">Invio</string>
+    <string name="theme_button_offline">Offline</string>
+    <string name="theme_button_retry">Riprova</string>
+    <string name="theme_cd_previous">Tema precedente, %1$s</string>
+    <string name="theme_cd_next">Tema successivo, %1$s</string>
+    <string name="theme_cd_current">Tema attuale, %1$s</string>
+    <string name="theme_cd_use">Usa %1$s</string>
+    <string name="theme_action_show_all">Tutti i temi</string>
+    <string name="theme_page_count">%1$d di %2$d</string>
+    <string name="theme_phone_no_reply">Telefono senza risposta</string>
+    <string name="theme_list_title">Tutti i temi</string>
+
+    <!-- Status banners and ambient notices. -->
+    <string name="status_gps_lost">GPS perso</string>
+    <string name="status_reconnecting">Riconnessione\u2026</string>
+    <string name="status_hud_paused_tap">HUD in pausa - tocca</string>
+    <string name="status_off_route_waiting">Fuori percorso - attesa segnale</string>
+    <string name="status_rerouting">Ricalcolo\u2026</string>
+    <string name="status_delayed">In ritardo</string>
+    <string name="status_stop_for_menu">Fermati per il menu</string>
+    <string name="ambient_reconnecting">Riconnessione</string>
+    <string name="ambient_hud_paused">HUD in pausa</string>
+    <string name="ambient_off_route">Fuori rotta</string>
+    <string name="ambient_rerouting">Ricalcolo</string>
+
+    <!-- Confirmation dialogs. -->
+    <string name="dialog_stop_free_roam_title">Fermare la mappa?</string>
+    <string name="dialog_end_nav_title">Terminare?</string>
+    <string name="dialog_stop_free_roam_body">Interrompe la minimappa dal telefono.</string>
+    <string name="dialog_end_nav_body">Il telefono termina il percorso e svuota l\'HUD.</string>
+
+    <!-- Main HUD screens. -->
+    <string name="cd_ride_controls_locked">I controlli si aprono quando ti fermi</string>
+    <string name="cd_show_ride_controls">Mostra controlli</string>
+    <string name="hud_free_roam_badge">MAPPA LIBERA</string>
+    <!-- Keep "Chase Radar" untranslated. -->
+    <string name="free_roam_switch_radar">Passa a Chase Radar in Pref. per vedere le strade</string>
+    <string name="free_roam_waiting_map">Attesa GPS telefono e mappa offline\u2026</string>
+    <!-- Keep "Radr" untranslated. -->
+    <string name="idle_ready">RADR PRONTO</string>
+    <string name="idle_start_on_phone">Avvia sul telefono</string>
+    <string name="idle_mode_profile">%1$s | %2$s</string>
+    <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
+    <string name="idle_notifications_off_aod">Notifiche off - AOD può chiudere HUD</string>
+    <string name="signal_lost_title">SEGNALE PERSO</string>
+    <string name="signal_lost_body">Svolta rimossa. Vibrazione sospesa.</string>
+
+    <!-- Compact watch actions. -->
+    <string name="action_prefs">PREF</string>
+    <string name="action_theme">TEMA</string>
+    <string name="action_stop">STOP</string>
+    <string name="action_enable">ATTIVA</string>
+    <string name="action_done">FATTO</string>
+    <string name="action_map">Mappa</string>
+    <string name="action_back">Indietro</string>
+    <string name="action_stop_free_roam">Ferma mappa</string>
+    <string name="action_end_ride">Termina</string>
+
+    <!-- Controls and preferences screens. -->
+    <string name="controls_title">Controlli</string>
+    <string name="pref_title">Preferenze</string>
+    <string name="pref_watch_theme">Tema orologio</string>
+    <string name="pref_hud_style">Stile HUD</string>
+    <string name="pref_synced_with_phone">Sincronizzato</string>
+    <string name="pref_screen_on_rides">Schermo attivo</string>
+    <string name="pref_notifications_off">Notifiche off</string>
+    <!-- AOD means always-on display; keep "AOD" untranslated. -->
+    <string name="pref_needed_for_aod">Serve per AOD</string>
+    <string name="pref_free_roam_map">Mappa libera</string>
+    <string name="pref_free_roam_on">Senza navigazione</string>
+    <string name="pref_free_roam_off">Solo navigazione</string>
+    <string name="pref_wrist_haptics">Vibrazione polso</string>
+    <string name="pref_wrist_haptics_on">Impulsi attivi</string>
+    <string name="pref_wrist_haptics_off">Disattivata</string>
+    <string name="pref_units">Unità</string>
+    <string name="pref_units_imperial">Imperiali (mi)</string>
+    <string name="pref_units_metric">Metriche (km)</string>
+    <string name="pref_mirror_hazards">Pericoli</string>
+    <string name="pref_mirror_hazards_on">Mostra su radar</string>
+    <string name="pref_mirror_hazards_off">Nascosti</string>
+
+    <!-- Ongoing activity and foreground service notifications. -->
+    <string name="ongoing_free_roam_map">Mappa libera</string>
+    <string name="ongoing_maneuver_distance">%1$s %2$s</string>
+    <!-- Keep "Radr" and "HUD" untranslated. -->
+    <string name="ongoing_hud_active">HUD Radr attivo</string>
+    <string name="notification_channel_hud">HUD navigazione Radr</string>
+    <string name="notification_hud_title">HUD Radr</string>
+    <string name="notification_hud_paused_title">HUD Radr in pausa</string>
+    <string name="notification_hud_paused_text">Tocca per riprendere l\'HUD</string>
+    <string name="notification_ride_active_title">Percorso Radr attivo</string>
+    <string name="notification_ride_active_text">Tocca per aprire l\'HUD</string>
+</resources>

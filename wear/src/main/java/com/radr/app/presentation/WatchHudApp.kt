@@ -1,6 +1,7 @@
 package com.radr.app.presentation
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -28,7 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -202,14 +205,12 @@ fun WatchHudApp(
             AlertDialog(
                 visible = confirmStop && sid != null && !isAmbient,
                 onDismissRequest = { confirmStop = false },
-                title = { Text(if (isFreeRoam) "Stop free-roam?" else "End navigation?") },
+                title = { Text(stringResource(if (isFreeRoam) R.string.dialog_stop_free_roam_title else R.string.dialog_end_nav_title)) },
                 text = {
                     Text(
-                        if (isFreeRoam) {
-                            "Stops streaming the live minimap from your phone."
-                        } else {
-                            "The phone ends this ride and clears the watch HUD."
-                        },
+                        stringResource(
+                            if (isFreeRoam) R.string.dialog_stop_free_roam_body else R.string.dialog_end_nav_body,
+                        ),
                     )
                 },
                 confirmButton = {
@@ -263,7 +264,9 @@ private fun HudScreen(
                 .ambientShift(isAmbient && active)
                 .clickable(
                     enabled = active && !isAmbient,
-                    onClickLabel = if (motionLocked) "Ride controls open when you stop" else "Show ride controls",
+                    onClickLabel = stringResource(
+                        if (motionLocked) R.string.cd_ride_controls_locked else R.string.cd_show_ride_controls,
+                    ),
                     onClick = {
                         if (state.serviceDegradedReason != null) onResumeService()
                         if (motionLocked) lockNotices += 1 else onOpenControls()
@@ -286,38 +289,57 @@ private fun HudScreen(
                 else -> TurnOnlyHud(state, isAmbient, motionLocked, onOpenThemes, onStop)
             }
             if (lockNotices > 0 && !isAmbient) {
-                StatusPill("Stop to open the menu", HudTone.WARN, modifier = Modifier.align(Alignment.Center))
+                StatusPill(stringResource(R.string.status_stop_for_menu), HudTone.WARN, modifier = Modifier.align(Alignment.Center))
             }
         }
     }
 }
 
-internal fun statusFor(state: WatchHudUiState): Pair<String, HudTone>? = when {
-    state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.GPS_UNAVAILABLE -> "GPS lost" to HudTone.DANGER
-    state.showReconnectingBanner || state.freshness == FreshnessState.DISCONNECTED -> "Reconnecting..." to HudTone.DANGER
-    state.serviceDegradedReason != null -> "HUD paused - tap to resume" to HudTone.WARN
-    state.sessionState == SessionState.OFF_ROUTE -> "Off route - waiting for signal" to HudTone.WARN
-    state.sessionState == SessionState.REROUTING -> "Rerouting..." to HudTone.WARN
-    state.freshness == FreshnessState.DELAYED -> "Delayed" to HudTone.WARN
+internal fun statusForRes(state: WatchHudUiState): Pair<Int, HudTone>? = when {
+    state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.GPS_UNAVAILABLE ->
+        R.string.status_gps_lost to HudTone.DANGER
+    state.showReconnectingBanner || state.freshness == FreshnessState.DISCONNECTED ->
+        R.string.status_reconnecting to HudTone.DANGER
+    state.serviceDegradedReason != null ->
+        R.string.status_hud_paused_tap to HudTone.WARN
+    state.sessionState == SessionState.OFF_ROUTE ->
+        R.string.status_off_route_waiting to HudTone.WARN
+    state.sessionState == SessionState.REROUTING ->
+        R.string.status_rerouting to HudTone.WARN
+    state.freshness == FreshnessState.DELAYED ->
+        R.string.status_delayed to HudTone.WARN
     else -> null
 }
 
 // Short enough for the always-on screen, where frozen guidance would pass for live.
-internal fun ambientNotice(state: WatchHudUiState): String? = when {
-    state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.GPS_UNAVAILABLE -> "GPS lost"
-    state.showReconnectingBanner || state.freshness == FreshnessState.DISCONNECTED -> "Reconnecting"
-    state.serviceDegradedReason != null -> "HUD paused"
-    state.sessionState == SessionState.OFF_ROUTE -> "Off route"
-    state.sessionState == SessionState.REROUTING -> "Rerouting"
+@StringRes
+internal fun ambientNoticeRes(state: WatchHudUiState): Int? = when {
+    state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.GPS_UNAVAILABLE ->
+        R.string.status_gps_lost
+    state.showReconnectingBanner || state.freshness == FreshnessState.DISCONNECTED ->
+        R.string.ambient_reconnecting
+    state.serviceDegradedReason != null ->
+        R.string.ambient_hud_paused
+    state.sessionState == SessionState.OFF_ROUTE ->
+        R.string.ambient_off_route
+    state.sessionState == SessionState.REROUTING ->
+        R.string.ambient_rerouting
     else -> null
 }
+
+@Composable
+private fun resolvedStatus(state: WatchHudUiState): Pair<String, HudTone>? =
+    statusForRes(state)?.let { (res, tone) -> stringResource(res) to tone }
 
 private fun isDimmed(state: WatchHudUiState): Boolean =
     state.dimGuidance || state.freshness == FreshnessState.GPS_UNAVAILABLE || state.sessionState == SessionState.OFF_ROUTE
 
-private fun distanceText(state: WatchHudUiState): String =
-    state.distanceToManeuverMeters?.let { HudFormatters.distance(it, state.unitSystem) }
-        ?: HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState)
+@Composable
+private fun distanceText(state: WatchHudUiState): String {
+    val context = LocalContext.current
+    return state.distanceToManeuverMeters?.let { HudFormatters.distance(context, it, state.unitSystem) }
+        ?: stringResource(HudFormatters.maneuverLabelRes(state.maneuverType, state.maneuverModifier, state.sessionState))
+}
 
 @Composable
 private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boolean, isRound: Boolean) {
@@ -331,9 +353,10 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
     }
     val animator = rememberPoseAnimator(scene, RiderPosition(lat, lon, heading), isAmbient)
 
+    val context = LocalContext.current
     val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
-    val status = statusFor(state)
+    val status = resolvedStatus(state)
     val progress = if (isFreeRoam) null else RadarHudMath.legProgress(state.distanceToManeuverMeters, state.legDistanceMeters)
     // The M3 indicator observes its lambda as snapshot state; a captured plain Float would freeze the arc at its first value.
     val progressState = rememberUpdatedState(progress ?: 0f)
@@ -368,10 +391,17 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
         ) {
             when {
                 isFreeRoam && isAmbient -> {
-                    Text("FREE ROAM", color = AmbientInk, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.hud_free_roam_badge),
+                        color = AmbientInk,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 isFreeRoam -> {
-                    StatusPill(text = status?.first ?: "FREE ROAM", tone = status?.second ?: HudTone.NORMAL)
+                    StatusPill(text = status?.first ?: stringResource(R.string.hud_free_roam_badge), tone = status?.second ?: HudTone.NORMAL)
                 }
                 // Always-on writes the next turn below the map instead.
                 isAmbient -> Unit
@@ -388,20 +418,20 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             }
         }
         if (isAmbient) {
-            val notice = ambientNotice(state)
+            val notice = ambientNoticeRes(state)?.let { stringResource(it) }
             if (progress != null && notice == null) AmbientLegProgress(progress)
             Box(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.64f),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 when {
-                    notice != null -> Text(notice, color = AmbientRoute, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    notice != null -> Text(notice, color = AmbientRoute, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     !isFreeRoam -> AmbientManeuver(state)
                 }
             }
         } else {
             TelemetryPill(
-                text = HudFormatters.telemetry(state.speedKmh, state.unitSystem, if (isFreeRoam) null else state.etaEpochSeconds),
+                text = HudFormatters.telemetry(context, state.speedKmh, state.unitSystem, if (isFreeRoam) null else state.etaEpochSeconds),
                 accent = accent,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -418,8 +448,9 @@ private fun FreeRoamFallbackHud(
     motionLocked: Boolean,
     onOpenPreferences: () -> Unit,
 ) {
+    val context = LocalContext.current
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
-    val status = statusFor(state)
+    val status = resolvedStatus(state)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -428,10 +459,17 @@ private fun FreeRoamFallbackHud(
         verticalArrangement = Arrangement.Center,
     ) {
         if (!isAmbient) status?.let { (text, tone) -> StatusPill(text, tone) }
-        Text("FREE ROAM", color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(R.string.hud_free_roam_badge),
+            color = accent,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = HudFormatters.speed(state.speedKmh, state.unitSystem),
+            text = HudFormatters.speed(context, state.speedKmh, state.unitSystem),
             color = if (isAmbient) AmbientInk else White,
             style = MaterialTheme.typography.numeralSmall,
             maxLines = 1,
@@ -439,19 +477,25 @@ private fun FreeRoamFallbackHud(
         if (!isAmbient) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = if (state.hudStyle == WatchHudStyle.TURN_ONLY) {
-                    "Switch to Chase Radar in Prefs to show roads"
-                } else {
-                    "Waiting for phone GPS & offline map corridor..."
-                },
+                text = stringResource(
+                    if (state.hudStyle == WatchHudStyle.TURN_ONLY) {
+                        R.string.free_roam_switch_radar
+                    } else {
+                        R.string.free_roam_waiting_map
+                    },
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyExtraSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (state.hudStyle == WatchHudStyle.TURN_ONLY && !motionLocked) {
                 Spacer(Modifier.height(6.dp))
-                CompactButton(onClick = onOpenPreferences, label = { Text("PREFS") })
+                CompactButton(
+                    onClick = onOpenPreferences,
+                    label = { Text(stringResource(R.string.action_prefs), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
             }
         }
     }
@@ -459,15 +503,24 @@ private fun FreeRoamFallbackHud(
 
 @Composable
 private fun AmbientManeuver(state: WatchHudUiState) {
-    val distance = state.distanceToManeuverMeters?.let { HudFormatters.distance(it, state.unitSystem) }
+    val context = LocalContext.current
+    val meters = state.distanceToManeuverMeters
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ManeuverArrowIcon(state.maneuverType.withSide(state.maneuverModifier), color = AmbientRoute, isAmbient = false, modifier = Modifier.size(36.dp))
-        if (distance == null) {
-            Text(distanceText(state), color = AmbientRoute, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        if (meters == null) {
+            Text(
+                stringResource(HudFormatters.maneuverLabelRes(state.maneuverType, state.maneuverModifier, state.sessionState)),
+                color = AmbientRoute,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         } else {
-            Column(modifier = Modifier.clearAndSetSemantics { contentDescription = distance }) {
-                Text(distance.substringBeforeLast(' '), color = AmbientRoute, style = MaterialTheme.typography.numeralExtraSmall, maxLines = 1)
-                Text(distance.substringAfterLast(' '), color = AmbientRoute, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            val parts = HudFormatters.distanceParts(context, meters, state.unitSystem)
+            val spoken = HudFormatters.distance(context, meters, state.unitSystem)
+            Column(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+                Text(parts.value, color = AmbientRoute, style = MaterialTheme.typography.numeralExtraSmall, maxLines = 1)
+                Text(parts.unit, color = AmbientRoute, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
     }
@@ -475,9 +528,10 @@ private fun AmbientManeuver(state: WatchHudUiState) {
 
 @Composable
 private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked: Boolean, onOpenThemes: () -> Unit, onStop: () -> Unit) {
+    val context = LocalContext.current
     val accent = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.primary
     val alpha = if (isDimmed(state) && !isAmbient) 0.45f else 1f
-    val status = statusFor(state)
+    val status = resolvedStatus(state)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -486,9 +540,9 @@ private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked
         verticalArrangement = Arrangement.Center,
     ) {
         if (!isAmbient) status?.let { (text, tone) -> StatusPill(text, tone) }
-        val notice = if (isAmbient) ambientNotice(state) else null
+        val notice = if (isAmbient) ambientNoticeRes(state)?.let { stringResource(it) } else null
         if (notice != null) {
-            Text(notice, color = AmbientInk, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(notice, color = AmbientInk, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             return@Column
         }
         ManeuverArrowIcon(
@@ -514,21 +568,26 @@ private fun TurnOnlyHud(state: WatchHudUiState, isAmbient: Boolean, motionLocked
         }
         if (!isAmbient) {
             Text(
-                text = HudFormatters.telemetry(state.speedKmh, state.unitSystem, state.etaEpochSeconds),
+                text = HudFormatters.telemetry(context, state.speedKmh, state.unitSystem, state.etaEpochSeconds),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!motionLocked) CompactButton(onClick = onOpenThemes, label = { Text("THEME") })
+                if (!motionLocked) {
+                    CompactButton(
+                        onClick = onOpenThemes,
+                        label = { Text(stringResource(R.string.action_theme), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
                 CompactButton(
                     onClick = onStop,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
-                    label = { Text("STOP") },
+                    label = { Text(stringResource(R.string.action_stop), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }
@@ -558,18 +617,31 @@ private fun IdleHud(
                 modifier = Modifier.size(32.dp),
             )
         }
-        Text("RADR READY", color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(
+            stringResource(R.string.idle_ready),
+            color = accent,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(2.dp))
         Text(
-            "Start route on phone",
+            stringResource(R.string.idle_start_on_phone),
             color = if (isAmbient) AmbientInk else White,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         if (!isAmbient) {
             Spacer(Modifier.height(2.dp))
             Text(
-                "${HudFormatters.hudStyle(state.hudStyle)} | ${HudFormatters.profile(state.riderProfile)}",
+                stringResource(
+                    R.string.idle_mode_profile,
+                    stringResource(HudFormatters.hudStyleRes(state.hudStyle)),
+                    stringResource(HudFormatters.profileRes(state.riderProfile)),
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
@@ -579,19 +651,23 @@ private fun IdleHud(
             if (!notificationsGranted) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Notifications off - AOD may close HUD",
+                    stringResource(R.string.idle_notifications_off_aod),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.bodyExtraSmall,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CompactButton(onClick = onEnableNotifications, label = { Text("ENABLE") })
+                    CompactButton(
+                        onClick = onEnableNotifications,
+                        label = { Text(stringResource(R.string.action_enable), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
                     CompactButton(
                         onClick = onOpenPreferences,
                         colors = ButtonDefaults.filledTonalButtonColors(),
-                        label = { Text("PREFS") },
+                        label = { Text(stringResource(R.string.action_prefs), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             } else {
@@ -599,7 +675,7 @@ private fun IdleHud(
                 CompactButton(
                     onClick = onOpenPreferences,
                     colors = ButtonDefaults.filledTonalButtonColors(),
-                    label = { Text("PREFS") },
+                    label = { Text(stringResource(R.string.action_prefs), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         }
@@ -617,7 +693,14 @@ private fun ArrivedHud(state: WatchHudUiState, isAmbient: Boolean, onDone: () ->
         verticalArrangement = Arrangement.Center,
     ) {
         ManeuverArrowIcon(ManeuverType.ARRIVE, color = accent, isAmbient = isAmbient, modifier = Modifier.size(40.dp))
-        Text("ARRIVED", color = accent, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(R.string.maneuver_arrived),
+            color = accent,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         state.destinationLabel?.let {
             Text(
                 it,
@@ -630,7 +713,10 @@ private fun ArrivedHud(state: WatchHudUiState, isAmbient: Boolean, onDone: () ->
         }
         if (!isAmbient && state.activeSessionId != null) {
             Spacer(Modifier.height(6.dp))
-            CompactButton(onClick = onDone, label = { Text("DONE") })
+            CompactButton(
+                onClick = onDone,
+                label = { Text(stringResource(R.string.action_done), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
 }
@@ -646,18 +732,29 @@ private fun SignalLostHud(isAmbient: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            "Reconnecting...",
+            stringResource(R.string.status_reconnecting),
             color = if (isAmbient) AmbientInk else MaterialTheme.colorScheme.tertiary,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Text("SIGNAL LOST", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(R.string.signal_lost_title),
+            color = ink,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (!isAmbient) {
             Text(
-                "Obsolete turn cleared. Haptics suppressed.",
+                stringResource(R.string.signal_lost_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyExtraSmall,
                 textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -691,7 +788,7 @@ private fun HudControlsScreen(
                     overscrollEffect = rememberOverscrollEffect(),
                 ),
             ) {
-                Text("Map")
+                Text(stringResource(R.string.action_map), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
     ) { contentPadding ->
@@ -701,14 +798,14 @@ private fun HudControlsScreen(
                     modifier = Modifier.transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
                 ) {
-                    Text("Ride controls", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.controls_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             item {
                 Button(
                     onClick = onOpenThemes,
                     icon = { ThemeIcon(state.themeTokens, state, isRound) },
-                    label = { Text("Watch theme", maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_watch_theme), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     secondaryLabel = { Text(state.themeTokens.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
@@ -721,8 +818,8 @@ private fun HudControlsScreen(
             item {
                 Button(
                     onClick = onCycleHudStyle,
-                    label = { Text("HUD style", maxLines = 1) },
-                    secondaryLabel = { Text(HudFormatters.hudStyle(state.hudStyle), maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_hud_style), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(stringResource(HudFormatters.hudStyleRes(state.hudStyle)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -734,8 +831,8 @@ private fun HudControlsScreen(
             item {
                 Button(
                     onClick = onOpenPreferences,
-                    label = { Text("Preferences", maxLines = 1) },
-                    secondaryLabel = { Text("Synced with phone", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.pref_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(stringResource(R.string.pref_synced_with_phone), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -747,8 +844,8 @@ private fun HudControlsScreen(
             item {
                 Button(
                     onClick = onNextScreenMode,
-                    label = { Text("Screen on rides", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = { Text(state.screenMode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.pref_screen_on_rides), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(stringResource(state.screenMode.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -761,8 +858,8 @@ private fun HudControlsScreen(
                 item {
                     Button(
                         onClick = onEnableNotifications,
-                        label = { Text("Notifications off", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        secondaryLabel = { Text("Needed for AOD", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.pref_notifications_off), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text(stringResource(R.string.pref_needed_for_aod), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         transformation = SurfaceTransformation(spec),
                         modifier = Modifier
@@ -775,7 +872,13 @@ private fun HudControlsScreen(
             item {
                 Button(
                     onClick = onStop,
-                    label = { Text(if (isFreeRoam) "Stop free-roam" else "End ride", maxLines = 1) },
+                    label = {
+                        Text(
+                            stringResource(if (isFreeRoam) R.string.action_stop_free_roam else R.string.action_end_ride),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -815,7 +918,7 @@ private fun WatchPreferencesScreen(
                     overscrollEffect = rememberOverscrollEffect(),
                 ),
             ) {
-                Text("Back")
+                Text(stringResource(R.string.action_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
     ) { contentPadding ->
@@ -825,17 +928,17 @@ private fun WatchPreferencesScreen(
                     modifier = Modifier.transformedHeight(this, spec),
                     transformation = SurfaceTransformation(spec),
                 ) {
-                    Text("Preferences", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.pref_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             item {
                 SwitchButton(
                     checked = state.freeRoamMap,
                     onCheckedChange = actions.onToggleFreeRoam,
-                    label = { Text("Free-roam map", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.pref_free_roam_map), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     secondaryLabel = {
                         Text(
-                            if (state.freeRoamMap) "Map without nav" else "Nav only",
+                            stringResource(if (state.freeRoamMap) R.string.pref_free_roam_on else R.string.pref_free_roam_off),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -851,7 +954,7 @@ private fun WatchPreferencesScreen(
                 Button(
                     onClick = onOpenThemes,
                     icon = { ThemeIcon(state.themeTokens, state, isRound) },
-                    label = { Text("Watch theme", maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_watch_theme), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     secondaryLabel = { Text(state.themeTokens.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
@@ -864,8 +967,8 @@ private fun WatchPreferencesScreen(
             item {
                 Button(
                     onClick = actions.onCycleHudStyle,
-                    label = { Text("HUD style", maxLines = 1) },
-                    secondaryLabel = { Text(HudFormatters.hudStyle(state.hudStyle), maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_hud_style), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(stringResource(HudFormatters.hudStyleRes(state.hudStyle)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -878,8 +981,14 @@ private fun WatchPreferencesScreen(
                 SwitchButton(
                     checked = state.hapticsEnabled,
                     onCheckedChange = actions.onToggleHaptics,
-                    label = { Text("Wrist haptics", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = { Text(if (state.hapticsEnabled) "Turn pulses on" else "Muted", maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_wrist_haptics), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = {
+                        Text(
+                            stringResource(if (state.hapticsEnabled) R.string.pref_wrist_haptics_on else R.string.pref_wrist_haptics_off),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
                         .transformedHeight(this, spec)
@@ -890,11 +999,12 @@ private fun WatchPreferencesScreen(
             item {
                 Button(
                     onClick = actions.onToggleUnits,
-                    label = { Text("Units", maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_units), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     secondaryLabel = {
                         Text(
-                            if (state.unitSystem == UnitSystem.IMPERIAL) "Imperial (mi)" else "Metric (km)",
+                            stringResource(if (state.unitSystem == UnitSystem.IMPERIAL) R.string.pref_units_imperial else R.string.pref_units_metric),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     colors = ButtonDefaults.filledTonalButtonColors(),
@@ -909,8 +1019,14 @@ private fun WatchPreferencesScreen(
                 SwitchButton(
                     checked = state.mirrorHazards,
                     onCheckedChange = actions.onToggleMirrorHazards,
-                    label = { Text("Mirror hazards", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = { Text(if (state.mirrorHazards) "Show on radar" else "Hidden", maxLines = 1) },
+                    label = { Text(stringResource(R.string.pref_mirror_hazards), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = {
+                        Text(
+                            stringResource(if (state.mirrorHazards) R.string.pref_mirror_hazards_on else R.string.pref_mirror_hazards_off),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
                         .transformedHeight(this, spec)
@@ -921,8 +1037,8 @@ private fun WatchPreferencesScreen(
             item {
                 Button(
                     onClick = actions.onNextScreenMode,
-                    label = { Text("Screen on rides", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    secondaryLabel = { Text(state.screenMode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.pref_screen_on_rides), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    secondaryLabel = { Text(stringResource(state.screenMode.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier
@@ -935,8 +1051,8 @@ private fun WatchPreferencesScreen(
                 item {
                     Button(
                         onClick = actions.onEnableNotifications,
-                        label = { Text("Notifications off", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        secondaryLabel = { Text("Needed for AOD", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.pref_notifications_off), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text(stringResource(R.string.pref_needed_for_aod), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         transformation = SurfaceTransformation(spec),
                         modifier = Modifier

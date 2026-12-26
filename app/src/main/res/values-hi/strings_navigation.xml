@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Units, speed, duration, storage, profiles, and HUD styles -->
+    <string name="unit_unknown_value">--</string>
+    <string name="unit_meters_short">%1$s m</string>
+    <string name="unit_kilometers_short">%1$s km</string>
+    <string name="unit_feet_short">%1$s ft</string>
+    <string name="unit_miles_short">%1$s mi</string>
+    <string name="unit_kmh_label">km/h</string>
+    <string name="unit_mph_label">mph</string>
+    <string name="unit_speed_value">%1$s %2$s</string>
+    <string name="unit_min_short">%1$s मि</string>
+    <string name="unit_hr_short">%1$s घं</string>
+    <string name="unit_hr_min_short">%1$s घं %2$s मि</string>
+    <string name="unit_mb">%1$s MB</string>
+    <string name="unit_gb">%1$s GB</string>
+
+    <string name="nav_profile_motorcycle">मोटरसाइकिल</string>
+    <string name="nav_profile_bicycle">साइकिल</string>
+    <string name="nav_hud_style_chase_2d">Chase Radar 2D</string>
+    <string name="nav_hud_style_chase_3d">Chase Radar 3D</string>
+    <string name="nav_hud_style_turn_only">टर्न HUD</string>
+
+    <!-- Maneuver labels -->
+    <string name="maneuver_start">शुरू करें</string>
+    <string name="maneuver_turn_left">बाएँ मुड़ें</string>
+    <string name="maneuver_turn_right">दाएँ मुड़ें</string>
+    <string name="maneuver_slight_left">हल्का बाएँ</string>
+    <string name="maneuver_slight_right">हल्का दाएँ</string>
+    <string name="maneuver_sharp_left">तेज़ बाएँ</string>
+    <string name="maneuver_sharp_right">तेज़ दाएँ</string>
+    <string name="maneuver_uturn">यू-टर्न</string>
+    <string name="maneuver_merge">मर्ज करें</string>
+    <string name="maneuver_merge_left">बाएँ मर्ज करें</string>
+    <string name="maneuver_merge_right">दाएँ मर्ज करें</string>
+    <string name="maneuver_keep_left">बाएँ रहें</string>
+    <string name="maneuver_keep_right">दाएँ रहें</string>
+    <string name="maneuver_fork">फ़ोर्क</string>
+    <string name="maneuver_enter_roundabout">गोलचक्कर में प्रवेश करें</string>
+    <string name="maneuver_exit_roundabout">गोलचक्कर से निकलें</string>
+    <string name="maneuver_arrive">पहुँचें</string>
+    <string name="maneuver_arrive_at_stop">स्टॉप पर पहुँचें</string>
+    <string name="maneuver_continue">सीधे बढ़ें</string>
+
+    <!-- Whole-sentence maneuver instructions -->
+    <string name="nav_instruction_at">%2$s पर %1$s</string>
+    <string name="nav_instruction_towards">%2$s की ओर %1$s</string>
+    <string name="nav_instruction_on">%2$s पर %1$s</string>
+    <string name="nav_instruction_onto">%2$s पर %1$s</string>
+
+    <!-- Voice guidance (TTS) -->
+    <string name="tts_off_route">आप रूट से बाहर हैं। नया रूट खोजा जा रहा है।</string>
+    <string name="tts_arrived">आप अपने गंतव्य पर पहुँच गए हैं।</string>
+    <string name="tts_arrive_at_stop">अपने स्टॉप पर पहुँचें</string>
+    <string name="tts_maneuver_turn_left">बाएँ मुड़ें</string>
+    <string name="tts_maneuver_turn_right">दाएँ मुड़ें</string>
+    <string name="tts_maneuver_slight_left">हल्का बाएँ मुड़ें</string>
+    <string name="tts_maneuver_slight_right">हल्का दाएँ मुड़ें</string>
+    <string name="tts_maneuver_sharp_left">तेज़ बाएँ मुड़ें</string>
+    <string name="tts_maneuver_sharp_right">तेज़ दाएँ मुड़ें</string>
+    <string name="tts_maneuver_straight">सीधे आगे बढ़ते रहें</string>
+    <string name="tts_maneuver_uturn">यू-टर्न लें</string>
+    <string name="tts_maneuver_roundabout">गोलचक्कर में प्रवेश करें</string>
+    <string name="tts_maneuver_exit_roundabout">गोलचक्कर से बाहर निकलें</string>
+    <string name="tts_maneuver_merge">मर्ज करें</string>
+    <string name="tts_maneuver_merge_left">बाएँ मर्ज करें</string>
+    <string name="tts_maneuver_merge_right">दाएँ मर्ज करें</string>
+    <string name="tts_maneuver_keep_left">बाएँ बने रहें</string>
+    <string name="tts_maneuver_keep_right">दाएँ बने रहें</string>
+    <string name="tts_maneuver_fork">फ़ोर्क से आगे बढ़ें</string>
+    <string name="tts_maneuver_arrive">अपने गंतव्य पर पहुँचें</string>
+    <string name="tts_now">अब, %1$s।</string>
+    <string name="tts_now_onto">अब, %2$s पर %1$s।</string>
+    <string name="tts_in_distance">%1$s बाद, %2$s।</string>
+    <string name="tts_in_distance_onto">%1$s बाद, %3$s पर %2$s।</string>
+    <string name="tts_action_only">%1$s।</string>
+    <string name="tts_action_onto">%2$s पर %1$s।</string>
+
+    <plurals name="tts_distance_meters">
+        <item quantity="one">%1$s मीटर</item>
+        <item quantity="other">%1$s मीटर</item>
+    </plurals>
+    <plurals name="tts_distance_kilometers">
+        <item quantity="one">%1$s किलोमीटर</item>
+        <item quantity="other">%1$s किलोमीटर</item>
+    </plurals>
+    <plurals name="tts_distance_feet">
+        <item quantity="one">%1$s फीट</item>
+        <item quantity="other">%1$s फीट</item>
+    </plurals>
+    <plurals name="tts_distance_miles">
+        <item quantity="one">%1$s मील</item>
+        <item quantity="other">%1$s मील</item>
+    </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ride">सवारी के दिशा-निर्देश</string>
+    <string name="notif_channel_watch_map">घड़ी का नक्शा</string>
+    <string name="notif_action_stop">रोकें</string>
+    <string name="notif_action_end_ride">सवारी समाप्त करें</string>
+    <string name="notif_action_mute">म्यूट करें</string>
+    <string name="notif_action_unmute">अनम्यूट करें</string>
+    <string name="notif_starting_navigation">नेविगेशन शुरू हो रहा है</string>
+    <string name="notif_free_roam_title">घड़ी का नक्शा चालू है</string>
+    <string name="notif_free_roam_text">आपके आसपास का नक्शा घड़ी पर भेजा जा रहा है</string>
+    <string name="notif_navigating">नेविगेशन चालू</string>
+    <string name="notif_off_route">रूट से बाहर</string>
+    <string name="notif_looking_for_route">नया रूट खोजा जा रहा है</string>
+    <string name="notif_gps_lost_title">GPS सिग्नल खो गया</string>
+    <string name="notif_gps_lost_text">सिग्नल आते ही दिशा-निर्देश फिर शुरू होंगे</string>
+    <string name="notif_arrived">आप पहुँच गए हैं</string>
+    <string name="notif_waiting_for_gps_title">GPS का इंतज़ार है</string>
+    <string name="notif_waiting_for_gps_text">पहला सिग्नल मिलते ही दिशा-निर्देश शुरू होंगे</string>
+    <string name="notif_distance_maneuver">%1$s - %2$s</string>
+    <string name="notif_remaining_left">%1$s शेष</string>
+    <string name="notif_summary_pair">%1$s, %2$s</string>
+
+    <!-- Navigation service statuses and rerouter notices -->
+    <string name="nav_status_idle">निष्क्रिय</string>
+    <string name="nav_status_active">Radr नेविगेशन सक्रिय</string>
+    <string name="nav_status_free_roam_active">घड़ी फ़्री-रोम नक्शा सक्रिय</string>
+    <string name="nav_status_perm_required">सटीक लोकेशन की अनुमति आवश्यक</string>
+    <string name="nav_status_perm_required_free_roam">घड़ी के फ़्री-रोम नक्शे के लिए सटीक लोकेशन की अनुमति आवश्यक</string>
+    <string name="nav_status_perm_revoked">लोकेशन अनुमति रद्द कर दी गई</string>
+    <string name="nav_status_open_radr">नेविगेशन शुरू करने के लिए Radr खोलें</string>
+    <string name="nav_status_open_radr_free_roam">घड़ी का फ़्री-रोम नक्शा शुरू करने के लिए Radr खोलें</string>
+    <string name="nav_status_waiting_gps_fix">GPS सिग्नल का इंतज़ार (%1$s)</string>
+    <string name="nav_status_off_route">रूट से बाहर - %1$s</string>
+    <string name="nav_status_looking_for_route">नया रूट खोजा जा रहा है</string>
+    <string name="nav_status_arrived">%1$s पर पहुँच गए</string>
+    <string name="nav_status_gps_lost">GPS सिग्नल नहीं</string>
+    <string name="nav_status_next_turn">%2$s में %1$s (%3$s)</string>
+    <string name="nav_status_default_route">रूट</string>
+
+    <string name="nav_notice_replay_no_stop">रीप्ले अपना ही रूट रखता है, इसलिए इसमें नया स्टॉप नहीं जोड़ा जा सकता।</string>
+    <string name="nav_notice_rerouting">रूट बदला जा रहा है</string>
+    <string name="nav_notice_no_new_route">अभी कोई नया रूट नहीं: %1$s</string>
+    <string name="nav_notice_no_route_short">कोई रूट नहीं</string>
+    <string name="nav_notice_need_gps_skip_stop">स्टॉप छोड़ने से पहले Radr को GPS सिग्नल चाहिए।</string>
+    <string name="nav_notice_skip_stop_failed">%1$s को छोड़ा नहीं जा सका। %2$s</string>
+    <string name="nav_notice_no_route_found">कोई रूट नहीं मिला।</string>
+    <string name="nav_notice_already_arrived">यह सवारी पहले ही पहुँच चुकी है।</string>
+    <string name="nav_notice_already_on_trip">%1$s पहले से ही इस यात्रा में है।</string>
+    <plurals name="nav_notice_max_stops">
+        <item quantity="one">एक यात्रा में अधिकतम %1$d स्टॉप हो सकता है।</item>
+        <item quantity="other">एक यात्रा में अधिकतम %1$d स्टॉप हो सकते हैं।</item>
+    </plurals>
+    <string name="nav_notice_need_gps_add_stop">स्टॉप जोड़ने से पहले Radr को GPS सिग्नल चाहिए।</string>
+    <string name="nav_notice_ride_ended">सवारी समाप्त हो गई है।</string>
+    <string name="nav_notice_add_stop_failed">%1$s जोड़ा नहीं जा सका। %2$s</string>
+    <string name="nav_added_stop">स्टॉप %1$s के रूप में जोड़ा गया</string>
+    <string name="nav_added_stop_extra_min">स्टॉप %1$s के रूप में जोड़ा गया, +%2$s मि</string>
+    <string name="nav_added_stop_no_extra_time">स्टॉप %1$s के रूप में जोड़ा गया, कोई अतिरिक्त समय नहीं</string>
+
+    <!-- Route preview planner -->
+    <string name="route_plan_removed_stop">%1$s हटाया गया</string>
+    <string name="route_plan_updated">रूट अपडेट हो गया</string>
+    <string name="route_plan_going_to">%1$s की ओर</string>
+    <string name="route_plan_change_no_route">उस बदलाव के लिए कोई रूट नहीं मिला</string>
+    <string name="route_plan_location_unavailable">वर्तमान लोकेशन उपलब्ध नहीं है। लोकेशन अनुमति दें और GPS सिग्नल का इंतज़ार करें।</string>
+    <string name="route_plan_location_unavailable_short">वर्तमान लोकेशन उपलब्ध नहीं</string>
+    <string name="route_plan_no_route_reason">कोई रूट नहीं मिला। %1$s</string>
+    <string name="route_plan_retry_balanced">ऑफ़लाइन नक्शा कवरेज जाँचें या संतुलित विकल्प आज़माएँ।</string>
+    <plurals name="route_plan_stops_need_offline_maps">
+        <item quantity="one">%1$d से अधिक स्टॉप वाली यात्राओं के लिए पूरे रास्ते के डाउनलोड किए गए नक्शे चाहिए।</item>
+        <item quantity="other">%1$d से अधिक स्टॉप वाली यात्राओं के लिए पूरे रास्ते के डाउनलोड किए गए नक्शे चाहिए।</item>
+    </plurals>
+    <string name="route_plan_try_again_offline">ऑफ़लाइन फिर से कोशिश करें।</string>
+
+    <!-- Routing provider errors -->
+    <string name="routing_no_api_or_proxy">कोई Stadia Maps API कुंजी या बैकएंड प्रॉक्सी सेट नहीं है</string>
+    <string name="routing_valhalla_http_failed">Valhalla रूटिंग HTTP %1$d के साथ विफल रही</string>
+    <string name="routing_outside_downloaded_regions">यात्रा का एक हिस्सा डाउनलोड किए गए क्षेत्रों से बाहर है</string>
+    <string name="routing_destination_too_far">ऑफ़लाइन रूटिंग के लिए गंतव्य बहुत दूर है</string>
+    <string name="routing_outside_installed_maps">शुरुआती या अंतिम स्थान इंस्टॉल किए गए ऑफ़लाइन नक्शों से बाहर है</string>
+    <string name="routing_no_road_route_offline">ऑफ़लाइन नक्शे में कोई सड़क मार्ग नहीं मिला</string>
+
+    <!-- Incoming GPX -->
+    <string name="gpx_default_name">GPX</string>
+    <string name="gpx_track_end_suffix">%1$s (ट्रैक अंत)</string>
+    <string name="gpx_summary_inexact">Radr इस फ़ाइल की सटीक रेखा का पालन नहीं कर सकता। यह अंत %1$s तक अपना रूट बना सकता है।</string>
+    <string name="gpx_summary_single">Radr %1$s तक रूट की योजना बना सकता है।</string>
+    <plurals name="gpx_summary_multi">
+        <item quantity="one">%1$d स्थान। Radr इससे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
+        <item quantity="other">%1$d स्थान। Radr इनसे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
+    </plurals>
+    <string name="gpx_effect_ends_ride">इससे आपकी मौजूदा सवारी समाप्त हो जाएगी।</string>
+    <string name="gpx_effect_uses_trial">योजना बनाने में इस महीने का आपका एक मुफ़्त ऑनलाइन अनुरोध उपयोग हो सकता है।</string>
+    <string name="gpx_received_locked">GPX फ़ाइल प्राप्त हुई। रुकने पर यह खुल जाएगी।</string>
+    <string name="gpx_action_plan_route">रूट बनाएँ</string>
+    <string name="gpx_action_save_places">स्थान सहेजें</string>
+    <string name="gpx_action_close">बंद करें</string>
+
+    <!-- Incoming shared locations -->
+    <plurals name="incoming_left_out_max_stops">
+        <item quantity="one">Radr अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
+        <item quantity="other">Radr अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
+    </plurals>
+    <plurals name="incoming_left_out_skipped_stops">
+        <item quantity="one">%1$d स्टॉप छोड़ दिया गया, क्योंकि लिंक में उसकी लोकेशन नहीं दी गई है।</item>
+        <item quantity="other">%1$d स्टॉप छोड़ दिए गए, क्योंकि लिंक में उनकी लोकेशन नहीं दी गई है।</item>
+    </plurals>
+    <plurals name="incoming_place_with_stops">
+        <item quantity="one">%1$s (%2$d स्टॉप के साथ)</item>
+        <item quantity="other">%1$s (%2$d स्टॉप के साथ)</item>
+    </plurals>
+    <string name="incoming_shared_location">साझा किया गया स्थान</string>
+    <string name="incoming_short_link_error">इस छोटे लिंक में लोकेशन छिपी है। इसके बजाय पता या निर्देशांक पेस्ट करें।</string>
+    <string name="incoming_unreadable_link_error">Radr उस लिंक में कोई स्थान नहीं खोज सका।</string>
+    <string name="incoming_received_locked">साझा किया गया स्थान प्राप्त हुआ। रुकने पर यह खुल जाएगा।</string>
+    <string name="incoming_unreadable_share">Radr उस साझा की गई सामग्री में कोई स्थान नहीं खोज सका।</string>
+    <string name="incoming_short_link_title">इस लिंक में लोकेशन छिपी है</string>
+    <string name="incoming_short_link_body">केवल मैप सेवा को पता होता है कि छोटा लिंक कहाँ जाता है। इसके बजाय उस स्थान का पता या निर्देशांक कॉपी करें और उन्हें Radr की खोज में पेस्ट करें।</string>
+    <string name="incoming_shared_place_title">साझा किया गया स्थान</string>
+    <string name="incoming_effect_ends_ride">वहाँ जाने से आपकी मौजूदा सवारी समाप्त हो जाएगी।</string>
+    <string name="incoming_effect_keeps_riding">जब तक आप खोज का कोई परिणाम नहीं चुनते, आपकी सवारी जारी रहेगी।</string>
+    <string name="incoming_effect_uses_trial">रूट बनाने में इस महीने का आपका एक मुफ़्त ऑनलाइन अनुरोध उपयोग हो सकता है।</string>
+    <string name="incoming_action_ok">ठीक है</string>
+    <string name="incoming_action_go_there">वहाँ जाएँ</string>
+    <string name="incoming_action_search">खोजें</string>
+    <string name="incoming_action_save">सहेजें</string>
+    <string name="incoming_action_keep_riding">सवारी जारी रखें</string>
+    <string name="incoming_action_plan_route">रूट बनाएँ</string>
+    <string name="incoming_action_close">बंद करें</string>
+
+    <!-- Selected place -->
+    <string name="place_dropped_pin">पिन किया गया स्थान</string>
+    <string name="place_area_type">क्षेत्र</string>
+    <string name="place_near_road">%1$s के पास</string>
+    <string name="place_detail_in">%1$s, %2$s</string>
+
+    <!-- Outgoing shares -->
+    <string name="share_dropped_pin">पिन किया गया स्थान</string>
+    <string name="share_trip_to">%1$s की सवारी</string>
+    <string name="share_trip_to_via">%1$s की सवारी (%2$s होते हुए)</string>
+    <string name="share_trip_unnamed_end">पिन किया गया स्थान</string>
+    <string name="share_trip_start">शुरुआत</string>
+</resources>

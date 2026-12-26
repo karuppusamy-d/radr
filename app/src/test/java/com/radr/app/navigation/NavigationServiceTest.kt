@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Looper
+import com.radr.app.R
 import com.radr.app.RadrApplication
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.NearbyPlace
@@ -29,6 +31,7 @@ import com.radr.app.map.TappedPlace
 import com.radr.app.sidecar.PhoneSidecarTransport
 import com.radr.app.ui.IncomingStep
 import com.radr.app.ui.RadrAppViewModel
+import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.SelectedPlace
 import com.radr.app.ui.incomingStep
 import com.radr.core.protocol.CommandAckPayload
@@ -71,6 +74,7 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import java.io.IOException
 import java.time.Duration
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 class FakeGps : LocationProvider {
@@ -276,6 +280,29 @@ class NavigationServiceTest {
     }
 
     @Test
+    fun nextTurnChangesLanguageWithoutAnotherGpsFix() {
+        startRide()
+        app.gps.at(start)
+        await("the first turn") { ongoing?.title?.contains("right", ignoreCase = true) == true }
+        val tick = NavigationService.liveTick.value!!
+        for (tag in listOf("de", "ta")) {
+            val locale = Locale.forLanguageTag(tag)
+            val localized = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
+                setLocale(locale)
+            })
+            val expected = localized.getString(
+                R.string.nav_status_next_turn,
+                localized.getString(R.string.maneuver_turn_right),
+                RadrFormat.distance(localized, tick.distanceToManeuverMeters, tick.unitSystem),
+                tick.roadName ?: localized.getString(R.string.nav_status_default_route),
+            )
+            NavigationService.refreshForLocale(localized)
+            assertEquals(expected, NavigationService.statusSummary.value)
+            assertEquals(expected, NavigationService.statusSummaryText.value.resolve(localized))
+        }
+    }
+
+    @Test
     fun `a dismissed notification returns at the next turn, not before`() {
         startRide()
         app.gps.at(start)
@@ -286,6 +313,11 @@ class NavigationServiceTest {
         manager.cancel(RideNotifications.ONGOING_ID)
         dismissed.send()
         deliver(shadowOf(app).nextStartedService)
+
+        controller.get().onConfigurationChanged(Configuration(app.resources.configuration).apply {
+            orientation = Configuration.ORIENTATION_LANDSCAPE
+        })
+        assertNull(ongoing)
 
         val closer = GeoPoint(13.0590, 80.2540)
         app.gps.at(closer)

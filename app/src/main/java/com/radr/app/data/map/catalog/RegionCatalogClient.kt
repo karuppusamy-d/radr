@@ -1,5 +1,8 @@
 package com.radr.app.data.map.catalog
 
+import android.content.Context
+import com.radr.app.R
+import com.radr.app.i18n.AppLocales
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -45,16 +48,22 @@ class HttpRegionCatalogClient(
     baseUrl: String,
     private val httpClient: OkHttpClient = OkHttpClient(),
     private val authHeaders: RegionAuthHeadersProvider = RegionAuthHeadersProvider { emptyMap() },
+    private val context: Context? = null,
 ) : RegionCatalogClient {
 
     private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/')
+
+    private fun localized(): Context? = context?.let(AppLocales::localizedContext)
+
+    private fun unconfiguredMessage(): String =
+        localized()?.getString(R.string.region_catalog_unconfigured) ?: UNCONFIGURED_MESSAGE
 
     override val isRemoteConfigured: Boolean
         get() = normalizedBaseUrl.isNotEmpty()
 
     override suspend fun fetchCatalog(): Result<RegionCatalog> = withContext(Dispatchers.IO) {
         if (!isRemoteConfigured) {
-            return@withContext Result.failure(RegionBackendUnconfiguredException(UNCONFIGURED_MESSAGE))
+            return@withContext Result.failure(RegionBackendUnconfiguredException(unconfiguredMessage()))
         }
         runCatching {
             val body = executeGet("$normalizedBaseUrl/v1/regions/catalog")
@@ -64,7 +73,7 @@ class HttpRegionCatalogClient(
 
     override suspend fun fetchManifest(regionId: String): Result<RegionPackManifest> = withContext(Dispatchers.IO) {
         if (!isRemoteConfigured) {
-            return@withContext Result.failure(RegionBackendUnconfiguredException(UNCONFIGURED_MESSAGE))
+            return@withContext Result.failure(RegionBackendUnconfiguredException(unconfiguredMessage()))
         }
         runCatching {
             val body = executeGet("$normalizedBaseUrl/v1/regions/$regionId/manifest")
@@ -78,7 +87,7 @@ class HttpRegionCatalogClient(
         channel: UpdateCadence?,
     ): Result<RegionDownloadGrant> = withContext(Dispatchers.IO) {
         if (!isRemoteConfigured) {
-            return@withContext Result.failure(RegionBackendUnconfiguredException(UNCONFIGURED_MESSAGE))
+            return@withContext Result.failure(RegionBackendUnconfiguredException(unconfiguredMessage()))
         }
         runCatching {
             val payload = RegionCatalogJson.encodeDownloadUrlsRequest(
@@ -122,13 +131,20 @@ class HttpRegionCatalogClient(
     }
 
     private fun mapHttpError(code: Int, body: String): IOException {
+        val ctx = localized()
         if (code == 403 && body.contains(ERROR_PRO_MONTHLY_UPDATES, ignoreCase = true)) {
-            return ProMonthlyUpdatesRequiredException("Monthly map updates require Radr Pro (HTTP $code)")
+            val message = ctx?.getString(R.string.region_catalog_pro_updates, code)
+                ?: "Monthly map updates require Radr Pro (HTTP $code)"
+            return ProMonthlyUpdatesRequiredException(message)
         }
         if (code == 403 && (body.contains(ERROR_REGION_QUOTA, ignoreCase = true) || body.contains("quota", ignoreCase = true))) {
-            return RegionQuotaExceededException("Region download quota reached on server (HTTP $code)")
+            val message = ctx?.getString(R.string.region_catalog_quota_reached, code)
+                ?: "Region download quota reached on server (HTTP $code)"
+            return RegionQuotaExceededException(message)
         }
-        return RegionCatalogHttpException(code, "Region catalog request failed with HTTP $code")
+        val message = ctx?.getString(R.string.region_catalog_http_failed, code)
+            ?: "Region catalog request failed with HTTP $code"
+        return RegionCatalogHttpException(code, message)
     }
 
     companion object {
@@ -144,7 +160,12 @@ class CachingRegionCatalogClient(
     private val remote: RegionCatalogClient?,
     private val cacheFile: File,
     private val fallbackCatalog: RegionCatalog = BundledRegionCatalog.catalog,
+    private val context: Context? = null,
 ) : RegionCatalogClient {
+
+    private fun unconfiguredMessage(): String =
+        context?.let(AppLocales::localizedContext)?.getString(R.string.region_catalog_unconfigured)
+            ?: HttpRegionCatalogClient.UNCONFIGURED_MESSAGE
 
     override val isRemoteConfigured: Boolean
         get() = remote?.isRemoteConfigured == true
@@ -165,7 +186,7 @@ class CachingRegionCatalogClient(
     override suspend fun fetchManifest(regionId: String): Result<RegionPackManifest> {
         // A cached catalog is suitable for browsing, but its checksums may belong to an older build.
         val activeRemote = remote?.takeIf { it.isRemoteConfigured }
-            ?: return Result.failure(RegionBackendUnconfiguredException(HttpRegionCatalogClient.UNCONFIGURED_MESSAGE))
+            ?: return Result.failure(RegionBackendUnconfiguredException(unconfiguredMessage()))
         return activeRemote.fetchManifest(regionId)
     }
 
@@ -175,7 +196,7 @@ class CachingRegionCatalogClient(
         channel: UpdateCadence?,
     ): Result<RegionDownloadGrant> {
         val activeRemote = remote?.takeIf { it.isRemoteConfigured }
-            ?: return Result.failure(RegionBackendUnconfiguredException(HttpRegionCatalogClient.UNCONFIGURED_MESSAGE))
+            ?: return Result.failure(RegionBackendUnconfiguredException(unconfiguredMessage()))
         return activeRemote.requestDownloadGrant(regionId, fileNames, channel)
     }
 

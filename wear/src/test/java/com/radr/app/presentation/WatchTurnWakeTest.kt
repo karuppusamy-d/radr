@@ -1,5 +1,6 @@
 package com.radr.app.presentation
 
+import com.radr.app.R
 import com.radr.app.sidecar.WatchHudUiState
 import com.radr.app.sidecar.WatchScreenMode
 import com.radr.core.protocol.FreshnessState
@@ -196,11 +197,11 @@ class WatchTurnWakeTest {
 
     @Test
     fun alwaysOnNamesTheProblemInsteadOfShowingFrozenGuidance() {
-        assertNull(ambientNotice(riding(900)))
-        assertNull(ambientNotice(riding(900).copy(freshness = FreshnessState.DELAYED)))
-        assertEquals("GPS lost", ambientNotice(riding(900).copy(sessionState = SessionState.GPS_UNAVAILABLE)))
-        assertEquals("Reconnecting", ambientNotice(riding(900).copy(freshness = FreshnessState.STALE, showReconnectingBanner = true)))
-        assertEquals("Off route", ambientNotice(riding(900).copy(sessionState = SessionState.OFF_ROUTE)))
-        assertEquals("Rerouting", ambientNotice(riding(900).copy(sessionState = SessionState.REROUTING)))
+        assertNull(ambientNoticeRes(riding(900)))
+        assertNull(ambientNoticeRes(riding(900).copy(freshness = FreshnessState.DELAYED)))
+        assertEquals(R.string.status_gps_lost, ambientNoticeRes(riding(900).copy(sessionState = SessionState.GPS_UNAVAILABLE)))
+        assertEquals(R.string.ambient_reconnecting, ambientNoticeRes(riding(900).copy(freshness = FreshnessState.STALE, showReconnectingBanner = true)))
+        assertEquals(R.string.ambient_off_route, ambientNoticeRes(riding(900).copy(sessionState = SessionState.OFF_ROUTE)))
+        assertEquals(R.string.ambient_rerouting, ambientNoticeRes(riding(900).copy(sessionState = SessionState.REROUTING)))
     }
 }

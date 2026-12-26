@@ -61,9 +61,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.R
 import com.radr.app.data.account.AccountState
+import com.radr.app.data.account.AccountSyncBadge
 import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SyncScope
 import com.radr.app.ui.PasswordResetUiState
@@ -91,6 +94,8 @@ import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
 import com.radr.app.ui.components.SyncBadge
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.i18n.labelRes
+import com.radr.app.ui.i18n.titleRes
 
 data class AccountActions(
     val onSignInWithGoogle: () -> Unit,
@@ -129,7 +134,7 @@ fun AccountScreen(
             status = status,
             statusIsInfo = statusIsInfo,
             busy = busy,
-            backLabel = "Back to Account",
+            backLabel = stringResource(R.string.account_back_to_account),
             onSendResetEmail = actions.onSendPasswordReset,
             onVerifyCode = actions.onVerifyPasswordResetCode,
             onConfirmReset = actions.onConfirmPasswordReset,
@@ -151,25 +156,36 @@ fun AccountScreen(
         )
         return
     }
-    val synced = account.syncBadge == "Synced" || account.syncBadge == "Signed In"
+    val context = LocalContext.current
+    val synced = account.syncBadgeKind == AccountSyncBadge.SYNCED || account.syncBadgeKind == AccountSyncBadge.SIGNED_IN
     SurfaceGroup {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AvatarBadge(account.initials, size = 48)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(account.displayName ?: account.email ?: "Radr rider", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        account.displayName ?: account.email ?: stringResource(R.string.account_default_rider_name),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                     account.email?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    val badge = account.lastSyncEpochMs?.let { "Synced: ${RadrFormat.clock(it)}" } ?: account.syncBadge
+                    val badge = account.lastSyncEpochMs?.let {
+                        stringResource(R.string.account_badge_synced_time, RadrFormat.clock(context, it))
+                    } ?: stringResource(account.syncBadgeKind.labelRes())
                     SyncBadge(badge, if (synced) SyncTone.OK else SyncTone.QUEUED, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.onSyncNow, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (account.lastSyncEpochMs != null) "Sync Now" else "Sync") }
-                OutlinedButton(onClick = actions.onSignOut, modifier = Modifier.weight(1f)) { Text("Sign Out") }
+                Button(onClick = actions.onSyncNow, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(if (account.lastSyncEpochMs != null) R.string.account_sync_now else R.string.account_sync))
+                }
+                OutlinedButton(onClick = actions.onSignOut, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.account_sign_out))
+                }
             }
             if (account.onlineSessionEnded) {
                 Text(
-                    "Your online sign-in has ended. Sign in again to use online search, online routes and map downloads. Everything on this phone still works.",
+                    stringResource(R.string.account_session_ended),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -204,11 +220,11 @@ fun AccountScreen(
         )
     }
 
-    SectionHeading("Sync Controls")
+    SectionHeading(stringResource(R.string.account_section_sync_controls))
     SurfaceGroup {
         RadrListItem(
-            title = "Auto-Sync on Wi-Fi / 5G",
-            subtitle = "Queues changes automatically while offline",
+            title = stringResource(R.string.account_auto_sync_title),
+            subtitle = stringResource(R.string.account_auto_sync_subtitle),
             onClick = { actions.onAutoSync(!account.autoSync) },
             trailing = { Switch(checked = account.autoSync, onCheckedChange = actions.onAutoSync) },
         )
@@ -216,7 +232,7 @@ fun AccountScreen(
             GroupDivider()
             val enabled = scope in account.enabledScopes
             RadrListItem(
-                title = scope.title,
+                title = stringResource(scope.titleRes()),
                 subtitle = scopeDetails[scope],
                 onClick = { actions.onScope(scope, !enabled) },
                 trailing = { Switch(checked = enabled, onCheckedChange = { actions.onScope(scope, it) }) },
@@ -240,11 +256,19 @@ private fun SignedOutAccount(
     SurfaceGroup {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (isGuest) "Guest Mode Active" else "Local-First Riding", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                SyncBadge(if (isGuest) "Guest" else "Local Only", SyncTone.GUEST)
+                Text(
+                    stringResource(if (isGuest) R.string.account_guest_mode_active else R.string.account_local_first_riding),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                SyncBadge(
+                    stringResource(if (isGuest) R.string.account_badge_guest else R.string.account_badge_local_only),
+                    SyncTone.GUEST,
+                )
             }
             Text(
-                "Offline maps, saved places, themes, and the watch HUD run locally without an account. Sign in with Google or a verified email to link your rider account.",
+                stringResource(R.string.account_signed_out_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -281,7 +305,7 @@ private fun SignedOutAccount(
                 .fillMaxWidth()
                 .height(48.dp),
         ) {
-            Text("Continue as Guest", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.account_continue_as_guest), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -347,7 +371,7 @@ fun AuthGateScreen(
                         onClick = onContinueAsGuest,
                         enabled = !busy,
                     ) {
-                        Text("Skip for now", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_skip_for_now), fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -366,7 +390,7 @@ fun AuthGateScreen(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.ic_radr_apex),
-                            contentDescription = "Radr",
+                            contentDescription = stringResource(R.string.app_name),
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
@@ -379,7 +403,7 @@ fun AuthGateScreen(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                     ) {
                         Text(
-                            text = "OFFLINE-FIRST RIDER HUD",
+                            text = stringResource(R.string.auth_badge_offline_first),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
@@ -389,13 +413,13 @@ fun AuthGateScreen(
                     }
 
                     Text(
-                        text = "Welcome to Radr",
+                        text = stringResource(R.string.auth_welcome_title),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "Offline navigation for motorcycles and bikes with a high-contrast Wear OS sidecar HUD.",
+                        text = stringResource(R.string.auth_welcome_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -431,7 +455,7 @@ fun AuthGateScreen(
                         .fillMaxWidth()
                         .height(48.dp),
                 ) {
-                    Text("Continue as Guest", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.account_continue_as_guest), fontWeight = FontWeight.SemiBold)
                 }
 
                 Row(
@@ -446,7 +470,7 @@ fun AuthGateScreen(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "The map, saved places and Watch HUD work without an account. Downloading a region needs one.",
+                        text = stringResource(R.string.auth_guest_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -525,7 +549,7 @@ private fun AuthMethodsPanel(
         ) {
             HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
             Text(
-                text = "or with email",
+                text = stringResource(R.string.auth_or_with_email),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -583,7 +607,7 @@ private fun EmailVerificationCard(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Verify your email", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.auth_verify_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         pending.email,
                         style = MaterialTheme.typography.bodySmall,
@@ -594,7 +618,7 @@ private fun EmailVerificationCard(
             }
 
             Text(
-                "Open the verification link in your inbox (or tap it to return straight to Radr). Your account stays locked until your email is verified.",
+                stringResource(R.string.auth_verify_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -609,9 +633,9 @@ private fun EmailVerificationCard(
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                     Spacer(Modifier.width(10.dp))
-                    Text("Checking...", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auth_checking), fontWeight = FontWeight.SemiBold)
                 } else {
-                    Text("I've verified my email", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.auth_ive_verified), fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -621,14 +645,14 @@ private fun EmailVerificationCard(
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Resend email")
+                    Text(stringResource(R.string.auth_resend_email))
                 }
                 OutlinedButton(
                     onClick = onCancel,
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Use another")
+                    Text(stringResource(R.string.auth_use_another))
                 }
             }
 
@@ -636,7 +660,7 @@ private fun EmailVerificationCard(
                 onClick = { showCodeField = !showCodeField },
                 modifier = Modifier.align(Alignment.Start),
             ) {
-                Text(if (showCodeField) "Hide verification link/code input" else "Paste verification link or code in-app")
+                Text(stringResource(if (showCodeField) R.string.auth_hide_code_input else R.string.auth_paste_code_input))
             }
 
             AnimatedVisibility(visible = showCodeField) {
@@ -644,8 +668,8 @@ private fun EmailVerificationCard(
                     OutlinedTextField(
                         value = codeInput,
                         onValueChange = { codeInput = it.take(512) },
-                        label = { Text("Verification link or code") },
-                        placeholder = { Text("Paste link from email") },
+                        label = { Text(stringResource(R.string.auth_verification_code_label)) },
+                        placeholder = { Text(stringResource(R.string.auth_verification_code_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -654,7 +678,7 @@ private fun EmailVerificationCard(
                         enabled = !busy && codeInput.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Verify in-app")
+                        Text(stringResource(R.string.auth_verify_in_app))
                     }
                 }
             }
@@ -672,7 +696,7 @@ private fun InAppPasswordResetCard(
     status: String?,
     statusIsInfo: Boolean,
     busy: Boolean,
-    backLabel: String = "Back to Sign In",
+    backLabel: String = stringResource(R.string.account_back_to_sign_in),
     onSendResetEmail: (email: String) -> Unit,
     onVerifyCode: (rawLinkOrCode: String) -> Unit,
     onConfirmReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
@@ -722,17 +746,17 @@ private fun InAppPasswordResetCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (inConfirmStep) "Set new password" else "Reset your password",
+                        stringResource(if (inConfirmStep) R.string.auth_reset_set_new_title else R.string.auth_reset_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         if (state.codeVerified && state.email.isNotBlank()) {
-                            "Verified reset for ${state.email}"
+                            stringResource(R.string.auth_reset_verified_for, state.email)
                         } else if (inConfirmStep) {
-                            "Complete the reset directly inside Radr"
+                            stringResource(R.string.auth_reset_complete_in_app)
                         } else {
-                            "We'll email a reset link you can open right back in Radr"
+                            stringResource(R.string.auth_reset_email_hint)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -744,8 +768,8 @@ private fun InAppPasswordResetCard(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it.take(254) },
-                    label = { Text("Email address") },
-                    placeholder = { Text("rider@example.com") },
+                    label = { Text(stringResource(R.string.auth_email_label)) },
+                    placeholder = { Text(stringResource(R.string.auth_email_placeholder)) },
                     leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
@@ -771,15 +795,15 @@ private fun InAppPasswordResetCard(
                     if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(10.dp))
-                        Text("Sending...", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_sending), fontWeight = FontWeight.SemiBold)
                     } else {
-                        Text("Send reset email", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_send_reset_email), fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { enterCodeManually = true }, enabled = !busy) {
-                        Text("I have a reset link/code")
+                        Text(stringResource(R.string.auth_have_reset_code))
                     }
                     TextButton(onClick = onBackToSignIn, enabled = !busy) {
                         Text(backLabel)
@@ -790,13 +814,13 @@ private fun InAppPasswordResetCard(
                     OutlinedTextField(
                         value = codeInput,
                         onValueChange = { codeInput = it.take(512) },
-                        label = { Text("Reset link or code from email") },
-                        placeholder = { Text("Open link in Radr or paste here") },
+                        label = { Text(stringResource(R.string.auth_reset_code_label)) },
+                        placeholder = { Text(stringResource(R.string.auth_reset_code_placeholder)) },
                         singleLine = true,
                         trailingIcon = {
                             if (codeInput.isNotBlank()) {
                                 TextButton(onClick = { onVerifyCode(codeInput) }, enabled = !busy) {
-                                    Text("Check")
+                                    Text(stringResource(R.string.auth_check))
                                 }
                             }
                         },
@@ -809,14 +833,14 @@ private fun InAppPasswordResetCard(
                 OutlinedTextField(
                     value = newPassword,
                     onValueChange = { newPassword = it.take(128) },
-                    label = { Text("New password") },
+                    label = { Text(stringResource(R.string.auth_new_password_label)) },
                     leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     supportingText = if (newPassword.isNotEmpty() && newPassword.length < 6) {
-                        { Text("At least 6 characters") }
+                        { Text(stringResource(R.string.auth_password_min_length)) }
                     } else {
                         null
                     },
@@ -824,7 +848,7 @@ private fun InAppPasswordResetCard(
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
                                 imageVector = if (showPassword) RadrIcons.EyeOff else RadrIcons.Eye,
-                                contentDescription = if (showPassword) "Hide password" else "Show password",
+                                contentDescription = stringResource(if (showPassword) R.string.auth_hide_password else R.string.auth_show_password),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -835,12 +859,12 @@ private fun InAppPasswordResetCard(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it.take(128) },
-                    label = { Text("Confirm new password") },
+                    label = { Text(stringResource(R.string.auth_confirm_new_password_label)) },
                     leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     isError = !passwordsMatch,
                     supportingText = if (!passwordsMatch) {
-                        { Text("Passwords do not match") }
+                        { Text(stringResource(R.string.auth_passwords_no_match)) }
                     } else {
                         null
                     },
@@ -868,16 +892,16 @@ private fun InAppPasswordResetCard(
                     if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(10.dp))
-                        Text("Updating password...", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_updating_password), fontWeight = FontWeight.SemiBold)
                     } else {
-                        Text("Update Password", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.auth_update_password), fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (resendTargetEmail.isNotBlank()) {
                         TextButton(onClick = { onSendResetEmail(resendTargetEmail) }, enabled = !busy) {
-                            Text("Resend email")
+                            Text(stringResource(R.string.auth_resend_email))
                         }
                     } else {
                         Spacer(Modifier.width(1.dp))
@@ -920,7 +944,7 @@ private fun GoogleSignInButton(
             GoogleGMark(modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Text(
-                text = "Continue with Google",
+                text = stringResource(R.string.auth_continue_with_google),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1048,7 +1072,7 @@ private fun FirebaseEmailPasswordCard(
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it.take(64) },
-                    label = { Text("Rider name (optional)") },
+                    label = { Text(stringResource(R.string.auth_rider_name_optional)) },
                     leadingIcon = { Icon(RadrIcons.User, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -1063,8 +1087,8 @@ private fun FirebaseEmailPasswordCard(
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it.take(254) },
-                label = { Text("Email address") },
-                placeholder = { Text("rider@example.com") },
+                label = { Text(stringResource(R.string.auth_email_label)) },
+                placeholder = { Text(stringResource(R.string.auth_email_placeholder)) },
                 leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -1075,7 +1099,7 @@ private fun FirebaseEmailPasswordCard(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it.take(128) },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.auth_password_label)) },
                 leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1088,7 +1112,7 @@ private fun FirebaseEmailPasswordCard(
                     onDone = { submit() },
                 ),
                 supportingText = if (createMode && password.isNotEmpty() && password.length < 6) {
-                    { Text("At least 6 characters") }
+                    { Text(stringResource(R.string.auth_password_min_length)) }
                 } else {
                     null
                 },
@@ -1096,7 +1120,7 @@ private fun FirebaseEmailPasswordCard(
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
                             imageVector = if (showPassword) RadrIcons.EyeOff else RadrIcons.Eye,
-                            contentDescription = if (showPassword) "Hide password" else "Show password",
+                            contentDescription = stringResource(if (showPassword) R.string.auth_hide_password else R.string.auth_show_password),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1113,14 +1137,14 @@ private fun FirebaseEmailPasswordCard(
                     OutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it.take(128) },
-                        label = { Text("Confirm password") },
+                        label = { Text(stringResource(R.string.auth_confirm_password_label)) },
                         leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         singleLine = true,
                         isError = !passwordsMatch,
                         supportingText = if (!passwordsMatch) {
-                            { Text("Passwords do not match") }
+                            { Text(stringResource(R.string.auth_passwords_no_match)) }
                         } else {
-                            { Text("We'll email a verification link before activating your account") }
+                            { Text(stringResource(R.string.auth_signup_verify_note)) }
                         },
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -1143,7 +1167,7 @@ private fun FirebaseEmailPasswordCard(
                         },
                         enabled = !busy,
                     ) {
-                        Text("Forgot password?")
+                        Text(stringResource(R.string.auth_forgot_password))
                     }
                 }
             }
@@ -1162,9 +1186,15 @@ private fun FirebaseEmailPasswordCard(
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(if (createMode) "Creating account..." else "Signing in...", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(if (createMode) R.string.auth_creating_account else R.string.auth_signing_in),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 } else {
-                    Text(if (createMode) "Create Account" else "Sign In", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(if (createMode) R.string.auth_create_account else R.string.auth_sign_in),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 
@@ -1177,12 +1207,9 @@ private fun FirebaseEmailPasswordCard(
             }
 
             if (!firebaseConfigured || !googleSignInConfigured) {
-                val hint = when {
-                    !firebaseConfigured ->
-                        "Firebase is not configured in this build. Use Guest mode or add FIREBASE_WEB_API_KEY and FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties."
-                    else ->
-                        "Add FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties to enable Sign in with Google."
-                }
+                val hint = stringResource(
+                    if (!firebaseConfigured) R.string.auth_firebase_not_configured else R.string.auth_google_not_configured,
+                )
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1230,13 +1257,13 @@ private fun AuthModeSwitcher(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AuthModeTab(
-                label = "Sign In",
+                label = stringResource(R.string.auth_sign_in),
                 selected = !createMode,
                 onClick = { onSelect(false) },
                 modifier = Modifier.weight(1f),
             )
             AuthModeTab(
-                label = "Create Account",
+                label = stringResource(R.string.auth_create_account),
                 selected = createMode,
                 onClick = { onSelect(true) },
                 modifier = Modifier.weight(1f),

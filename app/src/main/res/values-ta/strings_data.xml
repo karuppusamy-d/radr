@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account, auth, and sync -->
+    <string name="account_scope_saved_pins">சேமித்த பின்கள் &amp; வழித்தடங்கள்</string>
+    <string name="account_scope_themes_layers">தனிப்பயன் தீம்கள் &amp; வரைபட அடுக்குகள்</string>
+    <string name="account_scope_rider_watch_prefs">ஓட்டுநர் &amp; வாட்ச் HUD விருப்பங்கள்</string>
+    <string name="account_scope_ride_history">பயண வரலாற்றுப் பதிவு</string>
+
+    <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
+
+    <string name="account_cloud_unconfigured">இந்தப் பதிப்பில் கிளவுட் ஒத்திசைவு அமைக்கப்படவில்லை. Radr அனைத்தையும் இந்தச் சாதனத்திலேயே வைத்திருக்கும்.</string>
+    <string name="account_invalid_email">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்</string>
+    <string name="account_weak_password">கடவுச்சொல் குறைந்தது 6 எழுத்துகளாக இருக்க வேண்டும்</string>
+    <string name="account_sign_in_first">இந்தச் சாதனத்தை ஒத்திசைக்க உள்நுழையவும்</string>
+    <string name="account_no_pending_verification">உங்கள் மின்னஞ்சலைச் சரிபார்க்க முதலில் உள்நுழையவும் அல்லது கணக்கை உருவாக்கவும்.</string>
+    <string name="account_invalid_action_code">உங்கள் Firebase மின்னஞ்சலில் உள்ள முழு இணைப்பையோ குறியீட்டையோ ஒட்டவும்.</string>
+    <string name="account_generic_failure">ஏதோ தவறு நடந்துவிட்டது. உங்கள் தரவு இன்னும் இந்தச் சாதனத்திலேயே உள்ளது.</string>
+    <string name="account_verification_resent">%1$s க்கு சரிபார்ப்பு மின்னஞ்சல் மீண்டும் அனுப்பப்பட்டது. உங்கள் இன்பாக்ஸ் அல்லது ஸ்பேம் கோப்புறையைச் சரிபார்க்கவும்.</string>
+    <string name="account_email_not_verified_yet">மின்னஞ்சல் இன்னும் சரிபார்க்கப்படவில்லை. %1$s இல் உள்ள இணைப்பைத் திறந்து மீண்டும் தட்டவும்.</string>
+    <string name="account_your_email">உங்கள் மின்னஞ்சல்</string>
+    <string name="account_email_verified">%1$s சரிபார்க்கப்பட்டது! உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல் மூலம் உள்நுழையவும்.</string>
+    <string name="account_password_reset_sent">%1$s க்கு மீட்டமைப்பு மின்னஞ்சல் அனுப்பப்பட்டது. Radr க்குத் திரும்ப இணைப்பைத் திறக்கவும் அல்லது கீழே இணைப்பை/குறியீட்டை ஒட்டவும்.</string>
+    <string name="account_password_updated">கடவுச்சொல் புதுப்பிக்கப்பட்டது! புதிய கடவுச்சொல்லுடன் உள்நுழையவும்.</string>
+    <string name="account_verification_link_sent">%1$s க்கு சரிபார்ப்பு இணைப்பை அனுப்பியுள்ளோம். உள்நுழைவதை முடிக்க மின்னஞ்சலைச் சரிபார்க்கவும்.</string>
+    <string name="account_verify_before_signin">உள்நுழைவதற்கு முன் %1$s ஐச் சரிபார்க்கவும். கீழே சரிபார்ப்பு மின்னஞ்சலை மீண்டும் அனுப்பலாம்.</string>
+
+    <string name="firebase_not_configured">இந்தப் பதிப்பில் Firebase Auth அமைக்கப்படவில்லை (FIREBASE_WEB_API_KEY இல்லை). ஆஃப்லைனில் Radr ஐப் பயன்படுத்த விருந்தினராகத் தொடரவும்.</string>
+    <string name="firebase_google_not_configured">இந்தப் பதிப்பில் Google உள்நுழைவு அமைக்கப்படவில்லை (FIREBASE_GOOGLE_WEB_CLIENT_ID இல்லை). மின்னஞ்சல் உள்நுழைவு அல்லது விருந்தினர் பயன்முறையைப் பயன்படுத்தவும்.</string>
+    <string name="firebase_network_error">Firebase Auth உடன் தொடர்பு கொள்ள முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்க்கவும் அல்லது விருந்தினராகத் தொடரவும்.</string>
+    <string name="firebase_generic_auth_error">அங்கீகாரம் தோல்வியடைந்தது. உங்கள் விவரங்களைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="firebase_invalid_code_error">தவறான அல்லது காலாவதியான இணைப்பு/குறியீடு. மின்னஞ்சலில் உள்ள சமீபத்திய இணைப்பை நகலெடுக்கவும்.</string>
+    <string name="firebase_session_expired_error">உங்கள் சரிபார்ப்பு அமர்வு காலாவதியானது. தொடர மீண்டும் உள்நுழையவும்.</string>
+    <string name="firebase_error_wrong_credentials">மின்னஞ்சல் அல்லது கடவுச்சொல் தவறானது.</string>
+    <string name="firebase_error_email_exists">இந்த மின்னஞ்சலுடன் ஏற்கெனவே ஒரு கணக்கு உள்ளது. அதற்குப் பதிலாக உள்நுழையவும்.</string>
+    <string name="firebase_error_invalid_email">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.</string>
+    <string name="firebase_error_weak_password">கடவுச்சொல் குறைந்தது 6 எழுத்துகளாக இருக்க வேண்டும்.</string>
+    <string name="firebase_error_user_disabled">இந்தக் கணக்கு முடக்கப்பட்டுள்ளது.</string>
+    <string name="firebase_error_too_many_attempts">மிக அதிக முயற்சிகள். சற்று காத்திருந்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="firebase_error_operation_not_allowed">இந்த உள்நுழைவு முறை Firebase Authentication இல் இன்னும் இயக்கப்படவில்லை.</string>
+    <string name="firebase_error_invalid_idp">Google உள்நுழைவை Firebase ஆல் சரிபார்க்க முடியவில்லை. உங்கள் Google வழங்குநர் மற்றும் Web Client ID அமைப்பைச் சரிபார்க்கவும்.</string>
+    <string name="firebase_error_account_exists_different_cred">இந்த மின்னஞ்சலுடன் வேறொரு உள்நுழைவு முறையில் ஏற்கெனவே கணக்கு உள்ளது.</string>
+    <string name="firebase_error_expired_oob">இந்த இணைப்பு அல்லது குறியீடு காலாவதியாகிவிட்டது. புதிய மின்னஞ்சலைக் கேட்டு மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="firebase_error_invalid_oob">தவறான அல்லது ஏற்கெனவே பயன்படுத்திய குறியீடு. உங்கள் மின்னஞ்சலில் உள்ள சமீபத்திய இணைப்பையோ குறியீட்டையோ நகலெடுக்கவும்.</string>
+
+    <string name="google_signin_not_configured">இந்தப் பதிப்பில் Google உள்நுழைவு அமைக்கப்படவில்லை. local.properties இல் FIREBASE_GOOGLE_WEB_CLIENT_ID சேர்க்கவும் (docs/firebase-setup.md ஐப் பார்க்கவும்).</string>
+    <string name="google_signin_unable_to_open">இந்தத் திரையிலிருந்து Google உள்நுழைவைத் திறக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும் அல்லது மின்னஞ்சலைப் பயன்படுத்தவும்.</string>
+    <string name="google_signin_unexpected_credential">Google உள்நுழைவு எதிர்பாராத சான்றை வழங்கியது. மின்னஞ்சல் உள்நுழைவு அல்லது விருந்தினர் பயன்முறையை முயற்சிக்கவும்.</string>
+    <string name="google_signin_no_account">இந்தச் சாதனத்தில் Google கணக்கு இல்லை. Android அமைப்புகளில் ஒன்றைச் சேர்க்கவும் அல்லது மின்னஞ்சலில் உள்நுழையவும்.</string>
+    <string name="google_signin_unavailable">இந்தச் சாதனத்தில் Google உள்நுழைவு கிடைக்கவில்லை. மின்னஞ்சல் உள்நுழைவைப் பயன்படுத்தவும் அல்லது விருந்தினராகத் தொடரவும்.</string>
+    <string name="google_signin_token_invalid">Google கணக்கு டோக்கனைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="google_signin_incomplete">Google உள்நுழைவை முடிக்க முடியவில்லை. உங்கள் Firebase SHA-1 மற்றும் Web Client ID ஐச் சரிபார்க்கவும் அல்லது மின்னஞ்சலை முயற்சிக்கவும்.</string>
+    <string name="google_signin_failed">Google உள்நுழைவு தோல்வியடைந்தது. உங்கள் இணைப்பைச் சரிபார்க்கவும் அல்லது விருந்தினராகத் தொடரவும்.</string>
+
+    <string name="proxy_online_unavailable">இந்தப் பதிப்பில் ஆன்லைன் அணுகல் கிடைக்கவில்லை.</string>
+    <string name="proxy_verify_failed">ஆன்லைன் அணுகலைச் சரிபார்க்க முடியவில்லை. பின்னர் மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="session_sign_in_again">ஆன்லைன் சேவைகளைப் பயன்படுத்த மீண்டும் உள்நுழையவும்.</string>
+
+    <!-- Geocoding and place types -->
+    <string name="geocode_no_coordinates">இந்த இடத்திற்கு ஆயத்தொலைவுகள் இல்லை</string>
+    <string name="geocode_trial_quota_exceeded">இந்த மாதத்திற்கான உங்கள் இலவச ஆன்லைன் கோரிக்கைகள் அனைத்தையும் பயன்படுத்திவிட்டீர்கள்.</string>
+    <string name="geocode_rate_limit_exceeded">மிக அதிக ஆன்லைன் கோரிக்கைகள். ஒரு நிமிடம் காத்திருந்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="geocode_http_failed">Pelias புவிக்குறியீடாக்கல் தோல்வியடைந்தது (HTTP %1$d)</string>
+    <string name="geocode_place_lookup_no_coords">இடத் தேடல் ஆயத்தொலைவுகளை வழங்கவில்லை</string>
+    <string name="pmtiles_no_offline_map">இந்தப் பகுதியை உள்ளடக்கிய ஆஃப்லைன் வரைபடம் இல்லை</string>
+
+    <string name="place_type_street">தெரு</string>
+    <string name="place_type_address">முகவரி</string>
+    <string name="place_type_atm">ஏடிஎம்</string>
+    <string name="place_type_place">இடம்</string>
+    <string name="place_type_fuel">எரிபொருள் நிலையம்</string>
+    <string name="place_type_charging_station">சார்ஜிங் நிலையம்</string>
+    <string name="place_type_hospital">மருத்துவமனை</string>
+    <string name="place_type_police">காவல் நிலையம்</string>
+    <string name="place_type_toilets">கழிப்பறைகள்</string>
+    <string name="place_type_restaurant">உணவகம்</string>
+    <string name="place_type_cafe">கஃபே</string>
+    <string name="place_type_fast_food">துரித உணவு</string>
+    <string name="place_type_food_court">உணவகம் கூடம்</string>
+    <string name="place_type_hotel">ஹோட்டல்</string>
+    <string name="place_type_motel">மோட்டல்</string>
+    <string name="place_type_guest_house">விருந்தினர் மாளிகை</string>
+    <string name="place_type_hostel">விடுதி</string>
+    <string name="place_type_parking">வாகன நிறுத்தம்</string>
+    <string name="place_type_bank">வங்கி</string>
+    <string name="place_type_pharmacy">மருந்தகம்</string>
+    <string name="place_type_clinic">மருத்துவக் கூடம்</string>
+    <string name="place_type_station">ரயில் நிலையம்</string>
+    <string name="place_type_bus_station">பேருந்து நிலையம்</string>
+    <string name="place_type_aerodrome">விமான நிலையம்</string>
+    <string name="place_type_supermarket">பல்பொருள் அங்காடி</string>
+    <string name="place_type_convenience">மளிகைக் கடை</string>
+    <string name="place_type_motorcycle_repair">மோட்டார்சைக்கிள் பழுதுபார்ப்பு</string>
+    <string name="place_type_bicycle_repair">சைக்கிள் பழுதுபார்ப்பு</string>
+    <string name="place_type_viewpoint">காட்சி முனை</string>
+    <string name="place_type_camp_site">முகாம் தளம்</string>
+    <string name="place_type_drinking_water">குடிநீர்</string>
+    <string name="place_type_post_office">அஞ்சலகம்</string>
+    <string name="place_type_library">நூலகம்</string>
+    <string name="place_type_school">பள்ளி</string>
+    <string name="place_type_place_of_worship">வழிபாட்டுத் தலம்</string>
+    <string name="place_type_park">பூங்கா</string>
+    <string name="place_type_suburb">புறநகர்</string>
+    <string name="place_type_neighbourhood">பகுதி</string>
+    <string name="place_type_locality">ஊர்</string>
+    <string name="place_type_town">நகரம்</string>
+    <string name="place_type_village">கிராமம்</string>
+    <string name="place_type_city">மாநகரம்</string>
+    <string name="place_subtitle_context_pair">%1$s, %2$s</string>
+    <string name="place_subtitle_distance_pair">%1$s - %2$s</string>
+    <string name="place_subtitle_offline_suffix">%1$s (ஆஃப்லைன்)</string>
+    <string name="place_subtitle_offline_map_suffix">%1$s (ஆஃப்லைன் வரைபடம்)</string>
+
+    <!-- Nearby places -->
+    <string name="nearby_fuel_label">எரிபொருள்</string>
+    <string name="nearby_fuel_plural">எரிபொருள் நிலையங்கள்</string>
+    <string name="nearby_charging_label">சார்ஜிங்</string>
+    <string name="nearby_charging_plural">சார்ஜிங் நிலையங்கள்</string>
+    <string name="nearby_hospital_label">மருத்துவமனை</string>
+    <string name="nearby_hospital_plural">மருத்துவமனைகள்</string>
+    <string name="nearby_police_label">காவல்</string>
+    <string name="nearby_police_plural">காவல் நிலையங்கள்</string>
+    <string name="nearby_toilets_label">கழிப்பறைகள்</string>
+    <string name="nearby_toilets_plural">கழிப்பறைகள்</string>
+    <string name="nearby_error_location_off">அருகிலுள்ள %1$s கண்டறிய இருப்பிடத்தை இயக்கவும்.</string>
+    <string name="nearby_error_region_missing">உங்களுக்கு அருகிலுள்ள %1$s கண்டறிய ஆஃப்லைன் வரைபடங்களில் இந்தப் பகுதியைப் பதிவிறக்கவும்.</string>
+    <string name="nearby_error_read_failed">நிறுவப்பட்ட வரைபடங்களிலிருந்து %1$s விவரங்களைப் படிக்க முடியவில்லை. பகுதியை மீண்டும் பதிவிறக்க முயற்சிக்கவும்.</string>
+
+    <!-- Region catalog and downloads -->
+    <string name="region_catalog_unconfigured">இந்தப் பதிப்பில் பகுதிப் பதிவிறக்க சேவையகம் அமைக்கப்படவில்லை. நீங்கள் இன்னும் .pmtiles ஐக் கைமுறையாக இறக்குமதி செய்யலாம்.</string>
+    <string name="region_catalog_pro_updates">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு Radr Pro தேவை (HTTP %1$d)</string>
+    <string name="region_catalog_quota_reached">சேவையகத்தில் பகுதிப் பதிவிறக்க வரம்பை எட்டிவிட்டது (HTTP %1$d)</string>
+    <string name="region_catalog_http_failed">பகுதிப் பட்டியல் கோரிக்கை தோல்வியடைந்தது (HTTP %1$d)</string>
+    <plurals name="region_download_quota_gate">
+        <item quantity="one">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்பு கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது Radr Pro க்கு மேம்படுத்தவும்.</item>
+        <item quantity="other">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்புகள் கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது Radr Pro க்கு மேம்படுத்தவும்.</item>
+    </plurals>
+    <string name="region_download_update_locked">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு Radr Pro தேவை. உங்கள் அடுத்த இலவச காலாண்டுப் புதுப்பிப்பு %1$s அன்று திறக்கும்.</string>
+    <string name="region_download_insufficient_storage">%1$s க்குப் போதிய சேமிப்பிடம் இல்லை (%2$s தேவை, %3$s காலியாக உள்ளது).</string>
+    <string name="region_download_failed">பதிவிறக்கம் தோல்வியடைந்தது</string>
+    <string name="region_download_missing_manifest">பகுதி மேனிஃபெஸ்ட் தரவு இல்லை</string>
+    <string name="region_download_invalid_manifest">தவறான பகுதி மேனிஃபெஸ்ட்</string>
+    <string name="region_download_failed_generic">பகுதிப் பதிவிறக்கம் தோல்வியடைந்தது</string>
+    <string name="region_download_build_changed">பகுதிப் பதிப்பு மாறிவிட்டது. தற்போதைய மேனிஃபெஸ்டைப் பெற மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="region_download_file_changed">பகுதிக் கோப்பு மாறிவிட்டது. தற்போதைய மேனிஃபெஸ்டைப் பெற மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="region_download_missing_url">%1$s க்கான பதிவிறக்க அனுமதியில் URL இல்லை</string>
+    <string name="region_download_replace_failed">தற்காலிகக் கோப்பு %1$s ஐ மாற்ற முடியவில்லை</string>
+    <string name="region_download_verify_failed">சோதனையில் %1$s ஐச் சரிபார்க்கப்பட்டதாகக் குறிக்க முடியவில்லை</string>
+    <string name="region_download_manifest_mismatch">மேனிஃபெஸ்ட் %1$s உடன் பொருந்தவில்லை</string>
+    <string name="region_download_grant_mismatch">அனுமதி %1$s உடன் பொருந்தவில்லை</string>
+
+    <!-- Saved place lists -->
+    <string name="saved_list_favorites">விருப்பமானவை</string>
+    <string name="saved_list_weekend_rides">வார இறுதிப் பயணங்கள்</string>
+    <string name="saved_list_pit_stops">இடைநிறுத்தங்கள்</string>
+
+    <!-- GPX codec -->
+    <string name="gpx_default_ride_name">Radr பயணம்</string>
+    <string name="gpx_error_too_large">GPX கோப்பு 8 MB ஐ விடப் பெரியது</string>
+    <string name="gpx_error_doctype">DOCTYPE கொண்ட GPX கோப்புகள் ஆதரிக்கப்படவில்லை</string>
+    <string name="gpx_error_not_gpx">இது GPX கோப்பு அல்ல</string>
+    <string name="gpx_error_malformed">சிதைந்த GPX கோப்பு</string>
+    <string name="gpx_error_read_failed">GPX கோப்பைப் படிக்க முடியவில்லை</string>
+    <string name="gpx_error_external_entities">GPX கோப்புகளில் வெளிப்புற உறுப்புகளுக்கு அனுமதி இல்லை</string>
+
+    <!-- Play Billing -->
+    <string name="billing_timed_out">Google Play நேரம் முடிந்தது</string>
+    <string name="billing_unavailable">Google Play கிடைக்கவில்லை</string>
+    <string name="billing_checkout_failed">Google Play கட்டணம் தோல்வியடைந்தது</string>
+    <string name="billing_checkout_open">கட்டணத் திரை ஏற்கெனவே திறந்துள்ளது</string>
+    <string name="billing_verified_rider_required">சரிபார்க்கப்பட்ட ஓட்டுநர் கணக்கும் Google Play உம் தேவை</string>
+    <string name="billing_inventory_stale">Google Play விலைப்பட்டியல் புதுப்பிக்கப்படவில்லை</string>
+    <string name="billing_verification_unavailable">Google Play சரிபார்ப்பு கிடைக்கவில்லை</string>
+    <string name="billing_no_free_purchase">இலவசத் திட்டத்திற்குக் கொள்முதல் இல்லை</string>
+
+    <!-- Map layer settings -->
+    <!-- Map overlay, theme mode, seed, basemap source, and tile server kind strings live in strings_settings_studio.xml. -->
+
+    <string name="map_base_style_oled_title">OLED ஸ்டெல்த்</string>
+    <string name="map_base_style_oled_desc">அடர் கருப்புப் பின்னணியில் தீம் வண்ணங்கள்</string>
+    <string name="map_base_style_slate_title">ஸ்லேட் இரவு</string>
+    <string name="map_base_style_slate_desc">நீல-சாம்பல் இரவு வண்ணங்கள்</string>
+    <string name="map_base_style_day_title">பகல் மாறுபாடு</string>
+    <string name="map_base_style_day_desc">கடும் வெயிலுக்கான வெளிர் வரைபடம்</string>
+
+    <string name="map_preset_stealth_hud">ஸ்டெல்த் HUD</string>
+    <string name="map_preset_moto_touring">மோட்டோ டூரிங்</string>
+    <string name="map_preset_urban_bike">நகர்ப்புற சைக்கிள்</string>
+    <string name="map_preset_daylight">பகல்நேரம்</string>
+
+    <string name="basemap_custom_pmtiles_fallback">தனிப்பயன் PMTiles</string>
+    <string name="basemap_custom_tile_server_fallback">தனிப்பயன் டைல் சேவையகம்</string>
+</resources>

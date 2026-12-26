@@ -1,5 +1,6 @@
 package com.radr.app.sidecar
 
+import com.radr.app.R
 import com.radr.app.presentation.shouldKeepScreenOn
 import com.radr.core.protocol.CorridorLine
 import com.radr.core.protocol.CorridorPayload
@@ -932,6 +933,6 @@ class WatchSidecarStoreTest {
         assertNull(cue)
         assertEquals(SessionState.FREE_ROAM, store.uiState.value.sessionState)
         assertTrue(store.uiState.value.canDrawRadar)
-        assertEquals("Free-roam map", WatchNavigationService.ongoingStatusText(store.uiState.value))
+        assertEquals(OngoingStatusSpec.Fixed(R.string.ongoing_free_roam_map), WatchNavigationService.ongoingStatusSpec(store.uiState.value))
     }
 }

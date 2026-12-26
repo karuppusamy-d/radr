@@ -1,17 +1,23 @@
 package com.radr.app
 
+import android.content.Context
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import com.radr.app.i18n.WatchLocales
 import com.radr.app.sidecar.WatchSidecarRuntime
 import com.radr.core.protocol.SidecarCapabilities
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SidecarPaths
 
 class DataLayerListenerService : WearableListenerService() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(WatchLocales.wrapContext(newBase))
+    }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
         if (!messageEvent.path.startsWith(SidecarPaths.PREFIX)) return

@@ -1,5 +1,6 @@
 package com.radr.app.ui.upgrade
 
+import com.radr.app.R
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.ProFeature
@@ -36,7 +37,10 @@ class UpgradeUiStateTest {
     @Test
     fun usesExactOfferAndStoreTermsAndWaitsForRepositoryAccess() {
         val state = store.forAccess(free)
-        assertEquals(listOf("price A once", "price B per month", "price B per year"), state.options.map { it.terms })
+        assertEquals(
+            listOf(BillingTerms.Once, BillingTerms.Recurring(1, BillingUnit.MONTH), BillingTerms.Recurring(1, BillingUnit.YEAR)),
+            state.options.map { it.billingTerms },
+        )
         state.onLoadOffers!!.invoke()
         state.options.last().onPurchase()
         state.onRestore!!.invoke()
@@ -55,10 +59,10 @@ class UpgradeUiStateTest {
         )
         val state = store.copy(options = invalid).forAccess(free)
         assertTrue(state.options.isEmpty())
-        assertTrue(state.message!!.contains("unavailable"))
+        assertEquals(R.string.upgrade_prices_unavailable, state.messageRes)
         state.onRestore!!.invoke()
         assertEquals(listOf("restore"), calls)
-        assertEquals("price B every 3 months", monthly.copy(billingPeriod = "P3M").terms)
+        assertEquals(BillingTerms.Recurring(3, BillingUnit.MONTH), monthly.copy(billingPeriod = "P3M").billingTerms)
     }
 
     @Test
@@ -74,9 +78,14 @@ class UpgradeUiStateTest {
             assertTrue(state.options.isEmpty())
             assertNull(state.onRestore)
             assertNull(state.onLoadOffers)
-            assertFalse(state.message.isNullOrBlank())
+            assertTrue(!state.message.isNullOrBlank() || state.messageRes != null)
         }
+        assertEquals(R.string.upgrade_store_unavailable, states[0].messageRes)
+        assertEquals(R.string.upgrade_store_unavailable, states[1].messageRes)
+        assertEquals(R.string.upgrade_checking_prices, states[2].messageRes)
         assertEquals("Pending", states[3].message)
+        assertNull(states[3].messageRes)
+        assertEquals(R.string.upgrade_prices_unavailable, states[4].messageRes)
         assertTrue(calls.isEmpty())
     }
 }

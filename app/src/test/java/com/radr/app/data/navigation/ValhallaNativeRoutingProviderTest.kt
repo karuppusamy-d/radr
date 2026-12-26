@@ -184,7 +184,7 @@ class ValhallaNativeRoutingProviderTest {
         for (profile in RiderProfile.entries) {
             for (style in RideStyle.entries) {
                 val route = provider.computeRoute(origin, destination, "Beach", profile, -90.0, style).getOrThrow()
-                val hosted = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, -90.0, style)
+                val hosted = ValhallaRouteCodec.buildRequestJson(origin, destination, profile, -90.0, style, language = "en")
                 assertEquals(hosted, engine.lastRequestJson)
                 val options = Json.parseToJsonElement(hosted).jsonObject["costing_options"]
                 if (profile != RiderProfile.MOTORCYCLE || style == RideStyle.BALANCED) {

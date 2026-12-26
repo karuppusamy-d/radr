@@ -62,12 +62,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
+import java.util.Locale
 
 object OfflineMapStyleBuilder {
 
     const val OSM_ATTRIBUTION: String = "OpenStreetMap contributors"
 
     const val BUNDLED_GLYPHS_URL: String = "asset://glyphs/{fontstack}/{range}.pbf"
+    internal const val FONT_DEVANAGARI_REGULAR: String = "asset://fonts/NotoSansDevanagari-Regular.ttf"
+    internal const val FONT_DEVANAGARI_MEDIUM: String = "asset://fonts/NotoSansDevanagari-Medium.ttf"
+    internal const val FONT_TAMIL_REGULAR: String = "asset://fonts/NotoSansTamil-Regular.ttf"
+    internal const val FONT_TAMIL_MEDIUM: String = "asset://fonts/NotoSansTamil-Medium.ttf"
 
     // Rider stops that exist as Protomaps v4 `pois.kind` values.
     val RIDER_POI_KINDS: List<String> = MapTokenPaint.POI_KIND_COLORS.keys.toList()
@@ -100,12 +105,12 @@ object OfflineMapStyleBuilder {
     private val MEDIUM_ROAD_DETAILS = listOf("secondary", "secondary_link", "tertiary", "tertiary_link")
 
     private const val BUILDING_FALLBACK_HEIGHT_M = 8
-    private const val TAG_OPENFREEMAP = "ofm"
+    internal const val TAG_OPENFREEMAP = "ofm"
 
     fun pmtilesSourceUrl(file: File): String = "pmtiles://file://${file.absolutePath}"
 
     // Legacy entry point kept for existing callers; resolves the theme to its built-in tokens and the default overlays.
-    fun buildStyleJson(pmtilesFile: File?, themeId: ThemeId): String = buildStyleJson(
+    fun buildStyleJson(pmtilesFile: File?, themeId: ThemeId, languageCode: String = "en"): String = buildStyleJson(
         regionFiles = listOfNotNull(pmtilesFile),
         spec = MapRenderSpec(
             tokens = ThemeCatalog.forThemeId(themeId),
@@ -113,18 +118,28 @@ object OfflineMapStyleBuilder {
             baseStyle = MapBaseStyle.OLED_STEALTH,
             camera3d = false,
         ),
+        languageCode = languageCode,
     )
 
     // MapLibre style v8. Automatic draws every downloaded region over OpenFreeMap; custom .pmtiles and tile servers stand alone.
-    fun buildStyleJson(regionFiles: List<File>, spec: MapRenderSpec, glyphsUrl: String? = BUNDLED_GLYPHS_URL): String {
+    fun buildStyleJson(
+        regionFiles: List<File>,
+        spec: MapRenderSpec,
+        glyphsUrl: String? = BUNDLED_GLYPHS_URL,
+        languageCode: String = "en",
+    ): String {
         val tokens = spec.effectiveTokens
         val basemap = spec.basemap
         val rasterUrl = basemap.tileServerUrl.trim().takeIf { basemap.isRasterTileServer && it.isNotEmpty() }
         val vectorSources = vectorSources(regionFiles, basemap)
+        val lang = languageCode.trim().lowercase(Locale.ROOT).ifEmpty { "en" }
         val style = buildJsonObject {
             put("version", 8)
-            put("name", "radr-hud-${tokens.id.lowercase()}")
+            put("name", "radr-hud-${tokens.id.lowercase(Locale.ROOT)}")
             glyphsUrl?.let { put("glyphs", it) }
+            if (glyphsUrl == BUNDLED_GLYPHS_URL) {
+                put("font-faces", bundledFontFaces())
+            }
             putJsonObject("transition") {
                 put("duration", 250)
                 put("delay", 0)
@@ -144,7 +159,7 @@ object OfflineMapStyleBuilder {
                     put(it, emptyGeoJsonSource())
                 }
             }
-            put("layers", JsonArray(layers(vectorSources, rasterUrl != null, glyphsUrl != null, spec, tokens)))
+            put("layers", JsonArray(layers(vectorSources, rasterUrl != null, glyphsUrl != null, spec, tokens, lang)))
         }
         return style.toString()
     }
@@ -216,6 +231,7 @@ object OfflineMapStyleBuilder {
         hasGlyphs: Boolean,
         spec: MapRenderSpec,
         tokens: ThemeTokens,
+        languageCode: String,
     ): List<JsonObject> {
         val look = LayerLook(spec, tokens)
         val online = sources.filter { it.openMapTiles }
@@ -248,8 +264,8 @@ object OfflineMapStyleBuilder {
         regions.forEach { out += protomapsDetails(it, look) }
         if (hasGlyphs) {
             // Later symbol layers win label collisions, so a downloaded region's names beat the online ones.
-            online.forEach { out += openMapTilesLabels(it, look) }
-            regions.forEach { out += protomapsLabels(it, look) }
+            online.forEach { out += openMapTilesLabels(it, look, languageCode) }
+            regions.forEach { out += protomapsLabels(it, look, languageCode) }
         }
         out += markerLayers(look)
         return out
@@ -314,8 +330,17 @@ object OfflineMapStyleBuilder {
         )
     }
 
-    private fun protomapsLabels(source: VectorSource, look: LayerLook): List<JsonObject> {
-        val name = expr("coalesce", get("name:en"), get("name"))
+    private fun labelName(languageCode: String, openMapTiles: Boolean): JsonArray {
+        // Coalesce accepts empty translations, hiding the fallback name a tap would show.
+        val branches = nameKeysFor(languageCode, openMapTiles).flatMap { key ->
+            val value = get(key)
+            listOf(expr("!=", expr("string", value, ""), ""), value)
+        }
+        return expr("case", *branches.toTypedArray(), "")
+    }
+
+    private fun protomapsLabels(source: VectorSource, look: LayerLook, languageCode: String): List<JsonObject> {
+        val name = labelName(languageCode, source.openMapTiles)
         return listOf(
             roadLabels(
                 source, "roads",
@@ -378,8 +403,8 @@ object OfflineMapStyleBuilder {
         maxZoom = if (far) TRUNK_ROADS_MIN_ZOOM else null,
     )
 
-    private fun openMapTilesLabels(source: VectorSource, look: LayerLook): List<JsonObject> {
-        val name = expr("coalesce", get("name:en"), get("name_en"), get("name:latin"), get("name"))
+    private fun openMapTilesLabels(source: VectorSource, look: LayerLook, languageCode: String): List<JsonObject> {
+        val name = labelName(languageCode, source.openMapTiles)
         val placeClass = get("class")
         return listOf(
             roadLabels(
@@ -680,6 +705,32 @@ object OfflineMapStyleBuilder {
     private fun classIn(classes: List<String>): JsonArray = expr("match", get("class"), classes, true, false)
 
     private fun get(key: String): JsonArray = expr("get", key)
+
+    private fun bundledFontFaces(): JsonObject = buildJsonObject {
+        put(
+            RadrMapLayers.FONT_REGULAR,
+            JsonArray(
+                listOf(
+                    fontFaceEntry(FONT_DEVANAGARI_REGULAR, listOf("U+0900-097F", "U+A8E0-A8FF")),
+                    fontFaceEntry(FONT_TAMIL_REGULAR, listOf("U+0B80-0BFF")),
+                ),
+            ),
+        )
+        put(
+            RadrMapLayers.FONT_MEDIUM,
+            JsonArray(
+                listOf(
+                    fontFaceEntry(FONT_DEVANAGARI_MEDIUM, listOf("U+0900-097F", "U+A8E0-A8FF")),
+                    fontFaceEntry(FONT_TAMIL_MEDIUM, listOf("U+0B80-0BFF")),
+                ),
+            ),
+        )
+    }
+
+    private fun fontFaceEntry(url: String, unicodeRanges: List<String>): JsonObject = buildJsonObject {
+        put("url", url)
+        put("unicode-range", JsonArray(unicodeRanges.map(::JsonPrimitive)))
+    }
 
     private fun emptyGeoJsonSource(): JsonObject = buildJsonObject {
         put("type", "geojson")

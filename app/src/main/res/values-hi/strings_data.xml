@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account, auth, and sync -->
+    <string name="account_scope_saved_pins">सहेजे गए पिन और रूट</string>
+    <string name="account_scope_themes_layers">कस्टम थीम और नक्शा परतें</string>
+    <string name="account_scope_rider_watch_prefs">राइडर और घड़ी HUD प्राथमिकताएँ</string>
+    <string name="account_scope_ride_history">सवारी इतिहास लॉग</string>
+
+    <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
+
+    <string name="account_cloud_unconfigured">इस बिल्ड में क्लाउड सिंक सेट नहीं है। Radr सब कुछ इसी डिवाइस पर रखता है।</string>
+    <string name="account_invalid_email">कोई मान्य ईमेल पता दर्ज करें</string>
+    <string name="account_weak_password">पासवर्ड कम से कम 6 अक्षरों का होना चाहिए</string>
+    <string name="account_sign_in_first">इस डिवाइस को सिंक करने के लिए साइन इन करें</string>
+    <string name="account_no_pending_verification">अपना ईमेल सत्यापित करने के लिए पहले साइन इन करें या खाता बनाएँ।</string>
+    <string name="account_invalid_action_code">अपने Firebase ईमेल से पूरा लिंक या कोड पेस्ट करें।</string>
+    <string name="account_generic_failure">कुछ गड़बड़ हो गई। आपका डेटा अभी भी इसी डिवाइस पर है।</string>
+    <string name="account_verification_resent">सत्यापन ईमेल %1$s पर फिर से भेजा गया। अपना इनबॉक्स या स्पैम फ़ोल्डर जाँचें।</string>
+    <string name="account_email_not_verified_yet">ईमेल अभी सत्यापित नहीं हुआ है। %1$s में आया लिंक खोलें और फिर से टैप करें।</string>
+    <string name="account_your_email">आपका ईमेल</string>
+    <string name="account_email_verified">%1$s सत्यापित हो गया है! अपने ईमेल और पासवर्ड से साइन इन करें।</string>
+    <string name="account_password_reset_sent">रीसेट ईमेल %1$s पर भेजा गया। Radr पर लौटने के लिए लिंक खोलें या नीचे लिंक/कोड पेस्ट करें।</string>
+    <string name="account_password_updated">पासवर्ड अपडेट हो गया! अपने नए पासवर्ड से साइन इन करें।</string>
+    <string name="account_verification_link_sent">हमने %1$s पर सत्यापन लिंक भेजा है। साइन इन पूरा करने के लिए अपना ईमेल सत्यापित करें।</string>
+    <string name="account_verify_before_signin">साइन इन करने से पहले कृपया %1$s सत्यापित करें। आप नीचे सत्यापन ईमेल फिर से भेज सकते हैं।</string>
+
+    <string name="firebase_not_configured">इस बिल्ड में Firebase Auth सेट नहीं है (FIREBASE_WEB_API_KEY मौजूद नहीं)। Radr ऑफ़लाइन उपयोग करने के लिए अतिथि के रूप में जारी रखें।</string>
+    <string name="firebase_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है (FIREBASE_GOOGLE_WEB_CLIENT_ID मौजूद नहीं)। ईमेल साइन-इन या अतिथि मोड का उपयोग करें।</string>
+    <string name="firebase_network_error">Firebase Auth से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें या अतिथि के रूप में जारी रखें।</string>
+    <string name="firebase_generic_auth_error">प्रमाणीकरण विफल रहा। कृपया अपना विवरण जाँचें और फिर से कोशिश करें।</string>
+    <string name="firebase_invalid_code_error">अमान्य या समय-सीमा समाप्त लिंक या कोड। अपने ईमेल से नवीनतम लिंक कॉपी करें।</string>
+    <string name="firebase_session_expired_error">आपका सत्यापन सत्र समाप्त हो गया। जारी रखने के लिए फिर से साइन इन करें।</string>
+    <string name="firebase_error_wrong_credentials">गलत ईमेल या पासवर्ड।</string>
+    <string name="firebase_error_email_exists">इस ईमेल से पहले से एक खाता मौजूद है। इसके बजाय साइन इन करें।</string>
+    <string name="firebase_error_invalid_email">कोई मान्य ईमेल पता दर्ज करें।</string>
+    <string name="firebase_error_weak_password">पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।</string>
+    <string name="firebase_error_user_disabled">यह खाता बंद कर दिया गया है।</string>
+    <string name="firebase_error_too_many_attempts">बहुत अधिक प्रयास। कृपया कुछ देर प्रतीक्षा करें और फिर से कोशिश करें।</string>
+    <string name="firebase_error_operation_not_allowed">यह साइन-इन तरीका अभी Firebase Authentication में चालू नहीं है।</string>
+    <string name="firebase_error_invalid_idp">Firebase द्वारा Google साइन-इन सत्यापित नहीं किया जा सका। अपना Google प्रदाता और Web Client ID सेटअप जाँचें।</string>
+    <string name="firebase_error_account_exists_different_cred">इस ईमेल से एक अलग साइन-इन तरीके वाला खाता पहले से मौजूद है।</string>
+    <string name="firebase_error_expired_oob">यह लिंक या कोड समाप्त हो चुका है। नया ईमेल मँगवाएँ और फिर से कोशिश करें।</string>
+    <string name="firebase_error_invalid_oob">अमान्य या पहले से उपयोग किया गया कोड। अपने ईमेल से नवीनतम लिंक या कोड कॉपी करें।</string>
+
+    <string name="google_signin_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है। local.properties में FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें (देखें docs/firebase-setup.md)।</string>
+    <string name="google_signin_unable_to_open">इस स्क्रीन से Google साइन-इन खोला नहीं जा सका। फिर से कोशिश करें या ईमेल का उपयोग करें।</string>
+    <string name="google_signin_unexpected_credential">Google साइन-इन से अप्रत्याशित क्रेडेंशियल मिला। ईमेल साइन-इन या अतिथि मोड आज़माएँ।</string>
+    <string name="google_signin_no_account">इस डिवाइस पर कोई Google खाता उपलब्ध नहीं है। Android सेटिंग्स में एक जोड़ें या ईमेल से साइन इन करें।</string>
+    <string name="google_signin_unavailable">इस डिवाइस पर Google साइन-इन उपलब्ध नहीं है। ईमेल साइन-इन का उपयोग करें या अतिथि के रूप में जारी रखें।</string>
+    <string name="google_signin_token_invalid">Google खाता टोकन सत्यापित नहीं किया जा सका। कृपया फिर से कोशिश करें।</string>
+    <string name="google_signin_incomplete">Google साइन-इन पूरा नहीं हो सका। अपना Firebase SHA-1 और Web Client ID जाँचें या ईमेल आज़माएँ।</string>
+    <string name="google_signin_failed">Google साइन-इन विफल रहा। अपना कनेक्शन जाँचें या अतिथि के रूप में जारी रखें।</string>
+
+    <string name="proxy_online_unavailable">इस बिल्ड में ऑनलाइन एक्सेस उपलब्ध नहीं है।</string>
+    <string name="proxy_verify_failed">ऑनलाइन एक्सेस सत्यापित नहीं किया जा सका। बाद में फिर से कोशिश करें।</string>
+    <string name="session_sign_in_again">ऑनलाइन सेवाओं का उपयोग करने के लिए फिर से साइन इन करें।</string>
+
+    <!-- Geocoding and place types -->
+    <string name="geocode_no_coordinates">इस स्थान के निर्देशांक उपलब्ध नहीं हैं</string>
+    <string name="geocode_trial_quota_exceeded">आपने इस महीने के सभी मुफ़्त ऑनलाइन अनुरोध उपयोग कर लिए हैं।</string>
+    <string name="geocode_rate_limit_exceeded">बहुत अधिक ऑनलाइन अनुरोध। एक मिनट प्रतीक्षा करें और फिर से कोशिश करें।</string>
+    <string name="geocode_http_failed">Pelias जियोकोडिंग HTTP %1$d के साथ विफल रही</string>
+    <string name="geocode_place_lookup_no_coords">स्थान खोजने पर कोई निर्देशांक नहीं मिला</string>
+    <string name="pmtiles_no_offline_map">कोई ऑफ़लाइन नक्शा इस क्षेत्र को कवर नहीं करता</string>
+
+    <string name="place_type_street">सड़क</string>
+    <string name="place_type_address">पता</string>
+    <string name="place_type_atm">ATM</string>
+    <string name="place_type_place">स्थान</string>
+    <string name="place_type_fuel">पेट्रोल पंप</string>
+    <string name="place_type_charging_station">चार्जिंग स्टेशन</string>
+    <string name="place_type_hospital">अस्पताल</string>
+    <string name="place_type_police">पुलिस</string>
+    <string name="place_type_toilets">शौचालय</string>
+    <string name="place_type_restaurant">रेस्टोरेंट</string>
+    <string name="place_type_cafe">कैफ़े</string>
+    <string name="place_type_fast_food">फ़ास्ट फ़ूड</string>
+    <string name="place_type_food_court">फ़ूड कोर्ट</string>
+    <string name="place_type_hotel">होटल</string>
+    <string name="place_type_motel">मोटेल</string>
+    <string name="place_type_guest_house">गेस्ट हाउस</string>
+    <string name="place_type_hostel">हॉस्टल</string>
+    <string name="place_type_parking">पार्किंग</string>
+    <string name="place_type_bank">बैंक</string>
+    <string name="place_type_pharmacy">फ़ार्मेसी</string>
+    <string name="place_type_clinic">क्लिनिक</string>
+    <string name="place_type_station">स्टेशन</string>
+    <string name="place_type_bus_station">बस स्टेशन</string>
+    <string name="place_type_aerodrome">हवाई अड्डा</string>
+    <string name="place_type_supermarket">सुपरमार्केट</string>
+    <string name="place_type_convenience">सुविधा स्टोर</string>
+    <string name="place_type_motorcycle_repair">मोटरसाइकिल मरम्मत</string>
+    <string name="place_type_bicycle_repair">साइकिल मरम्मत</string>
+    <string name="place_type_viewpoint">व्यू पॉइंट</string>
+    <string name="place_type_camp_site">कैंप स्थल</string>
+    <string name="place_type_drinking_water">पीने का पानी</string>
+    <string name="place_type_post_office">डाकघर</string>
+    <string name="place_type_library">पुस्तकालय</string>
+    <string name="place_type_school">स्कूल</string>
+    <string name="place_type_place_of_worship">पूजा स्थल</string>
+    <string name="place_type_park">पार्क</string>
+    <string name="place_type_suburb">उपनगर</string>
+    <string name="place_type_neighbourhood">मोहल्ला</string>
+    <string name="place_type_locality">इलाका</string>
+    <string name="place_type_town">कस्बा</string>
+    <string name="place_type_village">गाँव</string>
+    <string name="place_type_city">शहर</string>
+    <string name="place_subtitle_context_pair">%1$s, %2$s</string>
+    <string name="place_subtitle_distance_pair">%1$s - %2$s</string>
+    <string name="place_subtitle_offline_suffix">%1$s (ऑफ़लाइन)</string>
+    <string name="place_subtitle_offline_map_suffix">%1$s (ऑफ़लाइन नक्शा)</string>
+
+    <!-- Nearby places -->
+    <string name="nearby_fuel_label">ईंधन</string>
+    <string name="nearby_fuel_plural">पेट्रोल पंप</string>
+    <string name="nearby_charging_label">चार्जिंग</string>
+    <string name="nearby_charging_plural">चार्जिंग स्टेशन</string>
+    <string name="nearby_hospital_label">अस्पताल</string>
+    <string name="nearby_hospital_plural">अस्पताल</string>
+    <string name="nearby_police_label">पुलिस</string>
+    <string name="nearby_police_plural">पुलिस स्टेशन</string>
+    <string name="nearby_toilets_label">शौचालय</string>
+    <string name="nearby_toilets_plural">शौचालय</string>
+    <string name="nearby_error_location_off">नज़दीकी %1$s खोजने के लिए लोकेशन चालू करें।</string>
+    <string name="nearby_error_region_missing">अपने आसपास %1$s खोजने के लिए ऑफ़लाइन नक्शे में यह क्षेत्र डाउनलोड करें।</string>
+    <string name="nearby_error_read_failed">आपके इंस्टॉल किए गए नक्शों से %1$s नहीं पढ़े जा सके। क्षेत्र को फिर से डाउनलोड करके देखें।</string>
+
+    <!-- Region catalog and downloads -->
+    <string name="region_catalog_unconfigured">इस बिल्ड में क्षेत्र डाउनलोड सर्वर सेट नहीं है। आप फिर भी .pmtiles मैनुअल रूप से आयात कर सकते हैं।</string>
+    <string name="region_catalog_pro_updates">मासिक नक्शा अपडेट के लिए Radr Pro आवश्यक है (HTTP %1$d)</string>
+    <string name="region_catalog_quota_reached">सर्वर पर क्षेत्र डाउनलोड सीमा पूरी हो गई (HTTP %1$d)</string>
+    <string name="region_catalog_http_failed">क्षेत्र कैटलॉग अनुरोध HTTP %1$d के साथ विफल रहा</string>
+    <plurals name="region_download_quota_gate">
+        <item quantity="one">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल है। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए Radr Pro में अपग्रेड करें।</item>
+        <item quantity="other">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल हैं। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए Radr Pro में अपग्रेड करें।</item>
+    </plurals>
+    <string name="region_download_update_locked">मासिक नक्शा अपडेट के लिए Radr Pro आवश्यक है। आपका अगला मुफ़्त तिमाही अपडेट %1$s को अनलॉक होगा।</string>
+    <string name="region_download_insufficient_storage">%1$s के लिए पर्याप्त खाली स्टोरेज नहीं है (%2$s चाहिए, %3$s खाली है)।</string>
+    <string name="region_download_failed">डाउनलोड विफल रहा</string>
+    <string name="region_download_missing_manifest">क्षेत्र मैनिफ़ेस्ट डेटा मौजूद नहीं है</string>
+    <string name="region_download_invalid_manifest">अमान्य क्षेत्र मैनिफ़ेस्ट</string>
+    <string name="region_download_failed_generic">क्षेत्र डाउनलोड विफल रहा</string>
+    <string name="region_download_build_changed">क्षेत्र बिल्ड बदल गया है। वर्तमान मैनिफ़ेस्ट लाने के लिए फिर से कोशिश करें।</string>
+    <string name="region_download_file_changed">क्षेत्र फ़ाइल बदल गई है। वर्तमान मैनिफ़ेस्ट लाने के लिए फिर से कोशिश करें।</string>
+    <string name="region_download_missing_url">%1$s के डाउनलोड अनुदान में URL मौजूद नहीं है</string>
+    <string name="region_download_replace_failed">स्टेज की गई फ़ाइल %1$s को बदला नहीं जा सका</string>
+    <string name="region_download_verify_failed">स्टेजिंग में %1$s को सत्यापित चिह्नित नहीं किया जा सका</string>
+    <string name="region_download_manifest_mismatch">मैनिफ़ेस्ट %1$s से मेल नहीं खाता</string>
+    <string name="region_download_grant_mismatch">अनुदान %1$s से मेल नहीं खाता</string>
+
+    <!-- Saved place lists -->
+    <string name="saved_list_favorites">पसंदीदा</string>
+    <string name="saved_list_weekend_rides">वीकेंड राइड्स</string>
+    <string name="saved_list_pit_stops">पिट स्टॉप</string>
+
+    <!-- GPX codec -->
+    <string name="gpx_default_ride_name">Radr सवारी</string>
+    <string name="gpx_error_too_large">GPX फ़ाइल 8 MB से बड़ी है</string>
+    <string name="gpx_error_doctype">DOCTYPE वाली GPX फ़ाइलें समर्थित नहीं हैं</string>
+    <string name="gpx_error_not_gpx">यह GPX फ़ाइल नहीं है</string>
+    <string name="gpx_error_malformed">खराब GPX फ़ाइल</string>
+    <string name="gpx_error_read_failed">GPX फ़ाइल पढ़ी नहीं जा सकी</string>
+    <string name="gpx_error_external_entities">GPX फ़ाइलों में बाहरी इकाइयों की अनुमति नहीं है</string>
+
+    <!-- Play Billing -->
+    <string name="billing_timed_out">Google Play का समय समाप्त हो गया</string>
+    <string name="billing_unavailable">Google Play उपलब्ध नहीं है</string>
+    <string name="billing_checkout_failed">Google Play चेकआउट विफल रहा</string>
+    <string name="billing_checkout_open">चेकआउट पहले से खुला है</string>
+    <string name="billing_verified_rider_required">सत्यापित राइडर और Google Play आवश्यक हैं</string>
+    <string name="billing_inventory_stale">Google Play इन्वेंट्री अपडेट नहीं हुई है</string>
+    <string name="billing_verification_unavailable">Google Play सत्यापन उपलब्ध नहीं है</string>
+    <string name="billing_no_free_purchase">कोई मुफ़्त खरीदारी नहीं</string>
+
+    <!-- Map layer settings -->
+    <!-- Map overlay, theme mode, seed, basemap source, and tile server kind strings live in strings_settings_studio.xml. -->
+
+    <string name="map_base_style_oled_title">OLED स्टील्थ</string>
+    <string name="map_base_style_oled_desc">गहरे काले पर थीम रंग</string>
+    <string name="map_base_style_slate_title">स्लेट नाइट</string>
+    <string name="map_base_style_slate_desc">नीला-स्लेटी रात्रि पैलेट</string>
+    <string name="map_base_style_day_title">डे कॉन्ट्रास्ट</string>
+    <string name="map_base_style_day_desc">तेज़ धूप के लिए हल्का नक्शा</string>
+
+    <string name="map_preset_stealth_hud">स्टील्थ HUD</string>
+    <string name="map_preset_moto_touring">मोटो टूरिंग</string>
+    <string name="map_preset_urban_bike">अर्बन बाइक</string>
+    <string name="map_preset_daylight">डेलाइट</string>
+
+    <string name="basemap_custom_pmtiles_fallback">कस्टम PMTiles</string>
+    <string name="basemap_custom_tile_server_fallback">कस्टम टाइल सर्वर</string>
+</resources>

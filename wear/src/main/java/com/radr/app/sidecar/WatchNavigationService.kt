@@ -9,10 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,6 +27,7 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.R
+import com.radr.app.i18n.WatchLocales
 import com.radr.app.presentation.HudFormatters
 import com.radr.app.presentation.MainActivity
 import com.radr.core.protocol.FreshnessState
@@ -32,6 +35,7 @@ import com.radr.core.protocol.SessionState
 import com.radr.core.protocol.SidecarCapabilities
 import com.radr.core.protocol.SidecarConstants
 import com.radr.core.protocol.SidecarPaths
+import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.arrivesAtStop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +58,15 @@ internal data class OngoingStatusSnapshot(
     val text: String,
     val structuralKey: String,
 )
+
+internal sealed interface OngoingStatusSpec {
+    data class Fixed(@StringRes val textRes: Int) : OngoingStatusSpec
+    data class Maneuver(
+        @StringRes val maneuverRes: Int,
+        val distanceMeters: Int,
+        val unitSystem: UnitSystem,
+    ) : OngoingStatusSpec
+}
 
 // Throttles routine distance updates while delivering maneuver and connection-state transitions immediately.
 internal class OngoingStatusThrottler(
@@ -130,11 +143,24 @@ class WatchNavigationService : Service() {
         WatchSidecarRuntime.onPhoneCapabilityUpdated(applicationContext, reachable)
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(WatchLocales.wrapContext(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         ensureChannel(this)
         hideBridgedRideNotifications(applicationContext)
         WatchSidecarRuntime.advertiseWatchCapability(applicationContext)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        WatchLocales.syncFromSystem(this)
+        ensureChannel(this)
+        if (sessionInitialized && isRunning) {
+            promoteToOngoingForeground(ongoingStatusSnapshot(this, WatchSidecarRuntime.store.uiState.value))
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -154,7 +180,8 @@ class WatchNavigationService : Service() {
                 backgroundStartBlocked = false
                 cancelResumeNotification(applicationContext)
                 WatchSidecarRuntime.onServiceDegraded(null)
-                promoteToOngoingForeground(ongoingStatusSnapshot(WatchSidecarRuntime.store.uiState.value))
+                ensureChannel(WatchLocales.localizedContext(this))
+                promoteToOngoingForeground(ongoingStatusSnapshot(this, WatchSidecarRuntime.store.uiState.value))
                 return START_NOT_STICKY
             }
             StartCommandDecision.NO_OP -> return START_NOT_STICKY
@@ -165,7 +192,7 @@ class WatchNavigationService : Service() {
                 sessionInitialized = true
                 isRunning = true
 
-                promoteToOngoingForeground(ongoingStatusSnapshot(WatchSidecarRuntime.store.uiState.value))
+                promoteToOngoingForeground(ongoingStatusSnapshot(this, WatchSidecarRuntime.store.uiState.value))
                 registerWearableListeners()
                 startFreshnessWatchdog()
                 startOngoingStatusUpdates()
@@ -217,7 +244,7 @@ class WatchNavigationService : Service() {
                 ) {
                     return@collect
                 }
-                val snapshot = ongoingStatusSnapshot(state)
+                val snapshot = ongoingStatusSnapshot(this@WatchNavigationService, state)
                 val nowMs = SystemClock.elapsedRealtime()
                 if (!statusThrottler.shouldPublish(snapshot, nowMs)) {
                     val waitMs = statusThrottler.remainingDelayMs(snapshot, nowMs)
@@ -230,10 +257,10 @@ class WatchNavigationService : Service() {
                             ) {
                                 return@launch
                             }
-                            val latest = ongoingStatusSnapshot(WatchSidecarRuntime.store.uiState.value)
+                            val latest = ongoingStatusSnapshot(this@WatchNavigationService, WatchSidecarRuntime.store.uiState.value)
                             if (!statusThrottler.shouldPublish(latest, SystemClock.elapsedRealtime())) return@launch
                             val ongoing = activeOngoingActivity ?: return@launch
-                            val status = Status.Builder().addTemplate(latest.text).build()
+                            val status = buildOngoingStatus(latest.text)
                             try {
                                 ongoing.update(applicationContext, status)
                             } catch (e: RuntimeException) {
@@ -246,7 +273,7 @@ class WatchNavigationService : Service() {
                 trailingFlushJob?.cancel()
                 trailingFlushJob = null
                 val ongoing = activeOngoingActivity ?: return@collect
-                val status = Status.Builder().addTemplate(snapshot.text).build()
+                val status = buildOngoingStatus(snapshot.text)
                 try {
                     ongoing.update(applicationContext, status)
                 } catch (e: RuntimeException) {
@@ -257,6 +284,7 @@ class WatchNavigationService : Service() {
     }
 
     private fun promoteToOngoingForeground(snapshot: OngoingStatusSnapshot) {
+        val localized = WatchLocales.localizedContext(this)
         val touchIntent = PendingIntent.getActivity(
             this,
             0,
@@ -268,7 +296,7 @@ class WatchNavigationService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_radr_status)
-            .setContentTitle("Radr HUD")
+            .setContentTitle(localized.getString(R.string.notification_hud_title))
             .setContentText(snapshot.text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -277,9 +305,7 @@ class WatchNavigationService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(touchIntent)
 
-        val ongoingStatus = Status.Builder()
-            .addTemplate(snapshot.text)
-            .build()
+        val ongoingStatus = buildOngoingStatus(snapshot.text)
 
         val ongoingActivity = OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
             .setAnimatedIcon(R.drawable.ic_radr_status)
@@ -324,7 +350,11 @@ class WatchNavigationService : Service() {
         Log.w(TAG, "WatchNavigationService FGS timeout (fgsType=$fgsType); pausing foreground service")
         WatchSidecarRuntime.onServiceDegraded(WatchServiceDegradedReason.FGS_TIMEOUT)
         stopServiceCleanly(clearResumeNotification = false)
-        postResumeNotification(applicationContext, "Radr HUD paused", "Tap to resume navigation HUD")
+        postResumeNotification(
+            this,
+            R.string.notification_hud_paused_title,
+            R.string.notification_hud_paused_text,
+        )
     }
 
     override fun onDestroy() {
@@ -391,7 +421,11 @@ class WatchNavigationService : Service() {
                 Log.w(TAG, "Deferred WatchNavigationService start from background", e)
                 if (WatchSidecarRuntime.store.uiState.value.serviceDegradedReason == null) {
                     WatchSidecarRuntime.onServiceDegraded(WatchServiceDegradedReason.BACKGROUND_START_BLOCKED)
-                    postResumeNotification(context.applicationContext, "Radr ride active", "Tap to open watch HUD")
+                    postResumeNotification(
+                        context.applicationContext,
+                        R.string.notification_ride_active_title,
+                        R.string.notification_ride_active_text,
+                    )
                 }
             }
         }
@@ -431,21 +465,57 @@ class WatchNavigationService : Service() {
             }
         }
 
-        internal fun ongoingStatusSnapshot(state: WatchHudUiState): OngoingStatusSnapshot = OngoingStatusSnapshot(
-            text = ongoingStatusText(state),
-            structuralKey = "${state.sessionState}|${state.freshness}|${state.clearGuidance}|${state.showReconnectingBanner}|${state.maneuverType}|${state.maneuverId.orEmpty()}",
-        )
+        // Pass text as a template part so localized strings containing '#' are never misparsed.
+        private fun buildOngoingStatus(text: String): Status =
+            Status.Builder().addTemplate("#s#").addPart("s", Status.TextPart(text)).build()
 
-        internal fun ongoingStatusText(state: WatchHudUiState): String = when {
+        internal fun ongoingStatusSpec(state: WatchHudUiState): OngoingStatusSpec = when {
             state.clearGuidance || state.showReconnectingBanner ||
-                state.freshness == FreshnessState.DISCONNECTED || state.freshness == FreshnessState.STALE -> "Reconnecting..."
-            state.sessionState == SessionState.GPS_UNAVAILABLE || state.freshness == FreshnessState.GPS_UNAVAILABLE -> "GPS lost"
-            state.sessionState == SessionState.FREE_ROAM -> "Free-roam map"
-            state.sessionState == SessionState.OFF_ROUTE -> "Off route"
-            state.sessionState == SessionState.REROUTING -> "Rerouting"
-            state.distanceToManeuverMeters != null ->
-                "${HudFormatters.maneuverLabel(state.maneuverType, state.maneuverModifier, state.sessionState, arrivesAtStop(state.maneuverType, state.distanceToManeuverMeters, state.remainingDistanceMeters))} ${HudFormatters.distance(state.distanceToManeuverMeters, state.unitSystem)}"
-            else -> "Radr HUD active"
+                state.freshness == FreshnessState.DISCONNECTED || state.freshness == FreshnessState.STALE ->
+                OngoingStatusSpec.Fixed(R.string.status_reconnecting)
+            state.sessionState == SessionState.GPS_UNAVAILABLE || state.freshness == FreshnessState.GPS_UNAVAILABLE ->
+                OngoingStatusSpec.Fixed(R.string.status_gps_lost)
+            state.sessionState == SessionState.FREE_ROAM ->
+                OngoingStatusSpec.Fixed(R.string.ongoing_free_roam_map)
+            state.sessionState == SessionState.OFF_ROUTE ->
+                OngoingStatusSpec.Fixed(R.string.ambient_off_route)
+            state.sessionState == SessionState.REROUTING ->
+                OngoingStatusSpec.Fixed(R.string.ambient_rerouting)
+            state.distanceToManeuverMeters != null -> OngoingStatusSpec.Maneuver(
+                maneuverRes = HudFormatters.maneuverLabelRes(
+                    state.maneuverType,
+                    state.maneuverModifier,
+                    state.sessionState,
+                    arrivesAtStop(state.maneuverType, state.distanceToManeuverMeters, state.remainingDistanceMeters),
+                ),
+                distanceMeters = state.distanceToManeuverMeters,
+                unitSystem = state.unitSystem,
+            )
+            else -> OngoingStatusSpec.Fixed(R.string.ongoing_hud_active)
+        }
+
+        internal fun ongoingStatusStructuralKey(state: WatchHudUiState, localeTag: String = ""): String =
+            "${state.sessionState}|${state.freshness}|${state.clearGuidance}|${state.showReconnectingBanner}|${state.maneuverType}|${state.maneuverId.orEmpty()}|${state.unitSystem}|$localeTag"
+
+        internal fun ongoingStatusSnapshot(context: Context, state: WatchHudUiState): OngoingStatusSnapshot {
+            val localized = WatchLocales.localizedContext(context)
+            val localeTag = WatchLocales.effectiveLocale(localized).toLanguageTag()
+            return OngoingStatusSnapshot(
+                text = ongoingStatusText(localized, state),
+                structuralKey = ongoingStatusStructuralKey(state, localeTag),
+            )
+        }
+
+        internal fun ongoingStatusText(context: Context, state: WatchHudUiState): String {
+            val localized = WatchLocales.localizedContext(context)
+            return when (val spec = ongoingStatusSpec(state)) {
+                is OngoingStatusSpec.Fixed -> localized.getString(spec.textRes)
+                is OngoingStatusSpec.Maneuver -> localized.getString(
+                    R.string.ongoing_maneuver_distance,
+                    localized.getString(spec.maneuverRes),
+                    HudFormatters.distance(localized, spec.distanceMeters, spec.unitSystem),
+                )
+            }
         }
 
         private fun hasNotificationPermission(context: Context): Boolean =
@@ -453,17 +523,19 @@ class WatchNavigationService : Service() {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
         private fun ensureChannel(context: Context) {
+            val localized = WatchLocales.localizedContext(context)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Radr Navigation HUD",
+                localized.getString(R.string.notification_channel_hud),
                 NotificationManager.IMPORTANCE_LOW,
             )
             manager.createNotificationChannel(channel)
         }
 
-        private fun postResumeNotification(context: Context, title: String, text: String) {
+        private fun postResumeNotification(context: Context, @StringRes titleRes: Int, @StringRes textRes: Int) {
             if (!hasNotificationPermission(context)) return
+            val localized = WatchLocales.localizedContext(context)
             ensureChannel(context)
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val touchIntent = PendingIntent.getActivity(
@@ -476,8 +548,8 @@ class WatchNavigationService : Service() {
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_radr_status)
-                .setContentTitle(title)
-                .setContentText(text)
+                .setContentTitle(localized.getString(titleRes))
+                .setContentText(localized.getString(textRes))
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)

@@ -27,8 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.radr.app.R
 import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.map.MapLibreHudView
@@ -163,15 +166,15 @@ fun LockedRideScreen(
                         FilledTonalButton(onClick = {
                             follow = true
                             recenterRequests += 1
-                        }) { Text("Recenter") }
+                        }) { Text(stringResource(R.string.explore_recenter), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Spacer(Modifier.weight(1f))
                     }
                     FilledTonalButton(onClick = onEnterBatterySaver, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                         Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Dim")
+                        Text(stringResource(R.string.ride_action_dim), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    FilledTonalButton(onClick = onUnlock) { Text("Unlock") }
+                    FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.ride_action_unlock), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 ActiveNavSheet(
                     tick = tick,
