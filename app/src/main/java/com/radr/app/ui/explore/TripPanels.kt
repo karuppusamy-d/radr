@@ -68,8 +68,8 @@ import com.radr.offline.valhalla.RideStyle
 internal const val TRIP_CARD_STOPS = 3
 
 @Composable
-internal fun TripCard(plan: RoutePlanState, motionLocked: Boolean, onOpen: (RouteStop) -> Unit, onEdit: () -> Unit, onAddStop: () -> Unit, modifier: Modifier = Modifier) {
-    val canEdit = !motionLocked && !plan.isAddingStop
+internal fun TripCard(plan: RoutePlanState, onOpen: (RouteStop) -> Unit, onEdit: () -> Unit, onAddStop: () -> Unit, modifier: Modifier = Modifier) {
+    val canEdit = !plan.isAddingStop
     MapCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
             Column(modifier = Modifier.weight(1f)) {
@@ -83,7 +83,7 @@ internal fun TripCard(plan: RoutePlanState, motionLocked: Boolean, onOpen: (Rout
                 TripRow({ DestinationBadge() }, plan.label ?: DROPPED_PIN, end?.let { { onOpen(it) } })
             }
             if (plan.stops.isEmpty()) {
-                IconButton(onClick = onAddStop, enabled = plan.canAddStop && !motionLocked) { Icon(RadrIcons.Plus, contentDescription = "Search for a stop") }
+                IconButton(onClick = onAddStop, enabled = plan.canAddStop) { Icon(RadrIcons.Plus, contentDescription = "Search for a stop") }
             } else {
                 IconButton(onClick = onEdit, enabled = canEdit) { Icon(RadrIcons.Edit, contentDescription = "Edit stops") }
             }
@@ -138,7 +138,7 @@ internal data class TripActions(
 )
 
 @Composable
-internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, motionLocked: Boolean, settings: RadrSettings, actions: TripActions, modifier: Modifier = Modifier, startFirst: Boolean = false) {
+internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, settings: RadrSettings, actions: TripActions, modifier: Modifier = Modifier, startFirst: Boolean = false) {
     BottomCard(modifier = modifier.verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
@@ -160,12 +160,12 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
                     Text(line, style = MaterialTheme.typography.bodyMedium, color = if (plan.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton(onClick = actions.onOptions, enabled = !motionLocked) {
+            IconButton(onClick = actions.onOptions) {
                 BadgedBox(badge = { if (avoidSummary(plan.avoid, plan.profile) != null) Badge() }) { Icon(RadrIcons.Options, contentDescription = "Route options") }
             }
             IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = "Close directions") }
         }
-        if (startFirst) TripButtons(plan, entitlement, motionLocked, actions)
+        if (startFirst) TripButtons(plan, entitlement, actions)
         if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (plan.route?.tollsUnchecked == true) {
             Text("This offline route could not check for tolls.", style = MaterialTheme.typography.bodySmall)
@@ -173,9 +173,9 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
         if (plan.start != null) {
             TextButton(onClick = actions.onPlanFromHere, enabled = !plan.isAddingStop) { Text("Start from my location instead") }
         }
-        ProfilePicker(plan.profile, motionLocked, actions.onProfile)
-        if (plan.profile == RiderProfile.MOTORCYCLE) RideStylePicker(plan, entitlement, motionLocked, actions.onRideStyle, actions.onOpenPlans)
-        if (!startFirst) TripButtons(plan, entitlement, motionLocked, actions)
+        ProfilePicker(plan.profile, actions.onProfile)
+        if (plan.profile == RiderProfile.MOTORCYCLE) RideStylePicker(plan, entitlement, actions.onRideStyle, actions.onOpenPlans)
+        if (!startFirst) TripButtons(plan, entitlement, actions)
         if (settings.developerReplayEnabled) {
             FilledTonalButton(onClick = { actions.onStart(false) }, enabled = plan.canStart(entitlement), modifier = Modifier.fillMaxWidth()) { Text("Replay") }
         }
@@ -188,10 +188,10 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
 }
 
 @Composable
-private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, motionLocked: Boolean, actions: TripActions) {
+private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, actions: TripActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         SheetButton("Start", RadrIcons.Navigation, { actions.onStart(true) }, Modifier.weight(1f), enabled = plan.canStart(entitlement))
-        SheetButton("Add stop", RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), primary = false, enabled = plan.canAddStop && !motionLocked)
+        SheetButton("Add stop", RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), primary = false, enabled = plan.canAddStop)
         FilledTonalIconButton(onClick = actions.onShare, enabled = plan.destination != null, modifier = Modifier.size(52.dp)) {
             Icon(RadrIcons.Share, contentDescription = "Share trip")
         }
@@ -210,13 +210,12 @@ internal fun avoidSummary(avoid: RouteAvoid, profile: RiderProfile): String? {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfilePicker(profile: RiderProfile, motionLocked: Boolean, onProfile: (RiderProfile) -> Unit) {
+private fun ProfilePicker(profile: RiderProfile, onProfile: (RiderProfile) -> Unit) {
     val choices = listOf(RiderProfile.MOTORCYCLE to RadrIcons.Motorcycle, RiderProfile.BICYCLE to RadrIcons.Bicycle)
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         choices.forEachIndexed { i, (choice, icon) ->
             SegmentedButton(
                 selected = profile == choice,
-                enabled = !motionLocked,
                 onClick = { onProfile(choice) },
                 shape = SegmentedButtonDefaults.itemShape(i, choices.size),
                 icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
@@ -235,14 +234,13 @@ private val RideStyle.label: String
     }
 
 @Composable
-private fun RideStylePicker(plan: RoutePlanState, entitlement: EntitlementState, motionLocked: Boolean, onRideStyle: (RideStyle) -> Unit, onOpenPlans: (() -> Unit)?) {
+private fun RideStylePicker(plan: RoutePlanState, entitlement: EntitlementState, onRideStyle: (RideStyle) -> Unit, onOpenPlans: (() -> Unit)?) {
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (style in listOf(RideStyle.BALANCED, RideStyle.FASTEST, RideStyle.CURVY, RideStyle.SCENIC)) {
             val locked = style.allowedFor(plan.profile, entitlement) != style
             if (locked && onOpenPlans == null) continue
             ElevatedFilterChip(
                 selected = !locked && style == (plan.route?.rideStyle ?: plan.requestedStyle),
-                enabled = !motionLocked,
                 onClick = { if (locked) onOpenPlans?.invoke() else onRideStyle(style) },
                 label = { Text(if (locked) "${style.label} (Pro)" else style.label) },
             )

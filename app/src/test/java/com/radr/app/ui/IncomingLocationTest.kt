@@ -17,45 +17,41 @@ class IncomingLocationTest {
     private val all = listOf(place, SharedLocation.Named("Marina"), SharedLocation.ShortLink, SharedLocation.Unreadable)
 
     @Test
-    fun `a moving rider is never asked anything`() {
-        for (shared in all) for (navigating in listOf(true, false)) {
-            assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, incomingStep(shared, moving = true, navigating = navigating))
+    fun `a locked ride waits before asking anything`() {
+        for (shared in all) {
+            assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, incomingStep(shared, locked = true, navigating = true))
         }
+        assertEquals(false, ShareChecks(locked = true, ready = true, usesTrial = false).mayAsk)
+        assertEquals(true, ShareChecks(locked = false, ready = true, usesTrial = false).mayAsk)
     }
 
     @Test
-    fun `a share during a ride asks before ending it`() {
-        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(place, moving = false, navigating = true))
-        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(SharedLocation.Named("Marina"), moving = false, navigating = true))
+    fun `a share during an unlocked ride asks before ending it`() {
+        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(place, locked = false, navigating = true))
+        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(SharedLocation.Named("Marina"), locked = false, navigating = true))
     }
 
     @Test
-    fun `a parked rider goes straight to the place or the reason it cannot open`() {
+    fun `without a ride a share goes straight to the place or the reason it cannot open`() {
         assertEquals(
             listOf(IncomingStep.OPEN, IncomingStep.OPEN, IncomingStep.EXPLAIN_SHORT_LINK, IncomingStep.SAY_UNREADABLE),
-            all.map { incomingStep(it, moving = false, navigating = false) },
+            all.map { incomingStep(it, locked = false, navigating = false) },
         )
-        assertEquals(IncomingStep.NONE, incomingStep(null, moving = false, navigating = false))
+        assertEquals(IncomingStep.NONE, incomingStep(null, locked = false, navigating = false))
     }
 
     @Test
-    fun `a share waits until it is known whether the rider moves and what planning costs`() {
-        for (shared in all) assertEquals(IncomingStep.NONE, incomingStep(shared, moving = false, navigating = false, ready = false))
-        assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, incomingStep(place, moving = true, navigating = false, ready = false))
-        assertEquals(true, awaitingPosition(null, sharedAtEpochMs = 40_000, waited = false))
-        // A parked rider can have set off since the last fix, however recent it is.
-        assertEquals(true, awaitingPosition(fix(place.destination.point, at = 39_000), sharedAtEpochMs = 40_000, waited = false))
-        assertEquals(false, awaitingPosition(fix(place.destination.point, at = 40_000), sharedAtEpochMs = 40_000, waited = false))
-        // A phone without GPS still opens the place.
-        assertEquals(false, awaitingPosition(null, sharedAtEpochMs = 40_000, waited = true))
+    fun `a share waits until it is known what planning costs, and locked rides still wait`() {
+        for (shared in all) assertEquals(IncomingStep.NONE, incomingStep(shared, locked = false, navigating = false, ready = false))
+        assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, incomingStep(place, locked = true, navigating = true, ready = false))
     }
 
     @Test
     fun `asks before a shared place spends a free online request`() {
-        assertEquals(IncomingStep.ASK_BEFORE_PLANNING, incomingStep(place, moving = false, navigating = false, usesTrial = true))
-        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(place, moving = false, navigating = true, usesTrial = true))
+        assertEquals(IncomingStep.ASK_BEFORE_PLANNING, incomingStep(place, locked = false, navigating = false, usesTrial = true))
+        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(place, locked = false, navigating = true, usesTrial = true))
         // A name is only looked up in the downloaded maps.
-        assertEquals(IncomingStep.OPEN, incomingStep(SharedLocation.Named("Marina"), moving = false, navigating = false, usesTrial = true))
+        assertEquals(IncomingStep.OPEN, incomingStep(SharedLocation.Named("Marina"), locked = false, navigating = false, usesTrial = true))
     }
 
     @Test

@@ -27,7 +27,7 @@ class NearbyPlacesTest {
 
     private fun fix(kmh: Double = 0.0) = LocationFix(rider, 5.0, kmh / 3.6, null, now)
 
-    private suspend fun NearbyPlaces.find(place: NearbyPlace, fix: LocationFix?, lock: Boolean = true) = find(place, lock, { now }) { fix }
+    private suspend fun NearbyPlaces.find(place: NearbyPlace, fix: LocationFix?) = find(place) { fix }
 
     @Test
     fun asksForTheExactKindAndKeepsNearestFirstOrder() = runTest {
@@ -60,14 +60,14 @@ class NearbyPlacesTest {
     }
 
     @Test
-    fun aMovingRiderGetsNoListWithoutARunningRide() = runTest {
+    fun aMovingPersonStillGetsAListWithoutARunningRide() = runTest {
         var searches = 0
         val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList<PlaceSearchResult>()).also { searches += 1 } }
 
-        assertEquals(NearbyPlaces.MOVING_MESSAGE, nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0)).exceptionOrNull()?.message)
-        assertEquals(0, searches)
-        assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0), lock = false).isSuccess)
+        assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 40.0)).isSuccess)
+        assertEquals(1, searches)
         assertTrue(nearby.find(NearbyPlace.FUEL, fix(kmh = 5.0)).isSuccess)
+        assertEquals(2, searches)
     }
 
     @Test
@@ -75,7 +75,7 @@ class NearbyPlacesTest {
         var answered = false
         val nearby = NearbyPlaces { _, _, _, _ -> Result.success(emptyList()) }
         val search = launch {
-            nearby.find(NearbyPlace.FUEL, lockWhileMoving = true) { runCatching<LocationFix?> { awaitCancellation() }.getOrNull() }
+            nearby.find(NearbyPlace.FUEL) { runCatching<LocationFix?> { awaitCancellation() }.getOrNull() }
             answered = true
         }
         runCurrent()

@@ -24,11 +24,14 @@ interface Geocoder {
 object RiderSafetyPolicy {
     const val FIX_MAX_AGE_MS = 30_000L
 
-    // Blocks free-text search entry while the rider is moving (>= 8 km/h).
+    // Speed at or above which distracting phone controls lock during navigation.
     const val MOTION_LOCKOUT_SPEED_KMH: Int = SidecarConstants.MOTION_LOCK_SPEED_KMH
 
     fun isTextEntryLockedOut(currentSpeedKmh: Int): Boolean =
         currentSpeedKmh >= MOTION_LOCKOUT_SPEED_KMH
+
+    fun isRideLocked(navigating: Boolean, currentSpeedKmh: Int, lockoutEnabled: Boolean, passengerUnlocked: Boolean): Boolean =
+        navigating && lockoutEnabled && !passengerUnlocked && isTextEntryLockedOut(currentSpeedKmh)
 
     // An old fix says nothing about now: a bike parked under cover keeps the speed it arrived with.
     fun isMoving(fix: LocationFix?, nowEpochMs: Long): Boolean =

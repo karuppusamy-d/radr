@@ -29,7 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,7 +73,58 @@ internal data class RideMenuActions(
     val onShare: () -> Unit,
     val onLayers: () -> Unit,
     val onDim: () -> Unit,
+    val onLocked: () -> Unit = {},
+    val onLockAgain: () -> Unit = {},
 )
+
+@Composable
+internal fun PassengerUnlockCard(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+    val largeFont = LocalDensity.current.fontScale > 1.3f
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 4.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        if (largeFont) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Locked while riding",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                FilledTonalButton(onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = RIDE_BUTTON)) {
+                    Text("I'm a passenger", fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Text(
+                    text = "Locked while riding",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                FilledTonalButton(onClick = onUnlock, modifier = Modifier.heightIn(min = RIDE_BUTTON)) {
+                    Text("I'm a passenger", fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
 
 // The menu needs reading, so the bar alone carries what a rider looks at while moving.
 @Composable
@@ -85,6 +139,7 @@ internal fun RideBar(
     motionLocked: Boolean,
     actions: RideMenuActions,
     modifier: Modifier = Modifier,
+    passengerUnlocked: Boolean = false,
     nowEpochMs: Long = System.currentTimeMillis(),
 ) {
     MapCard(modifier) {
@@ -103,18 +158,31 @@ internal fun RideBar(
                     onExpand(false)
                     action()
                 }
+                @Composable
+                fun lockableRow(title: String, unlockedSubtitle: String, icon: ImageVector, action: () -> Unit) {
+                    RadrListItem(
+                        title = title,
+                        subtitle = if (motionLocked) "Locked while riding" else unlockedSubtitle,
+                        leadingIcon = icon,
+                        titleColor = if (motionLocked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        trailing = if (motionLocked) {
+                            { Icon(RadrIcons.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) }
+                        } else {
+                            null
+                        },
+                        onClick = after(if (motionLocked) actions.onLocked else action),
+                    )
+                }
                 HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (nextStop != null) RadrListItem("Skip next stop", subtitle = nextStop, leadingIcon = RadrIcons.Skip, onClick = after(actions.onSkipStop))
-                    RadrListItem(
-                        "Add stop",
-                        subtitle = if (motionLocked) "Available when you have stopped" else "Search, or tap a place on the map",
-                        leadingIcon = RadrIcons.Plus,
-                        onClick = after(actions.onAddStop).takeIf { !motionLocked },
-                    )
-                    RadrListItem("Share trip", subtitle = "Send the places on this ride", leadingIcon = RadrIcons.Share, onClick = after(actions.onShare))
-                    RadrListItem("Map layers", subtitle = "Style, names and rider stops", leadingIcon = RadrIcons.Layers, onClick = after(actions.onLayers))
+                    lockableRow("Add stop", "Search, or tap a place on the map", RadrIcons.Plus, actions.onAddStop)
+                    lockableRow("Share trip", "Send the places on this ride", RadrIcons.Share, actions.onShare)
+                    lockableRow("Map layers", "Style, names and rider stops", RadrIcons.Layers, actions.onLayers)
                     RadrListItem("Dim view", subtitle = "Saves battery between turns", leadingIcon = RadrIcons.Moon, onClick = after(actions.onDim))
+                    if (passengerUnlocked) {
+                        RadrListItem("Lock while riding", subtitle = "Passenger mode is on for this ride", leadingIcon = RadrIcons.Lock, onClick = after(actions.onLockAgain))
+                    }
                 }
             }
         }

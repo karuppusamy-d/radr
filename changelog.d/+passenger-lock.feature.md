@@ -1,0 +1,3 @@
+**Lock controls only while navigating, with one-tap passenger unlock**
+
+Search, places, nearby lists, stop edits, Save, Share trip, Map layers and shared locations now stay open whenever you are not navigating (including on a bus or using the watch free-roam map) and whenever you are below 8 km/h during a ride. While navigating at 8 km/h or more, tapping a locked control or a place on the map shows a "Locked while riding" card with a glove-sized "I'm a passenger" button that unlocks controls for that ride only, and adds a "Lock while riding" option in the ride menu to turn the lock back on. Voice, compass, whole route, dim view, Skip stop and End ride stay available at all speeds.

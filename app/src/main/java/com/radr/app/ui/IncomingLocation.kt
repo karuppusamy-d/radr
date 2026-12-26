@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedLocationParser
 import com.radr.app.data.share.SharedPoint
-import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.SearchResult
 import java.util.Locale
@@ -18,17 +17,17 @@ import java.util.Locale
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
 
 // What has to be known before something another app sent may ask the rider anything.
-internal data class ShareChecks(val moving: Boolean, val ready: Boolean, val usesTrial: Boolean) {
-    val mayAsk: Boolean get() = ready && !moving
+internal data class ShareChecks(val locked: Boolean, val ready: Boolean, val usesTrial: Boolean) {
+    val mayAsk: Boolean get() = ready && !locked
 }
 
 internal fun IncomingStep.showsDialog(): Boolean =
     this == IncomingStep.EXPLAIN_SHORT_LINK || this == IncomingStep.ASK_ABOUT_RIDE || this == IncomingStep.ASK_BEFORE_PLANNING
 
-// A share never changes or ends a ride by itself, and waits for a moving rider unless they turned Motion Search Lockout off.
-internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: Boolean, ready: Boolean = true, usesTrial: Boolean = false): IncomingStep = when {
+// A share never changes or ends a ride by itself, and waits while controls are locked during a ride.
+internal fun incomingStep(shared: SharedLocation?, locked: Boolean, navigating: Boolean, ready: Boolean = true, usesTrial: Boolean = false): IncomingStep = when {
     shared == null -> IncomingStep.NONE
-    moving -> IncomingStep.WAIT_UNTIL_STOPPED
+    locked -> IncomingStep.WAIT_UNTIL_STOPPED
     !ready -> IncomingStep.NONE
     shared == SharedLocation.Unreadable -> IncomingStep.SAY_UNREADABLE
     shared == SharedLocation.ShortLink -> IncomingStep.EXPLAIN_SHORT_LINK
@@ -37,10 +36,6 @@ internal fun incomingStep(shared: SharedLocation?, moving: Boolean, navigating: 
     usesTrial && shared is SharedLocation.Place -> IncomingStep.ASK_BEFORE_PLANNING
     else -> IncomingStep.OPEN
 }
-
-// Only a fix taken since the share arrived tells whether the rider is moving now. The wait ends, so a share still opens without GPS.
-internal fun awaitingPosition(fix: LocationFix?, sharedAtEpochMs: Long, waited: Boolean): Boolean =
-    !waited && (fix == null || fix.timestampEpochMs < sharedAtEpochMs)
 
 // A second share Radr cannot read must not cost the rider the place that is still waiting.
 internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): SharedLocation =

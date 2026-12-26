@@ -8,8 +8,9 @@ import android.os.Looper
 import com.radr.app.RadrApplication
 import com.radr.app.data.navigation.ActiveRouteStore
 import com.radr.app.data.navigation.NearbyPlace
-import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.share.SharedLocation
+import com.radr.app.data.share.SharedPoint
 import com.radr.app.di.AppContainer
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.Geocoder
@@ -23,9 +24,13 @@ import com.radr.app.domain.navigation.RoutingProvider
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.domain.navigation.on
 import com.radr.app.map.MapTap
+import com.radr.app.map.TapSource
+import com.radr.app.map.TappedPlace
 import com.radr.app.sidecar.PhoneSidecarTransport
+import com.radr.app.ui.IncomingStep
 import com.radr.app.ui.RadrAppViewModel
 import com.radr.app.ui.SelectedPlace
+import com.radr.app.ui.incomingStep
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
 import com.radr.core.protocol.ManeuverType
@@ -372,10 +377,219 @@ class NavigationServiceTest {
         ride(speedMps = 10.0)
         await("the motion lock") { screen.isMotionLocked.value }
 
-        val said = saidBy(screen) { screen.openNearby(NearbyPlace.FUEL) }
+        val prompts = lockedPromptsFrom(screen) { screen.openNearby(NearbyPlace.FUEL) }
 
         assertNull(screen.nearby.value)
-        assertEquals(NearbyPlaces.MOVING_MESSAGE, said)
+        assertEquals(1, prompts)
+    }
+
+    @Test
+    fun `free roam and moving without a ride do not lock search, places, nearby or shares`() {
+        val screen = screen()
+        val shared = SharedLocation.Place(SharedPoint(farAway, "Cafe"))
+
+        // Moving without a ride (e.g. passenger on a bus).
+        app.gps.at(start, speedMps = 14.0)
+        await("moving idle fix") { screen.currentFix.value?.speedMetersPerSecond == 14.0 }
+        assertFalse(screen.isNavigating.value)
+        assertFalse(screen.isMotionLocked.value)
+
+        screen.search("Marina")
+        idleFor(1_000)
+        await("search results while moving without a ride") { screen.search.value.results.isNotEmpty() }
+        screen.openSaved(farAway, "Cafe")
+        assertEquals("Cafe", screen.place.value?.name)
+        assertNull("openSaved opens the place sheet instead of planning directly", screen.plan.value.destination)
+        screen.openNearby(NearbyPlace.FUEL)
+        await("nearby search while moving without a ride") { screen.nearby.value?.isSearching == false }
+        assertEquals(NearbyPlace.FUEL, screen.nearby.value?.kind)
+        assertEquals(IncomingStep.OPEN, incomingStep(shared, locked = screen.isMotionLocked.value, navigating = screen.isNavigating.value))
+
+        // Free roam at speed is also not navigating.
+        screen.closeNearby()
+        screen.clearSearch()
+        startFreeRoam()
+        ride(speedMps = 14.0)
+        assertTrue(screen.isFreeRoamActive.value)
+        assertFalse(screen.isNavigating.value)
+        assertFalse(screen.isMotionLocked.value)
+
+        screen.search("Marina")
+        idleFor(1_000)
+        await("search results in free roam") { screen.search.value.results.isNotEmpty() }
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+        assertEquals("Cafe", screen.place.value?.name)
+        screen.openNearby(NearbyPlace.FUEL)
+        await("nearby search in free roam") { screen.nearby.value?.isSearching == false }
+        assertEquals(IncomingStep.OPEN, incomingStep(shared, locked = screen.isMotionLocked.value, navigating = screen.isNavigating.value))
+    }
+
+    @Test
+    fun `navigation locks at 8 kmh, ignores empty map taps, and unlocks for a passenger or when disabled`() {
+        startRide()
+        val screen = screen()
+        val shared = SharedLocation.Place(SharedPoint(farAway, "Cafe"))
+
+        // Below 8 km/h: not locked (2.0 m/s = 7 km/h).
+        ride(speedMps = 0.0)
+        assertFalse(screen.isMotionLocked.value)
+        // Prepare a pasted coordinate result before accelerating so openSearchResult's shared-link branch is exercised while locked.
+        screen.search("13.0700, 80.2400")
+        val pastedShared = screen.search.value.results.single()
+        ride(speedMps = 2.0)
+        assertFalse(screen.isMotionLocked.value)
+
+        // At 8 km/h and faster: locked (2.3 m/s = 8 km/h).
+        ride(speedMps = 2.3)
+        await("lock at 8 km/h") { screen.isMotionLocked.value }
+        ride(speedMps = 10.0)
+        assertTrue(screen.isMotionLocked.value)
+
+        val tappedPlace = TappedPlace(TapSource.POI, farAway, name = "Cafe", kind = "cafe")
+        assertEquals(1, lockedPromptsFrom(screen) { screen.onMapTap(MapTap(farAway, tappedPlace), emptyList()) })
+        assertEquals(0, lockedPromptsFrom(screen) { screen.onMapTap(MapTap(farAway, place = null), emptyList()) })
+        assertEquals(1, lockedPromptsFrom(screen) { screen.onMapLongPress(MapTap(farAway)) })
+        assertEquals(1, lockedPromptsFrom(screen) { screen.search("Marina") })
+        assertEquals(1, lockedPromptsFrom(screen) { screen.openSaved(farAway, "Cafe") })
+        assertEquals(1, lockedPromptsFrom(screen) { screen.planRouteTo(farAway, "Cafe") })
+        assertEquals(1, lockedPromptsFrom(screen) { screen.openSearchResult(pastedShared) })
+        assertNull(screen.place.value)
+        assertNull(screen.plan.value.destination)
+        assertNull("pasted share in openSearchResult must not stop the ride while locked", shadowOf(app).nextStartedService)
+        assertEquals(IncomingStep.WAIT_UNTIL_STOPPED, incomingStep(shared, locked = screen.isMotionLocked.value, navigating = screen.isNavigating.value))
+
+        // Confirming passenger unlocks everything for this ride immediately.
+        screen.setPassengerUnlocked(true)
+        await("passenger unlock") { screen.isPassengerUnlocked.value && !screen.isMotionLocked.value }
+        assertEquals(IncomingStep.ASK_ABOUT_RIDE, incomingStep(shared, locked = screen.isMotionLocked.value, navigating = screen.isNavigating.value))
+        screen.openPlace(SelectedPlace("Cafe", farAway))
+        assertEquals("Cafe", screen.place.value?.name)
+
+        // Turning the setting off keeps it unlocked even without passenger mode.
+        screen.setPassengerUnlocked(false)
+        await("re-locked") { screen.isMotionLocked.value }
+        runBlocking { app.container.settingsRepository.setMotionLockout(false) }
+        await("unlocked by setting") { !screen.isMotionLocked.value }
+    }
+
+    @Test
+    fun `passenger choice survives a reroute and an added stop, and clears on ride end or a new ride`() {
+        startRide()
+        val screen = screen()
+        ride(speedMps = 10.0)
+        await("lock") { screen.isMotionLocked.value }
+
+        screen.setPassengerUnlocked(true)
+        await("passenger unlock") { screen.isPassengerUnlocked.value && !screen.isMotionLocked.value }
+
+        // Adding a stop keeps passenger mode.
+        NavigationService.addStop(app, RouteStop(farAway, "Fuel"))
+        deliver(shadowOf(app).nextStartedService)
+        await("stop added") { NavigationService.activeRoute.value?.stops?.map { it.label } == listOf("Fuel") }
+        assertTrue(screen.isPassengerUnlocked.value)
+        assertFalse(screen.isMotionLocked.value)
+
+        // Rerouting keeps passenger mode.
+        app.gps.at(farAway, speedMps = 10.0)
+        await("off route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        idleFor(RideRerouter.REROUTE_AFTER_MS + 1_000)
+        app.gps.at(GeoPoint(13.0701, 80.2401), speedMps = 10.0)
+        await("rerouted") { NavigationService.activeRoute.value?.routeId == "new-2" }
+        assertTrue(screen.isPassengerUnlocked.value)
+        assertFalse(screen.isMotionLocked.value)
+
+        // A new ride clears passenger mode.
+        startRide()
+        await("cleared for new ride") { !screen.isPassengerUnlocked.value }
+        ride(speedMps = 10.0)
+        await("locked again on new ride") { screen.isMotionLocked.value }
+
+        // Ending a ride (even back to free roam) clears passenger mode, and it cannot be armed while idle.
+        screen.setPassengerUnlocked(true)
+        await("passenger unlock again") { screen.isPassengerUnlocked.value }
+        runBlocking { app.container.settingsRepository.setWatchFreeRoamMap(true) }
+        tap("End ride")
+        await("free roam after ride") { NavigationService.isFreeRoam.value }
+        assertFalse(screen.isPassengerUnlocked.value)
+        screen.setPassengerUnlocked(true)
+        assertFalse(screen.isPassengerUnlocked.value)
+    }
+
+    @Test
+    fun `switching passenger off while moving locks again and closes open sheets, while Save and Share finish for a passenger`() {
+        startRide()
+        val screen = screen()
+        ride(speedMps = 0.0)
+        screen.setPassengerUnlocked(true)
+        await("passenger unlock") { screen.isPassengerUnlocked.value }
+
+        // Save or Share lookup on an online place finishes when a confirmed passenger sets off.
+        app.onlinePlaces.answer = CompletableDeferred()
+        screen.openSearchResult(SearchResult("1", "Cafe", "Cafe", null))
+        var located: SelectedPlace? = null
+        screen.withLocatedPlace { located = it }
+        await("lookup") { app.onlinePlaces.lookups == 1 }
+        ride(speedMps = 10.0)
+        assertNotNull("passenger keeps the open place while moving", screen.place.value)
+        app.onlinePlaces.answer.complete(Result.success(farAway))
+        await("Save/Share callback finished") { located?.point == farAway }
+
+        // Nearby sheet stays open while moving as a passenger, then closes when passenger mode turns off.
+        screen.openNearby(NearbyPlace.FUEL)
+        await("nearby open while passenger") { screen.nearby.value != null }
+        screen.setPassengerUnlocked(false)
+        await("locked again") { screen.isMotionLocked.value }
+        assertNull(screen.place.value)
+        assertNull(screen.nearby.value)
+    }
+
+    @Test
+    fun `voice, dim view, Skip stop and End ride still work while locked`() {
+        startRide(route.copy(stops = listOf(RouteStop(route.geometry[1], "Cafe"))))
+        val screen = screen()
+        ride(speedMps = 10.0)
+        await("lock") { screen.isMotionLocked.value }
+        await("next stop") { NavigationService.nextStop.value == "Cafe" }
+
+        screen.toggleVoice()
+        deliver(shadowOf(app).nextStartedService)
+        assertTrue(NavigationService.voiceOn.value)
+
+        screen.enterBatterySaver()
+        await("dim view on") { screen.batterySaverActive.value }
+        screen.exitBatterySaver()
+        await("dim view off") { !screen.batterySaverActive.value }
+
+        screen.skipStop()
+        deliver(shadowOf(app).nextStartedService)
+        await("stop skipped") { NavigationService.activeRoute.value?.stops?.isEmpty() == true }
+
+        screen.stopRide()
+        deliver(shadowOf(app).nextStartedService)
+        await("ride ended") { !NavigationService.isRunning.value }
+    }
+
+    @Test
+    fun `download prompt stays hidden while moving without a ride or in free roam`() {
+        val screen = screen()
+        watching += Job()
+        CoroutineScope(Dispatchers.Main + watching.last()).launch { screen.riderMoving.collect {} }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        app.gps.at(start, speedMps = 0.0)
+        await("parked") { !screen.riderMoving.value }
+
+        app.gps.at(start, speedMps = 14.0)
+        await("moving without a ride") { screen.riderMoving.value }
+        assertFalse(screen.isMotionLocked.value)
+
+        startFreeRoam()
+        ride(speedMps = 14.0)
+        // Even without an idle fix stream, free-roam speed keeps riderMoving true so the prompt stays away.
+        screen.onLocationPermission(false)
+        await("idle fix cleared") { screen.currentFix.value == null }
+        assertTrue(screen.riderMoving.value)
+        assertFalse(screen.isMotionLocked.value)
     }
 
     @Test
@@ -702,6 +916,16 @@ class NavigationServiceTest {
         action()
         await("a message") { said.size > skip }
         return said[skip]
+    }
+
+    private fun lockedPromptsFrom(screen: RadrAppViewModel, action: () -> Unit): Int {
+        var count = 0
+        watching += Job()
+        CoroutineScope(Dispatchers.Main + watching.last()).launch { screen.lockedPrompts.collect { count += 1 } }
+        shadowOf(Looper.getMainLooper()).idle()
+        action()
+        shadowOf(Looper.getMainLooper()).idle()
+        return count
     }
 
     private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false, live: Boolean = true): Intent {

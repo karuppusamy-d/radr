@@ -2,7 +2,6 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
-import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.search.PlaceSearchException
@@ -32,8 +31,6 @@ class NearbyPlaces(
 ) {
     suspend fun find(
         place: NearbyPlace,
-        lockWhileMoving: Boolean,
-        nowEpochMs: () -> Long = System::currentTimeMillis,
         locate: suspend () -> LocationFix?,
     ): Result<List<SearchResult>> {
         val fix = locate()
@@ -42,8 +39,6 @@ class NearbyPlaces(
         if (fix == null) {
             return Result.failure(NearbyPlacesException("Turn on location to find the nearest ${place.plural}."))
         }
-        // The buttons work without a ride or free roam, when only the GPS fix knows the speed.
-        if (lockWhileMoving && RiderSafetyPolicy.isMoving(fix, nowEpochMs())) return Result.failure(NearbyPlacesException(MOVING_MESSAGE))
         return nearest(LatLon(fix.point.latitude, fix.point.longitude), place.category, place.kind, LIMIT).fold(
             onSuccess = { places -> Result.success(places.map(SqliteGeocoder::toSearchResult)) },
             onFailure = { Result.failure(NearbyPlacesException(problem(place, it), it)) },
@@ -94,7 +89,6 @@ class NearbyPlaces(
     }
 
     companion object {
-        const val MOVING_MESSAGE = "Stop riding to see places near you."
         const val MAX_OFF_ROUTE_METERS = 5_000.0
         private const val BESIDE_ROUTE_METERS = 200.0
         private const val LIMIT = 15

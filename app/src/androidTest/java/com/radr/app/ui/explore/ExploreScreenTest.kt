@@ -1,9 +1,12 @@
 package com.radr.app.ui.explore
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
@@ -24,25 +27,38 @@ import androidx.test.espresso.Espresso
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.entitlement.RadrTier
+import com.radr.app.data.gpx.GpxDocument
+import com.radr.app.data.gpx.GpxWaypoint
 import com.radr.app.data.map.MapBounds
+import com.radr.app.data.map.catalog.BundledRegionCatalog
+import com.radr.app.data.map.download.MapDownloadPrompt
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.MapRenderSpec
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.data.settings.ThemeStudioState
+import com.radr.app.data.share.SharedLocation
+import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.ui.EditorStop
+import com.radr.app.ui.IncomingGpxHandler
+import com.radr.app.ui.IncomingLocationActions
+import com.radr.app.ui.IncomingLocationHandler
 import com.radr.app.ui.NearbyState
 import com.radr.app.ui.RoutePlanState
 import com.radr.app.ui.SearchState
 import com.radr.app.ui.SelectedPlace
+import com.radr.app.ui.ShareChecks
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.incomingStep
 import com.radr.app.ui.settings.AccountSummary
+import com.radr.app.ui.studio.WatchPresence
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -162,13 +178,226 @@ class ExploreScreenTest {
     }
 
     @Test
-    fun searchOffersNoNearbyButtonsToAMovingRider() {
-        var moving by mutableStateOf(true)
-        compose.setContent { ExploreScreen(riding(null).copy(isMotionLocked = moving), actions(), PaddingValues()) }
+    fun lockedRideControlsShowPassengerCardAndUnlockWithoutRunningTheTappedAction() {
+        var locked by mutableStateOf(true)
+        var passenger by mutableStateOf(false)
+        var promptTick by mutableStateOf(0)
+        var unlockedCalls = mutableListOf<Boolean>()
+        var searched = 0
+        var expectedTimeoutMs = PASSENGER_CARD_TIMEOUT_MS
+        compose.setContent {
+            val context = LocalContext.current
+            val a11y = LocalAccessibilityManager.current
+            val touchExploration = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            expectedTimeoutMs = passengerCardTimeoutMs(touchExploration) { base ->
+                a11y?.calculateRecommendedTimeoutMillis(base, containsIcons = true, containsText = true, containsControls = true) ?: base
+            }
+            ExploreScreen(
+                riding(null).copy(isMotionLocked = locked, isPassengerUnlocked = passenger, lockedPromptTick = promptTick),
+                actions(
+                    onPassengerUnlock = {
+                        unlockedCalls += it
+                        passenger = it
+                        locked = !it
+                    },
+                    onSearchOverlayVisibilityChanged = { if (it) searched += 1 },
+                ),
+                PaddingValues(),
+            )
+        }
+
+        // Tapping Search while locked shows the passenger card instead of opening Search.
         compose.onNodeWithContentDescription("Search").performClick()
-        compose.onNodeWithText("Fuel").assertDoesNotExist()
-        compose.runOnIdle { moving = false }
-        compose.onNodeWithText("Fuel").assertExists()
+        compose.onNodeWithText("Locked while riding").assertIsDisplayed()
+        compose.onNodeWithText("I'm a passenger").assertIsDisplayed()
+        assertEquals(0, searched)
+
+        // Locked ride menu rows (Add stop, Share trip, Map layers) also show the card instead of opening.
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Share trip").performClick()
+        compose.onNodeWithText("GPX file").assertDoesNotExist()
+        compose.onNodeWithText("Locked while riding").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Map layers").performClick()
+        compose.onNodeWithText("Show on map").assertDoesNotExist()
+        compose.onNodeWithText("Locked while riding").assertIsDisplayed()
+
+        // Confirming passenger unlocks only; it does not open the previously tapped control.
+        compose.onNodeWithText("I'm a passenger").performClick()
+        compose.onNodeWithText("Locked while riding").assertDoesNotExist()
+        assertEquals(listOf(true), unlockedCalls)
+        assertEquals(0, searched)
+
+        // Ride menu now offers a row to turn passenger mode back off.
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Lock while riding").assertIsDisplayed().performClick()
+        assertEquals(listOf(true, false), unlockedCalls)
+
+        // A map place tap prompt (lockedPromptTick) shows the card and dismisses automatically.
+        compose.runOnIdle { promptTick += 1 }
+        compose.onNodeWithText("Locked while riding").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(expectedTimeoutMs + 100L)
+        compose.onNodeWithText("Locked while riding").assertDoesNotExist()
+    }
+
+    @Test
+    fun passengerCardNeverAppearsOverDimViewAndOpenSheetsCloseWhenLockEngages() {
+        var locked by mutableStateOf(false)
+        var dim by mutableStateOf(false)
+        var promptTick by mutableStateOf(0)
+        var place by mutableStateOf<SelectedPlace?>(null)
+        var enterDimCount = 0
+        val cafe = SelectedPlace("Cafe", route.geometry[1])
+        compose.setContent {
+            ExploreScreen(
+                riding(place).copy(
+                    settings = RadrSettings(batterySaverDelay = BatterySaverDelay.SECONDS_15),
+                    isMotionLocked = locked,
+                    batterySaverActive = dim,
+                    lockedPromptTick = promptTick,
+                ),
+                actions(
+                    onEnterDim = { enterDimCount += 1 },
+                    withLocated = { use -> place?.let(use) },
+                ),
+                PaddingValues(),
+            )
+        }
+
+        // Open Search while unlocked, then lock -> Search closes.
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithContentDescription("Close search").assertExists()
+        compose.runOnIdle { locked = true }
+        compose.onNodeWithContentDescription("Close search").assertDoesNotExist()
+
+        // Open Save dialog from an open place while unlocked, then lock -> Save closes.
+        compose.runOnIdle {
+            locked = false
+            place = cafe
+        }
+        compose.onNodeWithContentDescription("Save place").performClick()
+        compose.onNodeWithText("Save Place").assertExists()
+        compose.runOnIdle {
+            locked = true
+            place = null
+        }
+        compose.onNodeWithText("Save Place").assertDoesNotExist()
+
+        // Open Share trip while unlocked, then lock -> Share sheet closes.
+        compose.runOnIdle { locked = false }
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Share trip").performClick()
+        compose.onNodeWithText("GPX file").assertExists()
+        compose.runOnIdle { locked = true }
+        compose.onNodeWithText("GPX file").assertDoesNotExist()
+
+        // Open Map layers while unlocked, then lock -> Map layers closes.
+        compose.runOnIdle { locked = false }
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Map layers").performClick()
+        compose.onNodeWithText("Show on map").assertExists()
+        compose.runOnIdle { locked = true }
+        compose.onNodeWithText("Show on map").assertDoesNotExist()
+
+        // Auto-dim pauses while the passenger card is visible.
+        compose.runOnIdle { promptTick += 1 }
+        compose.onNodeWithText("Locked while riding").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.runOnIdle { assertEquals(0, enterDimCount) }
+
+        // Card never appears over dim view.
+        compose.runOnIdle {
+            dim = true
+            promptTick += 1
+        }
+        compose.onNodeWithText("Locked while riding").assertDoesNotExist()
+    }
+
+    @Test
+    fun waitingShareAndGpxOpenImmediatelyWhenPassengerUnlocks() {
+        var locked by mutableStateOf(true)
+        val shared = SharedLocation.Place(SharedPoint(route.geometry[1], "Cafe"))
+        val gpx = GpxDocument(name = "Hill Loop", waypoints = listOf(GpxWaypoint("Hill", route.geometry[1])), track = emptyList())
+        var openedShared = 0
+        var plannedGpx = 0
+        compose.setContent {
+            val checks = ShareChecks(locked = locked, ready = true, usesTrial = false)
+            IncomingLocationHandler(
+                shared = shared,
+                step = incomingStep(shared, checks.locked, navigating = true, checks.ready, checks.usesTrial),
+                actions = IncomingLocationActions(onOpen = { openedShared += 1 }, onSave = {}, onNotify = {}, onDone = {}),
+            )
+            IncomingGpxHandler(
+                document = gpx,
+                checks = checks,
+                navigating = true,
+                onPlan = { plannedGpx += 1 },
+                onSave = {},
+                onNotify = {},
+                onDone = {},
+            )
+        }
+
+        // While locked during a ride, neither dialog opens and nothing alters the ride.
+        compose.onNodeWithText("Go there").assertDoesNotExist()
+        compose.onNodeWithText("Plan route").assertDoesNotExist()
+        assertEquals(0, openedShared)
+        assertEquals(0, plannedGpx)
+
+        // Confirming passenger (locked = false) surfaces the confirmation dialogs right away without auto-ending the ride.
+        compose.runOnIdle { locked = false }
+        compose.onNodeWithText("Go there").assertIsDisplayed()
+        compose.onNodeWithText("Plan route").assertIsDisplayed()
+        assertEquals(0, openedShared)
+        assertEquals(0, plannedGpx)
+    }
+
+    @Test
+    fun neverLockedRideControlsStillWorkWhileLocked() {
+        var voice = 0
+        var dim = 0
+        var skipped = 0
+        var ended = 0
+        compose.setContent {
+            ExploreScreen(
+                riding(null).copy(isMotionLocked = true, nextStop = "Cafe"),
+                actions(onVoice = { voice += 1 }, onEnterDim = { dim += 1 }, onSkipStop = { skipped += 1 }, onEnd = { ended += 1 }),
+                PaddingValues(),
+            )
+        }
+
+        compose.onNodeWithContentDescription("Turn the map to north").performClick()
+        compose.onNodeWithContentDescription("Turn the map to face your direction").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn voice on").performClick()
+        compose.onNodeWithContentDescription("Show the whole route").performClick()
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Skip next stop").performClick()
+        compose.onNodeWithContentDescription("Ride options").performClick()
+        compose.onNodeWithText("Dim view").performClick()
+        compose.onNodeWithContentDescription("End ride or skip a stop").performClick()
+        compose.onNodeWithText("End ride").performClick()
+
+        compose.runOnIdle {
+            assertEquals(1, voice)
+            assertEquals(1, dim)
+            assertEquals(1, skipped)
+            assertEquals(1, ended)
+        }
+    }
+
+    @Test
+    fun downloadPromptStaysHiddenWhileMovingInFreeRoam() {
+        val offer = MapDownloadPrompt.Offer(BundledRegionCatalog.downloadableRegions.take(1))
+        val movingTick = NavTickPayload(sessionId = "free", routeRevision = 1, sequenceNumber = 1, timestampMs = 1, state = SessionState.FREE_ROAM, speedKmh = 40)
+        compose.setContent {
+            ExploreScreen(
+                state(null).copy(plan = RoutePlanState(), isFreeRoamActive = true, isMotionLocked = false, tick = movingTick, mapPrompt = offer),
+                actions(),
+                PaddingValues(),
+            )
+        }
+        compose.onNodeWithText("Download", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -238,7 +467,8 @@ class ExploreScreenTest {
     private fun state(place: SelectedPlace?) = ExploreUiState(
         settings = RadrSettings(),
         spec = MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, camera3d = false),
-        activePhoneThemeKey = "",
+        studio = ThemeStudioState(),
+        watch = WatchPresence.NEVER,
         entitlement = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true),
         showProBadgeForStudio = false,
         regionFiles = null,
@@ -255,12 +485,25 @@ class ExploreScreenTest {
         search = SearchState(),
     )
 
-    private fun actions(onClosePlace: () -> Unit = {}, onCloseNearby: () -> Unit = {}, onViewport: (MapBounds) -> Unit = {}, onEditorStopHandled: () -> Unit = {}, onEdit: (List<RouteStop>) -> Unit = {}) = ExploreActions(
-        place = PlaceCommands({}, {}, {}, onClosePlace, {}, {}, {}, {}, { _, _, _, _ -> }, {}, {}, onCloseNearby),
+    private fun actions(
+        onClosePlace: () -> Unit = {},
+        onCloseNearby: () -> Unit = {},
+        onViewport: (MapBounds) -> Unit = {},
+        onEditorStopHandled: () -> Unit = {},
+        onEdit: (List<RouteStop>) -> Unit = {},
+        onVoice: () -> Unit = {},
+        onEnterDim: () -> Unit = {},
+        onSkipStop: () -> Unit = {},
+        onEnd: () -> Unit = {},
+        onPassengerUnlock: (Boolean) -> Unit = {},
+        onSearchOverlayVisibilityChanged: (Boolean) -> Unit = {},
+        withLocated: ((SelectedPlace) -> Unit) -> Unit = {},
+    ) = ExploreActions(
+        place = PlaceCommands({}, {}, {}, onClosePlace, withLocated, {}, {}, {}, { _, _, _, _ -> }, {}, {}, onCloseNearby),
         trip = TripCommands({}, {}, {}, {}, {}, null, {}, {}, {}, onEditorStopHandled, {}, onEdit, {}),
-        ride = RideCommands({}, {}, {}, {}, {}),
+        ride = RideCommands(onEnd, onSkipStop, onVoice, onEnterDim, {}, onPassengerUnlock),
         share = ShareActions({}, {}, {}),
-        layers = MapLayerActions({}, {}, {}, {}, {}, {}, {}),
+        layers = MapLayerActions({ _, _ -> }, {}, {}, {}, {}, {}, {}),
         mapPrompt = MapPromptActions(),
         onOpenAccount = {},
         onMapViewport = { bounds, _ -> onViewport(bounds) },
@@ -273,5 +516,6 @@ class ExploreScreenTest {
         onSharedRequestHandled = {},
         onResumeRecovered = {},
         onDiscardRecovered = {},
+        onSearchOverlayVisibilityChanged = onSearchOverlayVisibilityChanged,
     )
 }

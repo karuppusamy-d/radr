@@ -234,7 +234,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         .mapLatest { (point, list) -> point to if (point == null || list == null) null else container.mapCoverage.covers(point) }
         .flowOn(Dispatchers.IO)
 
-    private val riderMoving = currentFix.map { RiderSafetyPolicy.isMoving(it, System.currentTimeMillis()) }.distinctUntilChanged()
+    // Covers both idle GPS movement and free roam so automatic map prompts never appear while moving.
+    internal val riderMoving: StateFlow<Boolean> = combine(currentFix, NavigationService.currentSpeedKmh) { fix, serviceSpeed ->
+        RiderSafetyPolicy.isMoving(fix, System.currentTimeMillis()) || RiderSafetyPolicy.isTextEntryLockedOut(serviceSpeed)
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     // Guests cannot load the server's catalog, so they are offered the regions we are known to build.
     private val offeredRegions = combine(_regionCatalog, canDownloadRegions) { catalog, signedIn ->
@@ -278,9 +281,28 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, NavigationService.isRunning.value && !NavigationService.isFreeRoam.value)
     val liveTick: StateFlow<NavTickPayload?> = NavigationService.liveTick
     val statusSummary: StateFlow<String> = NavigationService.statusSummary
-    val isMotionLocked: StateFlow<Boolean> = combine(settings, NavigationService.currentSpeedKmh) { s, speed ->
-        s.motionLockout && RiderSafetyPolicy.isTextEntryLockedOut(speed)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val isPassengerUnlocked: StateFlow<Boolean> = combine(isNavigating, NavigationService.passengerUnlocked) { navigating, passenger ->
+        navigating && passenger
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, isNavigating.value && NavigationService.passengerUnlocked.value)
+    val isMotionLocked: StateFlow<Boolean> = combine(
+        isNavigating,
+        NavigationService.currentSpeedKmh,
+        settings,
+        NavigationService.passengerUnlocked,
+    ) { navigating, speed, s, passenger ->
+        RiderSafetyPolicy.isRideLocked(navigating, speed, s.motionLockout, passenger)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        RiderSafetyPolicy.isRideLocked(
+            navigating = isNavigating.value,
+            currentSpeedKmh = NavigationService.currentSpeedKmh.value,
+            lockoutEnabled = settings.value.motionLockout,
+            passengerUnlocked = NavigationService.passengerUnlocked.value,
+        ),
+    )
+
+    fun setPassengerUnlocked(unlocked: Boolean) = NavigationService.setPassengerUnlocked(unlocked)
 
     private val planner = RoutePreviewPlanner(viewModelScope, container.routingProvider, entitlement, { settings.value.routeAvoid }, ::freshOrigin)
     val plan = planner.plan
@@ -316,6 +338,13 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _lockedPrompts = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val lockedPrompts: SharedFlow<Unit> = _lockedPrompts.asSharedFlow()
+
+    private fun notifyLocked() {
+        if (isMotionLocked.value) _lockedPrompts.tryEmit(Unit)
+    }
 
     private var searchJob: Job? = null
 
@@ -384,7 +413,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             NavigationService.currentSpeedKmh.map(RiderSafetyPolicy::isTextEntryLockedOut).distinctUntilChanged().collect { if (it) setOffs += 1 }
         }
         viewModelScope.launch {
-            combine(isNavigating, isMotionLocked) { navigating, locked -> navigating && locked }.distinctUntilChanged().collect { if (it) clearForRiding() }
+            isMotionLocked.collect { if (it) clearForRiding() }
         }
     }
 
@@ -392,9 +421,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private fun clearForRiding() {
         openPlace.hide()
         closeNearby()
+        _choosingStop.value = false
     }
 
     fun planRouteTo(point: GeoPoint, label: String? = null, startNow: Boolean = false) {
+        if (isMotionLocked.value) {
+            notifyLocked()
+            return
+        }
         closeSheets()
         if (isNavigating.value) return replaceRide(point, label, setOffs)
         planner.planRoute(point, label, settings.value.riderProfile, onResult = { startWhenReady(it, startNow) })
@@ -432,14 +466,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         clearSearch()
     }
 
-    // A place cannot be read safely while riding. The ride's own speed is gone when no ride is running, so the last fix counts too.
-    private fun isRiding(): Boolean =
-        isMotionLocked.value || (settings.value.motionLockout && RiderSafetyPolicy.isMoving(currentFix.value, System.currentTimeMillis()))
-
     fun openPlace(selected: SelectedPlace) {
-        if (isRiding()) {
-            // During a ride the message would cover the next turn.
-            if (!isNavigating.value) notify("Stop riding to open a place.")
+        if (isMotionLocked.value) {
+            notifyLocked()
             return
         }
         if (!selected.fromSearch) leaveSearch()
@@ -560,6 +589,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openSearchResult(result: SearchResult) {
+        if (isMotionLocked.value) {
+            notifyLocked()
+            return
+        }
         if (_choosingStop.value) {
             _choosingStop.value = false
             if (isNavigating.value || result.point != null) {
@@ -589,14 +622,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         editorLookup.clear()
     }
 
-    // While moving, a saved place still starts directions with one tap, because its sheet cannot be read safely.
-    fun openSaved(point: GeoPoint, label: String) = when {
-        _choosingStop.value -> {
+    fun openSaved(point: GeoPoint, label: String) {
+        if (isMotionLocked.value) {
+            notifyLocked()
+            return
+        }
+        if (_choosingStop.value) {
             _choosingStop.value = false
             addStop(RouteStop(point, label))
+        } else {
+            openPlace(SelectedPlace(label, point))
         }
-        isRiding() -> planRouteTo(point, label)
-        else -> openPlace(SelectedPlace(label, point))
     }
 
     private suspend fun locateForStop(result: SearchResult): GeoPoint? {
@@ -677,10 +713,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val line = ride?.let { aheadOf(it.geometry, NavigationService.rideLeft.value.on(it).meters) } ?: plan.value.route?.geometry
         val along = line != null && line.size >= 2
         closePlace()
-        if (isRiding()) {
-            // Over a ride the sheet would cover the ride bar and stop the map from following.
-            _nearby.value = if (isNavigating.value) null else NearbyState(kind, along, isSearching = false, error = NearbyPlaces.MOVING_MESSAGE)
-            if (isNavigating.value) notify(NearbyPlaces.MOVING_MESSAGE)
+        if (isMotionLocked.value) {
+            _nearby.value = null
+            notifyLocked()
             return
         }
         _nearby.value = NearbyState(kind, along)
@@ -689,7 +724,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
                 container.nearbyPlaces.findAlong(kind, line.orEmpty())
             } else {
                 // Distances from an old location look current, so get a new fix first when the last one is stale.
-                container.nearbyPlaces.find(kind, settings.value.motionLockout, locate = ::freshFix).map { places -> places.map { NearbyResult(it) } }
+                container.nearbyPlaces.find(kind, locate = ::freshFix).map { places -> places.map { NearbyResult(it) } }
             }
             _nearby.value = found.fold(
                 onSuccess = { NearbyState(kind, along, isSearching = false, results = it) },
@@ -708,7 +743,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         searchJob?.cancel()
         onlineQuery = null
         if (isMotionLocked.value) {
-            _search.value = SearchState(query = trimmed, error = MOTION_LOCK_MESSAGE)
+            notifyLocked()
             return
         }
         if (trimmed.length < 2) {
@@ -1079,7 +1114,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         private const val IDLE_FIX_INTERVAL_MS = 2_000L
         private const val COVERAGE_GRID_DEG = 0.01
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
-        const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
         private const val KEPT_RIDE_MESSAGE = "You set off, so your ride goes on."
         private const val STILL_ADDING_MESSAGE = "Radr is still adding your last stop. Try again in a moment."
     }

@@ -45,7 +45,7 @@ The share sheet sends a place or a trip as names plus a Google Maps link, which 
 ## While riding
 
 - Three 56 dp buttons: compass (north up or facing forward), voice for this ride only, and the whole route.
-- The bottom bar shows arrival time and distance. Its arrow opens Skip next stop, Add stop, Share trip, Map layers and Dim view.
+- The bottom bar shows arrival time and distance. Its arrow opens Skip next stop, Add stop, Share trip, Map layers and Dim view, plus Lock while riding when passenger mode is on. While locked at 8 km/h or more, Add stop, Share trip and Map layers stay tappable and open the passenger unlock card instead.
 - The cross opens a sheet with Skip, End ride and Keep riding. It replaces the double tap in the open app. The lock screen keeps the double tap.
 - Go here instead during a ride looks for the new route first. The ride ends only when that route is there, and goes on when there is none or the rider sets off before it is found.
 - Add stop during a ride plans the trip again with the new stop and keeps riding. A place that is already on the trip is not added again. A replay keeps its own route and says so.
@@ -53,7 +53,7 @@ The share sheet sends a place or a trip as names plus a Google Maps link, which 
 
 ## Rules
 
-- **Motion lock**: at 8 km/h or more, search, Add stop, Edit stops and opening places wait until the rider stops (`RiderSafetyPolicy`). A place or nearby sheet that is open closes when the rider moves off during a ride, and search shows no nearby buttons until they stop.
+- **Motion lock**: controls lock only during active navigation at 8 km/h or more, when Lock Controls While Riding is on and passenger mode is off (`RiderSafetyPolicy.isRideLocked`). Outside navigation (including watch free roam) and below 8 km/h, nothing is locked. Locked controls are search, opening places, nearby lists, adding or editing stops, Save, opening shared locations and GPX files, Share trip and Map layers. Voice, compass, whole route, dim view, Skip stop and End ride are never locked. Tapping a locked control or a place on the map (not empty map) shows a "Locked while riding" card above the ride bar with a 56 dp "I'm a passenger" button that dismisses itself after a few seconds (with live-region announcement and extra time for TalkBack, and never over dim view or the lock screen). Confirming passenger unlocks only for that ride in memory (`NavigationService.passengerUnlocked`), survives screen rotation, reroutes and added stops, clears when the ride ends or a new ride starts, and adds a "Lock while riding" row to the ride menu. When the lock engages, open place, nearby, search, Map layers, Share and Save windows close (a stop just added still arrives); for a confirmed passenger they stay open until passenger mode is switched off while moving.
 - **Touch targets**: 48 dp at least, 56 dp while riding.
 - **Back** closes one layer at a time: sheet, then place, then route, then the map.
 - **Low screens**: with a landscape phone, cards sit in a panel on the left, and the map and its buttons use the rest.

@@ -1,5 +1,6 @@
 package com.radr.app.ui.explore
 
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -68,6 +69,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,6 +103,7 @@ import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
@@ -178,6 +182,8 @@ data class ExploreUiState(
     val account: AccountSummary,
     val recoverable: PersistedActiveRoute?,
     val isMotionLocked: Boolean,
+    val isPassengerUnlocked: Boolean = false,
+    val lockedPromptTick: Int = 0,
     val search: SearchState,
     // Live GPS while idle; navigation ticks take over once a ride starts.
     val currentFix: LocationFix? = null,
@@ -253,6 +259,7 @@ data class RideCommands(
     val onVoice: () -> Unit,
     val onEnterDim: () -> Unit,
     val onExitDim: () -> Unit,
+    val onPassengerUnlock: (Boolean) -> Unit = {},
 )
 
 private val SyncOkDot = Color(0xFF22C55E)
@@ -262,7 +269,14 @@ private val SyncGuestDot = Color(0xFF6B7280)
 enum class SharedRequest { SEARCH, PLAN }
 
 private const val END_RIDE_CONFIRM_MS = 4_000L
+internal const val PASSENGER_CARD_TIMEOUT_MS = 5_000L
+internal const val PASSENGER_CARD_A11Y_TIMEOUT_MS = 12_000L
 private val SHORT_SCREEN = 480.dp
+
+internal fun passengerCardTimeoutMs(touchExploration: Boolean, recommendedMs: (Long) -> Long): Long {
+    val base = if (touchExploration) PASSENGER_CARD_A11Y_TIMEOUT_MS else PASSENGER_CARD_TIMEOUT_MS
+    return recommendedMs(base).coerceAtLeast(base)
+}
 
 @Composable
 fun ExploreScreen(
@@ -290,8 +304,12 @@ fun ExploreScreen(
     var overviewRequests by remember { mutableIntStateOf(0) }
     var topHeightPx by remember { mutableIntStateOf(0) }
     var sheetHeightPx by remember { mutableIntStateOf(0) }
+    var localLockedPromptTick by remember { mutableIntStateOf(0) }
+    var showLockedCard by remember { mutableStateOf(false) }
     val bearing = remember { MapBearing() }
     val touchClock = remember { IdleTouchClock() }
+    val context = LocalContext.current
+    val accessibilityManager = LocalAccessibilityManager.current
 
     val navigating = state.isNavigating
     val batterySaver = navigating && state.batterySaverActive
@@ -300,8 +318,12 @@ fun ExploreScreen(
     val place = state.place
     val nearby = state.nearby
     val editing = draft != null && planning
-    // A moving rider should be watching the road, not choosing a download.
-    val showMapPrompt = !navigating && !planning && place == null && nearby == null && !showSearch && !state.isMotionLocked && state.mapPrompt != MapDownloadPrompt.Hidden
+    val tick = state.tick
+    val idleFix = state.currentFix
+    // A moving rider should be watching the road, not choosing a download, even in free roam when controls stay unlocked.
+    val movingForPrompt = RiderSafetyPolicy.isMoving(idleFix, System.currentTimeMillis()) ||
+        RiderSafetyPolicy.isTextEntryLockedOut(tick?.speedKmh ?: 0)
+    val showMapPrompt = !navigating && !planning && place == null && nearby == null && !showSearch && !movingForPrompt && state.mapPrompt != MapDownloadPrompt.Hidden
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else plan.route?.geometry.orEmpty()
     val stops = if (navigating) state.rideRoute?.stops.orEmpty() else plan.stops
     val destination = if (navigating) {
@@ -309,8 +331,6 @@ fun ExploreScreen(
     } else {
         plan.destination?.let { RouteStop(it, plan.label ?: DROPPED_PIN) }
     }
-    val tick = state.tick
-    val idleFix = state.currentFix
     val rider = if (navigating && tick?.latitude != null && tick.longitude != null) {
         RiderMarker(GeoPoint(tick.latitude!!, tick.longitude!!), tick.headingDeg?.toDouble())
     } else if (!navigating && idleFix != null) {
@@ -323,8 +343,9 @@ fun ExploreScreen(
     val overlayOpen = showSearch || showLayers || showRouteOptions || showLeaveRide || showRideMenu || saving != null || sharing != null || readingPlace || state.blockingUiOpen
 
     val autoDimMs = state.settings.batterySaverDelay.timeoutMs
-    LaunchedEffect(navigating, batterySaver, autoDimMs, overlayOpen, state.onExploreTab) {
-        if (!navigating || batterySaver || autoDimMs == null || overlayOpen || !state.onExploreTab) return@LaunchedEffect
+    // Pause auto-dim while the passenger unlock card is visible so a short dim delay never cuts off an accessibility timeout.
+    LaunchedEffect(navigating, batterySaver, autoDimMs, overlayOpen, showLockedCard, state.onExploreTab) {
+        if (!navigating || batterySaver || autoDimMs == null || overlayOpen || showLockedCard || !state.onExploreTab) return@LaunchedEffect
         touchClock.markTouched()
         while (true) {
             val elapsed = android.os.SystemClock.elapsedRealtime() - touchClock.lastTouchElapsedMs
@@ -407,6 +428,41 @@ fun ExploreScreen(
     // Exit Battery Saver whenever anything opens over the ride.
     LaunchedEffect(batterySaver, overlayOpen) {
         if (batterySaver && overlayOpen) actions.ride.onExitDim()
+    }
+
+    // Close open distracting sheets and dialogs as soon as the riding lock engages.
+    LaunchedEffect(state.isMotionLocked) {
+        if (state.isMotionLocked) {
+            showSearch = false
+            showLayers = false
+            sharing = null
+            saving = null
+            actions.trip.onChooseStop(false)
+        }
+    }
+
+    val promptTick = state.lockedPromptTick + localLockedPromptTick
+    var lastHandledPromptTick by remember { mutableIntStateOf(promptTick) }
+    LaunchedEffect(promptTick) {
+        if (promptTick == lastHandledPromptTick) return@LaunchedEffect
+        lastHandledPromptTick = promptTick
+        if (!batterySaver && state.isMotionLocked) {
+            showLockedCard = true
+            val touchExploration = context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+            val timeoutMs = passengerCardTimeoutMs(touchExploration) { base ->
+                accessibilityManager?.calculateRecommendedTimeoutMillis(base, containsIcons = true, containsText = true, containsControls = true) ?: base
+            }
+            delay(timeoutMs)
+            showLockedCard = false
+        }
+    }
+
+    LaunchedEffect(state.isMotionLocked, batterySaver, showLeaveRide) {
+        if (!state.isMotionLocked || batterySaver || showLeaveRide) showLockedCard = false
+    }
+
+    fun showLockedPrompt() {
+        if (!batterySaver && state.isMotionLocked) localLockedPromptTick += 1
     }
 
     fun openSearch() {
@@ -580,7 +636,11 @@ fun ExploreScreen(
                     when {
                         // In the side panel an open sheet needs this height, and would lie over the search bar.
                         sidePanel && readingPlace && !navigating && !planning -> Unit
-                        navigating -> NavBanner(tick = tick, settings = state.settings, onSearch = ::openSearch)
+                        navigating -> NavBanner(
+                            tick = tick,
+                            settings = state.settings,
+                            onSearch = if (state.isMotionLocked) ::showLockedPrompt else ::openSearch,
+                        )
                         edited != null && planning -> StopEditor(
                             draft = edited,
                             startLabel = plan.start?.title() ?: "Your location",
@@ -597,7 +657,6 @@ fun ExploreScreen(
                         )
                         planning -> TripCard(
                             plan = plan,
-                            motionLocked = state.isMotionLocked,
                             onOpen = { actions.place.onOpen(SelectedPlace(it.label.ifBlank { DROPPED_PIN }, it.point)) },
                             onEdit = {
                                 // A stop added or removed from an open sheet would be lost when the draft is saved.
@@ -708,7 +767,7 @@ fun ExploreScreen(
             ) {
                 offlineGapNote(state.settings, state.network.online, state.viewCoverage)?.let { OfflineGapNote(it) }
                 // An open sheet needs the whole height of the side panel.
-                if (navigating && !(sidePanel && (showRideMenu || readingPlace))) {
+                if (navigating && !(sidePanel && (showRideMenu || readingPlace || showLockedCard))) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         SpeedBubble(tick?.speedKmh ?: 0, state.settings)
                         Spacer(Modifier.weight(1f))
@@ -727,6 +786,14 @@ fun ExploreScreen(
                 }
                 if (!sidePanel) mapCorner(Modifier.fillMaxWidth())
                 if (!showSearch) snackbar()
+                if (showLockedCard && navigating && state.isMotionLocked) {
+                    PassengerUnlockCard(
+                        onUnlock = {
+                            showLockedCard = false
+                            actions.ride.onPassengerUnlock(true)
+                        },
+                    )
+                }
                 Box(modifier = Modifier.onSizeChanged { sheetHeightPx = it.height }) {
                     val tallest = if (sidePanel) Modifier else Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * 0.6f)
                     when {
@@ -776,19 +843,21 @@ fun ExploreScreen(
                             onLeave = { if (arrived) actions.ride.onEnd() else showLeaveRide = true },
                             nextStop = state.nextStop,
                             motionLocked = state.isMotionLocked,
+                            passengerUnlocked = state.isPassengerUnlocked,
                             actions = RideMenuActions(
                                 onSkipStop = actions.ride.onSkipStop,
                                 onAddStop = ::addStop,
                                 onShare = ::shareTrip,
                                 onLayers = { showLayers = true },
                                 onDim = actions.ride.onEnterDim,
+                                onLocked = ::showLockedPrompt,
+                                onLockAgain = { actions.ride.onPassengerUnlock(false) },
                             ),
                         )
                         editing -> Unit
                         planning -> TripSummary(
                             plan = plan,
                             entitlement = state.entitlement,
-                            motionLocked = state.isMotionLocked,
                             settings = state.settings,
                             modifier = tallest,
                             // The side panel shows only part of the summary, and Start must not need scrolling.
@@ -819,9 +888,8 @@ fun ExploreScreen(
             key(searchSession) {
                 InlineSearchOverlay(
                     search = state.search,
-                    isMotionLocked = state.isMotionLocked,
                     choosingStop = state.choosingStop,
-                    showNearby = !editing && !(navigating && state.isMotionLocked),
+                    showNearby = !editing,
                     pins = state.pins,
                     homePin = state.homePin,
                     workPin = state.workPin,
