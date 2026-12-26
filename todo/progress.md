@@ -25,6 +25,9 @@ See `docs/ride-notifications-and-shared-places.md`.
 - [x] Build phase 1 of the map controls: tap a place, place sheet, add stop by tapping, edit stops, share, layers tiles, compass (`docs/map-controls-revamp.md`).
 - [x] Build phase 2: ride controls, leave ride sheet, route options, nearby along the route (`docs/map-controls-revamp.md`).
 - [ ] Check the new map controls on a real phone: tapping small names with gloves, the ride buttons in sunlight, TalkBack with speech, sending a trip to WhatsApp, and Skip next stop and Go here instead during a ride. So far they ran only on a Pixel 10 emulator, without a Pro account or online routing.
+- [ ] Do not open the Save or Share window over a moving ride. When a rider taps one on an online result and sets off before its position is found, the window still opens (`ui/SelectedPlace.kt`, `OpenPlace.hide`). Add stop should still finish.
+- [ ] Test that a map tap keeps a pending stop through `RadrAppViewModel.closePlace`, and that the Route options badge follows `avoidSummary`. Only the logic below them has tests.
+- [ ] Let a rider call off a slow stop lookup in the stop editor and keep their other changes. Until it ends, only Discard gets them out (`ui/explore/StopEditor.kt`).
 - [ ] Show search result distances in the rider's units. They are always in km, while the place and nearby sheets follow the setting (`data/navigation/SqliteGeocoder.kt`).
 - [ ] Offer Undo when Back or the cross closes a route with stops. The whole trip is dropped at once (`RadrAppViewModel.leaveDirections`).
 

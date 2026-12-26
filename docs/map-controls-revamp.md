@@ -10,13 +10,13 @@ A rider taps anything on the map, sees what it is, and only then decides to go t
 - **What can be tapped**: place names, shops and landmarks, rider stops, saved places, trip stops, the destination and nearby results (`RadrMapLayers.TAP_LAYERS`). A tap counts within 22 dp of the finger. What the rider put on the map wins over what the map drew. Names of shops and landmarks appear from zoom 15.
 - **Long press** drops a pin and opens the same sheet. Search results, Home, Work, saved places and nearby results open it too.
 - **Place sheet** (`PlaceSheet.kt`): name, local name, type, area and straight-line distance. The buttons are Directions and Start, or Add stop and Go here instead when a route or ride is open. A place already on the trip offers Back to route and, for a stop in a plan, Remove stop. Save, Share and Copy coordinates are always there.
-- **No request to look**: opening a place plans nothing, so it costs a free rider none of the monthly online requests. The sheet therefore shows distance, not riding time. An online search result has no position yet; looking it up costs a request and waits until a button needs it.
+- **No request to look**: opening a place plans nothing, so it costs a free rider none of the monthly online requests. The sheet therefore shows distance, not riding time. An online search result has no position yet; looking it up costs a request and waits until a button needs it. Closing the place or opening another one while Radr looks calls off that button (`OpenPlace`). A sheet that closes because the rider moves off does not, so a stop they just added still arrives.
 
 ## Trips
 
 - **Trip card**: start, lettered stops and destination on top. More than three stops fold into one row. The same letters are on the map (`stopLetter`).
 - **Add stop**: tap a place on the map, or search. The stop goes where it adds the least distance. A message says how much time it adds and offers Undo for ten seconds. Undo brings the earlier route back without a request.
-- **Edit stops** (`StopEditor.kt`): drag the handles, remove, or add. The last row is the destination. The route is planned once, on Done, however many changes were made. TalkBack has Move up and Move down actions on each row.
+- **Edit stops** (`StopEditor.kt`): drag the handles, remove, or add. The last row is the destination. The route is planned once, on Done, however many changes were made. TalkBack has Move up and Move down actions on each row. An open place or nearby sheet closes when editing starts, because the draft would overwrite a stop added from it. While an online stop is still being looked up, nothing that would drop it can be tapped: Edit stops, Add stop, Remove stop, Go here instead, Undo and Start from my location wait, and so does Done in the editor, which says what it is finding. The editor's lookup is kept outside the screen (`EditorStop.kt`), so turning the phone does not lose it.
 - **Route options**: avoid highways, tolls and ferries. The choice is saved and also used for reroutes. Bicycles only get the ferry switch. Valhalla treats these as strong preferences, so a road with no alternative is still used. The basic router (`PmtilesRoutingProvider`) never uses ferries and can avoid highways, but the map tiles do not say which roads have tolls; the summary then says that tolls were not checked.
 - **Motorcycle and Bicycle** are chosen in directions, not on the home map.
 
@@ -46,7 +46,8 @@ The share sheet sends a place or a trip as names plus a Google Maps link, which 
 - Three 56 dp buttons: compass (north up or facing forward), voice for this ride only, and the whole route.
 - The bottom bar shows arrival time and distance. Its arrow opens Skip next stop, Add stop, Share trip, Map layers and Dim view.
 - The cross opens a sheet with Skip, End ride and Keep riding. It replaces the double tap in the open app. The lock screen keeps the double tap.
-- Add stop during a ride plans the trip again with the new stop and keeps riding.
+- Add stop during a ride plans the trip again with the new stop and keeps riding. A replay keeps its own route and says so.
+- A stop the rider has been to leaves the map, the stop count and Share trip, and the letters start again at the next stop, as after a reroute.
 
 ## Rules
 
