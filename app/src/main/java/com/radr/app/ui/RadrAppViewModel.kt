@@ -27,7 +27,6 @@ import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.online.NetworkState
 import com.radr.app.data.gpx.GpxTrip
 import com.radr.app.data.navigation.ActiveRouteStore
-import com.radr.app.data.navigation.FusedLocationProviderAdapter
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyPlaces
 import com.radr.app.data.navigation.NearbyResult
@@ -59,6 +58,7 @@ import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.domain.navigation.alreadyOnTrip
 import com.radr.app.domain.navigation.on
 import com.radr.app.map.MapTap
 import com.radr.app.navigation.NavigationService
@@ -140,7 +140,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val downloadManager = container.regionDownloadManager
     private val activeRouteStore = ActiveRouteStore(application)
     private val geocoder = container.geocoder
-    private val locationProvider by lazy { FusedLocationProviderAdapter(application) }
+    private val locationProvider = container.liveLocations
 
     private val locationGranted = MutableStateFlow(false)
 
@@ -372,10 +372,51 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun undoTrip() = if (plan.value.isAddingStop) notify(STILL_ADDING_MESSAGE) else planner.undo()
 
+    // Counts how often the rider set off, whatever the lockout setting says.
+    private var setOffs = 0
+
+    // Below everything it uses: with a ride already moving, it runs at once.
+    init {
+        // Here and not on the screen, which stops watching while the phone is locked or shows another app.
+        viewModelScope.launch {
+            NavigationService.currentSpeedKmh.map(RiderSafetyPolicy::isTextEntryLockedOut).distinctUntilChanged().collect { if (it) setOffs += 1 }
+        }
+        viewModelScope.launch {
+            combine(isNavigating, isMotionLocked) { navigating, locked -> navigating && locked }.distinctUntilChanged().collect { if (it) clearForRiding() }
+        }
+    }
+
+    // A rider who sets off needs the next turn and the ride bar back, not the place they were reading about. A stop they just added still arrives.
+    private fun clearForRiding() {
+        openPlace.hide()
+        closeNearby()
+    }
+
     fun planRouteTo(point: GeoPoint, label: String? = null, startNow: Boolean = false) {
-        if (isNavigating.value) stopRide()
         closeSheets()
+        if (isNavigating.value) return replaceRide(point, label, setOffs)
         planner.planRoute(point, label, settings.value.riderProfile, onResult = { startWhenReady(it, startNow) })
+    }
+
+    // The ride ends only once the new route is there, so a rider without a signal keeps the one they have. [tappedAt] is what [setOffs] was when they asked.
+    private fun replaceRide(point: GeoPoint, label: String?, tappedAt: Int) {
+        val place = label ?: "the new place"
+        // Losing the next turn while moving is worse than asking again at the next halt.
+        if (setOffs != tappedAt) return notify(KEPT_RIDE_MESSAGE)
+        notify("Finding a route to $place. Your ride goes on until then.")
+        planner.planRoute(point, label, settings.value.riderProfile, onResult = { found ->
+            when {
+                !isNavigating.value -> Unit
+                found.isFailure -> keepRide("No route found to $place. Your ride goes on.")
+                setOffs != tappedAt -> keepRide(KEPT_RIDE_MESSAGE)
+                else -> stopRide()
+            }
+        })
+    }
+
+    private fun keepRide(reason: String) {
+        planner.clear()
+        notify(reason)
     }
 
     private fun startWhenReady(route: Result<NavigationRoute>, startNow: Boolean) {
@@ -399,6 +440,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             if (!isNavigating.value) notify("Stop riding to open a place.")
             return
         }
+        if (!selected.fromSearch) leaveSearch()
         openPlace.show(selected)
         val point = selected.point ?: return
         if (selected.area != null || selected.type == AREA_TYPE) return
@@ -410,7 +452,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun onMapTap(tap: MapTap, saved: List<RouteStop>) {
         val opened = tap.toSelectedPlace(tripPlaces(), saved, _nearby.value?.results.orEmpty())
-        if (opened != null) openPlace(opened) else closePlace()
+        if (opened != null) return openPlace(opened)
+        leaveSearch()
+        closePlace()
+    }
+
+    // Later the results would fill a new search with old words. They stay for Back, and for a rider who had to set off, because an online search costs a request.
+    private fun leaveSearch() {
+        if (place.value?.fromSearch == true) clearSearch()
     }
 
     fun onMapLongPress(tap: MapTap) = openPlace(tap.toDroppedPin())
@@ -425,27 +474,34 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun closePlace() = openPlace.close()
 
-    fun hidePlace() = openPlace.hide()
-
-    fun withLocatedPlace(use: (SelectedPlace) -> Unit) = openPlace.withPosition(use)
+    fun withLocatedPlace(use: (SelectedPlace) -> Unit) = openPlace.withPosition(use = use)
 
     fun directionsToPlace(startNow: Boolean) = withLocatedPlace { planRouteTo(it.point!!, it.name, startNow) }
 
-    fun addPlaceAsStop() = withLocatedPlace { selected ->
+    fun addPlaceAsStop() = openPlace.withPosition(runsAfterHide = true) { selected ->
         closeSheets()
         addStop(RouteStop(selected.point!!, selected.name))
     }
 
-    fun goToPlaceInstead() = withLocatedPlace { selected ->
-        if (isNavigating.value) return@withLocatedPlace planRouteTo(selected.point!!, selected.name)
-        closeSheets()
-        planner.goInstead(selected.point!!, selected.name)
+    fun goToPlaceInstead() {
+        val tappedAt = setOffs
+        withLocatedPlace { selected ->
+            closeSheets()
+            if (isNavigating.value) replaceRide(selected.point!!, selected.name, tappedAt) else planner.goInstead(selected.point!!, selected.name)
+        }
+    }
+
+    // Tells the rider when the trip already has the place.
+    private fun isRepeated(stop: RouteStop): Boolean {
+        val trip = tripPlaces()
+        val repeated = tripRole(SelectedPlace(stop.label, stop.point), trip.dropLast(1), trip.lastOrNull()) != TripRole.None
+        if (repeated) notify(alreadyOnTrip(stop.label))
+        return repeated
     }
 
     private fun addStop(stop: RouteStop) {
-        val destination = tripPlaces().lastOrNull()
         when {
-            tripRole(SelectedPlace(stop.label, stop.point), tripPlaces().dropLast(1), destination) != TripRole.None -> notify("${stop.label} is already on this trip.")
+            isRepeated(stop) -> Unit
             isNavigating.value -> NavigationService.addStop(getApplication(), stop)
             plan.value.isAddingStop -> notify(STILL_ADDING_MESSAGE)
             else -> planner.addStop(stop.label) { stop.point }
@@ -507,7 +563,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             if (isNavigating.value || result.point != null) {
                 launch { locateForStop(result)?.let { addStop(RouteStop(it, result.title)) } }
             } else {
-                planner.addStop(result.title) { locateForStop(result) }
+                planner.addStop(result.title) { locateForStop(result)?.takeUnless { isRepeated(RouteStop(it, result.title)) } }
             }
             return
         }
@@ -620,7 +676,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         val along = line != null && line.size >= 2
         closePlace()
         if (isRiding()) {
-            _nearby.value = NearbyState(kind, along, isSearching = false, error = NearbyPlaces.MOVING_MESSAGE)
+            // Over a ride the sheet would cover the ride bar and stop the map from following.
+            _nearby.value = if (isNavigating.value) null else NearbyState(kind, along, isSearching = false, error = NearbyPlaces.MOVING_MESSAGE)
+            if (isNavigating.value) notify(NearbyPlaces.MOVING_MESSAGE)
             return
         }
         _nearby.value = NearbyState(kind, along)
@@ -1014,6 +1072,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         private const val COVERAGE_GRID_DEG = 0.01
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
         const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
+        private const val KEPT_RIDE_MESSAGE = "You set off, so your ride goes on."
         private const val STILL_ADDING_MESSAGE = "Radr is still adding your last stop. Try again in a moment."
     }
 }

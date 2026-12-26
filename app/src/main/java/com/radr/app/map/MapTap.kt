@@ -52,7 +52,8 @@ private fun TapCandidate.toPlace(): TappedPlace? {
     return TappedPlace(source, point, name, local.takeIf { it != name }, kind)
 }
 
-internal fun MapLibreMap.tapAt(latLng: LatLng, view: MapView, density: Float): MapTap {
+// Without [withPlace] it only names the road, which spares a dropped pin a search of every name layer.
+internal fun MapLibreMap.tapAt(latLng: LatLng, view: MapView, density: Float, withPlace: Boolean = true): MapTap {
     val finger = GeoPoint(latLng.latitude, latLng.longitude)
     val loaded = style?.takeIf { it.isFullyLoaded } ?: return MapTap(finger)
     val at = projection.toScreenLocation(latLng)
@@ -60,7 +61,7 @@ internal fun MapLibreMap.tapAt(latLng: LatLng, view: MapView, density: Float): M
     val reach = TOUCH_RADIUS_DP * density
     val area = RectF(at.x - reach, at.y - reach, at.x + reach, at.y + reach)
     val ids = loaded.layers.map { it.id }
-    val candidates = ids.filter { RadrMapLayers.baseId(it) in RadrMapLayers.TAP_LAYERS }.flatMap { id ->
+    val candidates = ids.filter { withPlace && RadrMapLayers.baseId(it) in RadrMapLayers.TAP_LAYERS }.flatMap { id ->
         queryRenderedFeatures(area, id).mapNotNull { it.toCandidate(id) }
     }
     val roads = ids.filter { RadrMapLayers.baseId(it) in ROAD_LAYERS }

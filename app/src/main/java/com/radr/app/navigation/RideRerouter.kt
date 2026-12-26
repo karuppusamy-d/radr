@@ -6,7 +6,9 @@ import com.radr.app.domain.navigation.NavigationProgress
 import com.radr.app.domain.navigation.NavigationRoute
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.alreadyOnTrip
 import com.radr.app.domain.navigation.reroute
+import com.radr.app.domain.navigation.samePlace
 import com.radr.app.domain.navigation.withStop
 import com.radr.app.ui.addedStopMessage
 import com.radr.core.protocol.SessionState
@@ -82,6 +84,8 @@ internal class RideRerouter(
     suspend fun addStop(stop: RouteStop): String = requests.withLock {
         if (hasArrived()) return "This ride has already arrived."
         val stops = remainingStops()
+        // A second tap can wait here for the first one's route, which already has the stop.
+        if ((stops + RouteStop(route.geometry.last(), route.destinationLabel)).any { samePlace(it.point, it.label, stop.point, stop.label) }) return alreadyOnTrip(stop.label)
         if (stops.size >= MAX_STOPS) return "A trip can have up to $MAX_STOPS stops."
         val latest = progress.value
         val here = latest.riderLocation ?: return "Radr needs a GPS fix before it can add a stop."

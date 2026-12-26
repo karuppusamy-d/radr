@@ -270,7 +270,7 @@ fun MapLibreHudView(
             readyMap.uiSettings.isCompassEnabled = false
             readyMap.cameraPosition = lastCamera ?: CameraPosition.Builder().target(DEFAULT_TARGET).zoom(DEFAULT_ZOOM).build()
             readyMap.addOnMapLongClickListener { latLng ->
-                latestLongClick(readyMap.tapAt(latLng, mapView, density.density).copy(place = null))
+                latestLongClick(readyMap.tapAt(latLng, mapView, density.density, withPlace = false))
                 true
             }
             readyMap.addOnMapClickListener { latLng ->

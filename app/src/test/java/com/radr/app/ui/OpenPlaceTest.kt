@@ -31,7 +31,7 @@ class OpenPlaceTest {
     @Test
     fun aTappedActionRunsOnceThePositionIsKnown() = runTest {
         val place = place().apply { show(online) }
-        repeat(2) { place.withPosition(used::add) }
+        repeat(2) { place.withPosition(use = used::add) }
         runCurrent()
         assertEquals(true, place.shown.value?.isLocating)
         answer(Result.success(point))
@@ -42,7 +42,7 @@ class OpenPlaceTest {
     @Test
     fun closingAPlaceCallsOffWhatWasTappedOnIt() = runTest {
         val place = place().apply { show(online) }
-        place.withPosition(used::add)
+        place.withPosition(use = used::add)
         runCurrent()
         place.close()
         answer(Result.success(point))
@@ -53,7 +53,7 @@ class OpenPlaceTest {
     @Test
     fun openingAnotherPlaceCallsItOffToo() = runTest {
         val place = place().apply { show(online) }
-        place.withPosition(used::add)
+        place.withPosition(use = used::add)
         runCurrent()
         val other = SelectedPlace("Pump", point)
         place.show(other)
@@ -66,7 +66,7 @@ class OpenPlaceTest {
     @Test
     fun aRiderWhoSetsOffStillGetsTheStopTheyAdded() = runTest {
         val place = place().apply { show(online) }
-        place.withPosition(used::add)
+        place.withPosition(runsAfterHide = true, use = used::add)
         runCurrent()
         place.hide()
         place.close()
@@ -77,9 +77,39 @@ class OpenPlaceTest {
     }
 
     @Test
+    fun aRiderWhoSetsOffGetsNothingElseTheyTapped() = runTest {
+        val place = place().apply { show(online) }
+        place.withPosition(use = used::add)
+        runCurrent()
+        place.hide()
+        answer(Result.success(point))
+        assertEquals(emptyList<SelectedPlace>(), used)
+        assertEquals(emptyList<String>(), failures)
+    }
+
+    @Test
+    fun anOldLookupThatFailsLeavesTheNewOneRunning() = runTest {
+        val answers = ArrayDeque(List(2) { CompletableDeferred<Result<GeoPoint>>() })
+        val (first, second) = answers.toList()
+        val place = OpenPlace(this, { answers.removeFirst().await() }) { result, _ -> failures += result.title }
+        repeat(2) {
+            place.show(online)
+            place.withPosition(use = used::add)
+            runCurrent()
+        }
+        first.complete(Result.failure(IOException()))
+        runCurrent()
+        assertEquals("its buttons still wait", true, place.shown.value?.isLocating)
+        second.complete(Result.success(point))
+        runCurrent()
+        assertEquals(false, place.shown.value?.isLocating)
+        assertEquals(listOf(point), used.map { it.point })
+    }
+
+    @Test
     fun aPlaceOpenedAgainKeepsTheAnswerWithoutRunningTheOldAction() = runTest {
         val place = place().apply { show(online) }
-        place.withPosition(used::add)
+        place.withPosition(use = used::add)
         runCurrent()
         place.show(null)
         place.show(online)
@@ -91,7 +121,7 @@ class OpenPlaceTest {
     @Test
     fun aFailedLookupSaysSo() = runTest {
         val place = place().apply { show(online) }
-        place.withPosition(used::add)
+        place.withPosition(use = used::add)
         answer(Result.failure(IOException()))
         assertEquals(listOf("Cafe"), failures)
         assertEquals(false, place.shown.value?.isLocating)

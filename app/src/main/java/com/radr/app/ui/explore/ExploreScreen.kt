@@ -214,8 +214,6 @@ data class PlaceCommands(
     val onMapLongPress: (MapTap) -> Unit,
     val onOpen: (SelectedPlace) -> Unit,
     val onClose: () -> Unit,
-    // Takes the sheet away and still finishes what was tapped on it.
-    val onHide: () -> Unit,
     // Looks up an online result's position first, which is the only time opening a place costs a request.
     val withLocated: ((SelectedPlace) -> Unit) -> Unit,
     val onDirections: (startNow: Boolean) -> Unit,
@@ -273,13 +271,14 @@ fun ExploreScreen(
     var showRouteOptions by rememberSaveable { mutableStateOf(false) }
     var showLeaveRide by rememberSaveable { mutableStateOf(false) }
     var showRideMenu by rememberSaveable { mutableStateOf(false) }
-    var saving by remember { mutableStateOf<RouteStop?>(null) }
-    var sharing by remember { mutableStateOf<OutgoingShare?>(null) }
+    var saving by rememberSaveable(stateSaver = SavingSaver) { mutableStateOf<RouteStop?>(null) }
+    var sharing by rememberSaveable(stateSaver = SharingSaver) { mutableStateOf<OutgoingShare?>(null) }
     var draft by rememberSaveable(stateSaver = TripDraftSaver) { mutableStateOf<TripDraft?>(null) }
     // An open overlay keeps its own text, so a shared name needs a new one.
     var searchSession by rememberSaveable { mutableIntStateOf(0) }
     var followRider by rememberSaveable { mutableStateOf(true) }
     var northUp by rememberSaveable { mutableStateOf(false) }
+    var wasNavigating by rememberSaveable { mutableStateOf(false) }
     var recenterRequests by remember { mutableIntStateOf(0) }
     var northRequests by remember { mutableIntStateOf(0) }
     var overviewRequests by remember { mutableIntStateOf(0) }
@@ -336,8 +335,10 @@ fun ExploreScreen(
     LaunchedEffect(navigating) {
         if (navigating) {
             followRider = true
-            northUp = false
+            // Turning the phone starts this again in the same ride, which must keep the rider's choice.
+            if (!wasNavigating) northUp = false
         }
+        wasNavigating = navigating
         showRideMenu = false
         showLeaveRide = false
     }
@@ -372,14 +373,6 @@ fun ExploreScreen(
             leftRiderForPlace = false
             followRider = true
             recenterRequests += 1
-        }
-    }
-
-    // A rider who sets off again needs the next turn and the ride bar back, not the place they were reading about.
-    LaunchedEffect(navigating, state.isMotionLocked) {
-        if (navigating && state.isMotionLocked) {
-            actions.place.onHide()
-            actions.place.onCloseNearby()
         }
     }
 
@@ -577,6 +570,8 @@ fun ExploreScreen(
                 Column(modifier = cardWidth.onSizeChanged { topHeightPx = it.height }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val edited = draft
                     when {
+                        // In the side panel an open sheet needs this height, and would lie over the search bar.
+                        sidePanel && readingPlace && !navigating && !planning -> Unit
                         navigating -> NavBanner(tick = tick, settings = state.settings, onSearch = ::openSearch)
                         edited != null && planning -> StopEditor(
                             draft = edited,
@@ -600,6 +595,7 @@ fun ExploreScreen(
                                 // A stop added or removed from an open sheet would be lost when the draft is saved.
                                 actions.place.onClose()
                                 actions.place.onCloseNearby()
+                                actions.onClearSearch()
                                 destination?.let { draft = TripDraft.of(stops, it) }
                             },
                             onAddStop = ::addStop,
@@ -817,7 +813,7 @@ fun ExploreScreen(
                     search = state.search,
                     isMotionLocked = state.isMotionLocked,
                     choosingStop = state.choosingStop,
-                    showNearby = !editing,
+                    showNearby = !editing && !(navigating && state.isMotionLocked),
                     pins = state.pins,
                     homePin = state.homePin,
                     workPin = state.workPin,

@@ -603,7 +603,6 @@ fun RadrApp(
                             onMapLongPress = app::onMapLongPress,
                             onOpen = app::openPlace,
                             onClose = app::closePlace,
-                            onHide = app::hidePlace,
                             withLocated = app::withLocatedPlace,
                             onDirections = app::directionsToPlace,
                             onAddStop = app::addPlaceAsStop,

@@ -91,6 +91,7 @@ class AppContainer(
     val liveLocations: LocationProvider = FusedLocationProviderAdapter(context.applicationContext),
     sidecar: PhoneSidecarTransport? = null,
     routing: RoutingProvider? = null,
+    onlinePlaces: Geocoder? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -194,6 +195,7 @@ class AppContainer(
     val nearbyPlaces = NearbyPlaces(installedPlaces::nearest)
     val geocoder = OfflineFirstGeocoder(
         online = when {
+            onlinePlaces != null -> onlinePlaces
             stadiaKey.isNotBlank() -> StadiaPeliasGeocoder(stadiaKey)
             backendProxyConfig != null -> StadiaPeliasGeocoder(apiKey = "", proxyConfig = backendProxyConfig)
             else -> null

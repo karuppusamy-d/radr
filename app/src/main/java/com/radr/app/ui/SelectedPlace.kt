@@ -51,6 +51,10 @@ internal class OpenPlace(
     // Counts the rider's own choices, because closing a place or opening another also calls off what they tapped on it.
     private var choice = 0
 
+    // Counts the times the sheet made way for a rider who set off.
+    private var hides = 0
+    private var lookups = 0
+
     fun show(place: SelectedPlace?) {
         choice += 1
         _shown.value = place
@@ -61,27 +65,32 @@ internal class OpenPlace(
         if (_shown.value != null) show(null)
     }
 
-    // For a rider who sets off: the sheet makes way, and the stop they just added still arrives.
+    // For a rider who sets off: the sheet makes way, and only an action that asked for it still runs.
     fun hide() {
+        hides += 1
         _shown.value = null
     }
 
     fun update(change: (SelectedPlace) -> SelectedPlace) = _shown.update { it?.let(change) }
 
-    // Looks an online result up once, however many buttons need its position.
-    fun withPosition(use: (SelectedPlace) -> Unit) {
+    // Looks an online result up once, however many buttons need its position. An action that would end the ride or open a window must not run once the rider is moving.
+    fun withPosition(runsAfterHide: Boolean = false, use: (SelectedPlace) -> Unit) {
         val selected = _shown.value ?: return
         if (selected.isLocating) return
         if (selected.point != null) return use(selected)
         val result = selected.result ?: return
         val tapped = choice
+        val hidden = hides
+        lookups += 1
+        val lookup = lookups
         update { it.copy(isLocating = true) }
         scope.launch {
             val found = locate(result)
             val point = found.getOrNull()
             // The lookup is paid for, so a place opened again keeps the answer even when its action was called off.
-            update { if (it.result == result) it.copy(isLocating = false, point = point) else it }
-            if (choice != tapped) return@launch
+            // Opened again, it can have a newer lookup running that its buttons still wait for.
+            update { if (it.result == result) it.copy(isLocating = it.isLocating && lookup != lookups, point = point ?: it.point) else it }
+            if (choice != tapped || (hides != hidden && !runsAfterHide)) return@launch
             if (point != null) use(selected.copy(point = point)) else found.exceptionOrNull()?.let { onFailure(result, it) }
         }
     }

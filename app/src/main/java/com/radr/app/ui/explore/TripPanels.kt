@@ -33,6 +33,11 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -256,18 +261,26 @@ private fun RideStylePicker(plan: RoutePlanState, entitlement: EntitlementState,
     if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
 }
 
+private val RouteAvoidSaver = listSaver<RouteAvoid, Boolean>(save = { listOf(it.highways, it.tolls, it.ferries) }, restore = { RouteAvoid(it[0], it[1], it[2]) })
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RouteOptionsSheet(avoid: RouteAvoid, profile: RiderProfile, onChange: (RouteAvoid) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Planned once, on closing: a request for every switch would use up a free rider's online requests.
+    var chosen by rememberSaveable(stateSaver = RouteAvoidSaver) { mutableStateOf(avoid) }
+    fun close() {
+        if (chosen != avoid) onChange(chosen)
+        onDismiss()
+    }
+    ModalBottomSheet(onDismissRequest = ::close) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
             Text("Route options", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             if (profile != RiderProfile.BICYCLE) {
-                SwitchRow("Avoid highways", avoid.highways, { onChange(avoid.copy(highways = it)) })
-                SwitchRow("Avoid tolls", avoid.tolls, { onChange(avoid.copy(tolls = it)) })
+                SwitchRow("Avoid highways", chosen.highways, { chosen = chosen.copy(highways = it) })
+                SwitchRow("Avoid tolls", chosen.tolls, { chosen = chosen.copy(tolls = it) })
             }
-            SwitchRow("Avoid ferries", avoid.ferries, { onChange(avoid.copy(ferries = it)) })
-            Text("Radr still uses one when there is no other way.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SwitchRow("Avoid ferries", chosen.ferries, { chosen = chosen.copy(ferries = it) })
+            Text("Radr still uses one when there is no other way. The route changes when you close this.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

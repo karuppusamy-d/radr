@@ -256,6 +256,7 @@ internal class RoutePreviewPlanner(
             ensureActive()
             if (origin == null) {
                 current.value = preview.copy(isRouting = false, error = "Current location unavailable. Allow location access and wait for a GPS fix.")
+                onResult(Result.failure(IllegalStateException("Current location unavailable")))
                 return@launch
             }
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS

@@ -14,6 +14,8 @@ internal fun samePlace(a: GeoPoint, aLabel: String?, b: GeoPoint, bLabel: String
     return meters <= SAME_SPOT_METERS || (meters <= SAME_NAME_METERS && aLabel != null && aLabel != DROPPED_PIN && aLabel.equals(bLabel, ignoreCase = true))
 }
 
+internal fun alreadyOnTrip(label: String): String = "$label is already on this trip."
+
 private const val SAME_SPOT_METERS = 3.0
 private const val SAME_NAME_METERS = 150.0
 
