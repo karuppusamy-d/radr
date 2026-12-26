@@ -116,6 +116,19 @@ data class NavigationProgress(
     val remainingStops: List<RouteStop> = emptyList(),
 )
 
+// What is left of the ride on one route, for the phone's own screens.
+data class RideLeft(val routeId: String?, val meters: Int?, val stops: List<RouteStop>)
+
+// Off the route the engine counts a straight line to the next turn, so what was left where the rider turned off still says more.
+internal fun RideLeft?.after(progress: NavigationProgress): RideLeft {
+    val offRoute = progress.isOffRoute && progress.state != SessionState.ARRIVED
+    val meters = if (offRoute) this?.takeIf { it.routeId == progress.routeId }?.meters else progress.remainingDistanceMeters
+    return RideLeft(progress.routeId, meters, progress.remainingStops)
+}
+
+// Until the first fix on a new route, the progress still describes the old one.
+internal fun RideLeft?.on(route: NavigationRoute): RideLeft = this?.takeIf { it.routeId == route.routeId } ?: RideLeft(route.routeId, null, route.stops)
+
 interface NavigationEngine {
     val progress: StateFlow<NavigationProgress>
     fun startNavigation(route: NavigationRoute)

@@ -25,8 +25,10 @@ import com.radr.app.data.settings.ThemeStudioRepository
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RideLeft
 import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteStop
+import com.radr.app.domain.navigation.after
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SessionState
@@ -157,7 +159,7 @@ class NavigationService : Service() {
                 val current = rerouter
                 val stop = intent.stopExtra()
                 if (current == null) {
-                    if (!_isRunning.value) stopSelf(startId)
+                    if (_isRunning.value) _notices.tryEmit("A replay keeps its own route, so it cannot take a new stop.") else stopSelf(startId)
                 } else if (stop != null) {
                     mainScope.launch { _notices.tryEmit(current.addStop(stop)) }
                 }
@@ -359,7 +361,9 @@ class NavigationService : Service() {
                     finishActiveNavigation(newCoordinator)
                 }
                 _liveTick.value = tick
-                _nextStop.value = if (useLiveGps) engine.progress.value.remainingStops.firstOrNull()?.label else null
+                val progress = engine.progress.value
+                _nextStop.value = if (useLiveGps) progress.remainingStops.firstOrNull()?.label else null
+                _rideLeft.value = _rideLeft.value.after(progress)
                 val lat = tick.latitude
                 val lon = tick.longitude
                 // Steps between the bike and the door are not part of the ride.
@@ -599,6 +603,7 @@ class NavigationService : Service() {
         _currentSpeedKmh.value = 0
         _liveTick.value = null
         _nextStop.value = null
+        _rideLeft.value = null
     }
 
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
@@ -714,6 +719,9 @@ class NavigationService : Service() {
         // The stop the rider can skip, null when there is none left or the ride is a replay.
         private val _nextStop = MutableStateFlow<String?>(null)
         val nextStop: StateFlow<String?> = _nextStop.asStateFlow()
+
+        private val _rideLeft = MutableStateFlow<RideLeft?>(null)
+        val rideLeft: StateFlow<RideLeft?> = _rideLeft.asStateFlow()
 
         private val _voiceOn = MutableStateFlow(false)
         val voiceOn: StateFlow<Boolean> = _voiceOn.asStateFlow()

@@ -13,12 +13,16 @@ import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.LocationProvider
 import com.radr.app.domain.navigation.NavigationRoute
+import com.radr.app.domain.navigation.RideLeft
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.RoutingProvider
+import com.radr.app.domain.navigation.on
 import com.radr.app.sidecar.PhoneSidecarTransport
+import com.radr.app.ui.RadrAppViewModel
 import com.radr.core.protocol.CommandAckPayload
 import com.radr.core.protocol.CommandType
+import com.radr.core.protocol.ManeuverType
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.RouteMetadataPayload
@@ -296,6 +300,59 @@ class NavigationServiceTest {
     }
 
     @Test
+    fun `a stop the rider has been to is no longer part of the ride on screen`() {
+        val cafe = route.maneuvers[0].copy(maneuverType = ManeuverType.ARRIVE)
+        startRide(route.copy(maneuvers = listOf(cafe, route.maneuvers[1]), stops = listOf(RouteStop(cafe.location, "Cafe"))))
+        val screen = RadrAppViewModel(app)
+        app.gps.at(start)
+        await("the stop on screen") { screen.rideRoute.value?.stops?.map { it.label } == listOf("Cafe") }
+
+        app.gps.at(cafe.location)
+
+        await("the stop to be done") { screen.rideRoute.value?.stops?.isEmpty() == true }
+        assertEquals(route.geometry, screen.rideRoute.value?.geometry)
+    }
+
+    @Test
+    fun `a new route shows all its stops until its first position`() {
+        val stops = listOf(RouteStop(start, "Cafe"), RouteStop(end, "Fuel"))
+        val ride = route.copy(stops = stops)
+        assertEquals(stops, null.on(ride).stops)
+        assertEquals(RideLeft(ride.routeId, null, stops), RideLeft("old", 900, emptyList()).on(ride))
+        assertEquals(400 to stops.drop(1), RideLeft(ride.routeId, 400, stops.drop(1)).on(ride).let { it.meters to it.stops })
+    }
+
+    // The next turn of this U-shaped road is 3 km away in a straight line and 13 km by road.
+    @Test
+    fun `parking beside the road keeps the distance still to ride`() {
+        val road = listOf(GeoPoint(13.00, 80.20), GeoPoint(13.05, 80.20), GeoPoint(13.05, 80.23), GeoPoint(13.00, 80.23))
+        startRide(route.copy(geometry = road, maneuvers = listOf(route.maneuvers.last().copy(location = road.last(), distanceFromStartMeters = 14_000))))
+        app.gps.at(GeoPoint(13.002, 80.20))
+        await("the ride to begin") { NavigationService.rideLeft.value?.meters != null }
+        val left = NavigationService.rideLeft.value!!.meters!!
+        assertTrue("$left", left > 13_000)
+
+        app.gps.at(GeoPoint(13.002, 80.1994), speedMps = 0.0)
+        await("the rider to be off the route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        assertTrue("${NavigationService.liveTick.value}", NavigationService.liveTick.value!!.remainingDistanceMeters!! < 4_000)
+        assertEquals(left, NavigationService.rideLeft.value?.meters)
+    }
+
+    @Test
+    fun `adding a stop to a replay says why nothing changed`() {
+        startRide(live = false)
+        val notices = CopyOnWriteArrayList<String>()
+        val listening = Thread { runBlocking { notices += NavigationService.notices.first() } }.apply { start() }
+        await("a listener") { listening.state == Thread.State.WAITING || listening.state == Thread.State.TIMED_WAITING }
+
+        NavigationService.addStop(app, RouteStop(farAway, "Fuel"))
+        deliver(shadowOf(app).nextStartedService)
+
+        await("the reason") { notices.isNotEmpty() }
+        assertEquals("A replay keeps its own route, so it cannot take a new stop.", notices.single())
+    }
+
+    @Test
     fun `a ride ends itself 30 seconds after arriving and leaves an arrival notification`() {
         startRide()
         arrive()
@@ -414,12 +471,12 @@ class NavigationServiceTest {
         await("miles") { NavigationService.liveTick.value?.unitSystem == UnitSystem.IMPERIAL }
     }
 
-    private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false): Intent {
-        NavigationService.startNavigation(app, ride, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true, ttsEnabled = voice, useLiveGps = true)
+    private fun startIntent(ride: NavigationRoute = route, voice: Boolean = false, live: Boolean = true): Intent {
+        NavigationService.startNavigation(app, ride, ThemeId.PHOSPHOR, UnitSystem.METRIC, hapticsEnabled = true, ttsEnabled = voice, useLiveGps = live)
         return shadowOf(app).nextStartedService
     }
 
-    private fun startRide(ride: NavigationRoute = route, voice: Boolean = false) = deliver(startIntent(ride, voice))
+    private fun startRide(ride: NavigationRoute = route, voice: Boolean = false, live: Boolean = true) = deliver(startIntent(ride, voice, live))
 
     private fun arrive() {
         app.gps.at(start)

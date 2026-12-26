@@ -103,6 +103,7 @@ import com.radr.app.map.MapBearing
 import com.radr.app.map.MapLibreHudView
 import com.radr.app.map.MapTap
 import com.radr.app.map.RiderMarker
+import com.radr.app.ui.EditorStop
 import com.radr.app.ui.NearbyState
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
@@ -156,6 +157,7 @@ data class ExploreUiState(
     val isPlaceSaved: Boolean = false,
     val nearby: NearbyState? = null,
     val choosingStop: Boolean = false,
+    val editorStop: EditorStop? = null,
     val isNavigating: Boolean,
     val isFreeRoamActive: Boolean = false,
     val rideRoute: NavigationRoute?,
@@ -212,6 +214,8 @@ data class PlaceCommands(
     val onMapLongPress: (MapTap) -> Unit,
     val onOpen: (SelectedPlace) -> Unit,
     val onClose: () -> Unit,
+    // Takes the sheet away and still finishes what was tapped on it.
+    val onHide: () -> Unit,
     // Looks up an online result's position first, which is the only time opening a place costs a request.
     val withLocated: ((SelectedPlace) -> Unit) -> Unit,
     val onDirections: (startNow: Boolean) -> Unit,
@@ -232,7 +236,8 @@ data class TripCommands(
     val onOpenPlans: (() -> Unit)?,
     val onPlanFromHere: () -> Unit,
     val onChooseStop: (Boolean) -> Unit,
-    val onFindStop: (SearchResult, (RouteStop) -> Unit) -> Unit,
+    val onFindStop: (SearchResult) -> Unit,
+    val onEditorStopHandled: () -> Unit,
     val onRemoveStop: (Int) -> Unit,
     val onEdit: (List<RouteStop>) -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
@@ -344,9 +349,22 @@ fun ExploreScreen(
         }
     }
 
-    // The map stops following while a place is open on it, and picks the rider up again when it closes.
+    LaunchedEffect(editing, state.editorStop) {
+        val added = state.editorStop ?: return@LaunchedEffect
+        if (editing && added is EditorStop.Finding) return@LaunchedEffect
+        if (editing && added is EditorStop.Found) draft = draft?.add(added.stop, plan.start?.point ?: rider?.point)
+        actions.trip.onEditorStopHandled()
+    }
+
+    val focus = when {
+        batterySaver -> emptyList()
+        place != null -> listOfNotNull(place.point)
+        else -> nearby?.results.orEmpty().mapNotNull { it.place.point }
+    }
+
+    // The map stops following while a place is open on it, and picks the rider up again when it closes. The compass turns following back on, so each new place or list stops it again.
     var leftRiderForPlace by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(navigating, readingPlace) {
+    LaunchedEffect(navigating, readingPlace, focus) {
         if (navigating && readingPlace) {
             leftRiderForPlace = true
             followRider = false
@@ -360,7 +378,7 @@ fun ExploreScreen(
     // A rider who sets off again needs the next turn and the ride bar back, not the place they were reading about.
     LaunchedEffect(navigating, state.isMotionLocked) {
         if (navigating && state.isMotionLocked) {
-            actions.place.onClose()
+            actions.place.onHide()
             actions.place.onCloseNearby()
         }
     }
@@ -514,11 +532,7 @@ fun ExploreScreen(
             navigating = navigating,
             resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
             selectedPin = place?.point.takeIf { !batterySaver },
-            focus = when {
-                batterySaver -> emptyList()
-                place != null -> listOfNotNull(place.point)
-                else -> nearby?.results.orEmpty().mapNotNull { it.place.point }
-            },
+            focus = focus,
             northUp = northUp,
             northRequests = northRequests,
             overviewRequests = overviewRequests,
@@ -569,6 +583,7 @@ fun ExploreScreen(
                             startLabel = plan.start?.title() ?: "Your location",
                             onChange = { draft = it },
                             onAdd = ::addStop,
+                            finding = (state.editorStop as? EditorStop.Finding)?.name,
                             onDiscard = { draft = null },
                             onDone = {
                                 draft = null
@@ -581,7 +596,12 @@ fun ExploreScreen(
                             plan = plan,
                             motionLocked = state.isMotionLocked,
                             onOpen = { actions.place.onOpen(SelectedPlace(it.label.ifBlank { DROPPED_PIN }, it.point)) },
-                            onEdit = { destination?.let { draft = TripDraft.of(stops, it) } },
+                            onEdit = {
+                                // A stop added or removed from an open sheet would be lost when the draft is saved.
+                                actions.place.onClose()
+                                actions.place.onCloseNearby()
+                                destination?.let { draft = TripDraft.of(stops, it) }
+                            },
                             onAddStop = ::addStop,
                         )
                         else -> {
@@ -719,6 +739,7 @@ fun ExploreScreen(
                                 stopCount = stops.size,
                                 isSaved = state.isPlaceSaved,
                                 riding = navigating,
+                                tripBusy = !navigating && plan.isAddingStop,
                                 modifier = tallest.verticalScroll(rememberScrollState()),
                                 actions = PlaceActions(
                                     onDirections = { actions.place.onDirections(false) },
@@ -808,7 +829,7 @@ fun ExploreScreen(
                         showSearch = false
                         if (editing) {
                             actions.trip.onChooseStop(false)
-                            actions.trip.onFindStop(result) { stop -> draft = draft?.add(stop, plan.start?.point ?: rider?.point) }
+                            actions.trip.onFindStop(result)
                         } else {
                             actions.onSearchResult(result)
                         }

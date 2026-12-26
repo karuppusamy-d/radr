@@ -2,6 +2,7 @@ package com.radr.app.ui
 
 import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.NearbyResult
+import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.navigation.placeTypeLabel
 import com.radr.app.domain.navigation.DROPPED_PIN
 import com.radr.app.domain.navigation.GeoPoint
@@ -10,6 +11,12 @@ import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.domain.navigation.samePlace
 import com.radr.app.map.MapTap
 import com.radr.app.map.TapSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 internal const val AREA_TYPE = "Area"
 
@@ -29,6 +36,54 @@ data class SelectedPlace(
     val detail: String get() = when {
         type != null && area != null -> "$type in $area"
         else -> type ?: area.orEmpty()
+    }
+}
+
+// The place whose sheet is open, and what the rider tapped on it while its position is still being looked up.
+internal class OpenPlace(
+    private val scope: CoroutineScope,
+    private val locate: suspend (SearchResult) -> Result<GeoPoint>,
+    private val onFailure: (SearchResult, Throwable) -> Unit,
+) {
+    private val _shown = MutableStateFlow<SelectedPlace?>(null)
+    val shown: StateFlow<SelectedPlace?> = _shown.asStateFlow()
+
+    // Counts the rider's own choices, because closing a place or opening another also calls off what they tapped on it.
+    private var choice = 0
+
+    fun show(place: SelectedPlace?) {
+        choice += 1
+        _shown.value = place
+    }
+
+    // With no sheet open there is nothing to call off, so a tap on the empty map keeps a stop that is still on its way.
+    fun close() {
+        if (_shown.value != null) show(null)
+    }
+
+    // For a rider who sets off: the sheet makes way, and the stop they just added still arrives.
+    fun hide() {
+        _shown.value = null
+    }
+
+    fun update(change: (SelectedPlace) -> SelectedPlace) = _shown.update { it?.let(change) }
+
+    // Looks an online result up once, however many buttons need its position.
+    fun withPosition(use: (SelectedPlace) -> Unit) {
+        val selected = _shown.value ?: return
+        if (selected.isLocating) return
+        if (selected.point != null) return use(selected)
+        val result = selected.result ?: return
+        val tapped = choice
+        update { it.copy(isLocating = true) }
+        scope.launch {
+            val found = locate(result)
+            val point = found.getOrNull()
+            // The lookup is paid for, so a place opened again keeps the answer even when its action was called off.
+            update { if (it.result == result) it.copy(isLocating = false, point = point) else it }
+            if (choice != tapped) return@launch
+            if (point != null) use(selected.copy(point = point)) else found.exceptionOrNull()?.let { onFailure(result, it) }
+        }
     }
 }
 
@@ -54,12 +109,13 @@ data class NearbyState(
     val error: String? = null,
 )
 
-// [mine] are the trip's stops and the rider's saved places, whose names the map markers do not carry.
-internal fun MapTap.toSelectedPlace(mine: List<RouteStop>, results: List<NearbyResult>): SelectedPlace? {
+// The rider's own markers carry no names, and zoomed out the map returns their position up to hundreds of metres off, so the closest known place is the one tapped.
+internal fun MapTap.toSelectedPlace(trip: List<RouteStop>, saved: List<RouteStop>, results: List<NearbyResult>): SelectedPlace? {
     val tapped = place ?: return null
     return when (tapped.source) {
-        TapSource.TRIP, TapSource.SAVED -> mine.firstOrNull { samePlace(it.point, null, tapped.point, null) }?.let { SelectedPlace(it.label, it.point) }
-        TapSource.RESULT -> results.firstOrNull { it.place.point?.let { at -> samePlace(at, null, tapped.point, null) } == true }?.place?.toSelectedPlace()
+        TapSource.TRIP -> trip.closestTo(tapped.point) { it.point }?.let { SelectedPlace(it.label, it.point) }
+        TapSource.SAVED -> saved.closestTo(tapped.point) { it.point }?.let { SelectedPlace(it.label, it.point) }
+        TapSource.RESULT -> results.closestTo(tapped.point) { it.place.point }?.place?.toSelectedPlace()
         TapSource.AREA -> SelectedPlace(tapped.name ?: return null, tapped.point, tapped.localName, type = AREA_TYPE)
         TapSource.POI -> {
             val type = tapped.kind?.let(::placeTypeLabel)
@@ -67,6 +123,9 @@ internal fun MapTap.toSelectedPlace(mine: List<RouteStop>, results: List<NearbyR
         }
     }
 }
+
+private fun <T> List<T>.closestTo(point: GeoPoint, at: (T) -> GeoPoint?): T? =
+    filter { at(it) != null }.minByOrNull { ReplayNavigationEngine.haversineMeters(at(it)!!, point) }
 
 internal fun MapTap.toDroppedPin(): SelectedPlace = SelectedPlace(DROPPED_PIN, point, type = roadName?.let { "Near $it" })
 

@@ -473,6 +473,51 @@ class RoutePreviewPlannerTest {
     }
 
     @Test
+    fun theTripCannotBeEditedWhileANewStopIsLookedUp() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(north(90), "Hill", motorcycle)
+        runCurrent()
+        for (found in listOf(north(20), null)) {
+            val lookup = CompletableDeferred<GeoPoint?>()
+            planner.addStop("Tea") { lookup.await() }
+            runCurrent()
+            assertTrue(planner.plan.value.isAddingStop)
+            lookup.complete(found)
+            runCurrent()
+            assertFalse(planner.plan.value.isAddingStop)
+        }
+        assertEquals(listOf("Tea"), planner.plan.value.stops.map { it.label })
+    }
+
+    @Test
+    fun aStopStillBeingLookedUpSurvivesOtherChangesToTheTrip() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(north(90), "Hill", motorcycle)
+        runCurrent()
+        planner.addStop("Fuel") { north(10) }
+        runCurrent()
+        assertTrue(planner.canUndo)
+        val lookup = CompletableDeferred<GeoPoint?>()
+        planner.addStop("Tea") { lookup.await() }
+        runCurrent()
+        assertFalse(planner.plan.value.canAddStop)
+        assertFalse(planner.plan.value.isFull)
+
+        planner.addStop("Lunch") { north(60) }
+        planner.removeStop(0)
+        planner.goInstead(north(95), "Lake")
+        planner.planFromHere()
+        planner.undo()
+        runCurrent()
+        lookup.complete(north(20))
+        runCurrent()
+
+        assertEquals(listOf("Fuel", "Tea"), planner.plan.value.stops.map { it.label })
+        assertEquals("Hill", planner.plan.value.label)
+        assertTrue(planner.plan.value.canAddStop)
+    }
+
+    @Test
     fun editingTheWholeTripCostsOneRequestAndNothingWhenUnchanged() = runTest {
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
         val tea = RouteStop(north(20), "Tea")

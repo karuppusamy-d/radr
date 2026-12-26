@@ -7,10 +7,24 @@ import kotlin.math.hypot
 // How far a place is from the route, and how far along the route the closest point is.
 data class LineOffset(val offMeters: Double, val alongMeters: Double)
 
-// The part of the route still to be ridden.
-internal fun aheadOf(route: List<GeoPoint>, here: GeoPoint): List<GeoPoint> {
-    val closest = route.indices.minByOrNull { ReplayNavigationEngine.haversineMeters(route[it], here) } ?: return route
-    return route.drop(closest)
+// The part of the route still to be ridden. Cut by the distance left, because on a round trip the closest point of the line can be the way back.
+internal fun aheadOf(route: List<GeoPoint>, remainingMeters: Int?): List<GeoPoint> {
+    if (remainingMeters == null || route.size < 2) return route
+    if (remainingMeters <= 0) return route.takeLast(1)
+    var left = remainingMeters.toDouble()
+    for (i in route.lastIndex downTo 1) {
+        val length = ReplayNavigationEngine.haversineMeters(route[i - 1], route[i])
+        if (left <= length) {
+            val back = if (length == 0.0) 0.0 else left / length
+            val here = GeoPoint(
+                route[i].latitude + (route[i - 1].latitude - route[i].latitude) * back,
+                route[i].longitude + (route[i - 1].longitude - route[i].longitude) * back,
+            )
+            return listOf(here) + route.drop(i)
+        }
+        left -= length
+    }
+    return route
 }
 
 // Measures places against a planned line. Flat geometry per segment is exact enough at the few kilometres that matter here.

@@ -19,18 +19,30 @@ class SelectedPlaceTest {
     @Test
     fun aTappedMarkerOpensWithTheRidersOwnName() {
         val mine = listOf(RouteStop(GeoPoint(13.2, 80.2), "Far"), RouteStop(here, "Dad's shop"))
-        assertEquals("Dad's shop", tap(TapSource.SAVED).toSelectedPlace(mine, emptyList())?.name)
-        assertNull(tap(TapSource.TRIP).toSelectedPlace(emptyList(), emptyList()))
+        assertEquals("Dad's shop", tap(TapSource.SAVED).toSelectedPlace(emptyList(), mine, emptyList())?.name)
+        assertNull(tap(TapSource.TRIP).toSelectedPlace(emptyList(), emptyList(), emptyList()))
         val result = SearchResult("1", "Shell", "Fuel, Adyar - 2.3 km (offline)", here)
-        val opened = tap(TapSource.RESULT).toSelectedPlace(emptyList(), listOf(NearbyResult(result)))!!
+        val opened = tap(TapSource.RESULT).toSelectedPlace(emptyList(), emptyList(), listOf(NearbyResult(result)))!!
         assertEquals("Shell" to "Fuel, Adyar", opened.name to opened.detail)
+    }
+
+    // At zoom 8 the map rounds a marker's position to steps of about 19 m.
+    @Test
+    fun aMarkerOpensWhenTheMapIsZoomedOut() {
+        val stop = RouteStop(GeoPoint(13.05009, 80.25009), "Lunch")
+        val home = RouteStop(GeoPoint(13.05002, 80.25), "Home")
+        val pump = SearchResult("1", "Pump", "Fuel", stop.point)
+        val farPump = SearchResult("2", "Far pump", "Fuel", GeoPoint(13.06, 80.25))
+        assertEquals("Lunch", tap(TapSource.TRIP).toSelectedPlace(listOf(RouteStop(GeoPoint(13.4, 80.2), "Hill"), stop), listOf(home), emptyList())?.name)
+        assertEquals("Home", tap(TapSource.SAVED).toSelectedPlace(listOf(stop), listOf(home), emptyList())?.name)
+        assertEquals("Pump", tap(TapSource.RESULT).toSelectedPlace(emptyList(), emptyList(), listOf(NearbyResult(farPump), NearbyResult(pump)))?.name)
     }
 
     @Test
     fun anUnnamedPlaceIsCalledByItsTypeOnce() {
-        val pump = tap(TapSource.POI, kind = "fuel").toSelectedPlace(emptyList(), emptyList())!!
+        val pump = tap(TapSource.POI, kind = "fuel").toSelectedPlace(emptyList(), emptyList(), emptyList())!!
         assertEquals("", pump.detail)
-        val named = tap(TapSource.POI, name = "Shell", kind = "fuel").toSelectedPlace(emptyList(), emptyList())!!
+        val named = tap(TapSource.POI, name = "Shell", kind = "fuel").toSelectedPlace(emptyList(), emptyList(), emptyList())!!
         assertEquals("Shell" to pump.name, named.name to named.detail)
         assertEquals("${pump.name} in Adyar", named.copy(area = "Adyar").detail)
     }
@@ -38,7 +50,7 @@ class SelectedPlaceTest {
     @Test
     fun anEmptySpotOpensNothingButAPressDropsAPin() {
         val empty = MapTap(here, roadName = "ECR")
-        assertNull(empty.toSelectedPlace(emptyList(), emptyList()))
+        assertNull(empty.toSelectedPlace(emptyList(), emptyList(), emptyList()))
         assertEquals("Dropped pin" to "Near ECR", empty.toDroppedPin().let { it.name to it.detail })
     }
 

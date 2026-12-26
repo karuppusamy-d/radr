@@ -98,6 +98,8 @@ internal fun StopEditor(
     onDiscard: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    // The name of a stop whose position is still being looked up. Done waits for it, or the stop would be lost.
+    finding: String? = null,
 ) {
     val latest by rememberUpdatedState(draft)
     val change by rememberUpdatedState(onChange)
@@ -163,19 +165,23 @@ internal fun StopEditor(
                 }
             }
             if (draft.canAdd) {
-                TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onAdd, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(RadrIcons.Plus, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text("Add stop", modifier = Modifier.padding(start = 10.dp))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 8.dp)) {
                 Text(
-                    if (draft.changed) "The route updates when you tap Done." else "Drag the handles to change the order.",
+                    when {
+                        finding != null -> "Finding $finding..."
+                        draft.changed -> "The route updates when you tap Done."
+                        else -> "Drag the handles to change the order."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
+                Button(onClick = onDone, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
             }
         }
     }

@@ -150,6 +150,7 @@ fun RadrApp(
     val rideHasMoved by app.rideHasMoved.collectAsStateWithLifecycle()
     val recoverable by app.recoverableRoute.collectAsStateWithLifecycle()
     val rideRoute by app.rideRoute.collectAsStateWithLifecycle()
+    val editorStop by app.editorStop.collectAsStateWithLifecycle()
     val currentFix by app.currentFix.collectAsStateWithLifecycle()
     val watchLink by app.watchLink.collectAsStateWithLifecycle()
     val pins by library.pins.collectAsStateWithLifecycle()
@@ -570,6 +571,7 @@ fun RadrApp(
                         isPlaceSaved = library.isSaved(place?.point),
                         nearby = nearby,
                         choosingStop = choosingStop,
+                        editorStop = editorStop,
                         voiceOn = voiceOn,
                         isNavigating = isNavigating,
                         isFreeRoamActive = isFreeRoamActive,
@@ -601,6 +603,7 @@ fun RadrApp(
                             onMapLongPress = app::onMapLongPress,
                             onOpen = app::openPlace,
                             onClose = app::closePlace,
+                            onHide = app::hidePlace,
                             withLocated = app::withLocatedPlace,
                             onDirections = app::directionsToPlace,
                             onAddStop = app::addPlaceAsStop,
@@ -620,6 +623,7 @@ fun RadrApp(
                             onPlanFromHere = app::planFromHere,
                             onChooseStop = app::chooseStop,
                             onFindStop = app::findStop,
+                            onEditorStopHandled = app::clearEditorStop,
                             onRemoveStop = app::removeStop,
                             onEdit = app::editTrip,
                             onStart = { live -> plan.route?.let { startWithPermission(it, live) } },

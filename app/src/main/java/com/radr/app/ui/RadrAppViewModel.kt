@@ -59,6 +59,7 @@ import com.radr.app.domain.navigation.RiderSafetyPolicy
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
+import com.radr.app.domain.navigation.on
 import com.radr.app.map.MapTap
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
@@ -303,10 +304,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val _rideHasMoved = MutableStateFlow(false)
     val rideHasMoved: StateFlow<Boolean> = _rideHasMoved.asStateFlow()
 
-    // The route being ridden; reloaded from the service's snapshot when the activity is recreated mid-ride.
-    val rideRoute: StateFlow<NavigationRoute?> = combine(NavigationService.activeRoute, _rideRoute, isNavigating) { live, cached, running ->
+    // Reloaded from the service's snapshot when the activity is recreated mid-ride.
+    private val startedRoute: Flow<NavigationRoute?> = combine(NavigationService.activeRoute, _rideRoute, isNavigating) { live, cached, running ->
         if (!running) null else live ?: cached ?: activeRouteStore.load()?.toNavigationRoute()
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(Dispatchers.IO)
+
+    // The route being ridden, with only the stops still ahead, as after a reroute.
+    val rideRoute: StateFlow<NavigationRoute?> = combine(startedRoute, NavigationService.rideLeft) { ride, left -> ride?.copy(stops = left.on(ride).stops) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -345,8 +350,10 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _messages.tryEmit(message)
     }
 
-    private val _place = MutableStateFlow<SelectedPlace?>(null)
-    val place: StateFlow<SelectedPlace?> = _place.asStateFlow()
+    private val openPlace = OpenPlace(viewModelScope, { geocoder.locate(it) }) { result, failure ->
+        notify("Could not open ${result.title}. ${onlineProblem(failure)}")
+    }
+    val place: StateFlow<SelectedPlace?> = openPlace.shown
 
     private val _nearby = MutableStateFlow<NearbyState?>(null)
     val nearby: StateFlow<NearbyState?> = _nearby.asStateFlow()
@@ -363,7 +370,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     val tripChanges: SharedFlow<String> = planner.tripChanges
     val canUndoTrip: Boolean get() = planner.canUndo
 
-    fun undoTrip() = planner.undo()
+    fun undoTrip() = if (plan.value.isAddingStop) notify(STILL_ADDING_MESSAGE) else planner.undo()
 
     fun planRouteTo(point: GeoPoint, label: String? = null, startNow: Boolean = false) {
         if (isNavigating.value) stopRide()
@@ -376,7 +383,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun closeSheets() {
-        _place.value = null
+        openPlace.show(null)
         closeNearby()
         _choosingStop.value = false
         clearSearch()
@@ -392,17 +399,17 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             if (!isNavigating.value) notify("Stop riding to open a place.")
             return
         }
-        _place.value = selected
+        openPlace.show(selected)
         val point = selected.point ?: return
         if (selected.area != null || selected.type == AREA_TYPE) return
         launch {
             val area = container.placeAreas(point)
-            _place.update { if (it?.point == point && area != null && it.name != area && area !in it.detail) it.copy(area = area) else it }
+            openPlace.update { if (it.point == point && area != null && it.name != area && area !in it.detail) it.copy(area = area) else it }
         }
     }
 
     fun onMapTap(tap: MapTap, saved: List<RouteStop>) {
-        val opened = tap.toSelectedPlace(tripPlaces() + saved, _nearby.value?.results.orEmpty())
+        val opened = tap.toSelectedPlace(tripPlaces(), saved, _nearby.value?.results.orEmpty())
         if (opened != null) openPlace(opened) else closePlace()
     }
 
@@ -416,28 +423,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         return trip.stops + listOfNotNull(trip.destination?.let { RouteStop(it, trip.label.orEmpty()) })
     }
 
-    fun closePlace() {
-        _place.value = null
-    }
+    fun closePlace() = openPlace.close()
 
-    // Looks an online result up once, however many buttons need its position.
-    private suspend fun locatePlace(selected: SelectedPlace): GeoPoint? {
-        selected.point?.let { return it }
-        val result = selected.result ?: return null
-        _place.update { if (it?.result == result) it.copy(isLocating = true) else it }
-        val point = geocoder.locate(result)
-            .onFailure { notify("Could not open ${result.title}. ${onlineProblem(it)}") }
-            .getOrNull()
-        _place.update { if (it?.result == result) it.copy(isLocating = false, point = point) else it }
-        return point
-    }
+    fun hidePlace() = openPlace.hide()
 
-    fun withLocatedPlace(use: (SelectedPlace) -> Unit) {
-        val selected = _place.value ?: return
-        if (selected.isLocating) return
-        if (selected.point != null) return use(selected)
-        launch { locatePlace(selected)?.let { use(selected.copy(point = it)) } }
-    }
+    fun withLocatedPlace(use: (SelectedPlace) -> Unit) = openPlace.withPosition(use)
 
     fun directionsToPlace(startNow: Boolean) = withLocatedPlace { planRouteTo(it.point!!, it.name, startNow) }
 
@@ -457,6 +447,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         when {
             tripRole(SelectedPlace(stop.label, stop.point), tripPlaces().dropLast(1), destination) != TripRole.None -> notify("${stop.label} is already on this trip.")
             isNavigating.value -> NavigationService.addStop(getApplication(), stop)
+            plan.value.isAddingStop -> notify(STILL_ADDING_MESSAGE)
             else -> planner.addStop(stop.label) { stop.point }
         }
     }
@@ -529,8 +520,15 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // For the stop editor, which plans nothing until the rider taps Done.
-    fun findStop(result: SearchResult, onFound: (RouteStop) -> Unit) {
-        launch { locateForStop(result)?.let { onFound(RouteStop(it, result.title)) } }
+    private val editorLookup = EditorStopLookup(viewModelScope, ::locateForStop)
+    val editorStop: StateFlow<EditorStop?> = editorLookup.stop
+
+    fun findStop(result: SearchResult) = editorLookup.find(result)
+
+    fun clearEditorStop() {
+        // A lookup that is called off never gets to clear the search it came from.
+        if (editorStop.value is EditorStop.Finding) clearSearch()
+        editorLookup.clear()
     }
 
     // While moving, a saved place still starts directions with one tap, because its sheet cannot be read safely.
@@ -618,9 +616,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun openNearby(kind: NearbyPlace) {
         nearbyJob?.cancel()
         val ride = rideRoute.value
-        val line = ride?.geometry?.let { road -> currentPosition()?.let { aheadOf(road, it) } ?: road } ?: plan.value.route?.geometry
+        val line = ride?.let { aheadOf(it.geometry, NavigationService.rideLeft.value.on(it).meters) } ?: plan.value.route?.geometry
         val along = line != null && line.size >= 2
-        _place.value = null
+        closePlace()
         if (isRiding()) {
             _nearby.value = NearbyState(kind, along, isSearching = false, error = NearbyPlaces.MOVING_MESSAGE)
             return
@@ -639,8 +637,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
             )
         }
     }
-
-    private fun currentPosition(): GeoPoint? = liveTick.value?.let { tick -> tick.latitude?.let { lat -> tick.longitude?.let { GeoPoint(lat, it) } } }
 
     fun closeNearby() {
         nearbyJob?.cancel()
@@ -1018,5 +1014,6 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         private const val COVERAGE_GRID_DEG = 0.01
         private const val FRESH_FIX_MAX_AGE_MS = 30_000L
         const val MOTION_LOCK_MESSAGE = "Motion lockout active (>= 8 km/h). Stop riding before typing an address."
+        private const val STILL_ADDING_MESSAGE = "Radr is still adding your last stop. Try again in a moment."
     }
 }

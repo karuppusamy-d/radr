@@ -58,6 +58,8 @@ internal fun PlaceSheet(
     modifier: Modifier = Modifier,
     // A ride can skip its next stop but not drop a later one, so the sheet does not offer it.
     riding: Boolean = false,
+    // Another stop is still being looked up, and changing the trip now would drop it.
+    tripBusy: Boolean = false,
 ) {
     BottomCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.Top) {
@@ -91,13 +93,13 @@ internal fun PlaceSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 role is TripRole.Stop && !riding -> {
-                    SheetButton("Remove stop", RadrIcons.Close, { actions.onRemoveStop(role.index) }, Modifier.weight(1f), primary = false)
+                    SheetButton("Remove stop", RadrIcons.Close, { actions.onRemoveStop(role.index) }, Modifier.weight(1f), primary = false, enabled = !tripBusy)
                     SheetButton("Back to route", RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
                 }
                 role != TripRole.None -> SheetButton("Back to route", RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
                 hasTrip -> {
-                    SheetButton("Add stop", RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), enabled = !full && !place.isLocating)
-                    SheetButton("Go here instead", null, actions.onGoInstead, Modifier.weight(1f), primary = false, enabled = !place.isLocating)
+                    SheetButton("Add stop", RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), enabled = !full && !tripBusy && !place.isLocating)
+                    SheetButton("Go here instead", null, actions.onGoInstead, Modifier.weight(1f), primary = false, enabled = !tripBusy && !place.isLocating)
                 }
                 else -> {
                     SheetButton("Directions", RadrIcons.Directions, actions.onDirections, Modifier.weight(1f), enabled = !place.isLocating)

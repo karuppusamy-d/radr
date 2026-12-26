@@ -50,7 +50,7 @@ class NearbyPlaces(
         )
     }
 
-    // Sorted by how far each place is from the route, because a pump on the way beats a closer one behind the rider.
+    // Places beside the road come in the order the rider reaches them, so a long route cannot push out the next pump. The others follow, closest to the route first.
     suspend fun findAlong(place: NearbyPlace, route: List<GeoPoint>): Result<List<NearbyResult>> = withContext(Dispatchers.Default) {
         val line = RouteLine(route)
         val answers = line.samples(SAMPLE_EVERY_METERS, MAX_SAMPLES).map { nearest(LatLon(it.latitude, it.longitude), place.category, place.kind, LIMIT) }
@@ -63,7 +63,7 @@ class NearbyPlaces(
             // The distance in each answer is from the sample point, which means nothing to the rider.
             .map { NearbyResult(SqliteGeocoder.toSearchResult(it.copy(distanceMeters = null)), line.offsetOf(GeoPoint(it.location.latitude, it.location.longitude))) }
             .filter { it.offset!!.offMeters <= MAX_OFF_ROUTE_METERS }
-            .sortedBy { it.offset!!.offMeters }
+            .sortedWith(compareBy({ (it.offset!!.offMeters - BESIDE_ROUTE_METERS).coerceAtLeast(0.0) }, { it.offset!!.alongMeters }))
             .take(LIMIT)
             // Row ids repeat between answers, and the list on screen needs unique keys.
             .mapIndexed { i, result -> result.copy(place = result.place.copy(id = "along:$i")) }
@@ -78,6 +78,7 @@ class NearbyPlaces(
     companion object {
         const val MOVING_MESSAGE = "Stop riding to see places near you."
         const val MAX_OFF_ROUTE_METERS = 5_000.0
+        private const val BESIDE_ROUTE_METERS = 200.0
         private const val LIMIT = 15
         private const val SAMPLE_EVERY_METERS = 5_000.0
         private const val MAX_SAMPLES = 40

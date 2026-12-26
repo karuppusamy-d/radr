@@ -45,8 +45,11 @@ data class RoutePlanState(
     val start: SharedPoint? = null,
     val stops: List<RouteStop> = emptyList(),
     val avoid: RouteAvoid = RouteAvoid(),
+    // The new stop is not in the list yet, so any other change to the trip would drop it.
+    val isAddingStop: Boolean = false,
 ) {
-    val canAddStop: Boolean get() = destination != null && stops.size < MAX_STOPS
+    val isFull: Boolean get() = stops.size >= MAX_STOPS
+    val canAddStop: Boolean get() = destination != null && !isFull && !isAddingStop
 
     // An online result was opened and its coordinates are still being looked up.
     val isLocating: Boolean get() = isRouting && destination == null
@@ -141,6 +144,7 @@ internal class RoutePreviewPlanner(
 
     fun planFromHere() {
         val preview = current.value
+        if (preview.isAddingStop) return
         planRoute(preview.destination ?: return, preview.label, preview.profile, preview.requestedStyle, stops = preview.stops, avoid = preview.avoid)
     }
 
@@ -152,6 +156,7 @@ internal class RoutePreviewPlanner(
 
     fun removeStop(index: Int) {
         val preview = current.value
+        if (preview.isAddingStop) return
         val removed = preview.stops.getOrNull(index) ?: return
         change(preview, preview.copy(stops = preview.stops - removed)) { "Removed ${removed.label}" }
     }
@@ -169,7 +174,7 @@ internal class RoutePreviewPlanner(
     // Keeps the other stops, because only the end of the trip changes.
     fun goInstead(point: GeoPoint, label: String?) {
         val preview = current.value
-        if (preview.destination == null) return
+        if (preview.destination == null || preview.isAddingStop) return
         val stops = preview.stops.filterNot { samePlace(it.point, it.label, point, label) }
         change(preview, preview.copy(destination = point, label = label ?: coordinates(point), stops = stops)) { "Going to ${it.destinationLabel}" }
     }
@@ -177,6 +182,7 @@ internal class RoutePreviewPlanner(
     val canUndo: Boolean get() = undoPlan != null
 
     fun undo() {
+        if (current.value.isAddingStop) return
         val before = undoPlan ?: return
         job?.cancel()
         undoPlan = null
@@ -196,7 +202,7 @@ internal class RoutePreviewPlanner(
         val destination = before.destination ?: return
         if (!before.canAddStop) return
         job?.cancel()
-        current.value = before.copy(route = null, isRouting = true, error = null)
+        current.value = before.copy(route = null, isRouting = true, error = null, isAddingStop = true)
         val lookup = scope.launch(start = CoroutineStart.LAZY) {
             val point = locate()
             ensureActive()

@@ -64,12 +64,13 @@ internal const val TRIP_CARD_STOPS = 3
 
 @Composable
 internal fun TripCard(plan: RoutePlanState, motionLocked: Boolean, onOpen: (RouteStop) -> Unit, onEdit: () -> Unit, onAddStop: () -> Unit, modifier: Modifier = Modifier) {
+    val canEdit = !motionLocked && !plan.isAddingStop
     MapCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
             Column(modifier = Modifier.weight(1f)) {
                 TripRow({ StartBadge() }, plan.start?.title() ?: "Your location", onClick = null)
                 if (plan.stops.size > TRIP_CARD_STOPS) {
-                    TripRow({ LetterBadge("${plan.stops.size}") }, "${plan.stops.size} stops: ${plan.stops.joinToString { it.label }}", onEdit.takeIf { !motionLocked })
+                    TripRow({ LetterBadge("${plan.stops.size}") }, "${plan.stops.size} stops: ${plan.stops.joinToString { it.label }}", onEdit.takeIf { canEdit })
                 } else {
                     plan.stops.forEachIndexed { i, stop -> TripRow({ LetterBadge(stopLetter(i)) }, stop.label, { onOpen(stop) }) }
                 }
@@ -79,7 +80,7 @@ internal fun TripCard(plan: RoutePlanState, motionLocked: Boolean, onOpen: (Rout
             if (plan.stops.isEmpty()) {
                 IconButton(onClick = onAddStop, enabled = plan.canAddStop && !motionLocked) { Icon(RadrIcons.Plus, contentDescription = "Search for a stop") }
             } else {
-                IconButton(onClick = onEdit, enabled = !motionLocked) { Icon(RadrIcons.Edit, contentDescription = "Edit stops") }
+                IconButton(onClick = onEdit, enabled = canEdit) { Icon(RadrIcons.Edit, contentDescription = "Edit stops") }
             }
         }
     }
@@ -155,7 +156,7 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
                 }
             }
             IconButton(onClick = actions.onOptions, enabled = !motionLocked) {
-                BadgedBox(badge = { if (plan.avoid.any) Badge() }) { Icon(RadrIcons.Options, contentDescription = "Route options") }
+                BadgedBox(badge = { if (avoidSummary(plan.avoid, plan.profile) != null) Badge() }) { Icon(RadrIcons.Options, contentDescription = "Route options") }
             }
             IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = "Close directions") }
         }
@@ -165,7 +166,7 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
             Text("This offline route could not check for tolls.", style = MaterialTheme.typography.bodySmall)
         }
         if (plan.start != null) {
-            TextButton(onClick = actions.onPlanFromHere) { Text("Start from my location instead") }
+            TextButton(onClick = actions.onPlanFromHere, enabled = !plan.isAddingStop) { Text("Start from my location instead") }
         }
         ProfilePicker(plan.profile, motionLocked, actions.onProfile)
         if (plan.profile == RiderProfile.MOTORCYCLE) RideStylePicker(plan, entitlement, motionLocked, actions.onRideStyle, actions.onOpenPlans)
@@ -175,7 +176,7 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, mo
         }
         if (plan.stops.isEmpty() && plan.canAddStop) {
             Text("Tap any place on the map to add it as a stop.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else if (plan.destination != null && !plan.canAddStop) {
+        } else if (plan.destination != null && plan.isFull) {
             Text("This trip has all $MAX_STOPS stops it can hold.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
