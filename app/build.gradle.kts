@@ -12,26 +12,26 @@ val localProps = Properties().apply {
 }
 val stadiaApiKey: String = localProps.getProperty("STADIA_MAPS_API_KEY", "").trim()
 val backendProxyUrl: String = (
-    providers.gradleProperty("RADR_BACKEND_PROXY_URL").orNull
-        ?: localProps.getProperty("RADR_BACKEND_PROXY_URL", "")
+    providers.gradleProperty("RIDEHUD_BACKEND_PROXY_URL").orNull
+        ?: localProps.getProperty("RIDEHUD_BACKEND_PROXY_URL", "")
     ).trim()
 val firebaseWebApiKey: String = (
-    providers.gradleProperty("RADR_FIREBASE_WEB_API_KEY").orNull
-        ?: localProps.getProperty("RADR_FIREBASE_WEB_API_KEY")
+    providers.gradleProperty("RIDEHUD_FIREBASE_WEB_API_KEY").orNull
+        ?: localProps.getProperty("RIDEHUD_FIREBASE_WEB_API_KEY")
         ?: localProps.getProperty("FIREBASE_WEB_API_KEY", "")
     ).trim()
 val firebaseGoogleWebClientId: String = (
-    providers.gradleProperty("RADR_FIREBASE_GOOGLE_WEB_CLIENT_ID").orNull
-        ?: localProps.getProperty("RADR_FIREBASE_GOOGLE_WEB_CLIENT_ID")
+    providers.gradleProperty("RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID").orNull
+        ?: localProps.getProperty("RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID")
         ?: localProps.getProperty("FIREBASE_GOOGLE_WEB_CLIENT_ID")
         ?: localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "")
     ).trim()
 val firebaseAuthDomain: String = (
-    providers.gradleProperty("RADR_FIREBASE_AUTH_DOMAIN").orNull
-        ?: localProps.getProperty("RADR_FIREBASE_AUTH_DOMAIN")
+    providers.gradleProperty("RIDEHUD_FIREBASE_AUTH_DOMAIN").orNull
+        ?: localProps.getProperty("RIDEHUD_FIREBASE_AUTH_DOMAIN")
         ?: localProps.getProperty("FIREBASE_AUTH_DOMAIN")
-        ?: "radr-app.firebaseapp.com"
-    ).trim().ifEmpty { "radr-app.firebaseapp.com" }
+        ?: "ridehud-app.firebaseapp.com"
+    ).trim().ifEmpty { "ridehud-app.firebaseapp.com" }
 
 fun playProductIds(property: String): String {
     val raw = providers.gradleProperty(property).orNull ?: localProps.getProperty(property, "")
@@ -80,8 +80,8 @@ android {
             buildConfigField("String", "PLAY_PRO_LIFETIME_IDS", playProductIds("PLAY_PRO_LIFETIME_IDS"))
             dimension = "distribution"
             for (key in listOf("FIREBASE_PROJECT_ID", "FIREBASE_APP_ID")) {
-                val value = providers.gradleProperty("RADR_$key").orNull
-                    ?: localProps.getProperty("RADR_$key")
+                val value = providers.gradleProperty("RIDEHUD_$key").orNull
+                    ?: localProps.getProperty("RIDEHUD_$key")
                     ?: localProps.getProperty(key, "")
                 buildConfigField("String", key, "\"${value.trim().replace("\"", "\\\"")}\"")
             }

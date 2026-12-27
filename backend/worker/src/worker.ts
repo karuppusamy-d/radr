@@ -65,13 +65,13 @@ function withSecurityHeaders(
   });
 }
 
-export interface RadrWorkerHandler {
+export interface RideHudWorkerHandler {
   fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response>;
 }
 
 export function createWorkerHandler(
   dependencyOverrides?: Partial<WorkerDependencies>
-): RadrWorkerHandler {
+): RideHudWorkerHandler {
   const deps = resolveDependencies(dependencyOverrides);
 
   return {
@@ -89,7 +89,7 @@ export function createWorkerHandler(
             throw new HttpError(405, "METHOD_NOT_ALLOWED", "Use GET for /health");
           }
           const ok = withSecurityHeaders(
-            Response.json({ status: "ok", service: "radr-backend-proxy" }),
+            Response.json({ status: "ok", service: "ridehud-backend-proxy" }),
             requestId
           );
           deps.logger.log({

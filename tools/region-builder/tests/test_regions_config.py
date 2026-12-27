@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from radr_region_builder import manifest
+from ridehud_region_builder import manifest
 
 TOOLS_DIR = Path(__file__).resolve().parent.parent
 REGIONS_PATH = TOOLS_DIR / "config" / "regions.json"

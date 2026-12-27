@@ -518,7 +518,7 @@ class AppLocalesTest {
             apiKey = "",
             httpClient = stubClient(payload) { requests += it },
             proxyConfig = BackendProxyConfig(
-                baseUrl = "https://proxy.radr.example",
+                baseUrl = "https://proxy.ridehud.example",
                 authProvider = BackendProxyAuthProvider { BackendProxyAuthHeaders(appCheckToken = "tok") },
             ),
             languageProvider = { language },
@@ -540,7 +540,7 @@ class AppLocalesTest {
         val requests = mutableListOf<Request>()
         val client = FirebaseAuthRestClient(
             apiKey = "test-key",
-            baseUrl = "https://auth.radr.example/v1",
+            baseUrl = "https://auth.ridehud.example/v1",
             httpClient = stubClient("{}") { requests += it },
             localeProvider = { locale },
         )

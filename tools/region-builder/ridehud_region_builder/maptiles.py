@@ -30,7 +30,7 @@ def load_profile() -> dict:
 
 
 def _planetiler_layers(profile: dict) -> str:
-    return ",".join(name for name, rule in profile["layers"].items() if not rule.get("added_by_radr"))
+    return ",".join(name for name, rule in profile["layers"].items() if not rule.get("added_by_ridehud"))
 
 
 def filter_layers(layers: dict[str, mvt.Layer], profile: dict) -> dict[str, mvt.Layer]:
@@ -86,7 +86,7 @@ class _Stats:
         return {
             "vector_layers": [self.layers[name] for name in sorted(self.layers)],
             # Verification runs without the PBF, including on machines that never built the archive.
-            "radr": {
+            "ridehud": {
                 "bbox": bbox,
                 "z14": self.samples,
                 "oneway": self.oneway,
@@ -201,7 +201,7 @@ def rewrite(db: sqlite3.Connection, profile: dict, overlay: Overlay, bbox: BBox)
 
 
 def _protomaps_jar() -> Path:
-    jar = Path(os.environ.get("RADR_PROTOMAPS_JAR", "/opt/protomaps/protomaps-basemap.jar")).resolve()
+    jar = Path(os.environ.get("RIDEHUD_PROTOMAPS_JAR", "/opt/protomaps/protomaps-basemap.jar")).resolve()
     if not jar.is_file():
         raise PipelineError(f"missing Protomaps jar {jar}")
     return jar
@@ -279,7 +279,7 @@ def _verify(path: Path) -> dict:
         raise VerificationError("expected gzip MVT at zoom 0-14")
     bounds = [v / 1e7 for v in struct.unpack_from("<iiii", header, 102)]
     metadata = json.loads(run(["pmtiles", "show", "--metadata", path], capture=True).stdout)
-    info = metadata["radr"]
+    info = metadata.get("ridehud") or metadata["radr"]
     west, south, east, north = info["bbox"]
     if not (bounds[0] <= west < east <= bounds[2] and bounds[1] <= south < north <= bounds[3]):
         raise VerificationError(f"archive {bounds} does not cover {info['bbox']}")

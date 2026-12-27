@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cross-compiles the Valhalla routing runtime, protobuf-lite and Boost headers into static libraries for each Android ABI.
 # Usage: offline-valhalla/native/build-android-deps.sh [abi ...]   (defaults to every ABI in versions.properties)
-# Env: ANDROID_HOME (required), RADR_VALHALLA_WORK_DIR, RADR_VALHALLA_PREBUILT_DIR, JOBS.
+# Env: ANDROID_HOME (required), RIDEHUD_VALHALLA_WORK_DIR, RIDEHUD_VALHALLA_PREBUILT_DIR, JOBS.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,8 +55,8 @@ for tool in git curl tar make awk pkg-config; do
   command -v "$tool" >/dev/null 2>&1 || die "missing host tool: $tool"
 done
 
-work="${RADR_VALHALLA_WORK_DIR:-$here/.work}"
-out="${RADR_VALHALLA_PREBUILT_DIR:-$here/prebuilt}"
+work="${RIDEHUD_VALHALLA_WORK_DIR:-$here/.work}"
+out="${RIDEHUD_VALHALLA_PREBUILT_DIR:-$here/prebuilt}"
 jobs="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 platform="$(prop androidPlatform)"
 if (($# > 0)); then
@@ -84,7 +84,7 @@ if [[ ! -f "$boost_src/boost/version.hpp" ]]; then
 fi
 
 valhalla_src="$work/src/valhalla-$(prop valhallaVersion)"
-if [[ ! -f "$valhalla_src/.radr-ready" ]]; then
+if [[ ! -f "$valhalla_src/.ridehud-ready" ]]; then
   rm -rf "$valhalla_src"
   git clone --quiet --depth 1 --branch "$(prop valhallaVersion)" "$(prop valhallaRepo)" "$valhalla_src"
   commit="$(git -C "$valhalla_src" rev-parse HEAD)"
@@ -97,7 +97,7 @@ if [[ ! -f "$valhalla_src/.radr-ready" ]]; then
     git -C "$valhalla_src" apply "$patch"
   done
   shopt -u nullglob
-  touch "$valhalla_src/.radr-ready"
+  touch "$valhalla_src/.ridehud-ready"
 fi
 
 host="$work/host"
@@ -152,7 +152,7 @@ for abi in "${abis[@]}"; do
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DCMAKE_FIND_ROOT_PATH="$prefix" \
     -DCMAKE_PROJECT_INCLUDE="$here/cmake/host-protoc.cmake" \
-    -DRADR_HOST_PROTOC="$host/bin/protoc" \
+    -DRIDEHUD_HOST_PROTOC="$host/bin/protoc" \
     -DProtobuf_DIR="$prefix/lib/cmake/protobuf" \
     -DBoost_INCLUDE_DIR="$boost_src" -DBoost_NO_SYSTEM_PATHS=ON -DBoost_NO_BOOST_CMAKE=ON \
     -DBUILD_SHARED_LIBS=OFF \

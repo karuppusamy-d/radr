@@ -71,7 +71,7 @@ A candidate is only a tag on a commit that belongs to no branch. The branch keep
 2. Cut it from the Actions tab: run the **Release** workflow on `development` with channel `candidate` (or run `python3 tools/release/release.py candidate` locally on a clean `development`).
 3. The script detaches HEAD, folds the pending notes into CHANGELOG.md, writes `X.Y.Z-rc.N` into `version.properties`, commits, pushes only the tag, publishes a GitHub pre-release with that CHANGELOG section as its notes and the SBOM attached, and returns to the starting branch.
 
-Run locally, the script attaches no SBOM unless you pass one: generate it with `./gradlew cyclonedxBom`, copy `build/reports/cyclonedx/bom.json` to `radr-android.cdx.json` outside the repository, and add `--asset <path>`. The workflow does this for you.
+Run locally, the script attaches no SBOM unless you pass one: generate it with `./gradlew cyclonedxBom`, copy `build/reports/cyclonedx/bom.json` to `ridehud-android.cdx.json` outside the repository, and add `--asset <path>`. The workflow does this for you.
 
 `N` is one more than the highest existing `vX.Y.Z-rc.*` tag. If a fix lands between candidates, the next run picks it up as `rc.N+1`; if a new `feature` note lands, the derived version moves and the series restarts (for example from `0.2.1-rc.2` to `0.3.0-rc.1`). To force a version, pass `rc_version` (for example `1.0.0-rc.1`); it must be ahead of the current version. A candidate is never cut for a version that is already released: a stale branch must take `main` first.
 
@@ -95,7 +95,7 @@ Merge nothing else into `development` between steps 1 and 3. A late `internal` n
 ## When something goes wrong
 
 - **The tag push was rejected.** Nothing was published and the script deletes its local tag, so run it again.
-- **The tag is pushed but the GitHub Release failed.** The script refuses to run again because the tag exists, and prints the `gh release create` command that finishes the job, with `--prerelease` for a candidate and `--latest` for a final. First run `gh release view vX.Y.Z`: a failed asset upload can leave a draft behind, which you delete before running the command. For a final, the run keeps its SBOM as the `sbom` artifact for a day (`gh run download <run id> --name sbom`). For a candidate, or after that day, rebuild it from the tag so it carries the tagged version (`git switch --detach vX.Y.Z`, then `./gradlew cyclonedxBom`). Attach it renamed to `radr-android-X.Y.Z.cdx.json`.
+- **The tag is pushed but the GitHub Release failed.** The script refuses to run again because the tag exists, and prints the `gh release create` command that finishes the job, with `--prerelease` for a candidate and `--latest` for a final. First run `gh release view vX.Y.Z`: a failed asset upload can leave a draft behind, which you delete before running the command. For a final, the run keeps its SBOM as the `sbom` artifact for a day (`gh run download <run id> --name sbom`). For a candidate, or after that day, rebuild it from the tag so it carries the tagged version (`git switch --detach vX.Y.Z`, then `./gradlew cyclonedxBom`). Attach it renamed to `ridehud-android-X.Y.Z.cdx.json`.
 - **A tag was published by mistake.** Tags are never changed or reused. Cut the next number.
 - **The SBOM step blocks an urgent release.** Run the workflow with `sbom` unticked. That release can never gain an SBOM later, so do this only when the release cannot wait.
 

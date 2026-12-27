@@ -24,8 +24,8 @@ class BackendProxySeamTest {
 
     @Test
     fun regionEndpointsPreserveBasePathAndNormalizeTrailingSlashes() {
-        val config = BackendProxyConfig(" https://proxy.radr.example/api/// ")
-        val regions = "https://proxy.radr.example/api/v1/regions"
+        val config = BackendProxyConfig(" https://proxy.ridehud.example/api/// ")
+        val regions = "https://proxy.ridehud.example/api/v1/regions"
         assertEquals("$regions/catalog", config.catalogEndpoint())
         assertEquals("$regions/in-tamil-nadu/manifest", config.regionManifestEndpoint("in-tamil-nadu"))
         assertEquals("$regions/in-tamil-nadu/download-urls", config.regionDownloadUrlsEndpoint("in-tamil-nadu"))
@@ -71,8 +71,8 @@ class BackendProxySeamTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/v1/") { exchange ->
             exchange.requestBody.close()
-            exchange.responseHeaders.add("X-Radr-Quota-Remaining", if (exchange.requestURI.path == "/v1/route") "0" else "4")
-            exchange.responseHeaders.add("X-Radr-Quota-Reset", "2027-01-01T00:00:00.000Z")
+            exchange.responseHeaders.add("X-RideHud-Quota-Remaining", if (exchange.requestURI.path == "/v1/route") "0" else "4")
+            exchange.responseHeaders.add("X-RideHud-Quota-Reset", "2027-01-01T00:00:00.000Z")
             exchange.sendResponseHeaders(403, -1)
             exchange.close()
         }
@@ -135,13 +135,13 @@ class BackendProxySeamTest {
         """.trimIndent()
 
         val proxyConfig = BackendProxyConfig(
-            baseUrl = "https://proxy.radr.example/",
+            baseUrl = "https://proxy.ridehud.example/",
             authProvider = BackendProxyAuthProvider {
                 BackendProxyAuthHeaders(
                     bearerToken = "jwt-bearer-123",
                     appCheckToken = "app-check-abc",
                     playPurchaseToken = "play-sub-xyz",
-                    playProductId = "radr_pro_annual",
+                    playProductId = "ridehud_pro_annual",
                 )
             },
         )
@@ -167,12 +167,12 @@ class BackendProxySeamTest {
         assertTrue(body.contains("\"costing_options\":{\"motorcycle\":{\"use_highways\":0.0"))
         assertTrue(body.contains("\"exclude_unpaved\":true"))
         val req = requireNotNull(captured)
-        assertEquals("https://proxy.radr.example/v1/route", req.url.toString())
+        assertEquals("https://proxy.ridehud.example/v1/route", req.url.toString())
         assertNull(req.url.queryParameter("api_key"))
         assertEquals("Bearer jwt-bearer-123", req.header("Authorization"))
         assertEquals("app-check-abc", req.header("X-Firebase-AppCheck"))
         assertEquals("play-sub-xyz", req.header("X-Play-Purchase-Token"))
-        assertEquals("radr_pro_annual", req.header("X-Play-Product-Id"))
+        assertEquals("ridehud_pro_annual", req.header("X-Play-Product-Id"))
     }
 
     @Test
@@ -188,7 +188,7 @@ class BackendProxySeamTest {
             apiKey = "local-dev-key",
             httpClient = stubClient(responseJson) { captured = it },
             proxyConfig = BackendProxyConfig(
-                baseUrl = "https://proxy.radr.example",
+                baseUrl = "https://proxy.ridehud.example",
                 authProvider = BackendProxyAuthProvider {
                     BackendProxyAuthHeaders(appCheckToken = "should-not-be-sent")
                 },
@@ -230,7 +230,7 @@ class BackendProxySeamTest {
             apiKey = "",
             httpClient = stubClient(v2GeoJson) { captured = it },
             proxyConfig = BackendProxyConfig(
-                baseUrl = "https://proxy.radr.example",
+                baseUrl = "https://proxy.ridehud.example",
                 authProvider = BackendProxyAuthProvider {
                     BackendProxyAuthHeaders(
                         appCheckToken = "app-check-search",
@@ -262,7 +262,7 @@ class BackendProxySeamTest {
     private fun proxyGeocoder(responseJson: String, code: Int = 200, onRequest: (Request) -> Unit = {}) = StadiaPeliasGeocoder(
         apiKey = "",
         httpClient = stubClient(responseJson, code, onRequest),
-        proxyConfig = BackendProxyConfig("https://proxy.radr.example") { BackendProxyAuthHeaders(appCheckToken = "token") },
+        proxyConfig = BackendProxyConfig("https://proxy.ridehud.example") { BackendProxyAuthHeaders(appCheckToken = "token") },
     )
 
     @Test
@@ -305,7 +305,7 @@ class BackendProxySeamTest {
         val geocoder = StadiaPeliasGeocoder(
             apiKey = "local-dev-key",
             httpClient = stubClient("""{"features":[]}""") { captured = it },
-            proxyConfig = BackendProxyConfig(baseUrl = "https://proxy.radr.example"),
+            proxyConfig = BackendProxyConfig(baseUrl = "https://proxy.ridehud.example"),
         )
 
         val results = geocoder.search("Guindy").getOrThrow()

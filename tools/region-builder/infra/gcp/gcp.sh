@@ -2,15 +2,15 @@
 # Run from the operator's machine so neither gcloud credentials nor a service account need to reach the VM.
 set -eu
 
-project=${RADR_GCP_PROJECT:-}
-zone=${RADR_GCP_ZONE:-us-central1-b}
-machine_type=${RADR_GCP_MACHINE_TYPE:-c4a-highmem-8}
-disk_gb=${RADR_GCP_DISK_GB:-200}
-spot=${RADR_GCP_SPOT:-0}
-network=radr-builder-vpc
-subnet=radr-builder-subnet
-firewall=radr-builder-allow-iap-ssh
-builders='labels.app=radr AND labels.role=region-builder'
+project=${RIDEHUD_GCP_PROJECT:-}
+zone=${RIDEHUD_GCP_ZONE:-us-central1-b}
+machine_type=${RIDEHUD_GCP_MACHINE_TYPE:-c4a-highmem-8}
+disk_gb=${RIDEHUD_GCP_DISK_GB:-200}
+spot=${RIDEHUD_GCP_SPOT:-0}
+network=ridehud-builder-vpc
+subnet=ridehud-builder-subnet
+firewall=ridehud-builder-allow-iap-ssh
+builders='labels.app=ridehud AND labels.role=region-builder'
 
 usage() {
     printf '%s\n' 'sh tools/region-builder/infra/gcp/gcp.sh [--project P] [--zone Z] <command> [args]
@@ -85,7 +85,7 @@ case "$cmd" in
         done
         check_name "$machine_type" "machine type"
         positive --disk-gb "$disk_gb"
-        case "$spot" in 0 | 1) ;; *) fail "RADR_GCP_SPOT must be 0 or 1" ;; esac ;;
+        case "$spot" in 0 | 1) ;; *) fail "RIDEHUD_GCP_SPOT must be 0 or 1" ;; esac ;;
     vm-exec) [ "$#" -eq 2 ] && [ "$1" = -- ] || usage ;;
     vm-wait)
         timeout_s=600
@@ -115,7 +115,7 @@ if [ -z "$project" ]; then
     project=$(gcloud config get-value project </dev/null 2>/dev/null) || project=
 fi
 case "$project" in
-    '' | '(unset)') fail "set --project P or RADR_GCP_PROJECT, or configure a gcloud project" ;;
+    '' | '(unset)') fail "set --project P or RIDEHUD_GCP_PROJECT, or configure a gcloud project" ;;
     -* | *[!a-z0-9-]*) fail "invalid project ID" ;;
 esac
 
@@ -152,7 +152,7 @@ create_vm() {
     set -- compute instances create "$name" --zone="$zone" --quiet \
         --machine-type="$machine_type" --image-project=ubuntu-os-cloud --image-family="ubuntu-2404-lts-$arch" \
         --boot-disk-size="${disk_gb}GB" --boot-disk-auto-delete --subnet="$subnet" \
-        --labels="app=radr,role=region-builder,run=$name" --no-service-account --no-scopes \
+        --labels="app=ridehud,role=region-builder,run=$name" --no-service-account --no-scopes \
         --metadata="startup-script=$startup"
     case "$machine_type" in
         c4* | n4*)

@@ -9,25 +9,25 @@ plugins {
 val nativeVersions = Properties().apply { file("native/versions.properties").inputStream().use { load(it) } }
 val supportedAbis: List<String> = nativeVersions.getProperty("abis").split(',').map { it.trim() }
 
-// Prebuilt static libraries are large and git-ignored; point several worktrees at one copy with -Pradr.valhalla.prebuiltDir or RADR_VALHALLA_PREBUILT_DIR.
-val prebuiltDir: File = (providers.gradleProperty("radr.valhalla.prebuiltDir").orNull ?: System.getenv("RADR_VALHALLA_PREBUILT_DIR"))
+// Prebuilt static libraries are large and git-ignored; point several worktrees at one copy with -Pridehud.valhalla.prebuiltDir or RIDEHUD_VALHALLA_PREBUILT_DIR.
+val prebuiltDir: File = (providers.gradleProperty("ridehud.valhalla.prebuiltDir").orNull ?: System.getenv("RIDEHUD_VALHALLA_PREBUILT_DIR"))
     ?.let { file(it) }
     ?: file("native/prebuilt")
 val prebuiltAbis: List<String> = supportedAbis.filter { File(prebuiltDir, "$it/lib/libvalhalla.a").isFile }
 
 // auto: build the JNI library when prebuilts exist; off: Kotlin only; required: fail without every ABI (release and CI builds).
-val nativeMode: String = providers.gradleProperty("radr.valhalla.native").orNull ?: "auto"
+val nativeMode: String = providers.gradleProperty("ridehud.valhalla.native").orNull ?: "auto"
 val buildNative: Boolean = when (nativeMode) {
     "off" -> false
     "required" -> {
         val missing = supportedAbis - prebuiltAbis.toSet()
         check(missing.isEmpty()) {
-            "radr.valhalla.native=required but $prebuiltDir has no Valhalla prebuilts for $missing; run ./gradlew :offline-valhalla:buildValhallaPrebuilts"
+            "ridehud.valhalla.native=required but $prebuiltDir has no Valhalla prebuilts for $missing; run ./gradlew :offline-valhalla:buildValhallaPrebuilts"
         }
         true
     }
     "auto" -> prebuiltAbis.isNotEmpty()
-    else -> error("radr.valhalla.native must be auto, off or required, not '$nativeMode'")
+    else -> error("ridehud.valhalla.native must be auto, off or required, not '$nativeMode'")
 }
 
 android {
@@ -50,7 +50,7 @@ android {
             externalNativeBuild {
                 cmake {
                     arguments += listOf(
-                        "-DRADR_VALHALLA_PREBUILT_DIR=${prebuiltDir.absolutePath}",
+                        "-DRIDEHUD_VALHALLA_PREBUILT_DIR=${prebuiltDir.absolutePath}",
                         "-DANDROID_STL=c++_static",
                         "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
                     )
@@ -105,7 +105,7 @@ tasks.register<Exec>("buildValhallaPrebuilts") {
     group = "offline valhalla"
     description = "Cross-compiles Valhalla, protobuf-lite and Boost headers for every ABI into the prebuilt directory."
     commandLine(file("native/build-android-deps.sh").absolutePath)
-    environment("RADR_VALHALLA_PREBUILT_DIR", prebuiltDir.absolutePath)
+    environment("RIDEHUD_VALHALLA_PREBUILT_DIR", prebuiltDir.absolutePath)
     doFirst { environment("ANDROID_HOME", sdkDir.get()) }
 }
 

@@ -12,7 +12,7 @@ from xml.sax.saxutils import quoteattr
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from radr_region_builder.common import BBox, PipelineError, log, require_tools, run, sha256_file
+from ridehud_region_builder.common import BBox, PipelineError, log, require_tools, run, sha256_file
 
 # Simplifying after a multi-km buffer keeps osmium extract fast without visibly moving the clip edge.
 SIMPLIFY_M = 100.0
@@ -363,7 +363,7 @@ def write_admin_fallback(area, tags: dict[str, str], out_pbf: Path) -> Path:
     tag_xml = "".join(f"<tag k={quoteattr(k)} v={quoteattr(v)}/>" for k, v in sorted(tags.items()))
     relation = f'<relation id="{SYNTHETIC_ID_BASE}" version="1">{"".join(members)}{tag_xml}</relation>'
     xml_path = out_pbf.with_name(out_pbf.name.removesuffix(".pbf"))
-    xml_path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="radr-region-builder">\n'
+    xml_path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="ridehud-region-builder">\n'
                         + "\n".join(nodes + ways + [relation]) + "\n</osm>\n")
     run(["osmium", "cat", "--overwrite", "-o", str(out_pbf), str(xml_path)])
     xml_path.unlink()

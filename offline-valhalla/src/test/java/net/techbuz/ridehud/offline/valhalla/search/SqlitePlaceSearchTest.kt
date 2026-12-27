@@ -85,7 +85,7 @@ class SqlitePlaceSearchTest {
         "region_id" to "in-tn",
         "build_id" to "20261220T000000Z",
         "osm_timestamp" to "2026-12-19T00:00:00Z",
-        "generator" to "radr-region-builder 0.1",
+        "generator" to "ridehud-region-builder 0.1",
         "tokenizer" to "unicode61 remove_diacritics 2 categories 'L* N* Co M*'",
         "sqlite_version" to "3.49.0",
         "row_count" to places.size.toString(),

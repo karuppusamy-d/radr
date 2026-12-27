@@ -42,11 +42,11 @@ Add both values to the git-ignored `local.properties` file in the repository roo
 ```properties
 FIREBASE_WEB_API_KEY=AIzaSy...
 FIREBASE_GOOGLE_WEB_CLIENT_ID=1234567890-abcdefg.apps.googleusercontent.com
-# Optional: defaults to radr-app.firebaseapp.com for in-app email verification & password reset deep links.
-FIREBASE_AUTH_DOMAIN=radr-app.firebaseapp.com
+# Optional: defaults to ridehud-app.firebaseapp.com for in-app email verification & password reset deep links.
+FIREBASE_AUTH_DOMAIN=ridehud-app.firebaseapp.com
 ```
 
-For CI or command-line builds, you can instead pass Gradle properties `-PRADR_FIREBASE_WEB_API_KEY=...`, `-PRADR_FIREBASE_GOOGLE_WEB_CLIENT_ID=...`, and `-PRADR_FIREBASE_AUTH_DOMAIN=...`.
+For CI or command-line builds, you can instead pass Gradle properties `-PRIDEHUD_FIREBASE_WEB_API_KEY=...`, `-PRIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID=...`, and `-PRIDEHUD_FIREBASE_AUTH_DOMAIN=...`.
 
 ## 6. Email verification and in-app password reset
 
@@ -74,12 +74,12 @@ The optional [backend proxy](backend-proxy.md) uses the verified Firebase sessio
 In addition to the sign-in settings above, set these values in the ignored root `local.properties` file for Play builds.
 
 ```properties
-RADR_BACKEND_PROXY_URL=https://proxy.example.invalid
+RIDEHUD_BACKEND_PROXY_URL=https://proxy.example.invalid
 FIREBASE_PROJECT_ID=<firebase-project-id>
 FIREBASE_APP_ID=1:<project-number>:android:<android-app-id-suffix>
 ```
 
-The corresponding Gradle properties are `-PRADR_BACKEND_PROXY_URL`, `-PRADR_FIREBASE_PROJECT_ID` and `-PRADR_FIREBASE_APP_ID`. Use the Android App ID shown in Firebase Project settings and an HTTPS Worker base URL without user info, query or fragment. The Worker needs the same project ID, numeric project number and exact Android App ID. Configure the build and Worker together. To try a debug build on a phone, follow [Test the app against staging](test-against-staging.md). No Firebase Auth SDK, second login, service account credential or Google Services Gradle plugin is needed in the APK.
+The corresponding Gradle properties are `-PRIDEHUD_BACKEND_PROXY_URL`, `-PRIDEHUD_FIREBASE_PROJECT_ID` and `-PRIDEHUD_FIREBASE_APP_ID`. Use the Android App ID shown in Firebase Project settings and an HTTPS Worker base URL without user info, query or fragment. The Worker needs the same project ID, numeric project number and exact Android App ID. Configure the build and Worker together. To try a debug build on a phone, follow [Test the app against staging](test-against-staging.md). No Firebase Auth SDK, second login, service account credential or Google Services Gradle plugin is needed in the APK.
 
 After verified sign-in the Play build stores a refresh token encrypted with an Android Keystore key in the backup-excluded account DataStore. The Firebase ID token stays in memory. On first proxy use after sign-in or process restart, and within a minute of expiry, the app uses the [Secure Token REST exchange](https://firebase.google.com/docs/reference/rest/auth#section-refresh-token) and stores any rotated refresh token. This also replaces a token issued before email verification. App Check is initialized lazily and queried on each request with SDK caching. An old profile saved without credentials, a rejected refresh token or a lost key ends online access: the account screen then says the online sign-in has ended (`AccountState.onlineSessionEnded`) and offers the sign-in options again, without signing the rider out.
 

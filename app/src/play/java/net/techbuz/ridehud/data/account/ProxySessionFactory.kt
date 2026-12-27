@@ -47,7 +47,7 @@ internal fun proxyFirebaseOptions(projectId: String, appId: String, apiKey: Stri
         .build()
 
 private object KeystoreRefreshTokenCipher : RefreshTokenCipher {
-    private const val ALIAS = "radr.proxy.refresh.v1"
+    private const val ALIAS = "ridehud.proxy.refresh.v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_SIZE = 12
 

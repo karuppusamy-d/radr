@@ -4,7 +4,7 @@ import { createWorkerHandler } from "../src/worker.js";
 import { createTestEnv, MemoryLogger, StubAttestationVerifier } from "./helpers.js";
 
 const start = Date.UTC(2026, 11, 20);
-const origin = "https://proxy.radr.test/v1/";
+const origin = "https://proxy.ridehud.test/v1/";
 const headers = { "X-Firebase-AppCheck": "test", "Content-Type": "application/json" };
 
 function setup(fetcher: typeof fetch) {
@@ -85,24 +85,24 @@ describe("Play subscription lifecycle", async () => {
       externalAccountIdentifiers: { obfuscatedExternalAccountId: owner },
       acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
       subscriptionState: "SUBSCRIPTION_STATE_" + state,
-      lineItems: [{ productId: "radr_pro_annual", expiryTime: new Date(start + 10000).toISOString() }],
+      lineItems: [{ productId: "ridehud_pro_annual", expiryTime: new Date(start + 10000).toISOString() }],
     });
   }
 
   it.each(["ACTIVE", "CANCELED"])("honors %s only until paid expiry, even within KV minimum TTL", async (state) => {
     const api = await billing(async () => purchase(state));
-    expect((await api.catalog()).headers.get("X-Radr-Tier")).toBe("PRO_SUBSCRIPTION");
+    expect((await api.catalog()).headers.get("X-RideHud-Tier")).toBe("PRO_SUBSCRIPTION");
     api.advance(10000);
-    expect((await api.catalog()).headers.get("X-Radr-Tier")).toBe("FREE");
+    expect((await api.catalog()).headers.get("X-RideHud-Tier")).toBe("FREE");
   });
 
   it("rejects an active subscription without a verified expiry", async () => {
     const api = await billing(async () => Response.json({
       externalAccountIdentifiers: { obfuscatedExternalAccountId: owner },
       acknowledgementState: "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
-      subscriptionState: "SUBSCRIPTION_STATE_ACTIVE", lineItems: [{ productId: "radr_pro_annual" }],
+      subscriptionState: "SUBSCRIPTION_STATE_ACTIVE", lineItems: [{ productId: "ridehud_pro_annual" }],
     }));
-    expect((await api.catalog()).headers.get("X-Radr-Tier")).toBe("FREE");
+    expect((await api.catalog()).headers.get("X-RideHud-Tier")).toBe("FREE");
   });
 
   it("does not cache a Play outage as an invalid receipt", async () => {
@@ -110,6 +110,6 @@ describe("Play subscription lifecycle", async () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(purchase("ACTIVE")));
     expect((await api.catalog()).status).toBe(503);
-    expect((await api.catalog()).headers.get("X-Radr-Tier")).toBe("PRO_SUBSCRIPTION");
+    expect((await api.catalog()).headers.get("X-RideHud-Tier")).toBe("PRO_SUBSCRIPTION");
   });
 });

@@ -1,4 +1,4 @@
--- Radr offline places database (places.sqlite), the single source of truth for its schema.
+-- RideHud offline places database (places.sqlite), the single source of truth for its schema.
 -- Bump user_version on any change a reader could notice; places.py copies it into meta.schema_version.
 PRAGMA user_version = 1;
 -- "RADR" in ASCII, so a reader can tell this file from any other SQLite database.

@@ -38,9 +38,9 @@ Protobuf `3.21.12` is pinned as the last release without Abseil (matching Valhal
 - [build-android-deps.sh](../offline-valhalla/native/build-android-deps.sh) (wrapped by `./gradlew :offline-valhalla:buildValhallaPrebuilts`) verifies archive checksums, applies any patches in `offline-valhalla/native/patches/valhalla/*.patch`, compiles a host `protoc` (injected during cross-compilation via [host-protoc.cmake](../offline-valhalla/native/cmake/host-protoc.cmake)), and cross-compiles `libprotobuf-lite.a` and `libvalhalla.a` for each ABI with `-DANDROID_STL=c++_static`, `-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON`, `-ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden`, `-O2 -DNDEBUG -g0`, `ENABLE_TOOLS=OFF`, `ENABLE_DATA_TOOLS=OFF`, `ENABLE_SERVICES=OFF`, `ENABLE_HTTP=OFF`, `ENABLE_GEOTIFF=OFF`, `ENABLE_LZ4=OFF`, and `LOGGING_LEVEL=WARN`. It generates a minimal `zlib.pc` pointing at the NDK sysroot `-lz`.
 - [generate-config-template.sh](../offline-valhalla/native/generate-config-template.sh) runs `python3 -I` on the pinned Valhalla `scripts/valhalla_build_config` to regenerate `offline-valhalla/src/main/resources/net/techbuz/ridehud/offline/valhalla/valhalla-defaults.json` whenever `valhallaVersion` changes.
 - [build-smoke-tiles.sh](../offline-valhalla/native/build-smoke-tiles.sh) builds the deterministic 1,085-byte test fixture `offline-valhalla/src/androidTest/assets/smoke/valhalla_tiles.tar.zst` (decompressed `valhalla_tiles.tar` is 20,480 bytes, SHA-256 `e2d40eba6139421216cf59cd84684383436afa760a25be75a14e8494f5831e9b`) via `uv` (`osmium` 4.2.0), the locally cached `ghcr.io/valhalla/valhalla:3.9.3` Docker image, and host `zstd`.
-- Prebuilt static archives are git-ignored and default to `offline-valhalla/native/prebuilt`. Multiple git worktrees can share one prebuilt cache by setting `-Pradr.valhalla.prebuiltDir=<dir>` or the `RADR_VALHALLA_PREBUILT_DIR` environment variable (`RADR_VALHALLA_WORK_DIR` and `JOBS` tune the build script).
+- Prebuilt static archives are git-ignored and default to `offline-valhalla/native/prebuilt`. Multiple git worktrees can share one prebuilt cache by setting `-Pridehud.valhalla.prebuiltDir=<dir>` or the `RIDEHUD_VALHALLA_PREBUILT_DIR` environment variable (`RIDEHUD_VALHALLA_WORK_DIR` and `JOBS` tune the build script).
 
-### Gradle native modes (`-Pradr.valhalla.native`)
+### Gradle native modes (`-Pridehud.valhalla.native`)
 
 - `auto` (default): enables CMake and compiles `libridehud_valhalla.so` for whichever supported ABIs have `libvalhalla.a` present; skips native compilation when no prebuilts exist.
 - `off`: compiles Kotlin code only, omitting `externalNativeBuild`.
@@ -99,7 +99,7 @@ The schema in [places-v1.sql](../offline-valhalla/schema/places-v1.sql) is a ver
 
 ### Querying, ranking, category lookup, and errors
 
-- **FTS5 autocomplete query**: `SearchText.matchExpression` splits NFC-normalized input into up to 6 `L* N* Co M*` tokens, escapes embedded quotes, and emits quoted prefix terms joined by spaces (for example `"Anna"* "nag"*`). `SqlitePlaceSearch` executes a `bm25(places_fts, 10.0, 10.0, 4.0)` query aligned with [places.py](../tools/region-builder/radr_region_builder/places.py) (`SEARCH_SQL`, pool size `max(200, 4 * limit)`), passing NFC-normalized single-spaced input as `:name` and guarding against `best.bm == 0.0`.
+- **FTS5 autocomplete query**: `SearchText.matchExpression` splits NFC-normalized input into up to 6 `L* N* Co M*` tokens, escapes embedded quotes, and emits quoted prefix terms joined by spaces (for example `"Anna"* "nag"*`). `SqlitePlaceSearch` executes a `bm25(places_fts, 10.0, 10.0, 4.0)` query aligned with [places.py](../tools/region-builder/ridehud_region_builder/places.py) (`SEARCH_SQL`, pool size `max(200, 4 * limit)`), passing NFC-normalized single-spaced input as `:name` and guarding against `best.bm == 0.0`.
 - **Ranking and deduplication** ([PlaceRanking.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/search/PlaceRanking.kt)): `nameMatch` is `1.0` when the Latin-diacritic-folded lowercase typed text equals `name`, `name_en`, or any `;`-delimited alt name, and `0.5` when it starts one (so `"ooty"` ranks `Udhagamandalam` above `"Gudallur-Ooty Road"`). FTS score is `0.30 * max(bmQuality, nameMatch) + 0.30 * nameMatch + 0.25 * importance + 0.15 * distTerm`, where `distTerm = 10.0 / (distKm + 10.0)` (`0.0` when `focus` is null). Split `street` rows sharing `(normalized name, kind)` collapse to the highest-scoring segment; non-street rows sharing `(normalized name, category)` within 250 m also collapse.
 - **Category-keyword spatial lookup and `nearby()`**: `SqlitePlaceSearch` loads `categories.keywords` (excluding `settlement` and `street`) and merges it with built-in rider shorthand (`petrol`/`gas`/`diesel`/`bunk`/`fuel` -> `fuel`; `ev`/`charger`/`charging` -> `charging`; `mechanic`/`garage`/`repair`/`puncture` -> `vehicle_service`; `food`/`coffee`/`tea`/`chai`/`cafe`/`restaurant` -> `food`; `lodge`/`stay` -> `lodging`; `hotel` -> `lodging`, `food`; `restroom`/`toilet`/`toilets` -> `toilets`). When every query token matches a category keyword, `SqlitePlaceSearch` runs expanding spatial queries (10 km, 50 km, 250 km, with full-category fallback if needed) via `places_rtree` (falling back to `places_lat_lon`) and scores them with `0.35 + 0.10 * importance + 0.40 * distTerm` (or `0.35 + 0.25 * importance` without focus). `nearby(focus, radiusKm, category, limit)` uses the spatial index for a bounding box, then filters and orders by haversine distance before applying the limit. A bounded heap retains the nearest rows with ties broken by ID. Closing the search retires an active connection after its query finishes. The next call opens a fresh connection.
 - **Exceptions and `:app` adapter**: `PlaceSearchException` distinguishes `NotInstalled`, `UnsupportedSchema(found)`, and `InvalidDatabase(path, cause)`. [SqliteGeocoder.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/SqliteGeocoder.kt) adapts `SqlitePlaceSearch` to the app `Geocoder` interface, short-circuiting queries under 2 trimmed characters to an empty list, mapping IDs as `sqlite:<id>`, formatting pure-ASCII subtitles from `category`/`kind`, `context`, `isGenericName`, and `distanceMeters` (for example `"Fuel - 1.2 km (offline)"`, `"City, Tamil Nadu - 12 km (offline)"`, `"Anna Nagar, Chennai - 0.2 km (offline)"` for generic POIs, `"Street, Chennai - 0.8 km (offline)"`, `"Cafe (offline)"`), and propagating `PlaceSearchException` failures cleanly.
@@ -143,7 +143,7 @@ Google Play requires native libraries on 64-bit devices to have all `PT_LOAD` se
 
 ## 8. Verification Steps
 
-Run the following commands from the repository root once prebuilts are built (or with `-Pradr.valhalla.prebuiltDir=<shared-cache>`):
+Run the following commands from the repository root once prebuilts are built (or with `-Pridehud.valhalla.prebuiltDir=<shared-cache>`):
 
 1. Build native prebuilts for all three ABIs (first time or after bumping `versions.properties`):
 
@@ -160,7 +160,7 @@ Run the following commands from the repository root once prebuilts are built (or
 3. Build the release AAR with all ABIs enforced and verify 16 KB `PT_LOAD` alignment on every packaged `.so`:
 
 ```bash
-./gradlew -Pradr.valhalla.native=required :offline-valhalla:checkNative16KbAlignment
+./gradlew -Pridehud.valhalla.native=required :offline-valhalla:checkNative16KbAlignment
 ```
 
 4. Generate minimal test routing tiles and run the on-device/emulator native JNI smoke test (`ValhallaNativeSmokeTest`):

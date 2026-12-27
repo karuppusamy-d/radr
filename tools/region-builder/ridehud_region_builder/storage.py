@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 from typing import Any
 
-from radr_region_builder import publish
-from radr_region_builder.common import PipelineError, require_tools, run
+from ridehud_region_builder import publish
+from ridehud_region_builder.common import PipelineError, require_tools, run
 
 
 def _bucket_files(bucket: str, env: dict[str, str]) -> dict[str, int]:

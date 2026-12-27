@@ -4,12 +4,12 @@ project(ridehud_valhalla LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if(NOT RADR_VALHALLA_PREBUILT_DIR)
-  message(FATAL_ERROR "RADR_VALHALLA_PREBUILT_DIR is not set; run offline-valhalla/native/build-android-deps.sh")
+if(NOT RIDEHUD_VALHALLA_PREBUILT_DIR)
+  message(FATAL_ERROR "RIDEHUD_VALHALLA_PREBUILT_DIR is not set; run offline-valhalla/native/build-android-deps.sh")
 endif()
-set(prebuilt "${RADR_VALHALLA_PREBUILT_DIR}/${ANDROID_ABI}")
+set(prebuilt "${RIDEHUD_VALHALLA_PREBUILT_DIR}/${ANDROID_ABI}")
 if(NOT EXISTS "${prebuilt}/lib/libvalhalla.a")
-  message(FATAL_ERROR "No Valhalla prebuilt for ${ANDROID_ABI} in ${RADR_VALHALLA_PREBUILT_DIR}")
+  message(FATAL_ERROR "No Valhalla prebuilt for ${ANDROID_ABI} in ${RIDEHUD_VALHALLA_PREBUILT_DIR}")
 endif()
 
 add_library(valhalla_static STATIC IMPORTED)
@@ -23,7 +23,7 @@ target_include_directories(ridehud_valhalla SYSTEM PRIVATE
   "${prebuilt}/include"
   "${prebuilt}/include/valhalla"
   "${prebuilt}/include/valhalla/third_party"
-  "${RADR_VALHALLA_PREBUILT_DIR}/boost")
+  "${RIDEHUD_VALHALLA_PREBUILT_DIR}/boost")
 
 # Same defines libvalhalla was compiled with, so header-only Boost and date code agree with the archive.
 target_compile_definitions(ridehud_valhalla PRIVATE

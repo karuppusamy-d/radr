@@ -15,7 +15,7 @@ All contributions are accepted under version 1.0 of the [Contributor License Agr
 When you open a pull request, the CLA bot checks the pull request opener and every commit author and co-author against the recorded signatures on the public `cla-signatures` branch (repository owner and verified GitHub bots are exempt). Signatures are matched by CLA version and document SHA-256 hash, so any edit to `CLA.md` requires re-signing. Make sure your commit email is linked to your GitHub account. If you have not yet signed the current CLA version and document text, the bot comments on the pull request and you sign once from your own GitHub account by commenting:
 
 ```text
-I have read and agree to the Radr CLA v1.0
+I have read and agree to the RideHud CLA v1.0
 ```
 
 Before including any third-party code or assets, clearly identify their source, copyright owner, and license in the pull request so compatibility with both open-source and official releases can be verified.

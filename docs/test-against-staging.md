@@ -6,7 +6,7 @@ How to build the Android app so it uses the staging backend, install it over USB
 
 ## How the app chooses a backend
 
-There is no separate staging build. `RADR_BACKEND_PROXY_URL` in the git-ignored `local.properties` decides which backend a Play debug build uses. The `foss` flavor never uses the backend, so always test with `play`.
+There is no separate staging build. `RIDEHUD_BACKEND_PROXY_URL` in the git-ignored `local.properties` decides which backend a Play debug build uses. The `foss` flavor never uses the backend, so always test with `play`.
 
 You need a deployed staging Worker with packs in its bucket ([First-Time Setup](github-workflows-infra.md#first-time-setup)) and a Firebase project with sign-in enabled ([Firebase setup](firebase-setup.md)).
 
@@ -32,7 +32,7 @@ Use this in the root of the checkout you build from, without quotes around the v
 
 ```properties
 sdk.dir=/path/to/Android/sdk
-RADR_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
+RIDEHUD_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
 FIREBASE_WEB_API_KEY=AIzaSy...
 FIREBASE_GOOGLE_WEB_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
 FIREBASE_PROJECT_ID=<firebase project ID>
@@ -55,7 +55,7 @@ adb devices                      # the phone should say "device"
 ./gradlew :app:installPlayDebug
 ```
 
-To use another backend for one build without editing the file, add `-PRADR_BACKEND_PROXY_URL=https://...`.
+To use another backend for one build without editing the file, add `-PRIDEHUD_BACKEND_PROXY_URL=https://...`.
 
 ## 4. Test on the phone
 

@@ -30,7 +30,7 @@ class RegionPackStoreAndCryptoTest {
     @Test
     fun verifiesSha256AndRejectsMismatch() {
         val file = File(tempFolder.root, "sample.bin")
-        val payload = "radr-offline-region-pack".encodeToByteArray()
+        val payload = "ridehud-offline-region-pack".encodeToByteArray()
         file.writeBytes(payload)
 
         val expected = RegionPackCrypto.sha256Hex(payload)

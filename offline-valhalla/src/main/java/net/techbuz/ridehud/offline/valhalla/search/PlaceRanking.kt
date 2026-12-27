@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Weights aligned with tools/region-builder/radr_region_builder/places.py SEARCH_SQL. */
+/** Weights aligned with tools/region-builder/ridehud_region_builder/places.py SEARCH_SQL. */
 data class PlaceRankingWeights(
     val textQuality: Double = 0.30,
     val nameMatchBonus: Double = 0.30,

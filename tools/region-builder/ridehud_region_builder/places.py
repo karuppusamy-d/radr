@@ -16,8 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from radr_region_builder import PIPELINE_VERSION
-from radr_region_builder.common import (
+from ridehud_region_builder import PIPELINE_VERSION
+from ridehud_region_builder.common import (
     PipelineError,
     VerificationError,
     human_bytes,
@@ -849,7 +849,7 @@ def build_places(pbf: Path, out_path: Path, work_dir: Path, *, region_id: str, o
         "region_id": region_id,
         "build_id": build_id,
         "osm_timestamp": osm_timestamp,
-        "generator": f"radr-region-builder {PIPELINE_VERSION}",
+        "generator": f"ridehud-region-builder {PIPELINE_VERSION}",
         "tokenizer": TOKENIZER,
         "sqlite_version": sqlite3.sqlite_version,
         "row_count": str(len(rows)),
@@ -996,7 +996,7 @@ def _pbf_timestamp(pbf: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build or verify the places search file of a Radr pack.")
+    parser = argparse.ArgumentParser(description="Build or verify the places search file of a RideHud pack.")
     parser.add_argument("--pbf", type=Path, help="input .osm.pbf (omit with --verify-only)")
     parser.add_argument("--out", type=Path, required=True, help="output places.sqlite.zst")
     parser.add_argument("--work", type=Path, required=True, help="scratch directory")

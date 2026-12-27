@@ -242,8 +242,8 @@ export function createTestEnv(
     FREE_RATE_LIMIT_PER_MIN: "30",
     PRO_RATE_LIMIT_PER_MIN: "60",
     FIREBASE_PROJECT_NUMBER: "123456789012",
-    PLAY_PRO_SUBSCRIPTION_IDS: "radr_pro_annual",
-    PLAY_PRO_LIFETIME_IDS: "radr_pro_lifetime",
+    PLAY_PRO_SUBSCRIPTION_IDS: "ridehud_pro_annual",
+    PLAY_PRO_LIFETIME_IDS: "ridehud_pro_lifetime",
     ANDROID_PACKAGE_NAME: "net.techbuz.ridehud",
     ...overrides,
   };

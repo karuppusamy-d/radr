@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Provider-agnostic driver for monthly Radr region builds: provisions an ephemeral VM via infra/<provider>/<provider>.sh, builds packs, merges and publishes to R2, and deletes the VM on exit.
+# Provider-agnostic driver for monthly RideHud region builds: provisions an ephemeral VM via infra/<provider>/<provider>.sh, builds packs, merges and publishes to R2, and deletes the VM on exit.
 
 SCRIPT_NAME="$(basename "$0")"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-INFRA_DIR="${RADR_INFRA_DIR:-${SCRIPT_DIR}/infra}"
+INFRA_DIR="${RIDEHUD_INFRA_DIR:-${SCRIPT_DIR}/infra}"
 
-PROVIDER="${RADR_PROVIDER:-}"
+PROVIDER="${RIDEHUD_PROVIDER:-}"
 MACHINE_TYPE=""
 DISK_GB=""
 SPOT=0
@@ -16,8 +16,8 @@ GCP_PROJECT=""
 GCP_ZONE=""
 HETZNER_LOC=""
 
-RADR_JAVA_HEAP="${RADR_JAVA_HEAP:-24g}"
-RADR_THREADS="${RADR_THREADS:-}"
+RIDEHUD_JAVA_HEAP="${RIDEHUD_JAVA_HEAP:-24g}"
+RIDEHUD_THREADS="${RIDEHUD_THREADS:-}"
 R2_PREFIX="${R2_PREFIX:-}"
 
 DRY_RUN=0
@@ -29,15 +29,15 @@ REGIONS_CSV=""
 
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_ID_LOWER="$(printf '%s' "${RUN_ID}" | tr '[:upper:]' '[:lower:]')"
-SERVER_NAME="radr-builder-${RUN_ID_LOWER}"
+SERVER_NAME="ridehud-builder-${RUN_ID_LOWER}"
 STATE_DIR=""
 VM_CREATED=0
 VM_READY=0
 LOGS_COPIED=0
-REMOTE_R2_ENV="/dev/shm/radr-r2-${RUN_ID}.env"
-REMOTE_WORK_ROOT="/srv/radr"
-LOCAL_OUT_DIR="${RADR_OUT_DIR:-${SCRIPT_DIR}/out/${RUN_ID}}"
-DOCKER_IMAGE="radr-region-builder:${RUN_ID}"
+REMOTE_R2_ENV="/dev/shm/ridehud-r2-${RUN_ID}.env"
+REMOTE_WORK_ROOT="/srv/ridehud"
+LOCAL_OUT_DIR="${RIDEHUD_OUT_DIR:-${SCRIPT_DIR}/out/${RUN_ID}}"
+DOCKER_IMAGE="ridehud-region-builder:${RUN_ID}"
 
 PROVIDER_SCRIPT=""
 PROVIDER_GLOBAL_FLAGS=()
@@ -47,10 +47,10 @@ usage() {
   cat <<EOF
 Usage: ${SCRIPT_NAME} --provider gcp|hetzner (--regions a,b | --all-enabled) [options]
 
-Build Radr offline regional packs on an ephemeral cloud VM and publish them to Cloudflare R2.
+Build RideHud offline regional packs on an ephemeral cloud VM and publish them to Cloudflare R2.
 
-Provider selection (required; falls back to env RADR_PROVIDER):
-  --provider NAME      Cloud provider: gcp or hetzner (env: RADR_PROVIDER).
+Provider selection (required; falls back to env RIDEHUD_PROVIDER):
+  --provider NAME      Cloud provider: gcp or hetzner (env: RIDEHUD_PROVIDER).
 
 Region selection (choose exactly one):
   --regions id,id      Comma-separated list of region_id values to build.
@@ -60,8 +60,8 @@ VM sizing and provider options:
   --machine-type TYPE  Override provider default machine/server type.
   --disk-gb N          Override provider default boot disk size in GB.
   --spot               Request a Spot/preemptible VM (supported on gcp; error on hetzner).
-  --project P          GCP project ID (gcp only; env: RADR_GCP_PROJECT).
-  --zone Z             GCP zone (gcp only; env: RADR_GCP_ZONE).
+  --project P          GCP project ID (gcp only; env: RIDEHUD_GCP_PROJECT).
+  --zone Z             GCP zone (gcp only; env: RIDEHUD_GCP_ZONE).
   --location L         Hetzner datacenter location (hetzner only; env: HETZNER_LOCATION).
 
 Run control options:
@@ -72,15 +72,15 @@ Run control options:
   --help               Show this help text and exit.
 
 Environment variables:
-  RADR_PROVIDER         Optional fallback for --provider (gcp or hetzner; no default).
+  RIDEHUD_PROVIDER         Optional fallback for --provider (gcp or hetzner; no default).
   HCLOUD_TOKEN          Required for --provider hetzner. Hetzner Cloud Read & Write API token.
   R2_ACCOUNT_ID         Required unless --skip-publish. Cloudflare account ID.
   R2_ACCESS_KEY_ID      Required unless --skip-publish. Cloudflare R2 S3 access key ID.
   R2_SECRET_ACCESS_KEY  Required unless --skip-publish. Cloudflare R2 S3 secret access key.
   R2_BUCKET             Required unless --skip-publish. Target Cloudflare R2 bucket name.
   R2_PREFIX             Optional. Key prefix inside the R2 bucket (default: empty).
-  RADR_JAVA_HEAP        Optional. JVM heap passed to Planetiler (default: 24g).
-  RADR_THREADS          Optional. Worker threads passed to the builder (default: all VM vCPUs).
+  RIDEHUD_JAVA_HEAP        Optional. JVM heap passed to Planetiler (default: 24g).
+  RIDEHUD_THREADS          Optional. Worker threads passed to the builder (default: all VM vCPUs).
 
 Orphan inspection and cleanup:
   sh tools/region-builder/infra/<provider>/<provider>.sh status
@@ -174,7 +174,7 @@ parse_args() {
   done
 
   if [[ -z "${PROVIDER}" ]]; then
-    die "must specify --provider gcp|hetzner or set RADR_PROVIDER (use --help)"
+    die "must specify --provider gcp|hetzner or set RIDEHUD_PROVIDER (use --help)"
   fi
   case "${PROVIDER}" in
     gcp|hetzner) ;;
@@ -227,7 +227,7 @@ parse_args() {
     if [[ "${PROVIDER}" == "hetzner" ]]; then
       export HETZNER_SERVER_TYPE="${MACHINE_TYPE}"
     else
-      export RADR_GCP_MACHINE_TYPE="${MACHINE_TYPE}"
+      export RIDEHUD_GCP_MACHINE_TYPE="${MACHINE_TYPE}"
     fi
   fi
   if [[ -n "${DISK_GB}" ]]; then
@@ -236,7 +236,7 @@ parse_args() {
   if [[ "${SPOT}" -eq 1 ]]; then
     VM_CREATE_FLAGS+=(--spot)
     if [[ "${PROVIDER}" == "gcp" ]]; then
-      export RADR_GCP_SPOT=1
+      export RIDEHUD_GCP_SPOT=1
     fi
   fi
 }
@@ -274,7 +274,7 @@ require_local_tools() {
 }
 
 provider_call() {
-  RADR_VM_STATE_DIR="${STATE_DIR}" sh "${PROVIDER_SCRIPT}" \
+  RIDEHUD_VM_STATE_DIR="${STATE_DIR}" sh "${PROVIDER_SCRIPT}" \
     ${PROVIDER_GLOBAL_FLAGS[@]+"${PROVIDER_GLOBAL_FLAGS[@]}"} \
     "$@"
 }
@@ -300,7 +300,7 @@ warn_orphaned_vms() {
   local existing
   existing="$(provider_call vm-list 2>/dev/null || true)"
   if [[ -n "${existing}" ]]; then
-    warn "EXISTING radr region-builder VM(s) found on ${PROVIDER} (leaked VMs incur ongoing charges):"
+    warn "EXISTING ridehud region-builder VM(s) found on ${PROVIDER} (leaked VMs incur ongoing charges):"
     printf '%s\n' "${existing}" >&2
     warn "Inspect and clean up with: sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh status && sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh cleanup"
   fi
@@ -329,7 +329,7 @@ cleanup() {
   fi
   if [[ "${KEEP_SERVER}" -eq 1 && "${VM_CREATED}" -eq 1 ]]; then
     # The state dir holds the per-run SSH key (hetzner), so it must outlive the run for ssh and vm-delete to work.
-    local prov="RADR_VM_STATE_DIR='${STATE_DIR}' sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh${PROVIDER_GLOBAL_FLAGS[*]+ ${PROVIDER_GLOBAL_FLAGS[*]}}"
+    local prov="RIDEHUD_VM_STATE_DIR='${STATE_DIR}' sh tools/region-builder/infra/${PROVIDER}/${PROVIDER}.sh${PROVIDER_GLOBAL_FLAGS[*]+ ${PROVIDER_GLOBAL_FLAGS[*]}}"
     log "--keep-server set; leaving VM ${SERVER_NAME} running on ${PROVIDER} (billed until deleted)."
     log "Log in:            ${prov} ssh ${SERVER_NAME}"
     log "Delete when done:  ${prov} vm-delete ${SERVER_NAME} && rm -rf '${STATE_DIR}'"
@@ -367,8 +367,8 @@ print_dry_run_plan() {
   fi
 
   local threads_flag=""
-  if [[ -n "${RADR_THREADS}" ]]; then
-    threads_flag=" -e RADR_THREADS=${RADR_THREADS}"
+  if [[ -n "${RIDEHUD_THREADS}" ]]; then
+    threads_flag=" -e RIDEHUD_THREADS=${RIDEHUD_THREADS}"
   fi
 
   local cred_summary=""
@@ -388,13 +388,13 @@ print_dry_run_plan() {
   done
 
   cat <<EOF
-=== Radr Monthly Region Build (DRY RUN) ===
+=== RideHud Monthly Region Build (DRY RUN) ===
 Run ID:          ${RUN_ID}
 Provider:        ${PROVIDER}
 Git commit:      ${git_head} (dirty check: $([[ "${ALLOW_DIRTY}" -eq 1 ]] && echo "warn only (--allow-dirty)" || echo "refuse if tools/region-builder has uncommitted changes"))
 VM name:         ${SERVER_NAME}
 Regions:         ${region_desc}
-Builder tuning:  RADR_JAVA_HEAP=${RADR_JAVA_HEAP}, RADR_THREADS=${RADR_THREADS:-<auto: all vCPUs>}
+Builder tuning:  RIDEHUD_JAVA_HEAP=${RIDEHUD_JAVA_HEAP}, RIDEHUD_THREADS=${RIDEHUD_THREADS:-<auto: all vCPUs>}
 Publish to R2:   $([[ "${SKIP_PUBLISH}" -eq 1 ]] && echo "disabled (--skip-publish)" || echo "enabled (bucket=${R2_BUCKET}, prefix=${R2_PREFIX:-<none>})")
 Keep server:     $([[ "${KEEP_SERVER}" -eq 1 ]] && echo "yes (--keep-server)" || echo "no (EXIT trap rescues logs and calls vm-delete)")
 Credentials:     ${cred_summary}
@@ -406,8 +406,8 @@ Step 1: Check environment variables, local tools (git, tar, sh), clean git tree 
   $ git -C "${REPO_ROOT}" status --porcelain -- tools/region-builder
   $ ${provider_cmd_preview} vm-list
 
-Step 2: Create RADR_VM_STATE_DIR and register EXIT trap before provisioning
-  On EXIT: remove remote ${REMOTE_R2_ENV}, rescue ${REMOTE_WORK_ROOT}/data/out/logs if not yet copied, and (unless --keep-server) run '${provider_cmd_preview} vm-delete ${SERVER_NAME}' and remove <RADR_VM_STATE_DIR>.
+Step 2: Create RIDEHUD_VM_STATE_DIR and register EXIT trap before provisioning
+  On EXIT: remove remote ${REMOTE_R2_ENV}, rescue ${REMOTE_WORK_ROOT}/data/out/logs if not yet copied, and (unless --keep-server) run '${provider_cmd_preview} vm-delete ${SERVER_NAME}' and remove <RIDEHUD_VM_STATE_DIR>.
 
 Step 3: Provision VM (VM_CREATED=1 before vm-create) and wait for Docker readiness
   $ ${provider_cmd_preview} vm-create ${SERVER_NAME}$([[ ${#VM_CREATE_FLAGS[@]} -gt 0 ]] && printf ' %s' "${VM_CREATE_FLAGS[@]}")
@@ -425,13 +425,13 @@ EOF
     cat <<EOF
   $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm ${DOCKER_IMAGE} list-regions --enabled-only --format ids"
   For each enabled <region_id> (continue on failure):
-  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -e RADR_GIT_COMMIT=${git_head} -e RADR_JAVA_HEAP=${RADR_JAVA_HEAP}${threads_flag} -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} build --region <region_id> --out /data/out --cache /data/cache --work /data/work"
+  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -e RIDEHUD_GIT_COMMIT=${git_head} -e RIDEHUD_JAVA_HEAP=${RIDEHUD_JAVA_HEAP}${threads_flag} -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} build --region <region_id> --out /data/out --cache /data/cache --work /data/work"
 EOF
   else
     local rid
     for rid in ${planned_regions[@]+"${planned_regions[@]}"}; do
       cat <<EOF
-  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -e RADR_GIT_COMMIT=${git_head} -e RADR_JAVA_HEAP=${RADR_JAVA_HEAP}${threads_flag} -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} build --region ${rid} --out /data/out --cache /data/cache --work /data/work"
+  $ ${provider_cmd_preview} vm-exec ${SERVER_NAME} -- "docker run --rm -e RIDEHUD_GIT_COMMIT=${git_head} -e RIDEHUD_JAVA_HEAP=${RIDEHUD_JAVA_HEAP}${threads_flag} -v ${REMOTE_WORK_ROOT}/data:/data ${DOCKER_IMAGE} build --region ${rid} --out /data/out --cache /data/cache --work /data/work"
 EOF
     done
   fi
@@ -511,7 +511,7 @@ main() {
 
   local git_commit
   git_commit="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
-  log "Starting Radr monthly build run ${RUN_ID} on ${PROVIDER} (commit ${git_commit:0:12})"
+  log "Starting RideHud monthly build run ${RUN_ID} on ${PROVIDER} (commit ${git_commit:0:12})"
 
   STATE_DIR="$(mktemp -d)"
   trap cleanup EXIT
@@ -549,8 +549,8 @@ main() {
   [[ ${#target_regions[@]} -gt 0 ]] || die "no regions selected to build"
 
   local threads_env=""
-  if [[ -n "${RADR_THREADS}" ]]; then
-    threads_env="-e RADR_THREADS='${RADR_THREADS}'"
+  if [[ -n "${RIDEHUD_THREADS}" ]]; then
+    threads_env="-e RIDEHUD_THREADS='${RIDEHUD_THREADS}'"
   fi
 
   local -a built_packs=()
@@ -563,8 +563,8 @@ main() {
     pack_dir=""
     if pack_dir="$(
       remote_exec "set -o pipefail; docker run --rm \
-        -e RADR_GIT_COMMIT='${git_commit}' \
-        -e RADR_JAVA_HEAP='${RADR_JAVA_HEAP}' \
+        -e RIDEHUD_GIT_COMMIT='${git_commit}' \
+        -e RIDEHUD_JAVA_HEAP='${RIDEHUD_JAVA_HEAP}' \
         ${threads_env} \
         -v '${REMOTE_WORK_ROOT}/data:/data' \
         '${DOCKER_IMAGE}' build --region '${rid}' --out /data/out --cache /data/cache --work /data/work \

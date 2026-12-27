@@ -7,8 +7,8 @@ import subprocess
 import pytest
 from shapely.geometry import Polygon
 
-from radr_region_builder import maptiles, mvt, rider_overlay
-from radr_region_builder.common import VerificationError
+from ridehud_region_builder import maptiles, mvt, rider_overlay
+from ridehud_region_builder.common import VerificationError
 
 
 def test_profile_matches_hud():

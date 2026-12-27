@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from radr_region_builder.common import (
+from ridehud_region_builder.common import (
     PipelineError,
     VerificationError,
     human_bytes,
@@ -375,7 +375,7 @@ def verify_routing(path: Path, work_dir: Path, *, sample_route: dict | None = No
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build or verify the Valhalla routing file of a Radr pack.")
+    parser = argparse.ArgumentParser(description="Build or verify the Valhalla routing file of a RideHud pack.")
     parser.add_argument("--pbf", type=Path, help="input .osm.pbf (omit with --verify-only)")
     parser.add_argument("--out", type=Path, required=True, help="output valhalla_tiles.tar.zst")
     parser.add_argument("--work", type=Path, required=True, help="scratch directory")

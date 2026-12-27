@@ -40,7 +40,7 @@ data class BackendProxyConfig(
         get() = normalizedBaseUrl.isNotEmpty()
 
     suspend fun recordTrial(response: Response) {
-        trial?.record(response.header("X-Radr-Quota-Remaining"), response.header("X-Radr-Quota-Reset"))
+        trial?.record(response.header("X-RideHud-Quota-Remaining"), response.header("X-RideHud-Quota-Reset"))
     }
 
     fun routeEndpoint(): String = "$normalizedBaseUrl/v1/route"

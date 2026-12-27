@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Radr release tooling: release notes, version bumps, release candidates and final releases. Runbook: docs/release-process.md."""
+"""RideHud release tooling: release notes, version bumps, release candidates and final releases. Runbook: docs/release-process.md."""
 
 from __future__ import annotations
 
@@ -15,15 +15,15 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(os.environ.get("RADR_RELEASE_ROOT") or Path(__file__).resolve().parents[2])
+ROOT = Path(os.environ.get("RIDEHUD_RELEASE_ROOT") or Path(__file__).resolve().parents[2])
 FRAGMENTS = "changelog.d"
 CHANGELOG = "CHANGELOG.md"
 VERSION_FILE = "version.properties"
 START = "<!-- towncrier release notes start -->"
 INTEGRATION_BRANCH = "development"
 RELEASE_BRANCH = "main"
-TOWNCRIER = shlex.split(os.environ.get("RADR_TOWNCRIER", "uvx --from towncrier==26.9.0 towncrier"))
-GH = shlex.split(os.environ.get("RADR_GH", "gh"))
+TOWNCRIER = shlex.split(os.environ.get("RIDEHUD_TOWNCRIER", "uvx --from towncrier==26.9.0 towncrier"))
+GH = shlex.split(os.environ.get("RIDEHUD_GH", "gh"))
 
 # Bump level per note type: 3 major, 2 minor, 1 patch, 0 none. Before 1.0 a breaking change bumps the minor.
 TYPES = {"breaking": 3, "feature": 2, "fix": 1, "security": 1, "internal": 0}
@@ -227,7 +227,7 @@ def ensure_matches_origin(branch: str) -> None:
 
 def stage_assets(paths: list[str], version: Version) -> list[str]:
     """Copies release assets under versioned names, refusing an empty SBOM."""
-    staged = Path(tempfile.mkdtemp(prefix="radr-release-"))
+    staged = Path(tempfile.mkdtemp(prefix="ridehud-release-"))
     out = []
     for raw in paths:
         path = Path(raw)
@@ -254,18 +254,18 @@ def stage_assets(paths: list[str], version: Version) -> list[str]:
 
 def publish_release(version: Version, notes: str, assets: list[str], *, prerelease: bool) -> None:
     channel = "--prerelease" if prerelease else "--latest"
-    git("tag", "--annotate", version.tag, "--message", f"Radr {version}")
+    git("tag", "--annotate", version.tag, "--message", f"RideHud {version}")
     try:
         git("push", "origin", f"refs/tags/{version.tag}")
     except ReleaseError:
         # A tag left behind locally would make the retry refuse with "tag already exists".
         git("tag", "--delete", version.tag)
         raise
-    command = [*GH, "release", "create", version.tag, *assets, "--verify-tag", "--title", f"Radr {version}", "--notes-file", "-", channel]
+    command = [*GH, "release", "create", version.tag, *assets, "--verify-tag", "--title", f"RideHud {version}", "--notes-file", "-", channel]
     try:
         run(command, input=notes)
     except ReleaseError as exc:
-        raise ReleaseError(f"{exc}\nTag {version.tag} is pushed but its GitHub Release was not created. Finish by hand with: gh release create {version.tag} <assets> --verify-tag --title 'Radr {version}' --notes-file <notes> {channel}") from exc
+        raise ReleaseError(f"{exc}\nTag {version.tag} is pushed but its GitHub Release was not created. Finish by hand with: gh release create {version.tag} <assets> --verify-tag --title 'RideHud {version}' --notes-file <notes> {channel}") from exc
     print(f"Published {'pre-release' if prerelease else 'release'} {version.tag}.")
 
 

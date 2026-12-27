@@ -1,4 +1,4 @@
-"""Publish built Radr regional packs and catalogs to Cloudflare R2 using rclone."""
+"""Publish built RideHud regional packs and catalogs to Cloudflare R2 using rclone."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ import secrets
 import shlex
 from pathlib import Path
 
-from radr_region_builder import manifest
-from radr_region_builder.common import PipelineError, log, require_tools, run, sha256_file
+from ridehud_region_builder import manifest
+from ridehud_region_builder.common import PipelineError, log, require_tools, run, sha256_file
 
 IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 MUTABLE_CACHE_CONTROL = "public, max-age=300"
-PROBE_PREFIX = "_radr-probe"
+PROBE_PREFIX = "_ridehud-probe"
 PROBE_FILENAME_RE = re.compile(r"([0-9]{8}T[0-9]{6}Z)(?:-[0-9a-f]{16})?\.txt")
 
 CONTENT_TYPES = {
@@ -288,7 +288,7 @@ def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
     remote = f"r2:{bucket}/{key}"
     clean_prefix = prefix.strip("/")
     listing = f"r2:{bucket}/{clean_prefix}" if clean_prefix else f"r2:{bucket}"
-    body = f"radr r2 probe {stamp}\n"
+    body = f"ridehud r2 probe {stamp}\n"
     plan = {
         "write": _probe_cmd("rcat", "--s3-no-check-bucket", remote),
         "stat": _probe_cmd("lsjson", "--stat", "--no-modtime", "--no-mimetype", remote),
@@ -424,7 +424,7 @@ def check_bucket(bucket: str, prefix: str = "", dry_run: bool = False) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Publish a Radr pack or catalog to Cloudflare R2 (dev entry point).")
+    parser = argparse.ArgumentParser(description="Publish a RideHud pack or catalog to Cloudflare R2 (dev entry point).")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("pack", help="publish a built pack directory")

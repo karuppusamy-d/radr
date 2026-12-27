@@ -3,7 +3,7 @@ import struct
 
 import pytest
 
-from radr_region_builder import mvt
+from ridehud_region_builder import mvt
 
 
 def test_round_trip_preserves_geometry_and_value_wire_types():

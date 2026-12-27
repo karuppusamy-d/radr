@@ -13,8 +13,8 @@ import {
 
 function regionHeaders(ctx: AuthContext) {
   return {
-    "X-Radr-Tier": ctx.tier,
-    "X-Radr-Update-Cadence": isR2ProTier(ctx.tier) ? "monthly" : "quarterly",
+    "X-RideHud-Tier": ctx.tier,
+    "X-RideHud-Update-Cadence": isR2ProTier(ctx.tier) ? "monthly" : "quarterly",
   };
 }
 
@@ -100,7 +100,7 @@ export async function handlePostDownloadUrls(
   const files = await Promise.all(selected.map(async ({ content, ...file }) => {
     const { url } = await presignR2GetUrl({
       accountId: env.R2_ACCOUNT_ID,
-      bucketName: env.R2_BUCKET_NAME?.trim() || "radr-packs",
+      bucketName: env.R2_BUCKET_NAME?.trim() || "ridehud-packs",
       objectKey: objectKey(env, packDirectory(pack.region) + file.filename),
       accessKeyId: env.R2_ACCESS_KEY_ID,
       secretAccessKey: env.R2_SECRET_ACCESS_KEY,

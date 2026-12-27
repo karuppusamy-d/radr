@@ -4,8 +4,8 @@
 
 ## How it works
 
-1. Before provisioning, `monthly-build.sh` calls `hetzner.sh vm-list` to warn if any earlier builder server (`app=radr,role=region-builder`) is still running.
-2. `hetzner.sh vm-create` generates a fresh ed25519 SSH keypair inside `$RADR_VM_STATE_DIR`, registers the public key in Hetzner as `radr-builder-key-<run_id>`, creates a server from Hetzner's official `docker-ce` app image (Ubuntu 24.04 with Docker CE preinstalled) carrying labels `app=radr`, `role=region-builder`, and `run=<name>`, and saves the server IP and key name in `$RADR_VM_STATE_DIR`.
+1. Before provisioning, `monthly-build.sh` calls `hetzner.sh vm-list` to warn if any earlier builder server (`app=ridehud,role=region-builder`) is still running.
+2. `hetzner.sh vm-create` generates a fresh ed25519 SSH keypair inside `$RIDEHUD_VM_STATE_DIR`, registers the public key in Hetzner as `ridehud-builder-key-<run_id>`, creates a server from Hetzner's official `docker-ce` app image (Ubuntu 24.04 with Docker CE preinstalled) carrying labels `app=ridehud`, `role=region-builder`, and `run=<name>`, and saves the server IP and key name in `$RIDEHUD_VM_STATE_DIR`.
 3. `hetzner.sh vm-wait` polls `docker info` over SSH until the daemon answers (up to 600 s by default).
 4. `hetzner.sh vm-exec` base64-encodes each command string and executes it remotely under `bash -c` as `root`, preserving stdin (used for `git archive` streaming and R2 secret delivery), stdout, and exit codes across arbitrary shell quoting.
 5. On exit, `monthly-build.sh`'s `EXIT` trap rescues build logs and calls `hetzner.sh vm-delete` (unless `--keep-server` is passed), which idempotently deletes both the server and its ephemeral SSH key.
@@ -14,7 +14,7 @@
 
 | Setting | Default | Env override | Rationale |
 |---|---|---|---|
-| Server type | `ccx43` | `HETZNER_SERVER_TYPE` | 16 dedicated AMD vCPU, 64 GB RAM, 360 GB local NVMe; comfortably holds Planetiler (`RADR_JAVA_HEAP=24g`), Valhalla tile builds, and Geofabrik zone extracts without extra attached volumes |
+| Server type | `ccx43` | `HETZNER_SERVER_TYPE` | 16 dedicated AMD vCPU, 64 GB RAM, 360 GB local NVMe; comfortably holds Planetiler (`RIDEHUD_JAVA_HEAP=24g`), Valhalla tile builds, and Geofabrik zone extracts without extra attached volumes |
 | Location | `fsn1` (Falkenstein, DE) | `HETZNER_LOCATION` | Offers `ccx43`, sits next to Geofabrik's German mirrors for fast `.osm.pbf` downloads, and has Hetzner's standard EU pricing |
 | Image | `docker-ce` | - | Hetzner's Ubuntu 24.04 app image with Docker CE preinstalled; avoids 60-90 s of cloud-init `apt` downloads and mirror flakes on boot |
 | Spot / preemptible | Unsupported | - | Hetzner Cloud does not offer spot instances; passing `--spot` fails immediately |
@@ -54,11 +54,11 @@ sh tools/region-builder/infra/hetzner/hetzner.sh cleanup --yes   # non-interacti
 With `--keep-server` the driver leaves the server and its per-run state directory, which holds the only copy of the SSH key, and prints both commands you need:
 
 ```sh
-RADR_VM_STATE_DIR=/var/folders/.../tmp.XXXX sh tools/region-builder/infra/hetzner/hetzner.sh ssh radr-builder-<run_id>
-RADR_VM_STATE_DIR=/var/folders/.../tmp.XXXX sh tools/region-builder/infra/hetzner/hetzner.sh vm-delete radr-builder-<run_id>
+RIDEHUD_VM_STATE_DIR=/var/folders/.../tmp.XXXX sh tools/region-builder/infra/hetzner/hetzner.sh ssh ridehud-builder-<run_id>
+RIDEHUD_VM_STATE_DIR=/var/folders/.../tmp.XXXX sh tools/region-builder/infra/hetzner/hetzner.sh vm-delete ridehud-builder-<run_id>
 ```
 
-The build tree is in `/srv/radr` (source in `src/`, packs and logs in `data/out/`). If the state directory is gone, `hetzner.sh cleanup` still deletes the server and key; there is no other way back in.
+The build tree is in `/srv/ridehud` (source in `src/`, packs and logs in `data/out/`). If the state directory is gone, `hetzner.sh cleanup` still deletes the server and key; there is no other way back in.
 
 ## Security
 

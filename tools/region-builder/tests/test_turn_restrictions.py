@@ -1,7 +1,7 @@
 import pytest
 
-from radr_region_builder import maptiles, rider_overlay
-from radr_region_builder.turn_restrictions import rules
+from ridehud_region_builder import maptiles, rider_overlay
+from ridehud_region_builder.turn_restrictions import rules
 
 # A crossroads: 10 arrives from the west, 11 leaves north, 12 leaves east.
 WAYS = """

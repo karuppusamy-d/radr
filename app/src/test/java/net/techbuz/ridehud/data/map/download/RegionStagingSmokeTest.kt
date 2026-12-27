@@ -19,8 +19,8 @@ import java.net.Proxy
 class RegionStagingSmokeTest {
     @Test
     fun resumeAcrossPublicationAndVerifyBeforeSwap() {
-        val port = System.getenv("RADR_STAGING_PORT")?.toIntOrNull()
-        val root = System.getenv("RADR_STAGING_DIR")?.let { File(it) }
+        val port = System.getenv("RIDEHUD_STAGING_PORT")?.toIntOrNull()
+        val root = System.getenv("RIDEHUD_STAGING_DIR")?.let { File(it) }
         assumeNotNull(port, root)
         requireNotNull(root)
         val baseUrl = "http://127.0.0.1:$port"

@@ -14,7 +14,7 @@ from typing import Any, Sequence
 
 from jsonschema import Draft202012Validator
 
-from radr_region_builder.common import sha256_file
+from ridehud_region_builder.common import sha256_file
 
 SCHEMA_VERSION = 1
 ROLE_ORDER = ("map", "routing", "search")
@@ -283,7 +283,7 @@ def write_json(path: Path, doc: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate or build Radr manifests, catalogs, and region configs.")
+    parser = argparse.ArgumentParser(description="Validate or build RideHud manifests, catalogs, and region configs.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("validate-manifest", help="validate a manifest.json file")

@@ -4,7 +4,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 version="$(grep -E '^valhallaVersion=' "$here/versions.properties" | cut -d= -f2-)"
-work="${RADR_VALHALLA_WORK_DIR:-$here/.work}"
+work="${RIDEHUD_VALHALLA_WORK_DIR:-$here/.work}"
 script="$work/src/valhalla-$version/scripts/valhalla_build_config"
 [[ -f "$script" ]] || { echo "missing $script; run build-android-deps.sh first" >&2; exit 1; }
 

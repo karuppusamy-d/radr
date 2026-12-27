@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 from typing import Any, Iterator
 
-from radr_region_builder import manifest, publish
-from radr_region_builder.common import PipelineError, log, require_tools, run, sha256_file
+from ridehud_region_builder import manifest, publish
+from ridehud_region_builder.common import PipelineError, log, require_tools, run, sha256_file
 
 REGION_ID_RE = re.compile(r"^[a-z]{2}-[a-z0-9]+(-[a-z0-9]+)*$")
 BUILD_ID_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z$")
@@ -61,12 +61,12 @@ def validate_buckets(
     if not src_bucket or not dst_bucket:
         raise PipelineError("source_bucket and target_bucket must be non-empty")
     # This tool seeds isolated non-production buckets; production updates must come from region builds.
-    if dst_bucket == "radr-packs":
-        raise PipelineError("refusing to promote into production bucket 'radr-packs'")
+    if dst_bucket == "ridehud-packs":
+        raise PipelineError("refusing to promote into production bucket 'ridehud-packs'")
     if src_bucket == dst_bucket and src_prefix == dst_prefix:
         raise PipelineError("source and target bucket/prefix must be different")
-    if dst_bucket == "radr-packs-staging" and not dst_prefix:
-        raise PipelineError("target_prefix must be set (for example 'staging') when targeting 'radr-packs-staging'")
+    if dst_bucket == "ridehud-packs-staging" and not dst_prefix:
+        raise PipelineError("target_prefix must be set (for example 'staging') when targeting 'ridehud-packs-staging'")
     return src_bucket, src_prefix, dst_bucket, dst_prefix
 
 
@@ -269,9 +269,9 @@ def promote_regions(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Promote verified region packs between R2 buckets.")
     parser.add_argument("--regions", required=True, help="Comma-separated region_id or region_id/build_id list.")
-    parser.add_argument("--source-bucket", default="radr-packs")
+    parser.add_argument("--source-bucket", default="ridehud-packs")
     parser.add_argument("--source-prefix", default="")
-    parser.add_argument("--target-bucket", default=os.environ.get("R2_BUCKET", "radr-packs-staging"))
+    parser.add_argument("--target-bucket", default=os.environ.get("R2_BUCKET", "ridehud-packs-staging"))
     parser.add_argument("--target-prefix", default=os.environ.get("R2_PREFIX", "staging"))
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--merge", action="store_true", help="Keep the other regions already in the target catalog.")

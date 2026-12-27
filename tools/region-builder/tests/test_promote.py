@@ -1,4 +1,4 @@
-"""Unit and FakeR2 tests for radr_region_builder.promote."""
+"""Unit and FakeR2 tests for ridehud_region_builder.promote."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from unittest import mock
 
 import pytest
 
-from radr_region_builder import manifest, promote, publish
-from radr_region_builder.common import PipelineError
+from ridehud_region_builder import manifest, promote, publish
+from ridehud_region_builder.common import PipelineError
 
 
 def _make_pack(pack_dir: Path, region_id: str, display_name: str, sub: str, build_id: str) -> dict:
@@ -95,33 +95,33 @@ def test_parse_region_specs_rejects_bad_input(raw: str) -> None:
 
 def test_validate_buckets_enforces_isolation() -> None:
     assert promote.validate_buckets(
-        source_bucket="radr-packs",
+        source_bucket="ridehud-packs",
         source_prefix="",
-        target_bucket="radr-packs-staging",
+        target_bucket="ridehud-packs-staging",
         target_prefix="/staging/",
-    ) == ("radr-packs", "", "radr-packs-staging", "staging")
+    ) == ("ridehud-packs", "", "ridehud-packs-staging", "staging")
 
     with pytest.raises(PipelineError, match="production bucket"):
         promote.validate_buckets(
-            source_bucket="radr-packs-staging",
+            source_bucket="ridehud-packs-staging",
             source_prefix="staging",
-            target_bucket="radr-packs",
+            target_bucket="ridehud-packs",
             target_prefix="",
         )
 
     with pytest.raises(PipelineError, match="target_prefix"):
         promote.validate_buckets(
-            source_bucket="radr-packs",
+            source_bucket="ridehud-packs",
             source_prefix="",
-            target_bucket="radr-packs-staging",
+            target_bucket="ridehud-packs-staging",
             target_prefix="",
         )
 
     with pytest.raises(PipelineError, match="different"):
         promote.validate_buckets(
-            source_bucket="radr-packs-staging",
+            source_bucket="ridehud-packs-staging",
             source_prefix="staging",
-            target_bucket="radr-packs-staging",
+            target_bucket="ridehud-packs-staging",
             target_prefix="staging",
         )
 
@@ -178,8 +178,8 @@ class _FakeBuckets:
 
     def promote(self, regions: str, work_dir: Path, **options: bool) -> dict:
         return promote.promote_regions(
-            regions_raw=regions, source_bucket="radr-packs", source_prefix="",
-            target_bucket="radr-packs-staging", target_prefix="staging", work_dir=work_dir, **options,
+            regions_raw=regions, source_bucket="ridehud-packs", source_prefix="",
+            target_bucket="ridehud-packs-staging", target_prefix="staging", work_dir=work_dir, **options,
         )
 
 
@@ -187,7 +187,7 @@ def test_dry_run_checks_manifests_and_target_without_copying(tmp_path: Path, mon
     fake = _FakeBuckets(monkeypatch, tmp_path / "src")
     tn = fake.add_pack("in-tamil-nadu", "Tamil Nadu", "IN-TN", "20261222T222810Z")
     py = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
-    fake.catalogs["radr-packs"] = manifest.build_catalog([tn, py], generated_at="2026-12-22T23:15:05Z")
+    fake.catalogs["ridehud-packs"] = manifest.build_catalog([tn, py], generated_at="2026-12-22T23:15:05Z")
 
     report = fake.promote("in-tamil-nadu,in-puducherry", tmp_path / "work", dry_run=True)
 
@@ -199,10 +199,10 @@ def test_dry_run_checks_manifests_and_target_without_copying(tmp_path: Path, mon
     ]
     assert report["catalog_key"] == "staging/catalog/v1/catalog.json"
     assert fake.events == [
-        "catalog radr-packs src-key",
-        "get radr-packs src-key packs/in-tamil-nadu/20261222T222810Z/manifest.json",
-        "get radr-packs src-key packs/in-puducherry/20261222T231224Z/manifest.json",
-        "catalog radr-packs-staging dst-key",
+        "catalog ridehud-packs src-key",
+        "get ridehud-packs src-key packs/in-tamil-nadu/20261222T222810Z/manifest.json",
+        "get ridehud-packs src-key packs/in-puducherry/20261222T231224Z/manifest.json",
+        "catalog ridehud-packs-staging dst-key",
     ]
 
 
@@ -217,7 +217,7 @@ def test_merge_honors_an_older_pinned_build_and_keeps_other_regions(tmp_path: Pa
     fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261122T000000Z")
     newer = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
     goa = fake.add_pack("in-goa", "Goa", "IN-GA", "20261222T230859Z")
-    fake.catalogs["radr-packs-staging"] = manifest.build_catalog([newer, goa], generated_at="2026-12-23T00:00:00Z")
+    fake.catalogs["ridehud-packs-staging"] = manifest.build_catalog([newer, goa], generated_at="2026-12-23T00:00:00Z")
 
     fake.promote("in-puducherry/20261122T000000Z", tmp_path / "work", merge=True)
 
@@ -231,7 +231,7 @@ def test_merge_can_replace_the_only_listed_region(tmp_path: Path, monkeypatch: p
     fake = _FakeBuckets(monkeypatch, tmp_path / "src")
     fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261122T000000Z")
     newer = fake.add_pack("in-puducherry", "Puducherry", "IN-PY", "20261222T231224Z")
-    fake.catalogs["radr-packs-staging"] = manifest.build_catalog([newer], generated_at="2026-12-23T00:00:00Z")
+    fake.catalogs["ridehud-packs-staging"] = manifest.build_catalog([newer], generated_at="2026-12-23T00:00:00Z")
 
     fake.promote("in-puducherry/20261122T000000Z", tmp_path / "work", merge=True)
 
@@ -253,7 +253,7 @@ def test_promote_separates_source_and_target_credentials_and_verifies_sha(tmp_pa
 
     def fake_fetch_catalog(dest: Path, *, bucket: str, prefix: str = "") -> bool:
         events.append(("fetch_catalog", f"{bucket}:{os.environ['R2_ACCESS_KEY_ID']}"))
-        if bucket == "radr-packs":
+        if bucket == "ridehud-packs":
             manifest.write_json(dest, src_catalog)
             return True
         return False
@@ -281,9 +281,9 @@ def test_promote_separates_source_and_target_credentials_and_verifies_sha(tmp_pa
 
     report = promote.promote_regions(
         regions_raw="in-puducherry",
-        source_bucket="radr-packs",
+        source_bucket="ridehud-packs",
         source_prefix="",
-        target_bucket="radr-packs-staging",
+        target_bucket="ridehud-packs-staging",
         target_prefix="staging",
         work_dir=tmp_path / "work",
         merge=True,
@@ -291,13 +291,13 @@ def test_promote_separates_source_and_target_credentials_and_verifies_sha(tmp_pa
     )
 
     assert report["dry_run"] is False
-    assert ("fetch_catalog", "radr-packs:src-key") in events
-    assert ("fetch_catalog", "radr-packs-staging:dst-key") in events
-    assert ("publish_pack", "radr-packs-staging:dst-key:staging:in-puducherry/20261222T231224Z") in events
-    assert ("publish_catalog", "radr-packs-staging:dst-key:staging") in events
+    assert ("fetch_catalog", "ridehud-packs:src-key") in events
+    assert ("fetch_catalog", "ridehud-packs-staging:dst-key") in events
+    assert ("publish_pack", "ridehud-packs-staging:dst-key:staging:in-puducherry/20261222T231224Z") in events
+    assert ("publish_catalog", "ridehud-packs-staging:dst-key:staging") in events
     for kind, detail in events:
         if kind == "download":
-            assert detail.startswith("radr-packs:src-key:")
+            assert detail.startswith("ridehud-packs:src-key:")
 
 
 def test_promote_rejects_corrupt_downloaded_artifact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -324,9 +324,9 @@ def test_promote_rejects_corrupt_downloaded_artifact(tmp_path: Path, monkeypatch
     with pytest.raises(PipelineError, match="sha256"):
         promote.promote_regions(
             regions_raw="in-puducherry/20261222T231224Z",
-            source_bucket="radr-packs",
+            source_bucket="ridehud-packs",
             source_prefix="",
-            target_bucket="radr-packs-staging",
+            target_bucket="ridehud-packs-staging",
             target_prefix="staging",
             work_dir=tmp_path / "work",
             dry_run=False,
@@ -363,9 +363,9 @@ def test_promote_end_to_end_against_fake_r2(tmp_path: Path, monkeypatch: pytest.
         src_cat_path = tmp_path / "seed" / "catalog.json"
         manifest.write_json(src_cat_path, manifest.build_catalog([tn_doc, py_doc], generated_at="2026-12-22T23:15:05Z"))
 
-        publish.publish_pack(tn_dir, region_id="in-tamil-nadu", build_id="20261222T222810Z", bucket="radr-packs")
-        publish.publish_pack(py_dir, region_id="in-puducherry", build_id="20261222T231224Z", bucket="radr-packs")
-        publish.publish_catalog(src_cat_path, bucket="radr-packs")
+        publish.publish_pack(tn_dir, region_id="in-tamil-nadu", build_id="20261222T222810Z", bucket="ridehud-packs")
+        publish.publish_pack(py_dir, region_id="in-puducherry", build_id="20261222T231224Z", bucket="ridehud-packs")
+        publish.publish_catalog(src_cat_path, bucket="ridehud-packs")
 
         monkeypatch.setenv("SOURCE_R2_ACCESS_KEY_ID", "src-ro-key")
         monkeypatch.setenv("SOURCE_R2_SECRET_ACCESS_KEY", "src-ro-secret")
@@ -374,9 +374,9 @@ def test_promote_end_to_end_against_fake_r2(tmp_path: Path, monkeypatch: pytest.
 
         report = promote.promote_regions(
             regions_raw="in-tamil-nadu,in-puducherry",
-            source_bucket="radr-packs",
+            source_bucket="ridehud-packs",
             source_prefix="",
-            target_bucket="radr-packs-staging",
+            target_bucket="ridehud-packs-staging",
             target_prefix="staging",
             work_dir=tmp_path / "promote-work",
             dry_run=False,
@@ -385,9 +385,9 @@ def test_promote_end_to_end_against_fake_r2(tmp_path: Path, monkeypatch: pytest.
         assert report["dry_run"] is False
         assert {r["region_id"] for r in report["catalog_regions"]} == {"in-tamil-nadu", "in-puducherry"}
         assert handler.versioned == []
-        assert "radr-packs-staging/staging/catalog/v1/catalog.json" in handler.objects
-        assert "radr-packs-staging/staging/packs/in-tamil-nadu/latest.json" in handler.objects
-        assert "radr-packs-staging/staging/packs/in-puducherry/20261222T231224Z/map.pmtiles" in handler.objects
+        assert "ridehud-packs-staging/staging/catalog/v1/catalog.json" in handler.objects
+        assert "ridehud-packs-staging/staging/packs/in-tamil-nadu/latest.json" in handler.objects
+        assert "ridehud-packs-staging/staging/packs/in-puducherry/20261222T231224Z/map.pmtiles" in handler.objects
     finally:
         server.shutdown()
         server.server_close()

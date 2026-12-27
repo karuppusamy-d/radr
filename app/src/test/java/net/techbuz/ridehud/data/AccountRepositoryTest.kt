@@ -97,7 +97,7 @@ class AccountRepositoryTest {
         assertTrue(backend.signInCalls.isEmpty())
         assertFalse(repository.state.first().isSignedIn)
 
-        assertTrue(LocalFirstAccountRepository.isValidEmail("first.last+radr@mail.example.co"))
+        assertTrue(LocalFirstAccountRepository.isValidEmail("first.last+ridehud@mail.example.co"))
         assertFalse(LocalFirstAccountRepository.isValidEmail("no-domain@localhost"))
     }
 
@@ -260,7 +260,7 @@ class AccountRepositoryTest {
         assertTrue(reset is AccountResult.Info)
 
         val verifiedReset = repository.verifyPasswordResetCode(
-            "https://radr-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=RESET_CODE_1234567890",
+            "https://ridehud-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=RESET_CODE_1234567890",
         )
         assertEquals(AccountResult.PasswordResetReady("rider@example.com", "RESET_CODE_1234567890"), verifiedReset)
         val confirmedReset = repository.confirmPasswordReset("RESET_CODE_1234567890", "newSecret99")
@@ -560,7 +560,7 @@ class AccountRepositoryTest {
     @Test
     fun authActionLinkParserExtractsResetVerifyNestedAndRawCodes() {
         val reset = AuthActionLinkParser.parse(
-            "https://radr-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=AbCdEfGh1234567890&apiKey=AIza",
+            "https://ridehud-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=AbCdEfGh1234567890&apiKey=AIza",
         )
         assertEquals(AuthActionMode.RESET_PASSWORD, reset?.mode)
         assertEquals("AbCdEfGh1234567890", reset?.oobCode)
@@ -572,7 +572,7 @@ class AccountRepositoryTest {
         assertEquals("VerifyCode_9876543210", verify?.oobCode)
 
         val nested = AuthActionLinkParser.parse(
-            "https://radr-app.firebaseapp.com/__/auth/action?link=https%3A%2F%2Fradr-app.firebaseapp.com%2F__%2Fauth%2Faction%3Fmode%3DresetPassword%26oobCode%3DNestedCode_123456789",
+            "https://ridehud-app.firebaseapp.com/__/auth/action?link=https%3A%2F%2Fridehud-app.firebaseapp.com%2F__%2Fauth%2Faction%3Fmode%3DresetPassword%26oobCode%3DNestedCode_123456789",
         )
         assertEquals(AuthActionMode.RESET_PASSWORD, nested?.mode)
         assertEquals("NestedCode_123456789", nested?.oobCode)
@@ -587,38 +587,38 @@ class AccountRepositoryTest {
         // External intents must strictly validate scheme, host, path, and explicit mode.
         assertNotNull(
             AuthActionLinkParser.parseIncomingIntentUri(
-                "https://radr-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=AbCdEfGh1234567890",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                "https://ridehud-app.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=AbCdEfGh1234567890",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
         assertNotNull(
             AuthActionLinkParser.parseIncomingIntentUri(
                 "ridehud://auth/action?mode=verifyEmail&oobCode=VerifyCode_9876543210",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
         assertNull(
             AuthActionLinkParser.parseIncomingIntentUri(
                 "https://evil.example/__/auth/action?mode=verifyEmail&oobCode=AbCdEfGh1234567890",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
         assertNull(
             AuthActionLinkParser.parseIncomingIntentUri(
-                "https://radr-app.firebaseapp.com/other?mode=verifyEmail&oobCode=AbCdEfGh1234567890",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                "https://ridehud-app.firebaseapp.com/other?mode=verifyEmail&oobCode=AbCdEfGh1234567890",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
         assertNull(
             AuthActionLinkParser.parseIncomingIntentUri(
-                "https://radr-app.firebaseapp.com/__/auth/action?link=https%3A%2F%2Fevil.example%2F__%2Fauth%2Faction%3Fmode%3DresetPassword%26oobCode%3DNestedCode_123456789",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                "https://ridehud-app.firebaseapp.com/__/auth/action?link=https%3A%2F%2Fevil.example%2F__%2Fauth%2Faction%3Fmode%3DresetPassword%26oobCode%3DNestedCode_123456789",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
         assertNull(
             AuthActionLinkParser.parseIncomingIntentUri(
-                "https://radr-app.firebaseapp.com/__/auth/action?oobCode=AbCdEfGh1234567890",
-                allowedAuthHost = "radr-app.firebaseapp.com",
+                "https://ridehud-app.firebaseapp.com/__/auth/action?oobCode=AbCdEfGh1234567890",
+                allowedAuthHost = "ridehud-app.firebaseapp.com",
             ),
         )
     }

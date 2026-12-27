@@ -8,9 +8,9 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "infra/gcp/gcp.sh"
-NAME = "radr-builder-20261220t010203z"
+NAME = "ridehud-builder-20261220t010203z"
 SECRET = "dummy-r2-secret-for-stdin"
-FILTER = "labels.app=radr AND labels.role=region-builder"
+FILTER = "labels.app=ridehud AND labels.role=region-builder"
 
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -32,7 +32,7 @@ elif args[:2] == ["auth", "list"]:
 elif args[1:3] == ["compute", "ssh"]:
     if "--command" in " ".join(args):
         if env.get("FAIL_SSH"):
-            print("\nradr@compute.1: Permission denied (publickey).\n", file=sys.stderr)
+            print("\nridehud@compute.1: Permission denied (publickey).\n", file=sys.stderr)
             sys.exit(255)
         if env.get("HANG"):
             import time
@@ -47,7 +47,7 @@ elif args[1:4] == ["compute", "instances", "list"]:
         sys.exit(3)
     for row in env.get("ROWS", "").splitlines():
         name, zone, app, role = row.split()
-        if app != "radr" or role != "region-builder":
+        if app != "ridehud" or role != "region-builder":
             continue
         if "--format=value(name)" in args:
             if "--zones=" + zone in args and any(a.endswith("AND name=" + name) for a in args):
@@ -67,13 +67,13 @@ elif args[1:4] == ["compute", "machine-types", "describe"]:
 elif args[1:3] == ["projects", "describe"]:
     sys.exit(int(env.get("PROJECT_RC", 0)))
 elif args[1:4] == ["compute", "firewall-rules", "list"]:
-    print(json.dumps([dict(name="radr-builder-allow-iap-ssh", network="networks/radr-builder-vpc",
+    print(json.dumps([dict(name="ridehud-builder-allow-iap-ssh", network="networks/ridehud-builder-vpc",
                            sourceRanges=[env.get("SOURCE", "35.235.240.0/20")],
                            allowed=[dict(IPProtocol="tcp", ports=["22"])])]))
 elif args[1:5] == ["compute", "networks", "subnets", "describe"]:
     if not env.get("EXISTS"):
         sys.exit(1)
-    print(env.get("NETWORK", "radr-builder-vpc"))
+    print(env.get("NETWORK", "ridehud-builder-vpc"))
 elif "describe" in args:
     sys.exit(0 if env.get("EXISTS") else 1)
 '''
@@ -100,12 +100,12 @@ def provider(tmp_path):
             "PATH": f"{tmp_path}:{os.environ['PATH']}",
             "CALLS": str(log),
             "READY": str(tmp_path / "ready"),
-            "RADR_GCP_PROJECT": "test-project",
+            "RIDEHUD_GCP_PROJECT": "test-project",
             "R2_SECRET_ACCESS_KEY": SECRET,
             **extra,
         }
         log.unlink(missing_ok=True)
-        r = subprocess.run([os.environ.get("RADR_TEST_BASH", "bash"), SCRIPT, *args],
+        r = subprocess.run([os.environ.get("RIDEHUD_TEST_BASH", "bash"), SCRIPT, *args],
                            env=env, capture_output=True, input=data, timeout=10)
         calls = log.read_text() if log.exists() else ""
         assert SECRET not in calls
@@ -124,10 +124,10 @@ def test_default_create(provider):
     assert create[:6] == ["gcloud", "--project=test-project", "compute", "instances", "create", NAME]
     assert {
         "--machine-type=c4a-highmem-8", "--zone=us-central1-b", "--no-service-account", "--no-scopes",
-        "--subnet=radr-builder-subnet", "--boot-disk-type=hyperdisk-balanced", "--boot-disk-size=200GB",
+        "--subnet=ridehud-builder-subnet", "--boot-disk-type=hyperdisk-balanced", "--boot-disk-size=200GB",
         "--boot-disk-provisioned-iops=3000", "--boot-disk-provisioned-throughput=140", "--boot-disk-auto-delete",
         "--image-family=ubuntu-2404-lts-arm64", "--image-project=ubuntu-os-cloud",
-        f"--labels=app=radr,role=region-builder,run={NAME}",
+        f"--labels=app=ridehud,role=region-builder,run={NAME}",
     } <= set(create)
     assert "--provisioning-model=SPOT" not in create
     startup = next(a.split("=", 2)[2] for a in create if a.startswith("--metadata=startup-script="))
@@ -139,8 +139,8 @@ def test_default_create(provider):
 
 
 def test_overrides_and_spot(provider):
-    env = dict(RADR_GCP_MACHINE_TYPE="c4a-highmem-4", RADR_GCP_DISK_GB="111",
-               RADR_GCP_SPOT="1", RADR_GCP_ZONE="us-central1-a")
+    env = dict(RIDEHUD_GCP_MACHINE_TYPE="c4a-highmem-4", RIDEHUD_GCP_DISK_GB="111",
+               RIDEHUD_GCP_SPOT="1", RIDEHUD_GCP_ZONE="us-central1-a")
     assert provider("vm-create", NAME, **env).returncode == 0
     assert {"--machine-type=c4a-highmem-4", "--boot-disk-size=111GB", "--zone=us-central1-a",
             "--provisioning-model=SPOT", "--instance-termination-action=DELETE"} <= set(provider.calls[0])
@@ -153,12 +153,12 @@ def test_overrides_and_spot(provider):
 
 
 def test_project_fallback(provider):
-    r = provider("vm-list", RADR_GCP_PROJECT="", PROJECT="active-project")
+    r = provider("vm-list", RIDEHUD_GCP_PROJECT="", PROJECT="active-project")
     assert r.returncode == 0 and not r.stdout
     assert provider.calls[0] == ["gcloud", "config", "get-value", "project"]
     assert "--project=active-project" in provider.calls[1]
-    r = provider("vm-list", RADR_GCP_PROJECT="")
-    assert r.returncode != 0 and b"RADR_GCP_PROJECT" in r.stderr
+    r = provider("vm-list", RIDEHUD_GCP_PROJECT="")
+    assert r.returncode != 0 and b"RIDEHUD_GCP_PROJECT" in r.stderr
     assert len(provider.calls) == 1
 
 
@@ -233,7 +233,7 @@ def test_plan_is_the_real_argv_without_calling_gcloud(provider):
     commands = shlex.split(plan.stdout[:-len(bill.stdout)].decode())
     actual = []
     for args in (["vm-create", NAME, *options], ["vm-exec", NAME, "--", "docker info >/dev/null"], ["vm-delete", NAME]):
-        assert provider(*args, ROWS=f"{NAME} us-central1-b radr region-builder").returncode == 0
+        assert provider(*args, ROWS=f"{NAME} us-central1-b ridehud region-builder").returncode == 0
         for call in provider.calls:
             if call[0] == "gcloud":
                 actual.extend(call)
@@ -255,9 +255,9 @@ def test_account_apis_quota_and_machine(provider):
 def test_idempotent_network(provider):
     assert provider("network").returncode == 0
     vpc, subnet, firewall = [c for c in provider.calls if "create" in c]
-    assert {"radr-builder-vpc", "--subnet-mode=custom"} <= set(vpc)
-    assert {"radr-builder-subnet", "--network=radr-builder-vpc", "--region=us-central1"} <= set(subnet)
-    assert {"--network=radr-builder-vpc", "--direction=INGRESS", "--source-ranges=35.235.240.0/20",
+    assert {"ridehud-builder-vpc", "--subnet-mode=custom"} <= set(vpc)
+    assert {"ridehud-builder-subnet", "--network=ridehud-builder-vpc", "--region=us-central1"} <= set(subnet)
+    assert {"--network=ridehud-builder-vpc", "--direction=INGRESS", "--source-ranges=35.235.240.0/20",
             "--allow=tcp:22"} <= set(firewall)
     assert provider("network", EXISTS="1").returncode == 0
     assert not any("create" in c for c in provider.calls)
@@ -265,7 +265,7 @@ def test_idempotent_network(provider):
     assert provider("network", EXISTS="1", NETWORK="default").returncode != 0
 
 
-ROWS = f"{NAME} us-central1-b radr region-builder\nother us-central1-a radr region-builder\nci us-central1-a pulse runner"
+ROWS = f"{NAME} us-central1-b ridehud region-builder\nother us-central1-a ridehud region-builder\nci us-central1-a pulse runner"
 
 
 def test_list_login_and_delete(provider):

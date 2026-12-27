@@ -45,11 +45,11 @@ npm run dev
 
 ### Cloudflare Resource Bindings (`backend/worker/wrangler.toml`)
 
-Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md). Create a separate Object Read only S3 token scoped to `radr-packs`. Keep the builder credentials separate. Create the entitlement namespace with `npx wrangler kv namespace create ENTITLEMENT_KV`, replace the placeholder ID in `wrangler.toml`, and retain the v1 SQLite Durable Object migration for the initial deployment.
+Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md). Create a separate Object Read only S3 token scoped to `ridehud-packs`. Keep the builder credentials separate. Create the entitlement namespace with `npx wrangler kv namespace create ENTITLEMENT_KV`, replace the placeholder ID in `wrangler.toml`, and retain the v1 SQLite Durable Object migration for the initial deployment.
 
 | Binding | Type | Purpose |
 |---|---|---|
-| `REGION_BUCKET` | R2 Bucket | Private `radr-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
+| `REGION_BUCKET` | R2 Bucket | Private `ridehud-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
 | `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:v2:<subjectHash>:<receiptDigest>`), separate Firebase Auth and App Check JWKS, and Google OAuth2 service account tokens. |
 | `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
 
@@ -63,7 +63,7 @@ After both checks succeed, `ProductionAttestationVerifier` returns `riderVerifie
 |---|---|---|
 | `STADIA_API_BASE_URL` | `https://api.stadiamaps.com` | Upstream Stadia Maps base URL (can later be swapped to a self-hosted Valhalla/Photon origin). |
 | `ENABLE_STADIA_TRAFFIC` | `"false"` | Opt-in flag enabling Valhalla `date_time` + `speed_types` live traffic for `PRO_SUBSCRIPTION`. Off by default because traffic data needs a paid Stadia Maps plan. |
-| `R2_BUCKET_NAME` | `radr-packs` | Bucket name included in S3v4 presigned path-style URLs. |
+| `R2_BUCKET_NAME` | `ridehud-packs` | Bucket name included in S3v4 presigned path-style URLs. |
 | `R2_CATALOG_KEY` | `catalog/v1/catalog.json` | Latest M2 catalog relative to the prefix. |
 | `R2_QUARTERLY_CATALOG_KEY` | `catalog/v1/quarterly.json` | Optional Free catalog relative to the prefix. |
 | `R2_PREFIX` | Empty | Matches the publisher prefix for catalogs, manifest reads and signed paths. Leading and trailing slashes are removed. |
@@ -133,12 +133,12 @@ All responses include `Cache-Control: no-store`, `X-Content-Type-Options: nosnif
 Unauthenticated liveness probe returning `200 OK`:
 
 ```json
-{ "status": "ok", "service": "radr-backend-proxy" }
+{ "status": "ok", "service": "ridehud-backend-proxy" }
 ```
 
 ### Region distribution
 
-All three endpoints return `X-Radr-Tier` and `X-Radr-Update-Cadence` on success. The Worker validates R2 documents against the [M2 catalog](../tools/region-builder/schemas/catalog.schema.json) and [manifest](../tools/region-builder/schemas/manifest.schema.json) schemas at runtime. Include these repository files when bundling. The catalog entry must point to exactly `packs/<region_id>/<build_id>/manifest.json` relative to the configured prefix. The manifest must match its region, build and build date. The Worker rejects malformed or mismatched documents with HTTP 502 and missing required documents with HTTP 503.
+All three endpoints return `X-RideHud-Tier` and `X-RideHud-Update-Cadence` on success. The Worker validates R2 documents against the [M2 catalog](../tools/region-builder/schemas/catalog.schema.json) and [manifest](../tools/region-builder/schemas/manifest.schema.json) schemas at runtime. Include these repository files when bundling. The catalog entry must point to exactly `packs/<region_id>/<build_id>/manifest.json` relative to the configured prefix. The manifest must match its region, build and build date. The Worker rejects malformed or mismatched documents with HTTP 502 and missing required documents with HTTP 503.
 
 Both Pro tiers use the latest catalog and monthly cadence even if the request specifies quarterly. Free uses the quarterly catalog when present. Only a missing quarterly object triggers fallback to the latest catalog. In fallback mode the first successful grant saves the region's catalog entry. Until 90 days after that build's UTC `build_date`, catalog, manifest and repeat grants all use the saved build. At or after the boundary, a newer build becomes eligible and a successful grant replaces the pin. Retain immutable pack directories in R2 so repeat downloads work.
 
@@ -202,8 +202,8 @@ Proxies validated Valhalla JSON routing requests to `${STADIA_API_BASE_URL}/rout
 
 - Requires `Content-Type: application/json` and body size `<= 16 KB`.
 - Validates `locations` (`2..4` waypoints for `FREE`/`PRO_LIFETIME`, `2..20` for `PRO_SUBSCRIPTION`, finite `lat` in `[-90, 90]`, `lon` in `[-180, 180]`, optional `heading` in `[0, 360]`), allowlisted `costing` (`motorcycle`, `bicycle`, `motor_scooter`, `auto`, `pedestrian`), `directions_options`, and numeric/boolean `costing_options`.
-- Traffic gating: when `ENABLE_STADIA_TRAFFIC` is `"false"` (default) or the caller is not `PRO_SUBSCRIPTION`, any client-supplied `date_time` and `speed_types` fields are stripped (`X-Radr-Traffic-Enabled: false`). When `ENABLE_STADIA_TRAFFIC` is `"true"` and the caller is `PRO_SUBSCRIPTION`, live traffic options are applied (`X-Radr-Traffic-Enabled: true`).
-- Response headers: `X-Radr-Tier`, `X-Radr-Traffic-Enabled`, `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`. For both route and search, Stadia 401, 403, 429, 5xx and network failures (including an interrupted response body) refund the reserved trial slot and return HTTP 502. Other upstream client errors such as 400 and 422 retain their status and consume a trial request. The Worker still returns its own authentication and quota errors directly.
+- Traffic gating: when `ENABLE_STADIA_TRAFFIC` is `"false"` (default) or the caller is not `PRO_SUBSCRIPTION`, any client-supplied `date_time` and `speed_types` fields are stripped (`X-RideHud-Traffic-Enabled: false`). When `ENABLE_STADIA_TRAFFIC` is `"true"` and the caller is `PRO_SUBSCRIPTION`, live traffic options are applied (`X-RideHud-Traffic-Enabled: true`).
+- Response headers: `X-RideHud-Tier`, `X-RideHud-Traffic-Enabled`, `X-RideHud-Quota-Limit`, `X-RideHud-Quota-Remaining`, `X-RideHud-Quota-Reset`. For both route and search, Stadia 401, 403, 429, 5xx and network failures (including an interrupted response body) refund the reserved trial slot and return HTTP 502. Other upstream client errors such as 400 and 422 retain their status and consume a trial request. The Worker still returns its own authentication and quota errors directly.
 
 ### `GET /v1/search`
 
@@ -218,7 +218,7 @@ Proxies Pelias Geocoding v2 requests to Stadia Maps using the shared monthly tri
   - `boundary.country` (optional): comma-separated ISO-3166 country codes.
   - `lang` (optional): BCP-47 language for place names (default `en`). Geocoding v2 has no default of its own and otherwise mixes local scripts into names.
 - Any client-supplied `api_key` parameter is ignored and stripped before forwarding.
-- Response headers: `X-Radr-Tier`, `X-Radr-Search-Mode` (the mode that produced the results), `X-Radr-Quota-Limit`, `X-Radr-Quota-Remaining`, `X-Radr-Quota-Reset`.
+- Response headers: `X-RideHud-Tier`, `X-RideHud-Search-Mode` (the mode that produced the results), `X-RideHud-Quota-Limit`, `X-RideHud-Quota-Remaining`, `X-RideHud-Quota-Reset`.
 
 ### `GET /v1/place`
 
@@ -231,7 +231,7 @@ Looks up the coordinates of one autocomplete result through `/geocoding/v2/place
 
 The Android `:app` module integrates with the backend proxy without breaking local developer Stadia keys or altering Milestone 4 offline storage:
 
-- `app/build.gradle.kts` exposes `BuildConfig.BACKEND_PROXY_URL` from `-PRADR_BACKEND_PROXY_URL=...` or git-ignored `local.properties` (`RADR_BACKEND_PROXY_URL=...`), while keeping `BuildConfig.STADIA_MAPS_API_KEY` restricted to local `debug` builds and always empty in `release`.
+- `app/build.gradle.kts` exposes `BuildConfig.BACKEND_PROXY_URL` from `-PRIDEHUD_BACKEND_PROXY_URL=...` or git-ignored `local.properties` (`RIDEHUD_BACKEND_PROXY_URL=...`), while keeping `BuildConfig.STADIA_MAPS_API_KEY` restricted to local `debug` builds and always empty in `release`.
 - `BackendProxyConfig` (`app/src/main/java/net/techbuz/ridehud/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/manifest`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
 - `StadiaValhallaRoutingProvider` and `StadiaPeliasGeocoder` select direct Stadia requests when `apiKey` is non-blank (local debug), switch to `BackendProxyConfig` with auth headers when `apiKey` is blank and `proxyConfig` is configured (release builds), and preserve offline/local fallback behavior when neither is configured.
 - `StadiaPeliasGeocoder.parsePeliasGeoJson` accepts both Pelias v1 (`id`, `label`) and Stadia Geocoding v2 (`gid`, `formatted_address_line`, `coarse_location`) feature properties.

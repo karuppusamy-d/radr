@@ -3,7 +3,7 @@ package net.techbuz.ridehud.offline.valhalla.search
 import java.text.Normalizer
 import java.util.Locale
 
-/** Text handling shared by the FTS5 query, category-keyword matching, and ranking, kept in step with tools/region-builder/radr_region_builder/places.py. */
+/** Text handling shared by the FTS5 query, category-keyword matching, and ranking, kept in step with tools/region-builder/ridehud_region_builder/places.py. */
 internal object SearchText {
 
     private const val MAX_TOKENS = 6

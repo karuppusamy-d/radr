@@ -1,4 +1,4 @@
-"""Orchestrator: build, verify, catalog and publish Radr regional packs."""
+"""Orchestrator: build, verify, catalog and publish RideHud regional packs."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import sys
 import time
 from pathlib import Path
 
-from radr_region_builder import PIPELINE_VERSION
-from radr_region_builder.common import PipelineError, VerificationError, human_bytes, log, run, sha256_file, zstd_decompress
+from ridehud_region_builder import PIPELINE_VERSION
+from ridehud_region_builder.common import PipelineError, VerificationError, human_bytes, log, run, sha256_file, zstd_decompress
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "regions.json"
 PACK_FILES = (("map.pmtiles", "map"), ("valhalla_tiles.tar.zst", "routing"), ("places.sqlite.zst", "search"))
@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="radr_region_builder", description=__doc__)
+    parser = argparse.ArgumentParser(prog="ridehud_region_builder", description=__doc__)
     sub = parser.add_subparsers()
 
     p = sub.add_parser("build", help="build one region's pack")
@@ -48,8 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, default=Path("/data/out"))
     p.add_argument("--cache", type=Path, default=Path("/data/cache"))
     p.add_argument("--work", type=Path, default=Path("/data/work"))
-    p.add_argument("--threads", type=int, default=int(os.environ.get("RADR_THREADS") or os.cpu_count() or 4))
-    p.add_argument("--java-heap", default=os.environ.get("RADR_JAVA_HEAP") or "4g")
+    p.add_argument("--threads", type=int, default=int(os.environ.get("RIDEHUD_THREADS") or os.cpu_count() or 4))
+    p.add_argument("--java-heap", default=os.environ.get("RIDEHUD_JAVA_HEAP") or "4g")
     p.add_argument("--build-id", help="override the UTC build id (YYYYMMDDTHHMMSSZ)")
     p.add_argument("--keep-work", action="store_true", help="keep intermediate files for debugging")
     p.add_argument("--cached-extracts", action="store_true",
@@ -94,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("fetch-sources", help="download the global map sources every region build shares")
     p.add_argument("--cache", type=Path, default=Path("/data/cache"))
-    p.add_argument("--java-heap", default=os.environ.get("RADR_JAVA_HEAP") or "4g")
+    p.add_argument("--java-heap", default=os.environ.get("RIDEHUD_JAVA_HEAP") or "4g")
     p.set_defaults(func=cmd_fetch_sources)
 
     p = sub.add_parser("fetch-extracts", help="download each OSM extract the given regions need, once")
@@ -120,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def find_region(config_path: Path, region_id: str) -> dict:
-    from radr_region_builder import manifest
+    from ridehud_region_builder import manifest
     regions = manifest.load_regions(config_path)["regions"]
     for region in regions:
         if region["region_id"] == region_id:
@@ -132,12 +132,12 @@ def builder_versions() -> dict:
     valhalla = run(["valhalla_service", "--version"], capture=True, check=False).stdout.strip().split()
     return {
         "pipeline_version": PIPELINE_VERSION,
-        "git_commit": os.environ.get("RADR_GIT_COMMIT", "unknown"),
-        "protomaps_commit": os.environ.get("RADR_PROTOMAPS_COMMIT", "unknown"),
-        "protomaps_tiles_version": os.environ.get("RADR_PROTOMAPS_TILES_VERSION", "unknown"),
-        "planetiler_version": os.environ.get("RADR_PLANETILER_VERSION", "unknown"),
+        "git_commit": os.environ.get("RIDEHUD_GIT_COMMIT", "unknown"),
+        "protomaps_commit": os.environ.get("RIDEHUD_PROTOMAPS_COMMIT", "unknown"),
+        "protomaps_tiles_version": os.environ.get("RIDEHUD_PROTOMAPS_TILES_VERSION", "unknown"),
+        "planetiler_version": os.environ.get("RIDEHUD_PLANETILER_VERSION", "unknown"),
         "valhalla_version": valhalla[-1] if valhalla else "unknown",
-        "pmtiles_version": os.environ.get("RADR_PMTILES_VERSION", "unknown"),
+        "pmtiles_version": os.environ.get("RIDEHUD_PMTILES_VERSION", "unknown"),
     }
 
 
@@ -157,7 +157,7 @@ class StageTimer:
 
 def cmd_build(args: argparse.Namespace) -> int:
     region = find_region(args.regions_config, args.region)
-    from radr_region_builder import manifest, maptiles, places, routing, source
+    from ridehud_region_builder import manifest, maptiles, places, routing, source
 
     started = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     build_id = started.strftime(BUILD_ID_FORMAT) if args.build_id is None else args.build_id
@@ -209,7 +209,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 
 def verify_artifacts(pack_dir: Path, region: dict, work: Path) -> dict:
-    from radr_region_builder import maptiles, places, routing
+    from ridehud_region_builder import maptiles, places, routing
 
     verify = region.get("verify") or {}
     work.mkdir(parents=True, exist_ok=True)
@@ -226,7 +226,7 @@ def verify_artifacts(pack_dir: Path, region: dict, work: Path) -> dict:
 
 
 def file_entries(pack_dir: Path, contents: dict, unpack_dir: Path) -> list[dict]:
-    from radr_region_builder import manifest
+    from ridehud_region_builder import manifest
 
     unpack_dir.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -258,7 +258,7 @@ def summarize(doc: dict, seconds: dict[str, float]) -> None:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    from radr_region_builder import manifest
+    from ridehud_region_builder import manifest
 
     doc = json.loads((args.pack / "manifest.json").read_text())
     manifest.validate_manifest(doc)
@@ -283,7 +283,7 @@ def latest_manifests(out_root: Path) -> list[dict]:
 
 
 def cmd_catalog(args: argparse.Namespace) -> int:
-    from radr_region_builder import manifest
+    from ridehud_region_builder import manifest
 
     if args.pack:
         manifests = [json.loads((pack / "manifest.json").read_text()) for pack in args.pack]
@@ -305,7 +305,7 @@ def cmd_catalog(args: argparse.Namespace) -> int:
 
 
 def cmd_publish(args: argparse.Namespace) -> int:
-    from radr_region_builder import manifest, publish
+    from ridehud_region_builder import manifest, publish
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
@@ -318,7 +318,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
 
 
 def cmd_publish_catalog(args: argparse.Namespace) -> int:
-    from radr_region_builder import manifest, publish
+    from ridehud_region_builder import manifest, publish
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
@@ -329,7 +329,7 @@ def cmd_publish_catalog(args: argparse.Namespace) -> int:
 
 
 def cmd_fetch_catalog(args: argparse.Namespace) -> int:
-    from radr_region_builder import publish
+    from ridehud_region_builder import publish
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
@@ -339,7 +339,7 @@ def cmd_fetch_catalog(args: argparse.Namespace) -> int:
 
 
 def cmd_check_r2(args: argparse.Namespace) -> int:
-    from radr_region_builder import publish
+    from ridehud_region_builder import publish
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
@@ -350,14 +350,14 @@ def cmd_check_r2(args: argparse.Namespace) -> int:
 
 
 def cmd_fetch_sources(args: argparse.Namespace) -> int:
-    from radr_region_builder import maptiles
+    from ridehud_region_builder import maptiles
 
     print(maptiles.fetch_sources(args.cache, java_heap=args.java_heap))
     return 0
 
 
 def cmd_fetch_extracts(args: argparse.Namespace) -> int:
-    from radr_region_builder import source
+    from ridehud_region_builder import source
 
     specs = [find_region(args.regions_config, rid.strip())["source"] for rid in args.regions.split(",") if rid.strip()]
     if not specs:
@@ -369,7 +369,7 @@ def cmd_fetch_extracts(args: argparse.Namespace) -> int:
 
 
 def cmd_check_storage(args: argparse.Namespace) -> int:
-    from radr_region_builder import storage
+    from ridehud_region_builder import storage
 
     if not args.bucket:
         raise PipelineError("no bucket: pass --bucket or set R2_BUCKET")
@@ -383,7 +383,7 @@ def cmd_check_storage(args: argparse.Namespace) -> int:
 
 
 def cmd_list_regions(args: argparse.Namespace) -> int:
-    from radr_region_builder import manifest
+    from ridehud_region_builder import manifest
 
     regions = manifest.load_regions(args.regions_config)["regions"]
     if args.enabled_only:
