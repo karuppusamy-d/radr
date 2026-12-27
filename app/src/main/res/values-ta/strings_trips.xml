@@ -6,4 +6,15 @@
     <string name="trip_reverse">பயணத்தைத் திருப்பு</string>
     <string name="trip_reverse_start_label">தொடக்க இடம்</string>
     <string name="trip_reversed">பயணம் திருப்பப்பட்டது. வழித்தடம் புதிதாகத் திட்டமிடப்பட்டது.</string>
+    <string name="recap_title">மாதாந்திரச் சுருக்கம்</string>
+    <string name="recap_subtitle">மாத வாரியாகத் தூரம், பயணங்கள், நேரம்</string>
+    <string name="recap_all_rides">அனைத்துப் பயணங்கள்</string>
+    <string name="recap_distance">தூரம்</string>
+    <string name="recap_count">பயணங்கள்</string>
+    <string name="recap_time">மொத்த நேரம்</string>
+    <string name="recap_empty">இந்த மாதத்தில் பயணங்கள் பதிவாகவில்லை.</string>
+    <string name="recap_note">ஒவ்வொரு பயணத்தின் தொடக்கம் முதல் முடிவு வரை, நிறுத்தங்கள் உட்பட நேரம் கணக்கிடப்படும். நீக்கிய பயணங்களும் மறுஒலிபரப்புகளும் சேராது.</string>
+    <string name="recap_incomplete">Radr கடைசி %1$s பயணங்களை மட்டுமே வைத்திருக்கும், எனவே இந்த மாதப் பயணங்கள் சில விடுபட்டிருக்கலாம்.</string>
+    <string name="recap_cd_previous">முந்தைய மாதம்</string>
+    <string name="recap_cd_next">அடுத்த மாதம்</string>
 </resources>

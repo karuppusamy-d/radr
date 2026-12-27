@@ -28,3 +28,11 @@ A planned trip has a "Reverse the trip" button under Start and Add stop. It swap
 - **Undo**: the message that follows has Undo, which brings back the earlier trip without a new request.
 - **Starting it**: the reversed trip begins at the old destination. When the rider presses Start somewhere else, the route is planned again from where they are, as for a shared trip.
 - **Cost**: like any other change to a trip, this plans one route and counts as one online request where the plan has a limit.
+
+## Monthly recap
+
+Saved > Ride Log has a "Monthly recap" row. It shows the distance, the number of rides and the elapsed time of one month, for all rides and split into motorcycle and bicycle. The arrows move from the month of the first logged ride to the current one.
+
+- **Source**: only the ride log on the phone. A ride counts for the month it started in, in the time zone of the phone. Replays are never logged, and a deleted ride leaves the totals.
+- **Elapsed time** runs from the start to the end of each ride, stops included, because that is what the log records. The page says so.
+- **Missing rides**: the log keeps the last 200 rides. `RideLogStore` records the start of the newest ride it had to drop, and the recap warns for that month and earlier ones. A full log written before this field existed is treated as if its oldest month could be incomplete.

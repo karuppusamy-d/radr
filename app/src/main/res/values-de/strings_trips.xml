@@ -6,4 +6,15 @@
     <string name="trip_reverse">Fahrt umkehren</string>
     <string name="trip_reverse_start_label">Startpunkt</string>
     <string name="trip_reversed">Fahrt umgekehrt. Die Route wurde neu geplant.</string>
+    <string name="recap_title">Monatsrückblick</string>
+    <string name="recap_subtitle">Strecke, Fahrten und Zeit pro Monat</string>
+    <string name="recap_all_rides">Alle Fahrten</string>
+    <string name="recap_distance">Strecke</string>
+    <string name="recap_count">Fahrten</string>
+    <string name="recap_time">Gesamtzeit</string>
+    <string name="recap_empty">In diesem Monat wurden keine Fahrten aufgezeichnet.</string>
+    <string name="recap_note">Die Zeit läuft vom Start bis zum Ende jeder Fahrt, Pausen eingeschlossen. Gelöschte Fahrten und Wiedergaben zählen nicht.</string>
+    <string name="recap_incomplete">Radr behält die letzten %1$s Fahrten, daher können Fahrten aus diesem Monat fehlen.</string>
+    <string name="recap_cd_previous">Vorheriger Monat</string>
+    <string name="recap_cd_next">Nächster Monat</string>
 </resources>

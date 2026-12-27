@@ -1,5 +1,6 @@
 package com.radr.app.ui.saved
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +77,8 @@ data class SavedActions(
     val onExportRide: (String) -> Unit,
     val onRemoveRide: (String) -> Unit,
     val onOpenAccount: () -> Unit,
+    // Called once the rider is done with a recap.
+    val onRecapSeen: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +95,23 @@ fun SavedScreen(
     actions: SavedActions,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    ridesDroppedThrough: Long? = null,
+    // While moving on a ride, nothing new opens. A page that is already open stays readable.
+    locked: Boolean = false,
 ) {
+    var showRecap by rememberSaveable { mutableStateOf(false) }
+    if (showRecap) {
+        SavedPage(
+            title = stringResource(R.string.recap_title),
+            onBack = {
+                showRecap = false
+                actions.onRecapSeen()
+            },
+            contentPadding = contentPadding,
+            modifier = modifier,
+        ) { RideRecapPage(rides, ridesDroppedThrough, units) }
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.saved_title), fontWeight = FontWeight.SemiBold) },
@@ -112,14 +131,38 @@ fun SavedScreen(
         ) {
             when (tab) {
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
-                SavedTab.RIDES -> RidesTab(rides, units, actions)
+                SavedTab.RIDES -> RidesTab(rides, units, locked, actions, onOpenRecap = { showRecap = true })
             }
         }
     }
 }
 
+// A page inside the Saved tab, with its own way back to the lists.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EmptyText(text: String) {
+internal fun SavedPage(title: String, onBack: () -> Unit, contentPadding: PaddingValues, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    BackHandler(onBack = onBack)
+    Column(modifier = modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(title, fontWeight = FontWeight.SemiBold) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) { content() }
+    }
+}
+
+// Explains why a row does nothing, in the words the ride menu already uses.
+@Composable
+internal fun lockedOr(locked: Boolean, subtitle: String): String = if (locked) stringResource(R.string.ride_locked_while_riding) else subtitle
+
+@Composable
+internal fun EmptyText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
 }
 
@@ -375,8 +418,16 @@ internal fun ManagePlaceDialog(
 }
 
 @Composable
-private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, actions: SavedActions) {
+private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, onOpenRecap: () -> Unit) {
     val context = LocalContext.current
+    if (rides.isNotEmpty()) SurfaceGroup {
+        RadrListItem(
+            title = stringResource(R.string.recap_title),
+            subtitle = lockedOr(locked, stringResource(R.string.recap_subtitle)),
+            leadingIcon = RadrIcons.Activity,
+            onClick = onOpenRecap.takeUnless { locked },
+        )
+    }
     SurfaceGroup {
         if (rides.isEmpty()) EmptyText(stringResource(R.string.saved_empty_rides))
         rides.forEachIndexed { index, ride ->

@@ -102,7 +102,9 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.LockedRideActions
 import com.radr.app.ui.saved.CreateListDialog
 import com.radr.app.ui.saved.ManagePlaceDialog
+import com.radr.app.ui.saved.RideRecapPage
 import com.radr.app.ui.saved.SavedActions
+import com.radr.app.ui.saved.SavedPage
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
 import com.radr.app.ui.settings.AccountActions
@@ -310,6 +312,16 @@ internal val SCREENS: List<Screen> = buildList {
     for (tab in SavedTab.entries) screen("saved: $tab") {
         val ride = RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")
         SavedScreen(tab, listOf(home, work, cafe), lists, home, work, listOf(ride), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
+    }
+    screen("saved: recap") {
+        val ride = RideLogEntry("r", 1_780_000_000_000L, 1_780_003_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")
+        SavedPage(stringResource(R.string.recap_title), {}, PaddingValues()) { RideRecapPage(listOf(ride), ride.startedAtEpochMs, UnitSystem.METRIC, nowEpochMs = ride.startedAtEpochMs) }
+    }
+    screen("saved: recap, no rides") {
+        SavedPage(stringResource(R.string.recap_title), {}, PaddingValues()) { RideRecapPage(emptyList(), null, UnitSystem.METRIC) }
+    }
+    screen("saved: rides, locked") {
+        SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")), UnitSystem.METRIC, "OK", savedActions, PaddingValues(), locked = true)
     }
     screen("saved: empty") { SavedScreen(SavedTab.PLACES, emptyList(), lists, null, null, emptyList(), UnitSystem.METRIC, "OK", savedActions, PaddingValues()) }
     screen("saved: new list", deviceOnly = true) { CreateListDialog({}, {}) }

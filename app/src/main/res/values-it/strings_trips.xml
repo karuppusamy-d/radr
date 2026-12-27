@@ -6,4 +6,15 @@
     <string name="trip_reverse">Inverti il percorso</string>
     <string name="trip_reverse_start_label">Punto di partenza</string>
     <string name="trip_reversed">Percorso invertito e ricalcolato.</string>
+    <string name="recap_title">Riepilogo mensile</string>
+    <string name="recap_subtitle">Distanza, percorsi e tempo per mese</string>
+    <string name="recap_all_rides">Tutti i percorsi</string>
+    <string name="recap_distance">Distanza</string>
+    <string name="recap_count">Percorsi</string>
+    <string name="recap_time">Tempo trascorso</string>
+    <string name="recap_empty">Nessun percorso registrato in questo mese.</string>
+    <string name="recap_note">Il tempo va dall\'inizio alla fine di ogni percorso, soste comprese. I percorsi eliminati e i replay non sono conteggiati.</string>
+    <string name="recap_incomplete">Radr conserva gli ultimi %1$s percorsi, quindi alcuni di questo mese potrebbero mancare.</string>
+    <string name="recap_cd_previous">Mese precedente</string>
+    <string name="recap_cd_next">Mese successivo</string>
 </resources>

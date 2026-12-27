@@ -6,4 +6,15 @@
     <string name="trip_reverse">यात्रा उलटें</string>
     <string name="trip_reverse_start_label">शुरुआती जगह</string>
     <string name="trip_reversed">यात्रा उलट दी गई। रूट की नई योजना बनाई गई है।</string>
+    <string name="recap_title">मासिक सारांश</string>
+    <string name="recap_subtitle">हर महीने की दूरी, सवारियाँ और समय</string>
+    <string name="recap_all_rides">सभी सवारियाँ</string>
+    <string name="recap_distance">दूरी</string>
+    <string name="recap_count">सवारियाँ</string>
+    <string name="recap_time">कुल समय</string>
+    <string name="recap_empty">इस महीने कोई सवारी दर्ज नहीं हुई।</string>
+    <string name="recap_note">समय हर सवारी की शुरुआत से अंत तक का है, रुकने सहित। हटाई गई सवारियाँ और रीप्ले नहीं गिने जाते।</string>
+    <string name="recap_incomplete">Radr पिछली %1$s सवारियाँ रखता है, इसलिए इस महीने की कुछ सवारियाँ छूट सकती हैं।</string>
+    <string name="recap_cd_previous">पिछला महीना</string>
+    <string name="recap_cd_next">अगला महीना</string>
 </resources>

@@ -83,6 +83,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val workPin: StateFlow<SavedPin?> = pins.map { list -> list.firstOrNull { it.role == PinRole.WORK } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val rides: StateFlow<List<RideLogEntry>> = container.rideLog.entries
+    val ridesDroppedThrough: StateFlow<Long?> = container.rideLog.droppedThroughEpochMs
     val account: StateFlow<AccountState> = container.account.state.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState())
     val accountLoaded: StateFlow<Boolean> = container.account.state.map { true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)

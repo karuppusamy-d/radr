@@ -6,4 +6,15 @@
     <string name="trip_reverse">ルートを逆方向にする</string>
     <string name="trip_reverse_start_label">出発地</string>
     <string name="trip_reversed">逆方向にして、ルートを新しく作成しました。</string>
+    <string name="recap_title">月間まとめ</string>
+    <string name="recap_subtitle">月ごとの距離、回数、時間</string>
+    <string name="recap_all_rides">すべてのライド</string>
+    <string name="recap_distance">距離</string>
+    <string name="recap_count">回数</string>
+    <string name="recap_time">経過時間</string>
+    <string name="recap_empty">この月のライド記録はありません。</string>
+    <string name="recap_note">時間は休憩を含め、各ライドの開始から終了までです。削除したライドとルート再生は含まれません。</string>
+    <string name="recap_incomplete">Radrは直近%1$s件のライドを保存するため、この月の一部が含まれていない可能性があります。</string>
+    <string name="recap_cd_previous">前の月</string>
+    <string name="recap_cd_next">次の月</string>
 </resources>

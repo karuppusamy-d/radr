@@ -13,6 +13,8 @@ import com.radr.core.protocol.WatchHudStyle
 import com.radr.core.protocol.withSide
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -84,6 +86,11 @@ object RadrFormat {
         val skeleton = if (DateFormat.is24HourFormat(localized)) "dMMMHm" else "dMMMhm"
         val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
         return SimpleDateFormat(pattern, locale).format(Date(epochMs))
+    }
+
+    fun month(context: Context, month: YearMonth): String {
+        val locale = AppLocales.effectiveLocale(AppLocales.localizedContext(context))
+        return month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), locale))
     }
 
     fun profile(context: Context, profile: RiderProfile): String {

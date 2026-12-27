@@ -379,6 +379,36 @@ class LocalDataStoresTest {
         assertEquals(PinRole.NONE, byId.getValue("old-work").role)
     }
 
+    @Test
+    fun rideLogRemembersThatOlderRidesWereDropped() = runTest {
+        val file = File(tmp.root, "dropped.json")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        repeat(RideLogStore.MAX_ENTRIES) { store.add(rideEntry("r$it", startedAt = 1_000L + it)) }
+        assertNull("nothing is missing from a log that is just full", store.droppedThroughEpochMs.value)
+
+        store.add(rideEntry("newest", startedAt = 9_000L))
+        assertEquals(1_000L, store.droppedThroughEpochMs.value)
+        store.remove("newest")
+
+        val reloaded = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        reloaded.load()
+        assertEquals("deleting a ride does not bring the dropped one back", 1_000L, reloaded.droppedThroughEpochMs.value)
+    }
+
+    @Test
+    fun aFullRideLogFromAnOlderVersionCountsAsPossiblyIncomplete() = runTest {
+        val file = File(tmp.root, "old_full.json")
+        val rows = (0 until RideLogStore.MAX_ENTRIES).joinToString(",") {
+            """{"id":"r$it","startedAtEpochMs":${5_000 + it},"endedAtEpochMs":${6_000 + it},"distanceMeters":100,"durationSeconds":1,"riderProfile":"BICYCLE","destinationLabel":"x"}"""
+        }
+        file.writeText("""{"version":1,"entries":[$rows]}""")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        store.load()
+
+        assertEquals(RideLogStore.MAX_ENTRIES, store.entries.value.size)
+        assertEquals(5_000L, store.droppedThroughEpochMs.value)
+    }
+
     private fun rideEntry(id: String, startedAt: Long, distance: Int = 1_200) = RideLogEntry(
         id = id,
         startedAtEpochMs = startedAt,

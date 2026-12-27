@@ -6,4 +6,15 @@
     <string name="trip_reverse">Rit omkeren</string>
     <string name="trip_reverse_start_label">Vertrekpunt</string>
     <string name="trip_reversed">Rit omgekeerd. De route is opnieuw gepland.</string>
+    <string name="recap_title">Maandoverzicht</string>
+    <string name="recap_subtitle">Afstand, ritten en tijd per maand</string>
+    <string name="recap_all_rides">Alle ritten</string>
+    <string name="recap_distance">Afstand</string>
+    <string name="recap_count">Ritten</string>
+    <string name="recap_time">Verstreken tijd</string>
+    <string name="recap_empty">Geen ritten vastgelegd in deze maand.</string>
+    <string name="recap_note">De tijd loopt van begin tot eind van elke rit, stops inbegrepen. Verwijderde ritten en herhalingen tellen niet mee.</string>
+    <string name="recap_incomplete">Radr bewaart de laatste %1$s ritten, dus ritten uit deze maand kunnen ontbreken.</string>
+    <string name="recap_cd_previous">Vorige maand</string>
+    <string name="recap_cd_next">Volgende maand</string>
 </resources>

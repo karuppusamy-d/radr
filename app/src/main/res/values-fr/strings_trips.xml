@@ -6,4 +6,15 @@
     <string name="trip_reverse">Inverser le trajet</string>
     <string name="trip_reverse_start_label">Point de départ</string>
     <string name="trip_reversed">Trajet inversé. L\'itinéraire a été recalculé.</string>
+    <string name="recap_title">Bilan mensuel</string>
+    <string name="recap_subtitle">Distance, trajets et durée par mois</string>
+    <string name="recap_all_rides">Tous les trajets</string>
+    <string name="recap_distance">Distance</string>
+    <string name="recap_count">Trajets</string>
+    <string name="recap_time">Temps écoulé</string>
+    <string name="recap_empty">Aucun trajet enregistré ce mois-ci.</string>
+    <string name="recap_note">Le temps va du départ à la fin de chaque trajet, arrêts compris. Les trajets supprimés et les simulations ne sont pas comptés.</string>
+    <string name="recap_incomplete">Radr garde les %1$s derniers trajets : il peut en manquer pour ce mois.</string>
+    <string name="recap_cd_previous">Mois précédent</string>
+    <string name="recap_cd_next">Mois suivant</string>
 </resources>

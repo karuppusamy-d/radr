@@ -177,6 +177,7 @@ fun RadrApp(
     val homePin by library.homePin.collectAsStateWithLifecycle()
     val workPin by library.workPin.collectAsStateWithLifecycle()
     val rides by library.rides.collectAsStateWithLifecycle()
+    val ridesDroppedThrough by library.ridesDroppedThrough.collectAsStateWithLifecycle()
     val account by library.account.collectAsStateWithLifecycle()
     val accountLoaded by library.accountLoaded.collectAsStateWithLifecycle()
     val accountSummary = remember(account, overrideTag, context) { account.toSummary(context) }
@@ -735,8 +736,11 @@ fun RadrApp(
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
                                 onRemoveRide = library::removeRide,
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                                onRecapSeen = app::offerSupport,
                             ),
                             contentPadding = innerPadding,
+                            ridesDroppedThrough = ridesDroppedThrough,
+                            locked = motionLocked,
                         )
                         RadrTab.SETTINGS -> SettingsScreen(
                             sub = settingsSub,
