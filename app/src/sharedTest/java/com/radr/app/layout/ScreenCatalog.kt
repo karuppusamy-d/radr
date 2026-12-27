@@ -46,6 +46,8 @@ import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedPoint
+import com.radr.app.data.trips.TemplatePlace
+import com.radr.app.data.trips.TripTemplate
 import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
@@ -106,6 +108,7 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.LockedRideActions
 import com.radr.app.ui.saved.CreateListDialog
 import com.radr.app.ui.saved.ManagePlaceDialog
+import com.radr.app.ui.saved.DeleteTemplateDialog
 import com.radr.app.ui.saved.DiscardChangesDialog
 import com.radr.app.ui.saved.EditPackingItemDialog
 import com.radr.app.ui.saved.PackingActions
@@ -117,6 +120,9 @@ import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedPage
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
+import com.radr.app.ui.saved.TemplateActions
+import com.radr.app.ui.saved.TemplateNameDialog
+import com.radr.app.ui.saved.TripTemplatePage
 import com.radr.app.ui.settings.AccountActions
 import com.radr.app.ui.settings.AccountScreen
 import com.radr.app.ui.settings.AccountSummary
@@ -186,7 +192,22 @@ private val settingsActions = SettingsActions(
 private val accountActions = AccountActions({}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, { _, _ -> })
 private val savedActions = SavedActions({}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
 private val studioActions = StudioActions({ _, _ -> }, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {})
-private val tripActions = TripActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+private val tripActions = TripActions({}, {}, {}, {}, {}, {}, {}, {}, {}, onSaveTemplate = {})
+private val templateActions = TemplateActions(onOpenPlans = {})
+private val templates = listOf(
+    TripTemplate(
+        id = "a",
+        name = "Sunday coast road",
+        destination = TemplatePlace(12.6, 80.2, "Mahabalipuram"),
+        start = TemplatePlace(13.0, 80.2, "Marina Beach"),
+        stops = listOf(TemplatePlace(12.9, 80.2, "Coffee"), TemplatePlace(12.8, 80.2, "Dropped pin")),
+        style = "CURVY",
+        avoidHighways = true,
+        avoidTolls = true,
+        avoidFerries = true,
+    ),
+    TripTemplate("b", "Work", TemplatePlace(12.6, 80.2), profile = "BICYCLE"),
+)
 private val placeActions = PlaceActions({}, {}, {}, {}, {}, {}, {}, {}, {})
 private val rideMenu = RideMenuActions({}, {}, {}, {}, {})
 private val promptActions = MapPromptActions(onOpenPlans = {})
@@ -333,6 +354,15 @@ internal val SCREENS: List<Screen> = buildList {
     screen("saved: rides by tag") {
         SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", tags = listOf("Rain"))), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
     }
+    for ((name, access, saved) in listOf(Triple("free", free, emptyList()), Triple("pro, empty", pro, emptyList()), Triple("pro", pro, templates), Triple("after pro", free, templates))) {
+        screen("saved: templates, $name") {
+            SavedScreen(SavedTab.TRIPS, emptyList(), lists, null, null, emptyList(), UnitSystem.METRIC, "OK", savedActions.copy(templates = templateActions), PaddingValues(), templates = saved, entitlement = access)
+        }
+    }
+    for ((name, access) in listOf("pro" to pro, "after pro" to free)) screen("template: $name") { TripTemplatePage(templates.first(), access, false, PaddingValues(), templateActions, {}) }
+    screen("template: locked") { TripTemplatePage(templates.last(), pro, true, PaddingValues(), templateActions, {}) }
+    screen("template: save", deviceOnly = true) { TemplateNameDialog(stringResource(R.string.template_save), "Mahabalipuram", "Marina Beach", true, { _, _ -> }, {}) }
+    screen("template: delete") { DeleteTemplateDialog("Sunday coast road", {}, {}) }
     for (kind in PackingKind.entries) screen("saved: packing $kind") { PackingListPage(kind, kind.original, false, PaddingValues(), PackingActions(), {}) }
     screen("saved: packing, locked") { PackingListPage(PackingKind.CYCLING, PackingKind.CYCLING.original, true, PaddingValues(), PackingActions(), {}) }
     screen("saved: packing, empty") { PackingListPage(PackingKind.CYCLING, emptyList(), false, PaddingValues(), PackingActions(), {}) }

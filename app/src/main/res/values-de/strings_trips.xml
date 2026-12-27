@@ -72,4 +72,24 @@
     <string name="packing_item_straps">Spanngurte</string>
     <string name="packing_item_chain">Kettenspray</string>
     <string name="packing_item_warm">Warme Schicht</string>
+    <string name="template_section">Fahrtvorlagen</string>
+    <string name="template_empty">Noch keine Vorlagen. Plane eine Fahrt unter Entdecken und wähle dann \"Als Vorlage speichern\".</string>
+    <string name="template_pro_title">Häufige Fahrten speichern</string>
+    <string name="template_pro_body">Eine Vorlage merkt sich Stopps, Fahrstil und was du meidest, und plant die Fahrt beim Öffnen neu.</string>
+    <string name="template_pro_ended">Du kannst deine Vorlagen öffnen, umbenennen und löschen. Neue Vorlagen brauchen Radr Pro.</string>
+    <string name="template_save">Als Vorlage speichern</string>
+    <string name="template_fixed_start">Immer ab %1$s starten</string>
+    <string name="template_fixed_start_hint">Wenn aus, beginnt die Fahrt dort, wo du beim Öffnen bist.</string>
+    <string name="template_saved">Vorlage gespeichert: %1$s</string>
+    <string name="template_save_failed">Vorlage konnte nicht gespeichert werden</string>
+    <string name="template_full">Du hast %1$s Vorlagen, mehr kann Radr nicht speichern. Lösche zuerst eine.</string>
+    <string name="template_plan">Fahrt planen</string>
+    <string name="template_plan_note">Radr plant die Route mit deinen aktuellen Karten neu. Sie kann anders sein als beim letzten Mal.</string>
+    <string name="template_rename">Umbenennen</string>
+    <string name="template_duplicate">Duplizieren</string>
+    <string name="template_delete_title">%1$s löschen?</string>
+    <string name="template_delete_body">Die Vorlage wird von diesem Smartphone gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="template_end_ride">Beende die Fahrt, bevor du eine Vorlage öffnest</string>
+    <string name="template_style_unavailable">%1$s gehört nicht zu deinem Tarif. Die Fahrt wird als %2$s geplant.</string>
+    <string name="template_option_unknown">Diese Radr-Version kennt nicht alle Optionen der Vorlage. Prüfe Fahrzeug und Fahrstil.</string>
 </resources>

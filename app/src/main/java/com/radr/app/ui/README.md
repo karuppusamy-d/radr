@@ -15,7 +15,7 @@ Material 3 phone UI for Radr: a single `Scaffold` with a four-tab `NavigationBar
 ## Subdirectories & Boundaries
 - theme: [./theme/README.md](./theme/README.md) - `RadrAppTheme` Material 3 light and dark schemes per `AppSeed`, extended warn colors, and `Typography`.
 - explore (no README) - `ExploreScreen`: full-screen `MapLibreHudView` with search pill, nearby chips, map buttons, place sheet, trip card and summary, and ride controls, one file per part; `ExploreSheets.kt` holds the inline search. See `docs/map-controls-revamp.md`.
-- saved (no README) - `SavedScreen` with Saved Pins, Offline Maps, and Ride Log tabs (`SavedTab`).
+- saved (no README) - `SavedScreen` with Places, Ride Log and Trips tabs (`SavedTab`), and the pages they open: monthly recap, ride journal, packing lists and trip templates.
 - studio (no README) - `StudioScreen` Theme Studio: pictures of every theme on the phone map and the watch, `EditColoursScreen` for a rider's own colours, and `PhoneMapPicture`.
 - settings (no README) - `SettingsScreen` root plus Account & Cloud Sync, Navigation & Rider, Watch Sidecar & Haptics, Extras/GPX/Diagnostics, and Attribution & Privacy subpages (`SettingsSub`); `AccountScreen`.
 - components (no README) - Shared M3 blocks (`SurfaceGroup`, `RadrListItem`, `SyncBadge`, `AvatarBadge`, `SwatchDot`, `StatRow`, ...) and `RadrIcons` stroke icons that avoid an icon library dependency.
@@ -29,6 +29,8 @@ Material 3 phone UI for Radr: a single `Scaffold` with a four-tab `NavigationBar
 - `[RadrAppViewModel.kt:RadrAppViewModel.openNearby]`: Lists the nearest places of one exact type from every installed region, or those along the open route or ride, never online; around the rider it measures from the same location as `planRouteTo`; blocked with a `lockedPrompts` signal only while `isMotionLocked` is true.
 - `[RadrAppViewModel.kt:RadrAppViewModel.openPlace]`: Opens a place sheet without planning a route or using an online request; blocked with a `lockedPrompts` signal while `isMotionLocked` is true (empty map taps do not emit a locked prompt). Only Directions, Start, and changes to a trip plan a route.
 - `[RadrAppViewModel.kt:RadrAppViewModel.planRouteTo]`: Routes from a live fix under 30 s old, else a fresh fused fix, else the last known location; with none it reports that location is unavailable instead of guessing an origin. `setRiderProfile` re-plans the current destination with the new profile. During a ride the ride goes on until the new route is found, and is kept when there is none or when the rider sets off first. An online result without coordinates opens its place sheet and is looked up only when a button needs its position.
+- `[RadrAppViewModel.kt:RadrAppViewModel.openTemplate]`: Plans a saved trip again and reports a style or option it could not keep; refused during any ride and while `isMotionLocked` is true.
+- `[RadrAppViewModel.kt:RadrAppViewModel.offerSupport]`: Called only after the rider has the result of a free feature; `mayAskForSupport` decides whether the shared popup may show.
 - `[RadrAppViewModel.kt:RadrAppViewModel.setCamera3d]`: One switch drives the phone 3D camera and the watch HUD style (`CHASE_RADAR_3D` or `CHASE_RADAR_2D`), unless the HUD style is `TURN_ONLY`.
 - `[LibraryViewModel.kt:LibraryViewModel.savePin]`: Skips points within `0.00005` degrees of an existing pin; GPX files with no waypoints import a single pin at the track end.
 

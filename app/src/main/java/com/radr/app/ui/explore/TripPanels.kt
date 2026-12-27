@@ -146,6 +146,8 @@ internal data class TripActions(
     val onShare: () -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
     val onReverse: () -> Unit = {},
+    // Null hides the button, for builds without Pro.
+    val onSaveTemplate: (() -> Unit)? = null,
 )
 
 @Composable
@@ -232,6 +234,13 @@ private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, act
     }
     FitRow {
         TextButton(onClick = actions.onReverse, enabled = plan.canReverse) { ButtonLabel(stringResource(R.string.trip_reverse), RadrIcons.Swap) }
+        if (actions.onSaveTemplate != null) {
+            val label = stringResource(R.string.template_save)
+            val locked = !entitlement.hasAccess(ProFeature.TRIP_TEMPLATES)
+            TextButton(onClick = actions.onSaveTemplate, enabled = plan.destination != null && !plan.isAddingStop) {
+                ButtonLabel(if (locked) stringResource(R.string.trip_style_pro, label) else label, RadrIcons.Bookmark)
+            }
+        }
     }
 }
 

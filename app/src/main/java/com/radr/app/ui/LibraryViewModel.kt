@@ -6,6 +6,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.radr.app.BuildConfig
+import com.radr.app.data.trips.TemplateResult
+import com.radr.app.data.trips.TripTemplate
+import com.radr.app.data.trips.TripTemplates
+import com.radr.app.data.trips.TripTemplateStore
 import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.AccountResult
@@ -87,6 +91,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val rides: StateFlow<List<RideLogEntry>> = container.rideLog.entries
     val ridesDroppedThrough: StateFlow<Long?> = container.rideLog.droppedThroughEpochMs
     val packingLists: StateFlow<PackingLists> = container.packingLists.lists
+    val templates: StateFlow<TripTemplates> = container.tripTemplates.templates
     val account: StateFlow<AccountState> = container.account.state.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState())
     val accountLoaded: StateFlow<Boolean> = container.account.state.map { true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -188,6 +193,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun editPacking(edit: suspend PackingListStore.() -> Unit) = guarded(R.string.packing_save_failed) { container.packingLists.edit() }
+
+    fun saveTemplate(draft: TripTemplate) = guarded(R.string.template_save_failed) { notifyTemplate(container.tripTemplates.add(draft)) }
+
+    fun duplicateTemplate(id: String) = guarded(R.string.template_save_failed) { notifyTemplate(container.tripTemplates.duplicate(id)) }
+
+    fun renameTemplate(id: String, name: String) = guarded(R.string.template_save_failed) { container.tripTemplates.rename(id, name) }
+
+    fun removeTemplate(id: String) = guarded(R.string.template_save_failed) { container.tripTemplates.remove(id) }
+
+    private fun notifyTemplate(result: TemplateResult) {
+        val ctx = localized()
+        notify(
+            when (result) {
+                is TemplateResult.Saved -> ctx.getString(R.string.template_saved, result.template.name)
+                TemplateResult.Full -> ctx.getString(R.string.template_full, RadrFormat.formatInt(TripTemplateStore.MAX_TEMPLATES, AppLocales.effectiveLocale(ctx)))
+                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_ended)
+                TemplateResult.Invalid -> ctx.getString(R.string.template_save_failed)
+            },
+        )
+    }
 
     fun removeRide(id: String) = guarded(R.string.lib_err_remove_ride) { container.rideLog.remove(id) }
 

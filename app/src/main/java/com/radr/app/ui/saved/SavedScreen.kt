@@ -46,6 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.radr.app.data.entitlement.DistributionChannel
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.RadrTier
+import com.radr.app.data.trips.TripTemplate
 import com.radr.app.R
 import com.radr.app.data.packing.PackingKind
 import com.radr.app.data.packing.PackingLists
@@ -88,6 +92,7 @@ data class SavedActions(
     val onRecapSeen: () -> Unit = {},
     val onSaveJournal: (rideId: String, note: String, tags: List<String>, onSaved: () -> Unit) -> Unit = { _, _, _, _ -> },
     val packing: PackingActions = PackingActions(),
+    val templates: TemplateActions = TemplateActions(),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +111,9 @@ fun SavedScreen(
     modifier: Modifier = Modifier,
     ridesDroppedThrough: Long? = null,
     packingLists: PackingLists = PackingLists(),
+    // Null hides them.
+    templates: List<TripTemplate>? = null,
+    entitlement: EntitlementState = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false),
     // While moving on a ride, nothing new opens. A page that is already open stays readable.
     locked: Boolean = false,
 ) {
@@ -145,6 +153,11 @@ fun SavedScreen(
         PackingListPage(kind, packingLists.of(kind), locked, contentPadding, actions.packing, onBack = { packingKind = null }, modifier = modifier)
         return
     }
+    var templateId by rememberSaveable { mutableStateOf<String?>(null) }
+    templates?.firstOrNull { it.id == templateId }?.let { template ->
+        TripTemplatePage(template, entitlement, locked, contentPadding, actions.templates, onBack = { templateId = null }, modifier = modifier)
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.saved_title), fontWeight = FontWeight.SemiBold) },
@@ -169,7 +182,10 @@ fun SavedScreen(
             when (tab) {
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
                 SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { journalRideId = it })
-                SavedTab.TRIPS -> TripsTab(packingLists, locked, onOpenPacking = { packingKind = it })
+                SavedTab.TRIPS -> {
+                    if (templates != null) TemplatesSection(templates, entitlement, locked, actions.templates.onOpenPlans, onOpen = { templateId = it.id })
+                    PackingSection(packingLists, locked, onOpenPacking = { packingKind = it })
+                }
             }
         }
     }
@@ -456,7 +472,7 @@ internal fun ManagePlaceDialog(
 }
 
 @Composable
-private fun TripsTab(packingLists: PackingLists, locked: Boolean, onOpenPacking: (PackingKind) -> Unit) {
+private fun PackingSection(packingLists: PackingLists, locked: Boolean, onOpenPacking: (PackingKind) -> Unit) {
     SectionHeading(stringResource(R.string.packing_section))
     SurfaceGroup {
         PackingKind.entries.forEachIndexed { index, kind ->

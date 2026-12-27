@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.BuildConfig
+import com.radr.app.data.share.SharedPoint
+import com.radr.app.data.trips.request
+import com.radr.app.data.trips.TripTemplate
 import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.InvalidSessionException
@@ -67,6 +70,7 @@ import com.radr.app.map.MapTap
 import com.radr.app.navigation.AudioTestState
 import com.radr.app.navigation.HelmetAudioTest
 import com.radr.app.navigation.NavigationService
+import com.radr.app.ui.i18n.labelRes
 import com.radr.app.ui.upgrade.mayAskForSupport
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
@@ -643,6 +647,24 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun planGpx(trip: GpxTrip) {
         closeSheets()
         planner.planRoute(trip.destination.point, trip.destination.label, settings.value.riderProfile, stops = trip.stops, skipFirstStopIfNear = true)
+    }
+
+    // Plans the trip again and says what could not be kept. False leaves the rider where they are.
+    fun openTemplate(template: TripTemplate): Boolean {
+        if (!mayUseControls()) return false
+        val ctx = localized()
+        if (isNavigating.value) {
+            notify(ctx.getString(R.string.template_end_ride))
+            return false
+        }
+        closeSheets()
+        val trip = template.request(entitlement.value, settings.value.riderProfile) { SharedPoint(it).title() }
+        planner.planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid)
+        when {
+            trip.hasUnknownOption -> notify(ctx.getString(R.string.template_option_unknown))
+            trip.unavailableStyle != null -> notify(ctx.getString(R.string.template_style_unavailable, ctx.getString(trip.unavailableStyle.labelRes()), ctx.getString(trip.style.labelRes())))
+        }
+        return true
     }
 
     fun openSearchResult(result: SearchResult) {

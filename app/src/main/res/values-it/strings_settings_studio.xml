@@ -532,7 +532,7 @@
         <item quantity="many">Il piano gratuito include %1$d pacchetti regionali, aggiornamenti trimestrali e navigazione offline standard. La modalità ospite funziona senza account.</item>
         <item quantity="other">Il piano gratuito include %1$d pacchetti regionali, aggiornamenti trimestrali e navigazione offline standard. La modalità ospite funziona senza account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Pacchetti regionali illimitati, aggiornamenti mensili, Studio temi e percorsi moto offline Tortuoso e Panoramico. Calcolo e ricerca online condividono comunque la prova gratuita.</string>
+    <string name="upgrade_lifetime_desc">Pacchetti regionali illimitati, aggiornamenti mensili, Studio temi, modelli di percorso e percorsi moto offline Tortuoso e Panoramico. Calcolo e ricerca online condividono comunque la prova gratuita.</string>
     <string name="upgrade_subscription_desc">Tutte le funzioni offline più calcolo percorsi e ricerca online oltre la prova gratuita. Si rinnova automaticamente fino all\'annullamento su Google Play.</string>
     <string name="upgrade_choose">Scegli %1$s</string>
     <string name="upgrade_refresh_prices">Aggiorna prezzi</string>

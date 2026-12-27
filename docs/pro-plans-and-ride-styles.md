@@ -8,6 +8,8 @@ Free riders can still select **Continue without upgrading**. This stores only th
 
 In Explore, select Motorcycle, choose a destination and tap a style in the route preview. The row scrolls horizontally and locks during motion lockout. Changing the style recalculates the route and clears the old preview until the result arrives. Tapping the style already shown or loading does nothing, so it cannot spend another hosted trial request. Tapping it again after a failure or a fallback, or choosing the same rider profile, retries the request. A new destination or a different profile resets the style to Balanced. The preview card scrolls when the screen is too short for its controls, such as a phone in landscape. Bicycle never sends motorcycle options.
 
+Lifetime Offline and subscriptions also include [trip templates](trip-templates.md). Riders who leave Pro can still open, rename and delete the ones they have.
+
 | Style | Access | Valhalla preferences |
 | --- | --- | --- |
 | Balanced | All | Default costing, no extra options |

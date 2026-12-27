@@ -72,4 +72,24 @@
     <string name="packing_item_straps">Correas para equipaje</string>
     <string name="packing_item_chain">Lubricante de cadena</string>
     <string name="packing_item_warm">Capa de abrigo</string>
+    <string name="template_section">Plantillas de ruta</string>
+    <string name="template_empty">Aún no hay plantillas. Planifica una ruta en Explorar y elige \"Guardar como plantilla\".</string>
+    <string name="template_pro_title">Guarda tus rutas habituales</string>
+    <string name="template_pro_body">Una plantilla guarda las paradas, el estilo y lo que evitas, y vuelve a planificar la ruta al abrirla.</string>
+    <string name="template_pro_ended">Puedes abrir, renombrar y eliminar tus plantillas. Para crear nuevas necesitas Radr Pro.</string>
+    <string name="template_save">Guardar como plantilla</string>
+    <string name="template_fixed_start">Salir siempre de %1$s</string>
+    <string name="template_fixed_start_hint">Si está desactivado, la ruta sale de donde estés al abrirla.</string>
+    <string name="template_saved">Plantilla guardada: %1$s</string>
+    <string name="template_save_failed">No se pudo guardar la plantilla</string>
+    <string name="template_full">Tienes %1$s plantillas, el máximo posible. Elimina una primero.</string>
+    <string name="template_plan">Planificar esta ruta</string>
+    <string name="template_plan_note">Radr vuelve a planificar la ruta con tus mapas actuales, así que puede variar.</string>
+    <string name="template_rename">Renombrar</string>
+    <string name="template_duplicate">Duplicar</string>
+    <string name="template_delete_title">¿Eliminar %1$s?</string>
+    <string name="template_delete_body">La plantilla se elimina de este teléfono. No se puede deshacer.</string>
+    <string name="template_end_ride">Termina el viaje antes de abrir una plantilla</string>
+    <string name="template_style_unavailable">%1$s no está en tu plan, así que esta ruta se planifica como %2$s.</string>
+    <string name="template_option_unknown">Esta versión de Radr no conoce todas las opciones de la plantilla. Revisa el vehículo y el estilo.</string>
 </resources>

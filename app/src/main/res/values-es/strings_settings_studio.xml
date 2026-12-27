@@ -532,7 +532,7 @@
         <item quantity="many">El plan gratuito incluye %1$d paquetes regionales, actualizaciones trimestrales y navegación estándar sin conexión. El modo invitado funciona sin cuenta.</item>
         <item quantity="other">El plan gratuito incluye %1$d paquetes regionales, actualizaciones trimestrales y navegación estándar sin conexión. El modo invitado funciona sin cuenta.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Paquetes regionales ilimitados, actualizaciones mensuales, Estudio de temas y rutas en moto Con curvas y Escénica sin conexión. Las rutas y búsquedas en línea siguen compartiendo la prueba gratuita.</string>
+    <string name="upgrade_lifetime_desc">Paquetes regionales ilimitados, actualizaciones mensuales, Estudio de temas, plantillas de ruta y rutas en moto Con curvas y Escénica sin conexión. Las rutas y búsquedas en línea siguen compartiendo la prueba gratuita.</string>
     <string name="upgrade_subscription_desc">Todas las funciones sin conexión más rutas y búsquedas en línea más allá de la prueba. Se renueva automáticamente hasta que la canceles en Google Play.</string>
     <string name="upgrade_choose">Elegir %1$s</string>
     <string name="upgrade_refresh_prices">Actualizar precios</string>

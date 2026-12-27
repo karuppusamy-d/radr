@@ -3,6 +3,7 @@ package com.radr.app.di
 import android.content.Context
 import android.net.Uri
 import com.radr.app.BuildConfig
+import com.radr.app.data.trips.TripTemplateStore
 import com.radr.app.R
 import com.radr.app.data.account.AccountRepository
 import com.radr.app.data.account.FirebaseAuthRestClient
@@ -144,6 +145,7 @@ class AppContainer(
             throw IOException(AppLocales.localizedContext(appContext).getString(R.string.proxy_online_unavailable))
         }
     val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
+    val tripTemplates = TripTemplateStore(appContext) { entitlements.state.value }
     val onlineTrial = OnlineTrial(
         store = PreferencesUsedUpTrialStore(lazy { appContext.getSharedPreferences("online_trial", Context.MODE_PRIVATE) }),
         account = { proxySession?.subjects?.first() },

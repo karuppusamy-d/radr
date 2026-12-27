@@ -524,7 +524,7 @@
     <plurals name="upgrade_free_summary">
         <item quantity="other">無料プランには地域パック%1$d件、四半期更新、標準オフラインナビが含まれます。ゲストモードはアカウント不要で使えます。</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
+    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、ルートのテンプレート、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
     <string name="upgrade_subscription_desc">すべてのオフライン機能に加え、無料枠を超えるオンラインルート検索が利用できます。Google Playで解約するまで自動更新されます。</string>
     <string name="upgrade_choose">%1$sを選択</string>
     <string name="upgrade_refresh_prices">価格を更新</string>

@@ -72,4 +72,24 @@
     <string name="packing_item_straps">荷締めベルト</string>
     <string name="packing_item_chain">チェーンルブ</string>
     <string name="packing_item_warm">防寒着</string>
+    <string name="template_section">ルートのテンプレート</string>
+    <string name="template_empty">テンプレートはまだありません。「探索」でルートを計画し、「テンプレートとして保存」を選んでください。</string>
+    <string name="template_pro_title">よく走るルートを保存</string>
+    <string name="template_pro_body">テンプレートは経由地、走行スタイル、避ける道を記録し、開くたびにルートを新しく計画します。</string>
+    <string name="template_pro_ended">テンプレートを開く、名前を変更する、削除することはできます。新しく作成するには Radr Pro が必要です。</string>
+    <string name="template_save">テンプレートとして保存</string>
+    <string name="template_fixed_start">常に%1$sから出発</string>
+    <string name="template_fixed_start_hint">オフの場合は、開いたときの現在地から出発します。</string>
+    <string name="template_saved">テンプレートを保存しました: %1$s</string>
+    <string name="template_save_failed">テンプレートを保存できませんでした</string>
+    <string name="template_full">テンプレートは上限の%1$s件です。先に1件削除してください。</string>
+    <string name="template_plan">このルートを計画</string>
+    <string name="template_plan_note">現在の地図で新しくルートを計画するため、前回と異なることがあります。</string>
+    <string name="template_rename">名前を変更</string>
+    <string name="template_duplicate">複製</string>
+    <string name="template_delete_title">%1$sを削除しますか?</string>
+    <string name="template_delete_body">テンプレートはこのスマートフォンから削除されます。元に戻せません。</string>
+    <string name="template_end_ride">テンプレートを開く前にライドを終了してください</string>
+    <string name="template_style_unavailable">%1$sは現在のプランに含まれないため、%2$sで計画します。</string>
+    <string name="template_option_unknown">このバージョンの Radr では、テンプレートの一部の設定を利用できません。車種と走行スタイルを確認してください。</string>
 </resources>

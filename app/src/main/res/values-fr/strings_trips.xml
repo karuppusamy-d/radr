@@ -72,4 +72,24 @@
     <string name="packing_item_straps">Sangles à bagages</string>
     <string name="packing_item_chain">Graisse à chaîne</string>
     <string name="packing_item_warm">Couche chaude</string>
+    <string name="template_section">Modèles de trajet</string>
+    <string name="template_empty">Aucun modèle. Planifiez un trajet dans Explorer, puis choisissez \"Enregistrer comme modèle\".</string>
+    <string name="template_pro_title">Enregistrer vos trajets fréquents</string>
+    <string name="template_pro_body">Un modèle garde les étapes, le style de conduite et ce que vous évitez, puis recalcule le trajet à l\'ouverture.</string>
+    <string name="template_pro_ended">Vous pouvez ouvrir, renommer et supprimer vos modèles. Pour en créer, il faut Radr Pro.</string>
+    <string name="template_save">Enregistrer comme modèle</string>
+    <string name="template_fixed_start">Toujours partir de %1$s</string>
+    <string name="template_fixed_start_hint">Si désactivé, le trajet part de l\'endroit où vous l\'ouvrez.</string>
+    <string name="template_saved">Modèle enregistré : %1$s</string>
+    <string name="template_save_failed">Impossible d\'enregistrer le modèle</string>
+    <string name="template_full">Vous avez %1$s modèles, le maximum possible. Supprimez-en un d\'abord.</string>
+    <string name="template_plan">Planifier ce trajet</string>
+    <string name="template_plan_note">Radr recalcule l\'itinéraire avec vos cartes actuelles ; il peut différer de la dernière fois.</string>
+    <string name="template_rename">Renommer</string>
+    <string name="template_duplicate">Dupliquer</string>
+    <string name="template_delete_title">Supprimer %1$s ?</string>
+    <string name="template_delete_body">Le modèle est supprimé de ce téléphone. Cette action est irréversible.</string>
+    <string name="template_end_ride">Terminez votre trajet avant d\'ouvrir un modèle</string>
+    <string name="template_style_unavailable">%1$s n\'est pas inclus dans votre offre. Ce trajet est calculé en %2$s.</string>
+    <string name="template_option_unknown">Cette version de Radr ne connaît pas toutes les options du modèle. Vérifiez le véhicule et le style.</string>
 </resources>

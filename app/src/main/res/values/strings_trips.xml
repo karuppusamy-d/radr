@@ -72,4 +72,24 @@
     <string name="packing_item_straps">Luggage straps</string>
     <string name="packing_item_chain">Chain lube</string>
     <string name="packing_item_warm">Warm layer</string>
+    <string name="template_section">Trip templates</string>
+    <string name="template_empty">No templates yet. Plan a trip in Explore, then choose \"Save as template\".</string>
+    <string name="template_pro_title">Save trips you ride often</string>
+    <string name="template_pro_body">A template keeps the stops, the ride style and what to avoid, and plans the trip again when you open it.</string>
+    <string name="template_pro_ended">You can open, rename and delete your templates. Creating new ones needs Radr Pro.</string>
+    <string name="template_save">Save as template</string>
+    <string name="template_fixed_start">Always start from %1$s</string>
+    <string name="template_fixed_start_hint">When off, the trip starts wherever you are when you open it.</string>
+    <string name="template_saved">Saved template: %1$s</string>
+    <string name="template_save_failed">Could not save the template</string>
+    <string name="template_full">You have %1$s templates, the most Radr can keep. Delete one first.</string>
+    <string name="template_plan">Plan this trip</string>
+    <string name="template_plan_note">Radr plans the route again with your current maps, so it can differ from last time.</string>
+    <string name="template_rename">Rename</string>
+    <string name="template_duplicate">Duplicate</string>
+    <string name="template_delete_title">Delete %1$s?</string>
+    <string name="template_delete_body">The template is removed from this phone. You cannot undo this.</string>
+    <string name="template_end_ride">End your ride before you open a template</string>
+    <string name="template_style_unavailable">%1$s is not part of your plan, so this trip is planned as %2$s.</string>
+    <string name="template_option_unknown">This version of Radr does not know every option in this template. Check the vehicle and ride style.</string>
 </resources>

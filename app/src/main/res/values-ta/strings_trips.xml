@@ -72,4 +72,24 @@
     <string name="packing_item_straps">லக்கேஜ் பட்டைகள்</string>
     <string name="packing_item_chain">சங்கிலி எண்ணெய்</string>
     <string name="packing_item_warm">குளிருக்கான உடை</string>
+    <string name="template_section">பயண வார்ப்புருக்கள்</string>
+    <string name="template_empty">இன்னும் வார்ப்புருக்கள் இல்லை. ஆராய்வில் ஒரு பயணத்தைத் திட்டமிட்டு, \"வார்ப்புருவாகச் சேமி\" என்பதைத் தேர்வுசெய்யவும்.</string>
+    <string name="template_pro_title">அடிக்கடி செல்லும் பயணங்களைச் சேமி</string>
+    <string name="template_pro_body">வார்ப்புரு நிறுத்தங்கள், பயண பாணி, தவிர்க்க வேண்டியவற்றை வைத்திருந்து, திறக்கும்போது பயணத்தை மீண்டும் திட்டமிடும்.</string>
+    <string name="template_pro_ended">உங்கள் வார்ப்புருக்களைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். புதியவற்றை உருவாக்க Radr Pro தேவை.</string>
+    <string name="template_save">வார்ப்புருவாகச் சேமி</string>
+    <string name="template_fixed_start">எப்போதும் %1$s இலிருந்து தொடங்கு</string>
+    <string name="template_fixed_start_hint">முடக்கினால், திறக்கும்போது நீங்கள் இருக்கும் இடத்திலிருந்து பயணம் தொடங்கும்.</string>
+    <string name="template_saved">வார்ப்புரு சேமிக்கப்பட்டது: %1$s</string>
+    <string name="template_save_failed">வார்ப்புருவைச் சேமிக்க முடியவில்லை</string>
+    <string name="template_full">உங்களிடம் %1$s வார்ப்புருக்கள் உள்ளன, இதுவே அதிகபட்சம். முதலில் ஒன்றை நீக்கவும்.</string>
+    <string name="template_plan">இந்தப் பயணத்தைத் திட்டமிடு</string>
+    <string name="template_plan_note">உங்கள் தற்போதைய வரைபடங்களுடன் Radr வழித்தடத்தை மீண்டும் திட்டமிடும், எனவே அது முன்பிருந்து மாறலாம்.</string>
+    <string name="template_rename">பெயர் மாற்று</string>
+    <string name="template_duplicate">நகலெடு</string>
+    <string name="template_delete_title">%1$s ஐ நீக்கவா?</string>
+    <string name="template_delete_body">வார்ப்புரு இந்த ஃபோனிலிருந்து நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.</string>
+    <string name="template_end_ride">வார்ப்புருவைத் திறக்கும் முன் பயணத்தை முடிக்கவும்</string>
+    <string name="template_style_unavailable">%1$s உங்கள் திட்டத்தில் இல்லை, எனவே இந்தப் பயணம் %2$s ஆகத் திட்டமிடப்படுகிறது.</string>
+    <string name="template_option_unknown">இந்த Radr பதிப்புக்கு வார்ப்புருவின் சில விருப்பங்கள் தெரியாது. வாகனத்தையும் பயண பாணியையும் சரிபார்க்கவும்.</string>
 </resources>

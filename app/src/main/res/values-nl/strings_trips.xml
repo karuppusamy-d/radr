@@ -72,4 +72,24 @@
     <string name="packing_item_straps">Bagageriemen</string>
     <string name="packing_item_chain">Kettingspray</string>
     <string name="packing_item_warm">Warme laag</string>
+    <string name="template_section">Ritsjablonen</string>
+    <string name="template_empty">Nog geen sjablonen. Plan een rit in Ontdekken en kies \"Opslaan als sjabloon\".</string>
+    <string name="template_pro_title">Bewaar ritten die je vaak rijdt</string>
+    <string name="template_pro_body">Een sjabloon bewaart de stops, de rijstijl en wat je vermijdt, en plant de rit opnieuw als je het opent.</string>
+    <string name="template_pro_ended">Je kunt je sjablonen openen, hernoemen en verwijderen. Voor nieuwe heb je Radr Pro nodig.</string>
+    <string name="template_save">Opslaan als sjabloon</string>
+    <string name="template_fixed_start">Altijd vertrekken vanaf %1$s</string>
+    <string name="template_fixed_start_hint">Als dit uit staat, begint de rit waar je bent als je hem opent.</string>
+    <string name="template_saved">Sjabloon opgeslagen: %1$s</string>
+    <string name="template_save_failed">Kan het sjabloon niet opslaan</string>
+    <string name="template_full">Je hebt %1$s sjablonen, het maximum. Verwijder er eerst een.</string>
+    <string name="template_plan">Deze rit plannen</string>
+    <string name="template_plan_note">Radr plant de route opnieuw met je huidige kaarten, dus die kan anders zijn dan de vorige keer.</string>
+    <string name="template_rename">Hernoemen</string>
+    <string name="template_duplicate">Dupliceren</string>
+    <string name="template_delete_title">%1$s verwijderen?</string>
+    <string name="template_delete_body">Het sjabloon wordt van deze telefoon verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="template_end_ride">Beëindig je rit voordat je een sjabloon opent</string>
+    <string name="template_style_unavailable">%1$s zit niet in je abonnement, dus deze rit wordt gepland als %2$s.</string>
+    <string name="template_option_unknown">Deze versie van Radr kent niet alle opties van dit sjabloon. Controleer het voertuig en de rijstijl.</string>
 </resources>

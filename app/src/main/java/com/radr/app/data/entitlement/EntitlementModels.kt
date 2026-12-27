@@ -22,6 +22,7 @@ enum class ProFeature {
     CURVY_SCENIC_ROUTING,
     CHASE_RADAR_3D,
     THEME_STUDIO,
+    TRIP_TEMPLATES,
     CLOUD_SYNC,
 }
 
@@ -44,6 +45,7 @@ data class EntitlementState(
             ProFeature.CURVY_SCENIC_ROUTING,
             ProFeature.CHASE_RADAR_3D,
             ProFeature.THEME_STUDIO,
+            ProFeature.TRIP_TEMPLATES,
             -> true
 
             ProFeature.ONLINE_STADIA_ROUTING,
