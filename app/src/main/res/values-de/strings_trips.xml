@@ -79,6 +79,7 @@
     <string name="template_pro_ended">Du kannst deine Vorlagen öffnen, umbenennen und löschen. Neue Vorlagen brauchen Radr Pro.</string>
     <string name="template_save">Als Vorlage speichern</string>
     <string name="template_fixed_start">Immer ab %1$s starten</string>
+    <string name="template_fixed_start_here">Immer dort starten, wo diese Fahrt jetzt beginnt</string>
     <string name="template_fixed_start_hint">Wenn aus, beginnt die Fahrt dort, wo du beim Öffnen bist.</string>
     <string name="template_saved">Vorlage gespeichert: %1$s</string>
     <string name="template_save_failed">Vorlage konnte nicht gespeichert werden</string>

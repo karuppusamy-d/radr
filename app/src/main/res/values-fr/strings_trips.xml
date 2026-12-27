@@ -79,6 +79,7 @@
     <string name="template_pro_ended">Vous pouvez ouvrir, renommer et supprimer vos modèles. Pour en créer, il faut Radr Pro.</string>
     <string name="template_save">Enregistrer comme modèle</string>
     <string name="template_fixed_start">Toujours partir de %1$s</string>
+    <string name="template_fixed_start_here">Toujours partir du départ actuel de ce trajet</string>
     <string name="template_fixed_start_hint">Si désactivé, le trajet part de l\'endroit où vous l\'ouvrez.</string>
     <string name="template_saved">Modèle enregistré : %1$s</string>
     <string name="template_save_failed">Impossible d\'enregistrer le modèle</string>

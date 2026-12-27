@@ -79,6 +79,7 @@
     <string name="template_pro_ended">आप अपने टेम्पलेट खोल सकते हैं, उनका नाम बदल सकते हैं और उन्हें हटा सकते हैं। नए बनाने के लिए Radr Pro चाहिए।</string>
     <string name="template_save">टेम्पलेट के रूप में सहेजें</string>
     <string name="template_fixed_start">हमेशा %1$s से शुरू करें</string>
+    <string name="template_fixed_start_here">हमेशा वहीं से शुरू करें जहाँ से यह यात्रा अभी शुरू होती है</string>
     <string name="template_fixed_start_hint">बंद होने पर यात्रा वहीं से शुरू होगी जहाँ आप उसे खोलेंगे।</string>
     <string name="template_saved">टेम्पलेट सहेजा गया: %1$s</string>
     <string name="template_save_failed">टेम्पलेट सहेजा नहीं जा सका</string>

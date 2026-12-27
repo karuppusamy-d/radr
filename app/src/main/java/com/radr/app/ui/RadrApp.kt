@@ -1045,7 +1045,8 @@ fun RadrApp(
         TemplateNameDialog(
             title = stringResource(R.string.template_save),
             initialName = plan.label?.takeUnless(::isDroppedPinLabel).orEmpty(),
-            start = start?.title(),
+            fixedStartText = plan.start?.let { stringResource(R.string.template_fixed_start, it.title()) }
+                ?: start?.let { stringResource(R.string.template_fixed_start_here) },
             startsFixed = plan.start != null,
             onSave = { name, fixed ->
                 savingTemplate = false

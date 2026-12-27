@@ -179,7 +179,7 @@ internal fun TripTemplatePage(
         TemplateNameDialog(
             title = stringResource(R.string.template_rename),
             initialName = template.name,
-            start = null,
+            fixedStartText = null,
             startsFixed = false,
             onSave = { name, _ ->
                 renaming = false
@@ -201,9 +201,9 @@ internal fun TripTemplatePage(
     }
 }
 
-// With a [start] the rider also decides whether the template keeps it.
+// With a [fixedStartText] the rider also decides whether the template keeps the start.
 @Composable
-internal fun TemplateNameDialog(title: String, initialName: String, start: String?, startsFixed: Boolean, onSave: (name: String, fixedStart: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun TemplateNameDialog(title: String, initialName: String, fixedStartText: String?, startsFixed: Boolean, onSave: (name: String, fixedStart: Boolean) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(initialName.take(TripTemplateStore.MAX_NAME_CHARS)) }
     var fixed by rememberSaveable { mutableStateOf(startsFixed) }
     AlertDialog(
@@ -219,7 +219,7 @@ internal fun TemplateNameDialog(title: String, initialName: String, start: Strin
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (start != null) SwitchRow(stringResource(R.string.template_fixed_start, start), fixed, { fixed = it }, stringResource(R.string.template_fixed_start_hint))
+                if (fixedStartText != null) SwitchRow(fixedStartText, fixed, { fixed = it }, stringResource(R.string.template_fixed_start_hint))
             }
         },
         confirmButton = { Button(onClick = { onSave(name, fixed) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.explore_action_save)) } },

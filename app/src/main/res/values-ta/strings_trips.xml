@@ -79,6 +79,7 @@
     <string name="template_pro_ended">உங்கள் வார்ப்புருக்களைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். புதியவற்றை உருவாக்க Radr Pro தேவை.</string>
     <string name="template_save">வார்ப்புருவாகச் சேமி</string>
     <string name="template_fixed_start">எப்போதும் %1$s இலிருந்து தொடங்கு</string>
+    <string name="template_fixed_start_here">இந்தப் பயணம் இப்போது தொடங்கும் இடத்திலிருந்தே எப்போதும் தொடங்கு</string>
     <string name="template_fixed_start_hint">முடக்கினால், திறக்கும்போது நீங்கள் இருக்கும் இடத்திலிருந்து பயணம் தொடங்கும்.</string>
     <string name="template_saved">வார்ப்புரு சேமிக்கப்பட்டது: %1$s</string>
     <string name="template_save_failed">வார்ப்புருவைச் சேமிக்க முடியவில்லை</string>

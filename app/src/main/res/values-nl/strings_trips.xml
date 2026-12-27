@@ -79,6 +79,7 @@
     <string name="template_pro_ended">Je kunt je sjablonen openen, hernoemen en verwijderen. Voor nieuwe heb je Radr Pro nodig.</string>
     <string name="template_save">Opslaan als sjabloon</string>
     <string name="template_fixed_start">Altijd vertrekken vanaf %1$s</string>
+    <string name="template_fixed_start_here">Altijd vertrekken waar deze rit nu begint</string>
     <string name="template_fixed_start_hint">Als dit uit staat, begint de rit waar je bent als je hem opent.</string>
     <string name="template_saved">Sjabloon opgeslagen: %1$s</string>
     <string name="template_save_failed">Kan het sjabloon niet opslaan</string>

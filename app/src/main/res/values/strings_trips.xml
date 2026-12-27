@@ -79,6 +79,7 @@
     <string name="template_pro_ended">You can open, rename and delete your templates. Creating new ones needs Radr Pro.</string>
     <string name="template_save">Save as template</string>
     <string name="template_fixed_start">Always start from %1$s</string>
+    <string name="template_fixed_start_here">Always start where this trip starts now</string>
     <string name="template_fixed_start_hint">When off, the trip starts wherever you are when you open it.</string>
     <string name="template_saved">Saved template: %1$s</string>
     <string name="template_save_failed">Could not save the template</string>

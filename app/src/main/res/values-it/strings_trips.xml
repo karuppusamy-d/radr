@@ -79,6 +79,7 @@
     <string name="template_pro_ended">Puoi aprire, rinominare ed eliminare i tuoi modelli. Per crearne di nuovi serve Radr Pro.</string>
     <string name="template_save">Salva come modello</string>
     <string name="template_fixed_start">Parti sempre da %1$s</string>
+    <string name="template_fixed_start_here">Parti sempre da dove inizia ora questo percorso</string>
     <string name="template_fixed_start_hint">Se disattivato, il percorso parte da dove ti trovi quando lo apri.</string>
     <string name="template_saved">Modello salvato: %1$s</string>
     <string name="template_save_failed">Impossibile salvare il modello</string>

@@ -361,7 +361,7 @@ internal val SCREENS: List<Screen> = buildList {
     }
     for ((name, access) in listOf("pro" to pro, "after pro" to free)) screen("template: $name") { TripTemplatePage(templates.first(), access, false, PaddingValues(), templateActions, {}) }
     screen("template: locked") { TripTemplatePage(templates.last(), pro, true, PaddingValues(), templateActions, {}) }
-    screen("template: save", deviceOnly = true) { TemplateNameDialog(stringResource(R.string.template_save), "Mahabalipuram", "Marina Beach", true, { _, _ -> }, {}) }
+    screen("template: save", deviceOnly = true) { TemplateNameDialog(stringResource(R.string.template_save), "Mahabalipuram", stringResource(R.string.template_fixed_start, "Marina Beach"), true, { _, _ -> }, {}) }
     screen("template: delete") { DeleteTemplateDialog("Sunday coast road", {}, {}) }
     for (kind in PackingKind.entries) screen("saved: packing $kind") { PackingListPage(kind, kind.original, false, PaddingValues(), PackingActions(), {}) }
     screen("saved: packing, locked") { PackingListPage(PackingKind.CYCLING, PackingKind.CYCLING.original, true, PaddingValues(), PackingActions(), {}) }

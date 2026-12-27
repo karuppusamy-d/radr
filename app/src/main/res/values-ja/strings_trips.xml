@@ -79,6 +79,7 @@
     <string name="template_pro_ended">テンプレートを開く、名前を変更する、削除することはできます。新しく作成するには Radr Pro が必要です。</string>
     <string name="template_save">テンプレートとして保存</string>
     <string name="template_fixed_start">常に%1$sから出発</string>
+    <string name="template_fixed_start_here">常に今の出発地から出発</string>
     <string name="template_fixed_start_hint">オフの場合は、開いたときの現在地から出発します。</string>
     <string name="template_saved">テンプレートを保存しました: %1$s</string>
     <string name="template_save_failed">テンプレートを保存できませんでした</string>
