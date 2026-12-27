@@ -35,6 +35,7 @@
     <string name="journal_discard_title">சேமிக்காமல் வெளியேறவா?</string>
     <string name="journal_discard_body">இந்தப் பயணத்தில் செய்த மாற்றங்கள் இழக்கப்படும்.</string>
     <string name="journal_discard_leave">வெளியேறு</string>
+    <string name="journal_delete_body">இந்தப் பயணத்தின் குறிப்புகளும் குறிச்சொற்களும் சேர்ந்து நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.</string>
     <string name="journal_discard_keep">தொடர்ந்து திருத்து</string>
     <string name="saved_tab_trips">திட்டங்கள்</string>
     <string name="packing_section">பொருள் பட்டியல்கள்</string>

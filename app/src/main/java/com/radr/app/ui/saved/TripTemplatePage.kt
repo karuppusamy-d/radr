@@ -189,8 +189,9 @@ internal fun TripTemplatePage(
         )
     }
     if (askDelete && !locked) {
-        DeleteTemplateDialog(
+        DeleteDialog(
             name = template.name,
+            body = stringResource(R.string.template_delete_body),
             onDelete = {
                 askDelete = false
                 actions.onDelete(template.id)
@@ -228,11 +229,11 @@ internal fun TemplateNameDialog(title: String, initialName: String, fixedStartTe
 }
 
 @Composable
-internal fun DeleteTemplateDialog(name: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun DeleteDialog(name: String, body: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.template_delete_title, name)) },
-        text = { DialogText(stringResource(R.string.template_delete_body)) },
+        text = { DialogText(body) },
         confirmButton = { Button(onClick = onDelete) { Text(stringResource(R.string.common_delete)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel)) } },
     )

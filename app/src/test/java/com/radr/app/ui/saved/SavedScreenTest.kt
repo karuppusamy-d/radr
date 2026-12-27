@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +43,37 @@ class SavedScreenTest {
         compose.onNodeWithContentDescription("Delete ride").assertIsEnabled()
         locked = true
         compose.onNodeWithContentDescription("Delete ride").assertIsNotEnabled()
+    }
+
+    @Test
+    fun deletingARideWithNotesOrTagsAsksFirst() {
+        val rides = listOf(ride, ride.copy(id = "note", note = "Wet road"), ride.copy(id = "tag", tags = listOf("Rain")))
+        val removed = mutableListOf<String>()
+        var locked by mutableStateOf(false)
+        compose.setContent {
+            SavedScreen(SavedTab.RIDES, emptyList(), emptyList(), null, null, rides, UnitSystem.METRIC, "", actions.copy(onRemoveRide = { removed += it }), PaddingValues(), locked = locked)
+        }
+        fun pressDelete(index: Int) = compose.onAllNodesWithContentDescription("Delete ride")[index].performClick()
+
+        pressDelete(0)
+        assertEquals(listOf("r"), removed)
+
+        for ((index, id) in listOf(1 to "note", 2 to "tag")) {
+            removed.clear()
+            pressDelete(index)
+            assertEquals(emptyList<String>(), removed)
+            compose.onNodeWithText("Cancel").performClick()
+            assertEquals(emptyList<String>(), removed)
+            pressDelete(index)
+            compose.onNodeWithText("Delete").performClick()
+            assertEquals(listOf(id), removed)
+        }
+
+        // The question closes when the rider sets off.
+        pressDelete(1)
+        compose.onNodeWithText("Delete").assertExists()
+        locked = true
+        compose.onNodeWithText("Delete").assertDoesNotExist()
     }
 
     @Test

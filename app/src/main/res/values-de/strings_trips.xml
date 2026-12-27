@@ -35,6 +35,7 @@
     <string name="journal_discard_title">Ohne Speichern verlassen?</string>
     <string name="journal_discard_body">Deine Änderungen an dieser Fahrt gehen verloren.</string>
     <string name="journal_discard_leave">Verlassen</string>
+    <string name="journal_delete_body">Notizen und Tags der Fahrt werden mitgelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="journal_discard_keep">Weiter bearbeiten</string>
     <string name="saved_tab_trips">Planung</string>
     <string name="packing_section">Packlisten</string>

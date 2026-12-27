@@ -35,6 +35,7 @@
     <string name="journal_discard_title">¿Salir sin guardar?</string>
     <string name="journal_discard_body">Se perderán tus cambios en esta ruta.</string>
     <string name="journal_discard_leave">Salir</string>
+    <string name="journal_delete_body">Las notas y etiquetas de esta ruta se eliminan con ella. No se puede deshacer.</string>
     <string name="journal_discard_keep">Seguir editando</string>
     <string name="saved_tab_trips">Viajes</string>
     <string name="packing_section">Listas de equipaje</string>

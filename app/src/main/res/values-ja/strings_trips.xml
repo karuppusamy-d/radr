@@ -35,6 +35,7 @@
     <string name="journal_discard_title">保存せずに戻りますか?</string>
     <string name="journal_discard_body">このライドへの変更は失われます。</string>
     <string name="journal_discard_leave">戻る</string>
+    <string name="journal_delete_body">このライドのメモとタグも一緒に削除されます。元に戻せません。</string>
     <string name="journal_discard_keep">編集を続ける</string>
     <string name="saved_tab_trips">旅の準備</string>
     <string name="packing_section">持ち物リスト</string>

@@ -21,7 +21,7 @@ These are road preferences. Valhalla does not score views or count bends here, a
 
 ## The shared support popup
 
-Reversing a trip, the monthly recap, the ride journal and packing lists are free. On Play builds they share one popup with **Continue free** and **See Pro** ([SupportPrompt](../app/src/main/java/com/radr/app/ui/upgrade/SupportPrompt.kt)). It appears only after the rider has what they asked for, never before, and never during a ride, on the watch, on a paid plan or in the FOSS build. **Continue free** is remembered in its own preference and ends the question for all four features, and a rider who already continued free in Theme Studio is never asked. It does not open Theme Studio or change any access. Closing the popup without an answer leaves the question open for another time, and starting a ride closes it.
+Reversing a trip, the monthly recap, the ride journal and packing lists are free. On Play builds they share one popup with **Continue free** and **See Pro** ([SupportPrompt](../app/src/main/java/com/radr/app/ui/upgrade/SupportPrompt.kt)). It appears only after the rider has what they asked for, never before, and never during a ride, on the watch, on a paid plan or in the FOSS build. **Continue free** is remembered in its own preference and ends the question for all four features, and a rider who already continued free in Theme Studio is never asked. It does not open Theme Studio or change any access. It appears at most once each time the app is opened, so closing it without an answer gives peace until then. Starting a ride closes it.
 
 ## Routing and access
 

@@ -35,6 +35,7 @@
     <string name="journal_discard_title">Uscire senza salvare?</string>
     <string name="journal_discard_body">Le modifiche a questo percorso andranno perse.</string>
     <string name="journal_discard_leave">Esci</string>
+    <string name="journal_delete_body">Le note e le etichette di questo percorso vengono eliminate insieme a esso. L\'operazione non si può annullare.</string>
     <string name="journal_discard_keep">Continua a modificare</string>
     <string name="saved_tab_trips">Viaggi</string>
     <string name="packing_section">Liste bagagli</string>

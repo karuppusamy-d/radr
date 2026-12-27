@@ -108,7 +108,7 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.LockedRideActions
 import com.radr.app.ui.saved.CreateListDialog
 import com.radr.app.ui.saved.ManagePlaceDialog
-import com.radr.app.ui.saved.DeleteTemplateDialog
+import com.radr.app.ui.saved.DeleteDialog
 import com.radr.app.ui.saved.DiscardChangesDialog
 import com.radr.app.ui.saved.EditPackingItemDialog
 import com.radr.app.ui.saved.PackingActions
@@ -364,7 +364,8 @@ internal val SCREENS: List<Screen> = buildList {
     for ((name, access) in listOf("pro" to pro, "free, used up" to free)) screen("template: $name") { TripTemplatePage(templates.first(), access, access.isPro, false, PaddingValues(), templateActions, {}) }
     screen("template: locked") { TripTemplatePage(templates.last(), pro, true, true, PaddingValues(), templateActions, {}) }
     screen("template: save", deviceOnly = true) { TemplateNameDialog(stringResource(R.string.template_save), "Mahabalipuram", stringResource(R.string.template_fixed_start, "Marina Beach"), true, { _, _ -> }, {}) }
-    screen("template: delete") { DeleteTemplateDialog("Sunday coast road", {}, {}) }
+    screen("template: delete") { DeleteDialog("Sunday coast road", stringResource(R.string.template_delete_body), {}, {}) }
+    screen("saved: delete ride with notes") { DeleteDialog("Mahabalipuram", stringResource(R.string.journal_delete_body), {}, {}) }
     for (kind in PackingKind.entries) screen("saved: packing $kind") { PackingListPage(kind, kind.original, false, PaddingValues(), PackingActions(), {}) }
     screen("saved: packing, locked") { PackingListPage(PackingKind.CYCLING, PackingKind.CYCLING.original, true, PaddingValues(), PackingActions(), {}) }
     screen("saved: packing, empty") { PackingListPage(PackingKind.CYCLING, emptyList(), false, PaddingValues(), PackingActions(), {}) }

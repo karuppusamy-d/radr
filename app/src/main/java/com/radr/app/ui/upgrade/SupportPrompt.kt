@@ -20,9 +20,9 @@ import com.radr.app.data.settings.RadrSettings
 import com.radr.app.ui.components.DialogText
 import com.radr.app.ui.components.RadrIcons
 
-// One question for all free features that ask for support. A rider who continued free here or in Theme Studio has answered it for good.
-internal fun mayAskForSupport(access: EntitlementState, settings: RadrSettings, settingsLoaded: Boolean, riding: Boolean): Boolean =
-    settingsLoaded && !riding && access.channel == DistributionChannel.PLAY && !access.isPro &&
+// One question for all free features that ask for support, at most once each time the app is opened. A rider who continued free here or in Theme Studio has answered it for good.
+internal fun mayAskForSupport(access: EntitlementState, settings: RadrSettings, settingsLoaded: Boolean, riding: Boolean, askedAlready: Boolean): Boolean =
+    settingsLoaded && !riding && !askedAlready && access.channel == DistributionChannel.PLAY && !access.isPro &&
         !settings.supportPromptAnswered && !settings.studioHonorUnlocked
 
 @Composable

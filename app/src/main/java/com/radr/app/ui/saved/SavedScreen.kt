@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -526,6 +527,7 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boole
             FilterChip(selected = tag == filter, onClick = { onTag(tag.takeIf { it != filter }) }, label = { Text(tag) })
         }
     }
+    var askDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = if (filter == null) rides else rides.filter { ride -> ride.tags.any { RideJournal.sameTag(it, filter) } }
     SurfaceGroup {
         if (rides.isEmpty()) EmptyText(stringResource(R.string.saved_empty_rides))
@@ -543,11 +545,23 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boole
                     }
                     TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx)) }
                     // Takes the notes with it, and there is no undo.
-                    IconButton(onClick = { actions.onRemoveRide(ride.id) }, enabled = !locked) {
+                    IconButton(onClick = { if (ride.note.isEmpty() && ride.tags.isEmpty()) actions.onRemoveRide(ride.id) else askDeleteId = ride.id }, enabled = !locked) {
                         Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = if (locked) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
             )
         }
+    }
+    LaunchedEffect(locked) { if (locked) askDeleteId = null }
+    rides.firstOrNull { it.id == askDeleteId }?.takeUnless { locked }?.let { ride ->
+        DeleteDialog(
+            name = ride.destinationLabel.ifBlank { stringResource(R.string.saved_ride_default_title) },
+            body = stringResource(R.string.journal_delete_body),
+            onDelete = {
+                askDeleteId = null
+                actions.onRemoveRide(ride.id)
+            },
+            onDismiss = { askDeleteId = null },
+        )
     }
 }

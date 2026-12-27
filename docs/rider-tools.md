@@ -41,7 +41,7 @@ Saved > Ride Log has a "Monthly recap" row. It shows the distance, the number of
 
 Every ride in Saved > Ride Log opens a journal page for notes and tags. Once a ride has a tag, a row of chips above the list filters past rides by it, the most used tag first.
 
-- **Stored with the ride**: `RideLogEntry` has `note` and `tags`, so they are deleted together with the ride. Older logs load without them. They stay on the phone and are never written to a GPX export.
+- **Stored with the ride**: `RideLogEntry` has `note` and `tags`, so they are deleted together with the ride. Deleting a ride that has any asks first. Older logs load without them. They stay on the phone and are never written to a GPX export.
 - **Tags**: up to 10 per ride and 24 characters each. A leading `#` and extra spaces are removed, and upper and lower case make no difference. A tag still in the text field is saved too. Notes hold up to 2000 characters.
 - **Leaving**: a page with unsaved changes asks before it closes, and looking at another tab keeps them (`JournalDraft`).
 - **Riding lock**: while moving on a ride no journal opens. One that is already open stays readable, but its fields and Save are locked. A ride cannot be deleted either, because its notes would go with it.

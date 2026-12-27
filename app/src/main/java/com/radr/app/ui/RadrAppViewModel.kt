@@ -432,9 +432,14 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     private val _supportPrompt = MutableStateFlow(false)
     val supportPrompt: StateFlow<Boolean> = _supportPrompt.asStateFlow()
 
+    // Only in memory, so a rider who closes the popup without an answer has peace until they open the app again.
+    private var askedForSupport = false
+
     // Called by the free features only once the rider has what they asked for.
     fun offerSupport() {
-        if (mayAskForSupport(entitlement.value, settings.value, settingsLoaded.value, isNavigating.value)) _supportPrompt.value = true
+        if (!mayAskForSupport(entitlement.value, settings.value, settingsLoaded.value, isNavigating.value, askedForSupport)) return
+        askedForSupport = true
+        _supportPrompt.value = true
     }
 
     fun closeSupportPrompt() {

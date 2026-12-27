@@ -35,6 +35,7 @@
     <string name="journal_discard_title">Verlaten zonder op te slaan?</string>
     <string name="journal_discard_body">Je wijzigingen aan deze rit gaan verloren.</string>
     <string name="journal_discard_leave">Verlaten</string>
+    <string name="journal_delete_body">De notities en tags van deze rit worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="journal_discard_keep">Verder bewerken</string>
     <string name="saved_tab_trips">Reizen</string>
     <string name="packing_section">Paklijsten</string>

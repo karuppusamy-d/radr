@@ -35,6 +35,7 @@
     <string name="journal_discard_title">Quitter sans enregistrer ?</string>
     <string name="journal_discard_body">Vos modifications sur ce trajet seront perdues.</string>
     <string name="journal_discard_leave">Quitter</string>
+    <string name="journal_delete_body">Les notes et étiquettes de ce trajet sont supprimées avec lui. Cette action est irréversible.</string>
     <string name="journal_discard_keep">Continuer la modification</string>
     <string name="saved_tab_trips">Voyages</string>
     <string name="packing_section">Listes de bagages</string>

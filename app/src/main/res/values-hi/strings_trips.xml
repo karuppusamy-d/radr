@@ -35,6 +35,7 @@
     <string name="journal_discard_title">सहेजे बिना बाहर जाएँ?</string>
     <string name="journal_discard_body">इस सवारी में किए गए बदलाव खो जाएँगे।</string>
     <string name="journal_discard_leave">बाहर जाएँ</string>
+    <string name="journal_delete_body">इस सवारी के नोट और टैग भी साथ में हट जाएँगे। इसे वापस नहीं लाया जा सकता।</string>
     <string name="journal_discard_keep">संपादन जारी रखें</string>
     <string name="saved_tab_trips">यात्राएँ</string>
     <string name="packing_section">सामान की सूचियाँ</string>
