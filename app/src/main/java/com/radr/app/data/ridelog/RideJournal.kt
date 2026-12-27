@@ -1,5 +1,7 @@
 package com.radr.app.data.ridelog
 
+import com.radr.app.data.storage.cleanLine
+import com.radr.app.data.storage.cutTo
 import java.util.Locale
 
 // The rules for what a rider writes on a finished ride, shared by the store and the editor.
@@ -7,12 +9,11 @@ object RideJournal {
     const val MAX_NOTE_CHARS = 2_000
     const val MAX_TAG_CHARS = 24
     const val MAX_TAGS = 10
-    private val SPACES = Regex("\\s+")
 
-    fun cleanNote(note: String): String = note.trim().cut(MAX_NOTE_CHARS)
+    fun cleanNote(note: String): String = note.trim().cutTo(MAX_NOTE_CHARS)
 
     // Riders type "#rain" out of habit, and it must be the same tag as "rain".
-    fun cleanTag(tag: String): String = tag.trim().trimStart('#').trim().replace(SPACES, " ").cut(MAX_TAG_CHARS).trim()
+    fun cleanTag(tag: String): String = tag.trim().trimStart('#').cleanLine(MAX_TAG_CHARS)
 
     fun cleanTags(tags: List<String>): List<String> = tags.map(::cleanTag).filter { it.isNotEmpty() }.distinctBy(::key).take(MAX_TAGS)
 
@@ -23,7 +24,4 @@ object RideJournal {
         rides.flatMap { it.tags }.groupBy(::key).values.sortedWith(compareByDescending<List<String>> { it.size }.thenBy { key(it.first()) }).map { it.first() }
 
     private fun key(tag: String): String = tag.lowercase(Locale.ROOT)
-
-    // Never leaves half an emoji at the end.
-    private fun String.cut(max: Int): String = take(max).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
 }

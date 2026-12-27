@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.radr.app.R
 import com.radr.app.data.storage.JsonFileStore
+import com.radr.app.data.storage.cleanLine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -123,6 +124,6 @@ class PackingListStore(
         const val MAX_LABEL_CHARS = 60
         private const val FILE_NAME = "packing_lists.json"
 
-        fun cleanLabel(label: String): String = label.trim().replace(Regex("\\s+"), " ").take(MAX_LABEL_CHARS).trim()
+        fun cleanLabel(label: String): String = label.cleanLine(MAX_LABEL_CHARS)
     }
 }

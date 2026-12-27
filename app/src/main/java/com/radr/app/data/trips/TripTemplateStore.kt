@@ -6,6 +6,8 @@ import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.data.storage.JsonFileStore
+import com.radr.app.data.storage.cleanLine
+import com.radr.app.data.storage.cutTo
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.RouteAvoid
@@ -150,14 +152,14 @@ class TripTemplateStore(
         private const val FILE_NAME = "trip_templates.json"
         private val COPY_NUMBER = Regex(" \\((\\d+)\\)$")
 
-        fun cleanName(name: String): String = name.trim().replace(Regex("\\s+"), " ").take(MAX_NAME_CHARS).trim()
+        fun cleanName(name: String): String = name.cleanLine(MAX_NAME_CHARS)
 
         // "Coast" becomes "Coast (2)", which needs no translation.
         internal fun copyName(name: String, taken: Set<String>): String {
             val base = name.replace(COPY_NUMBER, "")
             return generateSequence(2) { it + 1 }
                 .map { " ($it)" }
-                .map { base.take(MAX_NAME_CHARS - it.length).trimEnd() + it }
+                .map { base.cutTo(MAX_NAME_CHARS - it.length).trimEnd() + it }
                 .first { it !in taken }
         }
     }

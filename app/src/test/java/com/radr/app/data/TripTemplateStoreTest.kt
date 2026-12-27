@@ -74,6 +74,9 @@ class TripTemplateStoreTest {
         val copy = TripTemplateStore.copyName(long, setOf(long))
         assertEquals(TripTemplateStore.MAX_NAME_CHARS, copy.length)
         assertTrue(copy.endsWith(" (2)"))
+
+        val emoji = String(Character.toChars(0x1F3CD))
+        assertEquals("x".repeat(TripTemplateStore.MAX_NAME_CHARS - 1), TripTemplateStore.cleanName("x".repeat(TripTemplateStore.MAX_NAME_CHARS - 1) + emoji))
     }
 
     @Test

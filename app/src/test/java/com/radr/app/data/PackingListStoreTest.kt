@@ -84,6 +84,9 @@ class PackingListStoreTest {
         store.rename(PackingKind.CYCLING, "HELMET", " ")
         assertFalse("nothing changed, so nothing is written", file.exists())
 
+        val emoji = String(Character.toChars(0x1F3CD))
+        assertEquals("x".repeat(PackingListStore.MAX_LABEL_CHARS - 1), PackingListStore.cleanLabel("x".repeat(PackingListStore.MAX_LABEL_CHARS - 1) + emoji))
+
         repeat(PackingListStore.MAX_ITEMS + 5) { store.add(PackingKind.CYCLING, "Item $it") }
         assertEquals(PackingListStore.MAX_ITEMS, store.items(PackingKind.CYCLING).size)
     }
