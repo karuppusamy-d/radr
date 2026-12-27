@@ -737,6 +737,12 @@ fun RadrApp(
                                 onRemoveRide = library::removeRide,
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                                 onRecapSeen = app::offerSupport,
+                                onSaveJournal = { id, note, tags, onSaved ->
+                                    if (app.mayUseControls()) library.saveJournal(id, note, tags) {
+                                        onSaved()
+                                        app.offerSupport()
+                                    }
+                                },
                             ),
                             contentPadding = innerPadding,
                             ridesDroppedThrough = ridesDroppedThrough,

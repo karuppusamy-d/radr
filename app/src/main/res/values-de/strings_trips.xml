@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr behält die letzten %1$s Fahrten, daher können Fahrten aus diesem Monat fehlen.</string>
     <string name="recap_cd_previous">Vorheriger Monat</string>
     <string name="recap_cd_next">Nächster Monat</string>
+    <string name="journal_title">Fahrtentagebuch</string>
+    <string name="journal_cd_open">Notizen und Tags</string>
+    <string name="journal_note_label">Notizen</string>
+    <string name="journal_note_hint">Straße, Wetter, lohnende Stopps...</string>
+    <string name="journal_tags_label">Tags</string>
+    <string name="journal_tag_new">Neuer Tag</string>
+    <string name="journal_tag_add">Hinzufügen</string>
+    <string name="journal_tag_remove">Tag %1$s entfernen</string>
+    <string name="journal_tags_used">Tags aus anderen Fahrten</string>
+    <string name="journal_tags_full">Eine Fahrt kann bis zu %1$s Tags haben.</string>
+    <string name="journal_private">Notizen und Tags bleiben auf diesem Handy. Sie sind nicht im GPX-Export enthalten.</string>
+    <string name="journal_save">Tagebuch speichern</string>
+    <string name="journal_filter_all">Alle Tags</string>
+    <string name="journal_saved">Tagebuch gespeichert</string>
+    <string name="journal_save_failed">Tagebuch konnte nicht gespeichert werden</string>
+    <string name="journal_discard_title">Ohne Speichern verlassen?</string>
+    <string name="journal_discard_body">Deine Änderungen an dieser Fahrt gehen verloren.</string>
+    <string name="journal_discard_leave">Verlassen</string>
+    <string name="journal_discard_keep">Weiter bearbeiten</string>
 </resources>

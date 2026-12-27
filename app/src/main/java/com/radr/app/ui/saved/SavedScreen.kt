@@ -1,5 +1,6 @@
 package com.radr.app.ui.saved
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +48,7 @@ import com.radr.app.R
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPlaceList
+import com.radr.app.data.ridelog.RideJournal
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.components.ButtonLabel
@@ -79,6 +82,7 @@ data class SavedActions(
     val onOpenAccount: () -> Unit,
     // Called once the rider is done with a recap.
     val onRecapSeen: () -> Unit = {},
+    val onSaveJournal: (rideId: String, note: String, tags: List<String>, onSaved: () -> Unit) -> Unit = { _, _, _, _ -> },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +103,9 @@ fun SavedScreen(
     // While moving on a ride, nothing new opens. A page that is already open stays readable.
     locked: Boolean = false,
 ) {
+    // Kept above the pages, so the list is as the rider left it when they come back.
+    val listScroll = rememberScrollState()
+    var chosenTag by rememberSaveable { mutableStateOf<String?>(null) }
     var showRecap by rememberSaveable { mutableStateOf(false) }
     if (showRecap) {
         SavedPage(
@@ -110,6 +117,21 @@ fun SavedScreen(
             contentPadding = contentPadding,
             modifier = modifier,
         ) { RideRecapPage(rides, ridesDroppedThrough, units) }
+        return
+    }
+    var journalRideId by rememberSaveable { mutableStateOf<String?>(null) }
+    val journalRide = journalRideId?.let { id -> rides.firstOrNull { it.id == id } }
+    if (journalRide != null) {
+        RideJournalPage(
+            ride = journalRide,
+            knownTags = remember(rides) { RideJournal.tagsOf(rides) },
+            units = units,
+            locked = locked,
+            contentPadding = contentPadding,
+            onSave = { note, tags -> actions.onSaveJournal(journalRide.id, note, tags) { journalRideId = null } },
+            onBack = { journalRideId = null },
+            modifier = modifier,
+        )
         return
     }
     Column(modifier = modifier.fillMaxSize()) {
@@ -125,13 +147,13 @@ fun SavedScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(listScroll)
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (tab) {
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
-                SavedTab.RIDES -> RidesTab(rides, units, locked, actions, onOpenRecap = { showRecap = true })
+                SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { journalRideId = it })
             }
         }
     }
@@ -142,7 +164,7 @@ fun SavedScreen(
 @Composable
 internal fun SavedPage(title: String, onBack: () -> Unit, contentPadding: PaddingValues, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     BackHandler(onBack = onBack)
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             title = { Text(title, fontWeight = FontWeight.SemiBold) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
@@ -417,8 +439,16 @@ internal fun ManagePlaceDialog(
     )
 }
 
+internal fun rideSubtitle(context: Context, ride: RideLogEntry, units: UnitSystem): String = context.getString(
+    R.string.saved_ride_subtitle,
+    RadrFormat.rideDate(context, ride.startedAtEpochMs),
+    RadrFormat.distance(context, ride.distanceMeters, units),
+    RadrFormat.duration(context, (ride.durationSeconds + 59) / 60),
+    context.getString(if (ride.riderProfile == RiderProfile.BICYCLE) R.string.saved_profile_bike else R.string.saved_profile_moto),
+)
+
 @Composable
-private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, onOpenRecap: () -> Unit) {
+private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, chosenTag: String?, onTag: (String?) -> Unit, onOpenRecap: () -> Unit, onOpenJournal: (String) -> Unit) {
     val context = LocalContext.current
     if (rides.isNotEmpty()) SurfaceGroup {
         RadrListItem(
@@ -428,19 +458,33 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boole
             onClick = onOpenRecap.takeUnless { locked },
         )
     }
+    val tags = remember(rides) { RideJournal.tagsOf(rides) }
+    // A tag taken off its last ride would leave an empty list with no chip to clear it.
+    val filter = chosenTag?.let { chosen -> tags.firstOrNull { RideJournal.sameTag(it, chosen) } }
+    if (tags.isNotEmpty()) Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = filter == null, onClick = { onTag(null) }, label = { Text(stringResource(R.string.journal_filter_all)) })
+        tags.forEach { tag ->
+            FilterChip(selected = tag == filter, onClick = { onTag(tag.takeIf { it != filter }) }, label = { Text(tag) })
+        }
+    }
+    val shown = if (filter == null) rides else rides.filter { ride -> ride.tags.any { RideJournal.sameTag(it, filter) } }
     SurfaceGroup {
         if (rides.isEmpty()) EmptyText(stringResource(R.string.saved_empty_rides))
-        rides.forEachIndexed { index, ride ->
+        shown.forEachIndexed { index, ride ->
             if (index > 0) GroupDivider()
-            val profile = stringResource(if (ride.riderProfile == RiderProfile.BICYCLE) R.string.saved_profile_bike else R.string.saved_profile_moto)
-            val date = RadrFormat.rideDate(context, ride.startedAtEpochMs)
-            val distance = RadrFormat.distance(context, ride.distanceMeters, units)
-            val duration = RadrFormat.duration(context, (ride.durationSeconds + 59) / 60)
+            val details = rideSubtitle(context, ride, units)
             RadrListItem(
                 title = ride.destinationLabel.ifBlank { stringResource(R.string.saved_ride_default_title) },
-                subtitle = stringResource(R.string.saved_ride_subtitle, date, distance, duration, profile),
+                subtitle = if (ride.tags.isEmpty()) details else details + "\n" + ride.tags.joinToString(", "),
                 leadingIcon = RadrIcons.Clock,
+                onClick = { onOpenJournal(ride.id) }.takeUnless { locked },
                 trailing = {
+                    IconButton(onClick = { onOpenJournal(ride.id) }, enabled = !locked) {
+                        Icon(RadrIcons.Edit, contentDescription = stringResource(R.string.journal_cd_open))
+                    }
                     TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx)) }
                     IconButton(onClick = { actions.onRemoveRide(ride.id) }) {
                         Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = MaterialTheme.colorScheme.onSurfaceVariant)

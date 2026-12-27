@@ -37,6 +37,9 @@ data class RideLogEntry(
     val destinationLabel: String,
     val encodedTrack: String? = null,
     val pointCount: Int = 0,
+    // Written by the rider after the ride, and never part of an export.
+    val note: String = "",
+    val tags: List<String> = emptyList(),
 ) {
     fun trackPoints(): List<GeoPoint> {
         val encoded = encodedTrack ?: return emptyList()
@@ -93,6 +96,15 @@ class RideLogStore(
             val all = (listOf(entry) + state.value.filterNot { it.id == entry.id }).sortedByDescending { it.startedAtEpochMs }
             persistLocked(all.take(MAX_ENTRIES), listOfNotNull(dropped.value, all.getOrNull(MAX_ENTRIES)?.startedAtEpochMs).maxOrNull())
         }
+    }
+
+    // False when the ride is gone, for example because the rider deleted it.
+    suspend fun setJournal(id: String, note: String, tags: List<String>): Boolean = mutex.withLock {
+        ensureLoadedLocked()
+        val ride = state.value.firstOrNull { it.id == id } ?: return@withLock false
+        val changed = ride.copy(note = RideJournal.cleanNote(note), tags = RideJournal.cleanTags(tags))
+        if (changed != ride) persistLocked(state.value.map { if (it.id == id) changed else it })
+        true
     }
 
     suspend fun remove(id: String) {

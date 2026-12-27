@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr पिछली %1$s सवारियाँ रखता है, इसलिए इस महीने की कुछ सवारियाँ छूट सकती हैं।</string>
     <string name="recap_cd_previous">पिछला महीना</string>
     <string name="recap_cd_next">अगला महीना</string>
+    <string name="journal_title">सवारी डायरी</string>
+    <string name="journal_cd_open">नोट और टैग</string>
+    <string name="journal_note_label">नोट</string>
+    <string name="journal_note_hint">सड़क, मौसम, रुकने लायक जगहें...</string>
+    <string name="journal_tags_label">टैग</string>
+    <string name="journal_tag_new">नया टैग</string>
+    <string name="journal_tag_add">जोड़ें</string>
+    <string name="journal_tag_remove">%1$s टैग हटाएँ</string>
+    <string name="journal_tags_used">दूसरी सवारियों के टैग</string>
+    <string name="journal_tags_full">एक सवारी में अधिकतम %1$s टैग हो सकते हैं।</string>
+    <string name="journal_private">नोट और टैग इसी फ़ोन पर रहते हैं। ये GPX निर्यात में शामिल नहीं होते।</string>
+    <string name="journal_save">डायरी सहेजें</string>
+    <string name="journal_filter_all">सभी टैग</string>
+    <string name="journal_saved">डायरी सहेजी गई</string>
+    <string name="journal_save_failed">डायरी सहेजी नहीं जा सकी</string>
+    <string name="journal_discard_title">सहेजे बिना बाहर जाएँ?</string>
+    <string name="journal_discard_body">इस सवारी में किए गए बदलाव खो जाएँगे।</string>
+    <string name="journal_discard_leave">बाहर जाएँ</string>
+    <string name="journal_discard_keep">संपादन जारी रखें</string>
 </resources>

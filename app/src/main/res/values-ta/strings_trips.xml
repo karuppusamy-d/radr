@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr கடைசி %1$s பயணங்களை மட்டுமே வைத்திருக்கும், எனவே இந்த மாதப் பயணங்கள் சில விடுபட்டிருக்கலாம்.</string>
     <string name="recap_cd_previous">முந்தைய மாதம்</string>
     <string name="recap_cd_next">அடுத்த மாதம்</string>
+    <string name="journal_title">பயண நாட்குறிப்பு</string>
+    <string name="journal_cd_open">குறிப்புகள், குறிச்சொற்கள்</string>
+    <string name="journal_note_label">குறிப்புகள்</string>
+    <string name="journal_note_hint">சாலை, வானிலை, நிறுத்த வேண்டிய இடங்கள்...</string>
+    <string name="journal_tags_label">குறிச்சொற்கள்</string>
+    <string name="journal_tag_new">புதிய குறிச்சொல்</string>
+    <string name="journal_tag_add">சேர்</string>
+    <string name="journal_tag_remove">%1$s குறிச்சொல்லை அகற்று</string>
+    <string name="journal_tags_used">பிற பயணங்களின் குறிச்சொற்கள்</string>
+    <string name="journal_tags_full">ஒரு பயணத்திற்கு அதிகபட்சம் %1$s குறிச்சொற்கள்.</string>
+    <string name="journal_private">குறிப்புகளும் குறிச்சொற்களும் இந்த ஃபோனிலேயே இருக்கும். GPX ஏற்றுமதியில் சேராது.</string>
+    <string name="journal_save">நாட்குறிப்பைச் சேமி</string>
+    <string name="journal_filter_all">அனைத்துக் குறிச்சொற்கள்</string>
+    <string name="journal_saved">நாட்குறிப்பு சேமிக்கப்பட்டது</string>
+    <string name="journal_save_failed">நாட்குறிப்பைச் சேமிக்க முடியவில்லை</string>
+    <string name="journal_discard_title">சேமிக்காமல் வெளியேறவா?</string>
+    <string name="journal_discard_body">இந்தப் பயணத்தில் செய்த மாற்றங்கள் இழக்கப்படும்.</string>
+    <string name="journal_discard_leave">வெளியேறு</string>
+    <string name="journal_discard_keep">தொடர்ந்து திருத்து</string>
 </resources>

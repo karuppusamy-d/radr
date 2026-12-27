@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr guarda las últimas %1$s rutas, así que pueden faltar rutas de este mes.</string>
     <string name="recap_cd_previous">Mes anterior</string>
     <string name="recap_cd_next">Mes siguiente</string>
+    <string name="journal_title">Diario de ruta</string>
+    <string name="journal_cd_open">Notas y etiquetas</string>
+    <string name="journal_note_label">Notas</string>
+    <string name="journal_note_hint">Carretera, tiempo, paradas que merecen la pena...</string>
+    <string name="journal_tags_label">Etiquetas</string>
+    <string name="journal_tag_new">Nueva etiqueta</string>
+    <string name="journal_tag_add">Añadir</string>
+    <string name="journal_tag_remove">Quitar la etiqueta %1$s</string>
+    <string name="journal_tags_used">Etiquetas de otras rutas</string>
+    <string name="journal_tags_full">Una ruta puede tener hasta %1$s etiquetas.</string>
+    <string name="journal_private">Las notas y etiquetas se quedan en este teléfono. No se incluyen al exportar GPX.</string>
+    <string name="journal_save">Guardar diario</string>
+    <string name="journal_filter_all">Todas las etiquetas</string>
+    <string name="journal_saved">Diario guardado</string>
+    <string name="journal_save_failed">No se pudo guardar el diario</string>
+    <string name="journal_discard_title">¿Salir sin guardar?</string>
+    <string name="journal_discard_body">Se perderán tus cambios en esta ruta.</string>
+    <string name="journal_discard_leave">Salir</string>
+    <string name="journal_discard_keep">Seguir editando</string>
 </resources>

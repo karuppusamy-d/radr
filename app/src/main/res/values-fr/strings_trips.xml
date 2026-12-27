@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr garde les %1$s derniers trajets : il peut en manquer pour ce mois.</string>
     <string name="recap_cd_previous">Mois précédent</string>
     <string name="recap_cd_next">Mois suivant</string>
+    <string name="journal_title">Journal de trajet</string>
+    <string name="journal_cd_open">Notes et étiquettes</string>
+    <string name="journal_note_label">Notes</string>
+    <string name="journal_note_hint">Route, météo, arrêts à retenir...</string>
+    <string name="journal_tags_label">Étiquettes</string>
+    <string name="journal_tag_new">Nouvelle étiquette</string>
+    <string name="journal_tag_add">Ajouter</string>
+    <string name="journal_tag_remove">Retirer l\'étiquette %1$s</string>
+    <string name="journal_tags_used">Étiquettes d\'autres trajets</string>
+    <string name="journal_tags_full">Un trajet peut avoir jusqu\'à %1$s étiquettes.</string>
+    <string name="journal_private">Les notes et étiquettes restent sur ce téléphone. Elles ne figurent pas dans l\'export GPX.</string>
+    <string name="journal_save">Enregistrer le journal</string>
+    <string name="journal_filter_all">Toutes les étiquettes</string>
+    <string name="journal_saved">Journal enregistré</string>
+    <string name="journal_save_failed">Impossible d\'enregistrer le journal</string>
+    <string name="journal_discard_title">Quitter sans enregistrer ?</string>
+    <string name="journal_discard_body">Vos modifications sur ce trajet seront perdues.</string>
+    <string name="journal_discard_leave">Quitter</string>
+    <string name="journal_discard_keep">Continuer la modification</string>
 </resources>

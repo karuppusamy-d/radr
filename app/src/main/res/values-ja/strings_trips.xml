@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radrは直近%1$s件のライドを保存するため、この月の一部が含まれていない可能性があります。</string>
     <string name="recap_cd_previous">前の月</string>
     <string name="recap_cd_next">次の月</string>
+    <string name="journal_title">ライド日記</string>
+    <string name="journal_cd_open">メモとタグ</string>
+    <string name="journal_note_label">メモ</string>
+    <string name="journal_note_hint">道、天気、立ち寄りたい場所など</string>
+    <string name="journal_tags_label">タグ</string>
+    <string name="journal_tag_new">新しいタグ</string>
+    <string name="journal_tag_add">追加</string>
+    <string name="journal_tag_remove">タグ「%1$s」を外す</string>
+    <string name="journal_tags_used">ほかのライドのタグ</string>
+    <string name="journal_tags_full">1つのライドに付けられるタグは%1$s個までです。</string>
+    <string name="journal_private">メモとタグはこのスマホにのみ保存され、GPXの書き出しには含まれません。</string>
+    <string name="journal_save">日記を保存</string>
+    <string name="journal_filter_all">すべてのタグ</string>
+    <string name="journal_saved">日記を保存しました</string>
+    <string name="journal_save_failed">日記を保存できませんでした</string>
+    <string name="journal_discard_title">保存せずに戻りますか?</string>
+    <string name="journal_discard_body">このライドへの変更は失われます。</string>
+    <string name="journal_discard_leave">戻る</string>
+    <string name="journal_discard_keep">編集を続ける</string>
 </resources>

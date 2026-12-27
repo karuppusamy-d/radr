@@ -178,6 +178,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun removePin(id: String) = guarded(R.string.lib_err_remove_place) { container.savedPins.remove(id) }
 
+    fun saveJournal(id: String, note: String, tags: List<String>, onSaved: () -> Unit) = guarded(R.string.journal_save_failed) {
+        val saved = container.rideLog.setJournal(id, note, tags)
+        notify(localized().getString(if (saved) R.string.journal_saved else R.string.journal_save_failed))
+        if (saved) onSaved()
+    }
+
     fun removeRide(id: String) = guarded(R.string.lib_err_remove_ride) { container.rideLog.remove(id) }
 
     fun importGpx(uri: Uri) = guarded(R.string.lib_err_gpx_import) { savePlaces(readGpx(uri)) }

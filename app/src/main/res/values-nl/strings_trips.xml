@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr bewaart de laatste %1$s ritten, dus ritten uit deze maand kunnen ontbreken.</string>
     <string name="recap_cd_previous">Vorige maand</string>
     <string name="recap_cd_next">Volgende maand</string>
+    <string name="journal_title">Ritdagboek</string>
+    <string name="journal_cd_open">Notities en tags</string>
+    <string name="journal_note_label">Notities</string>
+    <string name="journal_note_hint">Weg, weer, stops die de moeite waard zijn...</string>
+    <string name="journal_tags_label">Tags</string>
+    <string name="journal_tag_new">Nieuwe tag</string>
+    <string name="journal_tag_add">Toevoegen</string>
+    <string name="journal_tag_remove">Tag %1$s verwijderen</string>
+    <string name="journal_tags_used">Tags van andere ritten</string>
+    <string name="journal_tags_full">Een rit kan maximaal %1$s tags hebben.</string>
+    <string name="journal_private">Notities en tags blijven op deze telefoon. Ze zitten niet in een GPX-export.</string>
+    <string name="journal_save">Dagboek opslaan</string>
+    <string name="journal_filter_all">Alle tags</string>
+    <string name="journal_saved">Dagboek opgeslagen</string>
+    <string name="journal_save_failed">Dagboek opslaan mislukt</string>
+    <string name="journal_discard_title">Verlaten zonder op te slaan?</string>
+    <string name="journal_discard_body">Je wijzigingen aan deze rit gaan verloren.</string>
+    <string name="journal_discard_leave">Verlaten</string>
+    <string name="journal_discard_keep">Verder bewerken</string>
 </resources>

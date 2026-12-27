@@ -31,6 +31,7 @@ import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPlaceList
+import com.radr.app.data.ridelog.RideJournal
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.BatterySaverLayout
@@ -102,6 +103,8 @@ import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.LockedRideActions
 import com.radr.app.ui.saved.CreateListDialog
 import com.radr.app.ui.saved.ManagePlaceDialog
+import com.radr.app.ui.saved.DiscardChangesDialog
+import com.radr.app.ui.saved.RideJournalPage
 import com.radr.app.ui.saved.RideRecapPage
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedPage
@@ -313,6 +316,17 @@ internal val SCREENS: List<Screen> = buildList {
         val ride = RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")
         SavedScreen(tab, listOf(home, work, cafe), lists, home, work, listOf(ride), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
     }
+    for (locked in listOf(false, true)) screen("saved: journal locked=$locked") {
+        val ride = RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", note = "Wet", tags = listOf("Rain", "Hills"))
+        RideJournalPage(ride, listOf("Rain", "Coast"), UnitSystem.METRIC, locked, PaddingValues(), { _, _ -> }, {})
+    }
+    screen("saved: journal, full") {
+        RideJournalPage(RideLogEntry("r", 0L, 0L, 1, 1, RiderProfile.BICYCLE, "Beach", tags = List(RideJournal.MAX_TAGS) { "T$it" }), emptyList(), UnitSystem.METRIC, false, PaddingValues(), { _, _ -> }, {})
+    }
+    screen("saved: rides by tag") {
+        SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", tags = listOf("Rain"))), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
+    }
+    screen("leave without saving") { DiscardChangesDialog({}, {}) }
     screen("saved: recap") {
         val ride = RideLogEntry("r", 1_780_000_000_000L, 1_780_003_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")
         SavedPage(stringResource(R.string.recap_title), {}, PaddingValues()) { RideRecapPage(listOf(ride), ride.startedAtEpochMs, UnitSystem.METRIC, nowEpochMs = ride.startedAtEpochMs) }

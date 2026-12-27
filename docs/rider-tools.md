@@ -36,3 +36,12 @@ Saved > Ride Log has a "Monthly recap" row. It shows the distance, the number of
 - **Source**: only the ride log on the phone. A ride counts for the month it started in, in the time zone of the phone. Replays are never logged, and a deleted ride leaves the totals.
 - **Elapsed time** runs from the start to the end of each ride, stops included, because that is what the log records. The page says so.
 - **Missing rides**: the log keeps the last 200 rides. `RideLogStore` records the start of the newest ride it had to drop, and the recap warns for that month and earlier ones. A full log written before this field existed is treated as if its oldest month could be incomplete.
+
+## Ride journal
+
+Every ride in Saved > Ride Log opens a journal page for notes and tags. Once a ride has a tag, a row of chips above the list filters past rides by it, the most used tag first.
+
+- **Stored with the ride**: `RideLogEntry` has `note` and `tags`, so they are deleted together with the ride. Older logs load without them. They stay on the phone and are never written to a GPX export.
+- **Tags**: up to 10 per ride and 24 characters each. A leading `#` and extra spaces are removed, and upper and lower case make no difference. A tag still in the text field is saved too. Notes hold up to 2000 characters.
+- **Leaving**: a page with unsaved changes asks before it closes.
+- **Riding lock**: while moving on a ride no journal opens. One that is already open stays readable, but its fields and Save are locked.

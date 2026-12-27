@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr conserva gli ultimi %1$s percorsi, quindi alcuni di questo mese potrebbero mancare.</string>
     <string name="recap_cd_previous">Mese precedente</string>
     <string name="recap_cd_next">Mese successivo</string>
+    <string name="journal_title">Diario del percorso</string>
+    <string name="journal_cd_open">Note ed etichette</string>
+    <string name="journal_note_label">Note</string>
+    <string name="journal_note_hint">Strada, meteo, soste da ricordare...</string>
+    <string name="journal_tags_label">Etichette</string>
+    <string name="journal_tag_new">Nuova etichetta</string>
+    <string name="journal_tag_add">Aggiungi</string>
+    <string name="journal_tag_remove">Rimuovi l\'etichetta %1$s</string>
+    <string name="journal_tags_used">Etichette di altri percorsi</string>
+    <string name="journal_tags_full">Un percorso può avere fino a %1$s etichette.</string>
+    <string name="journal_private">Note ed etichette restano su questo telefono. Non fanno parte dell\'esportazione GPX.</string>
+    <string name="journal_save">Salva diario</string>
+    <string name="journal_filter_all">Tutte le etichette</string>
+    <string name="journal_saved">Diario salvato</string>
+    <string name="journal_save_failed">Impossibile salvare il diario</string>
+    <string name="journal_discard_title">Uscire senza salvare?</string>
+    <string name="journal_discard_body">Le modifiche a questo percorso andranno perse.</string>
+    <string name="journal_discard_leave">Esci</string>
+    <string name="journal_discard_keep">Continua a modificare</string>
 </resources>

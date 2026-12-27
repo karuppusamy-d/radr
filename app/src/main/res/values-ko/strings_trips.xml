@@ -17,4 +17,23 @@
     <string name="recap_incomplete">Radr는 최근 %1$s개의 라이드만 보관하므로 이 달의 일부 라이드가 빠졌을 수 있습니다.</string>
     <string name="recap_cd_previous">이전 달</string>
     <string name="recap_cd_next">다음 달</string>
+    <string name="journal_title">라이드 일지</string>
+    <string name="journal_cd_open">메모 및 태그</string>
+    <string name="journal_note_label">메모</string>
+    <string name="journal_note_hint">도로, 날씨, 들를 만한 곳...</string>
+    <string name="journal_tags_label">태그</string>
+    <string name="journal_tag_new">새 태그</string>
+    <string name="journal_tag_add">추가</string>
+    <string name="journal_tag_remove">%1$s 태그 제거</string>
+    <string name="journal_tags_used">다른 라이드의 태그</string>
+    <string name="journal_tags_full">라이드 하나에 태그를 최대 %1$s개까지 달 수 있습니다.</string>
+    <string name="journal_private">메모와 태그는 이 휴대전화에만 저장되며 GPX 내보내기에 포함되지 않습니다.</string>
+    <string name="journal_save">일지 저장</string>
+    <string name="journal_filter_all">모든 태그</string>
+    <string name="journal_saved">일지를 저장했습니다</string>
+    <string name="journal_save_failed">일지를 저장하지 못했습니다</string>
+    <string name="journal_discard_title">저장하지 않고 나갈까요?</string>
+    <string name="journal_discard_body">이 라이드의 변경 사항이 사라집니다.</string>
+    <string name="journal_discard_leave">나가기</string>
+    <string name="journal_discard_keep">계속 편집</string>
 </resources>

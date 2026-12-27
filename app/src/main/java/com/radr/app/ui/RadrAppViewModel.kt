@@ -361,6 +361,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         if (isMotionLocked.value) _lockedPrompts.tryEmit(Unit)
     }
 
+    // For screens without the unlock card of Explore. Says why nothing happened.
+    fun mayUseControls(): Boolean {
+        if (isMotionLocked.value) notify(localized().getString(R.string.ride_locked_while_riding))
+        return !isMotionLocked.value
+    }
+
     private var searchJob: Job? = null
 
     // The text already sent online, so pressing Search twice does not use up a second request.
