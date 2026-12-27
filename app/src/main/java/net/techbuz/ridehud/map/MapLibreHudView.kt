@@ -395,14 +395,14 @@ fun MapLibreHudView(
     LaunchedEffect(style, spec.overlays) { style?.let { MapStyleRuntime.applyOverlays(it, spec.overlays) } }
     LaunchedEffect(style, routeGeometry) { style?.let { MapStyleRuntime.setRoute(it, routeGeometry) } }
     LaunchedEffect(style, destinationPin) {
-        style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_DESTINATION, listOfNotNull(destinationPin)) }
+        style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_DESTINATION, listOfNotNull(destinationPin)) }
     }
     LaunchedEffect(style, stopPins) { style?.let { MapStyleRuntime.setStops(it, stopPins) } }
-    LaunchedEffect(style, resultPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_RESULTS, resultPins) } }
+    LaunchedEffect(style, resultPins) { style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_RESULTS, resultPins) } }
     LaunchedEffect(style, selectedPin) {
-        style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SELECTED, listOfNotNull(selectedPin)) }
+        style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_SELECTED, listOfNotNull(selectedPin)) }
     }
-    LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RadrMapLayers.SOURCE_SAVED_PINS, savedPins) } }
+    LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
     LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
 

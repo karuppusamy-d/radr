@@ -104,7 +104,7 @@ class OpenFreeMapTiles(
         const val TILE_JSON_URL = "https://tiles.openfreemap.org/planet"
         const val MAX_ZOOM = 14
         // .invalid never resolves (RFC 2606), so a request that skips this gate cannot reach a stranger's server.
-        private const val LOCAL_HOST = "tiles.radr.invalid"
+        private const val LOCAL_HOST = "tiles.ridehud.invalid"
         const val TEMPLATE = "https://$LOCAL_HOST/openfreemap/{z}/{x}/{y}.pbf"
         private const val TEMPLATE_MAX_AGE_MS = 24L * 60 * 60 * 1000
         private const val TEMPLATE_MIN_AGE_MS = 10L * 60 * 1000

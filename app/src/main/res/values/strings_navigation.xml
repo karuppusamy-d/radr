@@ -117,13 +117,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">Idle</string>
-    <string name="nav_status_active">Radr navigation active</string>
+    <string name="nav_status_active">RideHud navigation active</string>
     <string name="nav_status_free_roam_active">Watch Free-Roam Map active</string>
     <string name="nav_status_perm_required">Fine location permission required</string>
     <string name="nav_status_perm_required_free_roam">Fine location permission required for watch free-roam map</string>
     <string name="nav_status_perm_revoked">Location permission revoked</string>
-    <string name="nav_status_open_radr">Open Radr to start navigation</string>
-    <string name="nav_status_open_radr_free_roam">Open Radr to start watch free-roam map</string>
+    <string name="nav_status_open_ridehud">Open RideHud to start navigation</string>
+    <string name="nav_status_open_ridehud_free_roam">Open RideHud to start watch free-roam map</string>
     <string name="nav_status_waiting_gps_fix">Waiting for GPS fix (%1$s)</string>
     <string name="nav_status_off_route">Off route - %1$s</string>
     <string name="nav_status_looking_for_route">looking for a new route</string>
@@ -136,7 +136,7 @@
     <string name="nav_notice_rerouting">rerouting</string>
     <string name="nav_notice_no_new_route">no new route yet: %1$s</string>
     <string name="nav_notice_no_route_short">no route</string>
-    <string name="nav_notice_need_gps_skip_stop">Radr needs a GPS fix before it can skip a stop.</string>
+    <string name="nav_notice_need_gps_skip_stop">RideHud needs a GPS fix before it can skip a stop.</string>
     <string name="nav_notice_skip_stop_failed">Could not skip %1$s. %2$s</string>
     <string name="nav_notice_no_route_found">No route found.</string>
     <string name="nav_notice_already_arrived">This ride has already arrived.</string>
@@ -145,7 +145,7 @@
         <item quantity="one">A trip can have up to %1$d stop.</item>
         <item quantity="other">A trip can have up to %1$d stops.</item>
     </plurals>
-    <string name="nav_notice_need_gps_add_stop">Radr needs a GPS fix before it can add a stop.</string>
+    <string name="nav_notice_need_gps_add_stop">RideHud needs a GPS fix before it can add a stop.</string>
     <string name="nav_notice_ride_ended">The ride has ended.</string>
     <string name="nav_notice_add_stop_failed">Could not add %1$s. %2$s</string>
     <string name="nav_added_stop">Added as stop %1$s</string>
@@ -178,11 +178,11 @@
     <!-- Incoming GPX -->
     <string name="gpx_default_name">GPX</string>
     <string name="gpx_track_end_suffix">%1$s (track end)</string>
-    <string name="gpx_summary_inexact">Radr cannot follow this file\'s exact line. It can plan its own route to the end, %1$s.</string>
-    <string name="gpx_summary_single">Radr can plan a route to %1$s.</string>
+    <string name="gpx_summary_inexact">RideHud cannot follow this file\'s exact line. It can plan its own route to the end, %1$s.</string>
+    <string name="gpx_summary_single">RideHud can plan a route to %1$s.</string>
     <plurals name="gpx_summary_multi">
-        <item quantity="one">%1$d place. Radr can plan its own route through it, ending at %2$s.</item>
-        <item quantity="other">%1$d places. Radr can plan its own route through them, ending at %2$s.</item>
+        <item quantity="one">%1$d place. RideHud can plan its own route through it, ending at %2$s.</item>
+        <item quantity="other">%1$d places. RideHud can plan its own route through them, ending at %2$s.</item>
     </plurals>
     <string name="gpx_effect_ends_ride">That ends your current ride.</string>
     <string name="gpx_effect_uses_trial">Planning can use one of your free online requests for this month.</string>
@@ -193,8 +193,8 @@
 
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
-        <item quantity="one">Radr plans up to %1$d stop, so the others were left out.</item>
-        <item quantity="other">Radr plans up to %1$d stops, so the others were left out.</item>
+        <item quantity="one">RideHud plans up to %1$d stop, so the others were left out.</item>
+        <item quantity="other">RideHud plans up to %1$d stops, so the others were left out.</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">%1$d stop was left out, because the link does not say where it is.</item>
@@ -206,11 +206,11 @@
     </plurals>
     <string name="incoming_shared_location">Shared location</string>
     <string name="incoming_short_link_error">This short link hides its location. Paste the address or coordinates instead.</string>
-    <string name="incoming_unreadable_link_error">Radr could not find a place in that link.</string>
+    <string name="incoming_unreadable_link_error">RideHud could not find a place in that link.</string>
     <string name="incoming_received_locked">Shared place received. It opens when you stop.</string>
-    <string name="incoming_unreadable_share">Radr could not find a place in that share.</string>
+    <string name="incoming_unreadable_share">RideHud could not find a place in that share.</string>
     <string name="incoming_short_link_title">This link hides its location</string>
-    <string name="incoming_short_link_body">Only the map service knows where a short link leads. Copy the address or coordinates from the place instead, then paste them into Radr\'s search.</string>
+    <string name="incoming_short_link_body">Only the map service knows where a short link leads. Copy the address or coordinates from the place instead, then paste them into RideHud\'s search.</string>
     <string name="incoming_shared_place_title">Shared place</string>
     <string name="incoming_effect_ends_ride">Going there ends your current ride.</string>
     <string name="incoming_effect_keeps_riding">Your ride goes on until you pick a search result.</string>

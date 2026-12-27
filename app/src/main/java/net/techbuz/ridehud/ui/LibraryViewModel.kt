@@ -114,7 +114,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
-    // Sticky state survives cold-start intent handling before RadrApp starts collecting.
+    // Sticky state survives cold-start intent handling before RideHudApp starts collecting.
     private val _openAccountPending = MutableStateFlow(false)
     val openAccountPending: StateFlow<Boolean> = _openAccountPending.asStateFlow()
 
@@ -209,8 +209,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         notify(
             when (result) {
                 is TemplateResult.Saved -> ctx.getString(R.string.template_saved, result.template.name)
-                is TemplateResult.Full -> ctx.getString(R.string.template_full, RadrFormat.formatInt(result.count, AppLocales.effectiveLocale(ctx)))
-                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_body, RadrFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(ctx)))
+                is TemplateResult.Full -> ctx.getString(R.string.template_full, RideHudFormat.formatInt(result.count, AppLocales.effectiveLocale(ctx)))
+                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_body, RideHudFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(ctx)))
                 TemplateResult.Invalid -> ctx.getString(R.string.template_save_failed)
             },
         )
@@ -275,7 +275,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         pendingExportId = rideId
         // Invariant timestamp keeps exported filenames ASCII-safe across locales.
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(entry.startedAtEpochMs))
-        return "radr-ride-$stamp.gpx"
+        return "ridehud-ride-$stamp.gpx"
     }
 
     fun exportPendingRide(uri: Uri) = guarded(R.string.lib_err_gpx_export) {
@@ -445,7 +445,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _openAccountPending.value = false
     }
 
-    // Handles deep links from Firebase verification and password reset emails inside Radr.
+    // Handles deep links from Firebase verification and password reset emails inside RideHud.
     fun handleAuthActionUri(rawUri: String?): Boolean {
         val parsed = AuthActionLinkParser.parseIncomingIntentUri(rawUri, BuildConfig.FIREBASE_AUTH_DOMAIN) ?: return false
         val code = parsed.oobCode
@@ -630,9 +630,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         fun AccountState.toSummary(): AccountSummary = AccountSummary(
             initials = if (isSignedIn) initials else null,
             title = when {
-                isSignedIn -> displayName ?: email ?: "Radr rider"
+                isSignedIn -> displayName ?: email ?: "RideHud rider"
                 isGuest -> "Guest Mode"
-                else -> "Sign in to Radr"
+                else -> "Sign in to RideHud"
             },
             subtitle = when {
                 isSignedIn -> email.orEmpty()

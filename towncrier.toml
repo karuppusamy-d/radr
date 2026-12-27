@@ -1,6 +1,6 @@
 # Release notes for the phone and watch apps. One file per pull request in changelog.d/; tools/release/release.py folds them into CHANGELOG.md.
 [tool.towncrier]
-name = "Radr"
+name = "RideHud"
 directory = "changelog.d"
 filename = "CHANGELOG.md"
 start_string = "<!-- towncrier release notes start -->\n"

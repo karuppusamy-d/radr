@@ -6,7 +6,7 @@ object SidecarConstants {
     const val MAX_ROAD_NAME_CHARS: Int = 48
 
     // Marks the phone's ride notifications, which the watch app replaces with its own.
-    const val RIDE_NOTIFICATION_BRIDGE_TAG: String = "radr_ride"
+    const val RIDE_NOTIFICATION_BRIDGE_TAG: String = "ridehud_ride"
 
     // From this speed, the phone locks typing and the watch locks its menus.
     const val MOTION_LOCK_SPEED_KMH: Int = 8
@@ -25,24 +25,24 @@ object SidecarConstants {
 }
 
 object SidecarPaths {
-    const val PREFIX: String = "/radr/v1/"
+    const val PREFIX: String = "/ridehud/v1/"
 
     // Durable state sent over DataClient.
-    const val ROUTE: String = "/radr/v1/route"
-    const val SESSION: String = "/radr/v1/session"
-    const val NAV_SNAPSHOT: String = "/radr/v1/nav_snapshot"
-    const val SETTINGS: String = "/radr/v1/settings"
-    const val CORRIDOR: String = "/radr/v1/corridor"
-    const val THEME_TOKENS: String = "/radr/v1/theme_tokens"
+    const val ROUTE: String = "/ridehud/v1/route"
+    const val SESSION: String = "/ridehud/v1/session"
+    const val NAV_SNAPSHOT: String = "/ridehud/v1/nav_snapshot"
+    const val SETTINGS: String = "/ridehud/v1/settings"
+    const val CORRIDOR: String = "/ridehud/v1/corridor"
+    const val THEME_TOKENS: String = "/ridehud/v1/theme_tokens"
 
     // Ephemeral live ticks and commands sent over MessageClient.
-    const val NAV: String = "/radr/v1/nav"
-    const val CMD: String = "/radr/v1/cmd"
-    const val ACK: String = "/radr/v1/ack"
-    const val SYNC: String = "/radr/v1/sync"
+    const val NAV: String = "/ridehud/v1/nav"
+    const val CMD: String = "/ridehud/v1/cmd"
+    const val ACK: String = "/ridehud/v1/ack"
+    const val SYNC: String = "/ridehud/v1/sync"
 }
 
 object SidecarCapabilities {
-    const val PHONE: String = "radr_phone_v1"
-    const val WATCH: String = "radr_watch_v1"
+    const val PHONE: String = "ridehud_phone_v1"
+    const val WATCH: String = "ridehud_watch_v1"
 }

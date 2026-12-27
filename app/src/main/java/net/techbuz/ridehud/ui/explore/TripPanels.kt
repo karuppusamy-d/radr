@@ -62,18 +62,18 @@ import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
 import net.techbuz.ridehud.data.navigation.allowedFor
 import net.techbuz.ridehud.data.navigation.requiresPro
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.domain.navigation.DROPPED_PIN
 import net.techbuz.ridehud.domain.navigation.MAX_STOPS
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.stopLetter
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.RoutePlanState
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.ChoiceGroup
 import net.techbuz.ridehud.ui.components.FitRow
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.i18n.descriptionRes
 import net.techbuz.ridehud.ui.i18n.joinWithAnd
 import net.techbuz.ridehud.ui.i18n.labelRes
@@ -103,9 +103,9 @@ internal fun TripCard(plan: RoutePlanState, onOpen: (RouteStop) -> Unit, onEdit:
                 TripRow({ DestinationBadge() }, endLabel, end?.let { { onOpen(it) } })
             }
             if (plan.stops.isEmpty()) {
-                IconButton(onClick = onAddStop, enabled = plan.canAddStop) { Icon(RadrIcons.Plus, contentDescription = stringResource(R.string.trip_cd_search_stop)) }
+                IconButton(onClick = onAddStop, enabled = plan.canAddStop) { Icon(RideHudIcons.Plus, contentDescription = stringResource(R.string.trip_cd_search_stop)) }
             } else {
-                IconButton(onClick = onEdit, enabled = canEdit) { Icon(RadrIcons.Edit, contentDescription = stringResource(R.string.stop_editor_title)) }
+                IconButton(onClick = onEdit, enabled = canEdit) { Icon(RideHudIcons.Edit, contentDescription = stringResource(R.string.stop_editor_title)) }
             }
         }
     }
@@ -165,7 +165,7 @@ internal data class TripActions(
 internal fun TripSummary(
     plan: RoutePlanState,
     entitlement: EntitlementState,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     actions: TripActions,
     modifier: Modifier = Modifier,
     startFirst: Boolean = false,
@@ -194,8 +194,8 @@ internal fun TripSummary(
                         plan.isRouting -> stringResource(R.string.trip_finding_route)
                         meters != null -> stringResource(
                             R.string.trip_duration_distance,
-                            RadrFormat.duration(context, RadrFormat.previewMinutes(meters, plan.profile)),
-                            RadrFormat.distance(context, meters, settings.unitSystem),
+                            RideHudFormat.duration(context, RideHudFormat.previewMinutes(meters, plan.profile)),
+                            RideHudFormat.distance(context, meters, settings.unitSystem),
                         )
                         else -> stringResource(R.string.trip_no_route)
                     },
@@ -205,7 +205,7 @@ internal fun TripSummary(
                 val arrival = meters?.let {
                     stringResource(
                         R.string.trip_arrive_about,
-                        RadrFormat.clock(context, System.currentTimeMillis() + RadrFormat.previewMinutes(it, plan.profile) * 60_000L),
+                        RideHudFormat.clock(context, System.currentTimeMillis() + RideHudFormat.previewMinutes(it, plan.profile) * 60_000L),
                     )
                 }
                 val line = plan.error ?: when {
@@ -219,11 +219,11 @@ internal fun TripSummary(
                 }
             }
             if (minimized) {
-                IconButton(onClick = { onMinimize(false) }) { Icon(RadrIcons.ChevronUp, contentDescription = resizeLabel) }
+                IconButton(onClick = { onMinimize(false) }) { Icon(RideHudIcons.ChevronUp, contentDescription = resizeLabel) }
             } else IconButton(onClick = actions.onOptions) {
-                BadgedBox(badge = { if (avoidText != null) Badge() }) { Icon(RadrIcons.Options, contentDescription = stringResource(R.string.trip_options_title)) }
+                BadgedBox(badge = { if (avoidText != null) Badge() }) { Icon(RideHudIcons.Options, contentDescription = stringResource(R.string.trip_options_title)) }
             }
-            IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.trip_cd_close)) }
+            IconButton(onClick = actions.onClose) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.trip_cd_close)) }
         }
         if (startFirst && !minimized) TripButtons(plan, entitlement, actions)
         if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -297,18 +297,18 @@ private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, act
     FitRow(
         trailing = {
             FilledTonalIconButton(onClick = actions.onShare, enabled = plan.destination != null, modifier = Modifier.size(52.dp)) {
-                Icon(RadrIcons.Share, contentDescription = stringResource(R.string.share_trip_title))
+                Icon(RideHudIcons.Share, contentDescription = stringResource(R.string.share_trip_title))
             }
         },
     ) {
-        SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, { actions.onStart(true) }, enabled = plan.canStart(entitlement))
-        SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, primary = false, enabled = plan.canAddStop)
+        SheetButton(stringResource(R.string.place_action_start), RideHudIcons.Navigation, { actions.onStart(true) }, enabled = plan.canStart(entitlement))
+        SheetButton(stringResource(R.string.place_action_add_stop), RideHudIcons.Plus, actions.onAddStop, primary = false, enabled = plan.canAddStop)
     }
     FitRow {
-        TextButton(onClick = actions.onReverse, enabled = plan.canReverse) { ButtonLabel(stringResource(R.string.trip_reverse), RadrIcons.Swap) }
+        TextButton(onClick = actions.onReverse, enabled = plan.canReverse) { ButtonLabel(stringResource(R.string.trip_reverse), RideHudIcons.Swap) }
         val save = stringResource(R.string.template_save)
         TextButton(onClick = actions.onSaveTemplate, enabled = plan.destination != null && !plan.isAddingStop) {
-            ButtonLabel(if (actions.templateNeedsPro) stringResource(R.string.trip_style_pro, save) else save, RadrIcons.Bookmark)
+            ButtonLabel(if (actions.templateNeedsPro) stringResource(R.string.trip_style_pro, save) else save, RideHudIcons.Bookmark)
         }
     }
 }
@@ -331,8 +331,8 @@ private fun ProfilePicker(profile: RiderProfile, onProfile: (RiderProfile) -> Un
         options = listOf(RiderProfile.MOTORCYCLE, RiderProfile.BICYCLE),
         selected = profile,
         onSelect = onProfile,
-        label = { RadrFormat.profile(context, it) },
-        icon = { if (it == RiderProfile.MOTORCYCLE) RadrIcons.Motorcycle else RadrIcons.Bicycle },
+        label = { RideHudFormat.profile(context, it) },
+        icon = { if (it == RiderProfile.MOTORCYCLE) RideHudIcons.Motorcycle else RideHudIcons.Bicycle },
     )
 }
 

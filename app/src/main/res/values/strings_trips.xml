@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">What you just used is free and stays free. Riders who choose Radr Pro help to pay for the maps and the work behind it.\n\nChoose Continue free and you will not be asked again.</string>
+    <string name="support_prompt_body">What you just used is free and stays free. Riders who choose RideHud Pro help to pay for the maps and the work behind it.\n\nChoose Continue free and you will not be asked again.</string>
     <string name="support_prompt_continue">Continue free</string>
     <string name="support_prompt_see_pro">See Pro</string>
     <string name="trip_reverse">Reverse the trip</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">Elapsed time</string>
     <string name="recap_empty">No rides recorded in this month.</string>
     <string name="recap_note">Time runs from the start to the end of each ride, stops included. Deleted rides and replays are not counted.</string>
-    <string name="recap_incomplete">Radr keeps the last %1$s rides, so rides from this month may be missing.</string>
+    <string name="recap_incomplete">RideHud keeps the last %1$s rides, so rides from this month may be missing.</string>
     <string name="recap_cd_previous">Previous month</string>
     <string name="recap_cd_next">Next month</string>
     <string name="journal_title">Ride journal</string>
@@ -76,21 +76,21 @@
     <string name="template_section">Trip templates</string>
     <string name="template_empty">No templates yet. Plan a trip in Explore, then choose \"Save as template\".</string>
     <string name="template_pro_title">Save more trips</string>
-    <string name="template_pro_body">Free includes %1$s templates, which you can open, rename and delete. More need Radr Pro.</string>
+    <string name="template_pro_body">Free includes %1$s templates, which you can open, rename and delete. More need RideHud Pro.</string>
     <string name="template_save">Save as template</string>
     <string name="template_fixed_start">Always start from %1$s</string>
     <string name="template_fixed_start_here">Always start where this trip starts now</string>
     <string name="template_fixed_start_hint">When off, the trip starts wherever you are when you open it.</string>
     <string name="template_saved">Saved template: %1$s</string>
     <string name="template_save_failed">Could not save the template</string>
-    <string name="template_full">You have %1$s templates, the most Radr can keep. Delete one first.</string>
+    <string name="template_full">You have %1$s templates, the most RideHud can keep. Delete one first.</string>
     <string name="template_plan">Plan this trip</string>
-    <string name="template_plan_note">Radr plans the route again with your current maps, so it can differ from last time.</string>
+    <string name="template_plan_note">RideHud plans the route again with your current maps, so it can differ from last time.</string>
     <string name="template_rename">Rename</string>
     <string name="template_duplicate">Duplicate</string>
     <string name="template_delete_title">Delete %1$s?</string>
     <string name="template_delete_body">The template is removed from this phone. You cannot undo this.</string>
     <string name="template_end_ride">End your ride before you open a template</string>
     <string name="template_style_unavailable">%1$s is not part of your plan, so this trip is planned as %2$s.</string>
-    <string name="template_option_unknown">This version of Radr does not know every option in this template. Check the vehicle and ride style.</string>
+    <string name="template_option_unknown">This version of RideHud does not know every option in this template. Check the vehicle and ride style.</string>
 </resources>

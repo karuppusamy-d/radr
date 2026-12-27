@@ -9,8 +9,8 @@ import net.techbuz.ridehud.data.settings.DEFAULT_MAP_OVERLAYS
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -250,11 +250,11 @@ class BatterySaverPolicyTest {
         val stopTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
             .copy(roadName = "Tea stall", remainingDistanceMeters = 5_000)
 
-        val open = buildSaverCopy(context, stopTick, RadrSettings(), hiddenDestination = null, locked = false)
+        val open = buildSaverCopy(context, stopTick, RideHudSettings(), hiddenDestination = null, locked = false)
         assertEquals("Arrive at stop", open.shortAction)
         assertEquals("Tea stall", open.streetLine)
 
-        val locked = buildSaverCopy(context, stopTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val locked = buildSaverCopy(context, stopTick, RideHudSettings(), hiddenDestination = "Home Base", locked = true)
         assertEquals("Arrive at stop", locked.shortAction)
         assertEquals("Arrive at stop", locked.instruction)
         assertEquals("Arrive at stop", locked.streetLine)
@@ -264,12 +264,12 @@ class BatterySaverPolicyTest {
     fun `locked saver copy redacts destination name on arrival and destination-named roads`() {
         val arriveTick = tick(maneuver = ManeuverType.ARRIVE, modifier = ManeuverModifier.NONE, distanceMeters = 40)
             .copy(roadName = "Home Base")
-        val lockedArrive = buildSaverCopy(context, arriveTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val lockedArrive = buildSaverCopy(context, arriveTick, RideHudSettings(), hiddenDestination = "Home Base", locked = true)
         assertFalse(lockedArrive.instruction.contains("Home Base", ignoreCase = true))
         assertFalse(lockedArrive.streetLine.contains("Home Base", ignoreCase = true))
 
         val streetTick = tick(maneuver = ManeuverType.TURN_LEFT, distanceMeters = 80).copy(roadName = "Home Base")
-        val lockedStreet = buildSaverCopy(context, streetTick, RadrSettings(), hiddenDestination = "Home Base", locked = true)
+        val lockedStreet = buildSaverCopy(context, streetTick, RideHudSettings(), hiddenDestination = "Home Base", locked = true)
         assertFalse(lockedStreet.instruction.contains("Home Base", ignoreCase = true))
         assertFalse(lockedStreet.streetLine.contains("Home Base", ignoreCase = true))
     }
@@ -279,7 +279,7 @@ class BatterySaverPolicyTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
             File(tmp.root, "battery_saver_settings_only.preferences_pb")
         }
-        val repo = RadrPreferencesRepository(dataStore)
+        val repo = RideHudPreferencesRepository(dataStore)
         assertFalse(repo.settings.first().batterySaverPrompted)
         repo.setBatterySaverDelay(BatterySaverDelay.SECONDS_15)
         val after = repo.settings.first()
@@ -289,7 +289,7 @@ class BatterySaverPolicyTest {
 
     @Test
     fun `dim map moves ten times a second unless the rider picks another speed`() = runTest {
-        val repo = RadrPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "dim_motion.preferences_pb") })
+        val repo = RideHudPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "dim_motion.preferences_pb") })
         assertEquals(DimMapMotion.TEN_PER_SECOND, repo.settings.first().dimMapMotion)
         repo.setDimMapMotion(DimMapMotion.ONCE_PER_SECOND)
         assertEquals(DimMapMotion.ONCE_PER_SECOND, repo.settings.first().dimMapMotion)
@@ -367,7 +367,7 @@ class BatterySaverPolicyTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) {
             File(tmp.root, "battery_saver.preferences_pb")
         }
-        val repo = RadrPreferencesRepository(dataStore)
+        val repo = RideHudPreferencesRepository(dataStore)
         val initial = repo.settings.first()
         assertEquals(BatterySaverDelay.OFF, initial.batterySaverDelay)
         assertEquals(BatterySaverLayout.WIREFRAME_MAP, initial.batterySaverLayout)

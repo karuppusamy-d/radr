@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-internal class Receipt(val productId: String, val tier: RadrTier, val token: String, val pending: Boolean)
+internal class Receipt(val productId: String, val tier: RideHudTier, val token: String, val pending: Boolean)
 
 internal interface PlayStore {
     var onUpdate: (PurchaseStatus) -> Unit
@@ -99,7 +99,7 @@ internal class GooglePlayStore(
                     Purchase.PurchaseState.PURCHASED -> false
                     else -> return@mapNotNull null
                 }
-                val tier = if (type == ProductType.SUBS) RadrTier.PRO_SUBSCRIPTION else RadrTier.PRO_LIFETIME
+                val tier = if (type == ProductType.SUBS) RideHudTier.PRO_SUBSCRIPTION else RideHudTier.PRO_LIFETIME
                 Receipt(id, tier, purchase.purchaseToken, pending)
             }
         }
@@ -129,7 +129,7 @@ internal class GooglePlayStore(
             phase.recurrenceMode != ProductDetails.RecurrenceMode.INFINITE_RECURRING
         ) return@mapNotNull null
         val offer = StoreOffer(
-            product.productId, RadrTier.PRO_SUBSCRIPTION, phase.formattedPrice, phase.billingPeriod, plan.basePlanId,
+            product.productId, RideHudTier.PRO_SUBSCRIPTION, phase.formattedPrice, phase.billingPeriod, plan.basePlanId,
         )
         Option(offer, product, plan.offerToken)
     }
@@ -137,7 +137,7 @@ internal class GooglePlayStore(
     private fun oneTime(product: ProductDetails) = product.oneTimePurchaseOfferDetailsList.orEmpty()
         .filter { it.offerId == null && it.rentalDetails == null && it.preorderDetails == null }
         .take(1).map {
-            Option(StoreOffer(product.productId, RadrTier.PRO_LIFETIME, it.formattedPrice), product, it.offerToken)
+            Option(StoreOffer(product.productId, RideHudTier.PRO_LIFETIME, it.formattedPrice), product, it.offerToken)
         }
 
     override suspend fun offers() = options().map { it.offer }

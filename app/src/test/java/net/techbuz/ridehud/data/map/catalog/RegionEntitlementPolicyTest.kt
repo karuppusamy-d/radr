@@ -2,7 +2,7 @@ package net.techbuz.ridehud.data.map.catalog
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,20 +10,20 @@ import org.junit.Test
 class RegionEntitlementPolicyTest {
 
     private val freeState = EntitlementState(
-        tier = RadrTier.FREE,
+        tier = RideHudTier.FREE,
         channel = DistributionChannel.FOSS,
         billingAvailable = false,
         freeRegionQuota = 2,
     )
 
     private val proSubState = EntitlementState(
-        tier = RadrTier.PRO_SUBSCRIPTION,
+        tier = RideHudTier.PRO_SUBSCRIPTION,
         channel = DistributionChannel.PLAY,
         billingAvailable = true,
     )
 
     private val proLifetimeState = EntitlementState(
-        tier = RadrTier.PRO_LIFETIME,
+        tier = RideHudTier.PRO_LIFETIME,
         channel = DistributionChannel.PLAY,
         billingAvailable = true,
     )

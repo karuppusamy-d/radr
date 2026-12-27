@@ -36,14 +36,14 @@ import net.techbuz.ridehud.data.trips.TripTemplateStore
 import net.techbuz.ridehud.domain.navigation.isDroppedPinLabel
 import net.techbuz.ridehud.domain.navigation.stopLetter
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.RoutePlanState
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.SyncBadge
@@ -97,22 +97,22 @@ internal fun TemplatesSection(templates: List<TripTemplate>, entitlement: Entitl
             if (index > 0) GroupDivider()
             val end = template.destination.title(context)
             val stops = template.stops.map { it.title(context) }
-            RadrListItem(
+            RideHudListItem(
                 title = template.name,
                 subtitle = lockedOr(
                     locked,
                     if (stops.isEmpty()) end else end + "\n" + pluralStringResource(R.plurals.trip_stops_summary, stops.size, stops.size, stops.joinToString()),
                 ),
-                leadingIcon = RadrIcons.Directions,
+                leadingIcon = RideHudIcons.Directions,
                 onClick = { onOpen(template) }.takeUnless { locked },
             )
         }
         if (!entitlement.mayAddTemplate(templates.size) && onOpenPlans != null) {
             GroupDivider()
-            RadrListItem(
+            RideHudListItem(
                 title = stringResource(R.string.template_pro_title),
-                subtitle = lockedOr(locked, stringResource(R.string.template_pro_body, RadrFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(context)))),
-                leadingIcon = RadrIcons.Star,
+                subtitle = lockedOr(locked, stringResource(R.string.template_pro_body, RideHudFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(context)))),
+                leadingIcon = RideHudIcons.Star,
                 onClick = onOpenPlans.takeUnless { locked },
                 trailing = { SyncBadge(stringResource(R.string.badge_pro), SyncTone.QUEUED) },
             )
@@ -137,13 +137,13 @@ internal fun TripTemplatePage(
 
     SavedPage(title = template.name, onBack = onBack, contentPadding = contentPadding, modifier = modifier) {
         SurfaceGroup {
-            RadrListItem(title = template.start?.title(context) ?: stringResource(R.string.explore_your_location), leading = { StartBadge() })
+            RideHudListItem(title = template.start?.title(context) ?: stringResource(R.string.explore_your_location), leading = { StartBadge() })
             template.stops.forEachIndexed { index, stop ->
                 GroupDivider()
-                RadrListItem(title = stop.title(context), leading = { LetterBadge(stopLetter(index)) })
+                RideHudListItem(title = stop.title(context), leading = { LetterBadge(stopLetter(index)) })
             }
             GroupDivider()
-            RadrListItem(title = template.destination.title(context), leading = { DestinationBadge() })
+            RideHudListItem(title = template.destination.title(context), leading = { DestinationBadge() })
         }
         val vehicle = template.riderProfile
         if (vehicle != null) {
@@ -152,15 +152,15 @@ internal fun TripTemplatePage(
                 if (it.allowedFor(vehicle, entitlement) == it) label else stringResource(R.string.trip_style_pro, label)
             }
             SurfaceGroup {
-                RadrListItem(
-                    title = RadrFormat.profile(context, vehicle),
+                RideHudListItem(
+                    title = RideHudFormat.profile(context, vehicle),
                     subtitle = listOfNotNull(style, avoidSummary(context, template.avoid, vehicle)).joinToString("\n").ifEmpty { null },
-                    leadingIcon = if (vehicle == RiderProfile.MOTORCYCLE) RadrIcons.Motorcycle else RadrIcons.Bicycle,
+                    leadingIcon = if (vehicle == RiderProfile.MOTORCYCLE) RideHudIcons.Motorcycle else RideHudIcons.Bicycle,
                 )
             }
         }
         Button(onClick = { actions.onPlan(template) }, enabled = !locked, modifier = Modifier.fillMaxWidth()) {
-            ButtonLabel(stringResource(R.string.template_plan), RadrIcons.Directions)
+            ButtonLabel(stringResource(R.string.template_plan), RideHudIcons.Directions)
         }
         Text(lockedOr(locked, stringResource(R.string.template_plan_note)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FitRow {

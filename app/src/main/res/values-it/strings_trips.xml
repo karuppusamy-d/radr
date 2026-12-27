@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">Quello che hai appena usato è gratuito e lo resterà. Chi sceglie Radr Pro aiuta a pagare le mappe e il lavoro che c\'è dietro.\n\nScegli Continua gratis e non ti verrà più chiesto.</string>
+    <string name="support_prompt_body">Quello che hai appena usato è gratuito e lo resterà. Chi sceglie RideHud Pro aiuta a pagare le mappe e il lavoro che c\'è dietro.\n\nScegli Continua gratis e non ti verrà più chiesto.</string>
     <string name="support_prompt_continue">Continua gratis</string>
     <string name="support_prompt_see_pro">Scopri Pro</string>
     <string name="trip_reverse">Inverti il percorso</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">Tempo trascorso</string>
     <string name="recap_empty">Nessun percorso registrato in questo mese.</string>
     <string name="recap_note">Il tempo va dall\'inizio alla fine di ogni percorso, soste comprese. I percorsi eliminati e i replay non sono conteggiati.</string>
-    <string name="recap_incomplete">Radr conserva gli ultimi %1$s percorsi, quindi alcuni di questo mese potrebbero mancare.</string>
+    <string name="recap_incomplete">RideHud conserva gli ultimi %1$s percorsi, quindi alcuni di questo mese potrebbero mancare.</string>
     <string name="recap_cd_previous">Mese precedente</string>
     <string name="recap_cd_next">Mese successivo</string>
     <string name="journal_title">Diario del percorso</string>
@@ -76,7 +76,7 @@
     <string name="template_section">Modelli di percorso</string>
     <string name="template_empty">Nessun modello. Pianifica un percorso in Esplora e scegli \"Salva come modello\".</string>
     <string name="template_pro_title">Salva altri percorsi</string>
-    <string name="template_pro_body">Il piano gratuito include %1$s modelli, che puoi aprire, rinominare ed eliminare. Per averne altri serve Radr Pro.</string>
+    <string name="template_pro_body">Il piano gratuito include %1$s modelli, che puoi aprire, rinominare ed eliminare. Per averne altri serve RideHud Pro.</string>
     <string name="template_save">Salva come modello</string>
     <string name="template_fixed_start">Parti sempre da %1$s</string>
     <string name="template_fixed_start_here">Parti sempre da dove inizia ora questo percorso</string>
@@ -85,12 +85,12 @@
     <string name="template_save_failed">Impossibile salvare il modello</string>
     <string name="template_full">Hai %1$s modelli, il massimo possibile. Eliminane prima uno.</string>
     <string name="template_plan">Pianifica questo percorso</string>
-    <string name="template_plan_note">Radr ricalcola il percorso con le mappe attuali, quindi può essere diverso dall\'ultima volta.</string>
+    <string name="template_plan_note">RideHud ricalcola il percorso con le mappe attuali, quindi può essere diverso dall\'ultima volta.</string>
     <string name="template_rename">Rinomina</string>
     <string name="template_duplicate">Duplica</string>
     <string name="template_delete_title">Eliminare %1$s?</string>
     <string name="template_delete_body">Il modello viene rimosso da questo telefono. L\'operazione non si può annullare.</string>
     <string name="template_end_ride">Termina la corsa prima di aprire un modello</string>
     <string name="template_style_unavailable">%1$s non è incluso nel tuo piano, quindi il percorso è calcolato come %2$s.</string>
-    <string name="template_option_unknown">Questa versione di Radr non conosce tutte le opzioni del modello. Controlla veicolo e stile.</string>
+    <string name="template_option_unknown">Questa versione di RideHud non conosce tutte le opzioni del modello. Controlla veicolo e stile.</string>
 </resources>

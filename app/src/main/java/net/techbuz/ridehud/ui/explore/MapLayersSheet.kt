@@ -60,13 +60,13 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.MapLayerPreset
 import net.techbuz.ridehud.data.settings.MapOverlay
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.ui.components.TextWithTrailing
 import net.techbuz.ridehud.ui.components.TileGrid
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SyncBadge
 import net.techbuz.ridehud.ui.components.SyncTone
@@ -79,11 +79,11 @@ import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.collectLatest
 
 private val DETAILS: List<Triple<MapOverlay, Int, ImageVector>> = listOf(
-    Triple(MapOverlay.POIS, R.string.map_layers_detail_pois, RadrIcons.Fuel),
-    Triple(MapOverlay.LABELS, R.string.map_layers_detail_labels, RadrIcons.Names),
-    Triple(MapOverlay.HAZARDS, R.string.map_layers_detail_hazards, RadrIcons.Hazard),
-    Triple(MapOverlay.BIKE_LANES, R.string.map_layers_detail_bike_lanes, RadrIcons.Bicycle),
-    Triple(MapOverlay.PMTILES_BOUNDS, R.string.map_layers_detail_offline_areas, RadrIcons.Frame),
+    Triple(MapOverlay.POIS, R.string.map_layers_detail_pois, RideHudIcons.Fuel),
+    Triple(MapOverlay.LABELS, R.string.map_layers_detail_labels, RideHudIcons.Names),
+    Triple(MapOverlay.HAZARDS, R.string.map_layers_detail_hazards, RideHudIcons.Hazard),
+    Triple(MapOverlay.BIKE_LANES, R.string.map_layers_detail_bike_lanes, RideHudIcons.Bicycle),
+    Triple(MapOverlay.PMTILES_BOUNDS, R.string.map_layers_detail_offline_areas, RideHudIcons.Frame),
 )
 
 // File-local mappers avoid symbol collisions with SettingsLabels in the shared i18n package.
@@ -118,7 +118,7 @@ private val SHEET_HEIGHT = 540.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MapLayersSheet(
-    settings: RadrSettings,
+    settings: RideHudSettings,
     studio: ThemeStudioState,
     watch: WatchPresence,
     showProBadgeForStudio: Boolean,
@@ -169,15 +169,15 @@ private fun navigationBarHeight() = WindowInsets.navigationBars.asPaddingValues(
 @Composable
 private fun SheetTitle(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null) {
     Row(Modifier.padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.map_layers_cd_back)) }
+        if (onBack != null) IconButton(onClick = onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.map_layers_cd_back)) }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-        IconButton(onClick = onDismiss) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.map_layers_cd_close)) }
+        IconButton(onClick = onDismiss) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.map_layers_cd_close)) }
     }
 }
 
 @Composable
 private fun LayerList(
-    settings: RadrSettings,
+    settings: RideHudSettings,
     studio: ThemeStudioState,
     watch: WatchPresence,
     showProBadgeForStudio: Boolean,
@@ -194,24 +194,24 @@ private fun LayerList(
     Column(Modifier.verticalScroll(scroll).padding(bottom = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val inset = Modifier.padding(horizontal = 16.dp)
         SectionHeading(stringResource(R.string.map_layers_show_on_map), inset)
-        val details: List<DetailTile> = listOf(DetailTile(stringResource(R.string.map_layers_detail_3d), RadrIcons.Cube, settings.camera3d, actions.onToggleCamera)) +
+        val details: List<DetailTile> = listOf(DetailTile(stringResource(R.string.map_layers_detail_3d), RideHudIcons.Cube, settings.camera3d, actions.onToggleCamera)) +
             DETAILS.map { (overlay, labelRes, icon) -> DetailTile(stringResource(labelRes), icon, overlay in settings.mapOverlays) { actions.onToggleOverlay(overlay) } }
         TileGrid(inset.fillMaxWidth()) { details.forEach { DetailTileCard(it) } }
         val phoneKey = studio.keyInUse(ThemeTarget.PHONE, settings.mapBaseStyle)
         val phoneLabel = if (phoneKey == null) stringResource(R.string.map_layers_preset_colors) else studio.phoneActiveTokens.label
         ThemeStrip(ThemeTarget.PHONE, stringResource(R.string.map_layers_phone_map), phoneLabel, studio, phoneKey, settings.hudStyle, actions, onShowAll)
         if (watch == WatchPresence.NEVER) {
-            RadrListItem(stringResource(R.string.map_layers_watch_theme), subtitle = stringResource(R.string.map_layers_no_watch_subtitle), leadingIcon = RadrIcons.Watch, onClick = { onShowAll(ThemeTarget.WATCH) })
+            RideHudListItem(stringResource(R.string.map_layers_watch_theme), subtitle = stringResource(R.string.map_layers_no_watch_subtitle), leadingIcon = RideHudIcons.Watch, onClick = { onShowAll(ThemeTarget.WATCH) })
         } else {
             val status = if (watch == WatchPresence.AWAY) stringResource(studio.watchStatusRes(watch)) else studio.activeTokens.label
             ThemeStrip(ThemeTarget.WATCH, stringResource(R.string.map_layers_watch_theme), status, studio, studio.activeKey, settings.hudStyle, actions, onShowAll)
         }
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.map_layers_more_settings),
             subtitle = stringResource(R.string.map_layers_more_settings_subtitle),
-            leadingIcon = RadrIcons.Settings,
+            leadingIcon = RideHudIcons.Settings,
             onClick = onToggleMore,
-            trailing = { Icon(if (showMore) RadrIcons.ChevronUp else RadrIcons.ChevronDown, contentDescription = stringResource(if (showMore) R.string.map_layers_cd_hide else R.string.map_layers_cd_show), modifier = Modifier.size(20.dp)) },
+            trailing = { Icon(if (showMore) RideHudIcons.ChevronUp else RideHudIcons.ChevronDown, contentDescription = stringResource(if (showMore) R.string.map_layers_cd_hide else R.string.map_layers_cd_show), modifier = Modifier.size(20.dp)) },
         )
         if (showMore) MoreMapSettings(settings, showProBadgeForStudio, actions)
     }
@@ -262,7 +262,7 @@ private fun ThemeStrip(
 }
 
 @Composable
-private fun MoreMapSettings(settings: RadrSettings, showProBadgeForStudio: Boolean, actions: MapLayerActions) {
+private fun MoreMapSettings(settings: RideHudSettings, showProBadgeForStudio: Boolean, actions: MapLayerActions) {
     SectionHeading(stringResource(R.string.map_layers_quick_presets), Modifier.padding(horizontal = 16.dp))
     FlowRow(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MapLayerPreset.entries.forEach { preset ->
@@ -280,16 +280,16 @@ private fun MoreMapSettings(settings: RadrSettings, showProBadgeForStudio: Boole
     }
     SwitchRow(stringResource(R.string.map_layers_3d_buildings), MapOverlay.BUILDINGS in settings.mapOverlays, { actions.onToggleOverlay(MapOverlay.BUILDINGS) }, subtitle = stringResource(R.string.map_layers_3d_buildings_subtitle))
     SwitchRow(stringResource(R.string.map_layers_watch_hazards), settings.mirrorHazards, actions.onMirrorHazards, subtitle = stringResource(R.string.map_layers_watch_hazards_subtitle))
-    RadrListItem(
+    RideHudListItem(
         stringResource(R.string.map_layers_map_source),
         subtitle = stringResource(R.string.map_layers_source_subtitle, stringResource(settings.basemap.sourceType.localTitleRes()), source),
-        leadingIcon = RadrIcons.Globe,
+        leadingIcon = RideHudIcons.Globe,
         onClick = actions.onOpenBasemaps,
     )
-    RadrListItem(
+    RideHudListItem(
         stringResource(R.string.map_layers_theme_studio),
         subtitle = stringResource(R.string.map_layers_theme_studio_subtitle),
-        leadingIcon = RadrIcons.Palette,
+        leadingIcon = RideHudIcons.Palette,
         onClick = actions.onOpenStudio,
         trailing = { if (showProBadgeForStudio) SyncBadge(stringResource(R.string.explore_badge_pro), SyncTone.QUEUED) },
     )

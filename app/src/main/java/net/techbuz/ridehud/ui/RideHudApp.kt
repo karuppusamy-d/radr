@@ -65,7 +65,7 @@ import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.LibraryViewModel.Companion.toSummary
 import net.techbuz.ridehud.ui.components.DialogText
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.explore.ExploreActions
 import net.techbuz.ridehud.ui.explore.ExploreScreen
 import net.techbuz.ridehud.ui.explore.ExploreUiState
@@ -119,17 +119,17 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
-enum class RadrTab(@StringRes val titleRes: Int, val icon: ImageVector) {
-    EXPLORE(R.string.tab_explore, RadrIcons.Map),
-    SAVED(R.string.tab_saved, RadrIcons.Bookmark),
-    SETTINGS(R.string.tab_settings, RadrIcons.Settings),
+enum class RideHudTab(@StringRes val titleRes: Int, val icon: ImageVector) {
+    EXPLORE(R.string.tab_explore, RideHudIcons.Map),
+    SAVED(R.string.tab_saved, RideHudIcons.Bookmark),
+    SETTINGS(R.string.tab_settings, RideHudIcons.Settings),
 }
 
 private const val WATCH_CHECK_MS = 5_000L
 
 @Composable
-fun RadrApp(
-    app: RadrAppViewModel,
+fun RideHudApp(
+    app: RideHudAppViewModel,
     library: LibraryViewModel,
     isDarkTheme: Boolean = true,
     systemDarkTheme: Boolean = true,
@@ -202,7 +202,7 @@ fun RadrApp(
     val nextStop by app.nextStop.collectAsStateWithLifecycle()
     val openAccountPending by library.openAccountPending.collectAsStateWithLifecycle()
 
-    var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
+    var tab by rememberSaveable { mutableStateOf(RideHudTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
     // Kept here, so looking at another tab does not lose a note being written.
@@ -246,7 +246,7 @@ fun RadrApp(
     }
     LaunchedEffect(openAccountPending) {
         if (openAccountPending) {
-            tab = RadrTab.SETTINGS
+            tab = RideHudTab.SETTINGS
             settingsSub = SettingsSub.ACCOUNT
             library.consumeOpenAccountRequest()
         }
@@ -375,7 +375,7 @@ fun RadrApp(
     }
 
     fun copyText(text: String) {
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Radr", text))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("RideHud", text))
         // Newer Android versions show their own confirmation.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) app.notify(resources.getString(R.string.app_copied))
     }
@@ -405,13 +405,13 @@ fun RadrApp(
         launchPermissions(startupMissing)
     }
 
-    fun openTab(target: RadrTab) {
+    fun openTab(target: RideHudTab) {
         tab = target
-        if (target != RadrTab.SETTINGS) settingsSub = null
+        if (target != RideHudTab.SETTINGS) settingsSub = null
     }
 
     fun openSettings(sub: SettingsSub?) {
-        tab = RadrTab.SETTINGS
+        tab = RideHudTab.SETTINGS
         settingsSub = sub
     }
 
@@ -437,7 +437,7 @@ fun RadrApp(
             pendingDownloadId = null
             showSignInToDownload = false
             app.downloadRegionById(regionId)
-            openTab(RadrTab.EXPLORE)
+            openTab(RideHudTab.EXPLORE)
         }
     }
     // Leaving the sign-in screen drops the request, so a later sign-in never starts a forgotten download.
@@ -446,7 +446,7 @@ fun RadrApp(
     }
 
     LaunchedEffect(tab) {
-        if (tab != RadrTab.EXPLORE && batterySaverActive) app.exitBatterySaver()
+        if (tab != RideHudTab.EXPLORE && batterySaverActive) app.exitBatterySaver()
     }
 
     var batterySaverPromptDismissedForRide by rememberSaveable { mutableStateOf(false) }
@@ -465,7 +465,7 @@ fun RadrApp(
 
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
     val showBatterySaverPrompt = !showAuthGate && !showSafety && !showSignInToDownload && !showLocationSettingsDialog &&
-        !showPlans && !showStudioUpgradeDialog && tab == RadrTab.EXPLORE && !exploreSearchOpen && !batterySaverActive &&
+        !showPlans && !showStudioUpgradeDialog && tab == RideHudTab.EXPLORE && !exploreSearchOpen && !batterySaverActive &&
         BatterySaverPolicy.shouldShowFirstRidePrompt(
             settingsLoaded = settingsLoaded,
             safetyNoticeAccepted = settings.safetyNoticeAccepted,
@@ -476,7 +476,7 @@ fun RadrApp(
             isMoving = actuallyMoving,
         )
     val useDarkStatusBarIcons = shouldUseDarkStatusBarIcons(
-        onExploreMapSurface = !showAuthGate && tab == RadrTab.EXPLORE && !exploreSearchOpen,
+        onExploreMapSurface = !showAuthGate && tab == RideHudTab.EXPLORE && !exploreSearchOpen,
         appDarkTheme = isDarkTheme,
         mapSpec = mapSpec,
     )
@@ -540,8 +540,8 @@ fun RadrApp(
         asksAboutGpx = asksAboutGpx,
     )
 
-    BackHandler(enabled = tab != RadrTab.EXPLORE || settingsSub != null) {
-        if (settingsSub != null) settingsSub = null else openTab(RadrTab.EXPLORE)
+    BackHandler(enabled = tab != RideHudTab.EXPLORE || settingsSub != null) {
+        if (settingsSub != null) settingsSub = null else openTab(RideHudTab.EXPLORE)
     }
 
     val listNameById = remember(placeLists, context, overrideTag) { placeLists.associate { it.id to it.displayName(context) } }
@@ -564,16 +564,16 @@ fun RadrApp(
     val watch = WatchPresence.of(watchLink, studio)
     val showProBadgeForStudio = play && !entitlement.canEnterStudio(settings.studioHonorUnlocked)
     // The tabs would take the room an open sheet needs, and Back leads out of each of them.
-    val hideBottomBar = tab == RadrTab.EXPLORE && (isNavigating || plan.destination != null || plan.isLocating || place != null || nearby != null)
+    val hideBottomBar = tab == RideHudTab.EXPLORE && (isNavigating || plan.destination != null || plan.isLocating || place != null || nearby != null)
 
     Scaffold(
         // Explore places its own snackbar above whichever sheet is open.
-        snackbarHost = { if (tab != RadrTab.EXPLORE) SnackbarHost(snackbar) },
+        snackbarHost = { if (tab != RideHudTab.EXPLORE) SnackbarHost(snackbar) },
         bottomBar = {
             if (!hideBottomBar) {
-                RadrNavigationBar(tab) { item ->
+                RideHudNavigationBar(tab) { item ->
                     // Re-tapping Settings pops back to its root, like a standard M3 tab.
-                    if (item == RadrTab.SETTINGS && tab == RadrTab.SETTINGS) settingsSub = null
+                    if (item == RideHudTab.SETTINGS && tab == RideHudTab.SETTINGS) settingsSub = null
                     openTab(item)
                 }
             }
@@ -581,7 +581,7 @@ fun RadrApp(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             // Explore stays composed under the other tabs so the MapLibre view and its camera survive tab switches.
-            Box(modifier = if (tab == RadrTab.EXPLORE) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            Box(modifier = if (tab == RideHudTab.EXPLORE) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}) {
                 ExploreScreen(
                     state = ExploreUiState(
                         settings = settings,
@@ -626,7 +626,7 @@ fun RadrApp(
                         brightLatch = brightLatch,
                         batterySaverHudAccentHex = studio.activeTokens.hudAccent,
                         blockingUiOpen = blockingUiOpen,
-                        onExploreTab = tab == RadrTab.EXPLORE,
+                        onExploreTab = tab == RideHudTab.EXPLORE,
                     ),
                     actions = ExploreActions(
                         place = PlaceCommands(
@@ -707,7 +707,7 @@ fun RadrApp(
                             savedTab = SavedTab.PLACES
                             // A journal with nothing new in it must not cover the places the rider asked for.
                             if (rides.none { it.id == journalDraft?.rideId && journalDraft?.changes(it) == true }) journalDraft = null
-                            openTab(RadrTab.SAVED)
+                            openTab(RideHudTab.SAVED)
                         },
                         onSearchQuery = app::search,
                         onSearchOnline = app::searchOnline,
@@ -721,15 +721,15 @@ fun RadrApp(
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         onSearchOverlayVisibilityChanged = { exploreSearchOpen = it },
                     ),
-                    snackbar = { if (tab == RadrTab.EXPLORE) SnackbarHost(snackbar) },
+                    snackbar = { if (tab == RideHudTab.EXPLORE) SnackbarHost(snackbar) },
                     contentPadding = innerPadding,
                 )
             }
 
-            if (tab != RadrTab.EXPLORE) {
+            if (tab != RideHudTab.EXPLORE) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     when (tab) {
-                        RadrTab.SAVED -> SavedScreen(
+                        RideHudTab.SAVED -> SavedScreen(
                             tab = savedTab,
                             pins = pins,
                             placeLists = placeLists,
@@ -746,25 +746,25 @@ fun RadrApp(
                                 onTab = { savedTab = it },
                                 onOpenPin = { pin ->
                                     app.openSaved(pin.point, pin.label)
-                                    openTab(RadrTab.EXPLORE)
+                                    openTab(RideHudTab.EXPLORE)
                                 },
                                 onRouteToPin = { pin ->
                                     app.planRouteTo(pin.point, pin.label)
-                                    openTab(RadrTab.EXPLORE)
+                                    openTab(RideHudTab.EXPLORE)
                                 },
                                 onSetPinRole = library::setPinRole,
                                 onMovePinToList = library::movePinToList,
                                 onCreateList = library::createList,
                                 onDeleteList = library::deleteList,
                                 onRemovePin = library::removePin,
-                                onDropPin = { openTab(RadrTab.EXPLORE) },
+                                onDropPin = { openTab(RideHudTab.EXPLORE) },
                                 onImportGpx = ::importGpx,
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
                                 onRemoveRide = { if (app.mayUseControls()) library.removeRide(it) },
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                                 onRecapSeen = app::offerSupport,
                                 templates = TemplateActions(
-                                    onPlan = { if (app.openTemplate(it)) openTab(RadrTab.EXPLORE) },
+                                    onPlan = { if (app.openTemplate(it)) openTab(RideHudTab.EXPLORE) },
                                     onRename = { id, name -> if (app.mayUseControls()) library.renameTemplate(id, name) },
                                     onDuplicate = { if (app.mayUseControls()) library.duplicateTemplate(it) },
                                     onDelete = { if (app.mayUseControls()) library.removeTemplate(it) },
@@ -795,7 +795,7 @@ fun RadrApp(
                             entitlement = entitlement,
                             locked = motionLocked,
                         )
-                        RadrTab.SETTINGS -> SettingsScreen(
+                        RideHudTab.SETTINGS -> SettingsScreen(
                             sub = settingsSub,
                             settings = settings,
                             isDarkTheme = isDarkTheme,
@@ -805,7 +805,7 @@ fun RadrApp(
                                 liveTicks = tick?.sequenceNumber ?: 0L,
                                 durableSnapshots = app.publishCount(),
                                 cloudEvents = account.lastSyncEpochMs?.let {
-                                    stringResource(R.string.app_cloud_events_last, RadrFormat.clock(context, it))
+                                    stringResource(R.string.app_cloud_events_last, RideHudFormat.clock(context, it))
                                 } ?: stringResource(R.string.app_cloud_events_none),
                                 regionCount = regions.size,
                                 phoneThemeLabel = studio.phoneActiveTokens.label,
@@ -873,7 +873,7 @@ fun RadrApp(
                                         ),
                                         SyncScope.RIDER_WATCH_PREFS to stringResource(
                                             R.string.app_scope_prefs_detail,
-                                            RadrFormat.hudStyle(context, settings.hudStyle),
+                                            RideHudFormat.hudStyle(context, settings.hudStyle),
                                             unitsLabel,
                                         ),
                                         SyncScope.RIDE_HISTORY to stringResource(R.string.app_scope_rides_detail),
@@ -967,7 +967,7 @@ fun RadrApp(
                                 )
                             },
                         )
-                        RadrTab.EXPLORE -> Unit
+                        RideHudTab.EXPLORE -> Unit
                     }
                 }
             }
@@ -980,7 +980,7 @@ fun RadrApp(
             step = activeIncomingStep,
             actions = IncomingLocationActions(
                 onOpen = { shared ->
-                    openTab(RadrTab.EXPLORE)
+                    openTab(RideHudTab.EXPLORE)
                     when (shared) {
                         is SharedLocation.Place -> {
                             if (isNavigating) app.stopRide()
@@ -1006,7 +1006,7 @@ fun RadrApp(
                 checks = shareChecks,
                 navigating = isNavigating,
                 onPlan = { trip ->
-                    openTab(RadrTab.EXPLORE)
+                    openTab(RideHudTab.EXPLORE)
                     if (isNavigating) app.stopRide()
                     app.planGpx(trip)
                     sharedRequest = SharedRequest.PLAN
@@ -1120,9 +1120,9 @@ fun RadrApp(
 }
 
 @Composable
-internal fun RadrNavigationBar(tab: RadrTab, onTab: (RadrTab) -> Unit) {
+internal fun RideHudNavigationBar(tab: RideHudTab, onTab: (RideHudTab) -> Unit) {
     NavigationBar {
-        RadrTab.entries.forEach { item ->
+        RideHudTab.entries.forEach { item ->
             NavigationBarItem(
                 selected = tab == item,
                 onClick = { onTab(item) },

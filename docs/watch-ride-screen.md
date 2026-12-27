@@ -26,7 +26,7 @@ A saved `Keep screen on` choice carries over: on becomes Always on, off becomes 
 - `WatchTurnWake` holds these rules. Braking or waiting just before a turn keeps the screen on, and a turn stays near until the rider is 50 m farther away than where it woke.
 - A window flag cannot light the screen from always-on, so `TurnScreenLock` uses a `SCREEN_BRIGHT_WAKE_LOCK` with `ACQUIRE_CAUSES_WAKEUP`. It is taken once per turn, so covering the screen with a palm keeps it dark until the next turn. A rider who stops for longer than 10 minutes gets the watch's own timeout back; the hold is renewed only while they ride, so riding on beside the same turn lights the screen again.
 - After a very short wake, the watch may stay on until its own screen timeout.
-- With Always On Display switched off, the screen goes fully dark between turns and still wakes for them. If the rider has left Radr for the watch face or another app, nothing wakes. When Wear OS itself returns to the watch face while the screen is dark, the next turn lights it once, and `HudPresence` then stops the wakes until Radr is opened again.
+- With Always On Display switched off, the screen goes fully dark between turns and still wakes for them. If the rider has left RideHud for the watch face or another app, nothing wakes. When Wear OS itself returns to the watch face while the screen is dark, the next turn lights it once, and `HudPresence` then stops the wakes until RideHud is opened again.
 
 ## Always-on looks
 

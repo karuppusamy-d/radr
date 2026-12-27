@@ -10,18 +10,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val SEND_TIME_MS = 1_500L
 
-// Remembers what the watch shows for when it is away. The last link check can be seconds old, so a theme counts only once a new check, made after it was sent, still finds Radr on the watch.
+// Remembers what the watch shows for when it is away. The last link check can be seconds old, so a theme counts only once a new check, made after it was sent, still finds RideHud on the watch.
 internal suspend fun rememberShownTheme(
     link: Flow<WatchLinkStatus>,
     studio: Flow<ThemeStudioState>,
     checkAgain: suspend () -> WatchLinkStatus,
     markShown: suspend (ThemeTokens) -> Unit,
 ) {
-    combine(link, studio) { now, state -> state.activeTokens.takeIf { now.radrConfirmed && it != state.shownOnWatch } }
+    combine(link, studio) { now, state -> state.activeTokens.takeIf { now.rideHudConfirmed && it != state.shownOnWatch } }
         .distinctUntilChanged()
         .collectLatest { sent ->
             if (sent == null) return@collectLatest
             delay(SEND_TIME_MS)
-            if (checkAgain().radrConfirmed) markShown(sent)
+            if (checkAgain().rideHudConfirmed) markShown(sent)
         }
 }

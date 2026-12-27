@@ -49,7 +49,7 @@ import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapLayerPreset
 import net.techbuz.ridehud.data.settings.MapOverlay
 import net.techbuz.ridehud.data.settings.MapRenderSpec
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.data.share.SharedLocation
@@ -137,11 +137,11 @@ data class WatchLinkStatus(
     val checked: Boolean = false,
     val connected: Boolean = false,
     val nodeName: String? = null,
-    // False when only a paired node was found and the Radr capability has not replicated yet.
-    val radrConfirmed: Boolean = false,
+    // False when only a paired node was found and the RideHud capability has not replicated yet.
+    val rideHudConfirmed: Boolean = false,
 )
 
-class RadrAppViewModel(application: Application) : AndroidViewModel(application) {
+class RideHudAppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val container = application.appContainer
     private fun localized(): Context = AppLocales.localizedContext(getApplication())
@@ -171,7 +171,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val settings: StateFlow<RadrSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, RadrSettings())
+    val settings: StateFlow<RideHudSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, RideHudSettings())
     // False until DataStore has emitted once, so first-run UI (safety notice) never flashes for returning riders.
     val settingsLoaded: StateFlow<Boolean> = settingsRepo.settings.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -1198,20 +1198,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun checkWatchLink(): WatchLinkStatus {
         val app = getApplication<Application>()
-        val radrNodes = runCatching {
+        val rideHudNodes = runCatching {
             Wearable.getCapabilityClient(app)
                 .getCapability(SidecarCapabilities.WATCH, CapabilityClient.FILTER_REACHABLE)
                 .await()
                 .nodes
         }.getOrDefault(emptySet())
         // Mirrors the transport fallback: GMS capability replication can lag on emulators and fresh installs.
-        val nodes = radrNodes.ifEmpty { runCatching { Wearable.getNodeClient(app).connectedNodes.await() }.getOrDefault(emptyList()) }
+        val nodes = rideHudNodes.ifEmpty { runCatching { Wearable.getNodeClient(app).connectedNodes.await() }.getOrDefault(emptyList()) }
         val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
         val link = WatchLinkStatus(
             checked = true,
             connected = node != null,
             nodeName = node?.displayName,
-            radrConfirmed = node != null && radrNodes.isNotEmpty(),
+            rideHudConfirmed = node != null && rideHudNodes.isNotEmpty(),
         )
         _watchLink.value = link
         return link

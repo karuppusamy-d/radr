@@ -22,7 +22,7 @@ By default App Check requires `PLAY_RECOGNIZED`, a label that only apps publishe
 
 2. In the Firebase console, open **Security > App Check > Apps**, choose `net.techbuz.ridehud`, then **Play Integrity**, and add that SHA-256.
 3. In the advanced settings, turn off the `PLAY_RECOGNIZED` requirement and set the minimum device integrity to **Device integrity**.
-4. Leave App Check enforcement for **Authentication** off. Radr signs in over REST without an App Check token, so enforcing it would block sign-in.
+4. Leave App Check enforcement for **Authentication** off. RideHud signs in over REST without an App Check token, so enforcing it would block sign-in.
 
 **Before launch, turn `PLAY_RECOGNIZED` back on, restore the minimum device integrity setting and remove the debug SHA-256.** Production uses the same Firebase app, so these relaxed settings weaken it too.
 
@@ -72,7 +72,7 @@ For the deeper download checks (resume, new builds, quotas), continue with [Trac
 
 | Problem | Cause and fix |
 |---|---|
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed Radr was signed with another key. Uninstalling it fixes this but deletes its data |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed RideHud was signed with another key. Uninstalling it fixes this but deletes its data |
 | Search and routes work but never reach staging | `STADIA_MAPS_API_KEY` is set, or an installed map answered instead |
 | Signed in, but the catalog or downloads are refused | Check that the App Check SHA-256 matches the build's certificate, the advanced settings above are saved, and the Firebase IDs match the Worker's |
 | Not sure the backend is up | `curl -i <staging URL>/health` returns 200. `curl -i <staging URL>/v1/regions/catalog` returns 401 without a sign-in, which is correct |

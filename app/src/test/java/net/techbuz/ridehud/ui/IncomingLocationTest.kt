@@ -67,21 +67,21 @@ class IncomingLocationTest {
     fun `says which shared stops were left out`() {
         assertEquals(null, leftOutStops(context, place.copy(stops = List(8) { place.destination })))
         assertEquals("1 stop was left out, because the link does not say where it is.", leftOutStops(context, place.copy(skippedStops = 1)))
-        assertEquals("Radr plans up to 8 stops, so the others were left out.", leftOutStops(context, place.copy(stops = List(9) { place.destination })))
+        assertEquals("RideHud plans up to 8 stops, so the others were left out.", leftOutStops(context, place.copy(stops = List(9) { place.destination })))
     }
 
     @Test
     fun `a GPX file says that its line is not followed`() {
         val end = SharedPoint(GeoPoint(13.0827, 80.2707), "Hill")
         val stop = RouteStop(GeoPoint(13.0, 80.0), "Tea")
-        assertEquals("2 places. Radr can plan its own route through them, ending at Hill.", gpxSummary(context, GpxTrip(listOf(stop), end, true), navigating = false, usesTrial = false))
+        assertEquals("2 places. RideHud can plan its own route through them, ending at Hill.", gpxSummary(context, GpxTrip(listOf(stop), end, true), navigating = false, usesTrial = false))
         val track = gpxSummary(context, GpxTrip(emptyList(), end, false), navigating = true, usesTrial = true)
-        assertEquals(true, track.startsWith("Radr cannot follow this file's exact line."))
+        assertEquals(true, track.startsWith("RideHud cannot follow this file's exact line."))
         assertEquals(true, "ends your current ride" in track && "free online requests" in track)
     }
 
     @Test
-    fun `Radr's own files are never read for another app`() {
+    fun `RideHud's own files are never read for another app`() {
         val own = listOf(null, "net.techbuz.ridehud", "net.techbuz.ridehud.files", "0@net.techbuz.ridehud.files", "NET.TECHBUZ.RIDEHUD.files")
         assertEquals(emptyList<String?>(), own.filter { isFromAnotherApp(it, "net.techbuz.ridehud") })
         assertEquals(true, isFromAnotherApp("com.whatsapp.provider.media", "net.techbuz.ridehud"))

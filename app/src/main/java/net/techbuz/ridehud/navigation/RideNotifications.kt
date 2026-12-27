@@ -136,8 +136,8 @@ class RideNotifications(private val context: Context) {
     companion object {
         const val ONGOING_ID = 1001
         private const val ARRIVAL_ID = 1002
-        private const val RIDE_CHANNEL_ID = "radr_ride"
-        private const val WATCH_MAP_CHANNEL_ID = "radr_navigation"
+        private const val RIDE_CHANNEL_ID = "ridehud_ride"
+        private const val WATCH_MAP_CHANNEL_ID = "ridehud_navigation"
         private const val LARGE_ICON_DP = 64
     }
 }

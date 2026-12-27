@@ -7,7 +7,7 @@ import net.techbuz.ridehud.domain.navigation.LocationFix
 import net.techbuz.ridehud.domain.navigation.NavigationEngine
 import net.techbuz.ridehud.domain.navigation.NavigationProgress
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.sidecar.PhoneSidecarTransport
@@ -313,7 +313,7 @@ class CoordinatorHudExtensionsTest {
         runCurrent()
 
         val idleTransport = FakeTransport()
-        val settingsFlow = MutableStateFlow(RadrSettings(watchFreeRoamMap = false))
+        val settingsFlow = MutableStateFlow(RideHudSettings(watchFreeRoamMap = false))
         val studioFlow = MutableStateFlow(ThemeStudioState())
         val publisher = SidecarStatePublisher(
             settings = settingsFlow,
@@ -391,7 +391,7 @@ class CoordinatorHudExtensionsTest {
 
         // Idle rejection before the debounce window elapses must still publish live settings directly.
         val idleTransport = FakeTransport()
-        val settingsFlow = MutableStateFlow(RadrSettings(unitSystem = UnitSystem.IMPERIAL, watchFreeRoamMap = false))
+        val settingsFlow = MutableStateFlow(RideHudSettings(unitSystem = UnitSystem.IMPERIAL, watchFreeRoamMap = false))
         val studioFlow = MutableStateFlow(ThemeStudioState())
         val publisher = SidecarStatePublisher(
             settings = settingsFlow,
@@ -421,7 +421,7 @@ class CoordinatorHudExtensionsTest {
         val transport = FakeTransport()
         val studio = MutableStateFlow(ThemeStudioState())
         val publisher = SidecarStatePublisher(
-            settings = MutableStateFlow(RadrSettings()),
+            settings = MutableStateFlow(RideHudSettings()),
             themeStudio = studio,
             transport = { transport },
             scope = this,

@@ -28,10 +28,10 @@ class MapTapTest {
     fun theRidersOwnMarkersWinAndThenTheClosestPlace() {
         val cafe = at("poi-names@1", 5, "name" to "Cafe", "kind" to "cafe")
         val pump = at("pois@ofm", 20, "name" to "Pump", "subclass" to "fuel", "class" to "fuel")
-        val saved = at(RadrMapLayers.SAVED_PINS, 25)
+        val saved = at(RideHudMapLayers.SAVED_PINS, 25)
         assertEquals("Cafe", pickTapped(listOf(pump, cafe), finger)?.name)
         assertEquals(TapSource.SAVED, pickTapped(listOf(pump, cafe, saved), finger)?.source)
-        assertEquals(TapSource.TRIP, pickTapped(listOf(saved, at(RadrMapLayers.STOP_PINS, 30)), finger)?.source)
+        assertEquals(TapSource.TRIP, pickTapped(listOf(saved, at(RideHudMapLayers.STOP_PINS, 30)), finger)?.source)
         assertEquals(TapSource.POI, pickTapped(listOf(at("labels-places@1", 1, "name" to "Adyar"), pump), finger)?.source)
     }
 

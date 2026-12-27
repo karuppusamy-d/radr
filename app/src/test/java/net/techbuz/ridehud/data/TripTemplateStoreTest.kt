@@ -2,7 +2,7 @@ package net.techbuz.ridehud.data
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.trips.TemplatePlace
 import net.techbuz.ridehud.data.trips.TemplateResult
 import net.techbuz.ridehud.data.trips.TripTemplate
@@ -32,7 +32,7 @@ class TripTemplateStoreTest {
 
     private val file by lazy { File(tmp.root, "templates.json") }
     private var ids = 0
-    private var tier = RadrTier.PRO_LIFETIME
+    private var tier = RideHudTier.PRO_LIFETIME
 
     private var channel = DistributionChannel.PLAY
 
@@ -83,7 +83,7 @@ class TripTemplateStoreTest {
 
     @Test
     fun freeRidersKeepTwoTemplates() = runTest {
-        tier = RadrTier.FREE
+        tier = RideHudTier.FREE
         val store = store()
         assertTrue(store.add(coast) is TemplateResult.Saved)
         assertTrue(store.duplicate("t0") is TemplateResult.Saved)
@@ -107,7 +107,7 @@ class TripTemplateStoreTest {
         store.add(coast.copy(name = "Hills"))
         store.add(coast.copy(name = "Lake"))
 
-        tier = RadrTier.FREE
+        tier = RideHudTier.FREE
         assertEquals(TemplateResult.NeedsPro, store.add(coast))
         assertEquals(listOf("Lake", "Hills", "Coast road"), store.names)
 
@@ -117,7 +117,7 @@ class TripTemplateStoreTest {
         store.remove("t1")
         assertEquals(listOf("Beach"), store().also { it.load() }.names)
 
-        for (paid in listOf(RadrTier.PRO_LIFETIME, RadrTier.PRO_SUBSCRIPTION)) {
+        for (paid in listOf(RideHudTier.PRO_LIFETIME, RideHudTier.PRO_SUBSCRIPTION)) {
             tier = paid
             assertTrue(store.duplicate("t0") is TemplateResult.Saved)
         }
@@ -166,7 +166,7 @@ class TripTemplateStoreTest {
 
     @Test
     fun openingNamesWhatCouldNotBeKept() {
-        tier = RadrTier.FREE
+        tier = RideHudTier.FREE
         val downgraded = coast.request(access(), RiderProfile.MOTORCYCLE) { "" }
         assertEquals(RideStyle.BALANCED, downgraded.style)
         assertEquals(RideStyle.CURVY, downgraded.unavailableStyle)

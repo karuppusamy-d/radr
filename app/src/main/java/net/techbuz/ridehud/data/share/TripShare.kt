@@ -107,7 +107,7 @@ sealed interface OutgoingShare {
     companion object {
         const val BROWSER_STOPS = 3
 
-        // The place a [Trip.title] names, for a trip shared from one Radr to another. Null for a pin without a name.
+        // The place a [Trip.title] names, for a trip shared from one RideHud to another. Null for a pin without a name.
         fun destinationIn(title: String, hasStops: Boolean): String? {
             for (pattern in KNOWN_TRIP_PATTERNS) {
                 if (!title.startsWith(pattern.prefix)) continue

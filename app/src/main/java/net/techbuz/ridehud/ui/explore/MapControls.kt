@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.map.MapBearing
 import net.techbuz.ridehud.map.isTurned
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudListItem
 
 internal val MAP_BUTTON = 48.dp
 
@@ -80,7 +80,7 @@ private val NORTH_RED = Color(0xFFEF4444)
 
 @Composable
 internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subtitle: String? = null) {
-    RadrListItem(
+    RideHudListItem(
         title = title,
         subtitle = subtitle,
         // One target for TalkBack: the row is the switch and says whether it is on.

@@ -92,7 +92,7 @@ PMTiles v3, MVT tiles gzip-compressed, zoom 0-14, built from Protomaps basemap c
 | `buildings` | `height`, `min_height` for extrusions, footprints to zoom 14; the zoom 15 detail is gone with the cap |
 | `places` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom` |
 | `pois` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom`, only for rider kinds (below) and a few orientation landmarks (station, bus station, aerodrome, hospital, university, stadium, peak, attraction) |
-| `restrictions` | `kind`, `profile`, `from_bearing`, `to_bearing`; added by Radr at zoom 14 only (below) |
+| `restrictions` | `kind`, `profile`, `from_bearing`, `to_bearing`; added by RideHud at zoom 14 only (below) |
 
 These are all the attributes the app's style and offline router read. Dropped entirely: Protomaps `transit` and `landcover` (Daylight landcover is never downloaded), every other attribute including the `name:xx` translations, and non-green landuse. [`config/tile-profile.json`](../tools/region-builder/config/tile-profile.json) is the single list; change it there.
 
@@ -136,7 +136,7 @@ Valhalla 3.9.3 intermittently segfaults when `valhalla_build_tiles` runs multi-t
 An SQLite database (schema version 1) that M3's `:offline-valhalla` `SqlitePlaceSearch` opens read-only after decompressing. It needs SQLite 3.35 or newer with FTS5; R-Tree is optional. [`schemas/places.sql`](../tools/region-builder/schemas/places.sql) is the only definition:
 
 ```sql
--- Radr offline places database (places.sqlite), the single source of truth for its schema.
+-- RideHud offline places database (places.sqlite), the single source of truth for its schema.
 -- Bump user_version on any change a reader could notice; places.py copies it into meta.schema_version.
 PRAGMA user_version = 1;
 -- "RADR" in ASCII, so a reader can tell this file from any other SQLite database.

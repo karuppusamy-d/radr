@@ -69,7 +69,7 @@ class ValhallaNativeEngine private constructor(handle: Long) : ValhallaEngine {
         val unavailableReason: Throwable?
             get() = loadFailure
 
-        /** The Valhalla release compiled into libradr_valhalla.so, or null when it is not available. */
+        /** The Valhalla release compiled into libridehud_valhalla.so, or null when it is not available. */
         fun valhallaVersion(): String? = if (isAvailable) ValhallaJni.nativeVersion() else null
 
         /** Loads the tiles named in [configJson] (see [ValhallaConfig]). Throws [ValhallaNativeException] for a bad config or unreadable tiles. */

@@ -17,7 +17,7 @@ data class ParsedAuthAction(
 object AuthActionLinkParser {
     private val RAW_OOB_CODE = Regex("^[A-Za-z0-9_-]{16,256}$")
 
-    // Validates incoming ACTION_VIEW intents strictly against the configured Firebase auth host or radr://auth/action.
+    // Validates incoming ACTION_VIEW intents strictly against the configured Firebase auth host or ridehud://auth/action.
     fun parseIncomingIntentUri(rawUri: String?, allowedAuthHost: String): ParsedAuthAction? {
         val trimmed = rawUri?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val normalizedHost = allowedAuthHost.trim().lowercase()
@@ -67,7 +67,7 @@ object AuthActionLinkParser {
             "https" -> allowedAuthHost.isNotEmpty() &&
                 host == allowedAuthHost &&
                 (path == "/__/auth/action" || path == "/__/auth/action/")
-            "radr" -> host == "auth" && (path == "/action" || path == "/action/")
+            "ridehud" -> host == "auth" && (path == "/action" || path == "/action/")
             else -> false
         }
     }

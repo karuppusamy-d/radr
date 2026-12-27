@@ -3,7 +3,7 @@ package net.techbuz.ridehud.map
 import net.techbuz.ridehud.data.settings.MapOverlay
 
 // Runtime setters find layers by these ids, so the style JSON and live Theme Studio updates must share them.
-object RadrMapLayers {
+object RideHudMapLayers {
     const val BACKGROUND = "background"
     const val RASTER_BASEMAP = "raster-basemap"
     const val EARTH = "earth"
@@ -36,21 +36,21 @@ object RadrMapLayers {
 
     const val SOURCE_PROTOMAPS = "protomaps"
     const val SOURCE_OPENFREEMAP = "openfreemap"
-    const val SOURCE_RASTER = "radr-raster"
-    const val SOURCE_ROUTE = "radr-route"
-    const val SOURCE_SAVED_PINS = "radr-saved-pins"
-    const val SOURCE_STOPS = "radr-stops"
-    const val SOURCE_DESTINATION = "radr-destination"
-    const val SOURCE_RESULTS = "radr-results"
-    const val SOURCE_SELECTED = "radr-selected"
-    const val SOURCE_RIDER = "radr-rider"
-    const val SOURCE_PMTILES_BOUNDS = "radr-pmtiles-bounds"
+    const val SOURCE_RASTER = "ridehud-raster"
+    const val SOURCE_ROUTE = "ridehud-route"
+    const val SOURCE_SAVED_PINS = "ridehud-saved-pins"
+    const val SOURCE_STOPS = "ridehud-stops"
+    const val SOURCE_DESTINATION = "ridehud-destination"
+    const val SOURCE_RESULTS = "ridehud-results"
+    const val SOURCE_SELECTED = "ridehud-selected"
+    const val SOURCE_RIDER = "ridehud-rider"
+    const val SOURCE_PMTILES_BOUNDS = "ridehud-pmtiles-bounds"
 
-    const val IMAGE_RIDER_ARROW = "radr-rider-arrow"
-    const val IMAGE_RIDER_DOT = "radr-rider-dot"
-    const val IMAGE_PLACE_DOT = "radr-place-dot"
-    const val IMAGE_SELECTED = "radr-selected-pin"
-    const val IMAGE_STOP_LETTER_PREFIX = "radr-stop-"
+    const val IMAGE_RIDER_ARROW = "ridehud-rider-arrow"
+    const val IMAGE_RIDER_DOT = "ridehud-rider-dot"
+    const val IMAGE_PLACE_DOT = "ridehud-place-dot"
+    const val IMAGE_SELECTED = "ridehud-selected-pin"
+    const val IMAGE_STOP_LETTER_PREFIX = "ridehud-stop-"
     const val PROP_LETTER = "letter"
     const val PROP_HEADING = "heading"
     const val PROP_HAS_HEADING = "hasHeading"

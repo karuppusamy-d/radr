@@ -4,7 +4,7 @@ import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.map.MapTokenPaint
-import net.techbuz.ridehud.map.RadrMapLayers
+import net.techbuz.ridehud.map.RideHudMapLayers
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,7 +64,7 @@ class ThemeEditingTest {
         listOf(ThemeCatalog.DEFAULT_PHONE_DARK, ThemeCatalog.DEFAULT_PHONE_LIGHT).forEach { atlas ->
             val draft = StudioDraft(ThemeTarget.PHONE, atlas)
             val saved = ThemeStudioReducer.saveNew(ThemeStudioState(), draft.tokens, "Mine", ThemeTarget.PHONE)!!.phoneActiveTokens
-            listOf(RadrMapLayers.LANDUSE, RadrMapLayers.BUILDINGS_3D).forEach { assertEquals(MapTokenPaint.paintFor(it, saved), MapTokenPaint.paintFor(it, draft.preview)) }
+            listOf(RideHudMapLayers.LANDUSE, RideHudMapLayers.BUILDINGS_3D).forEach { assertEquals(MapTokenPaint.paintFor(it, saved), MapTokenPaint.paintFor(it, draft.preview)) }
         }
     }
 }

@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 data class SpeedDisplay(val value: String, val unit: String)
 
-object RadrFormat {
+object RideHudFormat {
     private const val METERS_PER_MILE = 1609.344
     private const val FEET_PER_METER = 3.28084
     private const val TOWARDS_PREFIX = "Towards "

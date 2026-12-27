@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">आपने अभी जो इस्तेमाल किया वह मुफ़्त है और मुफ़्त ही रहेगा। Radr Pro चुनने वाले राइडर नक्शों और इसके पीछे के काम का खर्च उठाने में मदद करते हैं।\n\nमुफ़्त जारी रखें चुनें और आपसे दोबारा नहीं पूछा जाएगा।</string>
+    <string name="support_prompt_body">आपने अभी जो इस्तेमाल किया वह मुफ़्त है और मुफ़्त ही रहेगा। RideHud Pro चुनने वाले राइडर नक्शों और इसके पीछे के काम का खर्च उठाने में मदद करते हैं।\n\nमुफ़्त जारी रखें चुनें और आपसे दोबारा नहीं पूछा जाएगा।</string>
     <string name="support_prompt_continue">मुफ़्त जारी रखें</string>
     <string name="support_prompt_see_pro">Pro देखें</string>
     <string name="trip_reverse">यात्रा उलटें</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">कुल समय</string>
     <string name="recap_empty">इस महीने कोई सवारी दर्ज नहीं हुई।</string>
     <string name="recap_note">समय हर सवारी की शुरुआत से अंत तक का है, रुकने सहित। हटाई गई सवारियाँ और रीप्ले नहीं गिने जाते।</string>
-    <string name="recap_incomplete">Radr पिछली %1$s सवारियाँ रखता है, इसलिए इस महीने की कुछ सवारियाँ छूट सकती हैं।</string>
+    <string name="recap_incomplete">RideHud पिछली %1$s सवारियाँ रखता है, इसलिए इस महीने की कुछ सवारियाँ छूट सकती हैं।</string>
     <string name="recap_cd_previous">पिछला महीना</string>
     <string name="recap_cd_next">अगला महीना</string>
     <string name="journal_title">सवारी डायरी</string>
@@ -76,7 +76,7 @@
     <string name="template_section">यात्रा टेम्पलेट</string>
     <string name="template_empty">अभी कोई टेम्पलेट नहीं है। एक्सप्लोर में यात्रा की योजना बनाएँ, फिर \"टेम्पलेट के रूप में सहेजें\" चुनें।</string>
     <string name="template_pro_title">और यात्राएँ सहेजें</string>
-    <string name="template_pro_body">मुफ़्त में %1$s टेम्पलेट शामिल हैं, जिन्हें आप खोल सकते हैं, नाम बदल सकते हैं और हटा सकते हैं। और सहेजने के लिए Radr Pro चाहिए।</string>
+    <string name="template_pro_body">मुफ़्त में %1$s टेम्पलेट शामिल हैं, जिन्हें आप खोल सकते हैं, नाम बदल सकते हैं और हटा सकते हैं। और सहेजने के लिए RideHud Pro चाहिए।</string>
     <string name="template_save">टेम्पलेट के रूप में सहेजें</string>
     <string name="template_fixed_start">हमेशा %1$s से शुरू करें</string>
     <string name="template_fixed_start_here">हमेशा वहीं से शुरू करें जहाँ से यह यात्रा अभी शुरू होती है</string>
@@ -85,12 +85,12 @@
     <string name="template_save_failed">टेम्पलेट सहेजा नहीं जा सका</string>
     <string name="template_full">आपके पास %1$s टेम्पलेट हैं, जो अधिकतम सीमा है। पहले एक हटाएँ।</string>
     <string name="template_plan">इस यात्रा की योजना बनाएँ</string>
-    <string name="template_plan_note">Radr आपके मौजूदा नक्शों से रूट की नई योजना बनाता है, इसलिए वह पिछली बार से अलग हो सकता है।</string>
+    <string name="template_plan_note">RideHud आपके मौजूदा नक्शों से रूट की नई योजना बनाता है, इसलिए वह पिछली बार से अलग हो सकता है।</string>
     <string name="template_rename">नाम बदलें</string>
     <string name="template_duplicate">कॉपी बनाएँ</string>
     <string name="template_delete_title">%1$s हटाएँ?</string>
     <string name="template_delete_body">टेम्पलेट इस फ़ोन से हटा दिया जाएगा। इसे वापस नहीं लाया जा सकता।</string>
     <string name="template_end_ride">टेम्पलेट खोलने से पहले अपनी सवारी समाप्त करें</string>
     <string name="template_style_unavailable">%1$s आपके प्लान में नहीं है, इसलिए यह यात्रा %2$s के रूप में बनाई जा रही है।</string>
-    <string name="template_option_unknown">Radr का यह संस्करण इस टेम्पलेट के सभी विकल्प नहीं जानता। वाहन और राइड स्टाइल जाँचें।</string>
+    <string name="template_option_unknown">RideHud का यह संस्करण इस टेम्पलेट के सभी विकल्प नहीं जानता। वाहन और राइड स्टाइल जाँचें।</string>
 </resources>

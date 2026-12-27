@@ -50,7 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.trips.TripTemplate
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.packing.PackingKind
@@ -60,11 +60,11 @@ import net.techbuz.ridehud.data.pins.SavedPin
 import net.techbuz.ridehud.data.pins.SavedPlaceList
 import net.techbuz.ridehud.data.ridelog.RideJournal
 import net.techbuz.ridehud.data.ridelog.RideLogEntry
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.SyncBadge
@@ -117,7 +117,7 @@ fun SavedScreen(
     journalDraft: JournalDraft? = null,
     packingLists: PackingLists = PackingLists(),
     templates: List<TripTemplate> = emptyList(),
-    entitlement: EntitlementState = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false),
+    entitlement: EntitlementState = EntitlementState(RideHudTier.FREE, DistributionChannel.FOSS, billingAvailable = false),
     // While moving on a ride, nothing new opens. A page that is already open stays readable.
     locked: Boolean = false,
 ) {
@@ -204,7 +204,7 @@ internal fun SavedPage(title: String, onBack: () -> Unit, contentPadding: Paddin
     Column(modifier = modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             title = { Text(title, fontWeight = FontWeight.SemiBold) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
         )
         Column(
             modifier = Modifier
@@ -244,31 +244,31 @@ private fun PlacesTab(
 
     SectionHeading(stringResource(R.string.saved_section_shortcuts))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.explore_role_home),
             subtitle = homePin?.label ?: stringResource(R.string.saved_shortcut_unset),
-            leadingIcon = RadrIcons.Home,
+            leadingIcon = RideHudIcons.Home,
             titleColor = if (homePin != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             onClick = { if (homePin != null) actions.onOpenPin(homePin) else actions.onDropPin() },
             trailing = {
                 if (homePin != null) {
                     IconButton(onClick = { actions.onSetPinRole(homePin.id, PinRole.NONE) }) {
-                        Icon(RadrIcons.Close, contentDescription = stringResource(R.string.saved_action_unpin_home), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.saved_action_unpin_home), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.explore_role_work),
             subtitle = workPin?.label ?: stringResource(R.string.saved_shortcut_unset),
-            leadingIcon = RadrIcons.Briefcase,
+            leadingIcon = RideHudIcons.Briefcase,
             titleColor = if (workPin != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             onClick = { if (workPin != null) actions.onOpenPin(workPin) else actions.onDropPin() },
             trailing = {
                 if (workPin != null) {
                     IconButton(onClick = { actions.onSetPinRole(workPin.id, PinRole.NONE) }) {
-                        Icon(RadrIcons.Close, contentDescription = stringResource(R.string.saved_action_unpin_work), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.saved_action_unpin_work), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -298,7 +298,7 @@ private fun PlacesTab(
             FilterChip(
                 selected = activeSelectedList?.id == list.id,
                 onClick = { selectedListId = if (activeSelectedList?.id == list.id) null else list.id },
-                leadingIcon = { Icon(RadrIcons.Folder, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                leadingIcon = { Icon(RideHudIcons.Folder, contentDescription = null, modifier = Modifier.size(15.dp)) },
                 label = { Text(stringResource(R.string.saved_list_chip_count, list.displayName(), count)) },
             )
         }
@@ -337,12 +337,12 @@ private fun PlacesTab(
                 else -> stringResource(R.string.saved_source_map)
             }
             val icon = when (pin.role) {
-                PinRole.HOME -> RadrIcons.Home
-                PinRole.WORK -> RadrIcons.Briefcase
-                PinRole.NONE -> RadrIcons.Bookmark
+                PinRole.HOME -> RideHudIcons.Home
+                PinRole.WORK -> RideHudIcons.Briefcase
+                PinRole.NONE -> RideHudIcons.Bookmark
             }
             val coords = String.format(Locale.US, "%.4f, %.4f", pin.latitude, pin.longitude)
-            RadrListItem(
+            RideHudListItem(
                 title = pin.label,
                 subtitle = stringResource(R.string.saved_pin_subtitle, listName, source, coords),
                 leadingIcon = icon,
@@ -441,13 +441,13 @@ internal fun ManagePlaceDialog(
                     FilterChip(
                         selected = pin.role == PinRole.HOME,
                         onClick = { onSetRole(if (pin.role == PinRole.HOME) PinRole.NONE else PinRole.HOME) },
-                        leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(RideHudIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(stringResource(if (pin.role == PinRole.HOME) R.string.saved_action_unpin_home else R.string.saved_action_pin_home)) },
                     )
                     FilterChip(
                         selected = pin.role == PinRole.WORK,
                         onClick = { onSetRole(if (pin.role == PinRole.WORK) PinRole.NONE else PinRole.WORK) },
-                        leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(RideHudIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(stringResource(if (pin.role == PinRole.WORK) R.string.saved_action_unpin_work else R.string.saved_action_pin_work)) },
                     )
                 }
@@ -482,13 +482,13 @@ private fun PackingSection(packingLists: PackingLists, locked: Boolean, onOpenPa
     SurfaceGroup {
         PackingKind.entries.forEachIndexed { index, kind ->
             if (index > 0) GroupDivider()
-            RadrListItem(
+            RideHudListItem(
                 title = stringResource(kind.titleRes),
                 subtitle = lockedOr(locked, packingProgress(packingLists.of(kind))),
                 leadingIcon = when (kind) {
-                    PackingKind.CYCLING -> RadrIcons.Bicycle
-                    PackingKind.COMMUTING -> RadrIcons.Briefcase
-                    PackingKind.TOURING -> RadrIcons.Motorcycle
+                    PackingKind.CYCLING -> RideHudIcons.Bicycle
+                    PackingKind.COMMUTING -> RideHudIcons.Briefcase
+                    PackingKind.TOURING -> RideHudIcons.Motorcycle
                 },
                 onClick = { onOpenPacking(kind) }.takeUnless { locked },
             )
@@ -498,9 +498,9 @@ private fun PackingSection(packingLists: PackingLists, locked: Boolean, onOpenPa
 
 internal fun rideSubtitle(context: Context, ride: RideLogEntry, units: UnitSystem): String = context.getString(
     R.string.saved_ride_subtitle,
-    RadrFormat.rideDate(context, ride.startedAtEpochMs),
-    RadrFormat.distance(context, ride.distanceMeters, units),
-    RadrFormat.duration(context, (ride.durationSeconds + 59) / 60),
+    RideHudFormat.rideDate(context, ride.startedAtEpochMs),
+    RideHudFormat.distance(context, ride.distanceMeters, units),
+    RideHudFormat.duration(context, (ride.durationSeconds + 59) / 60),
     context.getString(if (ride.riderProfile == RiderProfile.BICYCLE) R.string.saved_profile_bike else R.string.saved_profile_moto),
 )
 
@@ -508,10 +508,10 @@ internal fun rideSubtitle(context: Context, ride: RideLogEntry, units: UnitSyste
 private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, chosenTag: String?, onTag: (String?) -> Unit, onOpenRecap: () -> Unit, onOpenJournal: (RideLogEntry) -> Unit) {
     val context = LocalContext.current
     if (rides.isNotEmpty()) SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.recap_title),
             subtitle = lockedOr(locked, stringResource(R.string.recap_subtitle)),
-            leadingIcon = RadrIcons.Activity,
+            leadingIcon = RideHudIcons.Activity,
             onClick = onOpenRecap.takeUnless { locked },
         )
     }
@@ -534,19 +534,19 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boole
         shown.forEachIndexed { index, ride ->
             if (index > 0) GroupDivider()
             val details = rideSubtitle(context, ride, units)
-            RadrListItem(
+            RideHudListItem(
                 title = ride.destinationLabel.ifBlank { stringResource(R.string.saved_ride_default_title) },
                 subtitle = if (ride.tags.isEmpty()) details else details + "\n" + ride.tags.joinToString(", "),
-                leadingIcon = RadrIcons.Clock,
+                leadingIcon = RideHudIcons.Clock,
                 onClick = { onOpenJournal(ride) }.takeUnless { locked },
                 trailing = {
                     IconButton(onClick = { onOpenJournal(ride) }, enabled = !locked) {
-                        Icon(RadrIcons.Edit, contentDescription = stringResource(R.string.journal_cd_open))
+                        Icon(RideHudIcons.Edit, contentDescription = stringResource(R.string.journal_cd_open))
                     }
                     TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx)) }
                     // Takes the notes with it, and there is no undo.
                     IconButton(onClick = { if (ride.note.isEmpty() && ride.tags.isEmpty()) actions.onRemoveRide(ride.id) else askDeleteId = ride.id }, enabled = !locked) {
-                        Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = if (locked) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(RideHudIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = if (locked) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
             )

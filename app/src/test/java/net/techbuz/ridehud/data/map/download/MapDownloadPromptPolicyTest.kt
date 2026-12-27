@@ -2,7 +2,7 @@ package net.techbuz.ridehud.data.map.download
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import kotlinx.serialization.json.Json
@@ -16,7 +16,7 @@ import java.io.File
 
 class MapDownloadPromptPolicyTest {
 
-    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false, freeRegionQuota = 2)
+    private val free = EntitlementState(RideHudTier.FREE, DistributionChannel.FOSS, billingAvailable = false, freeRegionQuota = 2)
     private val berlin = GeoPoint(52.52, 13.40)
     private val chennai = GeoPoint(13.06, 80.25)
 
@@ -77,7 +77,7 @@ class MapDownloadPromptPolicyTest {
             downloads = download("in-goa", RegionDownloadStatus.DOWNLOADING),
         )
         assertEquals(MapDownloadPrompt.LimitReached(2), MapDownloadPromptPolicy.evaluate(oneRunning))
-        val pro = free.copy(tier = RadrTier.PRO_LIFETIME, channel = DistributionChannel.PLAY)
+        val pro = free.copy(tier = RideHudTier.PRO_LIFETIME, channel = DistributionChannel.PLAY)
         assertEquals(listOf("de-berlin"), offered(full.copy(entitlement = pro)))
     }
 

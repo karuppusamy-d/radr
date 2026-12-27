@@ -16,7 +16,7 @@ import net.techbuz.ridehud.core.hud.tokenColor
 import net.techbuz.ridehud.core.protocol.ThemeTokens
 
 // Builds the Wear M3 scheme from the synced theme tokens; surfaces stay black for OLED power and burn-in safety.
-fun radrWearColorScheme(tokens: ThemeTokens, ambient: Boolean): ColorScheme {
+fun rideHudWearColorScheme(tokens: ThemeTokens, ambient: Boolean): ColorScheme {
     val accent = if (ambient) AmbientInk else tokenColor(tokens.hudAccent)
     val container = accent.over(Black, 0.28f)
     val surfaceLow = Color(0xFF0E0F11)
@@ -56,13 +56,13 @@ fun radrWearColorScheme(tokens: ThemeTokens, ambient: Boolean): ColorScheme {
 }
 
 @Composable
-fun RadrWearTheme(
+fun RideHudWearTheme(
     tokens: ThemeTokens,
     ambient: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val scheme = remember(tokens.hudAccent, ambient) { radrWearColorScheme(tokens, ambient) }
+    val scheme = remember(tokens.hudAccent, ambient) { rideHudWearColorScheme(tokens, ambient) }
     val language = LocalConfiguration.current.locales[0].language
-    val typography = remember(language) { radrWearTypography(language) }
+    val typography = remember(language) { rideHudWearTypography(language) }
     MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }

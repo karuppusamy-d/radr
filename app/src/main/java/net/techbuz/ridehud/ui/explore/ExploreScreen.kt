@@ -100,7 +100,7 @@ import net.techbuz.ridehud.data.pins.SavedPlaceList
 import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.MapRenderSpec
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.share.OutgoingShare
 import net.techbuz.ridehud.data.share.SharedPoint
@@ -119,7 +119,7 @@ import net.techbuz.ridehud.map.RiderMarker
 import net.techbuz.ridehud.ui.EditorStop
 import net.techbuz.ridehud.ui.NearbyState
 import net.techbuz.ridehud.ui.PhonePermissionState
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.RoutePlanState
 import net.techbuz.ridehud.ui.SearchState
 import net.techbuz.ridehud.ui.SelectedPlace
@@ -127,7 +127,7 @@ import net.techbuz.ridehud.ui.TripRole
 import net.techbuz.ridehud.ui.ViewCoverage
 import net.techbuz.ridehud.ui.components.AvatarBadge
 import net.techbuz.ridehud.ui.components.GlanceText
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.SheetHandle
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.components.TextWithTrailing
@@ -140,7 +140,7 @@ import net.techbuz.ridehud.ui.ride.IdleTouchClock
 import net.techbuz.ridehud.ui.settings.AccountSummary
 import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.ui.studio.hexColor
-import net.techbuz.ridehud.ui.theme.LocalRadrColors
+import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import net.techbuz.ridehud.ui.title
 import net.techbuz.ridehud.ui.toSelectedPlace
 import net.techbuz.ridehud.ui.tripRole
@@ -159,7 +159,7 @@ import kotlinx.coroutines.delay
 import okhttp3.Call
 
 data class ExploreUiState(
-    val settings: RadrSettings,
+    val settings: RideHudSettings,
     val spec: MapRenderSpec,
     val studio: ThemeStudioState,
     val watch: WatchPresence,
@@ -726,7 +726,7 @@ fun ExploreScreen(
                     )
                 } else if (!editing) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MapButton(RadrIcons.Layers, stringResource(R.string.explore_cd_map_layers), { showLayers = true })
+                        MapButton(RideHudIcons.Layers, stringResource(R.string.explore_cd_map_layers), { showLayers = true })
                         CompassButton(bearing, stringResource(R.string.explore_cd_north_up), { northRequests += 1 })
                     }
                 }
@@ -755,7 +755,7 @@ fun ExploreScreen(
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.BottomStart) { AttributionPill(attributionLabel) }
                     if (!navigating) {
                         Spacer(Modifier.width(8.dp))
-                        MapButton(RadrIcons.Crosshair, stringResource(R.string.explore_cd_center_location), {
+                        MapButton(RideHudIcons.Crosshair, stringResource(R.string.explore_cd_center_location), {
                             if (state.permissionState.fineLocationGranted) recenterRequests += 1 else actions.onRequestLocationPermission()
                         })
                     }
@@ -797,7 +797,7 @@ fun ExploreScreen(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 // This button hides its text from TalkBack and reads the icon's label instead.
-                                icon = { Icon(RadrIcons.Crosshair, contentDescription = recenterLabel, modifier = Modifier.size(20.dp)) },
+                                icon = { Icon(RideHudIcons.Crosshair, contentDescription = recenterLabel, modifier = Modifier.size(20.dp)) },
                                 text = { Text(recenterLabel, fontWeight = FontWeight.Bold) },
                             )
                         }
@@ -1009,8 +1009,8 @@ fun ExploreScreen(
 internal fun placeDistance(context: Context, point: GeoPoint?, metersFromRoute: Double?, rider: GeoPoint?, units: UnitSystem): String? = when {
     point == null -> null
     metersFromRoute != null && metersFromRoute < 30 -> context.getString(R.string.explore_on_your_route)
-    metersFromRoute != null -> context.getString(R.string.explore_distance_from_route, RadrFormat.distance(context, metersFromRoute.roundToInt(), units))
-    rider != null -> context.getString(R.string.explore_distance_straight_line, RadrFormat.distance(context, ReplayNavigationEngine.haversineMeters(rider, point).roundToInt(), units))
+    metersFromRoute != null -> context.getString(R.string.explore_distance_from_route, RideHudFormat.distance(context, metersFromRoute.roundToInt(), units))
+    rider != null -> context.getString(R.string.explore_distance_straight_line, RideHudFormat.distance(context, ReplayNavigationEngine.haversineMeters(rider, point).roundToInt(), units))
     else -> null
 }
 
@@ -1019,13 +1019,13 @@ internal fun FreeRoamChip() {
     ElevatedFilterChip(
         selected = true,
         onClick = {},
-        leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        leadingIcon = { Icon(RideHudIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
         label = { Text(stringResource(R.string.explore_watch_free_roam)) },
     )
 }
 
 // Says why part of the map is blank, so a rider without signal does not take it for a fault.
-internal fun offlineGapNote(context: Context, settings: RadrSettings, online: Boolean, coverage: ViewCoverage?): String? = when {
+internal fun offlineGapNote(context: Context, settings: RideHudSettings, online: Boolean, coverage: ViewCoverage?): String? = when {
     online || coverage == null || settings.basemap.sourceType != BasemapSourceType.AUTOMATIC -> null
     coverage.level == CoverageLevel.NONE -> context.getString(R.string.explore_offline_gap_none)
     coverage.level == CoverageLevel.PARTIAL -> context.getString(R.string.explore_offline_gap_partial, joinWithAnd(context, coverage.regionNames))
@@ -1058,7 +1058,7 @@ internal fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar:
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(RadrIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Icon(RideHudIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             Text(
                 text = stringResource(R.string.explore_search_pill_placeholder),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1146,11 +1146,11 @@ internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitlem
 
 // The lock screen passes no onSearch, and names the destination here so that it is never shown.
 @Composable
-internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: (() -> Unit)?, hiddenDestination: String? = null) {
+internal fun NavBanner(tick: NavTickPayload?, settings: RideHudSettings, onSearch: (() -> Unit)?, hiddenDestination: String? = null) {
     val context = LocalContext.current
-    val radr = LocalRadrColors.current
+    val rideHud = LocalRideHudColors.current
     val (bg, fg) = when (tick?.state) {
-        SessionState.GPS_UNAVAILABLE -> radr.warnContainer to radr.warn
+        SessionState.GPS_UNAVAILABLE -> rideHud.warnContainer to rideHud.warn
         SessionState.OFF_ROUTE, SessionState.REROUTING -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
     }
@@ -1160,12 +1160,12 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
         SessionState.OFF_ROUTE -> stringResource(R.string.ride_state_off_route)
         SessionState.REROUTING -> stringResource(R.string.ride_state_rerouting)
         SessionState.ARRIVED -> stringResource(R.string.ride_state_arrived)
-        else -> RadrFormat.distance(context, tick.distanceToManeuverMeters, settings.unitSystem)
+        else -> RideHudFormat.distance(context, tick.distanceToManeuverMeters, settings.unitSystem)
     }
     val road = tick?.let {
-        val name = if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
+        val name = if (hiddenDestination != null) RideHudFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
         if (name == null && it.arrivesAtStop) stringResource(R.string.ride_arrive_at_stop)
-        else RadrFormat.instruction(context, it.maneuverType, it.maneuverModifier, name)
+        else RideHudFormat.instruction(context, it.maneuverType, it.maneuverModifier, name)
     } ?: stringResource(R.string.ride_waiting_for_fix)
     Surface(shape = MaterialTheme.shapes.medium, color = bg, contentColor = fg, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1179,7 +1179,7 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
                 GlanceText(headline, fontSize = 24.sp)
                 Text(road, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
-            if (onSearch != null) IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = stringResource(R.string.explore_cd_search)) }
+            if (onSearch != null) IconButton(onClick = onSearch) { Icon(RideHudIcons.Search, contentDescription = stringResource(R.string.explore_cd_search)) }
         }
     }
 }
@@ -1198,7 +1198,7 @@ fun ManeuverGlyph(type: ManeuverType, side: ManeuverModifier, color: Color, modi
         ManeuverType.UTURN -> 180f
         else -> 0f
     }
-    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RadrFormat.maneuver(context, type, side) }) {
+    Canvas(modifier = modifier.rotate(angle).semantics { contentDescription = RideHudFormat.maneuver(context, type, side) }) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -1256,7 +1256,7 @@ internal fun BottomCard(modifier: Modifier = Modifier, content: @Composable Colu
 @Composable
 internal fun ActiveNavSheet(
     tick: NavTickPayload?,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     status: String,
     onEndRide: () -> Unit,
     nextStop: String? = null,
@@ -1273,9 +1273,9 @@ internal fun ActiveNavSheet(
     }
     BottomCard {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TeleBox(stringResource(R.string.ride_label_speed), RadrFormat.speed(context, tick?.speedKmh ?: 0, settings.unitSystem), highlight = true, modifier = Modifier.weight(1f))
-            TeleBox(stringResource(R.string.ride_label_remaining), RadrFormat.distance(context, tick?.remainingDistanceMeters, settings.unitSystem), modifier = Modifier.weight(1f))
-            TeleBox(stringResource(R.string.ride_label_eta), tick?.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) } ?: stringResource(R.string.ride_time_placeholder), modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_speed), RideHudFormat.speed(context, tick?.speedKmh ?: 0, settings.unitSystem), highlight = true, modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_remaining), RideHudFormat.distance(context, tick?.remainingDistanceMeters, settings.unitSystem), modifier = Modifier.weight(1f))
+            TeleBox(stringResource(R.string.ride_label_eta), tick?.etaEpochSeconds?.let { RideHudFormat.clock(context, it * 1000) } ?: stringResource(R.string.ride_time_placeholder), modifier = Modifier.weight(1f))
         }
         // Once ticks flow the banner carries guidance; the service line only matters for start-up and permission errors.
         if (tick == null && status.isNotBlank()) {

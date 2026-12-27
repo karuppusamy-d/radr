@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class FossEntitlementRepository : EntitlementRepository {
     private val mutableState = MutableStateFlow(
         EntitlementState(
-            tier = RadrTier.FREE,
+            tier = RideHudTier.FREE,
             channel = DistributionChannel.FOSS,
             billingAvailable = false,
         ),

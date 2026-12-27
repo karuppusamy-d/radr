@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">Ce que vous venez d\'utiliser est gratuit et le restera. Les personnes qui choisissent Radr Pro aident à financer les cartes et le travail derrière.\n\nChoisissez Continuer gratuitement et la question ne reviendra plus.</string>
+    <string name="support_prompt_body">Ce que vous venez d\'utiliser est gratuit et le restera. Les personnes qui choisissent RideHud Pro aident à financer les cartes et le travail derrière.\n\nChoisissez Continuer gratuitement et la question ne reviendra plus.</string>
     <string name="support_prompt_continue">Continuer gratuitement</string>
     <string name="support_prompt_see_pro">Voir Pro</string>
     <string name="trip_reverse">Inverser le trajet</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">Temps écoulé</string>
     <string name="recap_empty">Aucun trajet enregistré ce mois-ci.</string>
     <string name="recap_note">Le temps va du départ à la fin de chaque trajet, arrêts compris. Les trajets supprimés et les simulations ne sont pas comptés.</string>
-    <string name="recap_incomplete">Radr garde les %1$s derniers trajets : il peut en manquer pour ce mois.</string>
+    <string name="recap_incomplete">RideHud garde les %1$s derniers trajets : il peut en manquer pour ce mois.</string>
     <string name="recap_cd_previous">Mois précédent</string>
     <string name="recap_cd_next">Mois suivant</string>
     <string name="journal_title">Journal de trajet</string>
@@ -76,7 +76,7 @@
     <string name="template_section">Modèles de trajet</string>
     <string name="template_empty">Aucun modèle. Planifiez un trajet dans Explorer, puis choisissez \"Enregistrer comme modèle\".</string>
     <string name="template_pro_title">Enregistrer plus de trajets</string>
-    <string name="template_pro_body">La version gratuite inclut %1$s modèles, que vous pouvez ouvrir, renommer et supprimer. Pour en avoir plus, il faut Radr Pro.</string>
+    <string name="template_pro_body">La version gratuite inclut %1$s modèles, que vous pouvez ouvrir, renommer et supprimer. Pour en avoir plus, il faut RideHud Pro.</string>
     <string name="template_save">Enregistrer comme modèle</string>
     <string name="template_fixed_start">Toujours partir de %1$s</string>
     <string name="template_fixed_start_here">Toujours partir du départ actuel de ce trajet</string>
@@ -85,12 +85,12 @@
     <string name="template_save_failed">Impossible d\'enregistrer le modèle</string>
     <string name="template_full">Vous avez %1$s modèles, le maximum possible. Supprimez-en un d\'abord.</string>
     <string name="template_plan">Planifier ce trajet</string>
-    <string name="template_plan_note">Radr recalcule l\'itinéraire avec vos cartes actuelles ; il peut différer de la dernière fois.</string>
+    <string name="template_plan_note">RideHud recalcule l\'itinéraire avec vos cartes actuelles ; il peut différer de la dernière fois.</string>
     <string name="template_rename">Renommer</string>
     <string name="template_duplicate">Dupliquer</string>
     <string name="template_delete_title">Supprimer %1$s ?</string>
     <string name="template_delete_body">Le modèle est supprimé de ce téléphone. Cette action est irréversible.</string>
     <string name="template_end_ride">Terminez votre trajet avant d\'ouvrir un modèle</string>
     <string name="template_style_unavailable">%1$s n\'est pas inclus dans votre offre. Ce trajet est calculé en %2$s.</string>
-    <string name="template_option_unknown">Cette version de Radr ne connaît pas toutes les options du modèle. Vérifiez le véhicule et le style.</string>
+    <string name="template_option_unknown">Cette version de RideHud ne connaît pas toutes les options du modèle. Vérifiez le véhicule et le style.</string>
 </resources>

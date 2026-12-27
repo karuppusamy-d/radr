@@ -1,6 +1,6 @@
 # Offline Valhalla NDK, SQLite FTS5 Search, and Zstd Decompression
 
-The `:offline-valhalla` Android library module packages on-device Valhalla turn-by-turn routing, bundled SQLite FTS5 place search, and atomic Zstandard archive decompression for Radr's offline region packs.
+The `:offline-valhalla` Android library module packages on-device Valhalla turn-by-turn routing, bundled SQLite FTS5 place search, and atomic Zstandard archive decompression for RideHud's offline region packs.
 
 ## 1. Module Overview and Zero Play Services Guarantee
 
@@ -42,25 +42,25 @@ Protobuf `3.21.12` is pinned as the last release without Abseil (matching Valhal
 
 ### Gradle native modes (`-Pradr.valhalla.native`)
 
-- `auto` (default): enables CMake and compiles `libradr_valhalla.so` for whichever supported ABIs have `libvalhalla.a` present; skips native compilation when no prebuilts exist.
+- `auto` (default): enables CMake and compiles `libridehud_valhalla.so` for whichever supported ABIs have `libvalhalla.a` present; skips native compilation when no prebuilts exist.
 - `off`: compiles Kotlin code only, omitting `externalNativeBuild`.
 - `required`: fails Gradle configuration unless every ABI listed in `versions.properties` (`arm64-v8a`, `armeabi-v7a`, `x86_64`) has prebuilts present; required for CI and release builds.
 
 ## 3. JNI and C++ Contract
 
-The JNI bridge consists of [ValhallaJni.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaJni.kt), [radr_valhalla_jni.cpp](../offline-valhalla/src/main/cpp/radr_valhalla_jni.cpp), and [CMakeLists.txt](../offline-valhalla/src/main/cpp/CMakeLists.txt) (C++20).
+The JNI bridge consists of [ValhallaJni.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaJni.kt), [ridehud_valhalla_jni.cpp](../offline-valhalla/src/main/cpp/ridehud_valhalla_jni.cpp), and [CMakeLists.txt](../offline-valhalla/src/main/cpp/CMakeLists.txt) (C++20).
 
 - **Symbol binding and visibility**: `ValhallaJni` is an `internal object` whose `@JvmStatic external` methods (`nativeCreate`, `nativeRoute`, `nativeStatus`, `nativeInterrupt`, `nativeDestroy`, `nativeVersion`) remain public so Kotlin does not mangle their JNI names. [consumer-rules.pro](../offline-valhalla/consumer-rules.pro) preserves `ValhallaJni` native method names and `ValhallaNativeException.<init>(int, int, byte[])` under R8 minification.
 - **UTF-8 `ByteArray` wire boundary**: configuration JSON, route/status requests, responses, and exception messages cross JNI as raw UTF-8 `ByteArray` (`jbyteArray`) rather than `String` (`jstring`). JNI `NewStringUTF` expects Modified UTF-8 and rejects non-BMP Unicode code points that appear in place names and road labels. `to_bytes` checks against `std::numeric_limits<jsize>::max()` (throwing `OutOfMemoryError` on overflow) and checks `env->ExceptionCheck()` after `SetByteArrayRegion`.
 - **Error mapping and negative `CODE_*` constants**: C++ wraps every JNI call in `guarded(...)`, translating `valhalla::valhalla_exception_t` (preserving Valhalla's `code` and `http_code`), `interrupted_error` (`kCodeInterrupted = -2`, HTTP `499`), `std::bad_alloc` and other C++ exceptions (`kCodeNativeFailure = -1`, HTTP `500`), and closed/null handles (`kCodeInvalidHandle = -3` / `ValhallaNativeException.CODE_CLOSED`, HTTP `500`) into `ValhallaNativeException` via constructor `(II[B)V`. `to_bytes` and `throw_engine_error` accept `std::string_view` to avoid extra allocations inside `std::bad_alloc` handling, and `throw_engine_error` returns immediately if `GetMethodID` fails.
 - **Cooperative interrupt lifetime**: the C++ `Engine` struct owns `valhalla::tyr::actor_t actor(config, reader, /*auto_cleanup=*/true)`, `std::atomic<bool> interrupted{false}`, and `const std::function<void()> interrupt`. Because Valhalla workers retain a pointer to the interrupt callback between requests, the `std::function` lives for the entire lifetime of `Engine`. `nativeRoute` and `nativeStatus` clear `interrupted` before invoking the actor; `nativeInterrupt` sets it atomically from any thread without waiting on `callLock` (synchronized against `close()` via `handleLock` in Kotlin).
-- **Linker flags**: `libradr_valhalla.so` compiles with `-fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections` and links `valhalla_static`, `protobuf_lite_static`, `z`, and Android `log` (with `c++_static`, needed by protobuf-lite and Valhalla `__android_log_*` calls) using `-Wl,-z,max-page-size=16384` (for all ABIs including `armeabi-v7a`), `-Wl,--gc-sections`, `-Wl,--exclude-libs,ALL`, and `-Wl,--no-undefined`.
+- **Linker flags**: `libridehud_valhalla.so` compiles with `-fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections` and links `valhalla_static`, `protobuf_lite_static`, `z`, and Android `log` (with `c++_static`, needed by protobuf-lite and Valhalla `__android_log_*` calls) using `-Wl,-z,max-page-size=16384` (for all ABIs including `armeabi-v7a`), `-Wl,--gc-sections`, `-Wl,--exclude-libs,ALL`, and `-Wl,--no-undefined`.
 
 ## 4. Kotlin Routing and `:app` Adapter Contract
 
 ### Core `:offline-valhalla` classes
 
-- **`ValhallaNativeEngine`** ([ValhallaEngine.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaEngine.kt)): loads `libradr_valhalla.so` lazily, exposes `isAvailable`, `unavailableReason`, `valhallaVersion()`, and `open(configJson)`. Serializes `route` and `status` under `callLock` while keeping `interrupt` and `close` coordinated under `handleLock` so cancellation never blocks behind an active route search.
+- **`ValhallaNativeEngine`** ([ValhallaEngine.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaEngine.kt)): loads `libridehud_valhalla.so` lazily, exposes `isAvailable`, `unavailableReason`, `valhallaVersion()`, and `open(configJson)`. Serializes `route` and `status` under `callLock` while keeping `interrupt` and `close` coordinated under `handleLock` so cancellation never blocks behind an active route search.
 - **`OfflineValhallaRouter`** ([OfflineValhallaRouter.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/OfflineValhallaRouter.kt)): maintains one open `ValhallaEngine` per tile fingerprint (`absolutePath|length|lastModified`), closes and reloads automatically when a tile extract is replaced in place, guards publication against concurrent `close()` via a `stateEpoch` counter, serializes calls through a coroutine `Mutex` on `Dispatchers.IO`, registers `engine.interrupt()` with `job.invokeOnCompletion(onCancelling = true)` so cancellation stops Valhalla even on single-threaded or saturated dispatchers, and converts native failures into `OfflineRoutingException`. Verbose `/status` tile fields (`has_tiles`, `bbox`) require `service_limits.status.allow_verbose = true`, left off by default because Valhalla 3.9.3 caches the first verbose tile scan statically.
 - **`ValhallaConfig` and `ValhallaTileSource`** ([ValhallaConfig.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaConfig.kt)): accepts a memory-mapped `valhalla_tiles.tar` (`ValhallaTileSource.extract`) or an unpacked directory (`ValhallaTileSource.directory`), loading `/net/techbuz/ridehud/offline/valhalla/valhalla-defaults.json` by absolute classpath path (safe under R8 class repackaging) and overlaying phone-sized limits: `tileCacheBytes = 64 MiB`, `reservedLabels = 100_000` (validated `1..(Int.MAX_VALUE / 4)`, scaled 2x for `astar`, 4x for `dijkstras`, 2x for `bidir_dijkstras`), `thor.clear_reserved_memory = true`, optional finite positive `maxRouteDistanceMeters`, and empty strings for unused server/build-time paths (`traffic_extract`, `admin`, `landmarks`, `timezone`, `transit_dir`, `transit_feeds_dir`, `additional_data.elevation`).
 - **`ValhallaRouteRequest` and costing options** ([ValhallaRouteRequest.kt](../offline-valhalla/src/main/java/net/techbuz/ridehud/offline/valhalla/ValhallaRouteRequest.kt)): serializes two-point `/route` requests with `ValhallaCosting.MOTORCYCLE` (`"motorcycle"`) or `ValhallaCosting.BICYCLE` (`"bicycle"`), optional `originHeadingDegrees` normalized via `((roundToInt() % 360) + 360) % 360` on the origin location only, optional `headingToleranceDegrees` (`0..180`), and typed `MotorcycleCostingOptions` (`useHighways`, `useTolls`, `useTrails`, `useTracks`, `useFerry`, `useLivingStreets`, `excludeUnpaved`, `shortest`, `topSpeedKmh`, plus `RideStyle.FASTEST`, `BALANCED`, and `CURVY` presets) or `BicycleCostingOptions` (`bicycleType`, `cyclingSpeedKmh`, `useRoads`, `useHills`, `avoidBadSurfaces`, `useFerry`, `useLivingStreets`, `shortest`). With no costing options set, the request wire JSON matches `ValhallaRouteCodec.buildRequestJson`.
@@ -69,7 +69,7 @@ The JNI bridge consists of [ValhallaJni.kt](../offline-valhalla/src/main/java/ne
 
 | Valhalla / Native Code | Kotlin Exception Type | Meaning and Caller Action |
 |---|---|---|
-| Load error / missing ABI | `OfflineRoutingException.EngineUnavailable` | `libradr_valhalla.so` is absent on this build or ABI; fall back to another router |
+| Load error / missing ABI | `OfflineRoutingException.EngineUnavailable` | `libridehud_valhalla.so` is absent on this build or ABI; fall back to another router |
 | Missing or empty tile source | `OfflineRoutingException.TilesNotInstalled` | No tiles installed for the active region |
 | `open()` failure on existing tiles | `OfflineRoutingException.TilesUnreadable` | The graph reader found no tiles in the extract or directory, or initialization failed |
 | `171` | `OfflineRoutingException.NoRoadNearLocation` | Origin or destination is too far from a road usable by the profile |
@@ -119,20 +119,20 @@ Google Play requires native libraries on 64-bit devices to have all `PT_LOAD` se
 
 ### Measured static archive sizes and packaged shared library sizes
 
-`libradr_valhalla.so` ships inside `offline-valhalla-release.aar` (compressed AAR size of `6,367,702` bytes, with `19,036,992` bytes of stripped libraries across all three ABIs). `libsqliteJni.so` and `libzstd-jni-1.6.0-2.so` come from the transitive `androidx.sqlite:sqlite-bundled:2.7.1` and `com.github.luben:zstd-jni:1.6.0-2` AARs and are packaged into `:app` (`app-debug.apk`, stripped sizes shown below; 32-bit `x86` has `libsqliteJni.so` at `1,038,064` bytes and `libzstd-jni-1.6.0-2.so` at `571,416` bytes, while `libradr_valhalla.so` omits `x86`).
+`libridehud_valhalla.so` ships inside `offline-valhalla-release.aar` (compressed AAR size of `6,367,702` bytes, with `19,036,992` bytes of stripped libraries across all three ABIs). `libsqliteJni.so` and `libzstd-jni-1.6.0-2.so` come from the transitive `androidx.sqlite:sqlite-bundled:2.7.1` and `com.github.luben:zstd-jni:1.6.0-2` AARs and are packaged into `:app` (`app-debug.apk`, stripped sizes shown below; 32-bit `x86` has `libsqliteJni.so` at `1,038,064` bytes and `libzstd-jni-1.6.0-2.so` at `571,416` bytes, while `libridehud_valhalla.so` omits `x86`).
 
 | Artifact | `arm64-v8a` | `armeabi-v7a` | `x86_64` |
 |---|---|---|---|
 | `libvalhalla.a` (static prebuilt) | `27,184,658` bytes (25.93 MiB) | `25,001,288` bytes (23.84 MiB) | `27,061,578` bytes (25.81 MiB) |
 | `libprotobuf-lite.a` (static prebuilt) | `1,455,768` bytes (1.39 MiB) | `1,424,920` bytes (1.36 MiB) | `1,376,524` bytes (1.31 MiB) |
-| `libradr_valhalla.so` (release AAR, stripped) | `6,678,176` bytes (6.37 MiB) | `5,371,200` bytes (5.12 MiB) | `6,987,616` bytes (6.66 MiB) |
+| `libridehud_valhalla.so` (release AAR, stripped) | `6,678,176` bytes (6.37 MiB) | `5,371,200` bytes (5.12 MiB) | `6,987,616` bytes (6.66 MiB) |
 | `libsqliteJni.so` (`app-debug.apk`, stripped) | `1,065,408` bytes (1.02 MiB) | `1,068,000` bytes (1.02 MiB) | `1,064,080` bytes (1.01 MiB) |
 | `libzstd-jni-1.6.0-2.so` (`app-debug.apk`, stripped) | `494,488` bytes (0.47 MiB) | `376,812` bytes (0.36 MiB) | `564,264` bytes (0.54 MiB) |
 
 ### Alignment verification output
 
-- `checkNative16KbAlignment` on `offline-valhalla-release.aar`: passed `3` shared libraries with `0` failures (`arm64-v8a`, `armeabi-v7a`, and `x86_64` `libradr_valhalla.so` all `2**14`).
-- `check-16kb-alignment.sh app/build/outputs/apk/foss/debug/app-foss-debug.apk`: `zipalign -c -P 16 4` passed (`OK`). All `arm64-v8a` and `x86_64` libraries passed `2**14`, and all `libradr_valhalla.so`, `libsqliteJni.so`, and `libzstd-jni-1.6.0-2.so` entries across every ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) passed `2**14`. Pre-existing 32-bit `armeabi-v7a` and `x86` builds of upstream `libferrostar.so` and `libmaplibre.so` report `2**12` (Google Play's 16 KB requirement applies to 64-bit ABIs; `4` warnings out of `31` `.so` entries in the multi-ABI debug APK).
+- `checkNative16KbAlignment` on `offline-valhalla-release.aar`: passed `3` shared libraries with `0` failures (`arm64-v8a`, `armeabi-v7a`, and `x86_64` `libridehud_valhalla.so` all `2**14`).
+- `check-16kb-alignment.sh app/build/outputs/apk/foss/debug/app-foss-debug.apk`: `zipalign -c -P 16 4` passed (`OK`). All `arm64-v8a` and `x86_64` libraries passed `2**14`, and all `libridehud_valhalla.so`, `libsqliteJni.so`, and `libzstd-jni-1.6.0-2.so` entries across every ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) passed `2**14`. Pre-existing 32-bit `armeabi-v7a` and `x86` builds of upstream `libferrostar.so` and `libmaplibre.so` report `2**12` (Google Play's 16 KB requirement applies to 64-bit ABIs; `4` warnings out of `31` `.so` entries in the multi-ABI debug APK).
 
 ### Verified test results
 

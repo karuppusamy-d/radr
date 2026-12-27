@@ -134,7 +134,7 @@ class HttpRegionCatalogClient(
         val ctx = localized()
         if (code == 403 && body.contains(ERROR_PRO_MONTHLY_UPDATES, ignoreCase = true)) {
             val message = ctx?.getString(R.string.region_catalog_pro_updates, code)
-                ?: "Monthly map updates require Radr Pro (HTTP $code)"
+                ?: "Monthly map updates require RideHud Pro (HTTP $code)"
             return ProMonthlyUpdatesRequiredException(message)
         }
         if (code == 403 && (body.contains(ERROR_REGION_QUOTA, ignoreCase = true) || body.contains("quota", ignoreCase = true))) {

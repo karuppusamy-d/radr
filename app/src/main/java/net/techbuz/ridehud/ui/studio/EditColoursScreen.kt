@@ -68,7 +68,7 @@ import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.SwatchDot
@@ -109,7 +109,7 @@ internal fun EditColoursScreen(
             title = { Text(stringResource(R.string.studio_edit_colors), fontWeight = FontWeight.SemiBold) },
             navigationIcon = {
                 IconButton(onClick = ::leave) {
-                    Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                    Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back))
                 }
             },
             actions = {
@@ -321,7 +321,7 @@ private fun SaveThemeSheet(studio: ThemeStudioState, saveLabel: String, onSave: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.studio_save_theme_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismiss) {
-                    Icon(RadrIcons.Close, contentDescription = stringResource(R.string.common_cancel))
+                    Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.common_cancel))
                 }
             }
             OutlinedTextField(

@@ -1,6 +1,6 @@
 # Offline Routing, Search and Rerouting
 
-Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
+Implemented on 2026-12-19. RideHud now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
 
 This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview" route that ignored the road network, and the hard-coded Chennai origin used when no GPS fix was available.
 
@@ -86,7 +86,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - Arrival is within 25 m of the end of the route, or within 25 m of the destination at any point, because one-way streets and reroutes can make a route pass the destination and loop back to it. On a route that ends where it starts, the second rule waits until the rider is past halfway.
 - Off route (more than 45 m from the line) on a live ride, `NavigationService` waits 4 s, then asks the routing provider for a new route from the current fix to the original destination, with a 12 s cooldown between attempts. The status line reads "Off route - rerouting", or "Off route - reroute failed: <reason>", until the rider is back on a route.
 - Above 8 km/h the reroute passes the rider's course. The offline router adds up to 300 s for starting across or against it (free within 30 degrees, full at 90), so the new route begins on the road and in the direction the rider is already going instead of behind them. Valhalla gets it as the origin `heading`.
-- A new route goes through `NavigationSessionCoordinator.replaceRoute`, which keeps the session id, increments `routeRevision`, republishes `/radr/v1/route`, and restarts the engine. The watch redraws its route line on the higher revision, and the persisted active route is saved with it for crash recovery. Replay rides never reroute.
+- A new route goes through `NavigationSessionCoordinator.replaceRoute`, which keeps the session id, increments `routeRevision`, republishes `/ridehud/v1/route`, and restarts the engine. The watch redraws its route line on the higher revision, and the persisted active route is saved with it for crash recovery. Replay rides never reroute.
 
 ## Real location
 
@@ -150,7 +150,7 @@ Before turn costs, the Vandalur to Guindy route left the recorded one for its la
 
 ## Limitations
 
-- Banned turns are known only from Radr's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
+- Banned turns are known only from RideHud's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
 - Turn costs are the same everywhere; they do not yet favour left turns where traffic drives on the left, as in India.
 - Instructions use `ref` when a road has no name, so some read like "SHU88" rather than a local street name.
 - At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Bengaluru to Chennai (339 km) plans within a 128 MB heap, measured on a Mac JVM with an extract of the public Protomaps build; before, it failed on 256 MB. The routes stayed within 2% of the length found with every road loaded. The time on a phone has not been measured.

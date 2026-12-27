@@ -5,7 +5,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.UnitSystem
 
 // Defers string resolution to the active locale so ViewModels and services never cache stale language text.
@@ -38,7 +38,7 @@ sealed interface UiText {
     }
 
     data class Distance(val meters: Int?, val units: UnitSystem) : UiText {
-        override fun resolve(context: Context): String = RadrFormat.distance(context, meters, units)
+        override fun resolve(context: Context): String = RideHudFormat.distance(context, meters, units)
     }
 
     data class Literal(val value: String) : UiText {

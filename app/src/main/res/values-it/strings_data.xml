@@ -8,7 +8,7 @@
 
     <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
 
-    <string name="account_cloud_unconfigured">La sincronizzazione cloud non è configurata in questa build. Radr mantiene tutto su questo dispositivo.</string>
+    <string name="account_cloud_unconfigured">La sincronizzazione cloud non è configurata in questa build. RideHud mantiene tutto su questo dispositivo.</string>
     <string name="account_invalid_email">Inserisci un indirizzo email valido</string>
     <string name="account_weak_password">La password deve contenere almeno 6 caratteri</string>
     <string name="account_sign_in_first">Accedi per sincronizzare questo dispositivo</string>
@@ -19,12 +19,12 @@
     <string name="account_email_not_verified_yet">L\'email non è ancora verificata. Apri il link in %1$s e tocca di nuovo.</string>
     <string name="account_your_email">La tua email</string>
     <string name="account_email_verified">%1$s è verificata! Accedi con email e password.</string>
-    <string name="account_password_reset_sent">Email di reimpostazione inviata a %1$s. Apri il link per tornare a Radr oppure incolla link o codice qui sotto.</string>
+    <string name="account_password_reset_sent">Email di reimpostazione inviata a %1$s. Apri il link per tornare a RideHud oppure incolla link o codice qui sotto.</string>
     <string name="account_password_updated">Password aggiornata! Accedi con la nuova password.</string>
     <string name="account_verification_link_sent">Abbiamo inviato un link di verifica a %1$s. Verifica l\'email per completare l\'accesso.</string>
     <string name="account_verify_before_signin">Verifica %1$s prima di accedere. Puoi reinviare l\'email di verifica qui sotto.</string>
 
-    <string name="firebase_not_configured">Firebase Auth non è configurato in questa build (manca FIREBASE_WEB_API_KEY). Continua come ospite per usare Radr offline.</string>
+    <string name="firebase_not_configured">Firebase Auth non è configurato in questa build (manca FIREBASE_WEB_API_KEY). Continua come ospite per usare RideHud offline.</string>
     <string name="firebase_google_not_configured">L\'accesso con Google non è configurato in questa build (manca FIREBASE_GOOGLE_WEB_CLIENT_ID). Usa l\'email o la modalità ospite.</string>
     <string name="firebase_network_error">Impossibile raggiungere Firebase Auth. Controlla la connessione o continua come ospite.</string>
     <string name="firebase_generic_auth_error">Autenticazione non riuscita. Controlla i dati e riprova.</string>
@@ -134,15 +134,15 @@
 
     <!-- Region catalog and downloads -->
     <string name="region_catalog_unconfigured">Il server dei pacchetti regionali non è configurato in questa build. Puoi comunque importare file .pmtiles manualmente.</string>
-    <string name="region_catalog_pro_updates">Gli aggiornamenti mensili delle mappe richiedono Radr Pro (HTTP %1$d)</string>
+    <string name="region_catalog_pro_updates">Gli aggiornamenti mensili delle mappe richiedono RideHud Pro (HTTP %1$d)</string>
     <string name="region_catalog_quota_reached">Quota download regioni raggiunta sul server (HTTP %1$d)</string>
     <string name="region_catalog_http_failed">Richiesta catalogo regioni non riuscita (HTTP %1$d)</string>
     <plurals name="region_download_quota_gate">
-        <item quantity="one">Il piano gratuito include fino a %1$d pacchetto regionale. Eliminane uno o passa a Radr Pro per regioni illimitate.</item>
-        <item quantity="many">Il piano gratuito include fino a %1$d pacchetti regionali. Eliminane uno o passa a Radr Pro per regioni illimitate.</item>
-        <item quantity="other">Il piano gratuito include fino a %1$d pacchetti regionali. Eliminane uno o passa a Radr Pro per regioni illimitate.</item>
+        <item quantity="one">Il piano gratuito include fino a %1$d pacchetto regionale. Eliminane uno o passa a RideHud Pro per regioni illimitate.</item>
+        <item quantity="many">Il piano gratuito include fino a %1$d pacchetti regionali. Eliminane uno o passa a RideHud Pro per regioni illimitate.</item>
+        <item quantity="other">Il piano gratuito include fino a %1$d pacchetti regionali. Eliminane uno o passa a RideHud Pro per regioni illimitate.</item>
     </plurals>
-    <string name="region_download_update_locked">Gli aggiornamenti mensili richiedono Radr Pro. Il prossimo aggiornamento trimestrale gratuito si sblocca il %1$s.</string>
+    <string name="region_download_update_locked">Gli aggiornamenti mensili richiedono RideHud Pro. Il prossimo aggiornamento trimestrale gratuito si sblocca il %1$s.</string>
     <string name="region_download_insufficient_storage">Spazio libero insufficiente per %1$s (servono %2$s, disponibili %3$s).</string>
     <string name="region_download_failed">Download non riuscito</string>
     <string name="region_download_missing_manifest">Payload del manifest regione mancante</string>
@@ -162,7 +162,7 @@
     <string name="saved_list_pit_stops">Pit stop</string>
 
     <!-- GPX codec -->
-    <string name="gpx_default_ride_name">Percorso Radr</string>
+    <string name="gpx_default_ride_name">Percorso RideHud</string>
     <string name="gpx_error_too_large">Il file GPX supera 8 MB</string>
     <string name="gpx_error_doctype">I file GPX con DOCTYPE non sono supportati</string>
     <string name="gpx_error_not_gpx">Non è un file GPX</string>

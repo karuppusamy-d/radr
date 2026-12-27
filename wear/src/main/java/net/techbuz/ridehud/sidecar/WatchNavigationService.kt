@@ -295,7 +295,7 @@ class WatchNavigationService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_radr_status)
+            .setSmallIcon(R.drawable.ic_ridehud_status)
             .setContentTitle(localized.getString(R.string.notification_hud_title))
             .setContentText(snapshot.text)
             .setOngoing(true)
@@ -308,8 +308,8 @@ class WatchNavigationService : Service() {
         val ongoingStatus = buildOngoingStatus(snapshot.text)
 
         val ongoingActivity = OngoingActivity.Builder(applicationContext, NOTIFICATION_ID, builder)
-            .setAnimatedIcon(R.drawable.ic_radr_status)
-            .setStaticIcon(R.drawable.ic_radr_status)
+            .setAnimatedIcon(R.drawable.ic_ridehud_status)
+            .setStaticIcon(R.drawable.ic_ridehud_status)
             .setTouchIntent(touchIntent)
             .setStatus(ongoingStatus)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -376,7 +376,7 @@ class WatchNavigationService : Service() {
         internal const val ACTION_REFRESH = "net.techbuz.ridehud.wear.action.REFRESH"
         internal const val ACTION_STOP = "net.techbuz.ridehud.wear.action.STOP"
         internal const val ONGOING_UPDATE_MIN_INTERVAL_MS = 5_000L
-        private const val CHANNEL_ID = "radr_wear_hud"
+        private const val CHANNEL_ID = "ridehud_wear_hud"
         private const val NOTIFICATION_ID = 2001
         private const val NOTIFICATION_ID_RESUME = 2002
         private const val TAG = "WatchNavService"
@@ -547,7 +547,7 @@ class WatchNavigationService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_radr_status)
+                .setSmallIcon(R.drawable.ic_ridehud_status)
                 .setContentTitle(localized.getString(titleRes))
                 .setContentText(localized.getString(textRes))
                 .setAutoCancel(true)

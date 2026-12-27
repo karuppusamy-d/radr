@@ -35,8 +35,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import net.techbuz.ridehud.data.settings.AppThemeMode
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.LibraryViewModel
-import net.techbuz.ridehud.ui.RadrApp
-import net.techbuz.ridehud.ui.RadrAppViewModel
+import net.techbuz.ridehud.ui.RideHudApp
+import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.ride.ActivityLockWindow
 import net.techbuz.ridehud.ui.ride.BatterySaverPolicy
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -47,7 +47,7 @@ import net.techbuz.ridehud.ui.ride.keepsScreenOn
 import net.techbuz.ridehud.ui.ride.rememberDimViewBrightness
 import net.techbuz.ridehud.ui.ride.rememberInTheOpen
 import net.techbuz.ridehud.ui.ride.setSystemBarsHidden
-import net.techbuz.ridehud.ui.theme.RadrAppTheme
+import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val appViewModel: RadrAppViewModel by viewModels()
+    private val appViewModel: RideHudAppViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
 
     private lateinit var lockScreen: RideLockScreenController
@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
 
             // Keeps the open tab and search across a lock, while the full app is off screen entirely.
             val screens = rememberSaveableStateHolder()
-            RadrAppTheme(dark = isDarkTheme, seed = settings.seed) {
+            RideHudAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
                     LockedRideScreen(
                         app = appViewModel,
@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     screens.SaveableStateProvider("app") {
-                        RadrApp(
+                        RideHudApp(
                             app = appViewModel,
                             library = libraryViewModel,
                             isDarkTheme = isDarkTheme,

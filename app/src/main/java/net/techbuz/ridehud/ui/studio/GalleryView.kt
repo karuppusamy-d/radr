@@ -19,8 +19,8 @@ enum class WatchPresence {
 
     companion object {
         fun of(link: WatchLinkStatus, studio: ThemeStudioState): WatchPresence = when {
-            // A paired watch without Radr is connected too, but has no theme to show.
-            link.radrConfirmed -> CONNECTED
+            // A paired watch without RideHud is connected too, but has no theme to show.
+            link.rideHudConfirmed -> CONNECTED
             studio.shownOnWatch == null -> NEVER
             // A watch that was here before counts as here until the check says otherwise.
             !link.checked -> CONNECTED

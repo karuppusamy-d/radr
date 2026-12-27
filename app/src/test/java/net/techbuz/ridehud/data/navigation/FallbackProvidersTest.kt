@@ -2,7 +2,7 @@ package net.techbuz.ridehud.data.navigation
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.Geocoder
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
@@ -54,7 +54,7 @@ class FallbackProvidersTest {
         override suspend fun search(query: String, focusPoint: GeoPoint?) = result.also { calls += 1 }
     }
 
-    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
+    private val free = EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true)
     private val here = GeoPoint(13.0, 80.2)
     private val online = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(routeId = "online")
     private val offline = online.copy(routeId = "offline")
@@ -78,7 +78,7 @@ class FallbackProvidersTest {
         assertEquals(1, remote.calls)
         assertEquals(3, local.stops.size)
         assertEquals(3, graph.stops.size)
-        access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         assertEquals("online", plan(3).routeId)
     }
 
@@ -187,7 +187,7 @@ class FallbackProvidersTest {
 
     @Test
     fun lifetimeUsesLocalPresetsAndSubscriptionCanFallBackWithHeading() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        var access = free.copy(tier = RideHudTier.PRO_LIFETIME)
         val remote = FixedRouting(Result.failure(IOException("no signal")))
         val native = FixedRouting(Result.success(offline))
         val graph = FixedRouting(Result.success(offline))
@@ -197,7 +197,7 @@ class FallbackProvidersTest {
 
         assertEquals(RideStyle.CURVY, route(RideStyle.CURVY).rideStyle)
         assertEquals(0, remote.calls)
-        access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         assertEquals(RideStyle.SCENIC, route(RideStyle.SCENIC).rideStyle)
         assertEquals(RideStyle.SCENIC, remote.style)
         assertEquals(170.0, native.heading)
@@ -213,7 +213,7 @@ class FallbackProvidersTest {
     fun pmtilesNeverClaimsToApplyScenicPreferences() = runBlocking {
         val graph = FixedRouting(Result.success(offline))
         val provider = FallbackRoutingProvider(null, FixedRouting(Result.failure(IOException())), graph) {
-            free.copy(tier = RadrTier.PRO_LIFETIME)
+            free.copy(tier = RideHudTier.PRO_LIFETIME)
         }
         val route = provider.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE, 90.0, RideStyle.SCENIC).getOrThrow()
         assertEquals(RideStyle.BALANCED, route.rideStyle)
@@ -222,7 +222,7 @@ class FallbackProvidersTest {
 
     @Test
     fun consecutiveReroutesRetryRequestedStyleAcrossPersistedPmtilesFallback() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        var access = free.copy(tier = RideHudTier.PRO_LIFETIME)
         val native = FixedRouting(Result.failure(IOException()))
         val provider = FallbackRoutingProvider(null, native, FixedRouting(Result.success(offline))) { access }
         val initial = online.copy(rideStyle = RideStyle.SCENIC)
@@ -242,7 +242,7 @@ class FallbackProvidersTest {
 
     @Test
     fun downgradeDuringHostedRequestCannotApplyPaidCostingLocally() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        var access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         val hosted = FixedRouting(Result.failure(IOException())) { access = free }
         val native = FixedRouting(Result.success(offline))
         val graph = FixedRouting(Result.success(offline))
@@ -256,8 +256,8 @@ class FallbackProvidersTest {
 
     @Test
     fun lossOfOnlineAccessDuringHostedSuccessUsesLocalStyle() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
-        val hosted = FixedRouting(Result.success(online)) { access = free.copy(tier = RadrTier.PRO_LIFETIME) }
+        var access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
+        val hosted = FixedRouting(Result.success(online)) { access = free.copy(tier = RideHudTier.PRO_LIFETIME) }
         val native = FixedRouting(Result.success(offline))
         val provider = FallbackRoutingProvider(hosted, native, native) { access }
         val result = provider.reroute(online.copy(rideStyle = RideStyle.CURVY), here, null).getOrThrow()
@@ -267,7 +267,7 @@ class FallbackProvidersTest {
 
     @Test
     fun lossOfOnlineAccessDuringAHostedTripWithManyStopsUsesTheOfflineRoute() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        var access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         val hosted = FixedRouting(Result.success(online)) { access = free }
         val native = FixedRouting(Result.success(offline))
         val stops = List(FREE_ONLINE_STOPS + 1) { RouteStop(here, "Stop $it") }
@@ -277,7 +277,7 @@ class FallbackProvidersTest {
 
     @Test
     fun downgradeDuringNativeRequestDiscardsPaidResult() = runBlocking {
-        var access = free.copy(tier = RadrTier.PRO_LIFETIME)
+        var access = free.copy(tier = RideHudTier.PRO_LIFETIME)
         val native = FixedRouting(Result.success(online)) { access = free }
         val graph = FixedRouting(Result.success(offline))
         val provider = FallbackRoutingProvider(null, native, graph) { access }

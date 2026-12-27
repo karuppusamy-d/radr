@@ -22,9 +22,9 @@ import net.techbuz.ridehud.data.map.catalog.RegionDates
 import net.techbuz.ridehud.data.map.catalog.RegionDownloadGate
 import net.techbuz.ridehud.data.map.catalog.RegionEntitlementPolicy
 import net.techbuz.ridehud.data.map.catalog.RegionPackManifest
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -87,7 +87,7 @@ class AndroidRegionWorkScheduler(private val context: Context) : RegionWorkSched
     }
 
     companion object {
-        fun regionTag(regionId: String): String = "radr_region:$regionId"
+        fun regionTag(regionId: String): String = "ridehud_region:$regionId"
     }
 }
 
@@ -96,7 +96,7 @@ class RegionDownloadManager(
     private val store: OfflineRegionStore,
     private val catalogClient: RegionCatalogClient,
     private val entitlements: EntitlementRepository,
-    private val settingsRepository: RadrPreferencesRepository,
+    private val settingsRepository: RideHudPreferencesRepository,
     private val scheduler: RegionWorkScheduler,
     private val scope: CoroutineScope,
     private val availableBytesProvider: () -> Long,
@@ -108,7 +108,7 @@ class RegionDownloadManager(
         store: OfflineRegionStore,
         catalogClient: RegionCatalogClient,
         entitlements: EntitlementRepository,
-        settingsRepository: RadrPreferencesRepository,
+        settingsRepository: RideHudPreferencesRepository,
         scope: CoroutineScope,
         httpClient: OkHttpClient = OkHttpClient(),
     ) : this(
@@ -218,22 +218,22 @@ class RegionDownloadManager(
                     R.plurals.region_download_quota_gate,
                     gate.freeRegionQuota,
                     gate.freeRegionQuota,
-                ) ?: "Free plan includes up to ${gate.freeRegionQuota} regional packs. Delete a pack or upgrade to Radr Pro for unlimited regions.",
+                ) ?: "Free plan includes up to ${gate.freeRegionQuota} regional packs. Delete a pack or upgrade to RideHud Pro for unlimited regions.",
             )
 
             is RegionDownloadGate.UpdateLockedUntilQuarter -> throw RegionDownloadGateException(
                 gate = gate,
                 message = ctx?.getString(R.string.region_download_update_locked, gate.nextFreeEligibleDate)
-                    ?: "Monthly map updates require Radr Pro. Your next Free quarterly update unlocks on ${gate.nextFreeEligibleDate}.",
+                    ?: "Monthly map updates require RideHud Pro. Your next Free quarterly update unlocks on ${gate.nextFreeEligibleDate}.",
             )
         }
 
         val stagedBytes = store.stagedBytesFor(manifest)
         val budget = store.checkStorageBudget(manifest, availableBytesProvider(), stagedBytes)
         if (!budget.hasSufficientSpace) {
-            val needMb = ctx?.let { RadrFormat.megabytes(it, budget.requiredBytes) }
+            val needMb = ctx?.let { RideHudFormat.megabytes(it, budget.requiredBytes) }
                 ?: String.format(Locale.US, "%.0f MB", budget.requiredBytes / 1_048_576.0)
-            val freeMb = ctx?.let { RadrFormat.megabytes(it, budget.availableBytes) }
+            val freeMb = ctx?.let { RideHudFormat.megabytes(it, budget.availableBytes) }
                 ?: String.format(Locale.US, "%.0f MB", budget.availableBytes / 1_048_576.0)
             throw InsufficientStorageException(
                 requiredBytes = budget.requiredBytes,
@@ -340,7 +340,7 @@ class RegionDownloadManager(
     internal fun reconcileWorkInfos(infos: List<WorkInfo>) {
         // WorkManager can deliver a previous request's terminal state after a replacement was scheduled.
         for (info in infos.sortedBy { it.state.isFinished }) {
-            val regionId = info.tags.firstOrNull { it.startsWith("radr_region:") }?.removePrefix("radr_region:") ?: continue
+            val regionId = info.tags.firstOrNull { it.startsWith("ridehud_region:") }?.removePrefix("ridehud_region:") ?: continue
             val current = _downloads.value[regionId] ?: continue
             if (regionId in paused || info.state == WorkInfo.State.CANCELLED) continue
             if (workIds.getOrPut(regionId) { info.id } != info.id) continue

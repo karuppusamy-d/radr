@@ -1,6 +1,6 @@
 # Firebase Authentication Setup
 
-Radr supports optional Firebase Email/Password sign-in, Sign in with Google (via Android Credential Manager), and full offline Guest mode without requiring the proprietary `google-services` Gradle plugin or `google-services.json`. Both the `foss` and `play` flavors authenticate against the Firebase Identity Toolkit REST API using two build-time properties from `local.properties`.
+RideHud supports optional Firebase Email/Password sign-in, Sign in with Google (via Android Credential Manager), and full offline Guest mode without requiring the proprietary `google-services` Gradle plugin or `google-services.json`. Both the `foss` and `play` flavors authenticate against the Firebase Identity Toolkit REST API using two build-time properties from `local.properties`.
 
 ## 1. Create or select a Firebase project
 
@@ -51,7 +51,7 @@ For CI or command-line builds, you can instead pass Gradle properties `-PRADR_FI
 ## 6. Email verification and in-app password reset
 
 - New email/password accounts automatically receive a Firebase `VERIFY_EMAIL` email and stay blocked from signing in until `emailVerified` is true. Any existing unverified email/password account is also prompted to verify its email on sign-in (with an in-app **Resend email** button).
-- Tapping **Forgot password?** runs the reset flow inside Radr (`accounts:sendOobCode` + `accounts:resetPassword`). `MainActivity` registers an `android:autoVerify="true"` intent filter for `https://<FIREBASE_AUTH_DOMAIN>/__/auth/action` and a custom-scheme filter for `radr://auth/action` (for custom continue/redirect handlers), and strictly rejects incoming intents from any other origin. Riders can also paste the email link or `oobCode` directly in the app.
+- Tapping **Forgot password?** runs the reset flow inside RideHud (`accounts:sendOobCode` + `accounts:resetPassword`). `MainActivity` registers an `android:autoVerify="true"` intent filter for `https://<FIREBASE_AUTH_DOMAIN>/__/auth/action` and a custom-scheme filter for `ridehud://auth/action` (for custom continue/redirect handlers), and strictly rejects incoming intents from any other origin. Riders can also paste the email link or `oobCode` directly in the app.
 - To skip the Android link chooser dialog automatically (verified Android App Links), host `/.well-known/assetlinks.json` on your Firebase Hosting site (`https://<FIREBASE_AUTH_DOMAIN>/.well-known/assetlinks.json`) with package `net.techbuz.ridehud` and your debug/release SHA-256 certificate fingerprints.
 
 Rebuild and install the debug APK:
@@ -65,7 +65,7 @@ Rebuild and install the debug APK:
 - **Google Sign-In opens and immediately fails (`GetCredentialException` or developer error)**: Confirm the Android app package name in Firebase is `net.techbuz.ridehud`, that the debug keystore SHA-1/SHA-256 is added in Firebase Project Settings, and that `FIREBASE_GOOGLE_WEB_CLIENT_ID` is the **Web** client ID (not the Android client ID).
 - **`No Google account is available on this device`**: On an Android emulator, sign into a Google account in **Settings -> Passwords & accounts** (requires a Google APIs or Google Play emulator image).
 - **`This sign-in method is not enabled in Firebase Authentication yet`**: Enable **Email/Password** and/or **Google** in Firebase Console under **Authentication -> Sign-in method**.
-- **Guest mode**: Radr always works offline without Firebase configured; tap **Continue as Guest** or **Skip for now** on the welcome screen.
+- **Guest mode**: RideHud always works offline without Firebase configured; tap **Continue as Guest** or **Skip for now** on the welcome screen.
 
 ## 7. Play proxy access
 

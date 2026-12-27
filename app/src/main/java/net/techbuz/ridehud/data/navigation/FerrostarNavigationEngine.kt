@@ -28,7 +28,7 @@ import uniffi.ferrostar.WellKnownRouteProvider
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
 
-// Thin adapter isolating pre-1.0 Ferrostar Core types from Radr's domain and presentation layers.
+// Thin adapter isolating pre-1.0 Ferrostar Core types from RideHud's domain and presentation layers.
 class FerrostarNavigationEngine(
     valhallaEndpointUrl: String,
     riderProfile: RiderProfile,
@@ -99,7 +99,7 @@ class FerrostarNavigationEngine(
         _progress.value = NavigationProgress()
     }
 
-    private fun LocationFix.toAndroidLocation(): Location = Location("radr").apply {
+    private fun LocationFix.toAndroidLocation(): Location = Location("ridehud").apply {
         latitude = point.latitude
         longitude = point.longitude
         accuracy = horizontalAccuracyMeters.toFloat()

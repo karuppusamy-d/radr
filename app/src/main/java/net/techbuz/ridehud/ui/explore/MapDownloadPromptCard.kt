@@ -48,7 +48,7 @@ import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
 import net.techbuz.ridehud.data.map.download.RegionDownloadProgress
 import net.techbuz.ridehud.data.map.download.RegionDownloadStatus
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
@@ -216,8 +216,8 @@ private fun CardBody(text: String, modifier: Modifier = Modifier) {
 private fun sizeLine(context: Context, entry: RegionCatalogEntry): String =
     context.getString(
         R.string.map_prompt_size_line,
-        RadrFormat.storage(context, entry.resolvedDownloadBytes),
-        RadrFormat.storage(context, entry.resolvedInstallBytes),
+        RideHudFormat.storage(context, entry.resolvedDownloadBytes),
+        RideHudFormat.storage(context, entry.resolvedInstallBytes),
     )
 
 internal fun progressTitle(context: Context, progress: RegionDownloadProgress): String = when (progress.status) {
@@ -237,8 +237,8 @@ internal fun statusLine(context: Context, progress: RegionDownloadProgress): Str
         RegionDownloadStatus.EXTRACTING -> context.getString(R.string.map_prompt_status_extracting)
         else -> context.getString(
             R.string.map_prompt_status_progress,
-            RadrFormat.storage(context, progress.downloadedBytes),
-            RadrFormat.storage(context, progress.totalBytes),
+            RideHudFormat.storage(context, progress.downloadedBytes),
+            RideHudFormat.storage(context, progress.totalBytes),
             percent,
         )
     }

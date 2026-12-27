@@ -32,15 +32,15 @@ private class Grant(val saved: SavedGrant, val receipt: Receipt? = null) {
     val decision get() = saved.decision
 
     fun active(now: Long): Boolean = when (decision.tier) {
-        RadrTier.PRO_SUBSCRIPTION -> (decision.expiresAtEpochSec ?: 0) > now
-        RadrTier.PRO_LIFETIME -> true
+        RideHudTier.PRO_SUBSCRIPTION -> (decision.expiresAtEpochSec ?: 0) > now
+        RideHudTier.PRO_LIFETIME -> true
         else -> false
     }
 }
 
 private class Snapshot(val subject: String?, val grants: List<Grant> = emptyList()) {
     fun best(now: Long) = grants.filter { it.active(now) }.firstOrNull {
-        it.decision.tier == RadrTier.PRO_SUBSCRIPTION
+        it.decision.tier == RideHudTier.PRO_SUBSCRIPTION
     } ?: grants.firstOrNull { it.active(now) }
 }
 
@@ -66,7 +66,7 @@ class PlayEntitlementRepository internal constructor(
     private fun current(): Grant? = snapshot.value.takeIf { it.subject == subject.value }?.best(now())
 
     private fun currentState() = EntitlementState(
-        current()?.decision?.tier ?: RadrTier.FREE,
+        current()?.decision?.tier ?: RideHudTier.FREE,
         DistributionChannel.PLAY,
         billingAvailable = store != null,
     )
@@ -185,7 +185,7 @@ class PlayEntitlementRepository internal constructor(
                     val result = attempt {
                         val decision = backend.verify(rider, receipt.productId, receipt.tier, receipt.token)
                         check(decision.subjectHash == owner)
-                        check(decision.tier == receipt.tier || decision.tier == RadrTier.FREE)
+                        check(decision.tier == receipt.tier || decision.tier == RideHudTier.FREE)
                         Grant(SavedGrant(decision, digest), receipt)
                     }
                     result.onSuccess { if (it.active(now())) verified += it }

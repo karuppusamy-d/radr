@@ -31,49 +31,49 @@ import org.maplibre.geojson.Point
 // Live updates on an already loaded style, so Theme Studio edits and toggles never trigger a full restyle.
 internal object MapStyleRuntime {
 
-    // Ensures Radr's GeoJSON route, pin, and rider layers exist on an external MapLibre Style JSON URL.
+    // Ensures RideHud's GeoJSON route, pin, and rider layers exist on an external MapLibre Style JSON URL.
     fun ensureExternalOverlayLayers(style: Style, tokens: ThemeTokens) {
         if (!style.isFullyLoaded) return
         listOf(
-            RadrMapLayers.SOURCE_ROUTE,
-            RadrMapLayers.SOURCE_SAVED_PINS,
-            RadrMapLayers.SOURCE_STOPS,
-            RadrMapLayers.SOURCE_DESTINATION,
-            RadrMapLayers.SOURCE_RESULTS,
-            RadrMapLayers.SOURCE_SELECTED,
-            RadrMapLayers.SOURCE_RIDER,
+            RideHudMapLayers.SOURCE_ROUTE,
+            RideHudMapLayers.SOURCE_SAVED_PINS,
+            RideHudMapLayers.SOURCE_STOPS,
+            RideHudMapLayers.SOURCE_DESTINATION,
+            RideHudMapLayers.SOURCE_RESULTS,
+            RideHudMapLayers.SOURCE_SELECTED,
+            RideHudMapLayers.SOURCE_RIDER,
         ).forEach { sourceId ->
             if (style.getSource(sourceId) == null) {
                 style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyList())))
             }
         }
-        if (style.getLayer(RadrMapLayers.ROUTE_GLOW) == null) {
-            val glow = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_GLOW, tokens)
+        if (style.getLayer(RideHudMapLayers.ROUTE_GLOW) == null) {
+            val glow = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_GLOW, tokens)
             style.addLayer(
-                LineLayer(RadrMapLayers.ROUTE_GLOW, RadrMapLayers.SOURCE_ROUTE).withProperties(
+                LineLayer(RideHudMapLayers.ROUTE_GLOW, RideHudMapLayers.SOURCE_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                     PropertyFactory.lineColor(glow?.color ?: tokens.routeGlow.color),
                     PropertyFactory.lineOpacity(glow?.opacity ?: 0.45f),
-                    PropertyFactory.lineWidth(widthValue(RadrMapLayers.ROUTE_GLOW, glow?.width ?: 10f)),
+                    PropertyFactory.lineWidth(widthValue(RideHudMapLayers.ROUTE_GLOW, glow?.width ?: 10f)),
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.ROUTE_CORE) == null) {
-            val core = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_CORE, tokens)
+        if (style.getLayer(RideHudMapLayers.ROUTE_CORE) == null) {
+            val core = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_CORE, tokens)
             style.addLayer(
-                LineLayer(RadrMapLayers.ROUTE_CORE, RadrMapLayers.SOURCE_ROUTE).withProperties(
+                LineLayer(RideHudMapLayers.ROUTE_CORE, RideHudMapLayers.SOURCE_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                     PropertyFactory.lineColor(core?.color ?: tokens.routeCore.color),
                     PropertyFactory.lineOpacity(core?.opacity ?: 1f),
-                    PropertyFactory.lineWidth(widthValue(RadrMapLayers.ROUTE_CORE, core?.width ?: 5f)),
+                    PropertyFactory.lineWidth(widthValue(RideHudMapLayers.ROUTE_CORE, core?.width ?: 5f)),
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.SAVED_PINS) == null) {
+        if (style.getLayer(RideHudMapLayers.SAVED_PINS) == null) {
             style.addLayer(
-                CircleLayer(RadrMapLayers.SAVED_PINS, RadrMapLayers.SOURCE_SAVED_PINS).withProperties(
+                CircleLayer(RideHudMapLayers.SAVED_PINS, RideHudMapLayers.SOURCE_SAVED_PINS).withProperties(
                     PropertyFactory.circleRadius(5.5f),
                     PropertyFactory.circleColor(tokens.hudAccent),
                     PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
@@ -81,9 +81,9 @@ internal object MapStyleRuntime {
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.STOP_PINS) == null) {
+        if (style.getLayer(RideHudMapLayers.STOP_PINS) == null) {
             style.addLayer(
-                CircleLayer(RadrMapLayers.STOP_PINS, RadrMapLayers.SOURCE_STOPS).withProperties(
+                CircleLayer(RideHudMapLayers.STOP_PINS, RideHudMapLayers.SOURCE_STOPS).withProperties(
                     PropertyFactory.circleRadius(10f),
                     PropertyFactory.circleColor(MapTokenPaint.MARKER_STROKE),
                     PropertyFactory.circleStrokeColor(tokens.hudAccent),
@@ -91,13 +91,13 @@ internal object MapStyleRuntime {
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.STOP_LETTERS) == null) {
-            val image = Expression.concat(Expression.literal(RadrMapLayers.IMAGE_STOP_LETTER_PREFIX), Expression.get(RadrMapLayers.PROP_LETTER))
-            style.addLayer(iconLayer(RadrMapLayers.STOP_LETTERS, RadrMapLayers.SOURCE_STOPS, image, Property.ICON_ANCHOR_CENTER))
+        if (style.getLayer(RideHudMapLayers.STOP_LETTERS) == null) {
+            val image = Expression.concat(Expression.literal(RideHudMapLayers.IMAGE_STOP_LETTER_PREFIX), Expression.get(RideHudMapLayers.PROP_LETTER))
+            style.addLayer(iconLayer(RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SOURCE_STOPS, image, Property.ICON_ANCHOR_CENTER))
         }
-        if (style.getLayer(RadrMapLayers.DESTINATION_PIN) == null) {
+        if (style.getLayer(RideHudMapLayers.DESTINATION_PIN) == null) {
             style.addLayer(
-                CircleLayer(RadrMapLayers.DESTINATION_PIN, RadrMapLayers.SOURCE_DESTINATION).withProperties(
+                CircleLayer(RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.SOURCE_DESTINATION).withProperties(
                     PropertyFactory.circleRadius(8f),
                     PropertyFactory.circleColor(tokens.hudAccent),
                     PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
@@ -105,9 +105,9 @@ internal object MapStyleRuntime {
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.RESULT_PINS) == null) {
+        if (style.getLayer(RideHudMapLayers.RESULT_PINS) == null) {
             style.addLayer(
-                CircleLayer(RadrMapLayers.RESULT_PINS, RadrMapLayers.SOURCE_RESULTS).withProperties(
+                CircleLayer(RideHudMapLayers.RESULT_PINS, RideHudMapLayers.SOURCE_RESULTS).withProperties(
                     PropertyFactory.circleRadius(8f),
                     PropertyFactory.circleColor(tokens.hudAccent),
                     PropertyFactory.circleStrokeColor(MapTokenPaint.MARKER_STROKE),
@@ -115,30 +115,30 @@ internal object MapStyleRuntime {
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.SELECTED_PIN) == null) {
-            val image = Expression.literal(RadrMapLayers.IMAGE_SELECTED)
-            style.addLayer(iconLayer(RadrMapLayers.SELECTED_PIN, RadrMapLayers.SOURCE_SELECTED, image, Property.ICON_ANCHOR_BOTTOM))
+        if (style.getLayer(RideHudMapLayers.SELECTED_PIN) == null) {
+            val image = Expression.literal(RideHudMapLayers.IMAGE_SELECTED)
+            style.addLayer(iconLayer(RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.SOURCE_SELECTED, image, Property.ICON_ANCHOR_BOTTOM))
         }
-        if (style.getLayer(RadrMapLayers.RIDER_HALO) == null) {
+        if (style.getLayer(RideHudMapLayers.RIDER_HALO) == null) {
             style.addLayer(
-                CircleLayer(RadrMapLayers.RIDER_HALO, RadrMapLayers.SOURCE_RIDER).withProperties(
+                CircleLayer(RideHudMapLayers.RIDER_HALO, RideHudMapLayers.SOURCE_RIDER).withProperties(
                     PropertyFactory.circleRadius(15f),
                     PropertyFactory.circleColor(tokens.hudAccent),
                     PropertyFactory.circleOpacity(MapTokenPaint.RIDER_HALO_OPACITY),
                 ),
             )
         }
-        if (style.getLayer(RadrMapLayers.RIDER) == null) {
+        if (style.getLayer(RideHudMapLayers.RIDER) == null) {
             style.addLayer(
-                SymbolLayer(RadrMapLayers.RIDER, RadrMapLayers.SOURCE_RIDER).withProperties(
+                SymbolLayer(RideHudMapLayers.RIDER, RideHudMapLayers.SOURCE_RIDER).withProperties(
                     PropertyFactory.iconImage(
                         Expression.switchCase(
-                            Expression.eq(Expression.get(RadrMapLayers.PROP_HAS_HEADING), Expression.literal(true)),
-                            Expression.literal(RadrMapLayers.IMAGE_RIDER_ARROW),
-                            Expression.literal(RadrMapLayers.IMAGE_RIDER_DOT),
+                            Expression.eq(Expression.get(RideHudMapLayers.PROP_HAS_HEADING), Expression.literal(true)),
+                            Expression.literal(RideHudMapLayers.IMAGE_RIDER_ARROW),
+                            Expression.literal(RideHudMapLayers.IMAGE_RIDER_DOT),
                         ),
                     ),
-                    PropertyFactory.iconRotate(Expression.coalesce(Expression.get(RadrMapLayers.PROP_HEADING), Expression.literal(0f))),
+                    PropertyFactory.iconRotate(Expression.coalesce(Expression.get(RideHudMapLayers.PROP_HEADING), Expression.literal(0f))),
                     PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
                     PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
                     PropertyFactory.iconAllowOverlap(true),
@@ -158,8 +158,8 @@ internal object MapStyleRuntime {
     fun applyTokens(style: Style, tokens: ThemeTokens) {
         if (!style.isFullyLoaded) return
         for (layer in style.layers) {
-            val id = RadrMapLayers.baseId(layer.id)
-            if (id !in RadrMapLayers.TOKEN_LAYERS) continue
+            val id = RideHudMapLayers.baseId(layer.id)
+            if (id !in RideHudMapLayers.TOKEN_LAYERS) continue
             val paint = MapTokenPaint.paintFor(id, tokens) ?: continue
             when (layer) {
                 is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(paint.color))
@@ -203,7 +203,7 @@ internal object MapStyleRuntime {
     fun applyOverlays(style: Style, overlays: Set<MapOverlay>) {
         if (!style.isFullyLoaded) return
         for (layer in style.layers) {
-            val shown = RadrMapLayers.isShown(layer.id, overlays) ?: continue
+            val shown = RideHudMapLayers.isShown(layer.id, overlays) ?: continue
             layer.setProperties(PropertyFactory.visibility(if (shown) Property.VISIBLE else Property.NONE))
         }
     }
@@ -215,9 +215,9 @@ internal object MapStyleRuntime {
 
     fun setStops(style: Style, stops: List<GeoPoint>) {
         val features = stops.mapIndexed { i, stop ->
-            Feature.fromGeometry(stop.toPoint()).apply { addStringProperty(RadrMapLayers.PROP_LETTER, stopLetter(i)) }
+            Feature.fromGeometry(stop.toPoint()).apply { addStringProperty(RideHudMapLayers.PROP_LETTER, stopLetter(i)) }
         }
-        setSource(style, RadrMapLayers.SOURCE_STOPS, FeatureCollection.fromFeatures(features))
+        setSource(style, RideHudMapLayers.SOURCE_STOPS, FeatureCollection.fromFeatures(features))
     }
 
     fun setRoute(style: Style, points: List<GeoPoint>) {
@@ -226,7 +226,7 @@ internal object MapStyleRuntime {
         } else {
             FeatureCollection.fromFeatures(emptyList())
         }
-        setSource(style, RadrMapLayers.SOURCE_ROUTE, features)
+        setSource(style, RideHudMapLayers.SOURCE_ROUTE, features)
     }
 
     fun setPoints(style: Style, sourceId: String, points: List<GeoPoint>) {
@@ -239,16 +239,16 @@ internal object MapStyleRuntime {
         } else {
             val feature = Feature.fromGeometry(rider.point.toPoint())
             val heading = rider.headingDegrees?.takeIf { it.isFinite() }
-            feature.addBooleanProperty(RadrMapLayers.PROP_HAS_HEADING, heading != null)
-            feature.addNumberProperty(RadrMapLayers.PROP_HEADING, heading ?: 0.0)
+            feature.addBooleanProperty(RideHudMapLayers.PROP_HAS_HEADING, heading != null)
+            feature.addNumberProperty(RideHudMapLayers.PROP_HEADING, heading ?: 0.0)
             FeatureCollection.fromFeature(feature)
         }
-        setSource(style, RadrMapLayers.SOURCE_RIDER, features)
+        setSource(style, RideHudMapLayers.SOURCE_RIDER, features)
     }
 
     fun setRegionOutlines(style: Style, regions: List<PmtilesRegion>) {
         val features = regions.map { region -> Feature.fromGeometry(LineString.fromLngLats(region.outline.map { it.toPoint() })) }
-        setSource(style, RadrMapLayers.SOURCE_PMTILES_BOUNDS, FeatureCollection.fromFeatures(features))
+        setSource(style, RideHudMapLayers.SOURCE_PMTILES_BOUNDS, FeatureCollection.fromFeatures(features))
     }
 
     private fun setSource(style: Style, sourceId: String, features: FeatureCollection) {
@@ -282,11 +282,11 @@ internal object RiderMarkerBitmaps {
 
     // Letters are drawn here rather than as map text, because a rider's own basemap may bring no font.
     fun all(accentHex: String, density: Float): Map<String, Bitmap> = buildMap {
-        put(RadrMapLayers.IMAGE_RIDER_ARROW, arrow(accentHex, density))
-        put(RadrMapLayers.IMAGE_RIDER_DOT, dot(accentHex, density))
-        put(RadrMapLayers.IMAGE_PLACE_DOT, placeDot(density))
-        put(RadrMapLayers.IMAGE_SELECTED, selectedPin(density))
-        repeat(MAX_STOPS) { i -> put(RadrMapLayers.imageForStop(stopLetter(i)), letter(stopLetter(i), accentHex, density)) }
+        put(RideHudMapLayers.IMAGE_RIDER_ARROW, arrow(accentHex, density))
+        put(RideHudMapLayers.IMAGE_RIDER_DOT, dot(accentHex, density))
+        put(RideHudMapLayers.IMAGE_PLACE_DOT, placeDot(density))
+        put(RideHudMapLayers.IMAGE_SELECTED, selectedPin(density))
+        repeat(MAX_STOPS) { i -> put(RideHudMapLayers.imageForStop(stopLetter(i)), letter(stopLetter(i), accentHex, density)) }
     }
 
     private fun letter(text: String, accentHex: String, density: Float): Bitmap {

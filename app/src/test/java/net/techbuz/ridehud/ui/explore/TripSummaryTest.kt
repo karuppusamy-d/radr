@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.entitlement.RideHudTier
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.ui.RoutePlanState
@@ -47,8 +47,8 @@ class TripSummaryTest {
         Box(Modifier.testTag("card")) {
             TripSummary(
                 plan,
-                EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, billingAvailable = true),
-                RadrSettings(),
+                EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, billingAvailable = true),
+                RideHudSettings(),
                 TripActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
                 modifier = if (height == null) Modifier else Modifier.height(height),
                 minimized = minimized,

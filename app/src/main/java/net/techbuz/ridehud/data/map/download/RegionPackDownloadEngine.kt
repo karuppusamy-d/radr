@@ -11,7 +11,7 @@ import net.techbuz.ridehud.data.map.catalog.RegionPackCrypto
 import net.techbuz.ridehud.data.map.catalog.RegionPackManifest
 import net.techbuz.ridehud.data.map.catalog.UpdateCadence
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -44,8 +44,8 @@ class RegionPackDownloadEngine(
         val budget = store.checkStorageBudget(manifest, availableBytesProvider(), existingStaged)
         if (!budget.hasSufficientSpace) {
             val ctx = localized()
-            val needMb = ctx?.let { RadrFormat.megabytes(it, budget.requiredBytes) } ?: formatMiB(budget.requiredBytes)
-            val freeMb = ctx?.let { RadrFormat.megabytes(it, budget.availableBytes) } ?: formatMiB(budget.availableBytes)
+            val needMb = ctx?.let { RideHudFormat.megabytes(it, budget.requiredBytes) } ?: formatMiB(budget.requiredBytes)
+            val freeMb = ctx?.let { RideHudFormat.megabytes(it, budget.availableBytes) } ?: formatMiB(budget.availableBytes)
             throw InsufficientStorageException(
                 requiredBytes = budget.requiredBytes,
                 availableBytes = budget.availableBytes,

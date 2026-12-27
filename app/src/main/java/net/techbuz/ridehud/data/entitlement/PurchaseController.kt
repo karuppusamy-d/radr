@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class StoreOffer(
     val productId: String,
-    val tier: RadrTier,
+    val tier: RideHudTier,
     val formattedPrice: String,
     val billingPeriod: String? = null,
     val basePlanId: String? = null,

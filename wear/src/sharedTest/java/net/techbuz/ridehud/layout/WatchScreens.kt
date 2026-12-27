@@ -8,7 +8,7 @@ import net.techbuz.ridehud.presentation.ThemeSwitcherScreen
 import net.techbuz.ridehud.presentation.WatchHudActions
 import net.techbuz.ridehud.presentation.WatchHudApp
 import net.techbuz.ridehud.presentation.WatchPreferencesScreen
-import net.techbuz.ridehud.presentation.theme.RadrWearTheme
+import net.techbuz.ridehud.presentation.theme.RideHudWearTheme
 import net.techbuz.ridehud.sidecar.WatchHudUiState
 import net.techbuz.ridehud.sidecar.WatchScreenMode
 import net.techbuz.ridehud.sidecar.WatchServiceDegradedReason
@@ -91,4 +91,4 @@ internal val WATCH_LISTS: List<WatchScreen> = buildList {
 }
 
 @Composable
-private fun Themed(content: @Composable () -> Unit) = RadrWearTheme(radar.themeTokens, ambient = false) { AppScaffold { content() } }
+private fun Themed(content: @Composable () -> Unit) = RideHudWearTheme(radar.themeTokens, ambient = false) { AppScaffold { content() } }

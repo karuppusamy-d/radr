@@ -26,12 +26,12 @@ import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.domain.navigation.samePlace
 import net.techbuz.ridehud.map.OfflineMapStyleBuilder
-import net.techbuz.ridehud.map.RadrMapLayers
+import net.techbuz.ridehud.map.RideHudMapLayers
 import net.techbuz.ridehud.map.TapCandidate
 import net.techbuz.ridehud.map.pickTapped
 import net.techbuz.ridehud.navigation.NavNotificationFormatter
 import net.techbuz.ridehud.navigation.VoiceCueFormatter
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.HapticCueStage
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
@@ -182,42 +182,42 @@ class AppLocalesTest {
     }
 
     @Test
-    fun radrFormatFormatsValuesAcrossAllSupportedLanguages() {
+    fun rideHudFormatFormatsValuesAcrossAllSupportedLanguages() {
         val enInstruction = withLanguage(AppLanguage.ENGLISH) { ctx ->
-            assertEquals("1.5 km", RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC))
-            assertEquals("330 ft", RadrFormat.distance(ctx, 100, UnitSystem.IMPERIAL))
-            assertEquals(ctx.getString(R.string.unit_unknown_value), RadrFormat.distance(ctx, null, UnitSystem.METRIC))
-            assertEquals("80" to "km/h", RadrFormat.speedParts(ctx, 80, UnitSystem.METRIC).let { it.value to it.unit })
-            assertEquals("50" to "mph", RadrFormat.speedParts(ctx, 80, UnitSystem.IMPERIAL).let { it.value to it.unit })
-            assertEquals("59 min", RadrFormat.duration(ctx, 59))
-            assertEquals("1 hr", RadrFormat.duration(ctx, 60))
-            assertEquals("2 hr 5 min", RadrFormat.duration(ctx, 125))
-            assertEquals("1.5 MB", RadrFormat.storage(ctx, 1_572_864L))
-            assertEquals("2.0 GB", RadrFormat.storage(ctx, 2_147_483_648L))
-            RadrFormat.instruction(ctx, ManeuverType.TURN_LEFT, ManeuverModifier.LEFT, "Anna Salai").also {
+            assertEquals("1.5 km", RideHudFormat.distance(ctx, 1_500, UnitSystem.METRIC))
+            assertEquals("330 ft", RideHudFormat.distance(ctx, 100, UnitSystem.IMPERIAL))
+            assertEquals(ctx.getString(R.string.unit_unknown_value), RideHudFormat.distance(ctx, null, UnitSystem.METRIC))
+            assertEquals("80" to "km/h", RideHudFormat.speedParts(ctx, 80, UnitSystem.METRIC).let { it.value to it.unit })
+            assertEquals("50" to "mph", RideHudFormat.speedParts(ctx, 80, UnitSystem.IMPERIAL).let { it.value to it.unit })
+            assertEquals("59 min", RideHudFormat.duration(ctx, 59))
+            assertEquals("1 hr", RideHudFormat.duration(ctx, 60))
+            assertEquals("2 hr 5 min", RideHudFormat.duration(ctx, 125))
+            assertEquals("1.5 MB", RideHudFormat.storage(ctx, 1_572_864L))
+            assertEquals("2.0 GB", RideHudFormat.storage(ctx, 2_147_483_648L))
+            RideHudFormat.instruction(ctx, ManeuverType.TURN_LEFT, ManeuverModifier.LEFT, "Anna Salai").also {
                 assertEquals("Turn left onto Anna Salai", it)
             }
         }
         val nonEnglish = AppLanguage.entries.filter { it != AppLanguage.SYSTEM && it != AppLanguage.ENGLISH }
         for (lang in nonEnglish) {
             val locale = Locale.forLanguageTag(lang.tag!!)
-            val onePointFive = RadrFormat.formatOneDecimal(1.5, locale)
-            val twoPointZero = RadrFormat.formatOneDecimal(2.0, locale)
-            val fiftyNine = RadrFormat.formatInt(59, locale)
-            val one = RadrFormat.formatInt(1, locale)
-            val two = RadrFormat.formatInt(2, locale)
-            val five = RadrFormat.formatInt(5, locale)
+            val onePointFive = RideHudFormat.formatOneDecimal(1.5, locale)
+            val twoPointZero = RideHudFormat.formatOneDecimal(2.0, locale)
+            val fiftyNine = RideHudFormat.formatInt(59, locale)
+            val one = RideHudFormat.formatInt(1, locale)
+            val two = RideHudFormat.formatInt(2, locale)
+            val five = RideHudFormat.formatInt(5, locale)
             withLanguage(lang) { ctx ->
-                assertEquals(ctx.getString(R.string.unit_kilometers_short, onePointFive), RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC))
-                assertTrue(RadrFormat.distance(ctx, 1_500, UnitSystem.METRIC).contains(onePointFive))
-                assertEquals(ctx.getString(R.string.unit_kmh_label), RadrFormat.speedParts(ctx, 80, UnitSystem.METRIC).unit)
-                assertEquals(ctx.getString(R.string.unit_mph_label), RadrFormat.speedParts(ctx, 80, UnitSystem.IMPERIAL).unit)
-                assertEquals(ctx.getString(R.string.unit_min_short, fiftyNine), RadrFormat.duration(ctx, 59))
-                assertEquals(ctx.getString(R.string.unit_hr_short, one), RadrFormat.duration(ctx, 60))
-                assertEquals(ctx.getString(R.string.unit_hr_min_short, two, five), RadrFormat.duration(ctx, 125))
-                assertEquals(ctx.getString(R.string.unit_mb, onePointFive), RadrFormat.storage(ctx, 1_572_864L))
-                assertEquals(ctx.getString(R.string.unit_gb, twoPointZero), RadrFormat.storage(ctx, 2_147_483_648L))
-                val instruction = RadrFormat.instruction(ctx, ManeuverType.TURN_LEFT, ManeuverModifier.LEFT, "Anna Salai")
+                assertEquals(ctx.getString(R.string.unit_kilometers_short, onePointFive), RideHudFormat.distance(ctx, 1_500, UnitSystem.METRIC))
+                assertTrue(RideHudFormat.distance(ctx, 1_500, UnitSystem.METRIC).contains(onePointFive))
+                assertEquals(ctx.getString(R.string.unit_kmh_label), RideHudFormat.speedParts(ctx, 80, UnitSystem.METRIC).unit)
+                assertEquals(ctx.getString(R.string.unit_mph_label), RideHudFormat.speedParts(ctx, 80, UnitSystem.IMPERIAL).unit)
+                assertEquals(ctx.getString(R.string.unit_min_short, fiftyNine), RideHudFormat.duration(ctx, 59))
+                assertEquals(ctx.getString(R.string.unit_hr_short, one), RideHudFormat.duration(ctx, 60))
+                assertEquals(ctx.getString(R.string.unit_hr_min_short, two, five), RideHudFormat.duration(ctx, 125))
+                assertEquals(ctx.getString(R.string.unit_mb, onePointFive), RideHudFormat.storage(ctx, 1_572_864L))
+                assertEquals(ctx.getString(R.string.unit_gb, twoPointZero), RideHudFormat.storage(ctx, 2_147_483_648L))
+                val instruction = RideHudFormat.instruction(ctx, ManeuverType.TURN_LEFT, ManeuverModifier.LEFT, "Anna Salai")
                 val expected = ctx.getString(R.string.nav_instruction_onto, ctx.getString(R.string.maneuver_turn_left), "Anna Salai")
                 assertEquals(expected, instruction)
                 assertNotEquals(enInstruction, instruction)
@@ -240,8 +240,8 @@ class AppLocalesTest {
         val nonEnglish = AppLanguage.entries.filter { it != AppLanguage.SYSTEM && it != AppLanguage.ENGLISH }
         for (lang in nonEnglish) {
             val locale = Locale.forLanguageTag(lang.tag!!)
-            val oneDecimal = RadrFormat.formatOneDecimal(1.0, locale)
-            val twoDecimal = RadrFormat.formatOneDecimal(2.0, locale)
+            val oneDecimal = RideHudFormat.formatOneDecimal(1.0, locale)
+            val twoDecimal = RideHudFormat.formatOneDecimal(2.0, locale)
             withLanguage(lang) { ctx ->
                 val action = ctx.getString(R.string.tts_maneuver_turn_right)
                 val oneKm = ctx.resources.getQuantityString(R.plurals.tts_distance_kilometers, 1, oneDecimal)
@@ -273,7 +273,7 @@ class AppLocalesTest {
                 assertEquals(
                     ctx.getString(
                         R.string.notif_distance_maneuver,
-                        RadrFormat.distance(ctx, 280, UnitSystem.METRIC),
+                        RideHudFormat.distance(ctx, 280, UnitSystem.METRIC),
                         ctx.getString(R.string.maneuver_turn_right),
                     ),
                     sample.title,
@@ -311,7 +311,7 @@ class AppLocalesTest {
 
         val finger = GeoPoint(48.137, 11.576)
         val candidate = TapCandidate(
-            layerId = RadrMapLayers.idFor(RadrMapLayers.LABELS_PLACES, "ofm"),
+            layerId = RideHudMapLayers.idFor(RideHudMapLayers.LABELS_PLACES, "ofm"),
             point = finger,
             properties = mapOf(
                 "name" to "Lokal",

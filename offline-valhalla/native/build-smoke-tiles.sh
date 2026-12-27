@@ -15,7 +15,7 @@ from xml.etree.ElementTree import Element, SubElement, ElementTree
 
 import osmium
 
-osm = Element("osm", version="0.6", generator="radr")
+osm = Element("osm", version="0.6", generator="ridehud")
 points = [
     (13.052, 80.253), (13.050, 80.253), (13.050, 80.275), (13.050, 80.279),
     (13.048, 80.255), (13.048, 80.273),

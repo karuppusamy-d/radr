@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.map.LayerPaint
 import net.techbuz.ridehud.map.MapTokenPaint
-import net.techbuz.ridehud.map.RadrMapLayers
+import net.techbuz.ridehud.map.RideHudMapLayers
 import net.techbuz.ridehud.core.hud.CachedPicture
 import net.techbuz.ridehud.core.hud.RadarLine
 import net.techbuz.ridehud.core.hud.SampleRide
@@ -108,18 +108,18 @@ fun DrawScope.drawPhoneMap(
     }
 
     clipRect {
-        drawRect(paint(RadrMapLayers.BACKGROUND).fill())
-        drawPath(trace(SampleRide.park.xs, SampleRide.park.ys, close = true), paint(RadrMapLayers.LANDUSE).fill())
-        drawPath(trace(SampleRide.lake.xs, SampleRide.lake.ys, close = true), paint(RadrMapLayers.WATER).fill())
+        drawRect(paint(RideHudMapLayers.BACKGROUND).fill())
+        drawPath(trace(SampleRide.park.xs, SampleRide.park.ys, close = true), paint(RideHudMapLayers.LANDUSE).fill())
+        drawPath(trace(SampleRide.lake.xs, SampleRide.lake.ys, close = true), paint(RideHudMapLayers.WATER).fill())
         val layers = listOf(
-            CorridorRoadClass.MINOR to RadrMapLayers.ROADS_MINOR,
-            CorridorRoadClass.MEDIUM to RadrMapLayers.ROADS_MEDIUM,
-            CorridorRoadClass.MAJOR to RadrMapLayers.ROADS_MAJOR,
-            CorridorRoadClass.PATH to RadrMapLayers.BIKE_LANES,
+            CorridorRoadClass.MINOR to RideHudMapLayers.ROADS_MINOR,
+            CorridorRoadClass.MEDIUM to RideHudMapLayers.ROADS_MEDIUM,
+            CorridorRoadClass.MAJOR to RideHudMapLayers.ROADS_MAJOR,
+            CorridorRoadClass.PATH to RideHudMapLayers.BIKE_LANES,
         )
         layers.forEach { (roadClass, layer) -> SampleRide.roads.forEach { if (it.roadClass == roadClass) road(it, paint(layer)) } }
 
-        val building = paint(RadrMapLayers.BUILDINGS_FLAT)
+        val building = paint(RideHudMapLayers.BUILDINGS_FLAT)
         val outline = hexColor(tokens.hudAccent, MapTokenPaint.BUILDING_OUTLINE_ALPHA)
         SampleRide.buildings.forEach { house ->
             trace(house.xs, house.ys, close = true)
@@ -127,7 +127,7 @@ fun DrawScope.drawPhoneMap(
             drawPath(path, outline, style = Stroke(0.7f * density))
         }
 
-        val glow = paint(RadrMapLayers.ROUTE_GLOW)
+        val glow = paint(RideHudMapLayers.ROUTE_GLOW)
         trace(SampleRide.route.xs, SampleRide.route.ys)
         drawIntoCanvas { canvas ->
             val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -140,14 +140,14 @@ fun DrawScope.drawPhoneMap(
             }
             canvas.nativeCanvas.drawPath(path.asAndroidPath(), brush)
         }
-        road(SampleRide.route, paint(RadrMapLayers.ROUTE_CORE))
+        road(SampleRide.route, paint(RideHudMapLayers.ROUTE_CORE))
 
         SampleRide.stops.forEach { dot(it.x, it.y, 4.6f, hexColor(MapTokenPaint.POI_FILL), MapTokenPaint.POI_KIND_COLORS.getValue(it.kind), 2f) }
-        val hazard = paint(RadrMapLayers.HAZARDS)
+        val hazard = paint(RideHudMapLayers.HAZARDS)
         SampleRide.hazardXs.indices.forEach { dot(SampleRide.hazardXs[it], SampleRide.hazardYs[it], 4.4f, hazard.fill(), MapTokenPaint.MARKER_STROKE, 1.2f) }
 
         if (view.names) {
-            val label = paint(RadrMapLayers.LABELS_ROADS)
+            val label = paint(RideHudMapLayers.LABELS_ROADS)
             fun name(value: String, center: Offset, sizeDp: Float, weight: FontWeight, degrees: Float = 0f) {
                 // Map names keep their size on the real map whatever the font size setting is, so these do too.
                 val style = TextStyle(fontSize = (sizeDp * density).toSp(), fontWeight = weight)
@@ -188,9 +188,9 @@ fun DrawScope.drawPhoneMap(
         }
 
         val end = SampleRide.route
-        dot(end.xs.last(), end.ys.last(), 8f, paint(RadrMapLayers.DESTINATION_PIN).fill(), MapTokenPaint.MARKER_STROKE, 2.5f)
-        dot(SampleRide.RIDER_X, SampleRide.RIDER_Y, 20f, paint(RadrMapLayers.RIDER_HALO).fill())
-        drawRider(at(SampleRide.RIDER_X, SampleRide.RIDER_Y), view.markerScale * 1.15f * density, paint(RadrMapLayers.RIDER).fill())
+        dot(end.xs.last(), end.ys.last(), 8f, paint(RideHudMapLayers.DESTINATION_PIN).fill(), MapTokenPaint.MARKER_STROKE, 2.5f)
+        dot(SampleRide.RIDER_X, SampleRide.RIDER_Y, 20f, paint(RideHudMapLayers.RIDER_HALO).fill())
+        drawRider(at(SampleRide.RIDER_X, SampleRide.RIDER_Y), view.markerScale * 1.15f * density, paint(RideHudMapLayers.RIDER).fill())
     }
 }
 

@@ -2,7 +2,7 @@ package net.techbuz.ridehud.data.navigation
 
 import okhttp3.Response
 
-// Attestation, bearer, and Play Billing headers sent to the Radr backend proxy in release builds.
+// Attestation, bearer, and Play Billing headers sent to the RideHud backend proxy in release builds.
 data class BackendProxyAuthHeaders(
     val bearerToken: String? = null,
     val appCheckToken: String? = null,

@@ -19,9 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Locale
 
-internal val Context.radrDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_settings")
+internal val Context.rideHudDataStore: DataStore<Preferences> by preferencesDataStore(name = "ridehud_settings")
 
-data class RadrSettings(
+data class RideHudSettings(
     val themeId: ThemeId = ThemeId.PHOSPHOR,
     val unitSystem: UnitSystem = defaultUnitSystemForLocale(Locale.getDefault()),
     val riderProfile: RiderProfile = RiderProfile.MOTORCYCLE,
@@ -76,17 +76,17 @@ fun defaultUnitSystemForLocale(locale: Locale): UnitSystem = when (locale.countr
     else -> UnitSystem.METRIC
 }
 
-class RadrPreferencesRepository(
+class RideHudPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
     private val defaultLocale: () -> Locale = { Locale.getDefault() },
 ) {
     constructor(context: Context) : this(
-        context.applicationContext.radrDataStore,
+        context.applicationContext.rideHudDataStore,
         defaultLocale = { AppLocales.systemLocale(context.applicationContext) },
     )
 
-    val settings: Flow<RadrSettings> = dataStore.data.map { prefs ->
-        RadrSettings(
+    val settings: Flow<RideHudSettings> = dataStore.data.map { prefs ->
+        RideHudSettings(
             themeId = prefs[KEY_THEME]?.let { runCatching { ThemeId.valueOf(it) }.getOrNull() }
                 ?.takeIf { it != ThemeId.UNKNOWN } ?: ThemeId.PHOSPHOR,
             unitSystem = prefs[KEY_UNITS]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() }

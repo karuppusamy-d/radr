@@ -23,7 +23,7 @@ internal fun createProxySession(context: Context, auth: FirebaseAuthRestClient):
     // Keep Firebase and Play Integrity idle until a signed-in rider actually needs the proxy.
     val appCheck by lazy {
         val options = proxyFirebaseOptions(projectId, appId, BuildConfig.FIREBASE_WEB_API_KEY)
-        val app = FirebaseApp.initializeApp(context, options, "radr-proxy")
+        val app = FirebaseApp.initializeApp(context, options, "ridehud-proxy")
         FirebaseAppCheck.getInstance(app).apply {
             installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance(), false)
         }

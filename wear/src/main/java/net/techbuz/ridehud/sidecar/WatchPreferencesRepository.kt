@@ -17,7 +17,7 @@ import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.first
 import java.util.Locale
 
-private val Context.wearSettingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_wear_settings")
+private val Context.wearSettingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "ridehud_wear_settings")
 
 data class PersistedWatchState(
     val settings: SettingsPayload,

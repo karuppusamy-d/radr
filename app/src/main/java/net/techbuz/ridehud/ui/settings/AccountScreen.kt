@@ -83,7 +83,7 @@ import net.techbuz.ridehud.data.account.AccountSyncBadge
 import net.techbuz.ridehud.data.account.PendingEmailVerification
 import net.techbuz.ridehud.data.account.SyncScope
 import net.techbuz.ridehud.ui.PasswordResetUiState
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.ChoiceGroup
 import net.techbuz.ridehud.ui.components.FitButtonPadding
@@ -92,8 +92,8 @@ import net.techbuz.ridehud.ui.components.TextWithTrailing
 import net.techbuz.ridehud.ui.resolvePasswordResetResendEmail
 import net.techbuz.ridehud.ui.components.AvatarBadge
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.SyncBadge
@@ -174,7 +174,7 @@ fun AccountScreen(
                     )
                     account.email?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val badge = account.lastSyncEpochMs?.let {
-                        stringResource(R.string.account_badge_synced_time, RadrFormat.clock(context, it))
+                        stringResource(R.string.account_badge_synced_time, RideHudFormat.clock(context, it))
                     } ?: stringResource(account.syncBadgeKind.labelRes())
                     SyncBadge(badge, if (synced) SyncTone.OK else SyncTone.QUEUED, modifier = Modifier.padding(top = 6.dp))
                 }
@@ -226,7 +226,7 @@ fun AccountScreen(
 
     SectionHeading(stringResource(R.string.account_section_sync_controls))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.account_auto_sync_title),
             subtitle = stringResource(R.string.account_auto_sync_subtitle),
             onClick = { actions.onAutoSync(!account.autoSync) },
@@ -235,7 +235,7 @@ fun AccountScreen(
         SyncScope.entries.forEach { scope ->
             GroupDivider()
             val enabled = scope in account.enabledScopes
-            RadrListItem(
+            RideHudListItem(
                 title = stringResource(scope.titleRes()),
                 subtitle = scopeDetails[scope],
                 onClick = { actions.onScope(scope, !enabled) },
@@ -390,7 +390,7 @@ fun AuthGateScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.ic_radr_apex),
+                            painter = painterResource(R.drawable.ic_ridehud_apex),
                             contentDescription = stringResource(R.string.app_name),
                             modifier = Modifier
                                 .size(64.dp)
@@ -465,7 +465,7 @@ fun AuthGateScreen(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Icon(
-                        imageVector = RadrIcons.Shield,
+                        imageVector = RideHudIcons.Shield,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
@@ -601,7 +601,7 @@ private fun EmailVerificationCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = RadrIcons.Mail,
+                        imageVector = RideHudIcons.Mail,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(20.dp),
@@ -731,7 +731,7 @@ private fun InAppPasswordResetCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = RadrIcons.Key,
+                        imageVector = RideHudIcons.Key,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(20.dp),
@@ -763,7 +763,7 @@ private fun InAppPasswordResetCard(
                     onValueChange = { email = it.take(254) },
                     label = { Text(stringResource(R.string.auth_email_label)) },
                     placeholder = { Text(stringResource(R.string.auth_email_placeholder)) },
-                    leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -827,7 +827,7 @@ private fun InAppPasswordResetCard(
                     value = newPassword,
                     onValueChange = { newPassword = it.take(128) },
                     label = { Text(stringResource(R.string.auth_new_password_label)) },
-                    leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
@@ -840,7 +840,7 @@ private fun InAppPasswordResetCard(
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
-                                imageVector = if (showPassword) RadrIcons.EyeOff else RadrIcons.Eye,
+                                imageVector = if (showPassword) RideHudIcons.EyeOff else RideHudIcons.Eye,
                                 contentDescription = stringResource(if (showPassword) R.string.auth_hide_password else R.string.auth_show_password),
                                 modifier = Modifier.size(20.dp),
                             )
@@ -853,7 +853,7 @@ private fun InAppPasswordResetCard(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it.take(128) },
                     label = { Text(stringResource(R.string.auth_confirm_new_password_label)) },
-                    leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     isError = !passwordsMatch,
                     supportingText = if (!passwordsMatch) {
@@ -1066,7 +1066,7 @@ private fun FirebaseEmailPasswordCard(
                     value = displayName,
                     onValueChange = { displayName = it.take(64) },
                     label = { Text(stringResource(R.string.auth_rider_name_optional)) },
-                    leadingIcon = { Icon(RadrIcons.User, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.User, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -1082,7 +1082,7 @@ private fun FirebaseEmailPasswordCard(
                 onValueChange = { email = it.take(254) },
                 label = { Text(stringResource(R.string.auth_email_label)) },
                 placeholder = { Text(stringResource(R.string.auth_email_placeholder)) },
-                leadingIcon = { Icon(RadrIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                leadingIcon = { Icon(RideHudIcons.Mail, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
@@ -1093,7 +1093,7 @@ private fun FirebaseEmailPasswordCard(
                 value = password,
                 onValueChange = { password = it.take(128) },
                 label = { Text(stringResource(R.string.auth_password_label)) },
-                leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                leadingIcon = { Icon(RideHudIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
@@ -1112,7 +1112,7 @@ private fun FirebaseEmailPasswordCard(
                 trailingIcon = {
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
-                            imageVector = if (showPassword) RadrIcons.EyeOff else RadrIcons.Eye,
+                            imageVector = if (showPassword) RideHudIcons.EyeOff else RideHudIcons.Eye,
                             contentDescription = stringResource(if (showPassword) R.string.auth_hide_password else R.string.auth_show_password),
                             modifier = Modifier.size(20.dp),
                         )
@@ -1131,7 +1131,7 @@ private fun FirebaseEmailPasswordCard(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it.take(128) },
                         label = { Text(stringResource(R.string.auth_confirm_password_label)) },
-                        leadingIcon = { Icon(RadrIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(RideHudIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         singleLine = true,
                         isError = !passwordsMatch,
                         supportingText = if (!passwordsMatch) {
@@ -1208,7 +1208,7 @@ private fun FirebaseEmailPasswordCard(
                         verticalAlignment = Alignment.Top,
                     ) {
                         Icon(
-                            imageVector = RadrIcons.Info,
+                            imageVector = RideHudIcons.Info,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
@@ -1258,7 +1258,7 @@ private fun AuthStatusBanner(
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
-                imageVector = if (isInfo) RadrIcons.Info else RadrIcons.Alert,
+                imageVector = if (isInfo) RideHudIcons.Info else RideHudIcons.Alert,
                 contentDescription = null,
                 tint = content,
                 modifier = Modifier

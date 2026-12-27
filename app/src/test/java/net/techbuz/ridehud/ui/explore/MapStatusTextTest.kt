@@ -8,7 +8,7 @@ import net.techbuz.ridehud.data.map.download.RegionDownloadStatus
 import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.CustomBasemapConfig
 import net.techbuz.ridehud.data.settings.OPENFREEMAP_ATTRIBUTION
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.ui.ViewCoverage
 import net.techbuz.ridehud.ui.settings.suggestMapsSubtitle
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 class MapStatusTextTest {
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val settings = RadrSettings()
+    private val settings = RideHudSettings()
     private val partial = ViewCoverage(CoverageLevel.PARTIAL, listOf("Tamil Nadu"))
 
     @Test

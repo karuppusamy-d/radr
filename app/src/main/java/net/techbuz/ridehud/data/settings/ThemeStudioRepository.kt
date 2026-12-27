@@ -156,7 +156,7 @@ object ThemeStudioReducer {
 class ThemeStudioRepository(
     private val dataStore: DataStore<Preferences>,
 ) {
-    constructor(context: Context) : this(context.applicationContext.radrDataStore)
+    constructor(context: Context) : this(context.applicationContext.rideHudDataStore)
 
     val state: Flow<ThemeStudioState> = dataStore.data.map { prefs -> read(prefs) }
 

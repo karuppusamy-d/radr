@@ -33,9 +33,9 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.ridelog.RideJournal
 import net.techbuz.ridehud.data.ridelog.RideLogEntry
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.DialogText
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.TextWithTrailing
 import net.techbuz.ridehud.core.protocol.UnitSystem
@@ -111,12 +111,12 @@ internal fun RideJournalPage(
                     enabled = !locked,
                     onClick = { onDraft(draft.copy(tags = tags - tag)) },
                     label = { Text(tag) },
-                    trailingIcon = { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.journal_tag_remove, tag), modifier = Modifier.size(16.dp)) },
+                    trailingIcon = { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.journal_tag_remove, tag), modifier = Modifier.size(16.dp)) },
                 )
             }
         }
         if (full) {
-            Text(stringResource(R.string.journal_tags_full, RadrFormat.formatInt(RideJournal.MAX_TAGS, AppLocales.effectiveLocale(context))), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.journal_tags_full, RideHudFormat.formatInt(RideJournal.MAX_TAGS, AppLocales.effectiveLocale(context))), style = MaterialTheme.typography.bodySmall)
         } else {
             TextWithTrailing(
                 trailing = { TextButton(onClick = { add(typed) }, enabled = !locked && RideJournal.cleanTag(typed).isNotEmpty()) { Text(stringResource(R.string.journal_tag_add)) } },

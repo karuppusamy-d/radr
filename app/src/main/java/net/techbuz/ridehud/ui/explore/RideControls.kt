@@ -41,13 +41,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.techbuz.ridehud.R
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.map.MapBearing
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.GlanceText
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.TextWithTrailing
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.SessionState
@@ -56,14 +56,14 @@ import net.techbuz.ridehud.core.protocol.SessionState
 internal fun RideButtons(bearing: MapBearing, northUp: Boolean, voiceOn: Boolean, onNorthUp: () -> Unit, onVoice: () -> Unit, onOverview: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CompassButton(bearing, stringResource(if (northUp) R.string.ride_cd_heading_up else R.string.explore_cd_north_up), onNorthUp, alwaysShown = true, size = RIDE_BUTTON)
-        MapButton(if (voiceOn) RadrIcons.Volume else RadrIcons.VolumeOff, stringResource(if (voiceOn) R.string.ride_cd_mute_voice else R.string.ride_cd_unmute_voice), onVoice, size = RIDE_BUTTON)
-        MapButton(RadrIcons.Overview, stringResource(R.string.ride_cd_overview), onOverview, size = RIDE_BUTTON)
+        MapButton(if (voiceOn) RideHudIcons.Volume else RideHudIcons.VolumeOff, stringResource(if (voiceOn) R.string.ride_cd_mute_voice else R.string.ride_cd_unmute_voice), onVoice, size = RIDE_BUTTON)
+        MapButton(RideHudIcons.Overview, stringResource(R.string.ride_cd_overview), onOverview, size = RIDE_BUTTON)
     }
 }
 
 @Composable
-internal fun SpeedBubble(speedKmh: Int, settings: RadrSettings) {
-    val speed = RadrFormat.speedParts(LocalContext.current, speedKmh, settings.unitSystem)
+internal fun SpeedBubble(speedKmh: Int, settings: RideHudSettings) {
+    val speed = RideHudFormat.speedParts(LocalContext.current, speedKmh, settings.unitSystem)
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 3.dp, modifier = Modifier.size(68.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}) {
             GlanceText(speed.value, fontSize = 24.sp)
@@ -97,7 +97,7 @@ internal fun PassengerUnlockCard(onUnlock: () -> Unit, modifier: Modifier = Modi
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(RideHudIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             TextWithTrailing(
                 modifier = Modifier.weight(1f),
                 trailing = { FilledTonalButton(onClick = onUnlock, modifier = Modifier.heightIn(min = RIDE_BUTTON)) { ButtonLabel(stringResource(R.string.ride_action_passenger)) } },
@@ -117,7 +117,7 @@ internal fun PassengerUnlockCard(onUnlock: () -> Unit, modifier: Modifier = Modi
 @Composable
 internal fun RideBar(
     tick: NavTickPayload?,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     status: String,
     expanded: Boolean,
     onExpand: (Boolean) -> Unit,
@@ -133,13 +133,13 @@ internal fun RideBar(
     MapCard(modifier) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(RadrIcons.Close, stringResource(R.string.ride_cd_leave), onLeave, danger = true)
+                RoundButton(RideHudIcons.Close, stringResource(R.string.ride_cd_leave), onLeave, danger = true)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
                     val summary = rideSummary(context, tick, settings, nowEpochMs)
                     Text(summary?.first ?: status.ifBlank { stringResource(R.string.ride_state_starting) }, style = if (summary != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     summary?.second?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
                 }
-                RoundButton(if (expanded) RadrIcons.ChevronDown else RadrIcons.ChevronUp, stringResource(if (expanded) R.string.ride_cd_hide_options else R.string.ride_cd_show_options), { onExpand(!expanded) })
+                RoundButton(if (expanded) RideHudIcons.ChevronDown else RideHudIcons.ChevronUp, stringResource(if (expanded) R.string.ride_cd_hide_options else R.string.ride_cd_show_options), { onExpand(!expanded) })
             }
             if (expanded) {
                 fun after(action: () -> Unit): () -> Unit = {
@@ -150,13 +150,13 @@ internal fun RideBar(
                 val lockedCd = stringResource(R.string.ride_cd_locked)
                 @Composable
                 fun lockableRow(title: String, unlockedSubtitle: String, icon: ImageVector, action: () -> Unit) {
-                    RadrListItem(
+                    RideHudListItem(
                         title = title,
                         subtitle = if (motionLocked) lockedSubtitle else unlockedSubtitle,
                         leadingIcon = icon,
                         titleColor = if (motionLocked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         trailing = if (motionLocked) {
-                            { Icon(RadrIcons.Lock, contentDescription = lockedCd, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) }
+                            { Icon(RideHudIcons.Lock, contentDescription = lockedCd, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) }
                         } else {
                             null
                         },
@@ -165,14 +165,14 @@ internal fun RideBar(
                 }
                 HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    if (nextStop != null) RadrListItem(stringResource(R.string.ride_menu_skip_stop), subtitle = nextStop, leadingIcon = RadrIcons.Skip, onClick = after(actions.onSkipStop))
-                    lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RadrIcons.Plus, actions.onAddStop)
-                    lockableRow(stringResource(R.string.share_trip_title), stringResource(R.string.ride_menu_share_subtitle), RadrIcons.Share, actions.onShare)
-                    lockableRow(stringResource(R.string.map_layers_title), stringResource(R.string.ride_menu_layers_subtitle), RadrIcons.Layers, actions.onLayers)
-                    lockableRow(stringResource(R.string.where_am_i_title), stringResource(R.string.where_am_i_menu_subtitle), RadrIcons.Crosshair, actions.onWhereAmI)
-                    RadrListItem(stringResource(R.string.ride_menu_dim_view), subtitle = stringResource(R.string.ride_menu_dim_subtitle), leadingIcon = RadrIcons.Moon, onClick = after(actions.onDim))
+                    if (nextStop != null) RideHudListItem(stringResource(R.string.ride_menu_skip_stop), subtitle = nextStop, leadingIcon = RideHudIcons.Skip, onClick = after(actions.onSkipStop))
+                    lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RideHudIcons.Plus, actions.onAddStop)
+                    lockableRow(stringResource(R.string.share_trip_title), stringResource(R.string.ride_menu_share_subtitle), RideHudIcons.Share, actions.onShare)
+                    lockableRow(stringResource(R.string.map_layers_title), stringResource(R.string.ride_menu_layers_subtitle), RideHudIcons.Layers, actions.onLayers)
+                    lockableRow(stringResource(R.string.where_am_i_title), stringResource(R.string.where_am_i_menu_subtitle), RideHudIcons.Crosshair, actions.onWhereAmI)
+                    RideHudListItem(stringResource(R.string.ride_menu_dim_view), subtitle = stringResource(R.string.ride_menu_dim_subtitle), leadingIcon = RideHudIcons.Moon, onClick = after(actions.onDim))
                     if (passengerUnlocked) {
-                        RadrListItem(stringResource(R.string.ride_menu_lock_again), subtitle = stringResource(R.string.ride_menu_lock_again_subtitle), leadingIcon = RadrIcons.Lock, onClick = after(actions.onLockAgain))
+                        RideHudListItem(stringResource(R.string.ride_menu_lock_again), subtitle = stringResource(R.string.ride_menu_lock_again_subtitle), leadingIcon = RideHudIcons.Lock, onClick = after(actions.onLockAgain))
                     }
                 }
             }
@@ -181,13 +181,13 @@ internal fun RideBar(
 }
 
 // Time left on top because it answers the question asked most; null until the first position arrives.
-internal fun rideSummary(context: Context, tick: NavTickPayload?, settings: RadrSettings, nowEpochMs: Long): Pair<String, String?>? {
+internal fun rideSummary(context: Context, tick: NavTickPayload?, settings: RideHudSettings, nowEpochMs: Long): Pair<String, String?>? {
     if (tick == null) return null
     if (tick.state == SessionState.ARRIVED) return context.getString(R.string.ride_state_arrived) to null
-    val distance = RadrFormat.distance(context, tick.remainingDistanceMeters, settings.unitSystem)
+    val distance = RideHudFormat.distance(context, tick.remainingDistanceMeters, settings.unitSystem)
     val eta = tick.etaEpochSeconds?.let { it * 1000 } ?: return distance to null
     val minutes = ((eta - nowEpochMs) / 60_000L).toInt().coerceAtLeast(1)
-    return RadrFormat.duration(context, minutes) to context.getString(R.string.ride_summary_distance_eta, distance, RadrFormat.clock(context, eta))
+    return RideHudFormat.duration(context, minutes) to context.getString(R.string.ride_summary_distance_eta, distance, RideHudFormat.clock(context, eta))
 }
 
 @Composable

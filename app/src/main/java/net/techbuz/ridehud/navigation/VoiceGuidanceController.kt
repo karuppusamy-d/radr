@@ -10,7 +10,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.HapticCueDeduplicator
 import net.techbuz.ridehud.core.protocol.HapticCueKey
 import net.techbuz.ridehud.core.protocol.HapticCueStage
@@ -104,9 +104,9 @@ object VoiceCueFormatter {
             if (feet >= 1000) {
                 val miles = meters / 1609.34
                 val quantity = if (abs(miles - 1.0) < 0.05) 1 else 2
-                context.resources.getQuantityString(R.plurals.tts_distance_miles, quantity, RadrFormat.formatOneDecimal(miles, locale))
+                context.resources.getQuantityString(R.plurals.tts_distance_miles, quantity, RideHudFormat.formatOneDecimal(miles, locale))
             } else {
-                context.resources.getQuantityString(R.plurals.tts_distance_feet, feet, RadrFormat.formatInt(feet, locale))
+                context.resources.getQuantityString(R.plurals.tts_distance_feet, feet, RideHudFormat.formatInt(feet, locale))
             }
         }
         UnitSystem.METRIC, UnitSystem.UNKNOWN -> {
@@ -114,9 +114,9 @@ object VoiceCueFormatter {
             if (rounded >= 1000) {
                 val km = meters / 1000.0
                 val quantity = if (abs(km - 1.0) < 0.05) 1 else 2
-                context.resources.getQuantityString(R.plurals.tts_distance_kilometers, quantity, RadrFormat.formatOneDecimal(km, locale))
+                context.resources.getQuantityString(R.plurals.tts_distance_kilometers, quantity, RideHudFormat.formatOneDecimal(km, locale))
             } else {
-                context.resources.getQuantityString(R.plurals.tts_distance_meters, rounded, RadrFormat.formatInt(rounded, locale))
+                context.resources.getQuantityString(R.plurals.tts_distance_meters, rounded, RideHudFormat.formatInt(rounded, locale))
             }
         }
     }
@@ -251,7 +251,7 @@ class VoiceGuidanceController(
         if (!deduplicator.shouldFire(key)) return
 
         requestDuckingAudioFocus()
-        val queued = tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
+        val queued = tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "ridehud-${tick.sequenceNumber}")
         if (queued != TextToSpeech.SUCCESS) speechFailed()
     }
 

@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Looper
 import net.techbuz.ridehud.R
-import net.techbuz.ridehud.RadrApplication
+import net.techbuz.ridehud.RideHudApplication
 import net.techbuz.ridehud.data.navigation.ActiveRouteStore
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
@@ -30,8 +30,8 @@ import net.techbuz.ridehud.map.TapSource
 import net.techbuz.ridehud.map.TappedPlace
 import net.techbuz.ridehud.sidecar.PhoneSidecarTransport
 import net.techbuz.ridehud.ui.IncomingStep
-import net.techbuz.ridehud.ui.RadrAppViewModel
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudAppViewModel
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.SelectedPlace
 import net.techbuz.ridehud.ui.incomingStep
 import net.techbuz.ridehud.core.protocol.CommandAckPayload
@@ -149,7 +149,7 @@ class FakeOnlinePlaces : Geocoder {
     }
 }
 
-class TestRadrApplication : RadrApplication() {
+class TestRideHudApplication : RideHudApplication() {
     val gps = FakeGps()
     val watch = FakeWatch()
     val routing = FakeRouting()
@@ -159,9 +159,9 @@ class TestRadrApplication : RadrApplication() {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = TestRadrApplication::class)
+@Config(sdk = [36], application = TestRideHudApplication::class)
 class NavigationServiceTest {
-    private val app get() = RuntimeEnvironment.getApplication() as TestRadrApplication
+    private val app get() = RuntimeEnvironment.getApplication() as TestRideHudApplication
     private val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
     private val start = route.geometry.first()
     private val end = route.geometry.last()
@@ -293,7 +293,7 @@ class NavigationServiceTest {
             val expected = localized.getString(
                 R.string.nav_status_next_turn,
                 localized.getString(R.string.maneuver_turn_right),
-                RadrFormat.distance(localized, tick.distanceToManeuverMeters, tick.unitSystem),
+                RideHudFormat.distance(localized, tick.distanceToManeuverMeters, tick.unitSystem),
                 tick.roadName ?: localized.getString(R.string.nav_status_default_route),
             )
             NavigationService.refreshForLocale(localized)
@@ -371,7 +371,7 @@ class NavigationServiceTest {
     fun `a stop the rider has been to is no longer part of the ride on screen`() {
         val cafe = route.maneuvers[0].copy(maneuverType = ManeuverType.ARRIVE)
         startRide(route.copy(maneuvers = listOf(cafe, route.maneuvers[1]), stops = listOf(RouteStop(cafe.location, "Cafe"))))
-        val screen = RadrAppViewModel(app)
+        val screen = RideHudAppViewModel(app)
         app.gps.at(start)
         await("the stop on screen") { screen.rideRoute.value?.stops?.map { it.label } == listOf("Cafe") }
 
@@ -925,7 +925,7 @@ class NavigationServiceTest {
         await("miles") { NavigationService.liveTick.value?.unitSystem == UnitSystem.IMPERIAL }
     }
 
-    private fun screen() = RadrAppViewModel(app).also {
+    private fun screen() = RideHudAppViewModel(app).also {
         it.onLocationPermission(true)
         // The screen always watches these, which keeps them up to date.
         watching += Job()
@@ -940,7 +940,7 @@ class NavigationServiceTest {
     }
 
     // The first message after [skip] others.
-    private fun saidBy(screen: RadrAppViewModel, skip: Int = 0, action: () -> Unit): String {
+    private fun saidBy(screen: RideHudAppViewModel, skip: Int = 0, action: () -> Unit): String {
         val said = CopyOnWriteArrayList<String>()
         watching += Job()
         CoroutineScope(Dispatchers.Main + watching.last()).launch { screen.messages.collect { said += it } }
@@ -950,7 +950,7 @@ class NavigationServiceTest {
         return said[skip]
     }
 
-    private fun lockedPromptsFrom(screen: RadrAppViewModel, action: () -> Unit): Int {
+    private fun lockedPromptsFrom(screen: RideHudAppViewModel, action: () -> Unit): Int {
         var count = 0
         watching += Job()
         CoroutineScope(Dispatchers.Main + watching.last()).launch { screen.lockedPrompts.collect { count += 1 } }

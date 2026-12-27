@@ -91,8 +91,8 @@
     <!-- Keep "Chase Radar" untranslated. -->
     <string name="free_roam_switch_radar">도로 표시: 설정에서 Chase Radar로 전환</string>
     <string name="free_roam_waiting_map">휴대전화 GPS 및 오프라인 지도 대기 중\u2026</string>
-    <!-- Keep "Radr" untranslated. -->
-    <string name="idle_ready">Radr 준비</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="idle_ready">RideHud 준비</string>
     <string name="idle_start_on_phone">휴대전화에서 경로 시작</string>
     <string name="idle_mode_profile">%1$s | %2$s</string>
     <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
@@ -137,12 +137,12 @@
     <!-- Ongoing activity and foreground service notifications. -->
     <string name="ongoing_free_roam_map">자유 주행 지도</string>
     <string name="ongoing_maneuver_distance">%1$s %2$s</string>
-    <!-- Keep "Radr" and "HUD" untranslated. -->
-    <string name="ongoing_hud_active">Radr HUD 활성</string>
-    <string name="notification_channel_hud">Radr 내비게이션 HUD</string>
-    <string name="notification_hud_title">Radr HUD</string>
-    <string name="notification_hud_paused_title">Radr HUD 일시정지</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="ongoing_hud_active">RideHud 활성</string>
+    <string name="notification_channel_hud">RideHud 내비게이션</string>
+    <string name="notification_hud_title">RideHud</string>
+    <string name="notification_hud_paused_title">RideHud 일시정지</string>
     <string name="notification_hud_paused_text">탭하여 내비게이션 HUD 재개</string>
-    <string name="notification_ride_active_title">Radr 라이드 활성</string>
+    <string name="notification_ride_active_title">RideHud 라이드 활성</string>
     <string name="notification_ride_active_text">탭하여 워치 HUD 열기</string>
 </resources>

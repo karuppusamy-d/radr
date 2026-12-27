@@ -43,7 +43,7 @@ import net.techbuz.ridehud.data.navigation.ValhallaNativeRoutingProvider
 import net.techbuz.ridehud.data.packing.PackingListStore
 import net.techbuz.ridehud.data.pins.SavedPinsStore
 import net.techbuz.ridehud.data.ridelog.RideLogStore
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.data.settings.ThemeStudioRepository
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -103,7 +103,7 @@ class AppContainer(
     private val appContext = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val settingsRepository = RadrPreferencesRepository(appContext)
+    val settingsRepository = RideHudPreferencesRepository(appContext)
     val themeStudioRepository = ThemeStudioRepository(appContext)
     val offlineRegionStore = OfflineRegionStore(appContext)
     val savedPins = SavedPinsStore(appContext)

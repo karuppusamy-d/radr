@@ -21,7 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.ui.i18n.planNameRes
 
 @Composable
@@ -36,7 +36,7 @@ internal fun UpgradeDialog(
     LaunchedEffect(access.billingAvailable) { state.onLoadOffers?.invoke() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.brand_radr_pro)) },
+        title = { Text(stringResource(R.string.brand_ridehud_pro)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -54,11 +54,11 @@ internal fun UpgradeDialog(
                         access.freeRegionQuota,
                     ),
                 )
-                for (tier in listOf(RadrTier.PRO_LIFETIME, RadrTier.PRO_SUBSCRIPTION)) {
+                for (tier in listOf(RideHudTier.PRO_LIFETIME, RideHudTier.PRO_SUBSCRIPTION)) {
                     Text(stringResource(tier.planNameRes()), style = MaterialTheme.typography.titleMedium)
                     Text(
                         stringResource(
-                            if (tier == RadrTier.PRO_LIFETIME) {
+                            if (tier == RideHudTier.PRO_LIFETIME) {
                                 R.string.upgrade_lifetime_desc
                             } else {
                                 R.string.upgrade_subscription_desc
@@ -73,7 +73,7 @@ internal fun UpgradeDialog(
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.options.isEmpty() && access.tier != RadrTier.PRO_SUBSCRIPTION) {
+                if (state.options.isEmpty() && access.tier != RideHudTier.PRO_SUBSCRIPTION) {
                     state.onLoadOffers?.let {
                         TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
                     }

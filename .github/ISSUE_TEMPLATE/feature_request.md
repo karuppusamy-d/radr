@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for Radr
+about: Suggest an idea for RideHud
 labels: enhancement
 ---
 

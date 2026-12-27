@@ -5,7 +5,7 @@ import androidx.work.WorkInfo
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementRepository
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.map.OfflineRegionStore
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.map.catalog.ChecksumMismatchException
@@ -20,7 +20,7 @@ import net.techbuz.ridehud.data.map.catalog.RegionPackFile
 import net.techbuz.ridehud.data.map.catalog.RegionPackManifest
 import net.techbuz.ridehud.data.map.catalog.RegionPackStoreAndCryptoTest
 import net.techbuz.ridehud.data.map.catalog.UpdateCadence
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
@@ -293,14 +293,14 @@ class ResumableDownloadTest {
         val dataStore = PreferenceDataStoreFactory.create(scope = scope) {
             File(tempFolder.root, "settings.preferences_pb")
         }
-        val prefs = RadrPreferencesRepository(dataStore)
+        val prefs = RideHudPreferencesRepository(dataStore)
         val store = OfflineRegionStore(
             mapsDir = File(tempFolder.root, "maps"),
             regionsDir = File(tempFolder.root, "regions"),
             storageHeadroomBytes = 1024L,
         )
         val entitlements = FakeEntitlementRepository(
-            EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false, freeRegionQuota = 2),
+            EntitlementState(RideHudTier.FREE, DistributionChannel.FOSS, billingAvailable = false, freeRegionQuota = 2),
         )
         val scheduler = RecordingWorkScheduler()
         val manifest1 = sampleManifest("in-tamil-nadu", "Tamil Nadu")
@@ -372,8 +372,8 @@ class ResumableDownloadTest {
         return RegionDownloadManager(
             store = testStore,
             catalogClient = client,
-            entitlements = FakeEntitlementRepository(EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, false)),
-            settingsRepository = RadrPreferencesRepository(prefs),
+            entitlements = FakeEntitlementRepository(EntitlementState(RideHudTier.FREE, DistributionChannel.FOSS, false)),
+            settingsRepository = RideHudPreferencesRepository(prefs),
             scheduler = scheduler,
             scope = backgroundScope,
             availableBytesProvider = availableBytes,

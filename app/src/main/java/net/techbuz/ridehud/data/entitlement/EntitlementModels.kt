@@ -3,7 +3,7 @@ package net.techbuz.ridehud.data.entitlement
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import kotlinx.coroutines.flow.StateFlow
 
-enum class RadrTier {
+enum class RideHudTier {
     FREE,
     PRO_SUBSCRIPTION,
     PRO_LIFETIME,
@@ -27,19 +27,19 @@ enum class ProFeature {
 }
 
 data class EntitlementState(
-    val tier: RadrTier,
+    val tier: RideHudTier,
     val channel: DistributionChannel,
     val billingAvailable: Boolean,
     val freeRegionQuota: Int = FREE_REGION_QUOTA,
     val freeMonthlyOnlineTrialQuota: Int = FREE_MONTHLY_ONLINE_TRIAL_QUOTA,
 ) {
     val isPro: Boolean
-        get() = tier == RadrTier.PRO_SUBSCRIPTION || tier == RadrTier.PRO_LIFETIME
+        get() = tier == RideHudTier.PRO_SUBSCRIPTION || tier == RideHudTier.PRO_LIFETIME
 
     // Lifetime unlocks offline/local Pro capabilities without covering ongoing cloud API or sync costs.
     fun hasAccess(feature: ProFeature): Boolean = when (tier) {
-        RadrTier.PRO_SUBSCRIPTION -> true
-        RadrTier.PRO_LIFETIME -> when (feature) {
+        RideHudTier.PRO_SUBSCRIPTION -> true
+        RideHudTier.PRO_LIFETIME -> when (feature) {
             ProFeature.UNLIMITED_REGION_DOWNLOADS,
             ProFeature.MONTHLY_MAP_UPDATES,
             ProFeature.CURVY_SCENIC_ROUTING,
@@ -54,7 +54,7 @@ data class EntitlementState(
             -> false
         }
 
-        RadrTier.FREE -> false
+        RideHudTier.FREE -> false
     }
 
     // Counts every template on the phone, so a rider who leaves Pro with more than the free number adds none until they delete some.

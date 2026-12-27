@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.account.AccountSyncBadge
 import net.techbuz.ridehud.data.account.SyncScope
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.settings.AppSeed
 import net.techbuz.ridehud.data.settings.AppThemeMode
 import net.techbuz.ridehud.data.settings.BasemapSourceType
@@ -158,10 +158,10 @@ fun ThemeTarget.labelRes(): Int = when (this) {
 }
 
 @StringRes
-fun RadrTier.planNameRes(): Int = when (this) {
-    RadrTier.FREE -> R.string.tier_name_free
-    RadrTier.PRO_LIFETIME -> R.string.tier_name_lifetime
-    RadrTier.PRO_SUBSCRIPTION -> R.string.tier_name_subscription
+fun RideHudTier.planNameRes(): Int = when (this) {
+    RideHudTier.FREE -> R.string.tier_name_free
+    RideHudTier.PRO_LIFETIME -> R.string.tier_name_lifetime
+    RideHudTier.PRO_SUBSCRIPTION -> R.string.tier_name_subscription
 }
 
 // Built-in theme proper names stay unlocalized; only their descriptive taglines are translated.

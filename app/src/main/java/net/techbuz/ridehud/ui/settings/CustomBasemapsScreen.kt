@@ -32,8 +32,8 @@ import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.i18n.descriptionRes
@@ -58,13 +58,13 @@ fun CustomBasemapsContent(
         BasemapSourceType.entries.forEachIndexed { index, type ->
             if (index > 0) GroupDivider()
             val selected = sourceType == type
-            RadrListItem(
+            RideHudListItem(
                 title = stringResource(type.titleRes()),
                 subtitle = stringResource(type.descriptionRes()),
                 leadingIcon = when (type) {
-                    BasemapSourceType.AUTOMATIC -> RadrIcons.Database
-                    BasemapSourceType.CUSTOM_PMTILES -> RadrIcons.Map
-                    BasemapSourceType.TILE_SERVER -> RadrIcons.Globe
+                    BasemapSourceType.AUTOMATIC -> RideHudIcons.Database
+                    BasemapSourceType.CUSTOM_PMTILES -> RideHudIcons.Map
+                    BasemapSourceType.TILE_SERVER -> RideHudIcons.Globe
                 },
                 onClick = {
                     sourceType = type

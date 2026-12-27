@@ -4,7 +4,7 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,12 +12,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpgradeUiStateTest {
-    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
-    private val lifetime = free.copy(tier = RadrTier.PRO_LIFETIME)
-    private val subscription = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+    private val free = EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true)
+    private val lifetime = free.copy(tier = RideHudTier.PRO_LIFETIME)
+    private val subscription = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
     private val calls = mutableListOf<String>()
-    private val offline = UpgradeOption(RadrTier.PRO_LIFETIME, "price A", null) { calls += "offline" }
-    private val monthly = UpgradeOption(RadrTier.PRO_SUBSCRIPTION, "price B", "P1M") { calls += "monthly" }
+    private val offline = UpgradeOption(RideHudTier.PRO_LIFETIME, "price A", null) { calls += "offline" }
+    private val monthly = UpgradeOption(RideHudTier.PRO_SUBSCRIPTION, "price B", "P1M") { calls += "monthly" }
     private val yearly = monthly.copy(billingPeriod = "P1Y", onPurchase = { calls += "yearly" })
     private val store = UpgradeUiState(
         options = listOf(offline, monthly, yearly),
@@ -55,7 +55,7 @@ class UpgradeUiStateTest {
         val invalid = listOf(
             monthly.copy(formattedPrice = " "), monthly.copy(billingPeriod = null),
             monthly.copy(billingPeriod = "P0M"), monthly.copy(billingPeriod = "invalid"),
-            offline.copy(billingPeriod = "P1M"), offline.copy(tier = RadrTier.FREE),
+            offline.copy(billingPeriod = "P1M"), offline.copy(tier = RideHudTier.FREE),
         )
         val state = store.copy(options = invalid).forAccess(free)
         assertTrue(state.options.isEmpty())

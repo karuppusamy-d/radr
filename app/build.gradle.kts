@@ -53,8 +53,8 @@ android {
         applicationId = "net.techbuz.ridehud"
         minSdk = 25
         targetSdk = 36
-        versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10
-        versionName = rootProject.extra["radrVersionName"] as String
+        versionCode = (rootProject.extra["rideHudVersionCodeBase"] as Int) * 10
+        versionName = rootProject.extra["rideHudVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BACKEND_PROXY_URL", "\"${backendProxyUrl.replace("\"", "\\\"")}\"")

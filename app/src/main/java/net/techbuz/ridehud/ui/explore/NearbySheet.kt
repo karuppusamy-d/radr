@@ -34,9 +34,9 @@ import net.techbuz.ridehud.data.navigation.NearbyPlaces
 import net.techbuz.ridehud.data.navigation.NearbyResult
 import net.techbuz.ridehud.map.MapTokenPaint
 import net.techbuz.ridehud.ui.NearbyState
-import net.techbuz.ridehud.ui.RadrFormat
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.RideHudFormat
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.i18n.emptyAlongRouteRes
 import net.techbuz.ridehud.ui.i18n.emptyNearYouRes
 import net.techbuz.ridehud.ui.i18n.labelRes
@@ -68,8 +68,8 @@ internal fun QuickChips(
 ) {
     Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOfNotNull(
-            homePin?.let { Triple(it, R.string.explore_role_home, RadrIcons.Home) },
-            workPin?.let { Triple(it, R.string.explore_role_work, RadrIcons.Briefcase) },
+            homePin?.let { Triple(it, R.string.explore_role_home, RideHudIcons.Home) },
+            workPin?.let { Triple(it, R.string.explore_role_work, RideHudIcons.Briefcase) },
         ).forEach { (pin, labelRes, icon) ->
             ElevatedFilterChip(
                 selected = false,
@@ -102,7 +102,7 @@ internal fun NearbySheet(state: NearbyState, units: UnitSystem, onOpen: (NearbyR
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            IconButton(onClick = onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.nearby_cd_close)) }
+            IconButton(onClick = onClose) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.nearby_cd_close)) }
         }
         when {
             state.isSearching -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -111,7 +111,7 @@ internal fun NearbySheet(state: NearbyState, units: UnitSystem, onOpen: (NearbyR
             // Short enough to keep the places themselves in view on the map.
             else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 232.dp)) {
                 items(state.results, key = { it.place.id }) { result ->
-                    RadrListItem(title = result.place.title, subtitle = nearbySubtitle(context, result, units), leadingIcon = RadrIcons.Pin, onClick = { onOpen(result) })
+                    RideHudListItem(title = result.place.title, subtitle = nearbySubtitle(context, result, units), leadingIcon = RideHudIcons.Pin, onClick = { onOpen(result) })
                 }
             }
         }
@@ -120,18 +120,18 @@ internal fun NearbySheet(state: NearbyState, units: UnitSystem, onOpen: (NearbyR
 
 private fun emptyMessage(context: Context, state: NearbyState, units: UnitSystem): String {
     val meters = if (state.alongRoute) NearbyPlaces.MAX_OFF_ROUTE_METERS else SqlitePlaceSearch.NEAREST_MAX_RADIUS_KM * 1000
-    val distance = RadrFormat.distance(context, meters.roundToInt(), units)
+    val distance = RideHudFormat.distance(context, meters.roundToInt(), units)
     return context.getString(if (state.alongRoute) state.kind.emptyAlongRouteRes() else state.kind.emptyNearYouRes(), distance)
 }
 
 internal fun nearbySubtitle(context: Context, result: NearbyResult, units: UnitSystem): String {
     val offset = result.offset ?: return result.place.subtitle
     val off = offset.offMeters.roundToInt()
-    val ahead = RadrFormat.distance(context, offset.alongMeters.roundToInt(), units)
+    val ahead = RideHudFormat.distance(context, offset.alongMeters.roundToInt(), units)
     return if (off < ON_ROUTE_METERS) {
         context.getString(R.string.nearby_subtitle_on_route_ahead, ahead)
     } else {
-        context.getString(R.string.nearby_subtitle_off_route_ahead, RadrFormat.distance(context, off, units), ahead)
+        context.getString(R.string.nearby_subtitle_off_route_ahead, RideHudFormat.distance(context, off, units), ahead)
     }
 }
 

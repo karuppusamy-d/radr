@@ -7,7 +7,7 @@ import net.techbuz.ridehud.di.AppContainer
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.navigation.RideNotifications
 
-open class RadrApplication : Application() {
+open class RideHudApplication : Application() {
 
     val container: AppContainer by lazy { createContainer() }
 
@@ -32,4 +32,4 @@ open class RadrApplication : Application() {
     }
 }
 
-val Context.appContainer: AppContainer get() = (applicationContext as RadrApplication).container
+val Context.appContainer: AppContainer get() = (applicationContext as RideHudApplication).container

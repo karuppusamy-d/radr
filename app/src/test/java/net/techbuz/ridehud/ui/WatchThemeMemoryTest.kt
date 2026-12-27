@@ -17,7 +17,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WatchThemeMemoryTest {
-    private val here = WatchLinkStatus(checked = true, connected = true, radrConfirmed = true)
+    private val here = WatchLinkStatus(checked = true, connected = true, rideHudConfirmed = true)
     private val voltage = ThemeCatalog.forThemeId(ThemeId.VOLTAGE)
     private val studio = MutableStateFlow(ThemeStudioState())
     private val link = MutableStateFlow(here)
@@ -52,8 +52,8 @@ class WatchThemeMemoryTest {
     }
 
     @Test
-    fun aWatchWithoutRadrShowsNoTheme() = runTest {
-        really = here.copy(radrConfirmed = false)
+    fun aWatchWithoutRideHudShowsNoTheme() = runTest {
+        really = here.copy(rideHudConfirmed = false)
         link.value = really
         start()
         advanceTimeBy(10_000)

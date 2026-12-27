@@ -6,7 +6,7 @@ sealed class OfflineRoutingException(message: String, cause: Throwable? = null) 
     /** Valhalla's error code when the failure came from the engine, otherwise null. */
     open val valhallaCode: Int? get() = null
 
-    /** libradr_valhalla.so is not packaged for this build or ABI; fall back to another router. */
+    /** libridehud_valhalla.so is not packaged for this build or ABI; fall back to another router. */
     class EngineUnavailable(cause: Throwable?) :
         OfflineRoutingException("Offline Valhalla routing is not available on this device", cause)
 

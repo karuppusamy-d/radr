@@ -75,16 +75,16 @@ import androidx.compose.ui.window.DialogProperties
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.map.RiderMarker
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.ChoiceGroup
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GlanceText
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.TileGrid
 import net.techbuz.ridehud.ui.i18n.shortLabelRes
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
@@ -200,13 +200,13 @@ private fun BatterySaverDelay.localLabelRes(): Int = when (this) {
 internal fun buildSaverCopy(
     context: Context,
     tick: NavTickPayload?,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     hiddenDestination: String?,
     locked: Boolean,
 ): SaverCopy {
     val units = settings.unitSystem
     val rawSpeed = tick?.takeIf { it.state != SessionState.GPS_UNAVAILABLE }?.speedKmh
-    val speedParts = RadrFormat.speedParts(context, rawSpeed ?: 0, units)
+    val speedParts = RideHudFormat.speedParts(context, rawSpeed ?: 0, units)
     val speedUnit = speedParts.unit
     val state = tick?.state
     val headline = when (state) {
@@ -215,39 +215,39 @@ internal fun buildSaverCopy(
         SessionState.OFF_ROUTE -> context.getString(R.string.ride_state_off_route)
         SessionState.REROUTING -> context.getString(R.string.ride_state_rerouting)
         SessionState.ARRIVED -> context.getString(R.string.ride_state_arrived)
-        else -> RadrFormat.distance(context, tick.distanceToManeuverMeters, units)
+        else -> RideHudFormat.distance(context, tick.distanceToManeuverMeters, units)
     }
     val compactHeadline = state == null || state == SessionState.GPS_UNAVAILABLE ||
         state == SessionState.OFF_ROUTE || state == SessionState.REROUTING
     val safeRoad = tick?.let {
-        if (hiddenDestination != null) RadrFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
+        if (hiddenDestination != null) RideHudFormat.publicRoadName(it.maneuverType, it.roadName, hiddenDestination) else it.roadName
     }
     val shortAction = when (state) {
         SessionState.OFF_ROUTE, SessionState.REROUTING -> context.getString(R.string.ride_state_off_route)
         SessionState.GPS_UNAVAILABLE -> context.getString(R.string.ride_saver_short_no_gps)
         null -> context.getString(R.string.ride_saver_short_starting)
-        else -> if (tick.arrivesAtStop) context.getString(R.string.ride_arrive_at_stop) else RadrFormat.maneuver(context, tick.maneuverType, tick.maneuverModifier)
+        else -> if (tick.arrivesAtStop) context.getString(R.string.ride_arrive_at_stop) else RideHudFormat.maneuver(context, tick.maneuverType, tick.maneuverModifier)
     }
     val instruction = when {
         tick == null -> context.getString(R.string.ride_waiting_for_fix)
         state == SessionState.REROUTING -> context.getString(R.string.ride_saver_rerouting_detail)
         state == SessionState.OFF_ROUTE -> context.getString(R.string.ride_saver_off_route_detail)
         safeRoad == null && tick.arrivesAtStop -> context.getString(R.string.ride_arrive_at_stop)
-        else -> RadrFormat.instruction(context, tick.maneuverType, tick.maneuverModifier, safeRoad)
+        else -> RideHudFormat.instruction(context, tick.maneuverType, tick.maneuverModifier, safeRoad)
     }
     val streetLine = safeRoad?.takeIf { it.isNotBlank() } ?: instruction
     val speedNumber = if (rawSpeed != null) speedParts.value else context.getString(R.string.ride_value_placeholder)
-    val speedValue = if (rawSpeed != null) RadrFormat.speed(context, rawSpeed, units) else context.getString(R.string.ride_saver_speed_placeholder, speedUnit)
+    val speedValue = if (rawSpeed != null) RideHudFormat.speed(context, rawSpeed, units) else context.getString(R.string.ride_saver_speed_placeholder, speedUnit)
     val remainingValue = if (state == SessionState.REROUTING || state == SessionState.OFF_ROUTE) {
         context.getString(R.string.ride_value_placeholder)
     } else {
-        RadrFormat.distance(context, tick?.remainingDistanceMeters, units)
+        RideHudFormat.distance(context, tick?.remainingDistanceMeters, units)
     }
     val remainingLabel = context.getString(if (state == SessionState.GPS_UNAVAILABLE) R.string.ride_saver_last_remaining else R.string.ride_label_remaining)
     val etaValue = if (state == SessionState.REROUTING || state == SessionState.OFF_ROUTE) {
         context.getString(R.string.ride_time_placeholder)
     } else {
-        tick?.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) } ?: context.getString(R.string.ride_time_placeholder)
+        tick?.etaEpochSeconds?.let { RideHudFormat.clock(context, it * 1000) } ?: context.getString(R.string.ride_time_placeholder)
     }
     val tapHint = context.getString(
         when {
@@ -275,7 +275,7 @@ internal fun buildSaverCopy(
 @Composable
 fun BatterySaverRideOverlay(
     tick: NavTickPayload?,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     tone: BatterySaverTone,
     brightLatch: BrightTurnLatch = BrightTurnLatch(),
     accentHex: String,
@@ -812,7 +812,7 @@ private fun LockedPill(color: Color, borderColor: Color, modifier: Modifier = Mo
             .border(1.dp, borderColor, CircleShape)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
-        Icon(RadrIcons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
+        Icon(RideHudIcons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
         Text(stringResource(R.string.ride_saver_pill_locked), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -895,7 +895,7 @@ internal fun BatterySaverManeuverGlyph(
     val description = when (state) {
         SessionState.OFF_ROUTE, SessionState.REROUTING -> stringResource(R.string.ride_saver_cd_rerouting)
         SessionState.GPS_UNAVAILABLE -> stringResource(R.string.ride_state_gps_lost)
-        else -> RadrFormat.maneuver(context, type, side)
+        else -> RideHudFormat.maneuver(context, type, side)
     }
     Canvas(modifier = modifier.semantics { contentDescription = description }) {
         val w = size.width

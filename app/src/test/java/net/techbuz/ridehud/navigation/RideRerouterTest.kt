@@ -210,7 +210,7 @@ class RideRerouterTest {
         assertEquals("Could not skip Cafe. No road route found", rerouter.skipStop())
         assertTrue(ridden.isEmpty())
         progress.value = progress.value.copy(riderLocation = null)
-        assertEquals("Radr needs a GPS fix before it can skip a stop.", rerouter.skipStop())
+        assertEquals("RideHud needs a GPS fix before it can skip a stop.", rerouter.skipStop())
         assertEquals(1, requests.size)
     }
 
@@ -261,7 +261,7 @@ class RideRerouterTest {
         progress.value = progress.value.copy(remainingStops = List(MAX_STOPS) { stops[0] })
         assertEquals("A trip can have up to 8 stops.", rerouter.addStop(lunch))
         progress.value = progress.value.copy(remainingStops = stops, riderLocation = null)
-        assertEquals("Radr needs a GPS fix before it can add a stop.", rerouter.addStop(lunch))
+        assertEquals("RideHud needs a GPS fix before it can add a stop.", rerouter.addStop(lunch))
         arrived = true
         assertEquals("This ride has already arrived.", rerouter.addStop(lunch))
         assertEquals(1, requests.size)

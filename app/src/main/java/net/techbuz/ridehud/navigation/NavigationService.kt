@@ -21,7 +21,7 @@ import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.navigation.ReplayLocationProvider
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.ridelog.RideRecorder
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioState
@@ -33,7 +33,7 @@ import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.after
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.i18n.UiText
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.SessionState
@@ -66,7 +66,7 @@ class NavigationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainScope = serviceScope + Dispatchers.Main.immediate
     private lateinit var activeRouteStore: ActiveRouteStore
-    private lateinit var preferencesRepository: RadrPreferencesRepository
+    private lateinit var preferencesRepository: RideHudPreferencesRepository
     private lateinit var themeStudioRepository: ThemeStudioRepository
     private lateinit var wakeLock: NavigationWakeLockController
     private val wakeLockGuard = Any()
@@ -219,7 +219,7 @@ class NavigationService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_STOP_FREE_ROAM -> {
-                // Stop on the notification has to switch the feature off too, or opening Radr starts it again.
+                // Stop on the notification has to switch the feature off too, or opening RideHud starts it again.
                 val container = applicationContext.appContainer
                 container.appScope.launch { runCatching { preferencesRepository.setWatchFreeRoamMap(false) } }
                 when (watchMapStop(running = _isRunning.value, freeRoam = _isFreeRoam.value)) {
@@ -428,7 +428,7 @@ class NavigationService : Service() {
                     SessionState.NAVIGATING -> if (tick.distanceToManeuverMeters != null) {
                         UiText.of(
                             R.string.nav_status_next_turn,
-                            UiText.of(RadrFormat.maneuverResId(tick.maneuverType, tick.maneuverModifier)),
+                            UiText.of(RideHudFormat.maneuverResId(tick.maneuverType, tick.maneuverModifier)),
                             UiText.Distance(tick.distanceToManeuverMeters, tick.unitSystem),
                             tick.roadName ?: UiText.of(R.string.nav_status_default_route),
                         )
@@ -850,7 +850,7 @@ class NavigationService : Service() {
                 }
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Unable to start NavigationService from current state", e)
-                setStatus(context, UiText.of(R.string.nav_status_open_radr))
+                setStatus(context, UiText.of(R.string.nav_status_open_ridehud))
             }
         }
 
@@ -881,7 +881,7 @@ class NavigationService : Service() {
                 true
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Unable to start NavigationService for free-roam", e)
-                setStatus(context, UiText.of(R.string.nav_status_open_radr_free_roam))
+                setStatus(context, UiText.of(R.string.nav_status_open_ridehud_free_roam))
                 false
             } catch (e: SecurityException) {
                 Log.w(TAG, "Missing permission to start NavigationService for free-roam", e)

@@ -15,7 +15,7 @@ class SidecarOrderingGuard {
 
     fun lastAppliedSequence(): Long = lastSequenceNumber
 
-    // Accepts authoritative session updates from /radr/v1/session or /radr/v1/sync and retires superseded sessions.
+    // Accepts authoritative session updates from /ridehud/v1/session or /ridehud/v1/sync and retires superseded sessions.
     fun acceptAuthoritativeSession(session: SessionStatePayload): Boolean {
         val current = activeSessionId
         if (current != null && session.sessionId != current && retiredSessionIds.contains(session.sessionId)) {

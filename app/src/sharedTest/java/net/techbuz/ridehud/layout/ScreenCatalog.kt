@@ -15,7 +15,7 @@ import net.techbuz.ridehud.data.account.PendingEmailVerification
 import net.techbuz.ridehud.data.account.SyncScope
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.gpx.GpxDocument
 import net.techbuz.ridehud.data.gpx.GpxWaypoint
 import net.techbuz.ridehud.data.map.InstalledRegion
@@ -40,7 +40,7 @@ import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.CustomBasemapConfig
 import net.techbuz.ridehud.data.settings.MapBaseStyle
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.data.share.OutgoingShare
@@ -61,8 +61,8 @@ import net.techbuz.ridehud.ui.IncomingStep
 import net.techbuz.ridehud.ui.NearbyState
 import net.techbuz.ridehud.ui.PasswordResetUiState
 import net.techbuz.ridehud.ui.PhonePermissionState
-import net.techbuz.ridehud.ui.RadrNavigationBar
-import net.techbuz.ridehud.ui.RadrTab
+import net.techbuz.ridehud.ui.RideHudNavigationBar
+import net.techbuz.ridehud.ui.RideHudTab
 import net.techbuz.ridehud.ui.RoutePlanState
 import net.techbuz.ridehud.ui.SearchState
 import net.techbuz.ridehud.ui.SelectedPlace
@@ -143,7 +143,7 @@ import net.techbuz.ridehud.ui.studio.StudioScreen
 import net.techbuz.ridehud.ui.studio.StudioUpgradeDialog
 import net.techbuz.ridehud.ui.studio.ThemeGallery
 import net.techbuz.ridehud.ui.studio.WatchPresence
-import net.techbuz.ridehud.ui.theme.RadrAppTheme
+import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import net.techbuz.ridehud.ui.upgrade.SupportPromptDialog
 import net.techbuz.ridehud.ui.upgrade.UpgradeDialog
 import net.techbuz.ridehud.ui.upgrade.UpgradeOption
@@ -163,15 +163,15 @@ import java.io.File
 internal class Screen(val name: String, val deviceOnly: Boolean = false, val content: @Composable () -> Unit)
 
 @Composable
-internal fun ScreenHost(screen: Screen) = RadrAppTheme(dark = true, seed = AppSeed.EMERALD) {
+internal fun ScreenHost(screen: Screen) = RideHudAppTheme(dark = true, seed = AppSeed.EMERALD) {
     Surface(color = MaterialTheme.colorScheme.background) { Box { screen.content() } }
 }
 
 // Names stay short here, because a long name from the rider's own data may end in an ellipsis and a label may not.
 private val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
 private val point = route.geometry.last()
-private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
-private val pro = EntitlementState(RadrTier.PRO_LIFETIME, DistributionChannel.PLAY, true)
+private val free = EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true)
+private val pro = EntitlementState(RideHudTier.PRO_LIFETIME, DistributionChannel.PLAY, true)
 private val plan = RoutePlanState(point, "Beach", route = route, stops = listOf(RouteStop(route.geometry[1], "Tea")))
 private val region = BundledRegionCatalog.catalog.regions.first()
 private val home = SavedPin("h", "Home", 13.06, 80.25, 0L, role = PinRole.HOME)
@@ -216,9 +216,9 @@ private val signedIn = AccountState(isSignedIn = true, uid = "u", displayName = 
 private val pending = PendingEmailVerification("u", "asha@example.com", "Asha", "t", verificationEmailSent = true)
 
 @Composable
-private fun Settings(sub: SettingsSub?, settings: RadrSettings = RadrSettings(), permissions: PhonePermissionState = PhonePermissionState(), link: WatchLinkStatus = WatchLinkStatus(checked = true), voiceTest: AudioTestState = AudioTestState.IDLE, content: @Composable () -> Unit = {}) = SettingsScreen(
+private fun Settings(sub: SettingsSub?, settings: RideHudSettings = RideHudSettings(), permissions: PhonePermissionState = PhonePermissionState(), link: WatchLinkStatus = WatchLinkStatus(checked = true), voiceTest: AudioTestState = AudioTestState.IDLE, content: @Composable () -> Unit = {}) = SettingsScreen(
     sub = sub, settings = settings, isDarkTheme = true, account = guest, watchLink = link,
-    diagnostics = SettingsDiagnostics(12, 3, "0", 2, planName = "Radr Pro", showProBadgeForStudio = true),
+    diagnostics = SettingsDiagnostics(12, 3, "0", 2, planName = "RideHud Pro", showProBadgeForStudio = true),
     actions = settingsActions, contentPadding = PaddingValues(), accountContent = content, offlineMapsContent = content, basemapsContent = content, studioContent = content,
     permissionState = permissions, voiceTest = voiceTest,
 )
@@ -248,7 +248,7 @@ private fun OtherTheme(target: ThemeTarget) {
 }
 
 @Composable
-private fun Trip(plan: RoutePlanState, access: EntitlementState = free, settings: RadrSettings = RadrSettings()) = TripSummary(plan, access, settings, tripActions.copy(templateNeedsPro = !access.isPro))
+private fun Trip(plan: RoutePlanState, access: EntitlementState = free, settings: RideHudSettings = RideHudSettings()) = TripSummary(plan, access, settings, tripActions.copy(templateNeedsPro = !access.isPro))
 
 @Composable
 private fun Place(role: TripRole, hasTrip: Boolean) =
@@ -260,7 +260,7 @@ private fun Download(status: RegionDownloadStatus) =
 
 @Composable
 private fun Saver(layout: BatterySaverLayout, tone: BatterySaverTone, tick: NavTickPayload = tick(), locked: Boolean = true) = BatterySaverRideOverlay(
-    tick, RadrSettings(batterySaverLayout = layout), tone, accentHex = "#39FF14", attributionLabel = "OpenStreetMap", useRouteOnlyCanvas = true,
+    tick, RideHudSettings(batterySaverLayout = layout), tone, accentHex = "#39FF14", attributionLabel = "OpenStreetMap", useRouteOnlyCanvas = true,
     routeGeometry = route.geometry, rider = null, locked = locked, hiddenDestination = null, onWake = {}, onUnlock = {},
 )
 
@@ -274,7 +274,7 @@ private fun regions(status: RegionDownloadStatus?) = OfflineMapsUiState(
 internal val SCREENS: List<Screen> = buildList {
     fun screen(name: String, deviceOnly: Boolean = false, content: @Composable () -> Unit) = add(Screen(name, deviceOnly, content))
 
-    screen("tabs") { RadrNavigationBar(RadrTab.EXPLORE) {} }
+    screen("tabs") { RideHudNavigationBar(RideHudTab.EXPLORE) {} }
     screen("search pill") { SearchPill(guest, {}, {}) }
     screen("quick chips") { QuickChips(PinUi("h", "Home", "", point, PinRole.HOME), PinUi("w", "Office", "", point, PinRole.WORK), {}, {}, trailing = { FreeRoamChip() }) }
     screen("search") { InlineSearchOverlay(SearchState(), emptyList(), null, null, {}, {}, {}, {}, {}, {}, {}) }
@@ -292,9 +292,9 @@ internal val SCREENS: List<Screen> = buildList {
     screen("trip card") { TripCard(plan, {}, {}, {}) }
     screen("trip") { Trip(plan.copy(stops = emptyList())) }
     screen("trip: pro, avoiding, replay") {
-        Trip(plan.copy(requestedStyle = RideStyle.CURVY, avoid = RouteAvoid(true, true, true), start = SharedPoint(point, "Gate")), pro, RadrSettings(developerReplayEnabled = true))
+        Trip(plan.copy(requestedStyle = RideStyle.CURVY, avoid = RouteAvoid(true, true, true), start = SharedPoint(point, "Gate")), pro, RideHudSettings(developerReplayEnabled = true))
     }
-    screen("trip: minimized") { TripSummary(plan.copy(avoid = RouteAvoid(true, true, true)), free, RadrSettings(), tripActions, minimized = true) }
+    screen("trip: minimized") { TripSummary(plan.copy(avoid = RouteAvoid(true, true, true)), free, RideHudSettings(), tripActions, minimized = true) }
     screen("trip: finding route") { Trip(plan.copy(route = null, isRouting = true, profile = RiderProfile.BICYCLE)) }
     screen("route options") { RouteOptionsSheet(RouteAvoid(), RiderProfile.MOTORCYCLE, {}, {}) }
     screen("stop editor") { StopEditor(TripDraft(listOf(TripDraft.Row(0, RouteStop(point, "Tea")), TripDraft.Row(1, RouteStop(point, "Beach")))), "Gate", {}, {}, {}, {}) }
@@ -313,31 +313,31 @@ internal val SCREENS: List<Screen> = buildList {
     screen("map limit") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2), true, promptActions) }
     for (status in listOf(RegionDownloadStatus.DOWNLOADING, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) screen("map download: $status") { Download(status) }
     screen("map layers") {
-        MapLayersSheet(RadrSettings(), ThemeStudioState(), WatchPresence.CONNECTED, true, MapLayerActions({ _, _ -> }, {}, {}, {}, {}, {}, {}), {})
+        MapLayersSheet(RideHudSettings(), ThemeStudioState(), WatchPresence.CONNECTED, true, MapLayerActions({ _, _ -> }, {}, {}, {}, {}, {}, {}), {})
     }
 
     for (state in listOf(SessionState.NAVIGATING, SessionState.GPS_UNAVAILABLE, SessionState.OFF_ROUTE, SessionState.REROUTING, SessionState.ARRIVED)) {
-        screen("banner: $state") { NavBanner(tick(state), RadrSettings(), {}) }
+        screen("banner: $state") { NavBanner(tick(state), RideHudSettings(), {}) }
     }
     screen("offline gap") { OfflineGapNote(stringResource(R.string.explore_offline_gap_none)) }
     for (access in listOf(free, pro)) {
         screen("resume ride, ${access.tier}") { RecoverySnackbar(recovered, access, {}, {}) }
     }
-    screen("banner: long road") { NavBanner(tick().copy(roadName = "Jawaharlal Nehru Inner Ring Road"), RadrSettings(), {}) }
-    screen("banner: starting") { NavBanner(null, RadrSettings(), {}) }
-    for (type in ManeuverType.entries) screen("banner: turn $type") { NavBanner(tick(type = type).copy(roadName = null), RadrSettings(), {}) }
+    screen("banner: long road") { NavBanner(tick().copy(roadName = "Jawaharlal Nehru Inner Ring Road"), RideHudSettings(), {}) }
+    screen("banner: starting") { NavBanner(null, RideHudSettings(), {}) }
+    for (type in ManeuverType.entries) screen("banner: turn $type") { NavBanner(tick(type = type).copy(roadName = null), RideHudSettings(), {}) }
     for (locked in listOf(false, true)) screen("ride menu locked=$locked") {
-        RideBar(tick(), RadrSettings(), "", true, {}, {}, "Tea", locked, rideMenu, passengerUnlocked = !locked)
+        RideBar(tick(), RideHudSettings(), "", true, {}, {}, "Tea", locked, rideMenu, passengerUnlocked = !locked)
     }
-    screen("ride bar: starting") { RideBar(null, RadrSettings(), "", false, {}, {}, null, false, rideMenu) }
-    screen("speed") { SpeedBubble(104, RadrSettings()) }
+    screen("ride bar: starting") { RideBar(null, RideHudSettings(), "", false, {}, {}, null, false, rideMenu) }
+    screen("speed") { SpeedBubble(104, RideHudSettings()) }
     screen("passenger unlock") { PassengerUnlockCard({}) }
     screen("leave ride: next stop") { LeaveRideSheet("Tea", {}, {}, {}) }
     screen("leave ride") { LeaveRideSheet(null, {}, {}, {}) }
     listOf(true, false).forEach { follow ->
         screen("locked ride actions, follow $follow") { Box(Modifier.padding(horizontal = 12.dp)) { LockedRideActions(follow, "OpenMapTiles, OpenStreetMap", {}, {}, {}) } }
     }
-    screen("locked ride sheet") { ActiveNavSheet(tick(), RadrSettings(), "", {}, "Tea") }
+    screen("locked ride sheet") { ActiveNavSheet(tick(), RideHudSettings(), "", {}, "Tea") }
     for (layout in BatterySaverLayout.entries) for (tone in BatterySaverTone.entries) screen("dim view: $layout $tone") { Saver(layout, tone) }
     for (layout in BatterySaverLayout.entries) screen("dim view: $layout arriving") { Saver(layout, BatterySaverTone.DIMMED, tick(type = ManeuverType.ARRIVE), locked = false) }
     screen("dim view prompt") { BatterySaverPromptDialog(BatterySaverLayout.entries.first(), { _, _ -> }, {}) }
@@ -420,7 +420,7 @@ internal val SCREENS: List<Screen> = buildList {
     screen("studio upgrade") { StudioUpgradeDialog({}, {}, {}) }
     screen("support prompt") { SupportPromptDialog({}, {}, {}) }
     screen("plans") {
-        val options = listOf(UpgradeOption(RadrTier.PRO_LIFETIME, "$29.99", null) {}, UpgradeOption(RadrTier.PRO_SUBSCRIPTION, "$19.99", "P1Y") {})
+        val options = listOf(UpgradeOption(RideHudTier.PRO_LIFETIME, "$29.99", null) {}, UpgradeOption(RideHudTier.PRO_SUBSCRIPTION, "$19.99", "P1Y") {})
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})
     }
 

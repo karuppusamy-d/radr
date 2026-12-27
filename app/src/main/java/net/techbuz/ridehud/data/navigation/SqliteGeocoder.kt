@@ -6,7 +6,7 @@ import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.Geocoder
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.offline.valhalla.LatLon
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchResult
@@ -169,7 +169,7 @@ class SqliteGeocoder(
                 else -> type
             }
             val meters = result.distanceMeters?.roundToInt() ?: return label
-            val distance = RadrFormat.distance(localized, meters.coerceAtLeast(0), unitSystem)
+            val distance = RideHudFormat.distance(localized, meters.coerceAtLeast(0), unitSystem)
             return localized.getString(R.string.place_subtitle_distance_pair, label, distance)
         }
 

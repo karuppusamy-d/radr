@@ -21,8 +21,8 @@ android {
         applicationId = "net.techbuz.ridehud"
         minSdk = 30
         targetSdk = 36
-        versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10 + 1
-        versionName = rootProject.extra["radrVersionName"] as String
+        versionCode = (rootProject.extra["rideHudVersionCodeBase"] as Int) * 10 + 1
+        versionName = rootProject.extra["rideHudVersionName"] as String
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -1,10 +1,10 @@
-# Radr Backend Proxy (Cloudflare Worker + Private R2 + Stadia Maps)
+# RideHud Backend Proxy (Cloudflare Worker + Private R2 + Stadia Maps)
 
 This document specifies the architecture, deployment setup, Cloudflare bindings, secrets, privacy rules, and HTTP API contract for the backend proxy under `backend/worker/` and the Android client proxy seam under `app/src/main/java/net/techbuz/ridehud/data/navigation/`.
 
 ## Architecture Overview
 
-Radr ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_API_KEY` is always empty in `release` builds) and stores regional offline packs (`map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`) in a private Cloudflare R2 bucket. The Cloudflare Worker in `backend/worker/` sits in front of both R2 and Stadia Maps to enforce client attestation, Google Play Billing entitlements, tier quotas, rate limits, and privacy-safe logging.
+RideHud ships zero Stadia Maps API keys in release APKs (`BuildConfig.STADIA_MAPS_API_KEY` is always empty in `release` builds) and stores regional offline packs (`map.pmtiles`, `valhalla_tiles.tar.zst`, `places.sqlite.zst`, `manifest.json`) in a private Cloudflare R2 bucket. The Cloudflare Worker in `backend/worker/` sits in front of both R2 and Stadia Maps to enforce client attestation, Google Play Billing entitlements, tier quotas, rate limits, and privacy-safe logging.
 
 - **Attestation and entitlement middleware**: Requires a verified Firebase ID token and one app attestation (Firebase App Check or raw Play Integrity) alongside optional Google Play Billing receipts (`X-Play-Purchase-Token`), caching verified tiers in `ENTITLEMENT_KV` with a short TTL (default 300 seconds).
 - **Private R2 presigning**: Serves `GET /v1/regions/catalog`, `GET /v1/regions/:regionId/manifest` and `POST /v1/regions/:regionId/download-urls`, issuing short-lived AWS Signature Version 4 (S3v4) presigned GET URLs using Web Crypto (`crypto.subtle`) with read-only bucket credentials.
@@ -116,7 +116,7 @@ All responses include `Cache-Control: no-store`, `X-Content-Type-Options: nosnif
 {
   "error": {
     "code": "TRIAL_QUOTA_EXCEEDED",
-    "message": "Monthly free online trial quota reached. Use downloaded offline regions or upgrade to Radr Pro.",
+    "message": "Monthly free online trial quota reached. Use downloaded offline regions or upgrade to RideHud Pro.",
     "requestId": "550e8400-e29b-41d4-a716-446655440000",
     "details": {
       "limit": 15,
@@ -246,4 +246,4 @@ M6B should pass `appContext, proxySubject, proxyAuth, appScope` to both flavors 
 
 ## License
 
-`backend/worker/` is licensed under the GNU Affero General Public License v3.0 or later (`backend/worker/LICENSE`, `"license": "AGPL-3.0-or-later"` in `package.json`), while the rest of the repository is GPLv3. AGPL section 13 means anyone who runs a modified copy as a network service must offer its source to that service's users; plain GPLv3 would let them keep server-side changes private. The license covers the code only: the Stadia key, R2 signing credentials, Play and Firebase secrets and the region packs stay in Wrangler secrets and the private bucket, so a copy of the Worker cannot use Radr's accounts. The app and the Worker are separate programs that exchange JSON over HTTP, so the two licenses do not conflict. `CLA.md` grants contributions to `backend/` under AGPLv3 as well as GPLv3.
+`backend/worker/` is licensed under the GNU Affero General Public License v3.0 or later (`backend/worker/LICENSE`, `"license": "AGPL-3.0-or-later"` in `package.json`), while the rest of the repository is GPLv3. AGPL section 13 means anyone who runs a modified copy as a network service must offer its source to that service's users; plain GPLv3 would let them keep server-side changes private. The license covers the code only: the Stadia key, R2 signing credentials, Play and Firebase secrets and the region packs stay in Wrangler secrets and the private bucket, so a copy of the Worker cannot use RideHud's accounts. The app and the Worker are separate programs that exchange JSON over HTTP, so the two licenses do not conflict. `CLA.md` grants contributions to `backend/` under AGPLv3 as well as GPLv3.

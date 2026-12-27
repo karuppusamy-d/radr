@@ -36,9 +36,9 @@ import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.domain.navigation.LocationFix
 import net.techbuz.ridehud.domain.navigation.RiderSafetyPolicy
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.FitRow
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
@@ -55,14 +55,14 @@ internal fun positionReport(context: Context, fix: LocationFix, units: UnitSyste
     return PositionReport(
         coordinates = coordinates,
         accuracy = accuracy,
-        age = if (minutes == 0) localized.getString(R.string.where_am_i_age_now) else localized.getString(R.string.where_am_i_age, RadrFormat.duration(localized, minutes)),
+        age = if (minutes == 0) localized.getString(R.string.where_am_i_age_now) else localized.getString(R.string.where_am_i_age, RideHudFormat.duration(localized, minutes)),
         isStale = ageMs > RiderSafetyPolicy.FIX_MAX_AGE_MS,
         // The time stays in the message, because it may be read long after it was sent.
         message = localized.getString(
             R.string.where_am_i_message,
             coordinates,
             accuracy,
-            RadrFormat.rideDate(localized, fix.timestampEpochMs),
+            RideHudFormat.rideDate(localized, fix.timestampEpochMs),
             OutgoingShare.Place(SharedPoint(fix.point, null)).link,
         ),
     )
@@ -73,9 +73,9 @@ private fun accuracyText(context: Context, meters: Double, units: UnitSystem): S
     if (!meters.isFinite() || meters <= 0) return context.getString(R.string.where_am_i_accuracy_unknown)
     val locale = AppLocales.effectiveLocale(context)
     val value = if (units == UnitSystem.IMPERIAL) {
-        context.getString(R.string.unit_feet_short, RadrFormat.formatInt(ceil(meters * 3.28084).toInt(), locale))
+        context.getString(R.string.unit_feet_short, RideHudFormat.formatInt(ceil(meters * 3.28084).toInt(), locale))
     } else {
-        context.getString(R.string.unit_meters_short, RadrFormat.formatInt(ceil(meters).toInt(), locale))
+        context.getString(R.string.unit_meters_short, RideHudFormat.formatInt(ceil(meters).toInt(), locale))
     }
     return context.getString(R.string.where_am_i_accuracy, value)
 }
@@ -85,7 +85,7 @@ internal fun WhereAmIChip(onClick: () -> Unit) {
     ElevatedFilterChip(
         selected = false,
         onClick = onClick,
-        leadingIcon = { Icon(RadrIcons.Crosshair, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        leadingIcon = { Icon(RideHudIcons.Crosshair, contentDescription = null, modifier = Modifier.size(16.dp)) },
         label = { Text(stringResource(R.string.where_am_i_title)) },
     )
 }
@@ -117,7 +117,7 @@ internal fun WhereAmISheet(
             Text(stringResource(R.string.where_am_i_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             if (fix == null) {
                 Text(stringResource(if (locationAllowed) R.string.where_am_i_waiting else R.string.explore_permission_location), style = MaterialTheme.typography.bodyMedium)
-                if (!locationAllowed) SheetButton(stringResource(R.string.explore_action_allow), RadrIcons.Crosshair, onAllowLocation, Modifier.fillMaxWidth())
+                if (!locationAllowed) SheetButton(stringResource(R.string.explore_action_allow), RideHudIcons.Crosshair, onAllowLocation, Modifier.fillMaxWidth())
             } else {
                 val report = positionReport(context, fix, units, now)
                 SelectionContainer { Text(report.coordinates, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
@@ -130,8 +130,8 @@ internal fun WhereAmISheet(
                 }
                 Text(stringResource(R.string.where_am_i_private), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FitRow {
-                    SheetButton(stringResource(R.string.share_action_send), RadrIcons.Send, { onSend(report.message) })
-                    SheetButton(stringResource(R.string.explore_action_copy), RadrIcons.Copy, { onCopy(report.message) }, primary = false)
+                    SheetButton(stringResource(R.string.share_action_send), RideHudIcons.Send, { onSend(report.message) })
+                    SheetButton(stringResource(R.string.explore_action_copy), RideHudIcons.Copy, { onCopy(report.message) }, primary = false)
                 }
             }
         }

@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import net.techbuz.ridehud.ui.theme.LocalRadrColors
+import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import net.techbuz.ridehud.core.hud.WholeWordSize
 
 val ScreenPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -74,7 +74,7 @@ fun GroupDivider() {
 }
 
 @Composable
-fun RadrListItem(
+fun RideHudListItem(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -114,7 +114,7 @@ fun RadrListItem(
             }
         }
         if (trailing == null && onClick != null) {
-            Icon(RadrIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(RideHudIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -205,7 +205,7 @@ enum class SyncTone { OK, QUEUED, GUEST }
 fun SyncBadge(text: String, tone: SyncTone, modifier: Modifier = Modifier) {
     val (bg, fg) = when (tone) {
         SyncTone.OK -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        SyncTone.QUEUED -> LocalRadrColors.current.warnContainer to LocalRadrColors.current.warn
+        SyncTone.QUEUED -> LocalRideHudColors.current.warnContainer to LocalRideHudColors.current.warn
         SyncTone.GUEST -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Text(

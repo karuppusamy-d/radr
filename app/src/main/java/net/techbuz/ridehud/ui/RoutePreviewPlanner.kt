@@ -73,17 +73,17 @@ data class RoutePlanState(
 internal fun addedStopMessage(context: Context, index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
     val localized = AppLocales.localizedContext(context)
     val letter = stopLetter(index)
-    val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(afterMeters, profile) - RadrFormat.previewMinutes(beforeMeters, profile)
+    val extra = if (beforeMeters == null) null else RideHudFormat.previewMinutes(afterMeters, profile) - RideHudFormat.previewMinutes(beforeMeters, profile)
     return when {
         extra == null -> localized.getString(R.string.nav_added_stop, letter)
-        extra > 0 -> localized.getString(R.string.nav_added_stop_extra_min, letter, RadrFormat.formatInt(extra, AppLocales.effectiveLocale(localized)))
+        extra > 0 -> localized.getString(R.string.nav_added_stop_extra_min, letter, RideHudFormat.formatInt(extra, AppLocales.effectiveLocale(localized)))
         else -> localized.getString(R.string.nav_added_stop_no_extra_time, letter)
     }
 }
 
 @Deprecated("Use Context overload for localized messages")
 internal fun addedStopMessage(index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
-    val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(afterMeters, profile) - RadrFormat.previewMinutes(beforeMeters, profile)
+    val extra = if (beforeMeters == null) null else RideHudFormat.previewMinutes(afterMeters, profile) - RideHudFormat.previewMinutes(beforeMeters, profile)
     return "Added as stop ${stopLetter(index)}" + when {
         extra == null -> ""
         extra > 0 -> ", +$extra min"
@@ -275,7 +275,7 @@ internal class RoutePreviewPlanner(
                         val index = stops.indexOf(stop)
                         @Suppress("DEPRECATION")
                         val fallback = addedStopMessage(index, beforeMeters, it.totalDistanceMeters, now.profile)
-                        val extra = if (beforeMeters == null) null else RadrFormat.previewMinutes(it.totalDistanceMeters, now.profile) - RadrFormat.previewMinutes(beforeMeters, now.profile)
+                        val extra = if (beforeMeters == null) null else RideHudFormat.previewMinutes(it.totalDistanceMeters, now.profile) - RideHudFormat.previewMinutes(beforeMeters, now.profile)
                         val letter = stopLetter(index)
                         val uiText = when {
                             extra == null -> UiText.of(R.string.nav_added_stop, letter)

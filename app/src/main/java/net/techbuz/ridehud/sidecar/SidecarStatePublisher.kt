@@ -1,6 +1,6 @@
 package net.techbuz.ridehud.sidecar
 
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.navigation.WatchPrefsUpdate
 import net.techbuz.ridehud.core.protocol.CommandAckPayload
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 // Mirrors phone settings and Theme Studio watch tokens to the watch and handles watch commands while NavigationService is idle.
 @OptIn(FlowPreview::class)
 class SidecarStatePublisher(
-    private val settings: Flow<RadrSettings>,
+    private val settings: Flow<RideHudSettings>,
     private val themeStudio: Flow<ThemeStudioState>,
     private val transport: () -> PhoneSidecarTransport,
     private val scope: CoroutineScope,
@@ -232,7 +232,7 @@ class SidecarStatePublisher(
     companion object {
         const val DEFAULT_DEBOUNCE_MS = 260L
 
-        fun wireSettings(settings: RadrSettings, studio: ThemeStudioState, languageTag: String? = null): SettingsPayload {
+        fun wireSettings(settings: RideHudSettings, studio: ThemeStudioState, languageTag: String? = null): SettingsPayload {
             val themeId = studio.themeId.takeIf { it != ThemeId.UNKNOWN } ?: settings.themeId
             return settings.copy(themeId = themeId).toWirePayload(timestampMs = 0L).copy(languageTag = languageTag)
         }

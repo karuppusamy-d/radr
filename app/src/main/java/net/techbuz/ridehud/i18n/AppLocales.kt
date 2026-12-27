@@ -56,7 +56,7 @@ enum class AppLanguage(val tag: String?, val nativeName: String) {
 }
 
 object AppLocales {
-    private const val PREFS_NAME = "radr_locale"
+    private const val PREFS_NAME = "ridehud_locale"
     private const val KEY_LANGUAGE_TAG = "language_tag"
 
     private val _overrideTag = MutableStateFlow<String?>(null)

@@ -31,7 +31,7 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.share.OutgoingShare
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.ui.components.FitRow
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 
 data class ShareActions(
     val onSend: (OutgoingShare) -> Unit,
@@ -82,11 +82,11 @@ internal fun ShareSheet(share: OutgoingShare, here: GeoPoint?, actions: ShareAct
                     )
                 }
             }
-            SheetButton(stringResource(R.string.share_action_send), RadrIcons.Send, { send(actions.onSend) }, Modifier.fillMaxWidth())
+            SheetButton(stringResource(R.string.share_action_send), RideHudIcons.Send, { send(actions.onSend) }, Modifier.fillMaxWidth())
             FitRow {
-                SheetButton(stringResource(R.string.explore_action_copy), RadrIcons.Copy, { send(actions.onCopy) }, primary = false)
+                SheetButton(stringResource(R.string.explore_action_copy), RideHudIcons.Copy, { send(actions.onCopy) }, primary = false)
                 if (share is OutgoingShare.Trip) {
-                    SheetButton(stringResource(R.string.share_action_gpx_file), RadrIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, primary = false)
+                    SheetButton(stringResource(R.string.share_action_gpx_file), RideHudIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, primary = false)
                 }
             }
         }

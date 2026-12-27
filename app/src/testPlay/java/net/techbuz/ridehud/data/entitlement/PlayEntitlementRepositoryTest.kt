@@ -2,9 +2,9 @@ package net.techbuz.ridehud.data.entitlement
 
 import android.app.Activity
 import com.android.billingclient.api.BillingResult
-import net.techbuz.ridehud.data.entitlement.RadrTier.FREE
-import net.techbuz.ridehud.data.entitlement.RadrTier.PRO_LIFETIME
-import net.techbuz.ridehud.data.entitlement.RadrTier.PRO_SUBSCRIPTION
+import net.techbuz.ridehud.data.entitlement.RideHudTier.FREE
+import net.techbuz.ridehud.data.entitlement.RideHudTier.PRO_LIFETIME
+import net.techbuz.ridehud.data.entitlement.RideHudTier.PRO_SUBSCRIPTION
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import java.io.IOException

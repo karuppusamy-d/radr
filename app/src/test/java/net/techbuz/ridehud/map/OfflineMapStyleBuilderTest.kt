@@ -42,7 +42,7 @@ class OfflineMapStyleBuilderTest {
         Json.parseToJsonElement(OfflineMapStyleBuilder.buildStyleJson(listOfNotNull(file), spec, glyphs)).jsonObject
 
     // The gate's .invalid address is rewritten in the app and never resolves on a network.
-    private fun String.withoutTileGate() = replace("https://tiles.radr.invalid/", "")
+    private fun String.withoutTileGate() = replace("https://tiles.ridehud.invalid/", "")
 
     private fun JsonObject.layers(): List<JsonObject> = getValue("layers").jsonArray.map { it.jsonObject }
 
@@ -75,13 +75,13 @@ class OfflineMapStyleBuilderTest {
 
         assertEquals(
             listOf(
-                RadrMapLayers.BACKGROUND, RadrMapLayers.EARTH, RadrMapLayers.LANDUSE, RadrMapLayers.WATER, RadrMapLayers.WATER_LINES,
-                RadrMapLayers.ROADS_MINOR, RadrMapLayers.ROADS_MEDIUM, RadrMapLayers.ROADS_MAJOR,
-                RadrMapLayers.BIKE_LANES, RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.ROUTE_GLOW, RadrMapLayers.ROUTE_CORE,
-                RadrMapLayers.BUILDINGS_FLAT, RadrMapLayers.POIS, RadrMapLayers.HAZARDS,
-                RadrMapLayers.LABELS_ROADS, RadrMapLayers.PLACE_NAMES, RadrMapLayers.POI_NAMES, RadrMapLayers.LABELS_PLACES, RadrMapLayers.SAVED_PINS,
-                RadrMapLayers.STOP_PINS, RadrMapLayers.STOP_LETTERS, RadrMapLayers.DESTINATION_PIN, RadrMapLayers.RESULT_PINS, RadrMapLayers.SELECTED_PIN,
-                RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER,
+                RideHudMapLayers.BACKGROUND, RideHudMapLayers.EARTH, RideHudMapLayers.LANDUSE, RideHudMapLayers.WATER, RideHudMapLayers.WATER_LINES,
+                RideHudMapLayers.ROADS_MINOR, RideHudMapLayers.ROADS_MEDIUM, RideHudMapLayers.ROADS_MAJOR,
+                RideHudMapLayers.BIKE_LANES, RideHudMapLayers.PMTILES_BOUNDS, RideHudMapLayers.ROUTE_GLOW, RideHudMapLayers.ROUTE_CORE,
+                RideHudMapLayers.BUILDINGS_FLAT, RideHudMapLayers.POIS, RideHudMapLayers.HAZARDS,
+                RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.PLACE_NAMES, RideHudMapLayers.POI_NAMES, RideHudMapLayers.LABELS_PLACES, RideHudMapLayers.SAVED_PINS,
+                RideHudMapLayers.STOP_PINS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.RESULT_PINS, RideHudMapLayers.SELECTED_PIN,
+                RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER,
             ),
             ids,
         )
@@ -91,27 +91,27 @@ class OfflineMapStyleBuilderTest {
     fun paintColoursComeFromThemeTokens() {
         val json = style(spec())
 
-        assertEquals(synthwave.background, json.layer(RadrMapLayers.BACKGROUND).paint("background-color").jsonPrimitive.content)
-        assertEquals(synthwave.water.color, json.layer(RadrMapLayers.WATER).paint("fill-color").jsonPrimitive.content)
-        assertEquals(synthwave.majorRoads.color, json.layer(RadrMapLayers.ROADS_MAJOR).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.mediumRoads.color, json.layer(RadrMapLayers.ROADS_MEDIUM).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.minorRoads.color, json.layer(RadrMapLayers.ROADS_MINOR).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.bikeLanes.color, json.layer(RadrMapLayers.BIKE_LANES).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.routeGlow.color, json.layer(RadrMapLayers.ROUTE_GLOW).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.routeCore.color, json.layer(RadrMapLayers.ROUTE_CORE).paint("line-color").jsonPrimitive.content)
-        assertEquals(synthwave.buildings.color, json.layer(RadrMapLayers.BUILDINGS_FLAT).paint("fill-color").jsonPrimitive.content)
-        assertEquals(synthwave.hazards.color, json.layer(RadrMapLayers.HAZARDS).paint("circle-color").jsonPrimitive.content)
-        assertEquals(synthwave.labels.color, json.layer(RadrMapLayers.LABELS_PLACES).paint("text-color").jsonPrimitive.content)
-        assertEquals(synthwave.hudAccent, json.layer(RadrMapLayers.DESTINATION_PIN).paint("circle-color").jsonPrimitive.content)
+        assertEquals(synthwave.background, json.layer(RideHudMapLayers.BACKGROUND).paint("background-color").jsonPrimitive.content)
+        assertEquals(synthwave.water.color, json.layer(RideHudMapLayers.WATER).paint("fill-color").jsonPrimitive.content)
+        assertEquals(synthwave.majorRoads.color, json.layer(RideHudMapLayers.ROADS_MAJOR).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.mediumRoads.color, json.layer(RideHudMapLayers.ROADS_MEDIUM).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.minorRoads.color, json.layer(RideHudMapLayers.ROADS_MINOR).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.bikeLanes.color, json.layer(RideHudMapLayers.BIKE_LANES).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.routeGlow.color, json.layer(RideHudMapLayers.ROUTE_GLOW).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.routeCore.color, json.layer(RideHudMapLayers.ROUTE_CORE).paint("line-color").jsonPrimitive.content)
+        assertEquals(synthwave.buildings.color, json.layer(RideHudMapLayers.BUILDINGS_FLAT).paint("fill-color").jsonPrimitive.content)
+        assertEquals(synthwave.hazards.color, json.layer(RideHudMapLayers.HAZARDS).paint("circle-color").jsonPrimitive.content)
+        assertEquals(synthwave.labels.color, json.layer(RideHudMapLayers.LABELS_PLACES).paint("text-color").jsonPrimitive.content)
+        assertEquals(synthwave.hudAccent, json.layer(RideHudMapLayers.DESTINATION_PIN).paint("circle-color").jsonPrimitive.content)
         assertEquals(
             synthwave.labels.opacity,
-            json.layer(RadrMapLayers.LABELS_ROADS).paint("text-opacity").jsonPrimitive.content.toFloat(),
+            json.layer(RideHudMapLayers.LABELS_ROADS).paint("text-opacity").jsonPrimitive.content.toFloat(),
         )
     }
 
     @Test
     fun tokenWidthIsTheZoom14StopOfTheScaledLineWidth() {
-        val width = style(spec()).layer(RadrMapLayers.ROADS_MAJOR).paint("line-width").jsonArray
+        val width = style(spec()).layer(RideHudMapLayers.ROADS_MAJOR).paint("line-width").jsonArray
 
         assertEquals(arr("interpolate", arr("linear"), arr("zoom")), JsonArray(width.take(3)))
         val zoom14 = width.indexOfFirst { it is JsonPrimitive && it.content == "14.0" }
@@ -124,12 +124,12 @@ class OfflineMapStyleBuilderTest {
         val json = style(spec(overlays = setOf(MapOverlay.LABELS)))
 
         listOf(
-            RadrMapLayers.HAZARDS, RadrMapLayers.POIS, RadrMapLayers.BIKE_LANES,
-            RadrMapLayers.PMTILES_BOUNDS, RadrMapLayers.BUILDINGS_FLAT,
+            RideHudMapLayers.HAZARDS, RideHudMapLayers.POIS, RideHudMapLayers.BIKE_LANES,
+            RideHudMapLayers.PMTILES_BOUNDS, RideHudMapLayers.BUILDINGS_FLAT,
         ).forEach { assertEquals("$it should be hidden", "none", json.layer(it).visibility()) }
         listOf(
-            RadrMapLayers.LABELS_ROADS, RadrMapLayers.LABELS_PLACES, RadrMapLayers.ROADS_MAJOR,
-            RadrMapLayers.ROUTE_CORE, RadrMapLayers.RIDER,
+            RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.LABELS_PLACES, RideHudMapLayers.ROADS_MAJOR,
+            RideHudMapLayers.ROUTE_CORE, RideHudMapLayers.RIDER,
         ).forEach { assertEquals("$it should be visible", "visible", json.layer(it).visibility()) }
     }
 
@@ -137,13 +137,13 @@ class OfflineMapStyleBuilderTest {
     fun fillExtrusionOnlyIn3d() {
         val flat = style(spec(camera3d = false))
         assertTrue(flat.layers().none { it.string("type") == "fill-extrusion" })
-        assertTrue(RadrMapLayers.BUILDINGS_FLAT in flat.layerIds())
-        assertFalse(RadrMapLayers.BUILDINGS_3D in flat.layerIds())
+        assertTrue(RideHudMapLayers.BUILDINGS_FLAT in flat.layerIds())
+        assertFalse(RideHudMapLayers.BUILDINGS_3D in flat.layerIds())
 
         val tilted = style(spec(camera3d = true))
-        val extruded = tilted.layer(RadrMapLayers.BUILDINGS_3D)
+        val extruded = tilted.layer(RideHudMapLayers.BUILDINGS_3D)
         assertEquals("fill-extrusion", extruded.string("type"))
-        assertFalse(RadrMapLayers.BUILDINGS_FLAT in tilted.layerIds())
+        assertFalse(RideHudMapLayers.BUILDINGS_FLAT in tilted.layerIds())
         assertEquals(arr("coalesce", arr("get", "height"), 8), extruded.paint("fill-extrusion-height"))
         assertEquals(arr("coalesce", arr("get", "min_height"), 0), extruded.paint("fill-extrusion-base"))
     }
@@ -154,7 +154,7 @@ class OfflineMapStyleBuilderTest {
         val ids3d = style(spec(camera3d = true)).layerIds()
 
         MapOverlay.entries.forEach { overlay ->
-            val layers = RadrMapLayers.layersFor(overlay)
+            val layers = RideHudMapLayers.layersFor(overlay)
             assertTrue("$overlay has no layer", layers.isNotEmpty())
             assertTrue("$overlay missing in 2D", layers.any { it in ids2d })
             assertTrue("$overlay missing in 3D", layers.any { it in ids3d })
@@ -165,7 +165,7 @@ class OfflineMapStyleBuilderTest {
     fun styleUsesOnlyLocalUrlsAndKeepsOsmAttribution() {
         val raw = OfflineMapStyleBuilder.buildStyleJson(listOf(pmtiles), spec(camera3d = true))
         val json = Json.parseToJsonElement(raw).jsonObject
-        val source = json.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        val source = json.getValue("sources").jsonObject.getValue(RideHudMapLayers.SOURCE_PROTOMAPS).jsonObject
 
         assertFalse(raw.contains("http://"))
         assertFalse(raw.withoutTileGate().contains("https://"))
@@ -186,10 +186,10 @@ class OfflineMapStyleBuilderTest {
             "",
         )
 
-        assertEquals(localized, json.layer(RadrMapLayers.LABELS_ROADS).layout("text-field"))
-        assertEquals(localized, json.layer(RadrMapLayers.LABELS_PLACES).layout("text-field"))
-        assertEquals(arr(RadrMapLayers.FONT_REGULAR), json.layer(RadrMapLayers.LABELS_ROADS).layout("text-font"))
-        assertEquals(arr(RadrMapLayers.FONT_MEDIUM), json.layer(RadrMapLayers.LABELS_PLACES).layout("text-font"))
+        assertEquals(localized, json.layer(RideHudMapLayers.LABELS_ROADS).layout("text-field"))
+        assertEquals(localized, json.layer(RideHudMapLayers.LABELS_PLACES).layout("text-field"))
+        assertEquals(arr(RideHudMapLayers.FONT_REGULAR), json.layer(RideHudMapLayers.LABELS_ROADS).layout("text-font"))
+        assertEquals(arr(RideHudMapLayers.FONT_MEDIUM), json.layer(RideHudMapLayers.LABELS_PLACES).layout("text-font"))
     }
 
     @Test
@@ -204,7 +204,7 @@ class OfflineMapStyleBuilderTest {
     fun bundledGlyphRangesExistForEveryFontStack() {
         val glyphRoot = listOf(File("src/main/assets/glyphs"), File("app/src/main/assets/glyphs")).first { it.isDirectory }
 
-        listOf(RadrMapLayers.FONT_REGULAR, RadrMapLayers.FONT_MEDIUM).forEach { stack ->
+        listOf(RideHudMapLayers.FONT_REGULAR, RideHudMapLayers.FONT_MEDIUM).forEach { stack ->
             listOf("0-255", "256-511", "8192-8447").forEach { range ->
                 val pbf = File(glyphRoot, "$stack/$range.pbf")
                 assertTrue("$pbf missing", pbf.isFile && pbf.length() > 1024)
@@ -219,11 +219,11 @@ class OfflineMapStyleBuilderTest {
         val json = style(spec())
         val fontFaces = json.getValue("font-faces").jsonObject
         val expectedStacks = mapOf(
-            RadrMapLayers.FONT_REGULAR to listOf(
+            RideHudMapLayers.FONT_REGULAR to listOf(
                 OfflineMapStyleBuilder.FONT_DEVANAGARI_REGULAR to arr("U+0900-097F", "U+A8E0-A8FF"),
                 OfflineMapStyleBuilder.FONT_TAMIL_REGULAR to arr("U+0B80-0BFF"),
             ),
-            RadrMapLayers.FONT_MEDIUM to listOf(
+            RideHudMapLayers.FONT_MEDIUM to listOf(
                 OfflineMapStyleBuilder.FONT_DEVANAGARI_MEDIUM to arr("U+0900-097F", "U+A8E0-A8FF"),
                 OfflineMapStyleBuilder.FONT_TAMIL_MEDIUM to arr("U+0B80-0BFF"),
             ),
@@ -256,8 +256,8 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun dayContrastBaseStyleChangesBackground() {
-        val oled = style(spec(baseStyle = MapBaseStyle.OLED_STEALTH)).layer(RadrMapLayers.BACKGROUND)
-        val day = style(spec(baseStyle = MapBaseStyle.DAY_CONTRAST)).layer(RadrMapLayers.BACKGROUND)
+        val oled = style(spec(baseStyle = MapBaseStyle.OLED_STEALTH)).layer(RideHudMapLayers.BACKGROUND)
+        val day = style(spec(baseStyle = MapBaseStyle.DAY_CONTRAST)).layer(RideHudMapLayers.BACKGROUND)
 
         assertEquals("#EEF2F6", day.paint("background-color").jsonPrimitive.content)
         assertNotEquals(oled.paint("background-color"), day.paint("background-color"))
@@ -268,18 +268,18 @@ class OfflineMapStyleBuilderTest {
         val json = style(spec(), file = null)
         val sources = json.getValue("sources").jsonObject
 
-        assertNull(sources[RadrMapLayers.SOURCE_PROTOMAPS])
-        val online = sources.getValue(RadrMapLayers.SOURCE_OPENFREEMAP).jsonObject
+        assertNull(sources[RideHudMapLayers.SOURCE_PROTOMAPS])
+        val online = sources.getValue(RideHudMapLayers.SOURCE_OPENFREEMAP).jsonObject
         assertEquals(arr(OpenFreeMapTiles.TEMPLATE), online.getValue("tiles"))
         assertEquals("OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap", online.string("attribution"))
         val major = json.layer("roads-major@ofm")
         assertEquals(synthwave.majorRoads.color, major.paint("line-color").jsonPrimitive.content)
         assertEquals("transportation", major.string("source-layer"))
-        val bases = json.layerIds().map(RadrMapLayers::baseId).toSet()
+        val bases = json.layerIds().map(RideHudMapLayers::baseId).toSet()
         // Land is the background colour, and OpenFreeMap carries no hazard points to draw.
         assertEquals(
-            RadrMapLayers.TOKEN_LAYERS.toSet() - setOf(RadrMapLayers.EARTH, RadrMapLayers.HAZARDS, RadrMapLayers.BUILDINGS_3D),
-            bases - setOf(RadrMapLayers.POIS, RadrMapLayers.STOP_LETTERS, RadrMapLayers.SELECTED_PIN, RadrMapLayers.RIDER),
+            RideHudMapLayers.TOKEN_LAYERS.toSet() - setOf(RideHudMapLayers.EARTH, RideHudMapLayers.HAZARDS, RideHudMapLayers.BUILDINGS_3D),
+            bases - setOf(RideHudMapLayers.POIS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.RIDER),
         )
     }
 
@@ -295,13 +295,13 @@ class OfflineMapStyleBuilderTest {
         assertEquals("protomaps@1", json.layer("roads-major@1").string("source"))
         fun at(id: String) = ids.indexOf(id).also { assertTrue("$id missing", it >= 0) }
         // The land of a region hides the online map and any region below it, so its roads must come after all of that.
-        assertTrue(at("buildings-flat@ofm") < at(RadrMapLayers.EARTH))
-        assertTrue(at(RadrMapLayers.ROADS_MAJOR) < at("earth@1"))
+        assertTrue(at("buildings-flat@ofm") < at(RideHudMapLayers.EARTH))
+        assertTrue(at(RideHudMapLayers.ROADS_MAJOR) < at("earth@1"))
         assertTrue(at("earth@1") < at("roads-major@1"))
-        assertTrue(at("bike-lanes@1") < at(RadrMapLayers.ROUTE_CORE))
-        assertTrue(at(RadrMapLayers.ROUTE_CORE) < at("labels-places@ofm"))
+        assertTrue(at("bike-lanes@1") < at(RideHudMapLayers.ROUTE_CORE))
+        assertTrue(at(RideHudMapLayers.ROUTE_CORE) < at("labels-places@ofm"))
         assertTrue(at("labels-places@ofm") < at("labels-places@1"))
-        assertTrue(at("labels-places@1") < at(RadrMapLayers.RIDER))
+        assertTrue(at("labels-places@1") < at(RideHudMapLayers.RIDER))
     }
 
     @Test
@@ -312,7 +312,7 @@ class OfflineMapStyleBuilderTest {
         val near = json.layer("roads-major@ofm")
 
         assertTrue(ids.indexOf("roads-major@ofm-far") > ids.indexOf("roads-major@1"))
-        assertTrue(ids.indexOf("roads-major@ofm-far") < ids.indexOf(RadrMapLayers.ROUTE_GLOW))
+        assertTrue(ids.indexOf("roads-major@ofm-far") < ids.indexOf(RideHudMapLayers.ROUTE_GLOW))
         // The two meet at zoom 6, so no highway is drawn twice or skipped.
         assertEquals("6", far.string("maxzoom"))
         assertEquals("6", near.string("minzoom"))
@@ -347,10 +347,10 @@ class OfflineMapStyleBuilderTest {
     @Test
     fun filtersTargetKindsPresentInProtomapsV4() {
         val json = style(spec())
-        val hazards = json.layer(RadrMapLayers.HAZARDS).getValue("filter").toString()
-        val pois = json.layer(RadrMapLayers.POIS).getValue("filter").toString()
-        val bike = json.layer(RadrMapLayers.BIKE_LANES).getValue("filter").toString()
-        val medium = json.layer(RadrMapLayers.ROADS_MEDIUM).getValue("filter").toString()
+        val hazards = json.layer(RideHudMapLayers.HAZARDS).getValue("filter").toString()
+        val pois = json.layer(RideHudMapLayers.POIS).getValue("filter").toString()
+        val bike = json.layer(RideHudMapLayers.BIKE_LANES).getValue("filter").toString()
+        val medium = json.layer(RideHudMapLayers.ROADS_MEDIUM).getValue("filter").toString()
 
         assertTrue(hazards.contains("\"traffic_signals\"") && hazards.contains("\"speed_camera\""))
         (listOf("drinking_water", "motorcycle_repair", "parking", "clinic", "pharmacy", "station", "bus_station", "aerodrome") + NearbyPlace.entries.map { it.kind }).forEach {
@@ -363,7 +363,7 @@ class OfflineMapStyleBuilderTest {
     @Test
     fun foodLodgingAndMoneyWaitForStreetZoom() {
         val streetKinds = OfflineMapStyleBuilder.STREET_ZOOM_POI_KINDS
-        val layer = style(spec()).layer(RadrMapLayers.POIS)
+        val layer = style(spec()).layer(RideHudMapLayers.POIS)
         val filter = layer.getValue("filter").jsonArray
 
         assertTrue(OfflineMapStyleBuilder.RIDER_POI_KINDS.containsAll(streetKinds))
@@ -381,10 +381,10 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun riderIconRotatesWithHeadingOnTheMapPlane() {
-        val rider = style(spec()).layer(RadrMapLayers.RIDER)
+        val rider = style(spec()).layer(RideHudMapLayers.RIDER)
 
         assertEquals("map", rider.layout("icon-rotation-alignment").jsonPrimitive.content)
-        assertEquals(arr("coalesce", arr("get", RadrMapLayers.PROP_HEADING), 0), rider.layout("icon-rotate"))
+        assertEquals(arr("coalesce", arr("get", RideHudMapLayers.PROP_HEADING), 0), rider.layout("icon-rotate"))
         assertNotNull(rider.layout("icon-image"))
     }
 
@@ -398,7 +398,7 @@ class OfflineMapStyleBuilderTest {
         assertTrue(json.contains(OfflineMapStyleBuilder.OSM_ATTRIBUTION))
         assertFalse(json.contains("http://"))
         assertFalse(json.withoutTileGate().contains("https://"))
-        val major = Json.parseToJsonElement(json).jsonObject.layer(RadrMapLayers.ROADS_MAJOR)
+        val major = Json.parseToJsonElement(json).jsonObject.layer(RideHudMapLayers.ROADS_MAJOR)
         assertEquals("#00F0FF", major.paint("line-color").jsonPrimitive.content)
     }
 
@@ -411,7 +411,7 @@ class OfflineMapStyleBuilderTest {
             ),
         )
         val pmtilesJson = style(customPmtilesSpec, file = null)
-        val pmtilesSource = pmtilesJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        val pmtilesSource = pmtilesJson.getValue("sources").jsonObject.getValue(RideHudMapLayers.SOURCE_PROTOMAPS).jsonObject
         assertEquals("pmtiles://https://cdn.example.com/custom.pmtiles", pmtilesSource.string("url"))
 
         val rasterSpec = spec().copy(
@@ -423,10 +423,10 @@ class OfflineMapStyleBuilderTest {
             ),
         )
         val rasterJson = style(rasterSpec, file = null)
-        val rasterSource = rasterJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_RASTER).jsonObject
+        val rasterSource = rasterJson.getValue("sources").jsonObject.getValue(RideHudMapLayers.SOURCE_RASTER).jsonObject
         assertEquals("raster", rasterSource.string("type"))
-        assertTrue(RadrMapLayers.RASTER_BASEMAP in rasterJson.layerIds())
-        assertTrue(RadrMapLayers.ROUTE_CORE in rasterJson.layerIds())
+        assertTrue(RideHudMapLayers.RASTER_BASEMAP in rasterJson.layerIds())
+        assertTrue(RideHudMapLayers.ROUTE_CORE in rasterJson.layerIds())
 
         val vectorTileSpec = spec().copy(
             basemap = CustomBasemapConfig(
@@ -436,12 +436,12 @@ class OfflineMapStyleBuilderTest {
             ),
         )
         val vectorJson = style(vectorTileSpec, file = null)
-        val vectorSource = vectorJson.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        val vectorSource = vectorJson.getValue("sources").jsonObject.getValue(RideHudMapLayers.SOURCE_PROTOMAPS).jsonObject
         assertEquals("vector", vectorSource.string("type"))
         assertEquals("https://tiles.example.com/{z}/{x}/{y}.pbf", vectorSource.getValue("tiles").jsonArray.first().jsonPrimitive.content)
 
         val atlasDayJson = style(MapRenderSpec(ThemeCatalog.forThemeId(ThemeId.ATLAS_DAY), MapOverlay.entries.toSet(), MapBaseStyle.OLED_STEALTH, false))
-        assertEquals("#D7ECD6", atlasDayJson.layer(RadrMapLayers.LANDUSE).paint("fill-color").jsonPrimitive.content)
+        assertEquals("#D7ECD6", atlasDayJson.layer(RideHudMapLayers.LANDUSE).paint("fill-color").jsonPrimitive.content)
 
         val tileJsonBasemap = CustomBasemapConfig(
             sourceType = BasemapSourceType.TILE_SERVER,
@@ -452,10 +452,10 @@ class OfflineMapStyleBuilderTest {
         assertFalse(tileJsonBasemap.isExternalStyleJson)
         assertEquals("https://tiles.example.com/tiles.json", tileJsonBasemap.tileJsonVectorUrl)
         val tileJsonStyle = style(spec().copy(basemap = tileJsonBasemap), file = null)
-        val tileJsonSource = tileJsonStyle.getValue("sources").jsonObject.getValue(RadrMapLayers.SOURCE_PROTOMAPS).jsonObject
+        val tileJsonSource = tileJsonStyle.getValue("sources").jsonObject.getValue(RideHudMapLayers.SOURCE_PROTOMAPS).jsonObject
         assertEquals("vector", tileJsonSource.string("type"))
         assertEquals("https://tiles.example.com/tiles.json", tileJsonSource.string("url"))
-        assertTrue(RadrMapLayers.ROADS_MAJOR in tileJsonStyle.layerIds())
+        assertTrue(RideHudMapLayers.ROADS_MAJOR in tileJsonStyle.layerIds())
     }
 
     @Test
@@ -464,17 +464,17 @@ class OfflineMapStyleBuilderTest {
         val polygonFilter = arr("==", arr("geometry-type"), "Polygon")
         val lineFilter = arr("==", arr("geometry-type"), "LineString")
 
-        assertEquals(polygonFilter, json.layer(RadrMapLayers.EARTH).getValue("filter"))
-        assertEquals(polygonFilter, json.layer(RadrMapLayers.WATER).getValue("filter"))
-        assertEquals("fill", json.layer(RadrMapLayers.WATER).string("type"))
+        assertEquals(polygonFilter, json.layer(RideHudMapLayers.EARTH).getValue("filter"))
+        assertEquals(polygonFilter, json.layer(RideHudMapLayers.WATER).getValue("filter"))
+        assertEquals("fill", json.layer(RideHudMapLayers.WATER).string("type"))
 
-        val waterLines = json.layer(RadrMapLayers.WATER_LINES)
+        val waterLines = json.layer(RideHudMapLayers.WATER_LINES)
         assertEquals("line", waterLines.string("type"))
         assertEquals("water", waterLines.string("source-layer"))
         assertEquals(lineFilter, waterLines.getValue("filter"))
         assertEquals(synthwave.water.color, waterLines.paint("line-color").jsonPrimitive.content)
 
-        val landuseFilter = json.layer(RadrMapLayers.LANDUSE).getValue("filter").toString()
+        val landuseFilter = json.layer(RideHudMapLayers.LANDUSE).getValue("filter").toString()
         assertTrue(landuseFilter.contains("\"geometry-type\"") && landuseFilter.contains("\"Polygon\""))
     }
 
@@ -496,18 +496,18 @@ class OfflineMapStyleBuilderTest {
 
     @Test
     fun namesFollowBothOfTheirSwitches() {
-        fun shown(id: String, vararg on: MapOverlay) = RadrMapLayers.isShown(id, on.toSet())
+        fun shown(id: String, vararg on: MapOverlay) = RideHudMapLayers.isShown(id, on.toSet())
         assertEquals(true, shown("poi-names@1", MapOverlay.POIS, MapOverlay.LABELS))
         assertEquals(false, shown("poi-names@1", MapOverlay.POIS))
         assertEquals(false, shown("poi-names@1", MapOverlay.LABELS))
         assertEquals(true, shown("place-names@ofm", MapOverlay.LABELS))
-        assertNull("no switch may hide the route", shown(RadrMapLayers.ROUTE_CORE))
-        assertNull(shown(RadrMapLayers.SELECTED_PIN))
+        assertNull("no switch may hide the route", shown(RideHudMapLayers.ROUTE_CORE))
+        assertNull(shown(RideHudMapLayers.SELECTED_PIN))
     }
 
     @Test
     fun everythingARiderCanTapIsOnTheMap() {
-        val bases = style(spec()).layerIds().map(RadrMapLayers::baseId).toSet()
-        assertEquals(emptySet<String>(), RadrMapLayers.TAP_LAYERS.toSet() - bases)
+        val bases = style(spec()).layerIds().map(RideHudMapLayers::baseId).toSet()
+        assertEquals(emptySet<String>(), RideHudMapLayers.TAP_LAYERS.toSet() - bases)
     }
 }

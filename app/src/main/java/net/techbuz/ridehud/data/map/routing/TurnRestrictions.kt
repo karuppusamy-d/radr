@@ -18,7 +18,7 @@ internal class TurnRestriction(
     val bicycle: Boolean = true,
 )
 
-// Radr's own regional packs carry these; plain Protomaps files have no such layer, and then no turn is known to be banned.
+// RideHud's own regional packs carry these; plain Protomaps files have no such layer, and then no turn is known to be banned.
 internal object TurnRestrictionReader {
     const val LAYER = "restrictions"
 

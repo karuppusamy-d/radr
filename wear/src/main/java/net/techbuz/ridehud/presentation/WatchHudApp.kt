@@ -77,7 +77,7 @@ import net.techbuz.ridehud.presentation.radar.TelemetryPill
 import net.techbuz.ridehud.presentation.radar.ambientShift
 import net.techbuz.ridehud.core.hud.AmbientInk
 import net.techbuz.ridehud.core.hud.AmbientRoute
-import net.techbuz.ridehud.presentation.theme.RadrWearTheme
+import net.techbuz.ridehud.presentation.theme.RideHudWearTheme
 import net.techbuz.ridehud.core.hud.White
 import net.techbuz.ridehud.core.hud.RadarHudMath
 import net.techbuz.ridehud.core.hud.ManeuverArrowIcon
@@ -125,7 +125,7 @@ fun WatchHudApp(
     actions: WatchHudActions,
     notificationsGranted: Boolean = true,
 ) {
-    RadrWearTheme(tokens = state.themeTokens, ambient = isAmbient) {
+    RideHudWearTheme(tokens = state.themeTokens, ambient = isAmbient) {
         AppScaffold {
             var controlsOpen by rememberSaveable { mutableStateOf(false) }
             var prefsOpen by rememberSaveable { mutableStateOf(false) }
@@ -649,7 +649,7 @@ private fun IdleHud(
     ) {
         if (!isAmbient && notificationsGranted) {
             Image(
-                painter = painterResource(R.drawable.ic_radr_apex),
+                painter = painterResource(R.drawable.ic_ridehud_apex),
                 contentDescription = null,
                 // Gives way to the words and the button below when the text is large.
                 modifier = Modifier.weight(1f, fill = false).sizeIn(maxWidth = 32.dp, maxHeight = 32.dp),
@@ -913,7 +913,7 @@ internal fun HudControlsScreen(
     }
 }
 
-// Bidirectional watch preferences screen synced with the phone over Sidecar v1 (/radr/v1/cmd & /radr/v1/settings).
+// Bidirectional watch preferences screen synced with the phone over Sidecar v1 (/ridehud/v1/cmd & /ridehud/v1/settings).
 @Composable
 internal fun WatchPreferencesScreen(
     state: WatchHudUiState,

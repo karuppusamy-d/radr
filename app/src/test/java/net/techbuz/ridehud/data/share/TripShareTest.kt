@@ -24,7 +24,7 @@ class TripShareTest {
     )
 
     @Test
-    fun aSharedTripOpensAgainInRadrWithTheSamePlaces() {
+    fun aSharedTripOpensAgainInRideHudWithTheSamePlaces() {
         val read = SharedLocationParser.parse(trip.message) as SharedLocation.Place
         assertEquals(trip.destination.point, read.destination.point)
         assertEquals(trip.stops.map { it.point }, read.stops.map { it.point })

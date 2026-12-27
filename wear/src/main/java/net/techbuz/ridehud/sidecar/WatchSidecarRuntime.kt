@@ -54,7 +54,7 @@ internal data class NavTickApplyResult(
     val shouldRequestSync: Boolean,
 )
 
-// Coordinates startup and reconnect REQUEST_SYNC admission with bounded trailing retries until a /radr/v1/sync snapshot arrives or the session ends.
+// Coordinates startup and reconnect REQUEST_SYNC admission with bounded trailing retries until a /ridehud/v1/sync snapshot arrives or the session ends.
 internal class WatchSyncRecoveryCoordinator(
     private val scope: CoroutineScope,
     private val sendSync: suspend () -> Boolean,

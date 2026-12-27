@@ -115,7 +115,7 @@ class ThemeStudioAndWireSettingsTest {
 
     @Test
     fun wireSettingsUsesStudioThemeAndOverlayGates() {
-        val settings = RadrSettings(
+        val settings = RideHudSettings(
             themeId = ThemeId.PHOSPHOR,
             unitSystem = UnitSystem.IMPERIAL,
             hudStyle = WatchHudStyle.TURN_ONLY,
@@ -171,7 +171,7 @@ class ThemeStudioAndWireSettingsTest {
             scope = backgroundScope,
             produceFile = { File(tmp.root, "settings.preferences_pb") },
         )
-        val repo = RadrPreferencesRepository(store)
+        val repo = RideHudPreferencesRepository(store)
         // Fresh store defaults to Auto.
         assertEquals(AppThemeMode.AUTO, repo.settings.first().themeMode)
 
@@ -193,7 +193,7 @@ class ThemeStudioAndWireSettingsTest {
             scope = backgroundScope,
             produceFile = { File(tmp.root, "map-settings.preferences_pb") },
         )
-        val repo = RadrPreferencesRepository(store)
+        val repo = RideHudPreferencesRepository(store)
         store.edit { it[stringPreferencesKey("basemap_source_type")] = "OFFLINE_PACK" }
         assertEquals(BasemapSourceType.AUTOMATIC, repo.settings.first().basemap.sourceType)
         assertTrue(repo.settings.first().suggestMaps)
@@ -213,7 +213,7 @@ class ThemeStudioAndWireSettingsTest {
             scope = backgroundScope,
             produceFile = { File(tmp.root, "overlays.preferences_pb") },
         )
-        val repo = RadrPreferencesRepository(store)
+        val repo = RideHudPreferencesRepository(store)
         assertTrue(MapOverlay.POIS in repo.settings.first().mapOverlays)
 
         repo.toggleOverlay(MapOverlay.POIS)
@@ -226,7 +226,7 @@ class ThemeStudioAndWireSettingsTest {
             scope = backgroundScope,
             produceFile = { File(tmp.root, "lock-screen.preferences_pb") },
         )
-        val repo = RadrPreferencesRepository(store)
+        val repo = RideHudPreferencesRepository(store)
         assertTrue(repo.settings.first().rideOnLockScreen)
 
         repo.setRideOnLockScreen(false)

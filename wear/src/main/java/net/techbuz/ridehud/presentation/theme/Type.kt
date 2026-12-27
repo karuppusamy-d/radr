@@ -6,7 +6,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Typography
 
 // Material's spacing is drawn for Latin letters: tracking pulls joined scripts apart, and marks above and below the line need more height.
-fun radrWearTypography(language: String): Typography {
+fun rideHudWearTypography(language: String): Typography {
     // Hyphenation is the last resort for a word longer than its line.
     val base = Typography().mapStyles { it.copy(hyphens = Hyphens.Auto) }
     return when (language) {

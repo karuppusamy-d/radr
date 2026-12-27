@@ -47,8 +47,8 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
-import net.techbuz.ridehud.ui.RadrFormat
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.RideHudFormat
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.i18n.labelRes
 import net.techbuz.ridehud.core.hud.HudPicture
@@ -68,10 +68,10 @@ internal fun rememberHudSampleLabels(): HudSampleLabels {
     val north = stringResource(R.string.studio_sample_north)
     val roadName = stringResource(R.string.studio_sample_road_lake)
     val sampleTime = stringResource(R.string.studio_sample_time)
-    val distance = RadrFormat.distance(context, 120, UnitSystem.METRIC)
+    val distance = RideHudFormat.distance(context, 120, UnitSystem.METRIC)
     val telemetry = stringResource(
         R.string.studio_sample_telemetry,
-        RadrFormat.speed(context, SampleRide.SPEED_KMH, UnitSystem.METRIC),
+        RideHudFormat.speed(context, SampleRide.SPEED_KMH, UnitSystem.METRIC),
         sampleTime,
     )
     return remember(north, distance, roadName, telemetry) {
@@ -111,7 +111,7 @@ fun ThemeSample(target: ThemeTarget, tokens: ThemeTokens, hudStyle: WatchHudStyl
     ) {
         when (target) {
             ThemeTarget.PHONE -> Canvas(Modifier.fillMaxSize()) { drawPhoneMap(tokens, text, LargePhoneMapView, phoneLabels) }
-            // Wear OS watches that run Radr are round, and the watch does not tell the phone its shape.
+            // Wear OS watches that run RideHud are round, and the watch does not tell the phone its shape.
             ThemeTarget.WATCH -> Canvas(Modifier.size(height - 8.dp).clip(CircleShape)) {
                 drawHudPicture(tokens, hudStyle, isRound = true, HudPictureDetail.FULL, text, hudLabels)
             }
@@ -157,7 +157,7 @@ fun ThemeTile(target: ThemeTarget, theme: ThemeTokens, hudStyle: WatchHudStyle, 
             }
             if (inUse) {
                 Icon(
-                    RadrIcons.Check,
+                    RideHudIcons.Check,
                     contentDescription = null,
                     tint = scheme.onPrimary,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).size(22.dp).background(scheme.primary, CircleShape).padding(4.dp),

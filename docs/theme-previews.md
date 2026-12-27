@@ -18,14 +18,14 @@ Every place that offers a theme shows a picture of it in use, so a rider can tel
 - The status line says what the watch really shows: on your watch now, waiting for your watch, out of range, or no watch connected yet. A theme picked while the watch is away is sent when it returns.
 - Before a watch has ever been connected, a watch theme can still be chosen for later.
 - A quick preset such as Daylight draws the map in its own colours. The theme then no longer counts as in use, and **Use on phone** brings its colours back.
-- Looking and picking are free. Only **Edit colours** shows the Radr Pro prompt, which can be skipped.
+- Looking and picking are free. Only **Edit colours** shows the RideHud Pro prompt, which can be skipped.
 
 ### Editing colours
 
 - Edits stay in a draft until they are saved, so the phone and the watch do not change while a rider tries colours.
 - Each colour has six quick picks, sliders for hue, strength and brightness, and a colour code field.
 - **Save changes** updates a rider's own theme on every device that uses it. **Save as new theme** keeps the original.
-- Radr keeps 12 saved themes. A full list asks the rider to delete or replace one; it used to drop the oldest without asking. Names in any alphabet are kept apart, where two names in Tamil used to replace each other.
+- RideHud keeps 12 saved themes. A full list asks the rider to delete or replace one; it used to drop the oldest without asking. Names in any alphabet are kept apart, where two names in Tamil used to replace each other.
 
 ## Map layers
 
@@ -47,7 +47,7 @@ In this order: Show on map, Phone map, Watch theme, More map settings. One tap o
 
 ## One look
 
-Corner sizes come from `RadrShapes` in the app theme: 14 dp for fields and tiles, 18 dp for cards, 24 dp for sheets and dialogs. Screens no longer set their own, so text fields look the same everywhere.
+Corner sizes come from `RideHudShapes` in the app theme: 14 dp for fields and tiles, 18 dp for cards, 24 dp for sheets and dialogs. Screens no longer set their own, so text fields look the same everywhere.
 
 ## Files
 

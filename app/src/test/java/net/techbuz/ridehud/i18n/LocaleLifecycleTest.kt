@@ -7,7 +7,7 @@ import android.content.res.Resources
 import android.os.LocaleList
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.navigation.SqliteGeocoder
-import net.techbuz.ridehud.data.settings.RadrPreferencesRepository
+import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.offline.valhalla.LatLon
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchResult
@@ -53,7 +53,7 @@ class LocaleLifecycleTest {
     @Test
     fun changingLanguageKeepsRegionBasedDistanceUnits() = runBlocking {
         AppLocales.syncFromSystem(app)
-        val settings = RadrPreferencesRepository(app)
+        val settings = RideHudPreferencesRepository(app)
         assertEquals(UnitSystem.IMPERIAL, settings.settings.first().unitSystem)
         AppLocales.apply(app, AppLanguage.GERMAN)
         assertEquals(UnitSystem.IMPERIAL, settings.settings.first().unitSystem)
@@ -113,7 +113,7 @@ class LocaleLifecycleTest {
     @Config(sdk = [36])
     fun platformInheritsLegacyLanguageOnlyOnce() {
         val manager = app.getSystemService(LocaleManager::class.java)!!
-        val prefs = app.getSharedPreferences("radr_locale", Context.MODE_PRIVATE)
+        val prefs = app.getSharedPreferences("ridehud_locale", Context.MODE_PRIVATE)
         prefs.edit().putString("language_tag", "ta").commit()
         AppLocales.syncFromSystem(app)
         assertEquals("ta", manager.applicationLocales.toLanguageTags())
@@ -128,7 +128,7 @@ class LocaleLifecycleTest {
     fun platformChoiceWinsOverStaleLegacyLanguage() {
         val manager = app.getSystemService(LocaleManager::class.java)!!
         manager.applicationLocales = LocaleList.forLanguageTags("ja")
-        val prefs = app.getSharedPreferences("radr_locale", Context.MODE_PRIVATE)
+        val prefs = app.getSharedPreferences("ridehud_locale", Context.MODE_PRIVATE)
         prefs.edit().putString("language_tag", "de").commit()
         AppLocales.syncFromSystem(app)
         assertEquals("ja", AppLocales.overrideTag.value)

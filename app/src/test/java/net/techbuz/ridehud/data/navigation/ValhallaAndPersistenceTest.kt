@@ -127,7 +127,7 @@ class ValhallaAndPersistenceTest {
         val store = ActiveRouteStore(file)
         store.save(PersistedActiveRoute.from("ride", 1, route))
         assertEquals(listOf(stop), store.load()!!.toNavigationRoute().stops)
-        // Rides saved by an older Radr have no stops.
+        // Rides saved by an older RideHud have no stops.
         file.writeText(file.readText().replace(Regex(",\"stops\":\\[.*?\\]"), ""))
         assertEquals(emptyList<RouteStop>(), store.load()!!.toNavigationRoute().stops)
     }

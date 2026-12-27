@@ -157,7 +157,7 @@
     <string name="settings_safety_notice_title">राइडर सुरक्षा सूचना</string>
     <string name="settings_safety_notice_subtitle">हैंड्स-फ़्री उपयोग की शर्तें देखें</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar और गोपनीयता</string>
-    <string name="settings_footer_version">Radr v%1$s | साइडकार प्रोटोकॉल v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | साइडकार प्रोटोकॉल v%2$d</string>
 
     <string name="settings_nav_section_profile">रूटिंग प्रोफ़ाइल</string>
     <string name="settings_profile_motorcycle_title">मोटरसाइकिल</string>
@@ -169,7 +169,7 @@
     <string name="settings_selection_use">उपयोग करें</string>
     <string name="settings_nav_section_units_audio">इकाइयाँ, ऑडियो और सुरक्षा</string>
     <string name="settings_distance_units_title">दूरी की इकाइयाँ</string>
-    <string name="settings_distance_units_subtitle">/radr/v1/settings के ज़रिए घड़ी पर तुरंत सिंक</string>
+    <string name="settings_distance_units_subtitle">/ridehud/v1/settings के ज़रिए घड़ी पर तुरंत सिंक</string>
     <string name="settings_tts_title">हेलमेट वॉइस TTS</string>
     <string name="settings_tts_subtitle">Bluetooth हेलमेट इंटरकॉम के लिए अस्थायी ऑडियो कमी</string>
     <string name="settings_audio_test_title">हेलमेट ऑडियो जाँचें</string>
@@ -197,8 +197,8 @@
     <string name="settings_watch_disconnected">कोई घड़ी कनेक्ट नहीं</string>
     <string name="settings_watch_checking_long">घड़ी की जाँच हो रही है\u2026</string>
     <string name="settings_watch_status_confirmed">Wearable Data Layer v1 से कनेक्ट (दो-तरफ़ा प्राथमिकताएँ)</string>
-    <string name="settings_watch_status_paired">पेयर हो चुकी है; HUD निष्क्रिय रहे तो घड़ी पर Radr खोलें</string>
-    <string name="settings_watch_status_install">पेयर की गई Wear OS घड़ी पर Radr इंस्टॉल करें और Bluetooth चालू रखें</string>
+    <string name="settings_watch_status_paired">पेयर हो चुकी है; HUD निष्क्रिय रहे तो घड़ी पर RideHud खोलें</string>
+    <string name="settings_watch_status_install">पेयर की गई Wear OS घड़ी पर RideHud इंस्टॉल करें और Bluetooth चालू रखें</string>
     <string name="settings_watch_section_free_roam">घड़ी फ़्री-रोम मिनीमैप</string>
     <string name="settings_watch_free_roam_title">नेविगेशन के बिना नक्शा दिखाएँ</string>
     <string name="settings_watch_free_roam_subtitle">निष्क्रिय रहने पर घड़ी पर लाइव दिशा-आधारित सड़क मिनीमैप भेजता है (फ़ोन GPS चलता है; अधिक बैटरी लगती है)</string>
@@ -254,13 +254,13 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">सक्रिय टाइल सर्वर: %1$s</string>
     <string name="attribution_privacy_title">गोपनीयता प्रतिबद्धता</string>
-    <string name="attribution_privacy_body_1">कोई तृतीय-पक्ष एनालिटिक्स या क्रैश-रिपोर्टिंग SDK नहीं है। ऑफ़लाइन नेविगेशन और घड़ी साइडकार बिना खाते के पूरी तरह आपके डिवाइस पर चलते हैं। लोकेशन का उपयोग केवल तब होता है जब ऐप खुला हो या फ़ोरग्राउंड सेवा में कोई सवारी या घड़ी फ़्री-रोम सत्र चल रहा हो; Radr कभी भी बैकग्राउंड लोकेशन नहीं माँगता।</string>
+    <string name="attribution_privacy_body_1">कोई तृतीय-पक्ष एनालिटिक्स या क्रैश-रिपोर्टिंग SDK नहीं है। ऑफ़लाइन नेविगेशन और घड़ी साइडकार बिना खाते के पूरी तरह आपके डिवाइस पर चलते हैं। लोकेशन का उपयोग केवल तब होता है जब ऐप खुला हो या फ़ोरग्राउंड सेवा में कोई सवारी या घड़ी फ़्री-रोम सत्र चल रहा हो; RideHud कभी भी बैकग्राउंड लोकेशन नहीं माँगता।</string>
     <string name="attribution_privacy_body_2">आपके डाउनलोड किए गए क्षेत्रों के बाहर नक्शा टाइलें OpenFreeMap से लोड होती हैं। यह आपका IP पता और स्क्रीन पर दिखने वाला क्षेत्र देख सकता है। जो टाइलें पूरी तरह डाउनलोड किए गए क्षेत्र के भीतर आती हैं, वे कभी नहीं माँगी जातीं।</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">खाते पर वापस</string>
     <string name="account_back_to_sign_in">साइन इन पर वापस</string>
-    <string name="account_default_rider_name">Radr राइडर</string>
+    <string name="account_default_rider_name">RideHud राइडर</string>
     <string name="account_badge_synced_time">सिंक हुआ: %1$s</string>
     <string name="account_sync_now">अभी सिंक करें</string>
     <string name="account_sync">सिंक</string>
@@ -275,12 +275,12 @@
     <string name="account_continue_as_guest">अतिथि के रूप में जारी रखें</string>
     <string name="auth_skip_for_now">अभी छोड़ें</string>
     <string name="auth_badge_offline_first">ऑफ़लाइन-प्रथम राइडर HUD</string>
-    <string name="auth_welcome_title">Radr में आपका स्वागत है</string>
+    <string name="auth_welcome_title">RideHud में आपका स्वागत है</string>
     <string name="auth_welcome_subtitle">हाई-कॉन्ट्रास्ट Wear OS साइडकार HUD के साथ मोटरसाइकिल और साइकिल के लिए ऑफ़लाइन नेविगेशन।</string>
     <string name="auth_guest_note">नक्शा, सहेजे गए स्थान और घड़ी HUD बिना खाते के काम करते हैं। क्षेत्र डाउनलोड करने के लिए खाता चाहिए।</string>
     <string name="auth_or_with_email">या ईमेल से</string>
     <string name="auth_verify_title">अपना ईमेल सत्यापित करें</string>
-    <string name="auth_verify_body">अपने इनबॉक्स में आया सत्यापन लिंक खोलें (या सीधे Radr पर लौटने के लिए टैप करें)। ईमेल सत्यापित होने तक आपका खाता लॉक रहता है।</string>
+    <string name="auth_verify_body">अपने इनबॉक्स में आया सत्यापन लिंक खोलें (या सीधे RideHud पर लौटने के लिए टैप करें)। ईमेल सत्यापित होने तक आपका खाता लॉक रहता है।</string>
     <string name="auth_checking">जाँच जारी\u2026</string>
     <string name="auth_ive_verified">मैंने ईमेल सत्यापित कर लिया है</string>
     <string name="auth_resend_email">ईमेल फिर से भेजें</string>
@@ -293,14 +293,14 @@
     <string name="auth_reset_set_new_title">नया पासवर्ड सेट करें</string>
     <string name="auth_reset_title">अपना पासवर्ड रीसेट करें</string>
     <string name="auth_reset_verified_for">%1$s के लिए रीसेट सत्यापित</string>
-    <string name="auth_reset_complete_in_app">सीधे Radr के भीतर रीसेट पूरा करें</string>
-    <string name="auth_reset_email_hint">हम एक रीसेट लिंक ईमेल करेंगे जिसे आप सीधे Radr में वापस खोल सकते हैं</string>
+    <string name="auth_reset_complete_in_app">सीधे RideHud के भीतर रीसेट पूरा करें</string>
+    <string name="auth_reset_email_hint">हम एक रीसेट लिंक ईमेल करेंगे जिसे आप सीधे RideHud में वापस खोल सकते हैं</string>
     <string name="auth_email_label">ईमेल पता</string>
     <string name="auth_sending">भेजा जा रहा है\u2026</string>
     <string name="auth_send_reset_email">रीसेट ईमेल भेजें</string>
     <string name="auth_have_reset_code">मेरे पास रीसेट लिंक/कोड है</string>
     <string name="auth_reset_code_label">ईमेल से मिला रीसेट लिंक या कोड</string>
-    <string name="auth_reset_code_placeholder">लिंक Radr में खोलें या यहाँ पेस्ट करें</string>
+    <string name="auth_reset_code_placeholder">लिंक RideHud में खोलें या यहाँ पेस्ट करें</string>
     <string name="auth_check">जाँचें</string>
     <string name="auth_new_password_label">नया पासवर्ड</string>
     <string name="auth_password_min_length">कम से कम 6 अक्षर</string>
@@ -327,11 +327,11 @@
     <string name="offline_suggest_off">बंद। ऑफ़लाइन नक्शा न होने पर हम नहीं पूछेंगे</string>
     <string name="offline_suggest_next_reminder">अगला अनुस्मारक %1$s</string>
     <string name="offline_suggest_ask">आप जहाँ हैं वहाँ ऑफ़लाइन नक्शा न होने पर पूछें</string>
-    <string name="offline_compare_pro_plans">Radr Pro प्लान की तुलना करें</string>
+    <string name="offline_compare_pro_plans">RideHud Pro प्लान की तुलना करें</string>
     <string name="offline_section_active_downloads">सक्रिय डाउनलोड</string>
     <string name="offline_section_downloaded_regions">डाउनलोड किए गए क्षेत्र</string>
-    <string name="offline_downloaded_hint">Radr इन सभी का एक साथ उपयोग करता है। बाकी हर जगह सिग्नल होने पर नक्शा OpenFreeMap से आता है।</string>
-    <string name="offline_empty_state">अभी कुछ डाउनलोड नहीं है, इसलिए Radr ऑनलाइन नक्शे का उपयोग कर रहा है। बिना सिग्नल के सवारी करने के लिए नीचे से कोई क्षेत्र डाउनलोड करें।</string>
+    <string name="offline_downloaded_hint">RideHud इन सभी का एक साथ उपयोग करता है। बाकी हर जगह सिग्नल होने पर नक्शा OpenFreeMap से आता है।</string>
+    <string name="offline_empty_state">अभी कुछ डाउनलोड नहीं है, इसलिए RideHud ऑनलाइन नक्शे का उपयोग कर रहा है। बिना सिग्नल के सवारी करने के लिए नीचे से कोई क्षेत्र डाउनलोड करें।</string>
     <string name="offline_badge_pro_update">Pro अपडेट</string>
     <string name="offline_delete_cd">%1$s हटाएँ</string>
     <string name="offline_import_button">.pmtiles क्षेत्र आयात करें</string>
@@ -342,7 +342,7 @@
     <string name="offline_storage_title">ऑफ़लाइन स्टोरेज</string>
     <string name="offline_storage_used_and_free">%1$s उपयोग हुआ, %2$s खाली</string>
     <string name="offline_storage_used">%1$s उपयोग हुआ</string>
-    <string name="offline_quota_unlimited">Radr Pro: असीमित क्षेत्रीय पैक</string>
+    <string name="offline_quota_unlimited">RideHud Pro: असीमित क्षेत्रीय पैक</string>
     <string name="offline_quota_free">मुफ़्त प्लान: %1$d / %2$d क्षेत्रीय पैक</string>
     <string name="offline_badge_monthly_updates">मासिक अपडेट</string>
     <string name="offline_badge_quarterly_updates">तिमाही अपडेट</string>
@@ -434,17 +434,17 @@
         <item quantity="one">आपके पास %1$d सहेजी गई थीम है</item>
         <item quantity="other">आपके पास %1$d सहेजी गई थीम हैं</item>
     </plurals>
-    <string name="studio_max_themes_body">Radr अधिकतम इतनी ही थीम रखता है। कोई अनुपयोगी थीम हटाएँ, या इनमें से किसी को संपादित करें।</string>
+    <string name="studio_max_themes_body">RideHud अधिकतम इतनी ही थीम रखता है। कोई अनुपयोगी थीम हटाएँ, या इनमें से किसी को संपादित करें।</string>
     <string name="studio_back_to_themes">थीम पर वापस</string>
-    <string name="studio_upgrade_title_support">Radr Pro का समर्थन करें</string>
-    <string name="studio_upgrade_body">फ़ोन नक्शे और घड़ी के लिए अपने रंग बनाना Radr Pro का हिस्सा है। कोई भी तैयार थीम चुनना हमेशा मुफ़्त है।</string>
-    <string name="studio_upgrade_includes_title">Radr Pro में शामिल:</string>
+    <string name="studio_upgrade_title_support">RideHud Pro का समर्थन करें</string>
+    <string name="studio_upgrade_body">फ़ोन नक्शे और घड़ी के लिए अपने रंग बनाना RideHud Pro का हिस्सा है। कोई भी तैयार थीम चुनना हमेशा मुफ़्त है।</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro में शामिल:</string>
     <string name="studio_upgrade_bullet_packs">- असीमित ऑफ़लाइन क्षेत्रीय पैक और मासिक अपडेट</string>
     <string name="studio_upgrade_bullet_studio">- कस्टम प्रीसेट के साथ पूरा फ़ोन और घड़ी थीम स्टूडियो</string>
     <string name="studio_upgrade_bullet_funding">- ओपन-सोर्स मैप होस्टिंग और ऑफ़लाइन रूटिंग बिल्ड में सहयोग</string>
     <string name="studio_upgrade_no_store">इस बिल्ड में स्टोर नहीं है। आप थीम स्टूडियो मुफ़्त उपयोग कर सकते हैं।</string>
     <string name="studio_upgrade_honor_note">हमारा मानना है कि हर राइडर को सुरक्षित और स्पष्ट HUD मिलना चाहिए। संभव हो तो अपग्रेड करें, या बिना अपग्रेड किए जारी रखें।</string>
-    <string name="studio_upgrade_cta">Radr Pro में अपग्रेड करें</string>
+    <string name="studio_upgrade_cta">RideHud Pro में अपग्रेड करें</string>
     <string name="studio_upgrade_continue">बिना अपग्रेड किए जारी रखें</string>
 
     <string name="studio_shown_on_radar">रडार पर दिखाया जाता है</string>
@@ -478,8 +478,8 @@
     <string name="studio_theme_name_label">थीम का नाम</string>
     <string name="studio_save_replaces_existing">इस नाम की एक थीम पहले से है। सहेजने पर यह उसे बदल देगी।</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">आपके पास %1$d सहेजी गई थीम है, जो Radr की अधिकतम सीमा है। किसी को बदलने के लिए मौजूदा नाम उपयोग करें।</item>
-        <item quantity="other">आपके पास %1$d सहेजी गई थीम हैं, जो Radr की अधिकतम सीमा है। किसी को बदलने के लिए मौजूदा नाम उपयोग करें।</item>
+        <item quantity="one">आपके पास %1$d सहेजी गई थीम है, जो RideHud की अधिकतम सीमा है। किसी को बदलने के लिए मौजूदा नाम उपयोग करें।</item>
+        <item quantity="other">आपके पास %1$d सहेजी गई थीम हैं, जो RideHud की अधिकतम सीमा है। किसी को बदलने के लिए मौजूदा नाम उपयोग करें।</item>
     </plurals>
 
     <string name="studio_group_route">रूट</string>

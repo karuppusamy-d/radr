@@ -70,7 +70,7 @@ class RegionDownloadWorker(
     }
 
     companion object {
-        const val WORK_TAG = "radr_region_download"
+        const val WORK_TAG = "ridehud_region_download"
         const val KEY_REGION_ID = "region_id"
         const val KEY_MANIFEST_JSON = "manifest_json"
         const val KEY_REQUIRES_WIFI = "requires_wifi"
@@ -81,7 +81,7 @@ class RegionDownloadWorker(
         const val KEY_ERROR = "error"
         const val MAX_RETRY_ATTEMPTS = 3
 
-        fun uniqueWorkName(regionId: String): String = "radr_region_download_$regionId"
+        fun uniqueWorkName(regionId: String): String = "ridehud_region_download_$regionId"
 
         fun isRetryableFailure(error: Throwable): Boolean = when (error) {
             is ChecksumMismatchException -> false

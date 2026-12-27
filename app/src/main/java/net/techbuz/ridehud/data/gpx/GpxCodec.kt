@@ -38,12 +38,12 @@ class GpxFormatException(message: String) : IOException(message)
 object GpxCodec {
     const val MAX_INPUT_BYTES: Int = 8 * 1024 * 1024
     private const val GPX_NAMESPACE = "http://www.topografix.com/GPX/1/1"
-    private const val DEFAULT_RIDE_NAME = "Radr ride"
+    private const val DEFAULT_RIDE_NAME = "RideHud ride"
     private const val MAX_NAME_CHARS = 256
     private const val TOO_LARGE_MESSAGE = "GPX file is larger than 8 MB"
     private val WHITESPACE = Regex("\\s+")
 
-    fun exportRide(entry: RideLogEntry, creator: String = "Radr"): String {
+    fun exportRide(entry: RideLogEntry, creator: String = "RideHud"): String {
         val title = escapeXml(entry.destinationLabel.trim().ifEmpty { DEFAULT_RIDE_NAME })
         val points = entry.trackPoints()
         val out = StringBuilder(512 + points.size * 56)
@@ -68,7 +68,7 @@ object GpxCodec {
     }
 
     // Only the places, without the planned line: the line would show where the rider set off from.
-    fun exportTrip(name: String, places: List<GpxWaypoint>, creator: String = "Radr"): String {
+    fun exportTrip(name: String, places: List<GpxWaypoint>, creator: String = "RideHud"): String {
         val title = escapeXml(name.trim().ifEmpty { DEFAULT_RIDE_NAME })
         val out = StringBuilder(512 + places.size * 96)
         out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")

@@ -17,10 +17,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 internal fun sha256Hex(value: String): String =
     MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).toHexString()
 
-internal fun RadrTier.purchaseType(): String = when (this) {
-    RadrTier.PRO_LIFETIME -> "inapp"
-    RadrTier.PRO_SUBSCRIPTION -> "subscription"
-    RadrTier.FREE -> error("No Free purchase")
+internal fun RideHudTier.purchaseType(): String = when (this) {
+    RideHudTier.PRO_LIFETIME -> "inapp"
+    RideHudTier.PRO_SUBSCRIPTION -> "subscription"
+    RideHudTier.FREE -> error("No Free purchase")
 }
 
 internal fun Receipt.headers() = BackendProxyAuthHeaders(
@@ -30,10 +30,10 @@ internal fun Receipt.headers() = BackendProxyAuthHeaders(
 )
 
 @Serializable
-internal data class Decision(val subjectHash: String, val tier: RadrTier, val expiresAtEpochSec: Long? = null)
+internal data class Decision(val subjectHash: String, val tier: RideHudTier, val expiresAtEpochSec: Long? = null)
 
 internal fun interface BillingBackend {
-    suspend fun verify(subject: String, productId: String, tier: RadrTier, token: String?): Decision
+    suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?): Decision
 }
 
 internal class WorkerBillingBackend(
@@ -48,7 +48,7 @@ internal class WorkerBillingBackend(
     // Installed apps must keep working when the Worker adds a response field.
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun verify(subject: String, productId: String, tier: RadrTier, token: String?): Decision {
+    override suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?): Decision {
         val headers = auth.getHeaders().copy(
             playProductId = productId,
             playPurchaseType = tier.purchaseType(),

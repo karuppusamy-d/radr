@@ -20,7 +20,7 @@ import net.techbuz.ridehud.domain.navigation.MAX_STOPS
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.components.DialogText
 
-// Says what planning this file does, because Radr picks its own roads and never follows a recorded line.
+// Says what planning this file does, because RideHud picks its own roads and never follows a recorded line.
 internal fun gpxSummary(context: Context, trip: GpxTrip, navigating: Boolean, usesTrial: Boolean): String {
     val localized = AppLocales.localizedContext(context)
     val places = trip.stops.size + 1
@@ -41,9 +41,9 @@ internal fun gpxSummary(context: Context, trip: GpxTrip, navigating: Boolean, us
 internal fun gpxSummary(trip: GpxTrip, navigating: Boolean, usesTrial: Boolean): String {
     val places = trip.stops.size + 1
     val plan = when {
-        !trip.isExact -> "Radr cannot follow this file's exact line. It can plan its own route to the end, ${trip.destination.title()}."
-        places == 1 -> "Radr can plan a route to ${trip.destination.title()}."
-        else -> "$places places. Radr can plan its own route through them, ending at ${trip.destination.title()}."
+        !trip.isExact -> "RideHud cannot follow this file's exact line. It can plan its own route to the end, ${trip.destination.title()}."
+        places == 1 -> "RideHud can plan a route to ${trip.destination.title()}."
+        else -> "$places places. RideHud can plan its own route through them, ending at ${trip.destination.title()}."
     }
     val effects = listOfNotNull(
         "That ends your current ride.".takeIf { navigating },

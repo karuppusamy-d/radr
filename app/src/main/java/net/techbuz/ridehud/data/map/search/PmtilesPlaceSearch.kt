@@ -13,7 +13,7 @@ import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.Geocoder
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -250,7 +250,7 @@ class PmtilesPlaceSearch(
                     val subtitle = if (localized != null) {
                         val kind = placeTypeLabel(localized, place.kind)
                         if (focus != null) {
-                            val dist = RadrFormat.distance(localized, meters.roundToInt().coerceAtLeast(0), unitSystem)
+                            val dist = RideHudFormat.distance(localized, meters.roundToInt().coerceAtLeast(0), unitSystem)
                             localized.getString(R.string.place_subtitle_distance_pair, kind, dist)
                         } else {
                             kind

@@ -1,4 +1,4 @@
-# libradr_valhalla.so binds its JNI entry points by class and method name.
+# libridehud_valhalla.so binds its JNI entry points by class and method name.
 -keepclasseswithmembernames,includedescriptorclasses class net.techbuz.ridehud.offline.valhalla.ValhallaJni {
     native <methods>;
 }

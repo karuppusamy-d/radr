@@ -22,7 +22,7 @@ import net.techbuz.ridehud.ui.studio.StudioActions
 import net.techbuz.ridehud.ui.studio.StudioScreen
 import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.data.settings.AppSeed
-import net.techbuz.ridehud.ui.theme.RadrAppTheme
+import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +44,7 @@ class StudioPreviewTest {
         // German at this width needs one row of buttons for the theme in use and two for any other.
         var height by mutableIntStateOf(HEIGHTS.first)
         compose.setContent {
-            RadrAppTheme(dark = true, seed = AppSeed.EMERALD) {
+            RideHudAppTheme(dark = true, seed = AppSeed.EMERALD) {
                 key(height) {
                     Box(Modifier.height(height.dp)) {
                         StudioScreen(

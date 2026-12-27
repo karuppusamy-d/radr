@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 
 // Stroke icons transcribed from the prototype's 24px line icons, so no icon library dependency is needed.
-object RadrIcons {
+object RideHudIcons {
     private fun icon(name: String, vararg paths: String, autoMirror: Boolean = false): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = autoMirror)
             .apply {

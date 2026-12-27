@@ -17,11 +17,11 @@ class MapTokenPaintTest {
     @Test
     fun roadAndBikeLayersReturnTheirTokenValuesUnchanged() {
         val cases = mapOf(
-            RadrMapLayers.ROADS_MAJOR to wireframe.majorRoads,
-            RadrMapLayers.ROADS_MEDIUM to wireframe.mediumRoads,
-            RadrMapLayers.ROADS_MINOR to wireframe.minorRoads,
-            RadrMapLayers.BIKE_LANES to wireframe.bikeLanes,
-            RadrMapLayers.ROUTE_CORE to wireframe.routeCore,
+            RideHudMapLayers.ROADS_MAJOR to wireframe.majorRoads,
+            RideHudMapLayers.ROADS_MEDIUM to wireframe.mediumRoads,
+            RideHudMapLayers.ROADS_MINOR to wireframe.minorRoads,
+            RideHudMapLayers.BIKE_LANES to wireframe.bikeLanes,
+            RideHudMapLayers.ROUTE_CORE to wireframe.routeCore,
         )
         cases.forEach { (layerId, token) ->
             assertEquals(layerId, LayerPaint(token.color, token.width, token.opacity), MapTokenPaint.paintFor(layerId, wireframe))
@@ -30,18 +30,18 @@ class MapTokenPaintTest {
 
     @Test
     fun surfaceLayersUseBackgroundWaterAndBuildingTokens() {
-        assertEquals(wireframe.background, MapTokenPaint.paintFor(RadrMapLayers.BACKGROUND, wireframe)?.color)
-        assertEquals(wireframe.background, MapTokenPaint.paintFor(RadrMapLayers.EARTH, wireframe)?.color)
-        assertEquals(wireframe.water.color, MapTokenPaint.paintFor(RadrMapLayers.WATER, wireframe)?.color)
-        assertEquals(wireframe.water.opacity, MapTokenPaint.paintFor(RadrMapLayers.WATER, wireframe)?.opacity)
-        val flat = MapTokenPaint.paintFor(RadrMapLayers.BUILDINGS_FLAT, wireframe)
+        assertEquals(wireframe.background, MapTokenPaint.paintFor(RideHudMapLayers.BACKGROUND, wireframe)?.color)
+        assertEquals(wireframe.background, MapTokenPaint.paintFor(RideHudMapLayers.EARTH, wireframe)?.color)
+        assertEquals(wireframe.water.color, MapTokenPaint.paintFor(RideHudMapLayers.WATER, wireframe)?.color)
+        assertEquals(wireframe.water.opacity, MapTokenPaint.paintFor(RideHudMapLayers.WATER, wireframe)?.opacity)
+        val flat = MapTokenPaint.paintFor(RideHudMapLayers.BUILDINGS_FLAT, wireframe)
         assertEquals(wireframe.buildings.color, flat?.color)
         assertEquals(MapTokenPaint.rgba(wireframe.hudAccent, MapTokenPaint.BUILDING_OUTLINE_ALPHA), flat?.strokeColor)
     }
 
     @Test
     fun routeGlowIsAWiderFainterBlurredRouteGlowToken() {
-        val glow = MapTokenPaint.paintFor(RadrMapLayers.ROUTE_GLOW, wireframe)!!
+        val glow = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_GLOW, wireframe)!!
         val token = wireframe.routeGlow
 
         assertEquals(token.color, glow.color)
@@ -52,21 +52,21 @@ class MapTokenPaintTest {
 
     @Test
     fun labelsAndMarkersFollowLabelAndAccentTokens() {
-        val labels = MapTokenPaint.paintFor(RadrMapLayers.LABELS_ROADS, wireframe)!!
+        val labels = MapTokenPaint.paintFor(RideHudMapLayers.LABELS_ROADS, wireframe)!!
         assertEquals(wireframe.labels.color, labels.color)
         assertEquals(wireframe.labels.opacity, labels.opacity)
         assertEquals(wireframe.background, labels.strokeColor)
 
-        listOf(RadrMapLayers.DESTINATION_PIN, RadrMapLayers.SAVED_PINS, RadrMapLayers.RIDER_HALO, RadrMapLayers.RIDER).forEach {
+        listOf(RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.SAVED_PINS, RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER).forEach {
             assertEquals(it, wireframe.hudAccent, MapTokenPaint.paintFor(it, wireframe)?.color)
         }
-        assertEquals(wireframe.hazards.color, MapTokenPaint.paintFor(RadrMapLayers.HAZARDS, wireframe)?.color)
+        assertEquals(wireframe.hazards.color, MapTokenPaint.paintFor(RideHudMapLayers.HAZARDS, wireframe)?.color)
     }
 
     @Test
     fun everyTokenLayerHasPaintAndUntokenedLayersHaveNone() {
-        RadrMapLayers.TOKEN_LAYERS.forEach { assertTrue(it, MapTokenPaint.paintFor(it, wireframe) != null) }
-        assertNull(MapTokenPaint.paintFor(RadrMapLayers.POIS, wireframe))
+        RideHudMapLayers.TOKEN_LAYERS.forEach { assertTrue(it, MapTokenPaint.paintFor(it, wireframe) != null) }
+        assertNull(MapTokenPaint.paintFor(RideHudMapLayers.POIS, wireframe))
         assertNull(MapTokenPaint.paintFor("traffic", wireframe))
     }
 

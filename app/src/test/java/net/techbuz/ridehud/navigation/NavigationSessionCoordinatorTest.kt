@@ -197,7 +197,7 @@ class NavigationSessionCoordinatorTest {
         assertTrue(json.contains("#00F0FF"))
         assertTrue(json.contains(OfflineMapStyleBuilder.OSM_ATTRIBUTION))
         assertFalse(json.contains("http://"))
-        assertFalse(json.replace("https://tiles.radr.invalid/", "").contains("https://"))
+        assertFalse(json.replace("https://tiles.ridehud.invalid/", "").contains("https://"))
     }
 
     @Test

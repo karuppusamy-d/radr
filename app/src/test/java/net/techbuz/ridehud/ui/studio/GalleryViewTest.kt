@@ -25,8 +25,8 @@ class GalleryViewTest {
         assertEquals(WatchPresence.NEVER, WatchPresence.of(WatchLinkStatus(checked = true), fresh))
         assertEquals(WatchPresence.AWAY, WatchPresence.of(WatchLinkStatus(checked = true), synced))
         assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(), synced))
-        assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(checked = true, connected = true, radrConfirmed = true), fresh))
-        // A paired watch that has never had Radr shows none of its themes.
+        assertEquals(WatchPresence.CONNECTED, WatchPresence.of(WatchLinkStatus(checked = true, connected = true, rideHudConfirmed = true), fresh))
+        // A paired watch that has never had RideHud shows none of its themes.
         assertEquals(WatchPresence.NEVER, WatchPresence.of(WatchLinkStatus(checked = true, connected = true), fresh))
         assertEquals(WatchPresence.AWAY, WatchPresence.of(WatchLinkStatus(checked = true, connected = true), synced))
     }

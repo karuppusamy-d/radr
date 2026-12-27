@@ -1,11 +1,11 @@
-# Radr v1 architecture
+# RideHud v1 architecture
 
 The phone handles routing, search and region storage. The watch renders navigation updates over the [Sidecar protocol](specs/sidecar-protocol.md).
 
 ## Routing, search and maps
 
 - **Rendering (Offline First)**: MapLibre Native Android reading local state/metro-sized stripped `.pmtiles` files (Protomaps schema built via Planetiler, `maxzoom=14`, dropping z15 individual building footprints to reduce regional size by ~70-80% to ~150-350 MB per state/region).
-- **Primary Offline Routing (v1)**: Standalone `:offline-valhalla` Android library module compiling C++ Valhalla + Boost + Protobuf via Android NDK (`arm64-v8a`, `armeabi-v7a`, `x86_64`, strictly 16 KB ELF page-aligned) behind a thin JNI bridge. Implements Radr's `RoutingProvider` and reuses `ValhallaRouteCodec` so Ferrostar and the Sidecar watch HUD consume offline Valhalla routes identically to online Stadia Valhalla.
+- **Primary Offline Routing (v1)**: Standalone `:offline-valhalla` Android library module compiling C++ Valhalla + Boost + Protobuf via Android NDK (`arm64-v8a`, `armeabi-v7a`, `x86_64`, strictly 16 KB ELF page-aligned) behind a thin JNI bridge. Implements RideHud's `RoutingProvider` and reuses `ValhallaRouteCodec` so Ferrostar and the Sidecar watch HUD consume offline Valhalla routes identically to online Stadia Valhalla.
 - **Primary Offline Search (v1)**: `SqlitePlaceSearch` inside `:offline-valhalla` querying a per-region SQLite FTS5 `places.sqlite` database (prefix/word-prefix matching, category weighting, and distance-from-rider ranking).
 - **Emergency Fallback**: Keep `PmtilesRoutingProvider` and `PmtilesPlaceSearch` for riders who manually import a standalone `.pmtiles` file without bundled Valhalla/SQLite files.
 - **Online routing and search** use Stadia Maps Valhalla and Pelias through the [backend proxy](backend-proxy.md). Both routing paths use the same Valhalla JSON codec.

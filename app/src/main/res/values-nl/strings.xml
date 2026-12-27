@@ -43,9 +43,9 @@
         <item quantity="other">%1$d lijsten</item>
     </plurals>
     <string name="app_scope_saved_detail">%1$s in %2$s</string>
-    <string name="app_account_default_name">Radr-rijder</string>
+    <string name="app_account_default_name">RideHud-rijder</string>
     <string name="app_account_guest_title">Gastmodus</string>
-    <string name="app_account_signed_out_title">Inloggen bij Radr</string>
+    <string name="app_account_signed_out_title">Inloggen bij RideHud</string>
     <string name="app_account_guest_subtitle">Lokaal en offline rijden. Log op elk moment in om te synchroniseren.</string>
     <string name="app_account_signed_out_subtitle">Optioneel Firebase-account voor cloudsynchronisatie &amp; Pro-bonnen</string>
 
@@ -93,13 +93,13 @@
     <string name="lib_gpx_no_places">Dat GPX-bestand bevat geen plaatsen.</string>
     <string name="lib_gpx_exported">%1$s geëxporteerd als GPX</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$s is klaar voor offline gebruik.</string>
     <string name="vm_could_not_open_place">Kan %1$s niet openen. %2$s</string>
     <string name="vm_could_not_add_stop">Kan %1$s niet toevoegen. %2$s</string>
     <string name="vm_new_place">de nieuwe plaats</string>
     <string name="vm_kept_ride">Je bent vertrokken, dus je rit gaat gewoon door.</string>
-    <string name="vm_still_adding_stop">Radr voegt je vorige tussenstop nog toe. Probeer het zo meteen opnieuw.</string>
+    <string name="vm_still_adding_stop">RideHud voegt je vorige tussenstop nog toe. Probeer het zo meteen opnieuw.</string>
     <string name="vm_finding_route_keep_ride">Route naar %1$s zoeken. Je rit gaat tot die tijd door.</string>
     <string name="vm_no_route_keep_ride">Geen route gevonden naar %1$s. Je rit gaat door.</string>
     <string name="vm_search_online_fallback">%1$s Alleen geïnstalleerde kaarten worden getoond.</string>

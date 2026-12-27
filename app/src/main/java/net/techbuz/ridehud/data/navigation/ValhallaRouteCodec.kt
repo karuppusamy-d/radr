@@ -187,7 +187,7 @@ object ValhallaRouteCodec {
         return result
     }
 
-    // Maps Valhalla maneuver type codes (1..38) onto Radr's Sidecar v1 maneuver enums.
+    // Maps Valhalla maneuver type codes (1..38) onto RideHud's Sidecar v1 maneuver enums.
     fun mapValhallaManeuverType(code: Int): Pair<ManeuverType, ManeuverModifier> = when (code) {
         1, 2, 3 -> ManeuverType.DEPART to ManeuverModifier.STRAIGHT
         4, 5, 6 -> ManeuverType.ARRIVE to ManeuverModifier.NONE

@@ -2,7 +2,7 @@ package net.techbuz.ridehud.ui
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.data.trips.request
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -27,7 +27,7 @@ class TripTemplatePlanTest {
         avoid = RouteAvoid(highways = true, ferries = true),
         origin = home,
     )
-    private val pro = EntitlementState(RadrTier.PRO_LIFETIME, DistributionChannel.PLAY, billingAvailable = true)
+    private val pro = EntitlementState(RideHudTier.PRO_LIFETIME, DistributionChannel.PLAY, billingAvailable = true)
 
     @Test
     fun aSavedPlanOpensAsTheSamePlan() {

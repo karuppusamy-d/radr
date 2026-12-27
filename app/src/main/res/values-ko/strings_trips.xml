@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">방금 사용한 기능은 무료이며 앞으로도 무료입니다. Radr Pro를 선택한 라이더들이 지도와 개발 비용을 돕습니다.\n\n무료로 계속을 선택하면 다시 묻지 않습니다.</string>
+    <string name="support_prompt_body">방금 사용한 기능은 무료이며 앞으로도 무료입니다. RideHud Pro를 선택한 라이더들이 지도와 개발 비용을 돕습니다.\n\n무료로 계속을 선택하면 다시 묻지 않습니다.</string>
     <string name="support_prompt_continue">무료로 계속</string>
     <string name="support_prompt_see_pro">Pro 보기</string>
     <string name="trip_reverse">라이드 방향 바꾸기</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">경과 시간</string>
     <string name="recap_empty">이 달에는 기록된 라이드가 없습니다.</string>
     <string name="recap_note">시간은 정차를 포함해 각 라이드의 시작부터 끝까지입니다. 삭제한 라이드와 경로 재생은 포함되지 않습니다.</string>
-    <string name="recap_incomplete">Radr는 최근 %1$s개의 라이드만 보관하므로 이 달의 일부 라이드가 빠졌을 수 있습니다.</string>
+    <string name="recap_incomplete">RideHud는 최근 %1$s개의 라이드만 보관하므로 이 달의 일부 라이드가 빠졌을 수 있습니다.</string>
     <string name="recap_cd_previous">이전 달</string>
     <string name="recap_cd_next">다음 달</string>
     <string name="journal_title">라이드 일지</string>
@@ -76,7 +76,7 @@
     <string name="template_section">경로 템플릿</string>
     <string name="template_empty">아직 템플릿이 없습니다. 탐색에서 경로를 계획한 뒤 \"템플릿으로 저장\"을 선택하세요.</string>
     <string name="template_pro_title">더 많은 경로 저장</string>
-    <string name="template_pro_body">무료 플랜은 템플릿 %1$s개를 제공하며, 열고, 이름을 바꾸고, 삭제할 수 있습니다. 더 저장하려면 Radr Pro가 필요합니다.</string>
+    <string name="template_pro_body">무료 플랜은 템플릿 %1$s개를 제공하며, 열고, 이름을 바꾸고, 삭제할 수 있습니다. 더 저장하려면 RideHud Pro가 필요합니다.</string>
     <string name="template_save">템플릿으로 저장</string>
     <string name="template_fixed_start">항상 %1$s에서 출발</string>
     <string name="template_fixed_start_here">항상 지금 출발지에서 출발</string>
@@ -92,5 +92,5 @@
     <string name="template_delete_body">템플릿이 이 휴대전화에서 삭제됩니다. 되돌릴 수 없습니다.</string>
     <string name="template_end_ride">템플릿을 열기 전에 라이드를 종료하세요</string>
     <string name="template_style_unavailable">%1$s은(는) 현재 요금제에 없어 %2$s(으)로 계획합니다.</string>
-    <string name="template_option_unknown">이 버전의 Radr에서 알 수 없는 옵션이 템플릿에 있습니다. 차량과 주행 스타일을 확인하세요.</string>
+    <string name="template_option_unknown">이 버전의 RideHud에서 알 수 없는 옵션이 템플릿에 있습니다. 차량과 주행 스타일을 확인하세요.</string>
 </resources>

@@ -37,8 +37,8 @@ import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.RiderMarker
-import net.techbuz.ridehud.ui.RadrAppViewModel
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.RideHudAppViewModel
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.explore.ActiveNavSheet
 import net.techbuz.ridehud.ui.explore.AttributionPill
 import net.techbuz.ridehud.ui.explore.NavBanner
@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 // All a locked phone may show: this ride, without search, saved places, account or the destination's name.
 @Composable
 fun LockedRideScreen(
-    app: RadrAppViewModel,
+    app: RideHudAppViewModel,
     batterySaverActive: Boolean = false,
     batterySaverTone: BatterySaverTone = BatterySaverTone.DIMMED,
     brightLatch: BrightTurnLatch = BrightTurnLatch(),
@@ -193,7 +193,7 @@ internal fun LockedRideActions(follow: Boolean, attribution: String, onRecenter:
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 FilledTonalButton(onClick = onDim, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                    Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(RideHudIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(stringResource(R.string.ride_action_dim))
                 }

@@ -1,6 +1,6 @@
-# Radr
+# RideHud
 
-Radr is an offline-first navigation HUD for motorcycle and bicycle riders on Android and Wear OS. It follows a Sidecar pattern: the phone does the routing and map work, and the watch shows a glanceable, high-contrast turn display on a pure black OLED screen.
+RideHud is an offline-first navigation HUD for motorcycle and bicycle riders on Android and Wear OS. It follows a Sidecar pattern: the phone does the routing and map work, and the watch shows a glanceable, high-contrast turn display on a pure black OLED screen.
 
 ## Features
 
@@ -46,6 +46,6 @@ The Android, Wear OS, and tooling source code is licensed under [GPL-3.0-only](L
 
 The Maintainer distributes official Google Play builds (`play` flavor) incorporating proprietary platform libraries under separate licensing permissions. The public `GPL-3.0-only` license provides no Section 7 linking exception for proprietary Google Play SDKs, so third parties wishing to distribute builds incorporating those SDKs must independently hold all necessary permissions; the `foss` flavor is available for redistribution under `GPL-3.0-only`.
 
-Radr trademarks (the Radr name, logos, and official branding) are governed by [TRADEMARK.md](TRADEMARK.md). Unmodified `foss` releases may be built, signed, and redistributed by F-Droid and comparable FOSS repositories under the Radr name; modified public forks must use distinct branding and are strongly encouraged to change `applicationId`.
+RideHud trademarks (the RideHud name, logos, and official branding) are governed by [TRADEMARK.md](TRADEMARK.md). Unmodified `foss` releases may be built, signed, and redistributed by F-Droid and comparable FOSS repositories under the RideHud name; modified public forks must use distinct branding and are strongly encouraged to change `applicationId`.
 
 Map data comes from OpenStreetMap contributors under the ODbL. Third-party notices and attribution requirements are listed in [docs/attribution-and-licensing.md](docs/attribution-and-licensing.md).

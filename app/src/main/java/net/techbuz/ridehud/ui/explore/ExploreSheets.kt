@@ -61,8 +61,8 @@ import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.ui.SearchState
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.i18n.displayName
@@ -139,7 +139,7 @@ fun InlineSearchOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.explore_cd_close_search))
+                        Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.explore_cd_close_search))
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
@@ -173,7 +173,7 @@ fun InlineSearchOverlay(
                             query = ""
                             onQuery("")
                         }) {
-                            Icon(RadrIcons.Close, contentDescription = stringResource(R.string.explore_cd_clear_search))
+                            Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.explore_cd_clear_search))
                         }
                     }
                 }
@@ -196,7 +196,7 @@ fun InlineSearchOverlay(
                             if (homePin != null) stringResource(R.string.explore_chip_home_named, homePin.label) else stringResource(R.string.explore_chip_set_home),
                         )
                     },
-                    leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
                 AssistChip(
                     onClick = { if (workPin != null) onPin(workPin) else onSetHomeOrWorkHint() },
@@ -205,7 +205,7 @@ fun InlineSearchOverlay(
                             if (workPin != null) stringResource(R.string.explore_chip_work_named, workPin.label) else stringResource(R.string.explore_chip_set_work),
                         )
                     },
-                    leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    leadingIcon = { Icon(RideHudIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 )
             }
 
@@ -235,10 +235,10 @@ fun InlineSearchOverlay(
                     SurfaceGroup {
                         search.results.forEachIndexed { index, result ->
                             if (index > 0) GroupDivider()
-                            RadrListItem(
+                            RideHudListItem(
                                 title = result.title,
                                 subtitle = result.subtitle,
-                                leadingIcon = RadrIcons.Pin,
+                                leadingIcon = RideHudIcons.Pin,
                                 onClick = { onResult(result) },
                             )
                         }
@@ -250,10 +250,10 @@ fun InlineSearchOverlay(
 
                 if (search.canSearchOnline && !search.isSearching && search.query == query.trim()) {
                     SurfaceGroup {
-                        RadrListItem(
+                        RideHudListItem(
                             title = stringResource(R.string.explore_search_online_title, search.query),
                             subtitle = stringResource(R.string.explore_search_online_subtitle),
-                            leadingIcon = RadrIcons.Search,
+                            leadingIcon = RideHudIcons.Search,
                             onClick = { onSearchOnline(query) },
                         )
                     }
@@ -265,12 +265,12 @@ fun InlineSearchOverlay(
                         pins.take(10).forEachIndexed { index, pin ->
                             if (index > 0) GroupDivider()
                             val icon = when (pin.role) {
-                                PinRole.HOME -> RadrIcons.Home
-                                PinRole.WORK -> RadrIcons.Briefcase
-                                PinRole.NONE -> RadrIcons.Bookmark
+                                PinRole.HOME -> RideHudIcons.Home
+                                PinRole.WORK -> RideHudIcons.Briefcase
+                                PinRole.NONE -> RideHudIcons.Bookmark
                             }
                             val subtitle = if (pin.listName != null) stringResource(R.string.explore_pin_subtitle_join, pin.listName, pin.subtitle) else pin.subtitle
-                            RadrListItem(
+                            RideHudListItem(
                                 title = pin.label,
                                 subtitle = subtitle,
                                 leadingIcon = icon,
@@ -319,13 +319,13 @@ fun SavePlaceDialog(
                         selected = selectedRole == PinRole.HOME,
                         onClick = { selectedRole = PinRole.HOME },
                         label = { Text(stringResource(R.string.explore_role_home)) },
-                        leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(RideHudIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                     FilterChip(
                         selected = selectedRole == PinRole.WORK,
                         onClick = { selectedRole = PinRole.WORK },
                         label = { Text(stringResource(R.string.explore_role_work)) },
-                        leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(RideHudIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                 }
                 if (selectedRole == PinRole.NONE) {

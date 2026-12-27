@@ -1,6 +1,6 @@
-# Radr Product Guidelines
+# RideHud Product Guidelines
 
-This document preserves Radr's core product architecture, HUD visual design rules, and development workflows (migrated from the legacy `.agent/` folder when the repository moved to the shared `.agents/` setup).
+This document preserves RideHud's core product architecture, HUD visual design rules, and development workflows (migrated from the legacy `.agent/` folder when the repository moved to the shared `.agents/` setup).
 
 ## Core Architecture
 

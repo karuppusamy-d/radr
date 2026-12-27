@@ -19,7 +19,7 @@ sealed interface SharedLocation {
     // A name or address without coordinates, to look up in the installed maps.
     data class Named(val query: String) : SharedLocation
 
-    // Only the link's owner knows where it leads, and Radr does not ask them.
+    // Only the link's owner knows where it leads, and RideHud does not ask them.
     data object ShortLink : SharedLocation
 
     data object Unreadable : SharedLocation

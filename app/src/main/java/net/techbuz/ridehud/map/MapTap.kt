@@ -29,15 +29,15 @@ internal data class TapCandidate(val layerId: String, val point: GeoPoint, val p
 // The rider's own markers win over the map's, and then the closest one wins: names overlap in busy streets.
 internal fun pickTapped(candidates: List<TapCandidate>, finger: GeoPoint, languageCode: String = "en"): TappedPlace? =
     candidates
-        .filter { RadrMapLayers.baseId(it.layerId) in RadrMapLayers.TAP_LAYERS }
+        .filter { RideHudMapLayers.baseId(it.layerId) in RideHudMapLayers.TAP_LAYERS }
         .sortedWith(compareBy({ sourceOf(it.layerId) }, { ReplayNavigationEngine.haversineMeters(it.point, finger) }))
         .firstNotNullOfOrNull { it.toPlace(languageCode) }
 
-private fun sourceOf(layerId: String): TapSource = when (RadrMapLayers.baseId(layerId)) {
-    RadrMapLayers.STOP_PINS, RadrMapLayers.DESTINATION_PIN -> TapSource.TRIP
-    RadrMapLayers.RESULT_PINS -> TapSource.RESULT
-    RadrMapLayers.SAVED_PINS -> TapSource.SAVED
-    RadrMapLayers.LABELS_PLACES -> TapSource.AREA
+private fun sourceOf(layerId: String): TapSource = when (RideHudMapLayers.baseId(layerId)) {
+    RideHudMapLayers.STOP_PINS, RideHudMapLayers.DESTINATION_PIN -> TapSource.TRIP
+    RideHudMapLayers.RESULT_PINS -> TapSource.RESULT
+    RideHudMapLayers.SAVED_PINS -> TapSource.SAVED
+    RideHudMapLayers.LABELS_PLACES -> TapSource.AREA
     else -> TapSource.POI
 }
 
@@ -81,16 +81,16 @@ internal fun MapLibreMap.tapAt(
     val reach = TOUCH_RADIUS_DP * density
     val area = RectF(at.x - reach, at.y - reach, at.x + reach, at.y + reach)
     val ids = loaded.layers.map { it.id }
-    val candidates = ids.filter { withPlace && RadrMapLayers.baseId(it) in RadrMapLayers.TAP_LAYERS }.flatMap { id ->
+    val candidates = ids.filter { withPlace && RideHudMapLayers.baseId(it) in RideHudMapLayers.TAP_LAYERS }.flatMap { id ->
         queryRenderedFeatures(area, id).mapNotNull { it.toCandidate(id) }
     }
-    val roads = ids.filter { RadrMapLayers.baseId(it) in ROAD_LAYERS }
+    val roads = ids.filter { RideHudMapLayers.baseId(it) in ROAD_LAYERS }
     val road = if (roads.isEmpty()) null else queryRenderedFeatures(area, *roads.toTypedArray()).firstNotNullOfOrNull { it.localizedName(languageCode) }
     return MapTap(finger, pickTapped(candidates, finger, languageCode), road)
 }
 
 private const val TOUCH_RADIUS_DP = 22f
-private val ROAD_LAYERS = setOf(RadrMapLayers.LABELS_ROADS, RadrMapLayers.ROADS_MAJOR, RadrMapLayers.ROADS_MEDIUM, RadrMapLayers.ROADS_MINOR)
+private val ROAD_LAYERS = setOf(RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.ROADS_MAJOR, RideHudMapLayers.ROADS_MEDIUM, RideHudMapLayers.ROADS_MINOR)
 
 private fun Feature.toCandidate(layerId: String): TapCandidate? {
     val at = geometry() as? Point ?: return null

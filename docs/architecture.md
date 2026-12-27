@@ -1,13 +1,13 @@
-# Radr System Architecture
+# RideHud System Architecture
 
 Status: Approved baseline (2026-12-19, validated via multi-model council review).
 
 ## 1. Platform Decision: Native Kotlin and Jetpack Compose
 
-Radr stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) and `:wear` (Wear OS watch) for v1. Flutter is excluded from v1 scope.
+RideHud stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) and `:wear` (Wear OS watch) for v1. Flutter is excluded from v1 scope.
 
 - **Rationale**: Both Gradle modules (`:app` and `:wear`), MapLibre Native Android (`13.8.0`), Ferrostar Android (`com.stadiamaps.ferrostar`), Android `location` Foreground Services, Play Services Wearable Data Layer (`19.0.0`), and Wear OS `OngoingActivity` / `AmbientLifecycleObserver` are native Android/Kotlin APIs. Adding a Flutter bridge would add build, rendering, and lifecycle complexity with no v1 benefit.
-- **Impact**: Treat Flutter SDK setup tasks as retired for Radr v1. Retain existing agent skill files only as generic workspace tooling unless explicitly removed later.
+- **Impact**: Treat Flutter SDK setup tasks as retired for RideHud v1. Retain existing agent skill files only as generic workspace tooling unless explicitly removed later.
 
 ## 2. Module Topology
 
@@ -24,7 +24,7 @@ Both `:app` and `:wear` must keep identical `applicationId = "net.techbuz.ridehu
 
 Both `:app` and `:wear` follow Presentation -> Domain -> Data:
 
-- **Presentation**: Stateless Jetpack Compose / Wear Compose screens driven by immutable `StateFlow` UI state data classes, with mobile and round/square Wear OS previews. The phone uses a Material 3 `Scaffold` with a 4-tab `NavigationBar` and `enableEdgeToEdge()` system bars styled per the Dark or Light app theme ([RadrAppTheme.kt](../app/src/main/java/net/techbuz/ridehud/ui/theme/RadrAppTheme.kt)); see [m3-hud-prototype-implementation.md](m3-hud-prototype-implementation.md).
+- **Presentation**: Stateless Jetpack Compose / Wear Compose screens driven by immutable `StateFlow` UI state data classes, with mobile and round/square Wear OS previews. The phone uses a Material 3 `Scaffold` with a 4-tab `NavigationBar` and `enableEdgeToEdge()` system bars styled per the Dark or Light app theme ([RideHudAppTheme.kt](../app/src/main/java/net/techbuz/ridehud/ui/theme/RideHudAppTheme.kt)); see [m3-hud-prototype-implementation.md](m3-hud-prototype-implementation.md).
 - **Domain**: Pure Kotlin use cases, navigation session state machine, speed-aware haptic cue scheduler, and narrow interfaces (`RoutingProvider`, `Geocoder`, `LocationProvider`, `RegionStore`, `SidecarTransport`). Wrap Ferrostar behind a thin `NavigationEngine` adapter so the app is not tightly coupled to pre-1.0 Ferrostar types.
 - **Data**: Concrete adapters for Ferrostar, Stadia Maps Valhalla/Pelias, an on-device router and place search over the installed `.pmtiles` (`PmtilesRoutingProvider`, `PmtilesPlaceSearch`) used when Stadia has no key or fails ([offline-routing-and-search.md](offline-routing-and-search.md)), `FusedLocationProviderClient` (plus a deterministic GPS replay `LocationProvider` for tests), SAF `.pmtiles` file store, a PMTiles/MVT reader that extracts the watch corridor, Preferences `DataStore` (theme, Theme Studio custom themes, map layers, units, rider profile, haptic/TTS toggles, installed region metadata reconciled with files on disk), atomic JSON files for saved pins and the ride log, a local-first `AccountRepository` with no backend configured, and Wearable Data Layer clients.
 - **Dependency Injection**: Manual constructor injection via an app-scoped container (`AppContainer` / `WearContainer`). Defer Hilt unless module complexity justifies codegen overhead.

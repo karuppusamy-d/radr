@@ -48,7 +48,7 @@ class AccountRepositoryTest {
     val tmp = TemporaryFolder()
 
     private val notConfigured = AccountResult.NotConfigured(
-        "Cloud sync is not set up in this build. Radr keeps everything on this device.",
+        "Cloud sync is not set up in this build. RideHud keeps everything on this device.",
     )
 
     private fun TestScope.newDataStore(): DataStore<Preferences> = PreferenceDataStoreFactory.create(
@@ -566,7 +566,7 @@ class AccountRepositoryTest {
         assertEquals("AbCdEfGh1234567890", reset?.oobCode)
 
         val verify = AuthActionLinkParser.parse(
-            "radr://auth/action?mode=verifyEmail&oobCode=VerifyCode_9876543210",
+            "ridehud://auth/action?mode=verifyEmail&oobCode=VerifyCode_9876543210",
         )
         assertEquals(AuthActionMode.VERIFY_EMAIL, verify?.mode)
         assertEquals("VerifyCode_9876543210", verify?.oobCode)
@@ -593,7 +593,7 @@ class AccountRepositoryTest {
         )
         assertNotNull(
             AuthActionLinkParser.parseIncomingIntentUri(
-                "radr://auth/action?mode=verifyEmail&oobCode=VerifyCode_9876543210",
+                "ridehud://auth/action?mode=verifyEmail&oobCode=VerifyCode_9876543210",
                 allowedAuthHost = "radr-app.firebaseapp.com",
             ),
         )

@@ -50,7 +50,7 @@ class GpxCodecTest {
         assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"))
         assertTrue(xml.contains("xmlns=\"http://www.topografix.com/GPX/1/1\""))
         assertTrue(xml.contains("version=\"1.1\""))
-        assertTrue(xml.contains("creator=\"Radr\""))
+        assertTrue(xml.contains("creator=\"RideHud\""))
         assertTrue(xml.contains("<time>2026-12-19T10:00:00Z</time>"))
         assertTrue(xml.contains("Tea &amp; &lt;Snacks&gt; &quot;Stop&quot;"))
         assertTrue(xml.contains("<desc>Distance 12.35 km, duration 1:02:03</desc>"))

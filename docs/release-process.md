@@ -59,7 +59,7 @@ Branch protection on `main` and `development` should require these checks (see [
 | PR checks | Release note | Into `development`: the pull request adds a new, valid note; renaming an existing note does not count. Dependabot and this repository's own `release/vX.Y.Z` and `main` branches are exempt, because they fold notes rather than add them. Into `main`: only a pull request titled `chore(release): X.Y.Z` whose tree is a prepared release, with no pending user-facing notes, a matching CHANGELOG heading and a free tag; anything else is told to target `development` |
 | PR checks | CLA | The pull request opener and every commit author and co-author (except the repository owner and verified GitHub bots) have signed the current `CLA.md` version and document SHA-256 on the `cla-signatures` branch; [CLA bot](../.github/workflows/cla-bot.yml) prompts unsigned contributors, records comment-based signatures, and re-runs failed `PR checks` runs |
 
-CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and Radr builds with 2.5.0.
+CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and RideHud builds with 2.5.0.
 
 Dependabot opens one grouped pull request per ecosystem each week (GitHub Actions, Gradle, npm), skipping releases younger than a week, and a security update whenever an alert has a fix. Both target the default branch, `development`, and ship with the next release; if a vulnerability cannot wait, ship its update as a [hotfix](#hotfixes) with a `security` note.
 

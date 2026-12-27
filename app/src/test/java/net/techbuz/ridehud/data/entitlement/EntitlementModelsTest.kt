@@ -12,7 +12,7 @@ class EntitlementModelsTest {
     @Test
     fun freeTierBlocksAllProOnlyFeatures() {
         val state = EntitlementState(
-            tier = RadrTier.FREE,
+            tier = RideHudTier.FREE,
             channel = DistributionChannel.FOSS,
             billingAvailable = false,
         )
@@ -28,7 +28,7 @@ class EntitlementModelsTest {
     @Test
     fun proSubscriptionUnlocksEveryProFeature() {
         val state = EntitlementState(
-            tier = RadrTier.PRO_SUBSCRIPTION,
+            tier = RideHudTier.PRO_SUBSCRIPTION,
             channel = DistributionChannel.PLAY,
             billingAvailable = true,
         )
@@ -42,7 +42,7 @@ class EntitlementModelsTest {
     @Test
     fun proLifetimeUnlocksOfflineProFeaturesOnly() {
         val state = EntitlementState(
-            tier = RadrTier.PRO_LIFETIME,
+            tier = RideHudTier.PRO_LIFETIME,
             channel = DistributionChannel.PLAY,
             billingAvailable = true,
         )

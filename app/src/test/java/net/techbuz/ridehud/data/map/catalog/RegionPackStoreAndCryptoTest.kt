@@ -3,7 +3,7 @@ package net.techbuz.ridehud.data.map.catalog
 import com.github.luben.zstd.ZstdOutputStream
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.map.OfflineRegionStore
 import net.techbuz.ridehud.data.map.RegionSource
 import net.techbuz.ridehud.offline.valhalla.ValhallaTileSource
@@ -91,7 +91,7 @@ class RegionPackStoreAndCryptoTest {
             tileContent = "valhalla-tile-v2",
             placesPayload = validSqliteBytes("v2-places"),
         )
-        val freeState = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false)
+        val freeState = EntitlementState(RideHudTier.FREE, DistributionChannel.FOSS, billingAvailable = false)
         assertTrue(store.checkUpdate(v2, freeState) is RegionUpdateStatus.UpdateAvailable)
 
         val installedV2 = store.installPackFromStaging(v2).getOrThrow()

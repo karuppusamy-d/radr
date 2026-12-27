@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
             // Provided exactly once at the root; screens read LocalAmbientModeManager.current.
             val ambientManager = legacyAmbientManager ?: rememberAmbientModeManager()
             CompositionLocalProvider(LocalAmbientModeManager provides ambientManager) {
-                RadrWearRoot(
+                RideHudWearRoot(
                     notificationsGranted = notificationsGranted,
                     isActivityResumed = isActivityResumed,
                     resumeGeneration = resumeGeneration,
@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val TAG = "RadrWearMain"
+        const val TAG = "RideHudWearMain"
         // Time for the HUD to come back once the screen is lit.
         const val HUD_RETURN_MS = 2_000L
     }
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
 private const val AUTO_PROMPT_SYNC_GRACE_MS = 2_000L
 
 @Composable
-private fun RadrWearRoot(
+private fun RideHudWearRoot(
     notificationsGranted: Boolean,
     isActivityResumed: Boolean,
     resumeGeneration: Int,

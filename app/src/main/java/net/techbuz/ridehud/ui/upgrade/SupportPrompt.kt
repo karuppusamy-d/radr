@@ -16,12 +16,12 @@ import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.ui.components.DialogText
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 
 // One question for all free features that ask for support, at most once each time the app is opened. A rider who continued free here or in Theme Studio has answered it for good.
-internal fun mayAskForSupport(access: EntitlementState, settings: RadrSettings, settingsLoaded: Boolean, riding: Boolean, askedAlready: Boolean): Boolean =
+internal fun mayAskForSupport(access: EntitlementState, settings: RideHudSettings, settingsLoaded: Boolean, riding: Boolean, askedAlready: Boolean): Boolean =
     settingsLoaded && !riding && !askedAlready && access.channel == DistributionChannel.PLAY && !access.isPro &&
         !settings.supportPromptAnswered && !settings.studioHonorUnlocked
 
@@ -29,7 +29,7 @@ internal fun mayAskForSupport(access: EntitlementState, settings: RadrSettings, 
 fun SupportPromptDialog(onSeePro: () -> Unit, onContinueFree: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(RadrIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        icon = { Icon(RideHudIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text(stringResource(R.string.studio_upgrade_title_support)) },
         text = { DialogText(stringResource(R.string.support_prompt_body)) },
         confirmButton = {

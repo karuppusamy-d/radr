@@ -62,18 +62,18 @@ import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.navigation.AudioTestState
 import net.techbuz.ridehud.ui.PhonePermissionState
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.WatchLinkStatus
 import net.techbuz.ridehud.ui.components.AvatarBadge
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.ChoiceGroup
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.StatRow
 import net.techbuz.ridehud.ui.components.SurfaceGroup
@@ -157,7 +157,7 @@ data class SettingsActions(
 @Composable
 fun SettingsScreen(
     sub: SettingsSub?,
-    settings: RadrSettings,
+    settings: RideHudSettings,
     isDarkTheme: Boolean,
     account: AccountSummary,
     watchLink: WatchLinkStatus,
@@ -185,7 +185,7 @@ fun SettingsScreen(
             navigationIcon = {
                 if (sub != null) {
                     IconButton(onClick = actions.onBack) {
-                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                        Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             },
@@ -214,7 +214,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsRoot(
-    settings: RadrSettings,
+    settings: RideHudSettings,
     isDarkTheme: Boolean,
     account: AccountSummary,
     watchLink: WatchLinkStatus,
@@ -226,7 +226,7 @@ private fun SettingsRoot(
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = account.title,
             subtitle = account.subtitle,
             leading = { AvatarBadge(account.initials, size = 44) },
@@ -235,10 +235,10 @@ private fun SettingsRoot(
         )
         actions.onOpenPlans?.let { open ->
             GroupDivider()
-            RadrListItem(
-                title = stringResource(R.string.brand_radr_pro),
+            RideHudListItem(
+                title = stringResource(R.string.brand_ridehud_pro),
                 subtitle = stringResource(R.string.settings_current_plan, diagnostics.planName),
-                leadingIcon = RadrIcons.Star,
+                leadingIcon = RideHudIcons.Star,
                 onClick = open,
             )
         }
@@ -246,14 +246,14 @@ private fun SettingsRoot(
 
     SectionHeading(stringResource(R.string.settings_section_maps_appearance))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_offline_maps),
             subtitle = if (diagnostics.regionCount == 0) {
                 stringResource(R.string.settings_offline_maps_none)
             } else {
                 pluralStringResource(R.plurals.settings_offline_maps_count, diagnostics.regionCount, diagnostics.regionCount)
             },
-            leadingIcon = RadrIcons.Download,
+            leadingIcon = RideHudIcons.Download,
             onClick = { actions.onOpenSub(SettingsSub.OFFLINE_MAPS) },
         )
         GroupDivider()
@@ -264,17 +264,17 @@ private fun SettingsRoot(
                 stringResource(R.string.settings_basemap_tile_server_fallback)
             }
         }
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_basemaps),
             subtitle = stringResource(R.string.settings_basemap_row_subtitle, basemapSubtitle),
-            leadingIcon = RadrIcons.Globe,
+            leadingIcon = RideHudIcons.Globe,
             onClick = { actions.onOpenSub(SettingsSub.BASEMAPS) },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_studio),
             subtitle = stringResource(R.string.settings_theme_studio_subtitle, diagnostics.phoneThemeLabel, diagnostics.watchThemeLabel),
-            leadingIcon = RadrIcons.Palette,
+            leadingIcon = RideHudIcons.Palette,
             onClick = actions.onOpenStudio,
             trailing = if (diagnostics.showProBadgeForStudio) {
                 { SyncBadge(stringResource(R.string.badge_pro), SyncTone.QUEUED) }
@@ -307,7 +307,7 @@ private fun SettingsRoot(
             ChoiceGroup(AppThemeMode.entries, settings.themeMode, actions.onThemeMode, label = { stringResource(it.titleRes()) })
         }
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_seed_color_title),
             subtitle = stringResource(R.string.settings_seed_color_subtitle),
             trailing = {
@@ -323,10 +323,10 @@ private fun SettingsRoot(
             },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_language_title),
             subtitle = currentLanguage.displayLabel(context),
-            leadingIcon = RadrIcons.Globe,
+            leadingIcon = RideHudIcons.Globe,
             onClick = { showLanguageDialog = true },
         )
     }
@@ -335,19 +335,19 @@ private fun SettingsRoot(
     SurfaceGroup {
         val units = stringResource(if (settings.unitSystem == UnitSystem.IMPERIAL) R.string.settings_units_imperial else R.string.settings_units_metric)
         val ttsState = stringResource(if (settings.ttsEnabled) R.string.common_on else R.string.common_off)
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_nav),
-            subtitle = stringResource(R.string.settings_nav_subtitle, RadrFormat.profile(context, settings.riderProfile), units, ttsState),
-            leadingIcon = RadrIcons.Navigation,
+            subtitle = stringResource(R.string.settings_nav_subtitle, RideHudFormat.profile(context, settings.riderProfile), units, ttsState),
+            leadingIcon = RideHudIcons.Navigation,
             onClick = { actions.onOpenSub(SettingsSub.NAV) },
         )
         GroupDivider()
         val freeRoamNote = stringResource(if (settings.watchFreeRoamMap) R.string.settings_free_roam_on else R.string.settings_free_roam_off)
         val watchName = watchLink.nodeName ?: stringResource(if (watchLink.checked) R.string.settings_watch_none else R.string.settings_watch_checking)
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_watch),
-            subtitle = stringResource(R.string.settings_watch_subtitle, RadrFormat.hudStyle(context, settings.hudStyle), freeRoamNote, watchName),
-            leadingIcon = RadrIcons.Watch,
+            subtitle = stringResource(R.string.settings_watch_subtitle, RideHudFormat.hudStyle(context, settings.hudStyle), freeRoamNote, watchName),
+            leadingIcon = RideHudIcons.Watch,
             onClick = { actions.onOpenSub(SettingsSub.WATCH) },
         )
     }
@@ -355,30 +355,30 @@ private fun SettingsRoot(
     SectionHeading(stringResource(R.string.settings_section_tools_advanced))
     SurfaceGroup {
         val replayState = stringResource(if (settings.developerReplayEnabled) R.string.common_on else R.string.common_off)
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_developer),
             subtitle = stringResource(R.string.settings_developer_subtitle, replayState),
-            leadingIcon = RadrIcons.Code,
+            leadingIcon = RideHudIcons.Code,
             onClick = { actions.onOpenSub(SettingsSub.DEVELOPER) },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_safety_notice_title),
             subtitle = stringResource(R.string.settings_safety_notice_subtitle),
-            leadingIcon = RadrIcons.Shield,
+            leadingIcon = RideHudIcons.Shield,
             onClick = actions.onShowSafetyNotice,
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_sub_attribution),
             subtitle = stringResource(R.string.settings_attribution_subtitle),
-            leadingIcon = RadrIcons.Info,
+            leadingIcon = RideHudIcons.Info,
             onClick = { actions.onOpenSub(SettingsSub.ATTRIBUTION) },
         )
     }
 
     Image(
-        painter = painterResource(R.drawable.ic_radr_apex),
+        painter = painterResource(R.drawable.ic_ridehud_apex),
         contentDescription = null,
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).wrapContentWidth()
             .size(36.dp).background(colorResource(R.color.apex_background), CircleShape),
@@ -458,7 +458,7 @@ private fun SelectionLabel(selected: Boolean, selectedText: String, idleText: St
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    RadrListItem(
+    RideHudListItem(
         title = title,
         subtitle = subtitle,
         onClick = { onChange(!checked) },
@@ -470,7 +470,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 private fun HelmetAudioTestRow(state: AudioTestState, onTest: (Boolean) -> Unit) {
     val stopTest by rememberUpdatedState { onTest(false) }
     DisposableEffect(Unit) { onDispose { stopTest() } }
-    RadrListItem(
+    RideHudListItem(
         title = stringResource(R.string.settings_audio_test_title),
         subtitle = stringResource(
             when (state) {
@@ -489,18 +489,18 @@ private fun HelmetAudioTestRow(state: AudioTestState, onTest: (Boolean) -> Unit)
 }
 
 @Composable
-private fun NavigationSettings(settings: RadrSettings, voiceTest: AudioTestState, actions: SettingsActions) {
+private fun NavigationSettings(settings: RideHudSettings, voiceTest: AudioTestState, actions: SettingsActions) {
     val activeLabel = stringResource(R.string.settings_selection_active)
     SectionHeading(stringResource(R.string.settings_nav_section_profile))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_profile_motorcycle_title),
             subtitle = stringResource(R.string.settings_profile_motorcycle_subtitle),
             onClick = { actions.onProfile(RiderProfile.MOTORCYCLE) },
             trailing = { SelectionLabel(settings.riderProfile == RiderProfile.MOTORCYCLE, activeLabel) },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_profile_bicycle_title),
             subtitle = stringResource(R.string.settings_profile_bicycle_subtitle),
             onClick = { actions.onProfile(RiderProfile.BICYCLE) },
@@ -510,7 +510,7 @@ private fun NavigationSettings(settings: RadrSettings, voiceTest: AudioTestState
 
     SectionHeading(stringResource(R.string.settings_nav_section_units_audio))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_distance_units_title),
             subtitle = stringResource(R.string.settings_distance_units_subtitle),
             trailing = {
@@ -608,7 +608,7 @@ private fun NavigationSettings(settings: RadrSettings, voiceTest: AudioTestState
 
 @Composable
 private fun WatchSettings(
-    settings: RadrSettings,
+    settings: RideHudSettings,
     watchLink: WatchLinkStatus,
     permissionState: PhonePermissionState,
     actions: SettingsActions,
@@ -628,7 +628,7 @@ private fun WatchSettings(
             Text(
                 text = stringResource(
                     when {
-                        watchLink.radrConfirmed -> R.string.settings_watch_status_confirmed
+                        watchLink.rideHudConfirmed -> R.string.settings_watch_status_confirmed
                         watchLink.connected -> R.string.settings_watch_status_paired
                         else -> R.string.settings_watch_status_install
                     },
@@ -654,14 +654,14 @@ private fun WatchSettings(
     val selectedLabel = stringResource(R.string.settings_selection_selected)
     val useLabel = stringResource(R.string.settings_selection_use)
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_watch_chase_title),
             subtitle = stringResource(R.string.settings_watch_chase_subtitle),
             onClick = { actions.onHudStyle(if (settings.camera3d) WatchHudStyle.CHASE_RADAR_3D else WatchHudStyle.CHASE_RADAR_2D) },
             trailing = { SelectionLabel(chase, selectedLabel, useLabel) },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_watch_turn_only_title),
             subtitle = stringResource(R.string.settings_watch_turn_only_subtitle),
             onClick = { actions.onHudStyle(WatchHudStyle.TURN_ONLY) },
@@ -697,7 +697,7 @@ private fun WatchSettings(
     val okLabel = stringResource(R.string.common_ok)
     val allowLabel = stringResource(R.string.settings_perm_allow)
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_perm_location_title),
             subtitle = stringResource(
                 when {
@@ -711,7 +711,7 @@ private fun WatchSettings(
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             GroupDivider()
-            RadrListItem(
+            RideHudListItem(
                 title = stringResource(R.string.settings_perm_notifications_title),
                 subtitle = stringResource(if (permissionState.notificationsGranted) R.string.settings_perm_granted else R.string.common_off),
                 onClick = actions.onRequestNotificationPermission,
@@ -719,7 +719,7 @@ private fun WatchSettings(
             )
         }
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_perm_battery_title),
             subtitle = stringResource(
                 if (permissionState.ignoringBatteryOptimizations) {
@@ -741,7 +741,7 @@ private fun WatchSettings(
 }
 
 @Composable
-private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagnostics, actions: SettingsActions) {
+private fun DeveloperSettings(settings: RideHudSettings, diagnostics: SettingsDiagnostics, actions: SettingsActions) {
     SectionHeading(stringResource(R.string.settings_dev_section_sim))
     SurfaceGroup {
         SwitchRow(
@@ -754,10 +754,10 @@ private fun DeveloperSettings(settings: RadrSettings, diagnostics: SettingsDiagn
 
     SectionHeading(stringResource(R.string.settings_dev_section_tools))
     SurfaceGroup {
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.settings_dev_import_gpx_title),
             subtitle = stringResource(R.string.settings_dev_import_gpx_subtitle),
-            leadingIcon = RadrIcons.Upload,
+            leadingIcon = RideHudIcons.Upload,
             onClick = actions.onImportGpx,
         )
     }
@@ -793,7 +793,7 @@ private val ATTRIBUTION_ROWS: List<Pair<Int, Int>> = listOf(
 )
 
 @Composable
-private fun AttributionScreen(settings: RadrSettings) {
+private fun AttributionScreen(settings: RideHudSettings) {
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ATTRIBUTION_ROWS.forEach { (labelRes, valueRes) ->

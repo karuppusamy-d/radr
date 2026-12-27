@@ -48,7 +48,7 @@ import net.techbuz.ridehud.domain.navigation.MAX_STOPS
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.stopLetter
 import net.techbuz.ridehud.domain.navigation.withStop
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import kotlin.math.roundToInt
 
 // The trip as the rider is rearranging it. Nothing is planned until Done, so any number of changes costs one request.
@@ -112,7 +112,7 @@ internal fun StopEditor(
     MapCard(modifier) {
         Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDiscard) { Icon(RadrIcons.Back, contentDescription = stringResource(R.string.stop_editor_cd_discard)) }
+                IconButton(onClick = onDiscard) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.stop_editor_cd_discard)) }
                 Text(stringResource(R.string.stop_editor_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
             }
             Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -161,9 +161,9 @@ internal fun StopEditor(
                                     }
                                 },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(RadrIcons.Grip, contentDescription = stringResource(R.string.stop_editor_cd_drag, label), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            ) { Icon(RideHudIcons.Grip, contentDescription = stringResource(R.string.stop_editor_cd_drag, label), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             IconButton(onClick = { onChange(draft.remove(index)) }, enabled = draft.canRemove) {
-                                Icon(RadrIcons.Close, contentDescription = stringResource(R.string.stop_editor_cd_remove, label), modifier = Modifier.size(20.dp))
+                                Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.stop_editor_cd_remove, label), modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -171,7 +171,7 @@ internal fun StopEditor(
             }
             if (draft.canAdd) {
                 TextButton(onClick = onAdd, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(RadrIcons.Plus, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(RideHudIcons.Plus, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(stringResource(R.string.place_action_add_stop), modifier = Modifier.padding(start = 10.dp))
                 }
             }

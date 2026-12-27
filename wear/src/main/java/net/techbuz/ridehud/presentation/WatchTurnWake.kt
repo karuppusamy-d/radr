@@ -72,7 +72,7 @@ internal fun WatchHudUiState.hasLostPosition(): Boolean =
 internal fun WatchHudUiState.isOffRoute(): Boolean =
     sessionState == SessionState.OFF_ROUTE || sessionState == SessionState.REROUTING
 
-// Whether lighting the screen would show Radr, and not the watch face or another app.
+// Whether lighting the screen would show RideHud, and not the watch face or another app.
 internal class HudPresence {
     private var started = false
     val inFront = MutableStateFlow(false)
@@ -122,7 +122,7 @@ internal class TurnScreenLock(private val acquire: () -> Unit, private val relea
         fun create(context: Context, onLit: () -> Unit): TurnScreenLock {
             val power = context.getSystemService(PowerManager::class.java)
             @Suppress("DEPRECATION")
-            val lock = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "radr:turn")
+            val lock = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "ridehud:turn")
                 .apply { setReferenceCounted(false) }
             return TurnScreenLock(
                 acquire = {

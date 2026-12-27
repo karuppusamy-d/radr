@@ -175,7 +175,7 @@
     <string name="trip_option_avoid_highways">Autobahnen meiden</string>
     <string name="trip_option_avoid_tolls">Maut meiden</string>
     <string name="trip_option_avoid_ferries">Fähren meiden</string>
-    <string name="trip_options_footer">Radr nutzt sie trotzdem, wenn es keinen anderen Weg gibt. Die Route aktualisiert sich beim Schließen.</string>
+    <string name="trip_options_footer">RideHud nutzt sie trotzdem, wenn es keinen anderen Weg gibt. Die Route aktualisiert sich beim Schließen.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">Änderungen verwerfen</string>
@@ -249,17 +249,17 @@
     <string name="map_prompt_waits_for_wifi">Du bist im Mobilfunknetz, daher wartet der Download auf Wi-Fi.</string>
     <string name="map_prompt_limit_title">Keine Offline-Karte für dieses Gebiet</string>
     <string name="map_prompt_limit_body_two">Du hast beide kostenlosen Regionen belegt. Lösche eine für Platz. Die Online-Karte funktioniert hier weiter.</string>
-    <string name="map_prompt_limit_body_two_with_pro">Du hast beide kostenlosen Regionen belegt. Lösche eine für Platz oder hol dir unbegrenzte Regionen mit Radr Pro. Die Online-Karte funktioniert hier weiter.</string>
+    <string name="map_prompt_limit_body_two_with_pro">Du hast beide kostenlosen Regionen belegt. Lösche eine für Platz oder hol dir unbegrenzte Regionen mit RideHud Pro. Die Online-Karte funktioniert hier weiter.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">Du hast deine %1$d kostenlose Region belegt. Lösche sie für Platz. Die Online-Karte funktioniert hier weiter.</item>
         <item quantity="other">Du hast alle %1$d kostenlosen Regionen belegt. Lösche eine für Platz. Die Online-Karte funktioniert hier weiter.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">Du hast deine %1$d kostenlose Region belegt. Lösche sie für Platz oder hol dir unbegrenzte Regionen mit Radr Pro. Die Online-Karte funktioniert hier weiter.</item>
-        <item quantity="other">Du hast alle %1$d kostenlosen Regionen belegt. Lösche eine für Platz oder hol dir unbegrenzte Regionen mit Radr Pro. Die Online-Karte funktioniert hier weiter.</item>
+        <item quantity="one">Du hast deine %1$d kostenlose Region belegt. Lösche sie für Platz oder hol dir unbegrenzte Regionen mit RideHud Pro. Die Online-Karte funktioniert hier weiter.</item>
+        <item quantity="other">Du hast alle %1$d kostenlosen Regionen belegt. Lösche eine für Platz oder hol dir unbegrenzte Regionen mit RideHud Pro. Die Online-Karte funktioniert hier weiter.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Karten verwalten</string>
-    <string name="map_prompt_action_see_pro">Radr Pro ansehen</string>
+    <string name="map_prompt_action_see_pro">RideHud Pro ansehen</string>
     <string name="map_prompt_action_hide">Ausblenden</string>
     <string name="map_prompt_action_not_now">Jetzt nicht</string>
     <string name="map_prompt_action_dont_remind">Nicht mehr erinnern</string>
@@ -386,6 +386,6 @@
     <string name="where_am_i_age">Vor %1$s aktualisiert</string>
     <string name="where_am_i_stale">Alte Position. Du könntest seitdem weitergefahren sein.</string>
     <string name="where_am_i_waiting">Warte auf eine GPS-Position. Freier Himmel hilft.</string>
-    <string name="where_am_i_private">Radr sendet das an niemanden. Es verlässt dein Handy nur, wenn du es teilst.</string>
+    <string name="where_am_i_private">RideHud sendet das an niemanden. Es verlässt dein Handy nur, wenn du es teilst.</string>
     <string name="where_am_i_message">Meine Position: %1$s\n%2$s\nErfasst: %3$s\n%4$s</string>
 </resources>

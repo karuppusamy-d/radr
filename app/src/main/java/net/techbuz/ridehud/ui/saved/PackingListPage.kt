@@ -35,13 +35,13 @@ import net.techbuz.ridehud.data.packing.PackingItem
 import net.techbuz.ridehud.data.packing.PackingKind
 import net.techbuz.ridehud.data.packing.PackingListStore
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.TextWithTrailing
 
@@ -59,7 +59,7 @@ data class PackingActions(
 @Composable
 internal fun packingProgress(items: List<PackingItem>): String {
     val locale = AppLocales.effectiveLocale(LocalContext.current)
-    return stringResource(R.string.packing_progress, RadrFormat.formatInt(items.count { it.checked }, locale), RadrFormat.formatInt(items.size, locale))
+    return stringResource(R.string.packing_progress, RideHudFormat.formatInt(items.count { it.checked }, locale), RideHudFormat.formatInt(items.size, locale))
 }
 
 @Composable
@@ -104,7 +104,7 @@ internal fun PackingListPage(
             items.forEachIndexed { index, item ->
                 if (index > 0) GroupDivider()
                 val name = item.name(context)
-                RadrListItem(
+                RideHudListItem(
                     title = name,
                     // The whole row is the check box, so TalkBack must read it as one.
                     modifier = Modifier.semantics {
@@ -115,14 +115,14 @@ internal fun PackingListPage(
                     onClick = { change { actions.onCheck(kind, item.id, !item.checked) } }.takeUnless { locked },
                     trailing = {
                         IconButton(onClick = { editingId = item.id }, enabled = !locked) {
-                            Icon(RadrIcons.Edit, contentDescription = stringResource(R.string.packing_cd_edit, name))
+                            Icon(RideHudIcons.Edit, contentDescription = stringResource(R.string.packing_cd_edit, name))
                         }
                     },
                 )
             }
         }
         if (items.size >= PackingListStore.MAX_ITEMS) {
-            Text(stringResource(R.string.packing_full, RadrFormat.formatInt(PackingListStore.MAX_ITEMS, AppLocales.effectiveLocale(context))), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.packing_full, RideHudFormat.formatInt(PackingListStore.MAX_ITEMS, AppLocales.effectiveLocale(context))), style = MaterialTheme.typography.bodySmall)
         } else {
             TextWithTrailing(
                 trailing = { TextButton(onClick = ::add, enabled = !locked && typed.isNotBlank()) { Text(stringResource(R.string.journal_tag_add)) } },

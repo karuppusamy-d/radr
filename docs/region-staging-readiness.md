@@ -1,6 +1,6 @@
 # Region Pack Infrastructure and Staging Operational Readiness
 
-Last updated: 2026-12-23. This runbook covers operational readiness for Radr's region pack build pipeline, isolated staging verification, launch catalog maintenance, private R2 access, Android offline verification, blockers, and cost drivers. It complements [`docs/region-builder-pipeline.md`](region-builder-pipeline.md), [`docs/backend-proxy.md`](backend-proxy.md), [`docs/region-catalog-downloader.md`](region-catalog-downloader.md), [`docs/github-workflows-infra.md`](github-workflows-infra.md), and [`tools/region-builder/infra/README.md`](../tools/region-builder/infra/README.md).
+Last updated: 2026-12-23. This runbook covers operational readiness for RideHud's region pack build pipeline, isolated staging verification, launch catalog maintenance, private R2 access, Android offline verification, blockers, and cost drivers. It complements [`docs/region-builder-pipeline.md`](region-builder-pipeline.md), [`docs/backend-proxy.md`](backend-proxy.md), [`docs/region-catalog-downloader.md`](region-catalog-downloader.md), [`docs/github-workflows-infra.md`](github-workflows-infra.md), and [`tools/region-builder/infra/README.md`](../tools/region-builder/infra/README.md).
 
 No live cloud operations, uploads, spending, or deployments are executed until explicitly approved. Keep the launch catalog and isolated staging completely separate.
 

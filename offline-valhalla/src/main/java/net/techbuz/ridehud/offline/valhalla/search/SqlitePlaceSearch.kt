@@ -311,7 +311,7 @@ class SqlitePlaceSearch(
         try {
             // Other drivers cannot open read-only, so refuse writes on the connection instead.
             if (driver !is BundledSQLiteDriver) connection.prepare("PRAGMA query_only = ON").use { it.step() }
-            // Check application_id first so non-Radr SQLite databases fail as InvalidDatabase rather than UnsupportedSchema.
+            // Check application_id first so non-RideHud SQLite databases fail as InvalidDatabase rather than UnsupportedSchema.
             val appId = connection.prepare("PRAGMA application_id").use { if (it.step()) it.getLong(0) else 0L }
             if (appId != PlacesSchema.APPLICATION_ID) {
                 throw PlaceSearchException.InvalidDatabase(

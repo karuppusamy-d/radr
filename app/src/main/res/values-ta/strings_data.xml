@@ -8,7 +8,7 @@
 
     <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
 
-    <string name="account_cloud_unconfigured">இந்தப் பதிப்பில் கிளவுட் ஒத்திசைவு அமைக்கப்படவில்லை. Radr அனைத்தையும் இந்தச் சாதனத்திலேயே வைத்திருக்கும்.</string>
+    <string name="account_cloud_unconfigured">இந்தப் பதிப்பில் கிளவுட் ஒத்திசைவு அமைக்கப்படவில்லை. RideHud அனைத்தையும் இந்தச் சாதனத்திலேயே வைத்திருக்கும்.</string>
     <string name="account_invalid_email">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்</string>
     <string name="account_weak_password">கடவுச்சொல் குறைந்தது 6 எழுத்துகளாக இருக்க வேண்டும்</string>
     <string name="account_sign_in_first">இந்தச் சாதனத்தை ஒத்திசைக்க உள்நுழையவும்</string>
@@ -19,12 +19,12 @@
     <string name="account_email_not_verified_yet">மின்னஞ்சல் இன்னும் சரிபார்க்கப்படவில்லை. %1$s இல் உள்ள இணைப்பைத் திறந்து மீண்டும் தட்டவும்.</string>
     <string name="account_your_email">உங்கள் மின்னஞ்சல்</string>
     <string name="account_email_verified">%1$s சரிபார்க்கப்பட்டது! உங்கள் மின்னஞ்சல் மற்றும் கடவுச்சொல் மூலம் உள்நுழையவும்.</string>
-    <string name="account_password_reset_sent">%1$s க்கு மீட்டமைப்பு மின்னஞ்சல் அனுப்பப்பட்டது. Radr க்குத் திரும்ப இணைப்பைத் திறக்கவும் அல்லது கீழே இணைப்பை/குறியீட்டை ஒட்டவும்.</string>
+    <string name="account_password_reset_sent">%1$s க்கு மீட்டமைப்பு மின்னஞ்சல் அனுப்பப்பட்டது. RideHud க்குத் திரும்ப இணைப்பைத் திறக்கவும் அல்லது கீழே இணைப்பை/குறியீட்டை ஒட்டவும்.</string>
     <string name="account_password_updated">கடவுச்சொல் புதுப்பிக்கப்பட்டது! புதிய கடவுச்சொல்லுடன் உள்நுழையவும்.</string>
     <string name="account_verification_link_sent">%1$s க்கு சரிபார்ப்பு இணைப்பை அனுப்பியுள்ளோம். உள்நுழைவதை முடிக்க மின்னஞ்சலைச் சரிபார்க்கவும்.</string>
     <string name="account_verify_before_signin">உள்நுழைவதற்கு முன் %1$s ஐச் சரிபார்க்கவும். கீழே சரிபார்ப்பு மின்னஞ்சலை மீண்டும் அனுப்பலாம்.</string>
 
-    <string name="firebase_not_configured">இந்தப் பதிப்பில் Firebase Auth அமைக்கப்படவில்லை (FIREBASE_WEB_API_KEY இல்லை). ஆஃப்லைனில் Radr ஐப் பயன்படுத்த விருந்தினராகத் தொடரவும்.</string>
+    <string name="firebase_not_configured">இந்தப் பதிப்பில் Firebase Auth அமைக்கப்படவில்லை (FIREBASE_WEB_API_KEY இல்லை). ஆஃப்லைனில் RideHud ஐப் பயன்படுத்த விருந்தினராகத் தொடரவும்.</string>
     <string name="firebase_google_not_configured">இந்தப் பதிப்பில் Google உள்நுழைவு அமைக்கப்படவில்லை (FIREBASE_GOOGLE_WEB_CLIENT_ID இல்லை). மின்னஞ்சல் உள்நுழைவு அல்லது விருந்தினர் பயன்முறையைப் பயன்படுத்தவும்.</string>
     <string name="firebase_network_error">Firebase Auth உடன் தொடர்பு கொள்ள முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்க்கவும் அல்லது விருந்தினராகத் தொடரவும்.</string>
     <string name="firebase_generic_auth_error">அங்கீகாரம் தோல்வியடைந்தது. உங்கள் விவரங்களைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
@@ -134,14 +134,14 @@
 
     <!-- Region catalog and downloads -->
     <string name="region_catalog_unconfigured">இந்தப் பதிப்பில் பகுதிப் பதிவிறக்க சேவையகம் அமைக்கப்படவில்லை. நீங்கள் இன்னும் .pmtiles ஐக் கைமுறையாக இறக்குமதி செய்யலாம்.</string>
-    <string name="region_catalog_pro_updates">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு Radr Pro தேவை (HTTP %1$d)</string>
+    <string name="region_catalog_pro_updates">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு RideHud Pro தேவை (HTTP %1$d)</string>
     <string name="region_catalog_quota_reached">சேவையகத்தில் பகுதிப் பதிவிறக்க வரம்பை எட்டிவிட்டது (HTTP %1$d)</string>
     <string name="region_catalog_http_failed">பகுதிப் பட்டியல் கோரிக்கை தோல்வியடைந்தது (HTTP %1$d)</string>
     <plurals name="region_download_quota_gate">
-        <item quantity="one">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்பு கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது Radr Pro க்கு மேம்படுத்தவும்.</item>
-        <item quantity="other">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்புகள் கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது Radr Pro க்கு மேம்படுத்தவும்.</item>
+        <item quantity="one">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்பு கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது RideHud Pro க்கு மேம்படுத்தவும்.</item>
+        <item quantity="other">இலவசத் திட்டத்தில் அதிகபட்சம் %1$d பகுதித் தொகுப்புகள் கிடைக்கும். வரம்பற்ற பகுதிகளுக்கு ஒரு தொகுப்பை நீக்கவும் அல்லது RideHud Pro க்கு மேம்படுத்தவும்.</item>
     </plurals>
-    <string name="region_download_update_locked">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு Radr Pro தேவை. உங்கள் அடுத்த இலவச காலாண்டுப் புதுப்பிப்பு %1$s அன்று திறக்கும்.</string>
+    <string name="region_download_update_locked">மாதாந்திர வரைபடப் புதுப்பிப்புகளுக்கு RideHud Pro தேவை. உங்கள் அடுத்த இலவச காலாண்டுப் புதுப்பிப்பு %1$s அன்று திறக்கும்.</string>
     <string name="region_download_insufficient_storage">%1$s க்குப் போதிய சேமிப்பிடம் இல்லை (%2$s தேவை, %3$s காலியாக உள்ளது).</string>
     <string name="region_download_failed">பதிவிறக்கம் தோல்வியடைந்தது</string>
     <string name="region_download_missing_manifest">பகுதி மேனிஃபெஸ்ட் தரவு இல்லை</string>
@@ -161,7 +161,7 @@
     <string name="saved_list_pit_stops">இடைநிறுத்தங்கள்</string>
 
     <!-- GPX codec -->
-    <string name="gpx_default_ride_name">Radr பயணம்</string>
+    <string name="gpx_default_ride_name">RideHud பயணம்</string>
     <string name="gpx_error_too_large">GPX கோப்பு 8 MB ஐ விடப் பெரியது</string>
     <string name="gpx_error_doctype">DOCTYPE கொண்ட GPX கோப்புகள் ஆதரிக்கப்படவில்லை</string>
     <string name="gpx_error_not_gpx">இது GPX கோப்பு அல்ல</string>

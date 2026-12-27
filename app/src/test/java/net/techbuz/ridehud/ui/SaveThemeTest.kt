@@ -1,7 +1,7 @@
 package net.techbuz.ridehud.ui
 
 import android.os.Looper
-import net.techbuz.ridehud.navigation.TestRadrApplication
+import net.techbuz.ridehud.navigation.TestRideHudApplication
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -14,9 +14,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = TestRadrApplication::class)
+@Config(sdk = [36], application = TestRideHudApplication::class)
 class SaveThemeTest {
-    private val app get() = RuntimeEnvironment.getApplication() as TestRadrApplication
+    private val app get() = RuntimeEnvironment.getApplication() as TestRideHudApplication
     private val themes get() = runBlocking { app.container.themeStudioRepository.state.first().customThemes }
 
     private fun await(condition: () -> Boolean) {
@@ -30,7 +30,7 @@ class SaveThemeTest {
 
     @Test
     fun theEditorHearsOnlyOfASaveThatWorked() {
-        val screen = RadrAppViewModel(app)
+        val screen = RideHudAppViewModel(app)
         var closed = 0
         // This theme was deleted while its colours were being edited, so the save has nowhere to go.
         screen.saveThemeChanges(ThemeCatalog.DEFAULT.copy(id = "CUSTOM_GONE", label = "Gone")) { closed += 10 }

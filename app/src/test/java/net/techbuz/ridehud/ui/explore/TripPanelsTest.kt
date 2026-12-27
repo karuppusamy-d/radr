@@ -4,13 +4,13 @@ import android.app.Application
 import android.content.Context
 import net.techbuz.ridehud.data.navigation.LineOffset
 import net.techbuz.ridehud.data.navigation.NearbyResult
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.MAX_STOPS
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.SearchResult
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import org.junit.Assert.assertEquals
@@ -76,20 +76,20 @@ class TripPanelsTest {
         val here = GeoPoint(13.0, 80.2)
         val place = GeoPoint(13.1, 80.2)
         assertEquals("On your route", placeDistance(context, place, 12.0, here, metric))
-        assertEquals("${RadrFormat.distance(context, 400, metric)} from your route", placeDistance(context, place, 400.0, here, metric))
+        assertEquals("${RideHudFormat.distance(context, 400, metric)} from your route", placeDistance(context, place, 400.0, here, metric))
         assertTrue(placeDistance(context, place, null, here, metric)!!.endsWith(" away in a straight line"))
         assertNull(placeDistance(context, place, null, null, metric))
         assertNull(placeDistance(context, null, null, here, metric))
         val result = SearchResult("1", "Pump", "Fuel - 1 km (offline)", place)
         assertEquals("Fuel - 1 km (offline)", nearbySubtitle(context, NearbyResult(result), metric))
-        assertEquals("On your route, ${RadrFormat.distance(context, 2_000, metric)} ahead", nearbySubtitle(context, NearbyResult(result, LineOffset(5.0, 2_000.0)), metric))
+        assertEquals("On your route, ${RideHudFormat.distance(context, 2_000, metric)} ahead", nearbySubtitle(context, NearbyResult(result, LineOffset(5.0, 2_000.0)), metric))
     }
 
     @Test
-    fun theRideBarWaitsForTheFirstPosition() = assertNull(rideSummary(context, null, RadrSettings(), 0))
+    fun theRideBarWaitsForTheFirstPosition() = assertNull(rideSummary(context, null, RideHudSettings(), 0))
 
     @Test
     fun longRidesAreShownInHours() {
-        assertEquals(listOf("59 min", "1 hr", "2 hr 5 min"), listOf(59, 60, 125).map { RadrFormat.duration(context, it) })
+        assertEquals(listOf("59 min", "1 hr", "2 hr 5 min"), listOf(59, 60, 125).map { RideHudFormat.duration(context, it) })
     }
 }

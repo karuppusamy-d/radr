@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.sp
 private val LatinTypography = Typography().let { it.copy(titleLarge = it.titleLarge.copy(fontWeight = FontWeight.Bold)) }.mapStyles { it.copy(hyphens = Hyphens.Auto) }
 
 // Material's spacing is drawn for Latin letters: tracking pulls joined scripts apart, and marks above and below the line need more height.
-fun radrTypography(language: String): Typography = when (language) {
+fun rideHudTypography(language: String): Typography = when (language) {
     "ta", "hi" -> LatinTypography.mapStyles { it.copy(letterSpacing = 0.sp, lineHeight = it.lineHeight.atLeast(it.fontSize * INDIC_LINE_HEIGHT)) }
     "ja", "ko" -> LatinTypography.mapStyles { it.copy(letterSpacing = 0.sp) }
     else -> LatinTypography

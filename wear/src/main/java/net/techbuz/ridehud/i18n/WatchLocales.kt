@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 object WatchLocales {
-    private const val PREFS_NAME = "radr_wear_locale"
+    private const val PREFS_NAME = "ridehud_wear_locale"
     private const val KEY_LANGUAGE_TAG = "language_tag"
     val SUPPORTED_TAGS: Set<String> = setOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
 

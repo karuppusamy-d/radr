@@ -1,8 +1,8 @@
-# Radr Pro plans and motorcycle ride styles
+# RideHud Pro plans and motorcycle ride styles
 
 ## Using the app
 
-On Play builds, Settings > Radr Pro shows the current plan and compares Lifetime Offline and subscription benefits. The same dialog opens from Offline Maps on Free, from locked motorcycle styles in Explore and from the existing Theme Studio prompt. Closing it returns to the original screen or prompt. If the repository grants Studio access while that prompt is open, the app opens Studio directly.
+On Play builds, Settings > RideHud Pro shows the current plan and compares Lifetime Offline and subscription benefits. The same dialog opens from Offline Maps on Free, from locked motorcycle styles in Explore and from the existing Theme Studio prompt. Closing it returns to the original screen or prompt. If the repository grants Studio access while that prompt is open, the app opens Studio directly.
 
 Free riders can still select **Continue without upgrading**. This stores only the local Studio honor preference. It has no effect on routing, regional pack limits or account state. FOSS keeps this option, omits store actions and hides locked ride styles. No account or store is required for local navigation.
 
@@ -31,7 +31,7 @@ Both Valhalla paths send the [same typed preferences](../offline-valhalla/src/ma
 
 ## Play integration
 
-[UpgradeUiState](../app/src/main/java/net/techbuz/ridehud/ui/upgrade/UpgradeUiState.kt) is the input to `RadrApp(upgrade = ...)`. Until the M6B controller is connected, Play shows an unavailable message with no purchase or restore action. FOSS never needs the controller.
+[UpgradeUiState](../app/src/main/java/net/techbuz/ridehud/ui/upgrade/UpgradeUiState.kt) is the input to `RideHudApp(upgrade = ...)`. Until the M6B controller is connected, Play shows an unavailable message with no purchase or restore action. FOSS never needs the controller.
 
 - Bind `EntitlementRepository.purchases` at the activity UI boundary. A null controller uses the default empty state. Provide `onLoadOffers` to fetch `offers()` on opening the dialog or refreshing prices. Set `loading` while fetching and clear stale options on failure.
 - For each returned `StoreOffer`, use `UpgradeOption(offer.tier, offer.formattedPrice, offer.billingPeriod)` with an action that launches `purchase(activity, offer)` on the exact offer, preserving its product and base plan. The UI accepts one-time Lifetime offers and subscriptions with a single positive ISO day, week, month or year interval. It hides incomplete prices, unsupported periods and already owned benefits.

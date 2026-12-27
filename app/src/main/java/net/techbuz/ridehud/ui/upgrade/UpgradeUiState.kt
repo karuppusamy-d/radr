@@ -6,7 +6,7 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 
 enum class BillingUnit { DAY, WEEK, MONTH, YEAR }
 
@@ -17,7 +17,7 @@ sealed interface BillingTerms {
 
 // The purchase closure captures the exact store offer, including its base plan. Never look it up by price or tier.
 data class UpgradeOption(
-    val tier: RadrTier,
+    val tier: RideHudTier,
     val formattedPrice: String,
     val billingPeriod: String?,
     val onPurchase: () -> Unit,
@@ -26,9 +26,9 @@ data class UpgradeOption(
         get() {
             if (formattedPrice.isBlank()) return null
             return when (tier) {
-                RadrTier.FREE -> null
-                RadrTier.PRO_LIFETIME -> if (billingPeriod == null) BillingTerms.Once else null
-                RadrTier.PRO_SUBSCRIPTION -> {
+                RideHudTier.FREE -> null
+                RideHudTier.PRO_LIFETIME -> if (billingPeriod == null) BillingTerms.Once else null
+                RideHudTier.PRO_SUBSCRIPTION -> {
                     val period = billingPeriod?.let { PERIOD.matchEntire(it) } ?: return null
                     val count = period.groupValues[1].toIntOrNull() ?: return null
                     val unit = when (period.groupValues[2]) {
@@ -88,9 +88,9 @@ data class UpgradeUiState(
         }
         val eligible = options.filter { option ->
             option.billingTerms != null && when (option.tier) {
-                RadrTier.FREE -> false
-                RadrTier.PRO_LIFETIME -> !access.hasAccess(ProFeature.CURVY_SCENIC_ROUTING)
-                RadrTier.PRO_SUBSCRIPTION -> !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
+                RideHudTier.FREE -> false
+                RideHudTier.PRO_LIFETIME -> !access.hasAccess(ProFeature.CURVY_SCENIC_ROUTING)
+                RideHudTier.PRO_SUBSCRIPTION -> !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
             }
         }
         val missing = eligible.isEmpty() && !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
@@ -101,13 +101,13 @@ data class UpgradeUiState(
     }
 }
 
-// Kept temporarily for callers outside ui/upgrade until they switch to RadrTier.planNameRes().
-@Deprecated("Use RadrTier.planNameRes() with stringResource().")
-internal val RadrTier.planName: String
+// Kept temporarily for callers outside ui/upgrade until they switch to RideHudTier.planNameRes().
+@Deprecated("Use RideHudTier.planNameRes() with stringResource().")
+internal val RideHudTier.planName: String
     get() = when (this) {
-        RadrTier.FREE -> "Free"
-        RadrTier.PRO_LIFETIME -> "Lifetime Offline"
-        RadrTier.PRO_SUBSCRIPTION -> "Pro subscription"
+        RideHudTier.FREE -> "Free"
+        RideHudTier.PRO_LIFETIME -> "Lifetime Offline"
+        RideHudTier.PRO_SUBSCRIPTION -> "Pro subscription"
     }
 
 internal fun EntitlementState.canEnterStudio(honorUnlocked: Boolean): Boolean =

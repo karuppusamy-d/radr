@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.gpx.GpxDocument
 import net.techbuz.ridehud.data.gpx.GpxWaypoint
 import net.techbuz.ridehud.data.map.MapBounds
@@ -38,7 +38,7 @@ import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.data.share.SharedPoint
@@ -252,7 +252,7 @@ class ExploreScreenTest {
         compose.setContent {
             ExploreScreen(
                 riding(place).copy(
-                    settings = RadrSettings(batterySaverDelay = BatterySaverDelay.SECONDS_15),
+                    settings = RideHudSettings(batterySaverDelay = BatterySaverDelay.SECONDS_15),
                     isMotionLocked = locked,
                     batterySaverActive = dim,
                     lockedPromptTick = promptTick,
@@ -465,11 +465,11 @@ class ExploreScreenTest {
     }
 
     private fun state(place: SelectedPlace?) = ExploreUiState(
-        settings = RadrSettings(),
+        settings = RideHudSettings(),
         spec = MapRenderSpec(ThemeStudioState().phoneActiveTokens, emptySet(), MapBaseStyle.OLED_STEALTH, camera3d = false),
         studio = ThemeStudioState(),
         watch = WatchPresence.NEVER,
-        entitlement = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true),
+        entitlement = EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true),
         showProBadgeForStudio = false,
         regionFiles = null,
         plan = plan,

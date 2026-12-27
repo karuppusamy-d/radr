@@ -46,7 +46,7 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.map.InstalledRegion
 import net.techbuz.ridehud.data.map.RegionSource
 import net.techbuz.ridehud.data.map.catalog.RegionCatalog
@@ -58,11 +58,11 @@ import net.techbuz.ridehud.data.map.catalog.RegionUpdateStatus
 import net.techbuz.ridehud.data.map.download.RegionDownloadProgress
 import net.techbuz.ridehud.data.map.download.RegionDownloadStatus
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.GroupDivider
-import net.techbuz.ridehud.ui.components.RadrIcons
-import net.techbuz.ridehud.ui.components.RadrListItem
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.SyncBadge
@@ -80,7 +80,7 @@ data class OfflineMapsUiState(
     val catalogLoading: Boolean = false,
     val downloads: Map<String, RegionDownloadProgress> = emptyMap(),
     val entitlement: EntitlementState = EntitlementState(
-        tier = RadrTier.FREE,
+        tier = RideHudTier.FREE,
         channel = DistributionChannel.FOSS,
         billingAvailable = false,
     ),
@@ -219,10 +219,10 @@ fun OfflineMapsContent(
                 RegionUpdateStatus.UpToDate
             }
             val subtitle = buildInstalledRegionSubtitle(context, region, updateStatus)
-            RadrListItem(
+            RideHudListItem(
                 title = region.displayName,
                 subtitle = subtitle,
-                leadingIcon = if (region.source == RegionSource.CATALOG_PACK) RadrIcons.Database else RadrIcons.Map,
+                leadingIcon = if (region.source == RegionSource.CATALOG_PACK) RideHudIcons.Database else RideHudIcons.Map,
                 trailing = {
                     if (catalogEntry != null && updateStatus is RegionUpdateStatus.UpdateAvailable) {
                         FilledTonalButton(
@@ -234,7 +234,7 @@ fun OfflineMapsContent(
                     }
                     IconButton(onClick = { confirmDelete = region }) {
                         Icon(
-                            RadrIcons.Trash,
+                            RideHudIcons.Trash,
                             contentDescription = stringResource(R.string.offline_delete_cd, region.displayName),
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -315,11 +315,11 @@ private fun StorageAndPlanCard(
                     if (freeBytes > 0) {
                         stringResource(
                             R.string.offline_storage_used_and_free,
-                            RadrFormat.storage(context, totalBytes),
-                            RadrFormat.storage(context, freeBytes),
+                            RideHudFormat.storage(context, totalBytes),
+                            RideHudFormat.storage(context, freeBytes),
                         )
                     } else {
-                        stringResource(R.string.offline_storage_used, RadrFormat.storage(context, totalBytes))
+                        stringResource(R.string.offline_storage_used, RideHudFormat.storage(context, totalBytes))
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -353,19 +353,19 @@ private fun StorageAndPlanCard(
             )
         }
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.offline_wifi_only_title),
             subtitle = stringResource(R.string.offline_wifi_only_subtitle),
-            leadingIcon = RadrIcons.Cloud,
+            leadingIcon = RideHudIcons.Cloud,
             trailing = {
                 Switch(checked = wifiOnlyDownloads, onCheckedChange = onWifiOnlyDownloads)
             },
         )
         GroupDivider()
-        RadrListItem(
+        RideHudListItem(
             title = stringResource(R.string.offline_suggest_maps_title),
             subtitle = suggestMapsSubtitle,
-            leadingIcon = RadrIcons.Download,
+            leadingIcon = RideHudIcons.Download,
             trailing = {
                 Switch(checked = suggestMaps, onCheckedChange = onSuggestMaps)
             },
@@ -397,14 +397,14 @@ private fun DownloadProgressRow(
                     RegionDownloadStatus.DOWNLOADING,
                     -> {
                         IconButton(onClick = { actions.onPauseDownload(progress.regionId) }) {
-                            Icon(RadrIcons.Pause, contentDescription = stringResource(R.string.offline_pause_cd, progress.displayName))
+                            Icon(RideHudIcons.Pause, contentDescription = stringResource(R.string.offline_pause_cd, progress.displayName))
                         }
                     }
 
                     RegionDownloadStatus.PAUSED -> {
                         IconButton(onClick = { actions.onResumeDownload(progress.regionId, entry) }) {
                             Icon(
-                                RadrIcons.Play,
+                                RideHudIcons.Play,
                                 contentDescription = stringResource(R.string.offline_resume_cd, progress.displayName),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -414,7 +414,7 @@ private fun DownloadProgressRow(
                     RegionDownloadStatus.FAILED -> {
                         IconButton(onClick = { actions.onRetryDownload(progress.regionId, entry) }) {
                             Icon(
-                                RadrIcons.Refresh,
+                                RideHudIcons.Refresh,
                                 contentDescription = stringResource(R.string.offline_retry_cd, progress.displayName),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -429,7 +429,7 @@ private fun DownloadProgressRow(
                 }
                 IconButton(onClick = { actions.onCancelDownload(progress.regionId) }) {
                     Icon(
-                        RadrIcons.Close,
+                        RideHudIcons.Close,
                         contentDescription = stringResource(R.string.offline_cancel_cd, progress.displayName),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -451,8 +451,8 @@ private fun DownloadProgressRow(
             Text(
                 stringResource(
                     R.string.offline_bytes_progress,
-                    RadrFormat.storage(context, progress.downloadedBytes),
-                    RadrFormat.storage(context, progress.totalBytes),
+                    RideHudFormat.storage(context, progress.downloadedBytes),
+                    RideHudFormat.storage(context, progress.totalBytes),
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,7 +519,7 @@ private fun RegionalCatalogSection(
         SectionHeading(stringResource(R.string.offline_section_catalog), Modifier.weight(1f))
         IconButton(onClick = actions.onRefreshCatalog, enabled = !catalogLoading) {
             Icon(
-                RadrIcons.Refresh,
+                RideHudIcons.Refresh,
                 contentDescription = stringResource(R.string.offline_refresh_catalog_cd),
                 modifier = Modifier.size(18.dp),
             )
@@ -532,12 +532,12 @@ private fun RegionalCatalogSection(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         placeholder = { Text(stringResource(R.string.offline_filter_placeholder)) },
-        leadingIcon = { Icon(RadrIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(RideHudIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
         trailingIcon = if (filterQuery.isNotEmpty()) {
             {
                 IconButton(onClick = { filterQuery = "" }) {
                     Icon(
-                        RadrIcons.Close,
+                        RideHudIcons.Close,
                         contentDescription = stringResource(R.string.offline_clear_filter_cd),
                         modifier = Modifier.size(16.dp),
                     )
@@ -608,8 +608,8 @@ private fun RegionalCatalogSection(
                 val shortDate = RegionDates.formatShortDate(entry.buildDate)
                 val baseSubtitle = stringResource(
                     R.string.offline_catalog_entry_subtitle,
-                    RadrFormat.storage(context, entry.resolvedDownloadBytes),
-                    RadrFormat.storage(context, entry.resolvedInstallBytes),
+                    RideHudFormat.storage(context, entry.resolvedDownloadBytes),
+                    RideHudFormat.storage(context, entry.resolvedInstallBytes),
                     shortDate,
                 )
                 val subtitle = when (updateStatus) {
@@ -620,10 +620,10 @@ private fun RegionalCatalogSection(
                     )
                     else -> baseSubtitle
                 }
-                RadrListItem(
+                RideHudListItem(
                     title = entry.displayName,
                     subtitle = subtitle,
-                    leadingIcon = RadrIcons.Globe,
+                    leadingIcon = RideHudIcons.Globe,
                     trailing = {
                         when {
                             download != null -> {
@@ -666,7 +666,7 @@ private fun RegionalCatalogSection(
                             else -> {
                                 IconButton(onClick = { actions.onDownloadRegion(entry) }) {
                                     Icon(
-                                        RadrIcons.Download,
+                                        RideHudIcons.Download,
                                         contentDescription = stringResource(R.string.offline_download_cd, entry.displayName),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
@@ -681,7 +681,7 @@ private fun RegionalCatalogSection(
 }
 
 private fun buildInstalledRegionSubtitle(context: Context, region: InstalledRegion, updateStatus: RegionUpdateStatus): String {
-    val size = RadrFormat.storage(context, region.sizeBytes)
+    val size = RideHudFormat.storage(context, region.sizeBytes)
     if (region.source != RegionSource.CATALOG_PACK) {
         return context.getString(R.string.offline_installed_manual_subtitle, size)
     }

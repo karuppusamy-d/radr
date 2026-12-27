@@ -9,46 +9,46 @@ import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.OPENFREEMAP_ATTRIBUTION
 import net.techbuz.ridehud.data.settings.TileServerKind
-import net.techbuz.ridehud.map.RadrMapLayers.BACKGROUND
-import net.techbuz.ridehud.map.RadrMapLayers.BIKE_LANES
-import net.techbuz.ridehud.map.RadrMapLayers.BUILDINGS_3D
-import net.techbuz.ridehud.map.RadrMapLayers.BUILDINGS_FLAT
-import net.techbuz.ridehud.map.RadrMapLayers.DESTINATION_PIN
-import net.techbuz.ridehud.map.RadrMapLayers.EARTH
-import net.techbuz.ridehud.map.RadrMapLayers.HAZARDS
-import net.techbuz.ridehud.map.RadrMapLayers.LABELS_PLACES
-import net.techbuz.ridehud.map.RadrMapLayers.LABELS_ROADS
-import net.techbuz.ridehud.map.RadrMapLayers.LANDUSE
-import net.techbuz.ridehud.map.RadrMapLayers.PMTILES_BOUNDS
-import net.techbuz.ridehud.map.RadrMapLayers.PLACE_NAMES
-import net.techbuz.ridehud.map.RadrMapLayers.POIS
-import net.techbuz.ridehud.map.RadrMapLayers.POI_NAMES
-import net.techbuz.ridehud.map.RadrMapLayers.RASTER_BASEMAP
-import net.techbuz.ridehud.map.RadrMapLayers.RESULT_PINS
-import net.techbuz.ridehud.map.RadrMapLayers.RIDER
-import net.techbuz.ridehud.map.RadrMapLayers.RIDER_HALO
-import net.techbuz.ridehud.map.RadrMapLayers.ROADS_MAJOR
-import net.techbuz.ridehud.map.RadrMapLayers.ROADS_MEDIUM
-import net.techbuz.ridehud.map.RadrMapLayers.ROADS_MINOR
-import net.techbuz.ridehud.map.RadrMapLayers.ROUTE_CORE
-import net.techbuz.ridehud.map.RadrMapLayers.ROUTE_GLOW
-import net.techbuz.ridehud.map.RadrMapLayers.SAVED_PINS
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_DESTINATION
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_OPENFREEMAP
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_PMTILES_BOUNDS
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_PROTOMAPS
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_RASTER
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_RESULTS
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_RIDER
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_ROUTE
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_SAVED_PINS
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_SELECTED
-import net.techbuz.ridehud.map.RadrMapLayers.SOURCE_STOPS
-import net.techbuz.ridehud.map.RadrMapLayers.SELECTED_PIN
-import net.techbuz.ridehud.map.RadrMapLayers.STOP_LETTERS
-import net.techbuz.ridehud.map.RadrMapLayers.STOP_PINS
-import net.techbuz.ridehud.map.RadrMapLayers.WATER
-import net.techbuz.ridehud.map.RadrMapLayers.WATER_LINES
+import net.techbuz.ridehud.map.RideHudMapLayers.BACKGROUND
+import net.techbuz.ridehud.map.RideHudMapLayers.BIKE_LANES
+import net.techbuz.ridehud.map.RideHudMapLayers.BUILDINGS_3D
+import net.techbuz.ridehud.map.RideHudMapLayers.BUILDINGS_FLAT
+import net.techbuz.ridehud.map.RideHudMapLayers.DESTINATION_PIN
+import net.techbuz.ridehud.map.RideHudMapLayers.EARTH
+import net.techbuz.ridehud.map.RideHudMapLayers.HAZARDS
+import net.techbuz.ridehud.map.RideHudMapLayers.LABELS_PLACES
+import net.techbuz.ridehud.map.RideHudMapLayers.LABELS_ROADS
+import net.techbuz.ridehud.map.RideHudMapLayers.LANDUSE
+import net.techbuz.ridehud.map.RideHudMapLayers.PMTILES_BOUNDS
+import net.techbuz.ridehud.map.RideHudMapLayers.PLACE_NAMES
+import net.techbuz.ridehud.map.RideHudMapLayers.POIS
+import net.techbuz.ridehud.map.RideHudMapLayers.POI_NAMES
+import net.techbuz.ridehud.map.RideHudMapLayers.RASTER_BASEMAP
+import net.techbuz.ridehud.map.RideHudMapLayers.RESULT_PINS
+import net.techbuz.ridehud.map.RideHudMapLayers.RIDER
+import net.techbuz.ridehud.map.RideHudMapLayers.RIDER_HALO
+import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MAJOR
+import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MEDIUM
+import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MINOR
+import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_CORE
+import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_GLOW
+import net.techbuz.ridehud.map.RideHudMapLayers.SAVED_PINS
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_DESTINATION
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_OPENFREEMAP
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_PMTILES_BOUNDS
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_PROTOMAPS
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RASTER
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RESULTS
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RIDER
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_ROUTE
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_SAVED_PINS
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_SELECTED
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_STOPS
+import net.techbuz.ridehud.map.RideHudMapLayers.SELECTED_PIN
+import net.techbuz.ridehud.map.RideHudMapLayers.STOP_LETTERS
+import net.techbuz.ridehud.map.RideHudMapLayers.STOP_PINS
+import net.techbuz.ridehud.map.RideHudMapLayers.WATER
+import net.techbuz.ridehud.map.RideHudMapLayers.WATER_LINES
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
 import net.techbuz.ridehud.core.protocol.ThemeId
 import net.techbuz.ridehud.core.protocol.ThemeTokens
@@ -135,7 +135,7 @@ object OfflineMapStyleBuilder {
         val lang = languageCode.trim().lowercase(Locale.ROOT).ifEmpty { "en" }
         val style = buildJsonObject {
             put("version", 8)
-            put("name", "radr-hud-${tokens.id.lowercase(Locale.ROOT)}")
+            put("name", "ridehud-hud-${tokens.id.lowercase(Locale.ROOT)}")
             glyphsUrl?.let { put("glyphs", it) }
             if (glyphsUrl == BUNDLED_GLYPHS_URL) {
                 put("font-faces", bundledFontFaces())
@@ -177,7 +177,7 @@ object OfflineMapStyleBuilder {
     private fun vectorSources(regionFiles: List<File>, basemap: CustomBasemapConfig): List<VectorSource> {
         fun protomaps(index: Int = 0, attribution: String = OSM_ATTRIBUTION, location: JsonObjectBuilder.() -> Unit): VectorSource {
             val tag = if (index == 0) null else index.toString()
-            return VectorSource(RadrMapLayers.idFor(SOURCE_PROTOMAPS, tag), tag, openMapTiles = false, vectorSource(attribution, location))
+            return VectorSource(RideHudMapLayers.idFor(SOURCE_PROTOMAPS, tag), tag, openMapTiles = false, vectorSource(attribution, location))
         }
         val serverAttribution = basemap.tileServerAttribution.ifBlank { OSM_ATTRIBUTION }
         return when (basemap.sourceType) {
@@ -221,8 +221,8 @@ object OfflineMapStyleBuilder {
     private val lineOnly = expr("==", expr("geometry-type"), "LineString")
 
     private class LayerLook(val spec: MapRenderSpec, val tokens: ThemeTokens) {
-        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RadrMapLayers.baseId(id), tokens)) { "No token paint for $id" }
-        fun visible(id: String) = RadrMapLayers.isShown(id, spec.overlays) ?: true
+        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RideHudMapLayers.baseId(id), tokens)) { "No token paint for $id" }
+        fun visible(id: String) = RideHudMapLayers.isShown(id, spec.overlays) ?: true
     }
 
     private fun layers(
@@ -272,7 +272,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun protomapsGround(source: VectorSource, look: LayerLook): List<JsonObject> {
-        fun id(base: String) = RadrMapLayers.idFor(base, source.tag)
+        fun id(base: String) = RideHudMapLayers.idFor(base, source.tag)
         val roadKind = get("kind")
         val detail = expr("coalesce", get("kind_detail"), "")
         return listOf(
@@ -314,7 +314,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun protomapsDetails(source: VectorSource, look: LayerLook): List<JsonObject> {
-        fun id(base: String) = RadrMapLayers.idFor(base, source.tag)
+        fun id(base: String) = RideHudMapLayers.idFor(base, source.tag)
         return listOf(
             buildingsLayer(source, "buildings", "height", "min_height", null, look),
             poiLayer(source, "pois", "kind", look),
@@ -359,7 +359,7 @@ object OfflineMapStyleBuilder {
 
     // OpenFreeMap uses the OpenMapTiles schema: no land layer, roads by `class`, and no hazard points at all.
     private fun openMapTilesGround(source: VectorSource, look: LayerLook): List<JsonObject> {
-        fun id(base: String, part: String = "") = RadrMapLayers.idFor(base, source.tag + part)
+        fun id(base: String, part: String = "") = RideHudMapLayers.idFor(base, source.tag + part)
         fun green(part: String, sourceLayer: String, filter: JsonArray) =
             layer(id(LANDUSE, part), "fill", true, source.sourceId, sourceLayer, filter = filter) { fill(look.paint(LANDUSE)) }
         fun roads(base: String, minZoom: Int?, classes: List<String>) =
@@ -396,7 +396,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun openMapTilesMainRoads(source: VectorSource, look: LayerLook, far: Boolean): JsonObject = roundLine(
-        RadrMapLayers.idFor(ROADS_MAJOR, source.tag + if (far) "-far" else ""), source, "transportation",
+        RideHudMapLayers.idFor(ROADS_MAJOR, source.tag + if (far) "-far" else ""), source, "transportation",
         minZoom = if (far) null else TRUNK_ROADS_MIN_ZOOM,
         filter = expr("all", lineOnly, classIn(listOf("motorway", "trunk", "primary"))),
         look = look,
@@ -449,7 +449,7 @@ object OfflineMapStyleBuilder {
         ) { line(id, look.paint(id)) }
 
     private fun bikeLayer(source: VectorSource, sourceLayer: String, filter: JsonElement, look: LayerLook): JsonObject {
-        val id = RadrMapLayers.idFor(BIKE_LANES, source.tag)
+        val id = RideHudMapLayers.idFor(BIKE_LANES, source.tag)
         return layer(
             id, "line", look.visible(id), source.sourceId, sourceLayer, minZoom = 13, filter = filter,
             layout = { put("line-join", "round") },
@@ -460,7 +460,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun poiLayer(source: VectorSource, sourceLayer: String, kindKey: String, look: LayerLook): JsonObject {
-        val id = RadrMapLayers.idFor(POIS, source.tag)
+        val id = RideHudMapLayers.idFor(POIS, source.tag)
         val kind = get(kindKey)
         fun kindIsOneOf(kinds: List<String>) = expr("match", kind, kinds, true, false)
         return layer(
@@ -488,13 +488,13 @@ object OfflineMapStyleBuilder {
     }
 
     private fun roadLabels(source: VectorSource, sourceLayer: String, filter: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
-        val id = RadrMapLayers.idFor(LABELS_ROADS, source.tag)
+        val id = RideHudMapLayers.idFor(LABELS_ROADS, source.tag)
         return layer(
             id, "symbol", look.visible(id), source.sourceId, sourceLayer, 13, filter,
             layout = {
                 put("symbol-placement", "line")
                 put("text-field", name)
-                put("text-font", expr(RadrMapLayers.FONT_REGULAR))
+                put("text-font", expr(RideHudMapLayers.FONT_REGULAR))
                 put("text-size", zoomInterpolate(13 to 10, 17 to 13))
                 put("text-max-angle", 30)
             },
@@ -503,7 +503,7 @@ object OfflineMapStyleBuilder {
 
     // Fuel, food and other rider stops already have a dot, so only their name is added below it.
     private fun poiNames(source: VectorSource, sourceLayer: String, kindKey: String, order: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
-        val id = RadrMapLayers.idFor(POI_NAMES, source.tag)
+        val id = RideHudMapLayers.idFor(POI_NAMES, source.tag)
         val filter = expr("all", expr("has", "name"), expr("match", get(kindKey), RIDER_POI_KINDS, true, false))
         return layer(id, "symbol", look.visible(id), source.sourceId, sourceLayer, POI_NAME_MIN_ZOOM, filter, layout = { nameBelowDot(name, order) }) {
             text(look.paint(id), haloWidth = 1.4)
@@ -512,12 +512,12 @@ object OfflineMapStyleBuilder {
 
     // Shops, landmarks and everything else with a name. The dot belongs to the label, so a name that does not fit leaves no dot behind.
     private fun placeNames(source: VectorSource, sourceLayer: String, kindKey: String, order: JsonElement, name: JsonElement, look: LayerLook): JsonObject {
-        val id = RadrMapLayers.idFor(PLACE_NAMES, source.tag)
+        val id = RideHudMapLayers.idFor(PLACE_NAMES, source.tag)
         val filter = expr("all", expr("has", "name"), expr("match", get(kindKey), RIDER_POI_KINDS + UNNAMED_POI_KINDS, false, true))
         return layer(
             id, "symbol", look.visible(id), source.sourceId, sourceLayer, POI_NAME_MIN_ZOOM, filter,
             layout = {
-                put("icon-image", RadrMapLayers.IMAGE_PLACE_DOT)
+                put("icon-image", RideHudMapLayers.IMAGE_PLACE_DOT)
                 nameBelowDot(name, order)
             },
         ) { text(look.paint(id), haloWidth = 1.4) }
@@ -525,7 +525,7 @@ object OfflineMapStyleBuilder {
 
     private fun JsonObjectBuilder.nameBelowDot(name: JsonElement, order: JsonElement) {
         put("text-field", name)
-        put("text-font", expr(RadrMapLayers.FONT_REGULAR))
+        put("text-font", expr(RideHudMapLayers.FONT_REGULAR))
         put("text-size", 11)
         put("text-max-width", 8)
         put("text-anchor", "top")
@@ -541,12 +541,12 @@ object OfflineMapStyleBuilder {
         size: JsonElement,
         look: LayerLook,
     ): JsonObject {
-        val id = RadrMapLayers.idFor(LABELS_PLACES, source.tag)
+        val id = RideHudMapLayers.idFor(LABELS_PLACES, source.tag)
         return layer(
             id, "symbol", look.visible(id), source.sourceId, sourceLayer, filter = filter,
             layout = {
                 put("text-field", name)
-                put("text-font", expr(RadrMapLayers.FONT_MEDIUM))
+                put("text-font", expr(RideHudMapLayers.FONT_MEDIUM))
                 put("text-size", size)
                 put("text-max-width", 8)
                 put("text-padding", 4)
@@ -557,10 +557,10 @@ object OfflineMapStyleBuilder {
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
         layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 10, strokeWidth = 2.5) },
-        iconLayer(STOP_LETTERS, SOURCE_STOPS, expr("concat", RadrMapLayers.IMAGE_STOP_LETTER_PREFIX, get(RadrMapLayers.PROP_LETTER)), anchor = "center"),
+        iconLayer(STOP_LETTERS, SOURCE_STOPS, expr("concat", RideHudMapLayers.IMAGE_STOP_LETTER_PREFIX, get(RideHudMapLayers.PROP_LETTER)), anchor = "center"),
         layer(DESTINATION_PIN, "circle", true, SOURCE_DESTINATION) { marker(look.paint(DESTINATION_PIN), radius = 8, strokeWidth = 2.5) },
         layer(RESULT_PINS, "circle", true, SOURCE_RESULTS) { marker(look.paint(RESULT_PINS), radius = 8, strokeWidth = 2.5) },
-        iconLayer(SELECTED_PIN, SOURCE_SELECTED, JsonPrimitive(RadrMapLayers.IMAGE_SELECTED), anchor = "bottom"),
+        iconLayer(SELECTED_PIN, SOURCE_SELECTED, JsonPrimitive(RideHudMapLayers.IMAGE_SELECTED), anchor = "bottom"),
         layer(RIDER_HALO, "circle", true, SOURCE_RIDER) {
             val halo = look.paint(RIDER_HALO)
             put("circle-radius", 15)
@@ -575,12 +575,12 @@ object OfflineMapStyleBuilder {
                     "icon-image",
                     expr(
                         "case",
-                        expr("==", get(RadrMapLayers.PROP_HAS_HEADING), true),
-                        RadrMapLayers.IMAGE_RIDER_ARROW,
-                        RadrMapLayers.IMAGE_RIDER_DOT,
+                        expr("==", get(RideHudMapLayers.PROP_HAS_HEADING), true),
+                        RideHudMapLayers.IMAGE_RIDER_ARROW,
+                        RideHudMapLayers.IMAGE_RIDER_DOT,
                     ),
                 )
-                put("icon-rotate", expr("coalesce", get(RadrMapLayers.PROP_HEADING), 0))
+                put("icon-rotate", expr("coalesce", get(RideHudMapLayers.PROP_HEADING), 0))
                 put("icon-rotation-alignment", "map")
                 put("icon-pitch-alignment", "map")
                 put("icon-allow-overlap", true)
@@ -609,14 +609,14 @@ object OfflineMapStyleBuilder {
         look: LayerLook,
     ): JsonObject {
         if (!look.spec.camera3d) {
-            val id = RadrMapLayers.idFor(BUILDINGS_FLAT, source.tag)
+            val id = RideHudMapLayers.idFor(BUILDINGS_FLAT, source.tag)
             val flat = look.paint(id)
             return layer(id, "fill", look.visible(id), source.sourceId, sourceLayer, 13) {
                 fill(flat)
                 put("fill-outline-color", flat.strokeColor)
             }
         }
-        val id = RadrMapLayers.idFor(BUILDINGS_3D, source.tag)
+        val id = RideHudMapLayers.idFor(BUILDINGS_3D, source.tag)
         val extruded = look.paint(id)
         return layer(id, "fill-extrusion", look.visible(id), source.sourceId, sourceLayer, 13, extrudedFilter) {
             put("fill-extrusion-color", extruded.color)
@@ -691,7 +691,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun width(id: String, value: Float): JsonElement =
-        if (RadrMapLayers.baseId(id) in MapTokenPaint.ZOOM_SCALED_LAYERS) {
+        if (RideHudMapLayers.baseId(id) in MapTokenPaint.ZOOM_SCALED_LAYERS) {
             zoomInterpolate(*MapTokenPaint.scaledWidthStops(value).toTypedArray())
         } else {
             JsonPrimitive(value)
@@ -708,7 +708,7 @@ object OfflineMapStyleBuilder {
 
     private fun bundledFontFaces(): JsonObject = buildJsonObject {
         put(
-            RadrMapLayers.FONT_REGULAR,
+            RideHudMapLayers.FONT_REGULAR,
             JsonArray(
                 listOf(
                     fontFaceEntry(FONT_DEVANAGARI_REGULAR, listOf("U+0900-097F", "U+A8E0-A8FF")),
@@ -717,7 +717,7 @@ object OfflineMapStyleBuilder {
             ),
         )
         put(
-            RadrMapLayers.FONT_MEDIUM,
+            RideHudMapLayers.FONT_MEDIUM,
             JsonArray(
                 listOf(
                     fontFaceEntry(FONT_DEVANAGARI_MEDIUM, listOf("U+0900-097F", "U+A8E0-A8FF")),

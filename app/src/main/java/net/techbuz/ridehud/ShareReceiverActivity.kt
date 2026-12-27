@@ -14,7 +14,7 @@ import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.waitingShare
 import kotlinx.coroutines.flow.update
 
-// Shows nothing: takes the shared place or GPX file, then opens Radr in its own task instead of inside the chat app.
+// Shows nothing: takes the shared place or GPX file, then opens RideHud in its own task instead of inside the chat app.
 class ShareReceiverActivity : Activity() {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocales.wrapContext(newBase))
@@ -28,7 +28,7 @@ class ShareReceiverActivity : Activity() {
         }
         val gpx = runCatching { gpxFile(intent) }.getOrNull()
         if (gpx != null) {
-            openRadr(gpx)
+            openRideHud(gpx)
             finish()
             return
         }
@@ -37,7 +37,7 @@ class ShareReceiverActivity : Activity() {
             if (intent.action == Intent.ACTION_SEND) intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() else intent.dataString
         }.getOrNull()
         applicationContext.appContainer.incomingLocation.update { waitingShare(it, SharedLocationParser.parse(raw)) }
-        openRadr()
+        openRideHud()
         finish()
     }
 
@@ -51,7 +51,7 @@ class ShareReceiverActivity : Activity() {
         return uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && isFromAnotherApp(it.authority, packageName) }
     }
 
-    private fun openRadr(gpx: Uri? = null) {
+    private fun openRideHud(gpx: Uri? = null) {
         val open = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (gpx == null) return startActivity(open)
@@ -60,13 +60,13 @@ class ShareReceiverActivity : Activity() {
             startActivity(Intent(open).apply { clipData = ClipData.newRawUri(null, gpx) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
             applicationContext.appContainer.incomingGpx.value = gpx
         } catch (_: SecurityException) {
-            // The sender named a file without letting Radr read it.
+            // The sender named a file without letting RideHud read it.
             applicationContext.appContainer.incomingLocation.update { waitingShare(it, SharedLocation.Unreadable) }
             startActivity(open)
         }
     }
 }
 
-// Another app must not make Radr read its own files. Android ignores a user id before the @, as in 0@net.techbuz.ridehud.
+// Another app must not make RideHud read its own files. Android ignores a user id before the @, as in 0@net.techbuz.ridehud.
 internal fun isFromAnotherApp(authority: String?, packageName: String): Boolean =
     authority != null && !authority.substringAfterLast('@').startsWith(packageName, ignoreCase = true)

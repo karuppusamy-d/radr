@@ -11,9 +11,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
-import net.techbuz.ridehud.data.settings.RadrSettings
+import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.ui.RoutePlanState
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.RideStyle
@@ -32,8 +32,8 @@ class TripSummaryTest {
             Box(Modifier.size(width = 480.dp, height = 136.dp)) {
                 TripSummary(
                     plan = RoutePlanState(label = "Beach", route = route, requestedStyle = RideStyle.CURVY),
-                    entitlement = EntitlementState(RadrTier.PRO_LIFETIME, DistributionChannel.PLAY, true),
-                    settings = RadrSettings(developerReplayEnabled = true),
+                    entitlement = EntitlementState(RideHudTier.PRO_LIFETIME, DistributionChannel.PLAY, true),
+                    settings = RideHudSettings(developerReplayEnabled = true),
                     actions = TripActions({}, {}, {}, null, {}, {}, {}, {}, onStart = { started = it }),
                 )
             }

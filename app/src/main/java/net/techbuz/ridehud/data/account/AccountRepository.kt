@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.onEach
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-internal val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(name = "radr_account")
+internal val Context.accountDataStore: DataStore<Preferences> by preferencesDataStore(name = "ridehud_account")
 
 private val NAME_SEPARATOR = Regex("\\s+")
 private val EMAIL_PATTERN = Regex("^[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
@@ -154,7 +154,7 @@ interface CloudSyncBackend {
 }
 
 object UnconfiguredCloudSyncBackend : CloudSyncBackend {
-    private const val MESSAGE = "Cloud sync is not set up in this build. Radr keeps everything on this device."
+    private const val MESSAGE = "Cloud sync is not set up in this build. RideHud keeps everything on this device."
 
     override val isConfigured: Boolean = false
 
@@ -442,7 +442,7 @@ class LocalFirstAccountRepository(
             FirebaseAuthResponse.ResetEmailSent -> AccountResult.Info(
                 msg(
                     R.string.account_password_reset_sent,
-                    "Reset email sent to $trimmed. Open the link to return to Radr or paste the link/code below.",
+                    "Reset email sent to $trimmed. Open the link to return to RideHud or paste the link/code below.",
                     trimmed,
                 ),
             )

@@ -35,7 +35,7 @@ class NavigationWakeLockController(
     companion object {
         const val DEFAULT_TIMEOUT_MS = 30 * 60 * 1_000L
         const val DEFAULT_RENEW_INTERVAL_MS = 5 * 60 * 1_000L
-        private const val WAKE_LOCK_TAG = "Radr:NavigationWakeLock"
+        private const val WAKE_LOCK_TAG = "RideHud:NavigationWakeLock"
 
         fun forContext(context: Context): NavigationWakeLockController {
             val powerManager = context.applicationContext.getSystemService(PowerManager::class.java)

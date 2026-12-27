@@ -31,7 +31,7 @@ private fun GpxDocument.trackEnd(context: Context? = null): SharedPoint? = track
 // Track-only files become one pin at the track end so the rider can route to where it finishes.
 fun GpxDocument.placesToSave(context: Context? = null): List<SharedPoint> = named(waypoints, context).ifEmpty { listOfNotNull(trackEnd(context)) }
 
-// What Radr can plan from a file. It picks its own roads, so [isExact] says whether every place in the file is on the way.
+// What RideHud can plan from a file. It picks its own roads, so [isExact] says whether every place in the file is on the way.
 data class GpxTrip(val stops: List<RouteStop>, val destination: SharedPoint, val isExact: Boolean)
 
 fun GpxDocument.trip(maxStops: Int, context: Context? = null): GpxTrip? {

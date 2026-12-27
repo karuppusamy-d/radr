@@ -2,7 +2,7 @@ package net.techbuz.ridehud.ui
 
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
-import net.techbuz.ridehud.data.entitlement.RadrTier
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -29,7 +29,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoutePreviewPlannerTest {
-    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, true)
+    private val free = EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true)
     private val access = MutableStateFlow(free)
     private val point = GeoPoint(13.0, 80.2)
     private val motorcycle = RiderProfile.MOTORCYCLE
@@ -79,7 +79,7 @@ class RoutePreviewPlannerTest {
 
     @Test
     fun sharedStartSurvivesAReplanAtStart() = runTest {
-        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        access.value = free.copy(tier = RideHudTier.PRO_LIFETIME)
         val shared = SharedPoint(GeoPoint(12.9, 77.5), "Bengaluru")
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
         planner.planRoute(GeoPoint(13.1, 80.3), "Beach", motorcycle, RideStyle.SCENIC, shared)
@@ -92,7 +92,7 @@ class RoutePreviewPlannerTest {
 
     @Test
     fun reversingSwapsTheEndsAndPlansANewRoute() = runTest {
-        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        access.value = free.copy(tier = RideHudTier.PRO_LIFETIME)
         val avoid = RouteAvoid(tolls = true)
         val beach = GeoPoint(13.1, 80.3)
         val stops = listOf(RouteStop(GeoPoint(13.02, 80.21), "Tea"), RouteStop(GeoPoint(13.05, 80.25), "Fuel"))
@@ -179,7 +179,7 @@ class RoutePreviewPlannerTest {
             runCurrent()
         }
         assertEquals(listOf(RideStyle.BALANCED), requests)
-        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        access.value = free.copy(tier = RideHudTier.PRO_LIFETIME)
         planner.changeStyle(RideStyle.CURVY)
         assertTrue(planner.plan.value.isRouting)
         assertNull(planner.plan.value.route)
@@ -196,7 +196,7 @@ class RoutePreviewPlannerTest {
 
     @Test
     fun showsFallbackAndFailureWithoutStaleRoutesAndResetsOnBicycle() = runTest {
-        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        access.value = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
         fallback = true
         planner.planRoute(point, null, motorcycle, RideStyle.SCENIC)
@@ -212,7 +212,7 @@ class RoutePreviewPlannerTest {
         assertFalse(planner.plan.value.isRouting)
         assertFalse(planner.plan.value.canStart(access.value))
         assertTrue(planner.plan.value.error!!.contains("No map"))
-        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        access.value = free.copy(tier = RideHudTier.PRO_LIFETIME)
         planner.changeStyle(RideStyle.SCENIC)
         runCurrent()
         assertTrue(planner.plan.value.error!!.contains("offline map coverage"))
@@ -286,7 +286,7 @@ class RoutePreviewPlannerTest {
         planner.planRoute(GeoPoint(12.8, 80.1), "Park", motorcycle)
         runCurrent()
         assertEquals(RideStyle.BALANCED, planner.plan.value.requestedStyle)
-        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        access.value = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         pausePaid = CompletableDeferred()
         planner.changeStyle(RideStyle.CURVY)
         runCurrent()
@@ -342,7 +342,7 @@ class RoutePreviewPlannerTest {
     @Test
     fun downgradeWhileRoutingCancelsPaidPreviewAndReplansBalanced() = runTest {
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
-        access.value = free.copy(tier = RadrTier.PRO_SUBSCRIPTION)
+        access.value = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         pausePaid = CompletableDeferred()
         planner.planRoute(point, "Beach", motorcycle, RideStyle.CURVY)
         runCurrent()
@@ -361,7 +361,7 @@ class RoutePreviewPlannerTest {
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
         val saved = ReplayNavigationEngine.sampleRoute(motorcycle).copy(rideStyle = RideStyle.SCENIC)
         var prompt = true
-        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        access.value = free.copy(tier = RideHudTier.PRO_LIFETIME)
         assertFalse(planner.replanIfUnavailable(saved) { prompt = false })
         assertTrue(prompt)
         access.value = free
@@ -660,7 +660,7 @@ class RoutePreviewPlannerTest {
     @Test
     fun addedTimeIsShownOnlyWhenBothRoutesAreKnown() {
         val before = 10_000
-        val extra = RadrFormat.previewMinutes(20_000, motorcycle) - RadrFormat.previewMinutes(before, motorcycle)
+        val extra = RideHudFormat.previewMinutes(20_000, motorcycle) - RideHudFormat.previewMinutes(before, motorcycle)
         assertEquals("Added as stop B, +$extra min", addedStopMessage(1, before, 20_000, motorcycle))
         assertEquals("Added as stop A", addedStopMessage(0, null, 20_000, motorcycle))
     }

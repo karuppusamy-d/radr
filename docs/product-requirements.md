@@ -1,14 +1,14 @@
-# Radr Product Requirements (v1)
+# RideHud Product Requirements (v1)
 
 Status: Approved baseline (2026-12-19, validated via multi-model council review).
 
 ## 1. Product Vision
 
-Radr is an Android phone and Wear OS watch rider navigation HUD built around the Sidecar pattern defined in [product-guidelines.md](product-guidelines.md). The phone handles maps, GPS, routing, and maneuver calculation inside a pocket or tank bag, while the watch displays a high-contrast OLED turn-by-turn HUD and delivers speed-aware haptic alerts on the rider's wrist.
+RideHud is an Android phone and Wear OS watch rider navigation HUD built around the Sidecar pattern defined in [product-guidelines.md](product-guidelines.md). The phone handles maps, GPS, routing, and maneuver calculation inside a pocket or tank bag, while the watch displays a high-contrast OLED turn-by-turn HUD and delivers speed-aware haptic alerts on the rider's wrist.
 
 ## 2. Target Users and Rider Profiles
 
-- **v1 rider profiles (user-selectable)**: Radr supports both **Motorcycles / Scooters** and **Bicycles / E-bikes** in v1 via a selectable rider profile stored on the phone and applied per route.
+- **v1 rider profiles (user-selectable)**: RideHud supports both **Motorcycles / Scooters** and **Bicycles / E-bikes** in v1 via a selectable rider profile stored on the phone and applied per route.
 - **Routing costing**: Selecting Motorcycle maps to Valhalla `motorcycle` costing; selecting Bicycle maps to Valhalla `bicycle` costing (bike lanes, highway avoidance). Both profiles share the same `RoutingProvider` interface and must be validated across the test matrix.
 - **Ergonomics**: All primary ride controls must be large, high-contrast, and operable with riding gloves. Distracting controls (search, places, nearby lists, stop edits, Save, Share and Map layers) lock during active navigation at 8 km/h or more with a per-ride "I'm a passenger" unlock option and a first-run rider-distraction notice; outside navigation they stay unlocked so passengers and bus riders are not blocked.
 - **Units**: Default distance and speed units (km/h vs mph) from device `Locale`, with an explicit user override in settings synced to the watch.
@@ -16,7 +16,7 @@ Radr is an Android phone and Wear OS watch rider navigation HUD built around the
 ## 3. Offline Guarantee
 
 - **v1 offline promise**: Offline map rendering from local `.pmtiles` files plus **continued turn-by-turn maneuver guidance along an already-calculated active route** when cellular signal drops. Internet connectivity is required to calculate a new route, search addresses, or recalculate after going off-route.
-- **Offline off-route degradation**: If the rider leaves the active route without connectivity, Radr suspends stale maneuver instructions and haptics, displays `Off route - waiting for signal` with current position and original route on the map (and conservative status on the watch), and automatically resumes rerouting once connectivity returns.
+- **Offline off-route degradation**: If the rider leaves the active route without connectivity, RideHud suspends stale maneuver instructions and haptics, displays `Off route - waiting for signal` with current position and original route on the map (and conservative status on the watch), and automatically resumes rerouting once connectivity returns.
 - **v2+ roadmap**: Full offline route calculation and offline rerouting via on-device Valhalla routing tiles is explicitly deferred to a future version.
 - **Delivered early (2026-12-19)**: A simpler on-device router built from the installed `.pmtiles` road layer now plans routes, searches places and reroutes without signal when no Stadia key is set or Stadia fails. It has no turn restrictions or traffic and is limited to regional trips, so the Valhalla items above still stand; see [offline-routing-and-search.md](offline-routing-and-search.md).
 
@@ -35,7 +35,7 @@ Radr is an Android phone and Wear OS watch rider navigation HUD built around the
 - **Destination Selection**: Support map long-press pin-drop (M1) and Stadia Maps Pelias address search (M2), with rider profile selection (`Motorcycle` / `Bicycle`) and route preview (distance, ETA, route polyline) before starting navigation.
 - **Active Navigation Session**: Run turn-by-turn progression on Ferrostar inside an Android `location` Foreground Service (`NavigationService`) with a persistent notification and stop action so navigation continues reliably with the phone screen off or locked.
 - **Active Route Persistence**: Persist the active route payload (geometry, maneuvers, costing profile, session metadata) so guidance survives temporary UI backgrounding and can be cleanly restored or stopped on restart.
-- **Theme Switching**: Immediate switching between 10 built-in neon HUD themes (default Phosphor, `#39FF14` on black) and rider-saved custom themes edited per layer in Theme Studio, persisted in `DataStore` and synced to the watch over `/radr/v1/theme_tokens` (M3; the theme ids were renamed to match the theme names on 2026-12-20 without a migration, so a saved pre-rename id falls back to Phosphor).
+- **Theme Switching**: Immediate switching between 10 built-in neon HUD themes (default Phosphor, `#39FF14` on black) and rider-saved custom themes edited per layer in Theme Studio, persisted in `DataStore` and synced to the watch over `/ridehud/v1/theme_tokens` (M3; the theme ids were renamed to match the theme names on 2026-12-20 without a migration, so a saved pre-rename id falls back to Phosphor).
 - **Optional Voice Prompts**: Opt-in phone-side Android `TextToSpeech` toggle (default off) for helmet Bluetooth intercoms, using `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` and `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE`.
 - **Map Manager (v1)**: Import `.pmtiles` via SAF, validate header and copy atomically (`.part` then rename) into app storage, list installed files with sizes, select active region, and delete files to reclaim storage.
 

@@ -1,6 +1,6 @@
-# Contributing to Radr
+# Contributing to RideHud
 
-Thanks for helping build Radr. This page covers how to propose a change and what a pull request needs before it can be merged.
+Thanks for helping build RideHud. This page covers how to propose a change and what a pull request needs before it can be merged.
 
 ## Before you start
 
@@ -47,7 +47,7 @@ CI runs these and the PR checks (title, commit messages, release note and CLA) o
 
 ## Safety
 
-Radr is used while riding. Changes to the HUD, haptics, voice guidance or search must not add distraction while moving; the motion lockout in `RiderSafetyPolicy` exists for this reason. Explain any change to rider-facing behavior in the pull request.
+RideHud is used while riding. Changes to the HUD, haptics, voice guidance or search must not add distraction while moving; the motion lockout in `RiderSafetyPolicy` exists for this reason. Explain any change to rider-facing behavior in the pull request.
 
 ## Code of conduct
 

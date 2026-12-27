@@ -2,7 +2,7 @@ package net.techbuz.ridehud.offline.valhalla
 
 // Members stay public: Kotlin mangles internal member names, and JNI binds these by name.
 internal object ValhallaJni {
-    const val LIBRARY = "radr_valhalla"
+    const val LIBRARY = "ridehud_valhalla"
 
     @JvmStatic
     external fun nativeCreate(configJson: ByteArray): Long

@@ -18,7 +18,7 @@ import net.techbuz.ridehud.data.settings.AppSeed
 
 // Warn tones are not part of the M3 scheme; off-route and offline banners need them in both modes.
 @Immutable
-data class RadrExtendedColors(
+data class RideHudExtendedColors(
     val warn: Color,
     val onWarn: Color,
     val warnContainer: Color,
@@ -26,8 +26,8 @@ data class RadrExtendedColors(
     val mapScrim: Color,
 )
 
-val LocalRadrColors = staticCompositionLocalOf {
-    RadrExtendedColors(Color(0xFFFFB77C), Color(0xFF4C2700), Color(0xFF5C2D00), Color(0xFFFFDCC2), Color(0xCC111318))
+val LocalRideHudColors = staticCompositionLocalOf {
+    RideHudExtendedColors(Color(0xFFFFB77C), Color(0xFF4C2700), Color(0xFF5C2D00), Color(0xFFFFDCC2), Color(0xCC111318))
 }
 
 private data class SeedTones(
@@ -55,7 +55,7 @@ private fun lightTones(seed: AppSeed) = when (seed) {
     AppSeed.VIOLET -> SeedTones(0xFF695B96, 0xFFFFFFFF, 0xFFEDE8F6, 0xFF2F254E, 0xFFF0EEF5, 0xFF39324B)
 }
 
-fun radrColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
+fun rideHudColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
     if (dark) {
         val t = darkTones(seed)
         return darkColorScheme(
@@ -137,13 +137,13 @@ fun radrColorScheme(dark: Boolean, seed: AppSeed): ColorScheme {
 }
 
 private fun extendedColors(dark: Boolean) = if (dark) {
-    RadrExtendedColors(Color(0xFFFFB77C), Color(0xFF4C2700), Color(0xFF5C2D00), Color(0xFFFFDCC2), Color(0xCC111318))
+    RideHudExtendedColors(Color(0xFFFFB77C), Color(0xFF4C2700), Color(0xFF5C2D00), Color(0xFFFFDCC2), Color(0xCC111318))
 } else {
-    RadrExtendedColors(Color(0xFFA05D22), Color(0xFFFFFFFF), Color(0xFFF9EDE2), Color(0xFF4C2A0C), Color(0xCCFAFBFD))
+    RideHudExtendedColors(Color(0xFFA05D22), Color(0xFFFFFFFF), Color(0xFFF9EDE2), Color(0xFF4C2A0C), Color(0xCCFAFBFD))
 }
 
 // One set of corners for every screen: 14 for text fields and tiles, 18 for cards, 24 for sheets and dialogs. Text fields take extraSmall on their own.
-val RadrShapes = Shapes(
+val RideHudShapes = Shapes(
     extraSmall = RoundedCornerShape(14.dp),
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(18.dp),
@@ -152,16 +152,16 @@ val RadrShapes = Shapes(
 )
 
 @Composable
-fun RadrAppTheme(
+fun RideHudAppTheme(
     dark: Boolean,
     seed: AppSeed,
     content: @Composable () -> Unit,
 ) {
-    val scheme = remember(dark, seed) { radrColorScheme(dark, seed) }
+    val scheme = remember(dark, seed) { rideHudColorScheme(dark, seed) }
     val extended = remember(dark) { extendedColors(dark) }
     val language = LocalConfiguration.current.locales[0].language
-    val typography = remember(language) { radrTypography(language) }
-    CompositionLocalProvider(LocalRadrColors provides extended) {
-        MaterialTheme(colorScheme = scheme, typography = typography, shapes = RadrShapes, content = content)
+    val typography = remember(language) { rideHudTypography(language) }
+    CompositionLocalProvider(LocalRideHudColors provides extended) {
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = RideHudShapes, content = content)
     }
 }

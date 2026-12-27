@@ -94,7 +94,7 @@ internal class RideRerouter(
             if (stops.isEmpty() || stops.first() != shown || hasArrived()) return null
             val latest = progress.value
             val here: GeoPoint = latest.riderLocation
-                ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "Radr needs a GPS fix before it can skip a stop.")
+                ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
             findRoute(here, latest, stops.drop(1)).fold(
                 onSuccess = {
                     ride(it)
@@ -128,7 +128,7 @@ internal class RideRerouter(
         }
         val latest = progress.value
         val here = latest.riderLocation
-            ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "Radr needs a GPS fix before it can add a stop.")
+            ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "RideHud needs a GPS fix before it can add a stop.")
         val longer = stops.withStop(stop, here, route.geometry.last())
         findRoute(here, latest, longer).fold(
             onSuccess = {

@@ -51,7 +51,7 @@ import net.techbuz.ridehud.ui.components.ChoiceGroup
 import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.components.TextWithTrailing
 import net.techbuz.ridehud.ui.i18n.labelRes
@@ -69,7 +69,7 @@ data class StudioActions(
     val onDraft: (StudioDraft?) -> Unit,
 )
 
-// Picking and looking are free. Only changing colours asks for Radr Pro, through canEdit.
+// Picking and looking are free. Only changing colours asks for RideHud Pro, through canEdit.
 @Composable
 fun StudioScreen(
     studio: ThemeStudioState,
@@ -170,14 +170,14 @@ internal fun ThemeGallery(
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
-                        Icon(RadrIcons.Back, contentDescription = stringResource(R.string.common_back))
+                        Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             },
             actions = {
                 Box {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(RadrIcons.Options, contentDescription = stringResource(R.string.common_more_options))
+                        Icon(RideHudIcons.Options, contentDescription = stringResource(R.string.common_more_options))
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
@@ -263,7 +263,7 @@ internal fun ThemeGallery(
                 }
                 FitRow(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), mainActionLast = true) {
                     OutlinedButton(onClick = ::edit, enabled = !comparing, contentPadding = FitButtonPadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                        ButtonLabel(stringResource(R.string.studio_edit_colors), RadrIcons.Edit)
+                        ButtonLabel(stringResource(R.string.studio_edit_colors), RideHudIcons.Edit)
                     }
                     Button(onClick = { actions.onUse(target, shown.id) }, enabled = view.canUse && !comparing, contentPadding = FitButtonPadding, modifier = Modifier.heightIn(min = 48.dp)) {
                         ButtonLabel(stringResource(view.useLabelRes))
@@ -293,7 +293,7 @@ internal fun ThemeGallery(
     }
 }
 
-// Cashew-style honor-system soft paywall: invites riders to support Radr Pro while allowing immediate free access.
+// Cashew-style honor-system soft paywall: invites riders to support RideHud Pro while allowing immediate free access.
 @Composable
 fun StudioUpgradeDialog(
     onDismiss: () -> Unit,
@@ -302,7 +302,7 @@ fun StudioUpgradeDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(RadrIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        icon = { Icon(RideHudIcons.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = {
             Text(stringResource(if (onUpgrade == null) R.string.studio_title else R.string.studio_upgrade_title_support))
         },

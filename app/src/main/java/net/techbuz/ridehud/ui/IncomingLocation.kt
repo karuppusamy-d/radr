@@ -44,7 +44,7 @@ internal fun incomingStep(shared: SharedLocation?, locked: Boolean, navigating: 
     else -> IncomingStep.OPEN
 }
 
-// A second share Radr cannot read must not cost the rider the place that is still waiting.
+// A second share RideHud cannot read must not cost the rider the place that is still waiting.
 internal fun waitingShare(waiting: SharedLocation?, next: SharedLocation): SharedLocation =
     waiting?.takeIf { next == SharedLocation.Unreadable && (it is SharedLocation.Place || it is SharedLocation.Named) } ?: next
 
@@ -60,7 +60,7 @@ internal fun leftOutStops(context: Context, place: SharedLocation.Place): String
 
 @Deprecated("Use Context overload for localized warnings")
 internal fun leftOutStops(place: SharedLocation.Place): String? = when {
-    place.stops.size > MAX_STOPS -> "Radr plans up to $MAX_STOPS stops, so the others were left out."
+    place.stops.size > MAX_STOPS -> "RideHud plans up to $MAX_STOPS stops, so the others were left out."
     place.skippedStops == 1 -> "One stop was left out, because the link does not say where it is."
     place.skippedStops > 1 -> "${place.skippedStops} stops were left out, because the link does not say where they are."
     else -> null
@@ -105,7 +105,7 @@ internal fun pastedResult(text: String, pasted: SharedLocation): SearchState? = 
     }
     SharedLocation.ShortLink -> SearchState(query = text, error = "This short link hides its location. Paste the address or coordinates instead.")
     // Searching for a web address finds nothing and would use up an online search.
-    SharedLocation.Unreadable -> if (SharedLocationParser.containsLink(text)) SearchState(query = text, error = "Radr could not find a place in that link.") else null
+    SharedLocation.Unreadable -> if (SharedLocationParser.containsLink(text)) SearchState(query = text, error = "RideHud could not find a place in that link.") else null
     is SharedLocation.Named -> null
 }
 

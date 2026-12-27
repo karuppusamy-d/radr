@@ -37,7 +37,7 @@ import net.techbuz.ridehud.domain.navigation.stopLetter
 import net.techbuz.ridehud.ui.SelectedPlace
 import net.techbuz.ridehud.ui.TripRole
 import net.techbuz.ridehud.ui.components.FitRow
-import net.techbuz.ridehud.ui.components.RadrIcons
+import net.techbuz.ridehud.ui.components.RideHudIcons
 
 internal data class PlaceActions(
     val onDirections: () -> Unit,
@@ -88,34 +88,34 @@ internal fun PlaceSheet(
                 if (distance != null) Text(distance, style = MaterialTheme.typography.bodyMedium, color = muted)
             }
             IconButton(onClick = actions.onSave, enabled = !place.isLocating) {
-                Icon(if (isSaved) RadrIcons.Check else RadrIcons.Bookmark, contentDescription = stringResource(if (isSaved) R.string.place_cd_edit_saved else R.string.place_cd_save))
+                Icon(if (isSaved) RideHudIcons.Check else RideHudIcons.Bookmark, contentDescription = stringResource(if (isSaved) R.string.place_cd_edit_saved else R.string.place_cd_save))
             }
-            IconButton(onClick = actions.onShare, enabled = !place.isLocating) { Icon(RadrIcons.Share, contentDescription = stringResource(R.string.place_cd_share)) }
-            IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.place_cd_close)) }
+            IconButton(onClick = actions.onShare, enabled = !place.isLocating) { Icon(RideHudIcons.Share, contentDescription = stringResource(R.string.place_cd_share)) }
+            IconButton(onClick = actions.onClose) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.place_cd_close)) }
         }
         if (place.isLocating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         val full = hasTrip && role == TripRole.None && stopCount >= MAX_STOPS
         FitRow(mainActionLast = role is TripRole.Stop && !riding) {
             when {
                 role is TripRole.Stop && !riding -> {
-                    SheetButton(stringResource(R.string.place_action_remove_stop), RadrIcons.Close, { actions.onRemoveStop(role.index) }, primary = false, enabled = !tripBusy)
-                    SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose)
+                    SheetButton(stringResource(R.string.place_action_remove_stop), RideHudIcons.Close, { actions.onRemoveStop(role.index) }, primary = false, enabled = !tripBusy)
+                    SheetButton(stringResource(R.string.place_action_back_to_route), RideHudIcons.Directions, actions.onClose)
                 }
-                role != TripRole.None -> SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose)
+                role != TripRole.None -> SheetButton(stringResource(R.string.place_action_back_to_route), RideHudIcons.Directions, actions.onClose)
                 hasTrip -> {
-                    SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, enabled = !full && !tripBusy && !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_add_stop), RideHudIcons.Plus, actions.onAddStop, enabled = !full && !tripBusy && !place.isLocating)
                     SheetButton(stringResource(R.string.place_action_go_instead), null, actions.onGoInstead, primary = false, enabled = !tripBusy && !place.isLocating)
                 }
                 else -> {
-                    SheetButton(stringResource(R.string.place_action_directions), RadrIcons.Directions, actions.onDirections, enabled = !place.isLocating)
-                    SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, actions.onStart, primary = false, enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_directions), RideHudIcons.Directions, actions.onDirections, enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_start), RideHudIcons.Navigation, actions.onStart, primary = false, enabled = !place.isLocating)
                 }
             }
         }
         if (full) Text(pluralStringResource(R.plurals.place_max_stops_reached, MAX_STOPS, MAX_STOPS), style = MaterialTheme.typography.bodySmall)
         place.point?.let { point ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(RadrIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(RideHudIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(OutgoingShare.coordinates(point).replace(",", ", "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 TextButton(onClick = actions.onCopyCoordinates) { Text(stringResource(R.string.explore_action_copy)) }

@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.i18n.AppLocales
-import net.techbuz.ridehud.ui.RadrFormat
+import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
@@ -15,7 +15,7 @@ import net.techbuz.ridehud.core.protocol.withSide
 import kotlin.math.roundToInt
 
 enum class NavIcon(@DrawableRes val drawable: Int) {
-    APP(R.drawable.ic_radr_status),
+    APP(R.drawable.ic_ridehud_status),
     STRAIGHT(R.drawable.ic_nav_straight),
     LEFT(R.drawable.ic_nav_left),
     RIGHT(R.drawable.ic_nav_right),
@@ -121,11 +121,11 @@ object NavNotificationFormatter {
                 val action = if (tick.arrivesAtStop) {
                     localized.getString(R.string.maneuver_arrive_at_stop)
                 } else {
-                    RadrFormat.maneuver(localized, tick.maneuverType, tick.maneuverModifier)
+                    RideHudFormat.maneuver(localized, tick.maneuverType, tick.maneuverModifier)
                 }
                 base.copy(
-                    title = localized.getString(R.string.notif_distance_maneuver, RadrFormat.distance(localized, shown, units), action),
-                    text = RadrFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
+                    title = localized.getString(R.string.notif_distance_maneuver, RideHudFormat.distance(localized, shown, units), action),
+                    text = RideHudFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
                     chip = chip(localized, shown, units),
                     icon = NavIcon.of(tick.maneuverType, tick.maneuverModifier),
                 )
@@ -135,9 +135,9 @@ object NavNotificationFormatter {
 
     private fun tripSummary(context: Context, tick: NavTickPayload): String? {
         val left = tick.remainingDistanceMeters?.let {
-            context.getString(R.string.notif_remaining_left, RadrFormat.distance(context, steady(it, tick.unitSystem), tick.unitSystem))
+            context.getString(R.string.notif_remaining_left, RideHudFormat.distance(context, steady(it, tick.unitSystem), tick.unitSystem))
         }
-        val eta = tick.etaEpochSeconds?.let { RadrFormat.clock(context, it * 1000) }
+        val eta = tick.etaEpochSeconds?.let { RideHudFormat.clock(context, it * 1000) }
         return when {
             left != null && eta != null -> context.getString(R.string.notif_summary_pair, left, eta)
             else -> left ?: eta
@@ -151,9 +151,9 @@ object NavNotificationFormatter {
         // Android 16+ Live Updates truncate chips of 7+ characters, so keep compact values without grouping separators.
         val formatted = if (whole >= 9.95) {
             val resId = if (units == UnitSystem.IMPERIAL) R.string.unit_miles_short else R.string.unit_kilometers_short
-            context.getString(resId, RadrFormat.formatInt(whole.roundToInt(), locale, grouping = false))
+            context.getString(resId, RideHudFormat.formatInt(whole.roundToInt(), locale, grouping = false))
         } else {
-            RadrFormat.distance(context, meters, units)
+            RideHudFormat.distance(context, meters, units)
         }
         return formatted
     }
@@ -187,8 +187,8 @@ object NavNotificationFormatter {
                     ?: return base.copy(title = "Waiting for GPS", text = "Directions start with the first fix", progressPercent = null, subText = null)
                 val shown = steady(meters, units)
                 base.copy(
-                    title = "${RadrFormat.distance(shown, units)} - ${if (tick.arrivesAtStop) "Arrive at stop" else RadrFormat.maneuver(tick.maneuverType, tick.maneuverModifier)}",
-                    text = RadrFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
+                    title = "${RideHudFormat.distance(shown, units)} - ${if (tick.arrivesAtStop) "Arrive at stop" else RideHudFormat.maneuver(tick.maneuverType, tick.maneuverModifier)}",
+                    text = RideHudFormat.publicRoadName(tick.maneuverType, tick.roadName, destination),
                     chip = chip(shown, units),
                     icon = NavIcon.of(tick.maneuverType, tick.maneuverModifier),
                 )
@@ -198,8 +198,8 @@ object NavNotificationFormatter {
 
     @Suppress("DEPRECATION")
     private fun tripSummary(tick: NavTickPayload): String? {
-        val left = tick.remainingDistanceMeters?.let { "${RadrFormat.distance(steady(it, tick.unitSystem), tick.unitSystem)} left" }
-        val eta = tick.etaEpochSeconds?.let { RadrFormat.clock(it * 1000) }
+        val left = tick.remainingDistanceMeters?.let { "${RideHudFormat.distance(steady(it, tick.unitSystem), tick.unitSystem)} left" }
+        val eta = tick.etaEpochSeconds?.let { RideHudFormat.clock(it * 1000) }
         return listOfNotNull(left, eta).joinToString(", ").ifEmpty { null }
     }
 
@@ -217,7 +217,7 @@ object NavNotificationFormatter {
     private fun chip(meters: Int, units: UnitSystem): String {
         val perUnit = if (units == UnitSystem.IMPERIAL) 1609.344 else 1000.0
         val whole = meters / perUnit
-        return if (whole >= 9.95) "${whole.roundToInt()} ${if (units == UnitSystem.IMPERIAL) "mi" else "km"}" else RadrFormat.distance(meters, units)
+        return if (whole >= 9.95) "${whole.roundToInt()} ${if (units == UnitSystem.IMPERIAL) "mi" else "km"}" else RideHudFormat.distance(meters, units)
     }
 }
 
