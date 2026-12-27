@@ -14,12 +14,12 @@ from pathlib import Path
 import pytest
 
 from conftest import FIXTURES, requires_osmium
-from radr_region_builder import cli, common, manifest, maptiles, mvt, publish, rider_overlay
+from ridehud_region_builder import cli, common, manifest, maptiles, mvt, publish, rider_overlay
 from test_r2_rclone import FakeR2
 
 requires_pack_tools = pytest.mark.skipif(
     any(shutil.which(tool) is None for tool in ("osmium", "valhalla_build_tiles", "zstd", "pmtiles", "rclone"))
-    or os.environ.get("RADR_SKIP_VALHALLA_E2E") == "1",
+    or os.environ.get("RIDEHUD_SKIP_VALHALLA_E2E") == "1",
     reason="requires the builder container tools (osmium, valhalla, zstd, pmtiles, rclone)",
 )
 
@@ -148,8 +148,8 @@ def test_fixture_pack_build_verify_catalog_and_publish(tmp_path: Path, monkeypat
             lambda: {**real_env(), "RCLONE_CONFIG_R2_ENDPOINT": f"http://127.0.0.1:{server.server_port}"},
         )
 
-        keys = publish.publish_pack(pack, region_id="in-tiny-fixture", build_id=build_id, bucket="radr-packs")
-        cat_keys = publish.publish_catalog(catalog_path, bucket="radr-packs")
+        keys = publish.publish_pack(pack, region_id="in-tiny-fixture", build_id=build_id, bucket="ridehud-packs")
+        cat_keys = publish.publish_catalog(catalog_path, bucket="ridehud-packs")
         assert handler.versioned == []
         assert set(keys) == {
             f"packs/in-tiny-fixture/{build_id}/map.pmtiles",
@@ -161,7 +161,7 @@ def test_fixture_pack_build_verify_catalog_and_publish(tmp_path: Path, monkeypat
         assert cat_keys == ["catalog/v1/catalog.json"]
 
         fetched = tmp_path / "fetched-catalog.json"
-        assert publish.fetch_catalog(fetched, bucket="radr-packs") is True
+        assert publish.fetch_catalog(fetched, bucket="ridehud-packs") is True
         assert json.loads(fetched.read_text()) == catalog_doc
     finally:
         server.shutdown()

@@ -1,13 +1,13 @@
-# Radr System Architecture
+# RideHud System Architecture
 
 Status: Approved baseline (2026-12-19, validated via multi-model council review).
 
 ## 1. Platform Decision: Native Kotlin and Jetpack Compose
 
-Radr stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) and `:wear` (Wear OS watch) for v1. Flutter is excluded from v1 scope.
+RideHud stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) and `:wear` (Wear OS watch) for v1. Flutter is excluded from v1 scope.
 
 - **Rationale**: Both Gradle modules (`:app` and `:wear`), MapLibre Native Android (`13.8.0`), Ferrostar Android (`com.stadiamaps.ferrostar`), Android `location` Foreground Services, Play Services Wearable Data Layer (`19.0.0`), and Wear OS `OngoingActivity` / `AmbientLifecycleObserver` are native Android/Kotlin APIs. Adding a Flutter bridge would add build, rendering, and lifecycle complexity with no v1 benefit.
-- **Impact**: Treat Flutter SDK setup tasks as retired for Radr v1. Retain existing agent skill files only as generic workspace tooling unless explicitly removed later.
+- **Impact**: Treat Flutter SDK setup tasks as retired for RideHud v1. Retain existing agent skill files only as generic workspace tooling unless explicitly removed later.
 
 ## 2. Module Topology
 
@@ -15,16 +15,16 @@ Radr stays 100% native Kotlin and Jetpack Compose across `:app` (Android phone) 
 |---|---|---|---|
 | `:core:protocol` | Pure Kotlin/JVM library | Sidecar wire DTOs, `protocolVersion`, Data Layer path and capability constants, `ThemeId`, `RiderProfile`, `WatchHudStyle`, maneuver enums, theme token catalog (`ThemeCatalog`), route and corridor geometry codecs (`SidecarPolyline`, `SidecarGeometry`), `kotlinx.serialization` JSON codec, golden compatibility tests | Kotlin stdlib, `kotlinx.serialization.json`, JUnit (no Android, Compose, GMS, or Ferrostar) |
 | `:core:hud` | Android library (Compose) | Watch HUD drawing shared by the watch and the phone's theme previews: Chase Radar canvas and camera, turn arrow, edge progress, HUD colours, the sample ride and cached pictures ([theme-previews.md](theme-previews.md)) | `:core:protocol`, Compose UI and Foundation |
-| `:app` | Android phone app (`com.radr.app`) | Material 3 phone UI (Explore, Saved, Studio, Settings), offline MapLibre/PMTiles rendering with theme tokens, Ferrostar + Valhalla routing adapter, Pelias geocoder adapter, on-device PMTiles road router and place search as the offline fallback, `NavigationService` foreground service with off-route rerouting, SAF `.pmtiles` manager, PMTiles corridor extraction for the watch, saved pins, ride log and GPX, local-first account, `DataStore` preferences, Sidecar publisher | `:core:protocol`, `:core:hud`, Compose M3, MapLibre Native, Ferrostar, `play-services-wearable`, `play-services-location`, `datastore-preferences` |
-| `:wear` | Wear OS companion app (`com.radr.app`) | `OngoingActivity` + watch foreground service, `AmbientLifecycleObserver` OLED HUD (Chase Radar 2D/3D canvas and Turn-Only), service-driven haptics, Sidecar receiver + freshness watchdog | `:core:protocol`, `:core:hud`, Wear Compose M3, `androidx.wear.ongoing`, `play-services-wearable`, `datastore-preferences` |
+| `:app` | Android phone app (`net.techbuz.ridehud`) | Material 3 phone UI (Explore, Saved, Studio, Settings), offline MapLibre/PMTiles rendering with theme tokens, Ferrostar + Valhalla routing adapter, Pelias geocoder adapter, on-device PMTiles road router and place search as the offline fallback, `NavigationService` foreground service with off-route rerouting, SAF `.pmtiles` manager, PMTiles corridor extraction for the watch, saved pins, ride log and GPX, local-first account, `DataStore` preferences, Sidecar publisher | `:core:protocol`, `:core:hud`, Compose M3, MapLibre Native, Ferrostar, `play-services-wearable`, `play-services-location`, `datastore-preferences` |
+| `:wear` | Wear OS companion app (`net.techbuz.ridehud`) | `OngoingActivity` + watch foreground service, `AmbientLifecycleObserver` OLED HUD (Chase Radar 2D/3D canvas and Turn-Only), service-driven haptics, Sidecar receiver + freshness watchdog | `:core:protocol`, `:core:hud`, Wear Compose M3, `androidx.wear.ongoing`, `play-services-wearable`, `datastore-preferences` |
 
-Both `:app` and `:wear` must keep identical `applicationId = "com.radr.app"` and matching signing certificates (debug and release) for Wearable Data Layer pairing.
+Both `:app` and `:wear` must keep identical `applicationId = "net.techbuz.ridehud"` and matching signing certificates (debug and release) for Wearable Data Layer pairing.
 
 ## 3. Layered Architecture and State Management
 
 Both `:app` and `:wear` follow Presentation -> Domain -> Data:
 
-- **Presentation**: Stateless Jetpack Compose / Wear Compose screens driven by immutable `StateFlow` UI state data classes, with mobile and round/square Wear OS previews. The phone uses a Material 3 `Scaffold` with a 4-tab `NavigationBar` and `enableEdgeToEdge()` system bars styled per the Dark or Light app theme ([RadrAppTheme.kt](../app/src/main/java/com/radr/app/ui/theme/RadrAppTheme.kt)); see [m3-hud-prototype-implementation.md](m3-hud-prototype-implementation.md).
+- **Presentation**: Stateless Jetpack Compose / Wear Compose screens driven by immutable `StateFlow` UI state data classes, with mobile and round/square Wear OS previews. The phone uses a Material 3 `Scaffold` with a 4-tab `NavigationBar` and `enableEdgeToEdge()` system bars styled per the Dark or Light app theme ([RideHudAppTheme.kt](../app/src/main/java/net/techbuz/ridehud/ui/theme/RideHudAppTheme.kt)); see [m3-hud-prototype-implementation.md](m3-hud-prototype-implementation.md).
 - **Domain**: Pure Kotlin use cases, navigation session state machine, speed-aware haptic cue scheduler, and narrow interfaces (`RoutingProvider`, `Geocoder`, `LocationProvider`, `RegionStore`, `SidecarTransport`). Wrap Ferrostar behind a thin `NavigationEngine` adapter so the app is not tightly coupled to pre-1.0 Ferrostar types.
 - **Data**: Concrete adapters for Ferrostar, Stadia Maps Valhalla/Pelias, an on-device router and place search over the installed `.pmtiles` (`PmtilesRoutingProvider`, `PmtilesPlaceSearch`) used when Stadia has no key or fails ([offline-routing-and-search.md](offline-routing-and-search.md)), `FusedLocationProviderClient` (plus a deterministic GPS replay `LocationProvider` for tests), SAF `.pmtiles` file store, a PMTiles/MVT reader that extracts the watch corridor, Preferences `DataStore` (theme, Theme Studio custom themes, map layers, units, rider profile, haptic/TTS toggles, installed region metadata reconciled with files on disk), atomic JSON files for saved pins and the ride log, a local-first `AccountRepository` with no backend configured, and Wearable Data Layer clients.
 - **Dependency Injection**: Manual constructor injection via an app-scoped container (`AppContainer` / `WearContainer`). Defer Hilt unless module complexity justifies codegen overhead.

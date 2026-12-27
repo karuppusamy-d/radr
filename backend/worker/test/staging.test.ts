@@ -43,7 +43,7 @@ it("keeps the staging signer and binding on the same isolated bucket", () => {
   expect(config.preview_urls).toBe(false);
   expect(config).not.toHaveProperty("routes");
   expect(config).not.toHaveProperty("route");
-  expect(bucketName).toBe("radr-packs-staging");
+  expect(bucketName).toBe("ridehud-packs-staging");
   expect(prefix).toBe("staging");
   expect(config.r2_buckets).toEqual([{ binding: "REGION_BUCKET", bucket_name: bucketName }]);
   expect(config.kv_namespaces).toEqual([{ binding: "ENTITLEMENT_KV", id: "REPLACE_WITH_STAGING_KV_ID" }]);
@@ -55,10 +55,10 @@ it("keeps the staging signer and binding on the same isolated bucket", () => {
   expect(config.vars.R2_PRESIGN_TTL_SECONDS).toBe("900");
 });
 
-const dir = process.env.RADR_STAGING_DIR;
+const dir = process.env.RIDEHUD_STAGING_DIR;
 it.skipIf(!dir)("installs two builder snapshots via signed local R2 downloads", async () => {
   // The wrapper can attempt a download even when the requested task runs offline.
-  const gradle = process.env.RADR_STAGING_GRADLE;
+  const gradle = process.env.RIDEHUD_STAGING_GRADLE;
   if (!gradle) throw new Error("Run the staging smoke script to select cached Gradle");
   const mf = new Miniflare(convertV4MiniflareOptions({
     script: "addEventListener('fetch', e => e.respondWith(new Response(null, {status:403})))",
@@ -162,7 +162,7 @@ it.skipIf(!dir)("installs two builder snapshots via signed local R2 downloads", 
       "--tests", "*RegionStagingSmokeTest"];
     try {
       await promisify(execFile)(gradle, args, {
-        cwd: "../..", env: { ...process.env, RADR_STAGING_PORT: port }, timeout: 240_000,
+        cwd: "../..", env: { ...process.env, RIDEHUD_STAGING_PORT: port }, timeout: 240_000,
       });
     } catch (error) {
       failGradle(error);

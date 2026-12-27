@@ -39,7 +39,7 @@ python3 tools/release/release.py status
 [`version.properties`](../version.properties) holds the last released version and is the only place it is written; `tools/release/release.py` updates it. The root [`build.gradle.kts`](../build.gradle.kts) reads it for both apps:
 
 - `versionName` is the version itself, for example `0.2.0` or `0.2.0-rc.1`.
-- `versionCode` is `((major * 100 + minor) * 100 + patch) * 100 + stage`, times 10, plus a form-factor digit (0 for the phone, 1 for the watch). The stage is `N` for `-rc.N` and 99 for the final, so a candidate always installs below its final and the next version installs above both. Phone and watch share the `com.radr.app` application ID, and the last digit keeps their codes distinct on Google Play.
+- `versionCode` is `((major * 100 + minor) * 100 + patch) * 100 + stage`, times 10, plus a form-factor digit (0 for the phone, 1 for the watch). The stage is `N` for `-rc.N` and 99 for the final, so a candidate always installs below its final and the next version installs above both. Phone and watch share the `net.techbuz.ridehud` application ID, and the last digit keeps their codes distinct on Google Play.
 - The scheme caps the major version at 209, the minor and patch versions at 99 and candidates at `-rc.98`. The release script refuses a version outside it before tagging anything.
 
 Stay below 1.0 until 1.0.0 is declared on purpose: cut it with an explicit candidate version (`--rc-version 1.0.0-rc.1`), then edit `version.properties` and the newest CHANGELOG heading to `1.0.0` in the release preparation pull request.
@@ -59,7 +59,7 @@ Branch protection on `main` and `development` should require these checks (see [
 | PR checks | Release note | Into `development`: the pull request adds a new, valid note; renaming an existing note does not count. Dependabot and this repository's own `release/vX.Y.Z` and `main` branches are exempt, because they fold notes rather than add them. Into `main`: only a pull request titled `chore(release): X.Y.Z` whose tree is a prepared release, with no pending user-facing notes, a matching CHANGELOG heading and a free tag; anything else is told to target `development` |
 | PR checks | CLA | The pull request opener and every commit author and co-author (except the repository owner and verified GitHub bots) have signed the current `CLA.md` version and document SHA-256 on the `cla-signatures` branch; [CLA bot](../.github/workflows/cla-bot.yml) prompts unsigned contributors, records comment-based signatures, and re-runs failed `PR checks` runs |
 
-CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and Radr builds with 2.5.0.
+CodeQL default setup scans the code separately on every push and pull request. It does not cover Kotlin yet: CodeQL supports Kotlin below 2.4.30 and RideHud builds with 2.5.0.
 
 Dependabot opens one grouped pull request per ecosystem each week (GitHub Actions, Gradle, npm), skipping releases younger than a week, and a security update whenever an alert has a fix. Both target the default branch, `development`, and ship with the next release; if a vulnerability cannot wait, ship its update as a [hotfix](#hotfixes) with a `security` note.
 
@@ -71,7 +71,7 @@ A candidate is only a tag on a commit that belongs to no branch. The branch keep
 2. Cut it from the Actions tab: run the **Release** workflow on `development` with channel `candidate` (or run `python3 tools/release/release.py candidate` locally on a clean `development`).
 3. The script detaches HEAD, folds the pending notes into CHANGELOG.md, writes `X.Y.Z-rc.N` into `version.properties`, commits, pushes only the tag, publishes a GitHub pre-release with that CHANGELOG section as its notes and the SBOM attached, and returns to the starting branch.
 
-Run locally, the script attaches no SBOM unless you pass one: generate it with `./gradlew cyclonedxBom`, copy `build/reports/cyclonedx/bom.json` to `radr-android.cdx.json` outside the repository, and add `--asset <path>`. The workflow does this for you.
+Run locally, the script attaches no SBOM unless you pass one: generate it with `./gradlew cyclonedxBom`, copy `build/reports/cyclonedx/bom.json` to `ridehud-android.cdx.json` outside the repository, and add `--asset <path>`. The workflow does this for you.
 
 `N` is one more than the highest existing `vX.Y.Z-rc.*` tag. If a fix lands between candidates, the next run picks it up as `rc.N+1`; if a new `feature` note lands, the derived version moves and the series restarts (for example from `0.2.1-rc.2` to `0.3.0-rc.1`). To force a version, pass `rc_version` (for example `1.0.0-rc.1`); it must be ahead of the current version. A candidate is never cut for a version that is already released: a stale branch must take `main` first.
 
@@ -95,7 +95,7 @@ Merge nothing else into `development` between steps 1 and 3. A late `internal` n
 ## When something goes wrong
 
 - **The tag push was rejected.** Nothing was published and the script deletes its local tag, so run it again.
-- **The tag is pushed but the GitHub Release failed.** The script refuses to run again because the tag exists, and prints the `gh release create` command that finishes the job, with `--prerelease` for a candidate and `--latest` for a final. First run `gh release view vX.Y.Z`: a failed asset upload can leave a draft behind, which you delete before running the command. For a final, the run keeps its SBOM as the `sbom` artifact for a day (`gh run download <run id> --name sbom`). For a candidate, or after that day, rebuild it from the tag so it carries the tagged version (`git switch --detach vX.Y.Z`, then `./gradlew cyclonedxBom`). Attach it renamed to `radr-android-X.Y.Z.cdx.json`.
+- **The tag is pushed but the GitHub Release failed.** The script refuses to run again because the tag exists, and prints the `gh release create` command that finishes the job, with `--prerelease` for a candidate and `--latest` for a final. First run `gh release view vX.Y.Z`: a failed asset upload can leave a draft behind, which you delete before running the command. For a final, the run keeps its SBOM as the `sbom` artifact for a day (`gh run download <run id> --name sbom`). For a candidate, or after that day, rebuild it from the tag so it carries the tagged version (`git switch --detach vX.Y.Z`, then `./gradlew cyclonedxBom`). Attach it renamed to `ridehud-android-X.Y.Z.cdx.json`.
 - **A tag was published by mistake.** Tags are never changed or reused. Cut the next number.
 - **The SBOM step blocks an urgent release.** Run the workflow with `sbom` unticked. That release can never gain an SBOM later, so do this only when the release cannot wait.
 

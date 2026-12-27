@@ -175,7 +175,7 @@
     <string name="trip_option_avoid_highways">Snelwegen vermijden</string>
     <string name="trip_option_avoid_tolls">Tol vermijden</string>
     <string name="trip_option_avoid_ferries">Veerboten vermijden</string>
-    <string name="trip_options_footer">Radr gebruikt er toch een als er geen andere weg is. De route wordt aangepast zodra je dit sluit.</string>
+    <string name="trip_options_footer">RideHud gebruikt er toch een als er geen andere weg is. De route wordt aangepast zodra je dit sluit.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">Wijzigingen verwerpen</string>
@@ -249,17 +249,17 @@
     <string name="map_prompt_waits_for_wifi">Je gebruikt mobiele data, dus dit wacht op Wi-Fi.</string>
     <string name="map_prompt_limit_title">Geen offline kaart voor dit gebied</string>
     <string name="map_prompt_limit_body_two">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken. De online kaart blijft hier werken.</string>
-    <string name="map_prompt_limit_body_two_with_pro">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</string>
+    <string name="map_prompt_limit_body_two_with_pro">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken. De online kaart blijft hier werken.</item>
         <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken. De online kaart blijft hier werken.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</item>
-        <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</item>
+        <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</item>
+        <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Kaarten beheren</string>
-    <string name="map_prompt_action_see_pro">Bekijk Radr Pro</string>
+    <string name="map_prompt_action_see_pro">Bekijk RideHud Pro</string>
     <string name="map_prompt_action_hide">Verbergen</string>
     <string name="map_prompt_action_not_now">Niet nu</string>
     <string name="map_prompt_action_dont_remind">Herinner mij niet meer</string>
@@ -386,6 +386,6 @@
     <string name="where_am_i_age">%1$s geleden bijgewerkt</string>
     <string name="where_am_i_stale">Oude positie. Je kunt sindsdien verplaatst zijn.</string>
     <string name="where_am_i_waiting">Wachten op een GPS-positie. Vrij zicht op de hemel helpt.</string>
-    <string name="where_am_i_private">Radr stuurt dit naar niemand. Het verlaat je telefoon alleen als je het deelt.</string>
+    <string name="where_am_i_private">RideHud stuurt dit naar niemand. Het verlaat je telefoon alleen als je het deelt.</string>
     <string name="where_am_i_message">Mijn positie: %1$s\n%2$s\nBepaald: %3$s\n%4$s</string>
 </resources>

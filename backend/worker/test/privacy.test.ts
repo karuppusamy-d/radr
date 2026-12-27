@@ -36,7 +36,7 @@ describe("Privacy redaction and zero-PII logging", () => {
     billing.allowReceipt(secretPurchaseToken, {
       valid: true,
       tier: "PRO_SUBSCRIPTION",
-      productId: "radr_pro_annual",
+      productId: "ridehud_pro_annual",
     });
 
     const fetcher: typeof fetch = async (input) => {
@@ -58,7 +58,7 @@ describe("Privacy redaction and zero-PII logging", () => {
     const searchQuery = "MyPrivateHomeStreet42";
     const searchRes = await worker.fetch(
       new Request(
-        `https://proxy.radr.test/v1/search?text=${encodeURIComponent(searchQuery)}&focus.point.lat=13.05123&focus.point.lon=80.28456`,
+        `https://proxy.ridehud.test/v1/search?text=${encodeURIComponent(searchQuery)}&focus.point.lat=13.05123&focus.point.lon=80.28456`,
         {
           method: "GET",
           headers: {
@@ -73,7 +73,7 @@ describe("Privacy redaction and zero-PII logging", () => {
     expect(searchRes.status).toBe(200);
 
     const routeRes = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/route", {
+      new Request("https://proxy.ridehud.test/v1/route", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -93,7 +93,7 @@ describe("Privacy redaction and zero-PII logging", () => {
     expect(routeRes.status).toBe(200);
 
     const downloadRes = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/regions/in-tamil-nadu/download-urls", {
+      new Request("https://proxy.ridehud.test/v1/regions/in-tamil-nadu/download-urls", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

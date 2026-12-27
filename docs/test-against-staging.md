@@ -6,7 +6,7 @@ How to build the Android app so it uses the staging backend, install it over USB
 
 ## How the app chooses a backend
 
-There is no separate staging build. `RADR_BACKEND_PROXY_URL` in the git-ignored `local.properties` decides which backend a Play debug build uses. The `foss` flavor never uses the backend, so always test with `play`.
+There is no separate staging build. `RIDEHUD_BACKEND_PROXY_URL` in the git-ignored `local.properties` decides which backend a Play debug build uses. The `foss` flavor never uses the backend, so always test with `play`.
 
 You need a deployed staging Worker with packs in its bucket ([First-Time Setup](github-workflows-infra.md#first-time-setup)) and a Firebase project with sign-in enabled ([Firebase setup](firebase-setup.md)).
 
@@ -20,9 +20,9 @@ By default App Check requires `PLAY_RECOGNIZED`, a label that only apps publishe
    keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA256
    ```
 
-2. In the Firebase console, open **Security > App Check > Apps**, choose `com.radr.app`, then **Play Integrity**, and add that SHA-256.
+2. In the Firebase console, open **Security > App Check > Apps**, choose `net.techbuz.ridehud`, then **Play Integrity**, and add that SHA-256.
 3. In the advanced settings, turn off the `PLAY_RECOGNIZED` requirement and set the minimum device integrity to **Device integrity**.
-4. Leave App Check enforcement for **Authentication** off. Radr signs in over REST without an App Check token, so enforcing it would block sign-in.
+4. Leave App Check enforcement for **Authentication** off. RideHud signs in over REST without an App Check token, so enforcing it would block sign-in.
 
 **Before launch, turn `PLAY_RECOGNIZED` back on, restore the minimum device integrity setting and remove the debug SHA-256.** Production uses the same Firebase app, so these relaxed settings weaken it too.
 
@@ -32,7 +32,7 @@ Use this in the root of the checkout you build from, without quotes around the v
 
 ```properties
 sdk.dir=/path/to/Android/sdk
-RADR_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
+RIDEHUD_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
 FIREBASE_WEB_API_KEY=AIzaSy...
 FIREBASE_GOOGLE_WEB_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
 FIREBASE_PROJECT_ID=<firebase project ID>
@@ -55,7 +55,7 @@ adb devices                      # the phone should say "device"
 ./gradlew :app:installPlayDebug
 ```
 
-To use another backend for one build without editing the file, add `-PRADR_BACKEND_PROXY_URL=https://...`.
+To use another backend for one build without editing the file, add `-PRIDEHUD_BACKEND_PROXY_URL=https://...`.
 
 ## 4. Test on the phone
 
@@ -72,7 +72,7 @@ For the deeper download checks (resume, new builds, quotas), continue with [Trac
 
 | Problem | Cause and fix |
 |---|---|
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed Radr was signed with another key. Uninstalling it fixes this but deletes its data |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed RideHud was signed with another key. Uninstalling it fixes this but deletes its data |
 | Search and routes work but never reach staging | `STADIA_MAPS_API_KEY` is set, or an installed map answered instead |
 | Signed in, but the catalog or downloads are refused | Check that the App Check SHA-256 matches the build's certificate, the advanced settings above are saved, and the Firebase IDs match the Worker's |
 | Not sure the backend is up | `curl -i <staging URL>/health` returns 200. `curl -i <staging URL>/v1/regions/catalog` returns 401 without a sign-in, which is correct |

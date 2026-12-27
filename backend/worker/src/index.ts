@@ -15,6 +15,6 @@ export type {
   PrivacySafeLogEvent,
   PrivacySafeLogger,
   PurchaseVerificationResult,
-  RadrTier,
+  RideHudTier,
   WorkerDependencies,
 } from "./types.js";

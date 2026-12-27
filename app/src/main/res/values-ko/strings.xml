@@ -41,9 +41,9 @@
         <item quantity="other">목록 %1$d개</item>
     </plurals>
     <string name="app_scope_saved_detail">%2$s에 %1$s</string>
-    <string name="app_account_default_name">Radr 라이더</string>
+    <string name="app_account_default_name">RideHud 라이더</string>
     <string name="app_account_guest_title">게스트 모드</string>
-    <string name="app_account_signed_out_title">Radr 로그인</string>
+    <string name="app_account_signed_out_title">RideHud 로그인</string>
     <string name="app_account_guest_subtitle">로컬 우선 오프라인 라이딩. 동기화가 필요할 때 언제든 로그인하세요.</string>
     <string name="app_account_signed_out_subtitle">클라우드 동기화 및 Pro 영수증을 위한 선택형 Firebase 계정</string>
 
@@ -90,13 +90,13 @@
     <string name="lib_gpx_no_places">해당 GPX 파일에 장소 정보가 없습니다.</string>
     <string name="lib_gpx_exported">%1$s GPX 내보내기 완료</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$s 오프라인 사용 준비가 완료되었습니다.</string>
     <string name="vm_could_not_open_place">%1$s 장소를 열지 못했습니다. %2$s</string>
     <string name="vm_could_not_add_stop">%1$s 경유지를 추가하지 못했습니다. %2$s</string>
     <string name="vm_new_place">새 장소</string>
     <string name="vm_kept_ride">주행을 시작하여 현재 라이드를 계속합니다.</string>
-    <string name="vm_still_adding_stop">Radr이 이전 경유지를 추가하는 중입니다. 잠시 후 다시 시도하세요.</string>
+    <string name="vm_still_adding_stop">RideHud이 이전 경유지를 추가하는 중입니다. 잠시 후 다시 시도하세요.</string>
     <string name="vm_finding_route_keep_ride">%1$s까지 경로를 찾는 중입니다. 찾을 때까지 현재 라이드를 계속합니다.</string>
     <string name="vm_no_route_keep_ride">%1$s까지 경로를 찾지 못했습니다. 현재 라이드를 계속합니다.</string>
     <string name="vm_search_online_fallback">%1$s 설치된 지도만 표시합니다.</string>

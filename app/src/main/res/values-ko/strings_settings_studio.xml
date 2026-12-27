@@ -156,7 +156,7 @@
     <string name="settings_safety_notice_title">라이더 안전 안내</string>
     <string name="settings_safety_notice_subtitle">핸즈프리 이용 수칙 확인</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar 및 개인정보</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">경로 프로필</string>
     <string name="settings_profile_motorcycle_title">오토바이</string>
@@ -168,7 +168,7 @@
     <string name="settings_selection_use">사용</string>
     <string name="settings_nav_section_units_audio">단위, 오디오 및 안전</string>
     <string name="settings_distance_units_title">거리 단위</string>
-    <string name="settings_distance_units_subtitle">/radr/v1/settings로 워치와 실시간 동기화</string>
+    <string name="settings_distance_units_subtitle">/ridehud/v1/settings로 워치와 실시간 동기화</string>
     <string name="settings_tts_title">헬멧 음성 TTS</string>
     <string name="settings_tts_subtitle">Bluetooth 헬멧 인터콤을 위한 일시적 음량 낮춤(덕킹)</string>
     <string name="settings_audio_test_title">헬멧 오디오 테스트</string>
@@ -196,8 +196,8 @@
     <string name="settings_watch_disconnected">연결된 워치 없음</string>
     <string name="settings_watch_checking_long">워치 확인 중\u2026</string>
     <string name="settings_watch_status_confirmed">Wearable Data Layer v1으로 연결됨 (양방향 설정)</string>
-    <string name="settings_watch_status_paired">페어링됨. HUD가 대기 상태면 워치에서 Radr 앱을 여세요</string>
-    <string name="settings_watch_status_install">페어링된 Wear OS 워치에 Radr을 설치하고 Bluetooth를 켜 두세요</string>
+    <string name="settings_watch_status_paired">페어링됨. HUD가 대기 상태면 워치에서 RideHud 앱을 여세요</string>
+    <string name="settings_watch_status_install">페어링된 Wear OS 워치에 RideHud을 설치하고 Bluetooth를 켜 두세요</string>
     <string name="settings_watch_section_free_roam">워치 자유 주행 미니맵</string>
     <string name="settings_watch_free_roam_title">내비게이션 없이 지도 표시</string>
     <string name="settings_watch_free_roam_subtitle">대기 중 진행 방향 위 도로 미니맵을 워치로 실시간 전송 (휴대전화 GPS 실행, 배터리 추가 소모)</string>
@@ -259,7 +259,7 @@
     <!-- Account & Auth -->
     <string name="account_back_to_account">계정으로 돌아가기</string>
     <string name="account_back_to_sign_in">로그인으로 돌아가기</string>
-    <string name="account_default_rider_name">Radr 라이더</string>
+    <string name="account_default_rider_name">RideHud 라이더</string>
     <string name="account_badge_synced_time">동기화됨: %1$s</string>
     <string name="account_sync_now">지금 동기화</string>
     <string name="account_sync">동기화</string>
@@ -274,12 +274,12 @@
     <string name="account_continue_as_guest">게스트로 계속</string>
     <string name="auth_skip_for_now">지금은 건너뛰기</string>
     <string name="auth_badge_offline_first">오프라인 우선 라이더 HUD</string>
-    <string name="auth_welcome_title">Radr에 오신 것을 환영합니다</string>
+    <string name="auth_welcome_title">RideHud에 오신 것을 환영합니다</string>
     <string name="auth_welcome_subtitle">고대비 Wear OS 사이드카 HUD를 지원하는 오토바이 및 자전거용 오프라인 내비게이션입니다.</string>
     <string name="auth_guest_note">지도, 저장된 장소, 워치 HUD는 계정 없이 사용할 수 있습니다. 지역 다운로드에는 계정이 필요합니다.</string>
     <string name="auth_or_with_email">또는 이메일로 계속</string>
     <string name="auth_verify_title">이메일 인증</string>
-    <string name="auth_verify_body">받은편지함의 인증 링크를 여세요(탭하면 Radr로 바로 돌아옵니다). 이메일을 인증할 때까지 계정이 잠겨 있습니다.</string>
+    <string name="auth_verify_body">받은편지함의 인증 링크를 여세요(탭하면 RideHud로 바로 돌아옵니다). 이메일을 인증할 때까지 계정이 잠겨 있습니다.</string>
     <string name="auth_checking">확인 중\u2026</string>
     <string name="auth_ive_verified">이메일 인증을 완료했습니다</string>
     <string name="auth_resend_email">이메일 다시 보내기</string>
@@ -292,14 +292,14 @@
     <string name="auth_reset_set_new_title">새 비밀번호 설정</string>
     <string name="auth_reset_title">비밀번호 재설정</string>
     <string name="auth_reset_verified_for">%1$s 재설정 인증됨</string>
-    <string name="auth_reset_complete_in_app">Radr 앱 안에서 바로 재설정을 완료하세요</string>
-    <string name="auth_reset_email_hint">Radr로 바로 돌아올 수 있는 재설정 링크를 이메일로 보내 드립니다</string>
+    <string name="auth_reset_complete_in_app">RideHud 앱 안에서 바로 재설정을 완료하세요</string>
+    <string name="auth_reset_email_hint">RideHud로 바로 돌아올 수 있는 재설정 링크를 이메일로 보내 드립니다</string>
     <string name="auth_email_label">이메일 주소</string>
     <string name="auth_sending">전송 중\u2026</string>
     <string name="auth_send_reset_email">재설정 이메일 보내기</string>
     <string name="auth_have_reset_code">재설정 링크/코드가 있습니다</string>
     <string name="auth_reset_code_label">이메일의 재설정 링크 또는 코드</string>
-    <string name="auth_reset_code_placeholder">Radr에서 링크 열기 또는 여기에 붙여넣기</string>
+    <string name="auth_reset_code_placeholder">RideHud에서 링크 열기 또는 여기에 붙여넣기</string>
     <string name="auth_check">확인</string>
     <string name="auth_new_password_label">새 비밀번호</string>
     <string name="auth_password_min_length">6자 이상 입력</string>
@@ -326,7 +326,7 @@
     <string name="offline_suggest_off">꺼짐. 오프라인 지도가 없어도 안내하지 않습니다</string>
     <string name="offline_suggest_next_reminder">다음 알림: %1$s</string>
     <string name="offline_suggest_ask">현재 위치의 오프라인 지도가 없을 때 안내</string>
-    <string name="offline_compare_pro_plans">Radr Pro 플랜 비교</string>
+    <string name="offline_compare_pro_plans">RideHud Pro 플랜 비교</string>
     <string name="offline_section_active_downloads">진행 중인 다운로드</string>
     <string name="offline_section_downloaded_regions">다운로드된 지역</string>
     <string name="offline_downloaded_hint">다운로드된 모든 지역이 함께 사용됩니다. 그 외 지역은 신호가 있을 때 OpenFreeMap에서 불러옵니다.</string>
@@ -341,7 +341,7 @@
     <string name="offline_storage_title">오프라인 저장 공간</string>
     <string name="offline_storage_used_and_free">%1$s 사용 중, %2$s 여유</string>
     <string name="offline_storage_used">%1$s 사용 중</string>
-    <string name="offline_quota_unlimited">Radr Pro: 지역 팩 무제한</string>
+    <string name="offline_quota_unlimited">RideHud Pro: 지역 팩 무제한</string>
     <string name="offline_quota_free">무료 플랜: 지역 팩 %1$d / %2$d</string>
     <string name="offline_badge_monthly_updates">월간 업데이트</string>
     <string name="offline_badge_quarterly_updates">분기별 업데이트</string>
@@ -432,17 +432,17 @@
     <plurals name="studio_max_themes_title">
         <item quantity="other">저장된 테마가 %1$d개입니다</item>
     </plurals>
-    <string name="studio_max_themes_body">Radr에 저장할 수 있는 최대 개수입니다. 쓰지 않는 테마를 삭제하거나 기존 테마를 편집하세요.</string>
+    <string name="studio_max_themes_body">RideHud에 저장할 수 있는 최대 개수입니다. 쓰지 않는 테마를 삭제하거나 기존 테마를 편집하세요.</string>
     <string name="studio_back_to_themes">테마 목록으로 돌아가기</string>
-    <string name="studio_upgrade_title_support">Radr Pro 지원하기</string>
-    <string name="studio_upgrade_body">휴대전화 지도와 워치용 색상을 직접 만드는 기능은 Radr Pro에 포함되어 있습니다. 기본 테마 선택은 항상 무료입니다.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro 포함 사항:</string>
+    <string name="studio_upgrade_title_support">RideHud Pro 지원하기</string>
+    <string name="studio_upgrade_body">휴대전화 지도와 워치용 색상을 직접 만드는 기능은 RideHud Pro에 포함되어 있습니다. 기본 테마 선택은 항상 무료입니다.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro 포함 사항:</string>
     <string name="studio_upgrade_bullet_packs">- 오프라인 지역 팩 무제한 및 월간 업데이트</string>
     <string name="studio_upgrade_bullet_studio">- 사용자 지정 프리셋을 포함한 전체 휴대전화 및 워치 테마 스튜디오</string>
     <string name="studio_upgrade_bullet_funding">- 오픈소스 지도 호스팅 및 오프라인 경로 빌드 지원</string>
     <string name="studio_upgrade_no_store">이 빌드에는 스토어가 없습니다. 테마 스튜디오를 무료로 사용할 수 있습니다.</string>
     <string name="studio_upgrade_honor_note">모든 라이더는 안전하고 보기 편한 HUD를 누릴 자격이 있습니다. 가능하면 업그레이드해 주시고, 그대로 계속 사용하실 수도 있습니다.</string>
-    <string name="studio_upgrade_cta">Radr Pro로 업그레이드</string>
+    <string name="studio_upgrade_cta">RideHud Pro로 업그레이드</string>
     <string name="studio_upgrade_continue">업그레이드 없이 계속</string>
 
     <string name="studio_shown_on_radar">레이더에 표시됨</string>

@@ -4,7 +4,7 @@ The Play phone build uses Google Play Billing for auto-renewing Pro subscription
 
 ## Configuration
 
-Set `PLAY_PRO_SUBSCRIPTION_IDS` and `PLAY_PRO_LIFETIME_IDS` to disjoint, comma-separated product IDs from Play Console. Use the same values in the Worker environment and in Gradle properties or untracked `local.properties`. Leave a list empty to disable that category. There are no default products or prices. The Play client also needs an HTTPS `RADR_BACKEND_PROXY_URL`. The Worker needs the correct `ANDROID_PACKAGE_NAME` and a service account with Android Publisher permissions to read and acknowledge both products and subscriptions. Keep service credentials on the Worker.
+Set `PLAY_PRO_SUBSCRIPTION_IDS` and `PLAY_PRO_LIFETIME_IDS` to disjoint, comma-separated product IDs from Play Console. Use the same values in the Worker environment and in Gradle properties or untracked `local.properties`. Leave a list empty to disable that category. There are no default products or prices. The Play client also needs an HTTPS `RIDEHUD_BACKEND_PROXY_URL`. The Worker needs the correct `ANDROID_PACKAGE_NAME` and a service account with Android Publisher permissions to read and acknowledge both products and subscriptions. Keep service credentials on the Worker.
 
 ## Integration
 

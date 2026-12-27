@@ -56,4 +56,4 @@ Saved > Trips has three packing lists: cycling, commuting and touring. Each star
 
 ## Data on the phone
 
-The ride journal is part of `ride_log.json`; packing lists have `packing_lists.json`, and [trip templates](trip-templates.md) have `trip_templates.json`. All of these are in the private storage of the app and are never uploaded by Radr. Android's own backup covers them like the existing ride log and saved places, when the rider has it switched on.
+The ride journal is part of `ride_log.json`; packing lists have `packing_lists.json`, and [trip templates](trip-templates.md) have `trip_templates.json`. All of these are in the private storage of the app and are never uploaded by RideHud. Android's own backup covers them like the existing ride log and saved places, when the rider has it switched on.

@@ -45,7 +45,7 @@ async function setup(type: "subscription" | "inapp", initial: object) {
     },
   });
   const call = (subject = rider, path = "entitlement", token = "test-receipt") =>
-    api.fetch(new Request("https://proxy.radr.test/v1/" + path, {
+    api.fetch(new Request("https://proxy.ridehud.test/v1/" + path, {
       method: path === "entitlement" ? "POST" : "GET",
       headers: {
         "test-subject": subject, "X-Play-Purchase-Token": token, "X-Play-Purchase-Type": type,
@@ -127,8 +127,8 @@ describe("verified rider billing", () => {
         expect.stringContaining("/purchases/" + path + "/tokens/test-receipt:acknowledge"),
         expect.objectContaining({ method: "POST" })
       );
-      expect((await call(other, "regions/catalog")).headers.get("X-Radr-Tier")).toBe("FREE");
-      expect((await call(rider, "regions/catalog")).headers.get("X-Radr-Tier")).toBe(expected.tier);
+      expect((await call(other, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe("FREE");
+      expect((await call(rider, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe(expected.tier);
       expect(fetcher).toHaveBeenCalledTimes(3);
       expect(logger.serialized()).not.toContain("test-receipt");
       expect(logger.serialized()).not.toContain(rider);
@@ -143,7 +143,7 @@ describe("verified rider billing", () => {
     expect(await (await call()).json()).toMatchObject({ tier: "PRO_LIFETIME" });
     state.purchase = { ...lifetime, acknowledgementState: 1, purchaseState: 1 };
     expect(await (await call()).json()).toMatchObject({ tier: "FREE" });
-    expect((await call(rider, "regions/catalog")).headers.get("X-Radr-Tier")).toBe("FREE");
+    expect((await call(rider, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe("FREE");
     expect(fetcher).toHaveBeenCalledTimes(5);
   });
 

@@ -175,7 +175,7 @@
     <string name="trip_option_avoid_highways">हाईवे से बचें</string>
     <string name="trip_option_avoid_tolls">टोल से बचें</string>
     <string name="trip_option_avoid_ferries">फ़ेरी से बचें</string>
-    <string name="trip_options_footer">कोई अन्य रास्ता न होने पर Radr फिर भी इनका उपयोग करता है। इसे बंद करने पर रूट बदलता है।</string>
+    <string name="trip_options_footer">कोई अन्य रास्ता न होने पर RideHud फिर भी इनका उपयोग करता है। इसे बंद करने पर रूट बदलता है।</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">बदलाव हटाएँ</string>
@@ -249,17 +249,17 @@
     <string name="map_prompt_waits_for_wifi">आप मोबाइल डेटा पर हैं, इसलिए यह Wi-Fi का इंतज़ार करेगा।</string>
     <string name="map_prompt_limit_title">इस क्षेत्र के लिए ऑफ़लाइन नक्शा नहीं</string>
     <string name="map_prompt_limit_body_two">आप अपने दोनों मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</string>
-    <string name="map_prompt_limit_body_two_with_pro">आप अपने दोनों मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ, या Radr Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</string>
+    <string name="map_prompt_limit_body_two_with_pro">आप अपने दोनों मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ, या RideHud Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">आप अपना %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए इसे हटाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
         <item quantity="other">आप अपने सभी %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">आप अपना %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए इसे हटाएँ, या Radr Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
-        <item quantity="other">आप अपने सभी %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ, या Radr Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
+        <item quantity="one">आप अपना %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए इसे हटाएँ, या RideHud Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
+        <item quantity="other">आप अपने सभी %1$d मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ, या RideHud Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">नक्शे प्रबंधित करें</string>
-    <string name="map_prompt_action_see_pro">Radr Pro देखें</string>
+    <string name="map_prompt_action_see_pro">RideHud Pro देखें</string>
     <string name="map_prompt_action_hide">छिपाएँ</string>
     <string name="map_prompt_action_not_now">अभी नहीं</string>
     <string name="map_prompt_action_dont_remind">मुझे फिर याद न दिलाएँ</string>
@@ -386,6 +386,6 @@
     <string name="where_am_i_age">%1$s पहले अपडेट हुआ</string>
     <string name="where_am_i_stale">पुरानी लोकेशन। हो सकता है आप तब से आगे बढ़ चुके हों।</string>
     <string name="where_am_i_waiting">GPS लोकेशन की प्रतीक्षा है। खुला आसमान मदद करता है।</string>
-    <string name="where_am_i_private">Radr इसे किसी को नहीं भेजता। यह फ़ोन से तभी बाहर जाता है जब आप साझा करते हैं।</string>
+    <string name="where_am_i_private">RideHud इसे किसी को नहीं भेजता। यह फ़ोन से तभी बाहर जाता है जब आप साझा करते हैं।</string>
     <string name="where_am_i_message">मेरी लोकेशन: %1$s\n%2$s\nसमय: %3$s\n%4$s</string>
 </resources>

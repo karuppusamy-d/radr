@@ -157,7 +157,7 @@
     <string name="settings_safety_notice_title">ஓட்டுநர் பாதுகாப்பு அறிவிப்பு</string>
     <string name="settings_safety_notice_subtitle">கைபடாமல் இயக்கும் விதிமுறைகளைப் பார்க்கவும்</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar &amp; தனியுரிமை</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">வழித்தடப் பிரிவு</string>
     <string name="settings_profile_motorcycle_title">மோட்டார்சைக்கிள்</string>
@@ -169,7 +169,7 @@
     <string name="settings_selection_use">பயன்படுத்து</string>
     <string name="settings_nav_section_units_audio">அலகுகள், ஒலி &amp; பாதுகாப்பு</string>
     <string name="settings_distance_units_title">தூர அலகுகள்</string>
-    <string name="settings_distance_units_subtitle">/radr/v1/settings வழியே வாட்சுடன் உடனுக்குடன் ஒத்திசைக்கப்படும்</string>
+    <string name="settings_distance_units_subtitle">/ridehud/v1/settings வழியே வாட்சுடன் உடனுக்குடன் ஒத்திசைக்கப்படும்</string>
     <string name="settings_tts_title">ஹெல்மெட் குரல் TTS</string>
     <string name="settings_tts_subtitle">Bluetooth ஹெல்மெட் இண்டர்காம்களுக்கான தற்காலிக ஒலிக் குறைப்பு</string>
     <string name="settings_audio_test_title">ஹெல்மெட் ஒலியைச் சோதி</string>
@@ -197,8 +197,8 @@
     <string name="settings_watch_disconnected">வாட்ச் இணைக்கப்படவில்லை</string>
     <string name="settings_watch_checking_long">வாட்சைச் சரிபார்க்கிறது\u2026</string>
     <string name="settings_watch_status_confirmed">Wearable Data Layer v1 வழியே இணைந்துள்ளது (இருவழி விருப்பங்கள்)</string>
-    <string name="settings_watch_status_paired">இணைக்கப்பட்டுள்ளது; HUD செயலற்றதாக இருந்தால் வாட்சில் Radr ஐத் திறக்கவும்</string>
-    <string name="settings_watch_status_install">இணைத்த Wear OS வாட்சில் Radr ஐ நிறுவி Bluetooth ஐ இயக்கத்தில் வைத்திருக்கவும்</string>
+    <string name="settings_watch_status_paired">இணைக்கப்பட்டுள்ளது; HUD செயலற்றதாக இருந்தால் வாட்சில் RideHud ஐத் திறக்கவும்</string>
+    <string name="settings_watch_status_install">இணைத்த Wear OS வாட்சில் RideHud ஐ நிறுவி Bluetooth ஐ இயக்கத்தில் வைத்திருக்கவும்</string>
     <string name="settings_watch_section_free_roam">வாட்ச் ஃப்ரீ-ரோம் சிறுவரைபடம்</string>
     <string name="settings_watch_free_roam_title">வழிசெலுத்தல் இல்லாமல் வரைபடத்தைக் காட்டு</string>
     <string name="settings_watch_free_roam_subtitle">செயலற்ற நிலையில் திசைநோக்கிய சாலை சிறுவரைபடத்தை வாட்சுக்கு அனுப்பும் (ஃபோன் GPS சேவையை இயக்கும்; கூடுதல் பேட்டரி செலவாகும்)</string>
@@ -254,13 +254,13 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">செயலில் உள்ள டைல் சேவையகம்: %1$s</string>
     <string name="attribution_privacy_title">தனியுரிமை உறுதிமொழி</string>
-    <string name="attribution_privacy_body_1">மூன்றாம் தரப்புப் பகுப்பாய்வு அல்லது செயலிழப்பு அறிக்கை SDKகள் இல்லை. ஆஃப்லைன் வழிசெலுத்தலும் வாட்ச் சைட்காரும் கணக்கு இல்லாமலேயே முழுமையாக உங்கள் சாதனங்களில் இயங்கும். ஆப் திறந்திருக்கும்போதோ முன்புறச் சேவையில் பயணம் அல்லது வாட்ச் ஃப்ரீ-ரோம் அமர்வு இயங்கும்போதோ மட்டுமே இருப்பிடம் பயன்படுத்தப்படுகிறது; Radr ஒருபோதும் பின்னணி இருப்பிடத்தைக் கோருவதில்லை.</string>
+    <string name="attribution_privacy_body_1">மூன்றாம் தரப்புப் பகுப்பாய்வு அல்லது செயலிழப்பு அறிக்கை SDKகள் இல்லை. ஆஃப்லைன் வழிசெலுத்தலும் வாட்ச் சைட்காரும் கணக்கு இல்லாமலேயே முழுமையாக உங்கள் சாதனங்களில் இயங்கும். ஆப் திறந்திருக்கும்போதோ முன்புறச் சேவையில் பயணம் அல்லது வாட்ச் ஃப்ரீ-ரோம் அமர்வு இயங்கும்போதோ மட்டுமே இருப்பிடம் பயன்படுத்தப்படுகிறது; RideHud ஒருபோதும் பின்னணி இருப்பிடத்தைக் கோருவதில்லை.</string>
     <string name="attribution_privacy_body_2">நீங்கள் பதிவிறக்கிய பகுதிகளுக்கு வெளியே, OpenFreeMap இலிருந்து வரைபட டைல்கள் ஏற்றப்படும். அது உங்கள் IP முகவரியையும் திரையிலுள்ள வரைபடப் பகுதியையும் பார்க்க முடியும். பதிவிறக்கிய பகுதிக்குள் முழுமையாக உள்ள வரைபட டைல்கள் ஒருபோதும் கோரப்படுவதில்லை.</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">கணக்கிற்குத் திரும்பு</string>
     <string name="account_back_to_sign_in">உள்நுழைவுக்குத் திரும்பு</string>
-    <string name="account_default_rider_name">Radr ஓட்டுநர்</string>
+    <string name="account_default_rider_name">RideHud ஓட்டுநர்</string>
     <string name="account_badge_synced_time">ஒத்திசைத்தது: %1$s</string>
     <string name="account_sync_now">இப்போது ஒத்திசை</string>
     <string name="account_sync">ஒத்திசை</string>
@@ -275,12 +275,12 @@
     <string name="account_continue_as_guest">விருந்தினராகத் தொடரவும்</string>
     <string name="auth_skip_for_now">இப்போது தவிர்க்கவும்</string>
     <string name="auth_badge_offline_first">ஆஃப்லைன் முதன்மை ஓட்டுநர் HUD</string>
-    <string name="auth_welcome_title">Radr க்கு வரவேற்கிறோம்</string>
+    <string name="auth_welcome_title">RideHud க்கு வரவேற்கிறோம்</string>
     <string name="auth_welcome_subtitle">உயர் மாறுபாடு கொண்ட Wear OS சைட்கார் HUD உடன் மோட்டார்சைக்கிள் மற்றும் சைக்கிள்களுக்கான ஆஃப்லைன் வழிசெலுத்தல்.</string>
     <string name="auth_guest_note">வரைபடம், சேமித்த இடங்கள் மற்றும் வாட்ச் HUD கணக்கு இல்லாமலேயே இயங்கும். பகுதியைப் பதிவிறக்கக் கணக்கு தேவை.</string>
     <string name="auth_or_with_email">அல்லது மின்னஞ்சல் மூலம்</string>
     <string name="auth_verify_title">மின்னஞ்சலைச் சரிபார்க்கவும்</string>
-    <string name="auth_verify_body">உங்கள் இன்பாக்ஸிலுள்ள சரிபார்ப்பு இணைப்பைத் திறக்கவும் (அல்லது நேரடியாக Radr க்குத் திரும்பத் தட்டவும்). மின்னஞ்சல் சரிபார்க்கப்படும் வரை உங்கள் கணக்கு பூட்டப்பட்டிருக்கும்.</string>
+    <string name="auth_verify_body">உங்கள் இன்பாக்ஸிலுள்ள சரிபார்ப்பு இணைப்பைத் திறக்கவும் (அல்லது நேரடியாக RideHud க்குத் திரும்பத் தட்டவும்). மின்னஞ்சல் சரிபார்க்கப்படும் வரை உங்கள் கணக்கு பூட்டப்பட்டிருக்கும்.</string>
     <string name="auth_checking">சரிபார்க்கிறது\u2026</string>
     <string name="auth_ive_verified">மின்னஞ்சலைச் சரிபார்த்துவிட்டேன்</string>
     <string name="auth_resend_email">மின்னஞ்சலை மீண்டும் அனுப்பு</string>
@@ -293,14 +293,14 @@
     <string name="auth_reset_set_new_title">புதிய கடவுச்சொல்லை அமைக்கவும்</string>
     <string name="auth_reset_title">கடவுச்சொல்லை மீட்டமைக்கவும்</string>
     <string name="auth_reset_verified_for">%1$s க்கான மீட்டமைப்பு சரிபார்க்கப்பட்டது</string>
-    <string name="auth_reset_complete_in_app">Radr க்குள்ளேயே மீட்டமைப்பை முடிக்கவும்</string>
-    <string name="auth_reset_email_hint">மீண்டும் Radr இல் திறக்கக்கூடிய மீட்டமைப்பு இணைப்பை மின்னஞ்சலில் அனுப்புவோம்</string>
+    <string name="auth_reset_complete_in_app">RideHud க்குள்ளேயே மீட்டமைப்பை முடிக்கவும்</string>
+    <string name="auth_reset_email_hint">மீண்டும் RideHud இல் திறக்கக்கூடிய மீட்டமைப்பு இணைப்பை மின்னஞ்சலில் அனுப்புவோம்</string>
     <string name="auth_email_label">மின்னஞ்சல் முகவரி</string>
     <string name="auth_sending">அனுப்புகிறது\u2026</string>
     <string name="auth_send_reset_email">மீட்டமைப்பு மின்னஞ்சல் அனுப்பு</string>
     <string name="auth_have_reset_code">என்னிடம் மீட்டமைப்பு இணைப்பு/குறியீடு உள்ளது</string>
     <string name="auth_reset_code_label">மின்னஞ்சலில் வந்த மீட்டமைப்பு இணைப்பு அல்லது குறியீடு</string>
-    <string name="auth_reset_code_placeholder">Radr இல் இணைப்பைத் திறக்கவும் அல்லது இங்கே ஒட்டவும்</string>
+    <string name="auth_reset_code_placeholder">RideHud இல் இணைப்பைத் திறக்கவும் அல்லது இங்கே ஒட்டவும்</string>
     <string name="auth_check">சரிபார்</string>
     <string name="auth_new_password_label">புதிய கடவுச்சொல்</string>
     <string name="auth_password_min_length">குறைந்தது 6 எழுத்துகள்</string>
@@ -327,11 +327,11 @@
     <string name="offline_suggest_off">முடக்கம். ஆஃப்லைன் வரைபடம் இல்லாதபோது கேட்க மாட்டோம்</string>
     <string name="offline_suggest_next_reminder">அடுத்த நினைவூட்டல் %1$s</string>
     <string name="offline_suggest_ask">நீங்கள் இருக்கும் இடத்திற்கு ஆஃப்லைன் வரைபடம் இல்லாதபோது கேள்</string>
-    <string name="offline_compare_pro_plans">Radr Pro திட்டங்களை ஒப்பிடு</string>
+    <string name="offline_compare_pro_plans">RideHud Pro திட்டங்களை ஒப்பிடு</string>
     <string name="offline_section_active_downloads">நடக்கும் பதிவிறக்கங்கள்</string>
     <string name="offline_section_downloaded_regions">பதிவிறக்கிய பகுதிகள்</string>
-    <string name="offline_downloaded_hint">Radr இவை அனைத்தையும் ஒன்றாகப் பயன்படுத்தும். மற்ற இடங்களில் சிக்னல் இருக்கும்போது OpenFreeMap இலிருந்து வரைபடம் வரும்.</string>
-    <string name="offline_empty_state">இன்னும் எதுவும் பதிவிறக்கப்படவில்லை, எனவே Radr ஆன்லைன் வரைபடத்தைப் பயன்படுத்துகிறது. சிக்னல் இல்லாமல் பயணிக்க கீழே ஒரு பகுதியைப் பதிவிறக்கவும்.</string>
+    <string name="offline_downloaded_hint">RideHud இவை அனைத்தையும் ஒன்றாகப் பயன்படுத்தும். மற்ற இடங்களில் சிக்னல் இருக்கும்போது OpenFreeMap இலிருந்து வரைபடம் வரும்.</string>
+    <string name="offline_empty_state">இன்னும் எதுவும் பதிவிறக்கப்படவில்லை, எனவே RideHud ஆன்லைன் வரைபடத்தைப் பயன்படுத்துகிறது. சிக்னல் இல்லாமல் பயணிக்க கீழே ஒரு பகுதியைப் பதிவிறக்கவும்.</string>
     <string name="offline_badge_pro_update">Pro புதுப்பிப்பு</string>
     <string name="offline_delete_cd">%1$s நீக்கு</string>
     <string name="offline_import_button">.pmtiles பகுதியை இறக்குமதி செய்</string>
@@ -342,7 +342,7 @@
     <string name="offline_storage_title">ஆஃப்லைன் சேமிப்பிடம்</string>
     <string name="offline_storage_used_and_free">%1$s பயன்படுத்தப்பட்டது, %2$s காலி</string>
     <string name="offline_storage_used">%1$s பயன்படுத்தப்பட்டது</string>
-    <string name="offline_quota_unlimited">Radr Pro: வரம்பற்ற பகுதித் தொகுப்புகள்</string>
+    <string name="offline_quota_unlimited">RideHud Pro: வரம்பற்ற பகுதித் தொகுப்புகள்</string>
     <string name="offline_quota_free">இலவசத் திட்டம்: %1$d / %2$d பகுதித் தொகுப்புகள்</string>
     <string name="offline_badge_monthly_updates">மாதாந்திரப் புதுப்பிப்புகள்</string>
     <string name="offline_badge_quarterly_updates">காலாண்டுப் புதுப்பிப்புகள்</string>
@@ -434,17 +434,17 @@
         <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது</item>
         <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன</item>
     </plurals>
-    <string name="studio_max_themes_body">Radr வைத்திருக்கும் அதிகபட்ச எண்ணிக்கை இதுவே. பயன்படுத்தாத ஒன்றை நீக்கவும் அல்லது அவற்றில் ஒன்றைத் திருத்தவும்.</string>
+    <string name="studio_max_themes_body">RideHud வைத்திருக்கும் அதிகபட்ச எண்ணிக்கை இதுவே. பயன்படுத்தாத ஒன்றை நீக்கவும் அல்லது அவற்றில் ஒன்றைத் திருத்தவும்.</string>
     <string name="studio_back_to_themes">தீம்களுக்குத் திரும்பு</string>
-    <string name="studio_upgrade_title_support">Radr Pro க்கு ஆதரவளிக்கவும்</string>
-    <string name="studio_upgrade_body">ஃபோன் வரைபடத்திற்கும் வாட்சுக்கும் உங்கள் சொந்த வண்ணங்களை உருவாக்குவது Radr Pro இன் ஒரு பகுதி. ஆயத்தத் தீம்கள் எதையும் தேர்ந்தெடுப்பது எப்போதும் இலவசம்.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro உள்ளடக்கியவை:</string>
+    <string name="studio_upgrade_title_support">RideHud Pro க்கு ஆதரவளிக்கவும்</string>
+    <string name="studio_upgrade_body">ஃபோன் வரைபடத்திற்கும் வாட்சுக்கும் உங்கள் சொந்த வண்ணங்களை உருவாக்குவது RideHud Pro இன் ஒரு பகுதி. ஆயத்தத் தீம்கள் எதையும் தேர்ந்தெடுப்பது எப்போதும் இலவசம்.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro உள்ளடக்கியவை:</string>
     <string name="studio_upgrade_bullet_packs">- வரம்பற்ற ஆஃப்லைன் பகுதித் தொகுப்புகள் &amp; மாதாந்திரப் புதுப்பிப்புகள்</string>
     <string name="studio_upgrade_bullet_studio">- தனிப்பயன் முன்னமைவுகளுடன் முழு ஃபோன் &amp; வாட்ச் தீம் ஸ்டுடியோ</string>
     <string name="studio_upgrade_bullet_funding">- திறந்த மூல வரைபட வழங்கல் &amp; ஆஃப்லைன் வழித்தட உருவாக்கத்திற்கு நிதியளிக்கிறது</string>
     <string name="studio_upgrade_no_store">இந்தப் பதிப்பில் ஸ்டோர் இல்லை. நீங்கள் தீம் ஸ்டுடியோவை இலவசமாகப் பயன்படுத்தலாம்.</string>
     <string name="studio_upgrade_honor_note">ஒவ்வொரு ஓட்டுநருக்கும் பாதுகாப்பான, தெளிவான HUD கிடைக்க வேண்டும் என நம்புகிறோம். முடிந்தால் மேம்படுத்தவும், அல்லது மேம்படுத்தாமலேயே தொடரவும்.</string>
-    <string name="studio_upgrade_cta">Radr Pro க்கு மேம்படுத்து</string>
+    <string name="studio_upgrade_cta">RideHud Pro க்கு மேம்படுத்து</string>
     <string name="studio_upgrade_continue">மேம்படுத்தாமல் தொடரவும்</string>
 
     <string name="studio_shown_on_radar">ரேடாரில் காட்டப்படுபவை</string>
@@ -478,8 +478,8 @@
     <string name="studio_theme_name_label">தீம் பெயர்</string>
     <string name="studio_save_replaces_existing">இந்தப் பெயரில் ஏற்கெனவே ஒரு தீம் உள்ளது. சேமித்தால் அது மாற்றப்படும்.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது, அதுவே Radr வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
-        <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன, அதுவே Radr வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
+        <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது, அதுவே RideHud வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
+        <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன, அதுவே RideHud வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
     </plurals>
 
     <string name="studio_group_route">வழித்தடம்</string>

@@ -176,7 +176,7 @@
     <string name="trip_option_avoid_highways">Avoid highways</string>
     <string name="trip_option_avoid_tolls">Avoid tolls</string>
     <string name="trip_option_avoid_ferries">Avoid ferries</string>
-    <string name="trip_options_footer">Radr still uses one when there is no other way. The route changes when you close this.</string>
+    <string name="trip_options_footer">RideHud still uses one when there is no other way. The route changes when you close this.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">Discard changes</string>
@@ -250,17 +250,17 @@
     <string name="map_prompt_waits_for_wifi">You\'re on mobile data, so this waits for Wi-Fi.</string>
     <string name="map_prompt_limit_title">No offline map for this area</string>
     <string name="map_prompt_limit_body_two">You\'ve used both of your free regions. Delete one to make room. The online map keeps working here.</string>
-    <string name="map_prompt_limit_body_two_with_pro">You\'ve used both of your free regions. Delete one to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</string>
+    <string name="map_prompt_limit_body_two_with_pro">You\'ve used both of your free regions. Delete one to make room, or get unlimited regions with RideHud Pro. The online map keeps working here.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">You\'ve used your %1$d free region. Delete it to make room. The online map keeps working here.</item>
         <item quantity="other">You\'ve used all %1$d of your free regions. Delete one to make room. The online map keeps working here.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">You\'ve used your %1$d free region. Delete it to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</item>
-        <item quantity="other">You\'ve used all %1$d of your free regions. Delete one to make room, or get unlimited regions with Radr Pro. The online map keeps working here.</item>
+        <item quantity="one">You\'ve used your %1$d free region. Delete it to make room, or get unlimited regions with RideHud Pro. The online map keeps working here.</item>
+        <item quantity="other">You\'ve used all %1$d of your free regions. Delete one to make room, or get unlimited regions with RideHud Pro. The online map keeps working here.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Manage maps</string>
-    <string name="map_prompt_action_see_pro">See Radr Pro</string>
+    <string name="map_prompt_action_see_pro">See RideHud Pro</string>
     <string name="map_prompt_action_hide">Hide</string>
     <string name="map_prompt_action_not_now">Not now</string>
     <string name="map_prompt_action_dont_remind">Don\'t remind me</string>
@@ -391,6 +391,6 @@
     <string name="where_am_i_age">Updated %1$s ago</string>
     <string name="where_am_i_stale">Old position. You may have moved since then.</string>
     <string name="where_am_i_waiting">Waiting for a GPS position. Open sky helps.</string>
-    <string name="where_am_i_private">Radr sends this to nobody. It leaves your phone only when you share it.</string>
+    <string name="where_am_i_private">RideHud sends this to nobody. It leaves your phone only when you share it.</string>
     <string name="where_am_i_message">My position: %1$s\n%2$s\nTaken: %3$s\n%4$s</string>
 </resources>

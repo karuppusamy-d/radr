@@ -4,7 +4,7 @@ import {
   type AuthContext,
   type Env,
   type CatalogRegion,
-  type RadrTier,
+  type RideHudTier,
 } from "./types.js";
 
 const DEFAULT_FREE_RATE_LIMIT_PER_MIN = 12;
@@ -29,12 +29,12 @@ export interface TrialQuotaStatus {
 
 export type RegionClaims = Record<string, CatalogRegion>;
 
-export function isR2ProTier(tier: RadrTier): boolean {
+export function isR2ProTier(tier: RideHudTier): boolean {
   return tier === "PRO_SUBSCRIPTION" || tier === "PRO_LIFETIME";
 }
 
 // Lifetime covers offline/R2 features, not ongoing hosted Stadia Maps API calls.
-export function isStadiaProTier(tier: RadrTier): boolean {
+export function isStadiaProTier(tier: RideHudTier): boolean {
   return tier === "PRO_SUBSCRIPTION";
 }
 
@@ -125,12 +125,12 @@ export async function reserveStadiaTrialQuota(
     throw new HttpError(
       429,
       "TRIAL_QUOTA_EXCEEDED",
-      "Monthly free online trial quota reached. Use downloaded offline regions or upgrade to Radr Pro.",
+      "Monthly free online trial quota reached. Use downloaded offline regions or upgrade to RideHud Pro.",
       { limit, used: limit, remaining: 0, resetAt },
       {
-        "X-Radr-Quota-Limit": String(limit),
-        "X-Radr-Quota-Remaining": "0",
-        "X-Radr-Quota-Reset": resetAt,
+        "X-RideHud-Quota-Limit": String(limit),
+        "X-RideHud-Quota-Remaining": "0",
+        "X-RideHud-Quota-Reset": resetAt,
       }
     );
   }

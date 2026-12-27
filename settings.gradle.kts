@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Radr"
+rootProject.name = "RideHud"
 include(":core:protocol")
 include(":core:hud")
 include(":app")

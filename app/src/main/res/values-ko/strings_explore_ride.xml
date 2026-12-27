@@ -245,15 +245,15 @@
     <string name="map_prompt_waits_for_wifi">모바일 데이터 연결 중이므로 Wi-Fi 연결 후 다운로드됩니다.</string>
     <string name="map_prompt_limit_title">이 지역의 오프라인 지도가 없습니다</string>
     <string name="map_prompt_limit_body_two">무료 지역 2개를 모두 사용했습니다. 공간을 확보하려면 하나를 삭제하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</string>
-    <string name="map_prompt_limit_body_two_with_pro">무료 지역 2개를 모두 사용했습니다. 하나를 삭제하거나 Radr Pro로 무제한 지역을 이용하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</string>
+    <string name="map_prompt_limit_body_two_with_pro">무료 지역 2개를 모두 사용했습니다. 하나를 삭제하거나 RideHud Pro로 무제한 지역을 이용하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="other">무료 지역 %1$d개를 모두 사용했습니다. 공간을 확보하려면 하나를 삭제하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="other">무료 지역 %1$d개를 모두 사용했습니다. 하나를 삭제하거나 Radr Pro로 무제한 지역을 이용하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</item>
+        <item quantity="other">무료 지역 %1$d개를 모두 사용했습니다. 하나를 삭제하거나 RideHud Pro로 무제한 지역을 이용하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">지도 관리</string>
-    <string name="map_prompt_action_see_pro">Radr Pro 보기</string>
+    <string name="map_prompt_action_see_pro">RideHud Pro 보기</string>
     <string name="map_prompt_action_hide">숨기기</string>
     <string name="map_prompt_action_not_now">나중에</string>
     <string name="map_prompt_action_dont_remind">다시 묻지 않기</string>
@@ -380,6 +380,6 @@
     <string name="where_am_i_age">%1$s 전에 업데이트됨</string>
     <string name="where_am_i_stale">오래된 위치입니다. 그 후 이동했을 수 있습니다.</string>
     <string name="where_am_i_waiting">GPS 위치를 기다리는 중입니다. 하늘이 트인 곳이 좋습니다.</string>
-    <string name="where_am_i_private">Radr는 이 정보를 누구에게도 보내지 않습니다. 직접 공유할 때만 휴대전화 밖으로 나갑니다.</string>
+    <string name="where_am_i_private">RideHud는 이 정보를 누구에게도 보내지 않습니다. 직접 공유할 때만 휴대전화 밖으로 나갑니다.</string>
     <string name="where_am_i_message">내 위치: %1$s\n%2$s\n확인 시각: %3$s\n%4$s</string>
 </resources>

@@ -8,14 +8,14 @@
 #   status    the bucket's location, public access (r2.dev and custom domains), lifecycle rules, and the account's object count and size
 #   keys      the builder's S3 keys write, read, list and delete a probe object, run in the builder image (build.sh --no-build check-r2)
 #
-#   Env: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (check, bucket, status); R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (keys); R2_BUCKET (default radr-packs)
+#   Env: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (check, bucket, status); R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (keys); R2_BUCKET (default ridehud-packs)
 #   Location hints: apac, eeur, enam, weur, wnam, oc
 set -eu
 
-bucket="${R2_BUCKET:-radr-packs}"
+bucket="${R2_BUCKET:-ridehud-packs}"
 # riders are in India; a hint is honoured only when the bucket is first created
 location_hint=apac
-lifecycle_id=radr-abort-multipart-1d
+lifecycle_id=ridehud-abort-multipart-1d
 api_root=https://api.cloudflare.com/client/v4
 here="$(cd "$(dirname "$0")" && pwd)"
 build_sh="$here/../../build.sh"

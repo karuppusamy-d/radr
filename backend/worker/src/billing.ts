@@ -10,14 +10,14 @@ import {
   type PlayBillingVerifier,
   type PlayPurchaseInput,
   type PurchaseVerificationResult,
-  type RadrTier,
+  type RideHudTier,
 } from "./types.js";
 
 const DEFAULT_ENTITLEMENT_CACHE_TTL = 300;
 const MIN_KV_TTL_SECONDS = 60;
 
 interface CachedEntitlement {
-  tier: RadrTier;
+  tier: RideHudTier;
   expiresAtEpochSec: number;
 }
 
@@ -90,7 +90,7 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
     env: Env,
     nowMs: number
   ): Promise<PurchaseVerificationResult> {
-    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
+    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "net.techbuz.ridehud";
     const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS);
     const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS);
     if (!subProductIds.size && !lifetimeProductIds.size) throw billingUnavailable();
@@ -246,7 +246,7 @@ export async function authenticateAndResolveEntitlement(
     env,
     nowMs
   );
-  const tier: RadrTier = result.valid ? result.tier : "FREE";
+  const tier: RideHudTier = result.valid ? result.tier : "FREE";
 
   const configuredTtl = parsePositiveInt(
     env.ENTITLEMENT_CACHE_TTL_SECONDS,

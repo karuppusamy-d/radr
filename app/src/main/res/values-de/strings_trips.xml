@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">Was du gerade benutzt hast, ist kostenlos und bleibt es. Wer Radr Pro wählt, hilft, die Karten und die Arbeit dahinter zu bezahlen.\n\nWähle Kostenlos weiter und du wirst nicht mehr gefragt.</string>
+    <string name="support_prompt_body">Was du gerade benutzt hast, ist kostenlos und bleibt es. Wer RideHud Pro wählt, hilft, die Karten und die Arbeit dahinter zu bezahlen.\n\nWähle Kostenlos weiter und du wirst nicht mehr gefragt.</string>
     <string name="support_prompt_continue">Kostenlos weiter</string>
     <string name="support_prompt_see_pro">Pro ansehen</string>
     <string name="trip_reverse">Fahrt umkehren</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">Gesamtzeit</string>
     <string name="recap_empty">In diesem Monat wurden keine Fahrten aufgezeichnet.</string>
     <string name="recap_note">Die Zeit läuft vom Start bis zum Ende jeder Fahrt, Pausen eingeschlossen. Gelöschte Fahrten und Wiedergaben zählen nicht.</string>
-    <string name="recap_incomplete">Radr behält die letzten %1$s Fahrten, daher können Fahrten aus diesem Monat fehlen.</string>
+    <string name="recap_incomplete">RideHud behält die letzten %1$s Fahrten, daher können Fahrten aus diesem Monat fehlen.</string>
     <string name="recap_cd_previous">Vorheriger Monat</string>
     <string name="recap_cd_next">Nächster Monat</string>
     <string name="journal_title">Fahrtentagebuch</string>
@@ -76,21 +76,21 @@
     <string name="template_section">Fahrtvorlagen</string>
     <string name="template_empty">Noch keine Vorlagen. Plane eine Fahrt unter Entdecken und wähle dann \"Als Vorlage speichern\".</string>
     <string name="template_pro_title">Mehr Fahrten speichern</string>
-    <string name="template_pro_body">Free enthält %1$s Vorlagen, die du öffnen, umbenennen und löschen kannst. Mehr gibt es mit Radr Pro.</string>
+    <string name="template_pro_body">Free enthält %1$s Vorlagen, die du öffnen, umbenennen und löschen kannst. Mehr gibt es mit RideHud Pro.</string>
     <string name="template_save">Als Vorlage speichern</string>
     <string name="template_fixed_start">Immer ab %1$s starten</string>
     <string name="template_fixed_start_here">Immer dort starten, wo diese Fahrt jetzt beginnt</string>
     <string name="template_fixed_start_hint">Wenn aus, beginnt die Fahrt dort, wo du beim Öffnen bist.</string>
     <string name="template_saved">Vorlage gespeichert: %1$s</string>
     <string name="template_save_failed">Vorlage konnte nicht gespeichert werden</string>
-    <string name="template_full">Du hast %1$s Vorlagen, mehr kann Radr nicht speichern. Lösche zuerst eine.</string>
+    <string name="template_full">Du hast %1$s Vorlagen, mehr kann RideHud nicht speichern. Lösche zuerst eine.</string>
     <string name="template_plan">Fahrt planen</string>
-    <string name="template_plan_note">Radr plant die Route mit deinen aktuellen Karten neu. Sie kann anders sein als beim letzten Mal.</string>
+    <string name="template_plan_note">RideHud plant die Route mit deinen aktuellen Karten neu. Sie kann anders sein als beim letzten Mal.</string>
     <string name="template_rename">Umbenennen</string>
     <string name="template_duplicate">Duplizieren</string>
     <string name="template_delete_title">%1$s löschen?</string>
     <string name="template_delete_body">Die Vorlage wird von diesem Smartphone gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="template_end_ride">Beende die Fahrt, bevor du eine Vorlage öffnest</string>
     <string name="template_style_unavailable">%1$s gehört nicht zu deinem Tarif. Die Fahrt wird als %2$s geplant.</string>
-    <string name="template_option_unknown">Diese Radr-Version kennt nicht alle Optionen der Vorlage. Prüfe Fahrzeug und Fahrstil.</string>
+    <string name="template_option_unknown">Diese RideHud-Version kennt nicht alle Optionen der Vorlage. Prüfe Fahrzeug und Fahrstil.</string>
 </resources>

@@ -40,15 +40,15 @@ function buildQuotaHeaders(
   quota: TrialQuotaStatus
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    "X-Radr-Tier": ctx.tier,
-    "X-Radr-Quota-Reset": quota.resetAt,
+    "X-RideHud-Tier": ctx.tier,
+    "X-RideHud-Quota-Reset": quota.resetAt,
   };
   if (quota.unlimited) {
-    headers["X-Radr-Quota-Limit"] = "unlimited";
-    headers["X-Radr-Quota-Remaining"] = "unlimited";
+    headers["X-RideHud-Quota-Limit"] = "unlimited";
+    headers["X-RideHud-Quota-Remaining"] = "unlimited";
   } else {
-    headers["X-Radr-Quota-Limit"] = String(quota.limit ?? 0);
-    headers["X-Radr-Quota-Remaining"] = String(quota.remaining ?? 0);
+    headers["X-RideHud-Quota-Limit"] = String(quota.limit ?? 0);
+    headers["X-RideHud-Quota-Remaining"] = String(quota.remaining ?? 0);
   }
   return headers;
 }
@@ -114,7 +114,7 @@ export async function handlePostRoute(
     status: upstreamResponse.status,
     headers: {
       "Content-Type": upstreamResponse.headers.get("Content-Type") ?? "application/json; charset=utf-8",
-      "X-Radr-Traffic-Enabled": trafficApplied ? "true" : "false",
+      "X-RideHud-Traffic-Enabled": trafficApplied ? "true" : "false",
       ...buildQuotaHeaders(ctx, quotaStatus),
     },
   });
@@ -181,7 +181,7 @@ export async function handleGetSearch(
     status: upstream.response.status,
     headers: {
       "Content-Type": upstream.response.headers.get("Content-Type") ?? "application/json; charset=utf-8",
-      "X-Radr-Search-Mode": mode,
+      "X-RideHud-Search-Mode": mode,
       ...buildQuotaHeaders(ctx, quotaStatus),
     },
   });

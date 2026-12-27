@@ -80,7 +80,7 @@ def _build_routes(worker_name: str, env: dict[str, str]) -> tuple[list[dict[str,
 
     subdomain = _env_val(env, "WORKERS_DEV_SUBDOMAIN").lower()
     if not WORKERS_DEV_NAME_RE.fullmatch(subdomain):
-        raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'radr' for radr.workers.dev")
+        raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'ridehud' for ridehud.workers.dev")
     return [], f"{worker_name}.{subdomain}.workers.dev"
 
 

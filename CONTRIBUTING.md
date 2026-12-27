@@ -1,6 +1,6 @@
-# Contributing to Radr
+# Contributing to RideHud
 
-Thanks for helping build Radr. This page covers how to propose a change and what a pull request needs before it can be merged.
+Thanks for helping build RideHud. This page covers how to propose a change and what a pull request needs before it can be merged.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ All contributions are accepted under version 1.0 of the [Contributor License Agr
 When you open a pull request, the CLA bot checks the pull request opener and every commit author and co-author against the recorded signatures on the public `cla-signatures` branch (repository owner and verified GitHub bots are exempt). Signatures are matched by CLA version and document SHA-256 hash, so any edit to `CLA.md` requires re-signing. Make sure your commit email is linked to your GitHub account. If you have not yet signed the current CLA version and document text, the bot comments on the pull request and you sign once from your own GitHub account by commenting:
 
 ```text
-I have read and agree to the Radr CLA v1.0
+I have read and agree to the RideHud CLA v1.0
 ```
 
 Before including any third-party code or assets, clearly identify their source, copyright owner, and license in the pull request so compatibility with both open-source and official releases can be verified.
@@ -47,7 +47,7 @@ CI runs these and the PR checks (title, commit messages, release note and CLA) o
 
 ## Safety
 
-Radr is used while riding. Changes to the HUD, haptics, voice guidance or search must not add distraction while moving; the motion lockout in `RiderSafetyPolicy` exists for this reason. Explain any change to rider-facing behavior in the pull request.
+RideHud is used while riding. Changes to the HUD, haptics, voice guidance or search must not add distraction while moving; the motion lockout in `RiderSafetyPolicy` exists for this reason. Explain any change to rider-facing behavior in the pull request.
 
 ## Code of conduct
 

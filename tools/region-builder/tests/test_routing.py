@@ -6,12 +6,12 @@ import tarfile
 import pytest
 
 from conftest import FIXTURES, requires_osmium
-from radr_region_builder import routing
-from radr_region_builder.common import PipelineError, VerificationError, run
+from ridehud_region_builder import routing
+from ridehud_region_builder.common import PipelineError, VerificationError, run
 
 requires_valhalla = pytest.mark.skipif(
-    shutil.which("valhalla_build_tiles") is None or os.environ.get("RADR_SKIP_VALHALLA_E2E") == "1",
-    reason="needs the Valhalla tools (run in the image); RADR_SKIP_VALHALLA_E2E=1 skips the end-to-end build",
+    shutil.which("valhalla_build_tiles") is None or os.environ.get("RIDEHUD_SKIP_VALHALLA_E2E") == "1",
+    reason="needs the Valhalla tools (run in the image); RIDEHUD_SKIP_VALHALLA_E2E=1 skips the end-to-end build",
 )
 
 # Points on the fixture's roads (lon, lat).

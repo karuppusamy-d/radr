@@ -76,7 +76,7 @@ class RepoCase(unittest.TestCase):
     """A scratch copy of the release files in a git repo whose origin is a local bare repository."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="radr-release-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="ridehud-release-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.root = self.tmp / "repo"
         self.origin = self.tmp / "origin.git"
@@ -85,8 +85,8 @@ class RepoCase(unittest.TestCase):
         empty_config.write_text("")
         self.env = {
             **os.environ,
-            "RADR_RELEASE_ROOT": str(self.root),
-            "RADR_GH": f"{sys.executable} {self.tmp / 'fake_gh.py'}",
+            "RIDEHUD_RELEASE_ROOT": str(self.root),
+            "RIDEHUD_GH": f"{sys.executable} {self.tmp / 'fake_gh.py'}",
             "FAKE_GH_LOG": str(self.gh_log),
             "GIT_CONFIG_GLOBAL": str(empty_config),
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -293,14 +293,14 @@ class FlowTest(RepoCase):
 
         self.assertIn("differs from origin/main", self.release("publish", ok=False).stderr)
         self.git("push", "--quiet")
-        sbom = self.tmp / "radr-android.cdx.json"
-        sbom.write_text(json.dumps({"metadata": {"component": {"name": "Radr", "version": "0.1.0"}}, "components": [{"name": "x"}]}))
+        sbom = self.tmp / "ridehud-android.cdx.json"
+        sbom.write_text(json.dumps({"metadata": {"component": {"name": "RideHud", "version": "0.1.0"}}, "components": [{"name": "x"}]}))
         self.release("publish", "--asset", str(sbom))
 
         self.assertIn("refs/tags/v0.2.0", self.git("ls-remote", "--tags", "origin"))
         call = self.gh_calls()[-1]
         self.assertIn("--latest", call["argv"])
-        staged = next(arg for arg in call["argv"] if arg.endswith("radr-android-0.2.0.cdx.json"))
+        staged = next(arg for arg in call["argv"] if arg.endswith("ridehud-android-0.2.0.cdx.json"))
         self.assertEqual(json.loads(Path(staged).read_text())["metadata"]["component"]["version"], "0.2.0")
         self.assertIn("Rerouting no longer loops", call["stdin"])
         self.assertIn("already exists", self.release("publish", ok=False).stderr)

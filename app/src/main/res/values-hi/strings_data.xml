@@ -8,7 +8,7 @@
 
     <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
 
-    <string name="account_cloud_unconfigured">इस बिल्ड में क्लाउड सिंक सेट नहीं है। Radr सब कुछ इसी डिवाइस पर रखता है।</string>
+    <string name="account_cloud_unconfigured">इस बिल्ड में क्लाउड सिंक सेट नहीं है। RideHud सब कुछ इसी डिवाइस पर रखता है।</string>
     <string name="account_invalid_email">कोई मान्य ईमेल पता दर्ज करें</string>
     <string name="account_weak_password">पासवर्ड कम से कम 6 अक्षरों का होना चाहिए</string>
     <string name="account_sign_in_first">इस डिवाइस को सिंक करने के लिए साइन इन करें</string>
@@ -19,12 +19,12 @@
     <string name="account_email_not_verified_yet">ईमेल अभी सत्यापित नहीं हुआ है। %1$s में आया लिंक खोलें और फिर से टैप करें।</string>
     <string name="account_your_email">आपका ईमेल</string>
     <string name="account_email_verified">%1$s सत्यापित हो गया है! अपने ईमेल और पासवर्ड से साइन इन करें।</string>
-    <string name="account_password_reset_sent">रीसेट ईमेल %1$s पर भेजा गया। Radr पर लौटने के लिए लिंक खोलें या नीचे लिंक/कोड पेस्ट करें।</string>
+    <string name="account_password_reset_sent">रीसेट ईमेल %1$s पर भेजा गया। RideHud पर लौटने के लिए लिंक खोलें या नीचे लिंक/कोड पेस्ट करें।</string>
     <string name="account_password_updated">पासवर्ड अपडेट हो गया! अपने नए पासवर्ड से साइन इन करें।</string>
     <string name="account_verification_link_sent">हमने %1$s पर सत्यापन लिंक भेजा है। साइन इन पूरा करने के लिए अपना ईमेल सत्यापित करें।</string>
     <string name="account_verify_before_signin">साइन इन करने से पहले कृपया %1$s सत्यापित करें। आप नीचे सत्यापन ईमेल फिर से भेज सकते हैं।</string>
 
-    <string name="firebase_not_configured">इस बिल्ड में Firebase Auth सेट नहीं है (FIREBASE_WEB_API_KEY मौजूद नहीं)। Radr ऑफ़लाइन उपयोग करने के लिए अतिथि के रूप में जारी रखें।</string>
+    <string name="firebase_not_configured">इस बिल्ड में Firebase Auth सेट नहीं है (FIREBASE_WEB_API_KEY मौजूद नहीं)। RideHud ऑफ़लाइन उपयोग करने के लिए अतिथि के रूप में जारी रखें।</string>
     <string name="firebase_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है (FIREBASE_GOOGLE_WEB_CLIENT_ID मौजूद नहीं)। ईमेल साइन-इन या अतिथि मोड का उपयोग करें।</string>
     <string name="firebase_network_error">Firebase Auth से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें या अतिथि के रूप में जारी रखें।</string>
     <string name="firebase_generic_auth_error">प्रमाणीकरण विफल रहा। कृपया अपना विवरण जाँचें और फिर से कोशिश करें।</string>
@@ -134,14 +134,14 @@
 
     <!-- Region catalog and downloads -->
     <string name="region_catalog_unconfigured">इस बिल्ड में क्षेत्र डाउनलोड सर्वर सेट नहीं है। आप फिर भी .pmtiles मैनुअल रूप से आयात कर सकते हैं।</string>
-    <string name="region_catalog_pro_updates">मासिक नक्शा अपडेट के लिए Radr Pro आवश्यक है (HTTP %1$d)</string>
+    <string name="region_catalog_pro_updates">मासिक नक्शा अपडेट के लिए RideHud Pro आवश्यक है (HTTP %1$d)</string>
     <string name="region_catalog_quota_reached">सर्वर पर क्षेत्र डाउनलोड सीमा पूरी हो गई (HTTP %1$d)</string>
     <string name="region_catalog_http_failed">क्षेत्र कैटलॉग अनुरोध HTTP %1$d के साथ विफल रहा</string>
     <plurals name="region_download_quota_gate">
-        <item quantity="one">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल है। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए Radr Pro में अपग्रेड करें।</item>
-        <item quantity="other">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल हैं। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए Radr Pro में अपग्रेड करें।</item>
+        <item quantity="one">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल है। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए RideHud Pro में अपग्रेड करें।</item>
+        <item quantity="other">मुफ़्त प्लान में अधिकतम %1$d क्षेत्रीय पैक शामिल हैं। कोई पैक हटाएँ या असीमित क्षेत्रों के लिए RideHud Pro में अपग्रेड करें।</item>
     </plurals>
-    <string name="region_download_update_locked">मासिक नक्शा अपडेट के लिए Radr Pro आवश्यक है। आपका अगला मुफ़्त तिमाही अपडेट %1$s को अनलॉक होगा।</string>
+    <string name="region_download_update_locked">मासिक नक्शा अपडेट के लिए RideHud Pro आवश्यक है। आपका अगला मुफ़्त तिमाही अपडेट %1$s को अनलॉक होगा।</string>
     <string name="region_download_insufficient_storage">%1$s के लिए पर्याप्त खाली स्टोरेज नहीं है (%2$s चाहिए, %3$s खाली है)।</string>
     <string name="region_download_failed">डाउनलोड विफल रहा</string>
     <string name="region_download_missing_manifest">क्षेत्र मैनिफ़ेस्ट डेटा मौजूद नहीं है</string>
@@ -161,7 +161,7 @@
     <string name="saved_list_pit_stops">पिट स्टॉप</string>
 
     <!-- GPX codec -->
-    <string name="gpx_default_ride_name">Radr सवारी</string>
+    <string name="gpx_default_ride_name">RideHud सवारी</string>
     <string name="gpx_error_too_large">GPX फ़ाइल 8 MB से बड़ी है</string>
     <string name="gpx_error_doctype">DOCTYPE वाली GPX फ़ाइलें समर्थित नहीं हैं</string>
     <string name="gpx_error_not_gpx">यह GPX फ़ाइल नहीं है</string>

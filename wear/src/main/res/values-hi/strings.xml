@@ -91,8 +91,8 @@
     <!-- Keep "Chase Radar" untranslated. -->
     <string name="free_roam_switch_radar">सड़कें देखने के लिए सेटिंग्स में Chase Radar चुनें</string>
     <string name="free_roam_waiting_map">फ़ोन GPS और ऑफ़लाइन नक्शे का इंतज़ार\u2026</string>
-    <!-- Keep "Radr" untranslated. -->
-    <string name="idle_ready">Radr तैयार</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="idle_ready">RideHud तैयार</string>
     <string name="idle_start_on_phone">फ़ोन पर रूट शुरू करें</string>
     <string name="idle_mode_profile">%1$s | %2$s</string>
     <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
@@ -137,12 +137,12 @@
     <!-- Ongoing activity and foreground service notifications. -->
     <string name="ongoing_free_roam_map">फ़्री-रोम नक्शा</string>
     <string name="ongoing_maneuver_distance">%1$s %2$s</string>
-    <!-- Keep "Radr" and "HUD" untranslated. -->
-    <string name="ongoing_hud_active">Radr HUD चालू</string>
-    <string name="notification_channel_hud">Radr नेविगेशन HUD</string>
-    <string name="notification_hud_title">Radr HUD</string>
-    <string name="notification_hud_paused_title">Radr HUD रुका है</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="ongoing_hud_active">RideHud चालू</string>
+    <string name="notification_channel_hud">RideHud नेविगेशन</string>
+    <string name="notification_hud_title">RideHud</string>
+    <string name="notification_hud_paused_title">RideHud रुका है</string>
     <string name="notification_hud_paused_text">नेविगेशन HUD फिर शुरू करने को टैप करें</string>
-    <string name="notification_ride_active_title">Radr सवारी चालू</string>
+    <string name="notification_ride_active_title">RideHud सवारी चालू</string>
     <string name="notification_ride_active_text">घड़ी का HUD खोलने को टैप करें</string>
 </resources>

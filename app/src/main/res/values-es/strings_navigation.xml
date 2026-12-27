@@ -121,13 +121,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">Inactivo</string>
-    <string name="nav_status_active">Navegación de Radr activa</string>
+    <string name="nav_status_active">Navegación de RideHud activa</string>
     <string name="nav_status_free_roam_active">Mapa libre del reloj activo</string>
     <string name="nav_status_perm_required">Se requiere permiso de ubicación precisa</string>
     <string name="nav_status_perm_required_free_roam">Se requiere permiso de ubicación precisa para el mapa libre del reloj</string>
     <string name="nav_status_perm_revoked">Permiso de ubicación revocado</string>
-    <string name="nav_status_open_radr">Abre Radr para iniciar la navegación</string>
-    <string name="nav_status_open_radr_free_roam">Abre Radr para iniciar el mapa libre del reloj</string>
+    <string name="nav_status_open_ridehud">Abre RideHud para iniciar la navegación</string>
+    <string name="nav_status_open_ridehud_free_roam">Abre RideHud para iniciar el mapa libre del reloj</string>
     <string name="nav_status_waiting_gps_fix">Esperando señal GPS (%1$s)</string>
     <string name="nav_status_off_route">Fuera de ruta - %1$s</string>
     <string name="nav_status_looking_for_route">buscando una ruta nueva</string>
@@ -140,7 +140,7 @@
     <string name="nav_notice_rerouting">recalculando</string>
     <string name="nav_notice_no_new_route">aún sin nueva ruta: %1$s</string>
     <string name="nav_notice_no_route_short">sin ruta</string>
-    <string name="nav_notice_need_gps_skip_stop">Radr necesita señal GPS para poder omitir una parada.</string>
+    <string name="nav_notice_need_gps_skip_stop">RideHud necesita señal GPS para poder omitir una parada.</string>
     <string name="nav_notice_skip_stop_failed">No se pudo omitir %1$s. %2$s</string>
     <string name="nav_notice_no_route_found">No se encontró ninguna ruta.</string>
     <string name="nav_notice_already_arrived">Esta ruta ya ha llegado a su destino.</string>
@@ -150,7 +150,7 @@
         <item quantity="many">Una ruta puede tener hasta %1$d paradas.</item>
         <item quantity="other">Una ruta puede tener hasta %1$d paradas.</item>
     </plurals>
-    <string name="nav_notice_need_gps_add_stop">Radr necesita señal GPS para poder añadir una parada.</string>
+    <string name="nav_notice_need_gps_add_stop">RideHud necesita señal GPS para poder añadir una parada.</string>
     <string name="nav_notice_ride_ended">La ruta ha terminado.</string>
     <string name="nav_notice_add_stop_failed">No se pudo añadir %1$s. %2$s</string>
     <string name="nav_added_stop">Añadida como parada %1$s</string>
@@ -184,12 +184,12 @@
     <!-- Incoming GPX -->
     <string name="gpx_default_name">GPX</string>
     <string name="gpx_track_end_suffix">%1$s (fin de recorrido)</string>
-    <string name="gpx_summary_inexact">Radr no puede seguir la línea exacta de este archivo. Puede planificar su propia ruta hasta el final, %1$s.</string>
-    <string name="gpx_summary_single">Radr puede planificar una ruta hasta %1$s.</string>
+    <string name="gpx_summary_inexact">RideHud no puede seguir la línea exacta de este archivo. Puede planificar su propia ruta hasta el final, %1$s.</string>
+    <string name="gpx_summary_single">RideHud puede planificar una ruta hasta %1$s.</string>
     <plurals name="gpx_summary_multi">
-        <item quantity="one">%1$d lugar. Radr puede planificar su propia ruta pasando por él hasta %2$s.</item>
-        <item quantity="many">%1$d lugares. Radr puede planificar su propia ruta pasando por ellos hasta %2$s.</item>
-        <item quantity="other">%1$d lugares. Radr puede planificar su propia ruta pasando por ellos hasta %2$s.</item>
+        <item quantity="one">%1$d lugar. RideHud puede planificar su propia ruta pasando por él hasta %2$s.</item>
+        <item quantity="many">%1$d lugares. RideHud puede planificar su propia ruta pasando por ellos hasta %2$s.</item>
+        <item quantity="other">%1$d lugares. RideHud puede planificar su propia ruta pasando por ellos hasta %2$s.</item>
     </plurals>
     <string name="gpx_effect_ends_ride">Esto terminará tu ruta actual.</string>
     <string name="gpx_effect_uses_trial">Planificar puede consumir una de tus solicitudes en línea gratuitas de este mes.</string>
@@ -200,9 +200,9 @@
 
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
-        <item quantity="one">Radr planifica hasta %1$d parada, así que se omitieron las demás.</item>
-        <item quantity="many">Radr planifica hasta %1$d paradas, así que se omitieron las demás.</item>
-        <item quantity="other">Radr planifica hasta %1$d paradas, así que se omitieron las demás.</item>
+        <item quantity="one">RideHud planifica hasta %1$d parada, así que se omitieron las demás.</item>
+        <item quantity="many">RideHud planifica hasta %1$d paradas, así que se omitieron las demás.</item>
+        <item quantity="other">RideHud planifica hasta %1$d paradas, así que se omitieron las demás.</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">Se omitió %1$d parada porque el enlace no indica dónde está.</item>
@@ -216,11 +216,11 @@
     </plurals>
     <string name="incoming_shared_location">Ubicación compartida</string>
     <string name="incoming_short_link_error">Este enlace corto oculta su ubicación. Pega la dirección o las coordenadas en su lugar.</string>
-    <string name="incoming_unreadable_link_error">Radr no pudo encontrar ningún lugar en ese enlace.</string>
+    <string name="incoming_unreadable_link_error">RideHud no pudo encontrar ningún lugar en ese enlace.</string>
     <string name="incoming_received_locked">Lugar compartido recibido. Se abrirá cuando te detengas.</string>
-    <string name="incoming_unreadable_share">Radr no pudo encontrar ningún lugar en lo que compartiste.</string>
+    <string name="incoming_unreadable_share">RideHud no pudo encontrar ningún lugar en lo que compartiste.</string>
     <string name="incoming_short_link_title">Este enlace oculta su ubicación</string>
-    <string name="incoming_short_link_body">Solo el servicio de mapas sabe adónde lleva un enlace corto. Copia la dirección o las coordenadas del lugar y pégalas en el buscador de Radr.</string>
+    <string name="incoming_short_link_body">Solo el servicio de mapas sabe adónde lleva un enlace corto. Copia la dirección o las coordenadas del lugar y pégalas en el buscador de RideHud.</string>
     <string name="incoming_shared_place_title">Lugar compartido</string>
     <string name="incoming_effect_ends_ride">Ir allí terminará tu ruta actual.</string>
     <string name="incoming_effect_keeps_riding">Tu ruta continúa hasta que elijas un resultado.</string>

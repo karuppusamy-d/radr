@@ -15,21 +15,21 @@ import pytest
 TOOLS_DIR = Path(__file__).resolve().parent.parent
 DRIVER = TOOLS_DIR / "monthly-build.sh"
 REAL_GCP = TOOLS_DIR / "infra" / "gcp" / "gcp.sh"
-TEST_BASH = os.environ.get("RADR_TEST_BASH", "bash")
+TEST_BASH = os.environ.get("RIDEHUD_TEST_BASH", "bash")
 
 DUMMY_SECRETS = {
     "HCLOUD_TOKEN": "hcloud_dummy_token_9f8e7d6c5b4a",
     "R2_ACCOUNT_ID": "r2acct_dummy_112233445566",
     "R2_ACCESS_KEY_ID": "r2key_dummy_aabbccddeeff",
     "R2_SECRET_ACCESS_KEY": "r2secret_dummy_998877665544",
-    "R2_BUCKET": "radr-packs-test",
+    "R2_BUCKET": "ridehud-packs-test",
 }
 
 STUB_GCP_SH = """#!/bin/sh
 set -eu
-project="${RADR_GCP_PROJECT:-test-proj}"
-zone="${RADR_GCP_ZONE:-us-central1-b}"
-mtype="${RADR_GCP_MACHINE_TYPE:-c4a-highmem-8}"
+project="${RIDEHUD_GCP_PROJECT:-test-proj}"
+zone="${RIDEHUD_GCP_ZONE:-us-central1-b}"
+mtype="${RIDEHUD_GCP_MACHINE_TYPE:-c4a-highmem-8}"
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --project) project="$2"; shift 2 ;;
@@ -111,7 +111,7 @@ case "$cmd" in
                 cat >"$FAKE_REMOTE_FS/r2.env"
                 exit 0
                 ;;
-            *"rm -f '/dev/shm/radr-r2-"*)
+            *"rm -f '/dev/shm/ridehud-r2-"*)
                 rm -f "$FAKE_REMOTE_FS/r2.env"
                 exit 0
                 ;;
@@ -224,7 +224,7 @@ def test_missing_provider_and_mismatched_flags_fail() -> None:
 def test_help_and_missing_env_vars() -> None:
     res = _run_driver(["--help"], _clean_env())
     assert res.returncode == 0
-    for token in ("--provider", "--regions", "--all-enabled", "--machine-type", "--disk-gb", "--spot", "--project", "--zone", "--location", "--keep-server", "--allow-dirty", "--skip-publish", "RADR_PROVIDER", "HCLOUD_TOKEN", "R2_BUCKET"):
+    for token in ("--provider", "--regions", "--all-enabled", "--machine-type", "--disk-gb", "--spot", "--project", "--zone", "--location", "--keep-server", "--allow-dirty", "--skip-publish", "RIDEHUD_PROVIDER", "HCLOUD_TOKEN", "R2_BUCKET"):
         assert token in res.stdout
 
     # Missing HCLOUD_TOKEN on hetzner.
@@ -293,14 +293,14 @@ def test_dry_run_hetzner_provider_order_and_redaction() -> None:
 
 def test_dry_run_gcp_provider_real_or_stub(tmp_path: Path) -> None:
     env_vars = {k: v for k, v in DUMMY_SECRETS.items() if k != "HCLOUD_TOKEN"}
-    env_vars["RADR_PROVIDER"] = "gcp"
+    env_vars["RIDEHUD_PROVIDER"] = "gcp"
     if not REAL_GCP.is_file():
         _write_exec(tmp_path / "infra" / "gcp" / "gcp.sh", STUB_GCP_SH)
-        env_vars["RADR_INFRA_DIR"] = str(tmp_path / "infra")
+        env_vars["RIDEHUD_INFRA_DIR"] = str(tmp_path / "infra")
 
-    # Works via RADR_PROVIDER without HCLOUD_TOKEN and forwards --project, --zone, --spot.
+    # Works via RIDEHUD_PROVIDER without HCLOUD_TOKEN and forwards --project, --zone, --spot.
     res = _run_driver(
-        ["--project", "my-radr-proj", "--zone", "us-central1-b", "--spot", "--dry-run", "--regions", "in-goa,mc-monaco"],
+        ["--project", "my-ridehud-proj", "--zone", "us-central1-b", "--spot", "--dry-run", "--regions", "in-goa,mc-monaco"],
         _clean_env(env_vars),
     )
     assert res.returncode == 0, res.stderr
@@ -309,7 +309,7 @@ def test_dry_run_gcp_provider_real_or_stub(tmp_path: Path) -> None:
         assert DUMMY_SECRETS[key] not in combined
     assert "Provider plan (gcp):" in res.stdout
     assert "billing:" in res.stdout
-    assert "--project my-radr-proj --zone us-central1-b" in res.stdout
+    assert "--project my-ridehud-proj --zone us-central1-b" in res.stdout
     assert "--spot" in res.stdout
     assert "fetch-catalog" in res.stdout
     assert "--merge /data/out/published-catalog.json" in res.stdout
@@ -357,8 +357,8 @@ exit 0
 
     env = _clean_env(DUMMY_SECRETS)
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
-    env["RADR_INFRA_DIR"] = str(infra_dir)
-    env["RADR_OUT_DIR"] = str(out_dir)
+    env["RIDEHUD_INFRA_DIR"] = str(infra_dir)
+    env["RIDEHUD_OUT_DIR"] = str(out_dir)
     env["FAKE_PROV_LOG"] = str(prov_log)
     env["FAKE_REMOTE_FS"] = str(remote_fs)
     return env, prov_log, remote_fs, out_dir
@@ -366,7 +366,7 @@ exit 0
 
 def test_full_run_keep_going_publish_order_logs_delete_and_secret_hygiene(tmp_path: Path) -> None:
     env, prov_log, remote_fs, out_dir = _setup_full_run_sandbox(tmp_path)
-    env["FAKE_ORPHANS"] = "radr-builder-stale running 2026-12-18\n"
+    env["FAKE_ORPHANS"] = "ridehud-builder-stale running 2026-12-18\n"
     env["FAKE_FAIL_REGION"] = "mc-monaco"
 
     res = _run_driver(["--provider", "hetzner", "--regions", "in-goa,mc-monaco"], env)
@@ -381,24 +381,24 @@ def test_full_run_keep_going_publish_order_logs_delete_and_secret_hygiene(tmp_pa
         assert DUMMY_SECRETS[key] not in combined, f"{key} leaked into output"
 
     # Orphan warning appeared.
-    assert "radr-builder-stale" in res.stderr
+    assert "ridehud-builder-stale" in res.stderr
 
     # Exact lifecycle ordering: create -> wait -> archive -> docker build -> both region builds -> R2 env -> fetch -> merge -> publish pack -> publish catalog -> rm env -> vm-delete.
     order = [
         "CALL vm-list",
-        "CALL vm-create radr-builder-",
-        "CALL vm-wait radr-builder-",
-        "tar -xz -C '/srv/radr/src'",
+        "CALL vm-create ridehud-builder-",
+        "CALL vm-wait ridehud-builder-",
+        "tar -xz -C '/srv/ridehud/src'",
         "docker build -t",
         "build --region 'in-goa'",
         "build --region 'mc-monaco'",
-        "umask 077 && cat > '/dev/shm/radr-r2-",
+        "umask 077 && cat > '/dev/shm/ridehud-r2-",
         "fetch-catalog --output /data/out/published-catalog.json",
         "catalog --out /data/out --output /data/out/catalog.json --merge /data/out/published-catalog.json",
         "publish --pack '/data/out/in-goa/20261220T031500Z'",
         "publish-catalog --catalog /data/out/catalog.json",
-        "rm -f '/dev/shm/radr-r2-",
-        "CALL vm-delete radr-builder-",
+        "rm -f '/dev/shm/ridehud-r2-",
+        "CALL vm-delete ridehud-builder-",
     ]
     pos = -1
     for item in order:
@@ -432,7 +432,7 @@ def test_full_run_keep_server_skips_vm_delete(tmp_path: Path) -> None:
     assert "--keep-server set; leaving VM" in res.stdout
     assert (out_dir / "logs" / "in-goa.log").is_file()
     # The per-run state dir (the hetzner SSH key) must survive so the kept server stays reachable.
-    state = re.search(r"RADR_VM_STATE_DIR='([^']+)' sh \S+hetzner\.sh ssh radr-builder-", res.stdout)
+    state = re.search(r"RIDEHUD_VM_STATE_DIR='([^']+)' sh \S+hetzner\.sh ssh ridehud-builder-", res.stdout)
     assert state, res.stdout
     assert Path(state.group(1)).is_dir()
     shutil.rmtree(state.group(1))
@@ -500,7 +500,7 @@ def test_driver_reports_failed_deletion(tmp_path):
     env["FAKE_DELETE_RC"] = "1"
     res = _run_driver(["--provider", "hetzner", "--regions", "in-goa"], env)
     assert "CALL vm-delete" in log.read_text()
-    assert res.returncode != 0 and "vm-delete" in res.stderr and "radr-builder-" in res.stderr
+    assert res.returncode != 0 and "vm-delete" in res.stderr and "ridehud-builder-" in res.stderr
 
 
 def test_driver_rejects_invalid_pack_output(tmp_path):

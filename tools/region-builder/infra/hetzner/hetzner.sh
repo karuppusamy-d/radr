@@ -1,15 +1,15 @@
 #!/bin/sh
-# Hetzner Cloud provider and init helper for Radr monthly region builds (tools/region-builder/infra/hetzner/README.md).
+# Hetzner Cloud provider and init helper for RideHud monthly region builds (tools/region-builder/infra/hetzner/README.md).
 # Run from the repository on the operator's machine with hcloud installed and HCLOUD_TOKEN set. Every init/cleanup command is safe to re-run.
 #
 #   sh tools/region-builder/infra/hetzner/hetzner.sh [--location L] <command> [args]
 #
 #   check                                       hcloud installed, HCLOUD_TOKEN works, server type offered at location
-#   status                                      labelled builder servers and radr-builder-key-* SSH keys
-#   cleanup [--yes]                             delete every labelled builder server and radr-builder-key-* SSH key
-#   ssh NAME                                    interactive root shell on a --keep-server VM (needs that run's RADR_VM_STATE_DIR)
+#   status                                      labelled builder servers and ridehud-builder-key-* SSH keys
+#   cleanup [--yes]                             delete every labelled builder server and ridehud-builder-key-* SSH key
+#   ssh NAME                                    interactive root shell on a --keep-server VM (needs that run's RIDEHUD_VM_STATE_DIR)
 #   vm-create NAME [--machine-type T] [--disk-gb N]
-#                                               create an ephemeral Docker-ready VM labelled app=radr,role=region-builder,run=NAME
+#                                               create an ephemeral Docker-ready VM labelled app=ridehud,role=region-builder,run=NAME
 #   vm-exec NAME -- COMMAND                     run arbitrary bash COMMAND as root on NAME (stdin/stdout/exit code preserved)
 #   vm-wait NAME [--timeout-s N]                poll docker info on NAME until ready (default 600 s)
 #   vm-delete NAME                              idempotently delete VM NAME and its ephemeral SSH key
@@ -61,7 +61,7 @@ shift
 
 check_name() {
     case "$1" in
-        '' | *[!a-z0-9-]* | -* | *-) fail "VM name must be lowercase letters, digits and dashes (radr-builder-...), not '$1'" ;;
+        '' | *[!a-z0-9-]* | -* | *-) fail "VM name must be lowercase letters, digits and dashes (ridehud-builder-...), not '$1'" ;;
         [!a-z]*) fail "VM name must start with a lowercase letter, not '$1'" ;;
     esac
     [ "${#1}" -le 63 ] || fail "VM name must be at most 63 characters, got ${#1}"
@@ -83,8 +83,8 @@ require_tool() {
 
 key_name_of() {
     case "$1" in
-        radr-builder-*) printf 'radr-builder-key-%s' "${1#radr-builder-}" ;;
-        *) printf 'radr-builder-key-%s' "$1" ;;
+        ridehud-builder-*) printf 'ridehud-builder-key-%s' "${1#ridehud-builder-}" ;;
+        *) printf 'ridehud-builder-key-%s' "$1" ;;
     esac
 }
 
@@ -94,22 +94,22 @@ billing_line() {
 }
 
 state_dir_required() {
-    [ -n "${RADR_VM_STATE_DIR:-}" ] || fail "RADR_VM_STATE_DIR is not set"
-    [ -d "$RADR_VM_STATE_DIR" ] || fail "RADR_VM_STATE_DIR does not exist: $RADR_VM_STATE_DIR"
+    [ -n "${RIDEHUD_VM_STATE_DIR:-}" ] || fail "RIDEHUD_VM_STATE_DIR is not set"
+    [ -d "$RIDEHUD_VM_STATE_DIR" ] || fail "RIDEHUD_VM_STATE_DIR does not exist: $RIDEHUD_VM_STATE_DIR"
 }
 
 resolve_ip() {
     name="$1"
-    if [ -n "${RADR_VM_STATE_DIR:-}" ] && [ -s "$RADR_VM_STATE_DIR/$name.ip" ]; then
-        cat "$RADR_VM_STATE_DIR/$name.ip"
+    if [ -n "${RIDEHUD_VM_STATE_DIR:-}" ] && [ -s "$RIDEHUD_VM_STATE_DIR/$name.ip" ]; then
+        cat "$RIDEHUD_VM_STATE_DIR/$name.ip"
         return 0
     fi
     require_token
     require_tool hcloud
     ip="$(hcloud server ip "$name")"
     [ -n "$ip" ] || fail "could not resolve IP for server $name"
-    if [ -n "${RADR_VM_STATE_DIR:-}" ] && [ -d "$RADR_VM_STATE_DIR" ]; then
-        printf '%s\n' "$ip" >"$RADR_VM_STATE_DIR/$name.ip"
+    if [ -n "${RIDEHUD_VM_STATE_DIR:-}" ] && [ -d "$RIDEHUD_VM_STATE_DIR" ]; then
+        printf '%s\n' "$ip" >"$RIDEHUD_VM_STATE_DIR/$name.ip"
     fi
     printf '%s\n' "$ip"
 }
@@ -120,9 +120,9 @@ do_vm_exec() {
     state_dir_required
     require_tool ssh
     require_tool base64
-    key_file="$RADR_VM_STATE_DIR/id_ed25519"
+    key_file="$RIDEHUD_VM_STATE_DIR/id_ed25519"
     [ -f "$key_file" ] || fail "ephemeral SSH key missing: $key_file"
-    known_hosts="$RADR_VM_STATE_DIR/known_hosts"
+    known_hosts="$RIDEHUD_VM_STATE_DIR/known_hosts"
     ip="$(resolve_ip "$name")"
     # Base64-encode the command so arbitrary quotes, pipes and process substitutions survive SSH without touching stdin.
     b64="$(printf '%s' "$command_str" | base64 | tr -d '\r\n')"
@@ -140,12 +140,12 @@ do_vm_exec() {
 }
 
 builder_servers() {
-    hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name
+    hcloud server list -l app=ridehud,role=region-builder -o noheader -o columns=name
 }
 
 builder_keys() {
     all_keys="$(hcloud ssh-key list -o noheader -o columns=name)" || return 1
-    printf '%s\n' "$all_keys" | awk '/^radr-builder-key-[a-z0-9-]+[[:space:]]*$/ { print $1 }'
+    printf '%s\n' "$all_keys" | awk '/^ridehud-builder-key-[a-z0-9-]+[[:space:]]*$/ { print $1 }'
 }
 
 delete_resources() {
@@ -189,10 +189,10 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
     status)
         require_tool hcloud
         require_token
-        say "labelled builder servers (app=radr,role=region-builder)"
-        hcloud server list -l app=radr,role=region-builder -o columns=name,status,server_type,datacenter,created
-        say "builder SSH keys (radr-builder-key-*)"
-        keys="$(hcloud ssh-key list -o noheader -o columns=name,fingerprint | grep '^radr-builder-key-' || true)"
+        say "labelled builder servers (app=ridehud,role=region-builder)"
+        hcloud server list -l app=ridehud,role=region-builder -o columns=name,status,server_type,datacenter,created
+        say "builder SSH keys (ridehud-builder-key-*)"
+        keys="$(hcloud ssh-key list -o noheader -o columns=name,fingerprint | grep '^ridehud-builder-key-' || true)"
         if [ -n "$keys" ]; then
             printf '%s\n' "$keys"
         else
@@ -213,7 +213,7 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         servers="$(builder_servers)"
         keys="$(builder_keys)"
         if [ -z "$servers" ] && [ -z "$keys" ]; then
-            echo "hetzner: no labelled builder servers or radr-builder-key-* keys found"
+            echo "hetzner: no labelled builder servers or ridehud-builder-key-* keys found"
             exit 0
         fi
         if [ -n "$servers" ]; then
@@ -270,8 +270,8 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         state_dir_required
 
         key_name="$(key_name_of "$name")"
-        key_file="$RADR_VM_STATE_DIR/id_ed25519"
-        printf '%s\n' "$key_name" >"$RADR_VM_STATE_DIR/$name.key_name"
+        key_file="$RIDEHUD_VM_STATE_DIR/id_ed25519"
+        printf '%s\n' "$key_name" >"$RIDEHUD_VM_STATE_DIR/$name.key_name"
 
         if [ ! -f "$key_file" ]; then
             ssh-keygen -q -t ed25519 -N "" -C "$key_name" -f "$key_file" >&2
@@ -283,12 +283,12 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
             --image "$image" \
             --location "$location" \
             --ssh-key "$key_name" \
-            --label "app=radr" \
+            --label "app=ridehud" \
             --label "role=region-builder" \
             --label "run=$name" >&2
         ip="$(hcloud server ip "$name")"
         [ -n "$ip" ] || fail "failed to resolve IP for created server $name"
-        printf '%s\n' "$ip" >"$RADR_VM_STATE_DIR/$name.ip"
+        printf '%s\n' "$ip" >"$RIDEHUD_VM_STATE_DIR/$name.ip"
         printf 'created %s\n' "$name"
         ;;
 
@@ -309,9 +309,9 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         check_name "$name"
         state_dir_required
         require_tool ssh
-        [ -f "$RADR_VM_STATE_DIR/id_ed25519" ] || fail "no SSH key in $RADR_VM_STATE_DIR; use the RADR_VM_STATE_DIR that monthly-build.sh printed for --keep-server"
+        [ -f "$RIDEHUD_VM_STATE_DIR/id_ed25519" ] || fail "no SSH key in $RIDEHUD_VM_STATE_DIR; use the RIDEHUD_VM_STATE_DIR that monthly-build.sh printed for --keep-server"
         ip="$(resolve_ip "$name")"
-        exec ssh -i "$RADR_VM_STATE_DIR/id_ed25519" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$RADR_VM_STATE_DIR/known_hosts" "root@$ip"
+        exec ssh -i "$RIDEHUD_VM_STATE_DIR/id_ed25519" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$RIDEHUD_VM_STATE_DIR/known_hosts" "root@$ip"
         ;;
 
     vm-wait)
@@ -337,7 +337,7 @@ print("offered in %s (%s vCPU, %s GB RAM, %s GB disk)" % (loc, data.get("cores")
         # SSH connection and Docker startup both count against the same deadline.
         if python3 -c 'import os, signal, subprocess, sys, time
 deadline = time.monotonic() + int(sys.argv[1])
-interval = int(os.getenv("RADR_VM_WAIT_SLEEP", "5"))
+interval = int(os.getenv("RIDEHUD_VM_WAIT_SLEEP", "5"))
 while time.monotonic() < deadline:
     with subprocess.Popen(sys.argv[2:], start_new_session=True, stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as p:
@@ -367,15 +367,15 @@ sys.exit(1)' "$timeout_s" sh "$0" vm-exec "$name" -- "docker info >/dev/null"; t
         servers="$(printf '%s\n' "$servers" | awk -v name="$name" '$1 == name { print $1 }')"
         keys="$(printf '%s\n' "$keys" | awk -v name="$(key_name_of "$name")" '$1 == name { print $1 }')"
         delete_resources "$key_error"
-        if [ -n "${RADR_VM_STATE_DIR:-}" ] && [ -d "$RADR_VM_STATE_DIR" ]; then
-            rm -f "$RADR_VM_STATE_DIR/$name.ip" "$RADR_VM_STATE_DIR/$name.key_name"
+        if [ -n "${RIDEHUD_VM_STATE_DIR:-}" ] && [ -d "$RIDEHUD_VM_STATE_DIR" ]; then
+            rm -f "$RIDEHUD_VM_STATE_DIR/$name.ip" "$RIDEHUD_VM_STATE_DIR/$name.key_name"
         fi
         ;;
 
     vm-list)
         require_tool hcloud
         require_token
-        hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name,status,created
+        hcloud server list -l app=ridehud,role=region-builder -o noheader -o columns=name,status,created
         ;;
 
     plan)
@@ -407,13 +407,13 @@ sys.exit(1)' "$timeout_s" sh "$0" vm-exec "$name" -- "docker info >/dev/null"; t
         cat <<EOF
 provider: hetzner (location=$location, server_type=$server_type, image=$image, HCLOUD_TOKEN=<REDACTED>)
   vm-create:
-    $ ssh-keygen -q -t ed25519 -N "" -C "$key_name" -f "<RADR_VM_STATE_DIR>/id_ed25519"
-    $ hcloud ssh-key create --name "$key_name" --public-key-from-file "<RADR_VM_STATE_DIR>/id_ed25519.pub"
-    $ hcloud server create --name "$name" --type "$server_type" --image "$image" --location "$location" --ssh-key "$key_name" --label "app=radr" --label "role=region-builder" --label "run=$name"
+    $ ssh-keygen -q -t ed25519 -N "" -C "$key_name" -f "<RIDEHUD_VM_STATE_DIR>/id_ed25519"
+    $ hcloud ssh-key create --name "$key_name" --public-key-from-file "<RIDEHUD_VM_STATE_DIR>/id_ed25519.pub"
+    $ hcloud server create --name "$name" --type "$server_type" --image "$image" --location "$location" --ssh-key "$key_name" --label "app=ridehud" --label "role=region-builder" --label "run=$name"
   vm-exec (example):
-    $ ssh -T -i "<RADR_VM_STATE_DIR>/id_ed25519" -o StrictHostKeyChecking=accept-new -o BatchMode=yes root@<SERVER_IP> "bash -c \"\$(printf '%s' '<BASE64_COMMAND>' | base64 -d)\""
+    $ ssh -T -i "<RIDEHUD_VM_STATE_DIR>/id_ed25519" -o StrictHostKeyChecking=accept-new -o BatchMode=yes root@<SERVER_IP> "bash -c \"\$(printf '%s' '<BASE64_COMMAND>' | base64 -d)\""
   vm-delete:
-    $ hcloud server list -l app=radr,role=region-builder -o noheader -o columns=name
+    $ hcloud server list -l app=ridehud,role=region-builder -o noheader -o columns=name
     $ hcloud ssh-key list -o noheader -o columns=name
     Only for matching names:
     $ hcloud server delete "$name"

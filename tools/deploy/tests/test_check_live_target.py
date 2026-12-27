@@ -19,8 +19,8 @@ from render_worker_config import ConfigError  # noqa: E402
 
 STAGING_KV, PRODUCTION_KV = "a" * 32, "b" * 32
 NAMESPACES = [
-    {"id": STAGING_KV, "title": "radr-entitlement-staging"},
-    {"id": PRODUCTION_KV, "title": "radr-entitlement-production"},
+    {"id": STAGING_KV, "title": "ridehud-entitlement-staging"},
+    {"id": PRODUCTION_KV, "title": "ridehud-entitlement-production"},
 ]
 
 
@@ -44,9 +44,9 @@ class CheckLiveTargetTests(unittest.TestCase):
         self._check(kv_id=PRODUCTION_KV, environment="production")
 
     def test_rejects_another_environments_namespace(self) -> None:
-        with self.assertRaisesRegex(ConfigError, "'radr-entitlement-production', expected 'radr-entitlement-staging'"):
+        with self.assertRaisesRegex(ConfigError, "'ridehud-entitlement-production', expected 'ridehud-entitlement-staging'"):
             self._check(kv_id=PRODUCTION_KV)
-        with self.assertRaisesRegex(ConfigError, "expected 'radr-entitlement-production'"):
+        with self.assertRaisesRegex(ConfigError, "expected 'ridehud-entitlement-production'"):
             self._check(environment="production")
 
     def test_rejects_an_unknown_namespace(self) -> None:

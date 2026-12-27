@@ -14,7 +14,7 @@ labels: bug
 
 ## Environment
 
-- Radr version or commit:
+- RideHud version or commit:
 - Build flavor (`foss` or `play`):
 - Phone model and Android version:
 - Watch model and Wear OS version (if used):

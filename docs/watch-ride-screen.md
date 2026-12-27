@@ -26,7 +26,7 @@ A saved `Keep screen on` choice carries over: on becomes Always on, off becomes 
 - `WatchTurnWake` holds these rules. Braking or waiting just before a turn keeps the screen on, and a turn stays near until the rider is 50 m farther away than where it woke.
 - A window flag cannot light the screen from always-on, so `TurnScreenLock` uses a `SCREEN_BRIGHT_WAKE_LOCK` with `ACQUIRE_CAUSES_WAKEUP`. It is taken once per turn, so covering the screen with a palm keeps it dark until the next turn. A rider who stops for longer than 10 minutes gets the watch's own timeout back; the hold is renewed only while they ride, so riding on beside the same turn lights the screen again.
 - After a very short wake, the watch may stay on until its own screen timeout.
-- With Always On Display switched off, the screen goes fully dark between turns and still wakes for them. If the rider has left Radr for the watch face or another app, nothing wakes. When Wear OS itself returns to the watch face while the screen is dark, the next turn lights it once, and `HudPresence` then stops the wakes until Radr is opened again.
+- With Always On Display switched off, the screen goes fully dark between turns and still wakes for them. If the rider has left RideHud for the watch face or another app, nothing wakes. When Wear OS itself returns to the watch face while the screen is dark, the next turn lights it once, and `HudPresence` then stops the wakes until RideHud is opened again.
 
 ## Always-on looks
 
@@ -44,6 +44,6 @@ The watch learns its speed from the phone, so the lock works during a ride or wi
 
 ## Files
 
-- Rules: `wear/src/main/java/com/radr/app/presentation/WatchTurnWake.kt`, `wear/src/main/java/com/radr/app/presentation/WatchKeepScreenOn.kt`, `wear/src/main/java/com/radr/app/presentation/WatchMotionLock.kt`, `wear/src/main/java/com/radr/app/sidecar/WatchScreenMode.kt`, `core/protocol/src/main/kotlin/com/radr/core/protocol/TurnLead.kt`
-- Drawing: `core/hud/src/main/java/com/radr/core/hud/RouteBranches.kt`, `core/hud/src/main/java/com/radr/core/hud/ChaseRadarCanvas.kt`, `wear/src/main/java/com/radr/app/presentation/radar/HudOverlays.kt`, `wear/src/main/java/com/radr/app/presentation/WatchHudApp.kt`
-- Tests: `wear/src/test/java/com/radr/app/presentation/WatchTurnWakeTest.kt`, `core/hud/src/test/java/com/radr/core/hud/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/com/radr/core/protocol/TurnLeadTest.kt`
+- Rules: `wear/src/main/java/net/techbuz/ridehud/presentation/WatchTurnWake.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchKeepScreenOn.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchMotionLock.kt`, `wear/src/main/java/net/techbuz/ridehud/sidecar/WatchScreenMode.kt`, `core/protocol/src/main/kotlin/net/techbuz/ridehud/core/protocol/TurnLead.kt`
+- Drawing: `core/hud/src/main/java/net/techbuz/ridehud/core/hud/RouteBranches.kt`, `core/hud/src/main/java/net/techbuz/ridehud/core/hud/ChaseRadarCanvas.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/radar/HudOverlays.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchHudApp.kt`
+- Tests: `wear/src/test/java/net/techbuz/ridehud/presentation/WatchTurnWakeTest.kt`, `core/hud/src/test/java/net/techbuz/ridehud/core/hud/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/net/techbuz/ridehud/core/protocol/TurnLeadTest.kt`

@@ -1,6 +1,6 @@
 import type { SubjectQuota } from "./subject-quota.js";
 
-export type RadrTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
+export type RideHudTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
 export type UpdateCadence = "quarterly" | "monthly";
 export type ArtifactKind = "pmtiles" | "valhalla" | "places" | "manifest";
 
@@ -62,7 +62,7 @@ export interface PlayPurchaseInput {
 
 export interface PurchaseVerificationResult {
   valid: boolean;
-  tier: RadrTier;
+  tier: RideHudTier;
   productId?: string;
   expiresAtEpochSec?: number;
   reason?: string;
@@ -79,7 +79,7 @@ export interface PlayBillingVerifier {
 export interface AuthContext {
   subjectId: string;
   subjectHash: string;
-  tier: RadrTier;
+  tier: RideHudTier;
   attestationProvider: "firebase_app_check" | "play_integrity";
   entitlementCached: boolean;
   expiresAtEpochSec?: number;
@@ -132,7 +132,7 @@ export interface PrivacySafeLogEvent {
   route: string;
   status: number;
   durationMs: number;
-  tier?: RadrTier;
+  tier?: RideHudTier;
   subjectHashPrefix?: string;
   errorCode?: string;
   cached?: boolean;

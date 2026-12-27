@@ -6,7 +6,7 @@ Last updated: 2026-12-21.
 
 - **Source License**: `GPL-3.0-only` (`LICENSE`), except the backend proxy in `backend/worker/`, which is under `AGPL-3.0-only` (`backend/worker/LICENSE`). Both `-only` elections are intentional. Because the root license has no GPLv3 Section 7 linking exception for proprietary Google Play libraries, third parties wishing to distribute builds combining those SDKs must independently hold all necessary permissions; the Maintainer distributes official `play` builds under separate licensing permissions, and `foss` is available under `GPL-3.0-only`.
 - **Contributor License Agreement**: `CLA.md` v1.0 (grants the Maintainer separate licensing rights for official client releases outside `backend/worker/`, while `backend/worker/` stays `AGPL-3.0-only`; versioned signatures are recorded by the repository CLA bot on `cla-signatures`).
-- **Trademark Policy**: `TRADEMARK.md` (separates open-source copyright permissions from Radr trademark rights, permits unmodified `foss` distribution including F-Droid, leaves private use outside the policy, and requires distinct branding when publicly distributing modified versions).
+- **Trademark Policy**: `TRADEMARK.md` (separates open-source copyright permissions from RideHud trademark rights, permits unmodified `foss` distribution including F-Droid, leaves private use outside the policy, and requires distinct branding when publicly distributing modified versions).
 - **Build Flavors**: `:app` splits `foss` (pure open-source, no Play Billing) from `play` (Google Play Billing and Play Integrity/App Check). Release builds never embed `STADIA_MAPS_API_KEY`; production online routing and search go through the backend proxy. See `docs/v1-open-core-architecture.md`.
 
 ## Required Notices (In-App and Distribution)
@@ -27,7 +27,7 @@ Last updated: 2026-12-21.
 - [x] Zero third-party analytics, telemetry, or crash-reporting SDKs in `:app`, `:wear`, or `:core:protocol`.
 - [x] Zero hardcoded API tokens in tracked source files (`local.properties` is git-ignored).
 - [x] Raw destination search queries and precise user coordinates are not logged in release builds.
-- [x] First-run rider-distraction notice (safety dialog in `ui/RadrApp.kt`, re-openable from Settings > Extras) and motion-lockout search guard (`RiderSafetyPolicy`) enabled.
+- [x] First-run rider-distraction notice (safety dialog in `ui/RideHudApp.kt`, re-openable from Settings > Extras) and motion-lockout search guard (`RiderSafetyPolicy`) enabled.
 - [x] `ACCESS_BACKGROUND_LOCATION` is not requested; `NavigationService` starts only from foreground phone UI after fine location grant.
 - [x] Account & Cloud Sync is local-first with no backend or third-party auth SDK configured; saved pins, the ride log and custom themes stay in app storage until an opt-in, end-to-end encrypted backend exists.
 - [x] All 10 built-in theme names are original (Dusk Slate, Phosphor, Voltage, Synthwave, Wireframe, Pit Lane, Lapis, Deep Sweep, Wet Asphalt, Moonless), 2026-12-20.

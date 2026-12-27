@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from conftest import requires_osmium
-from radr_region_builder import cli, source
-from radr_region_builder.common import PipelineError
+from ridehud_region_builder import cli, source
+from ridehud_region_builder.common import PipelineError
 
 shapely = pytest.importorskip("shapely")
 from shapely.geometry import Point, Polygon, mapping  # noqa: E402

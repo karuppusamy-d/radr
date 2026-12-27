@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-import radr_region_builder
-from radr_region_builder import cli, common
-from radr_region_builder.source import SourceResult
+import ridehud_region_builder
+from ridehud_region_builder import cli, common
+from ridehud_region_builder.source import SourceResult
 
-manifest = pytest.importorskip("radr_region_builder.manifest")
+manifest = pytest.importorskip("ridehud_region_builder.manifest")
 needs_zstd = pytest.mark.skipif(shutil.which("zstd") is None, reason="zstd not installed (run tests in the image)")
 
 REGION = {
@@ -86,8 +86,8 @@ def fake_stages(monkeypatch, tmp_path):
         "places": types.SimpleNamespace(build_places=build_places, verify_places=verifier("search")),
     }
     for name, module in fakes.items():
-        monkeypatch.setattr(radr_region_builder, name, module, raising=False)
-        monkeypatch.setitem(__import__("sys").modules, f"radr_region_builder.{name}", module)
+        monkeypatch.setattr(ridehud_region_builder, name, module, raising=False)
+        monkeypatch.setitem(__import__("sys").modules, f"ridehud_region_builder.{name}", module)
     monkeypatch.setattr(cli, "builder_versions", lambda: {"pipeline_version": "test", "valhalla_version": "3.9.3"})
     return calls
 

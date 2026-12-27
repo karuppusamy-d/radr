@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { claimRegion } from "../src/quota.js";
 import { sha256Hex } from "../src/crypto.js";
-import type { Env, RadrTier } from "../src/types.js";
+import type { Env, RideHudTier } from "../src/types.js";
 import { createWorkerHandler } from "../src/worker.js";
 import {
   BUILD_DATE, createTestEnv, LATEST, MemoryLogger, publish, QUARTERLY,
@@ -13,7 +13,7 @@ const build = "20261201T000000Z";
 const directory = `packs/${tn}/${build}/`;
 const next = "2027-02-01T00:00:00Z";
 
-function setup(tier: RadrTier = "FREE", overrides?: Partial<Env>) {
+function setup(tier: RideHudTier = "FREE", overrides?: Partial<Env>) {
   let time = Date.parse(BUILD_DATE) + 10 * 86_400_000;
   const now = () => time;
   const { env, bucket } = createTestEnv(now, overrides);
@@ -27,7 +27,7 @@ function setup(tier: RadrTier = "FREE", overrides?: Partial<Env>) {
   }
   const worker = createWorkerHandler({ now, attestationVerifier, playBillingVerifier, logger: new MemoryLogger() });
   const request = (path: string, method = "GET", body?: unknown) => worker.fetch(
-    new Request(`https://proxy.radr.test/v1/regions/${path}`, { method, headers, body: JSON.stringify(body) }), env
+    new Request(`https://proxy.ridehud.test/v1/regions/${path}`, { method, headers, body: JSON.stringify(body) }), env
   );
   return {
     bucket, request,
@@ -43,15 +43,15 @@ describe("M2 packs and M4 download contract", () => {
     const { bucket, catalog, manifest } = setup();
     const response = await manifest();
     expect(response.status).toBe(200);
-    expect(response.headers.get("X-Radr-Tier")).toBe("FREE");
-    expect(response.headers.get("X-Radr-Update-Cadence")).toBe("quarterly");
+    expect(response.headers.get("X-RideHud-Tier")).toBe("FREE");
+    expect(response.headers.get("X-RideHud-Update-Cadence")).toBe("quarterly");
     const raw = await response.text();
     expect(raw).toBe(await (await bucket.get(directory + "manifest.json"))!.text());
     const index = await catalog();
-    expect(index.headers.get("X-Radr-Tier")).toBe("FREE");
-    expect(index.headers.get("X-Radr-Update-Cadence")).toBe("quarterly");
+    expect(index.headers.get("X-RideHud-Tier")).toBe("FREE");
+    expect(index.headers.get("X-RideHud-Update-Cadence")).toBe("quarterly");
     const body = await index.text();
-    expect(body + raw).not.toMatch(/manifest_key|objectKey|packs\/|radr-packs/);
+    expect(body + raw).not.toMatch(/manifest_key|objectKey|packs\/|ridehud-packs/);
     const published = publish(bucket);
     expect(JSON.parse(body)).toEqual({
       schema_version: 1, generated_at: BUILD_DATE, tier: "FREE", update_cadence: "quarterly",
@@ -141,7 +141,7 @@ describe("M2 packs and M4 download contract", () => {
     expect(data.files.map((f) => f.filename)).toEqual(["places.sqlite.zst", "map.pmtiles"]);
     for (const file of data.files) {
       const url = new URL(file.url);
-      expect(url.pathname).toBe(`/radr-packs/preview/in/packs/${tn}/20261001T000000Z/${file.filename}`);
+      expect(url.pathname).toBe(`/ridehud-packs/preview/in/packs/${tn}/20261001T000000Z/${file.filename}`);
       expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
       expect(Object.keys(file)).not.toContain("content");
       expect(Object.keys(file)).not.toContain("manifest_key");
@@ -167,7 +167,7 @@ describe("M2 packs and M4 download contract", () => {
     expect(await (await manifest()).json()).toMatchObject({ build_id: build });
     for (const id of [tn, "in-karnataka", "in-kerala"]) {
       const response = await grant({ channel: "quarterly" }, id);
-      expect(response.headers.get("X-Radr-Update-Cadence")).toBe("monthly");
+      expect(response.headers.get("X-RideHud-Update-Cadence")).toBe("monthly");
       expect(await response.json()).toMatchObject({
         region_id: id, tier, channel: "monthly", build_id: build, quota: { unlimited: true, max_regions: null },
       });

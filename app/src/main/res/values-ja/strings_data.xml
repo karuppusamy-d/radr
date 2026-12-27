@@ -19,7 +19,7 @@
     <string name="account_email_not_verified_yet">メール認証がまだ完了していません。%1$sに届いたリンクを開いてからもう一度タップしてください。</string>
     <string name="account_your_email">あなたのメール</string>
     <string name="account_email_verified">%1$sの認証が完了しました。メールアドレスとパスワードでログインしてください。</string>
-    <string name="account_password_reset_sent">リセットメールを%1$sに送信しました。リンクを開いてRadrに戻るか、下にリンクまたはコードを貼り付けてください。</string>
+    <string name="account_password_reset_sent">リセットメールを%1$sに送信しました。リンクを開いてRideHudに戻るか、下にリンクまたはコードを貼り付けてください。</string>
     <string name="account_password_updated">パスワードを更新しました。新しいパスワードでログインしてください。</string>
     <string name="account_verification_link_sent">確認リンクを%1$sに送信しました。メールを認証してログインを完了してください。</string>
     <string name="account_verify_before_signin">ログインする前に%1$sを認証してください。下から確認メールを再送できます。</string>
@@ -134,13 +134,13 @@
 
     <!-- Region catalog and downloads -->
     <string name="region_catalog_unconfigured">このビルドでは地域ダウンロードサーバーが設定されていません。.pmtilesの手動インポートは引き続き利用できます。</string>
-    <string name="region_catalog_pro_updates">月次マップ更新にはRadr Proが必要です (HTTP %1$d)</string>
+    <string name="region_catalog_pro_updates">月次マップ更新にはRideHud Proが必要です (HTTP %1$d)</string>
     <string name="region_catalog_quota_reached">サーバーの地域ダウンロード上限に達しました (HTTP %1$d)</string>
     <string name="region_catalog_http_failed">地域カタログの取得に失敗しました (HTTP %1$d)</string>
     <plurals name="region_download_quota_gate">
-        <item quantity="other">無料プランでは地域パックを最大%1$d件まで利用できます。パックを削除するか、Radr Proへアップグレードして無制限に利用してください。</item>
+        <item quantity="other">無料プランでは地域パックを最大%1$d件まで利用できます。パックを削除するか、RideHud Proへアップグレードして無制限に利用してください。</item>
     </plurals>
-    <string name="region_download_update_locked">月次マップ更新にはRadr Proが必要です。次回の無料四半期更新は%1$sに解除されます。</string>
+    <string name="region_download_update_locked">月次マップ更新にはRideHud Proが必要です。次回の無料四半期更新は%1$sに解除されます。</string>
     <string name="region_download_insufficient_storage">%1$sの空き容量が足りません（必要: %2$s、空き: %3$s）。</string>
     <string name="region_download_failed">ダウンロードに失敗しました</string>
     <string name="region_download_missing_manifest">地域マニフェストのデータがありません</string>
@@ -160,7 +160,7 @@
     <string name="saved_list_pit_stops">ピットストップ</string>
 
     <!-- GPX codec -->
-    <string name="gpx_default_ride_name">Radrライド</string>
+    <string name="gpx_default_ride_name">RideHudライド</string>
     <string name="gpx_error_too_large">GPXファイルが8 MBを超えています</string>
     <string name="gpx_error_doctype">DOCTYPEを含むGPXファイルには対応していません</string>
     <string name="gpx_error_not_gpx">GPXファイルではありません</string>

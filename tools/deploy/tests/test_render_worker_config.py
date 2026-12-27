@@ -24,14 +24,14 @@ SAMPLE_ACCT = "abcdef0123456789abcdef0123456789"
 def _staging_env(**overrides: str) -> dict[str, str]:
     env = {
         "WORKER_NAME": "staging",
-        "R2_BUCKET_NAME": "radr-packs-staging",
+        "R2_BUCKET_NAME": "ridehud-packs-staging",
         "R2_PREFIX": "staging",
         "ENTITLEMENT_KV_ID": SAMPLE_KV,
         "WORKER_CUSTOM_DOMAIN": "staging-api.example.com",
         "R2_ACCOUNT_ID": SAMPLE_ACCT,
         "R2_ACCESS_KEY_ID": "ro-key-id",
         "R2_SECRET_ACCESS_KEY": "ro-secret-val",
-        "FIREBASE_PROJECT_ID": "radr-staging-test",
+        "FIREBASE_PROJECT_ID": "ridehud-staging-test",
         "FIREBASE_PROJECT_NUMBER": "123456789012",
         "FIREBASE_APP_ID": "1:123456789012:android:0a1b2c3d4e5f",
         "STADIA_MAPS_API_KEY": "stadia-test-key",
@@ -51,9 +51,9 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertFalse(cfg["workers_dev"])
         self.assertFalse(cfg["preview_urls"])
         self.assertEqual(cfg["routes"], [{"pattern": "staging-api.example.com", "custom_domain": True}])
-        self.assertEqual(cfg["r2_buckets"], [{"binding": "REGION_BUCKET", "bucket_name": "radr-packs-staging"}])
+        self.assertEqual(cfg["r2_buckets"], [{"binding": "REGION_BUCKET", "bucket_name": "ridehud-packs-staging"}])
         self.assertEqual(cfg["kv_namespaces"], [{"binding": "ENTITLEMENT_KV", "id": SAMPLE_KV}])
-        self.assertEqual(cfg["vars"]["R2_BUCKET_NAME"], "radr-packs-staging")
+        self.assertEqual(cfg["vars"]["R2_BUCKET_NAME"], "ridehud-packs-staging")
         self.assertEqual(cfg["vars"]["R2_PREFIX"], "staging")
         self.assertEqual(cfg["vars"]["ENABLE_STADIA_TRAFFIC"], "false")
         self.assertEqual(cfg["migrations"], [{"tag": "v1", "new_sqlite_classes": ["SubjectQuota"]}])
@@ -69,24 +69,24 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertEqual(cfg["routes"], [{"pattern": "staging-api.example.com/*", "zone_name": "example.com"}])
 
     def test_each_environment_can_use_workers_dev_without_a_domain(self) -> None:
-        env = _staging_env(WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN="Radr-App")
-        production = {**env, "WORKER_NAME": "production", "R2_BUCKET_NAME": "radr-packs", "R2_PREFIX": ""}
+        env = _staging_env(WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN="RideHud-App")
+        production = {**env, "WORKER_NAME": "production", "R2_BUCKET_NAME": "ridehud-packs", "R2_PREFIX": ""}
         for environment, values in (("staging", env), ("production", production)):
             with self.subTest(environment=environment):
                 cfg, host = rwc.render_config(environment=environment, env=values, git_ref="refs/heads/main")
-                self.assertEqual(host, f"{environment}.radr-app.workers.dev")
+                self.assertEqual(host, f"{environment}.ridehud-app.workers.dev")
                 self.assertIs(cfg["workers_dev"], True)
                 self.assertEqual(cfg["routes"], [])
                 self.assertFalse(cfg["preview_urls"])
 
     def test_workers_dev_name_must_be_a_single_label(self) -> None:
-        for name in ("radr.workers.dev", "https://radr", "-radr", "radr_app"):
+        for name in ("ridehud.workers.dev", "https://ridehud", "-ridehud", "ridehud_app"):
             env = _staging_env(WORKER_CUSTOM_DOMAIN="", WORKERS_DEV_SUBDOMAIN=name)
             with self.subTest(name=name), self.assertRaisesRegex(rwc.ConfigError, "only the account's name"):
                 rwc.render_config(environment="staging", env=env)
 
     def test_exactly_one_address_is_required(self) -> None:
-        for overrides in ({"WORKER_CUSTOM_DOMAIN": ""}, {"WORKERS_DEV_SUBDOMAIN": "radr"}):
+        for overrides in ({"WORKER_CUSTOM_DOMAIN": ""}, {"WORKERS_DEV_SUBDOMAIN": "ridehud"}):
             with self.subTest(overrides=overrides), self.assertRaisesRegex(rwc.ConfigError, "exactly one of"):
                 rwc.render_config(environment="staging", env=_staging_env(**overrides))
 
@@ -104,7 +104,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
         cfg, _ = rwc.render_config(environment="staging", env=_staging_env(WORKER_NAME="", R2_BUCKET_NAME="", R2_PREFIX=""))
         self.assertEqual(cfg["name"], "staging")
         self.assertEqual(cfg["vars"]["R2_PREFIX"], "staging")
-        for key, value in (("WORKER_NAME", "production"), ("R2_BUCKET_NAME", "radr-packs"), ("R2_PREFIX", "other")):
+        for key, value in (("WORKER_NAME", "production"), ("R2_BUCKET_NAME", "ridehud-packs"), ("R2_PREFIX", "other")):
             with self.subTest(key=key), self.assertRaisesRegex(rwc.ConfigError, f"staging {key} must be"):
                 rwc.render_config(environment="staging", env=_staging_env(**{key: value}))
 
@@ -124,7 +124,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
         for overrides in ({"WORKER_CUSTOM_DOMAIN": "api.example.com"}, {**route, "WORKER_ROUTE_PATTERN": "api.example.com/*"}):
             with self.subTest(overrides=overrides), self.assertRaisesRegex(rwc.ConfigError, "must contain 'staging'"):
                 rwc.render_config(environment="staging", env=_staging_env(**overrides))
-        production = _staging_env(WORKER_NAME="production", R2_BUCKET_NAME="radr-packs", R2_PREFIX="")
+        production = _staging_env(WORKER_NAME="production", R2_BUCKET_NAME="ridehud-packs", R2_PREFIX="")
         with self.assertRaisesRegex(rwc.ConfigError, "must not contain 'staging'"):
             rwc.render_config(environment="production", env=production, git_ref="refs/heads/main")
 
@@ -135,7 +135,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
     def test_production_requires_main_branch_and_rejects_staging_resources(self) -> None:
         prod_env = _staging_env(
             WORKER_NAME="production",
-            R2_BUCKET_NAME="radr-packs",
+            R2_BUCKET_NAME="ridehud-packs",
             R2_PREFIX="",
             WORKER_CUSTOM_DOMAIN="api.example.com",
         )
@@ -152,7 +152,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(rwc.ConfigError, "production R2_BUCKET_NAME must be"):
             rwc.render_config(
                 environment="production",
-                env={**prod_env, "R2_BUCKET_NAME": "radr-packs-staging"},
+                env={**prod_env, "R2_BUCKET_NAME": "ridehud-packs-staging"},
                 git_ref="refs/heads/main",
             )
 
@@ -193,7 +193,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
             ({"FIREBASE_PROJECT_ID": "123456789012"}, "not its number"),
             ({"FIREBASE_APP_ID": ""}, "set together for App Check"),
             ({"FIREBASE_PROJECT_NUMBER": ""}, "set together for App Check"),
-            ({"FIREBASE_APP_ID": "com.radr.app"}, "must look like"),
+            ({"FIREBASE_APP_ID": "net.techbuz.ridehud"}, "must look like"),
             ({"FIREBASE_APP_ID": "1:999:android:0a1b"}, "different project"),
             ({"FIREBASE_PROJECT_NUMBER": "", "FIREBASE_APP_ID": ""}, "attestation provider"),
             ({"GOOGLE_SERVICE_ACCOUNT_EMAIL": "svc@example.iam.gserviceaccount.com"}, "set together"),

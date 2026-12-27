@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_prompt_body">நீங்கள் இப்போது பயன்படுத்தியது இலவசம், எப்போதும் இலவசமாகவே இருக்கும். Radr Pro ஐத் தேர்ந்தெடுப்பவர்கள் வரைபடங்களுக்கும் அதன் பின்னுள்ள பணிக்கும் உதவுகிறார்கள்.\n\nஇலவசமாகத் தொடரவும் என்பதைத் தேர்ந்தெடுத்தால் மீண்டும் கேட்கப்படாது.</string>
+    <string name="support_prompt_body">நீங்கள் இப்போது பயன்படுத்தியது இலவசம், எப்போதும் இலவசமாகவே இருக்கும். RideHud Pro ஐத் தேர்ந்தெடுப்பவர்கள் வரைபடங்களுக்கும் அதன் பின்னுள்ள பணிக்கும் உதவுகிறார்கள்.\n\nஇலவசமாகத் தொடரவும் என்பதைத் தேர்ந்தெடுத்தால் மீண்டும் கேட்கப்படாது.</string>
     <string name="support_prompt_continue">இலவசமாகத் தொடரவும்</string>
     <string name="support_prompt_see_pro">Pro ஐப் பார்</string>
     <string name="trip_reverse">பயணத்தைத் திருப்பு</string>
@@ -14,7 +14,7 @@
     <string name="recap_time">மொத்த நேரம்</string>
     <string name="recap_empty">இந்த மாதத்தில் பயணங்கள் பதிவாகவில்லை.</string>
     <string name="recap_note">ஒவ்வொரு பயணத்தின் தொடக்கம் முதல் முடிவு வரை, நிறுத்தங்கள் உட்பட நேரம் கணக்கிடப்படும். நீக்கிய பயணங்களும் மறுஒலிபரப்புகளும் சேராது.</string>
-    <string name="recap_incomplete">Radr கடைசி %1$s பயணங்களை மட்டுமே வைத்திருக்கும், எனவே இந்த மாதப் பயணங்கள் சில விடுபட்டிருக்கலாம்.</string>
+    <string name="recap_incomplete">RideHud கடைசி %1$s பயணங்களை மட்டுமே வைத்திருக்கும், எனவே இந்த மாதப் பயணங்கள் சில விடுபட்டிருக்கலாம்.</string>
     <string name="recap_cd_previous">முந்தைய மாதம்</string>
     <string name="recap_cd_next">அடுத்த மாதம்</string>
     <string name="journal_title">பயண நாட்குறிப்பு</string>
@@ -76,7 +76,7 @@
     <string name="template_section">பயண வார்ப்புருக்கள்</string>
     <string name="template_empty">இன்னும் வார்ப்புருக்கள் இல்லை. ஆராய்வில் ஒரு பயணத்தைத் திட்டமிட்டு, \"வார்ப்புருவாகச் சேமி\" என்பதைத் தேர்வுசெய்யவும்.</string>
     <string name="template_pro_title">மேலும் பயணங்களைச் சேமி</string>
-    <string name="template_pro_body">இலவசத் திட்டத்தில் %1$s வார்ப்புருக்கள் உள்ளன; அவற்றைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். மேலும் சேமிக்க Radr Pro தேவை.</string>
+    <string name="template_pro_body">இலவசத் திட்டத்தில் %1$s வார்ப்புருக்கள் உள்ளன; அவற்றைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். மேலும் சேமிக்க RideHud Pro தேவை.</string>
     <string name="template_save">வார்ப்புருவாகச் சேமி</string>
     <string name="template_fixed_start">எப்போதும் %1$s இலிருந்து தொடங்கு</string>
     <string name="template_fixed_start_here">இந்தப் பயணம் இப்போது தொடங்கும் இடத்திலிருந்தே எப்போதும் தொடங்கு</string>
@@ -85,12 +85,12 @@
     <string name="template_save_failed">வார்ப்புருவைச் சேமிக்க முடியவில்லை</string>
     <string name="template_full">உங்களிடம் %1$s வார்ப்புருக்கள் உள்ளன, இதுவே அதிகபட்சம். முதலில் ஒன்றை நீக்கவும்.</string>
     <string name="template_plan">இந்தப் பயணத்தைத் திட்டமிடு</string>
-    <string name="template_plan_note">உங்கள் தற்போதைய வரைபடங்களுடன் Radr வழித்தடத்தை மீண்டும் திட்டமிடும், எனவே அது முன்பிருந்து மாறலாம்.</string>
+    <string name="template_plan_note">உங்கள் தற்போதைய வரைபடங்களுடன் RideHud வழித்தடத்தை மீண்டும் திட்டமிடும், எனவே அது முன்பிருந்து மாறலாம்.</string>
     <string name="template_rename">பெயர் மாற்று</string>
     <string name="template_duplicate">நகலெடு</string>
     <string name="template_delete_title">%1$s ஐ நீக்கவா?</string>
     <string name="template_delete_body">வார்ப்புரு இந்த ஃபோனிலிருந்து நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.</string>
     <string name="template_end_ride">வார்ப்புருவைத் திறக்கும் முன் பயணத்தை முடிக்கவும்</string>
     <string name="template_style_unavailable">%1$s உங்கள் திட்டத்தில் இல்லை, எனவே இந்தப் பயணம் %2$s ஆகத் திட்டமிடப்படுகிறது.</string>
-    <string name="template_option_unknown">இந்த Radr பதிப்புக்கு வார்ப்புருவின் சில விருப்பங்கள் தெரியாது. வாகனத்தையும் பயண பாணியையும் சரிபார்க்கவும்.</string>
+    <string name="template_option_unknown">இந்த RideHud பதிப்புக்கு வார்ப்புருவின் சில விருப்பங்கள் தெரியாது. வாகனத்தையும் பயண பாணியையும் சரிபார்க்கவும்.</string>
 </resources>

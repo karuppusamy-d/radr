@@ -178,7 +178,7 @@
     <string name="trip_option_avoid_highways">Evitar autopistas</string>
     <string name="trip_option_avoid_tolls">Evitar peajes</string>
     <string name="trip_option_avoid_ferries">Evitar ferris</string>
-    <string name="trip_options_footer">Radr los usará igualmente si no hay otra alternativa. La ruta se actualiza al cerrar este panel.</string>
+    <string name="trip_options_footer">RideHud los usará igualmente si no hay otra alternativa. La ruta se actualiza al cerrar este panel.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">Descartar cambios</string>
@@ -253,19 +253,19 @@
     <string name="map_prompt_waits_for_wifi">Estás con datos móviles, así que esperará a Wi-Fi.</string>
     <string name="map_prompt_limit_title">Sin mapa sin conexión para esta zona</string>
     <string name="map_prompt_limit_body_two">Has usado tus dos regiones gratuitas. Elimina una para hacer espacio. El mapa en línea sigue funcionando aquí.</string>
-    <string name="map_prompt_limit_body_two_with_pro">Has usado tus dos regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con Radr Pro. El mapa en línea sigue funcionando aquí.</string>
+    <string name="map_prompt_limit_body_two_with_pro">Has usado tus dos regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con RideHud Pro. El mapa en línea sigue funcionando aquí.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">Has usado tu %1$d región gratuita. Elimínala para hacer espacio. El mapa en línea sigue funcionando aquí.</item>
         <item quantity="many">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio. El mapa en línea sigue funcionando aquí.</item>
         <item quantity="other">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio. El mapa en línea sigue funcionando aquí.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">Has usado tu %1$d región gratuita. Elimínala para hacer espacio o consigue regiones ilimitadas con Radr Pro. El mapa en línea sigue funcionando aquí.</item>
-        <item quantity="many">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con Radr Pro. El mapa en línea sigue funcionando aquí.</item>
-        <item quantity="other">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con Radr Pro. El mapa en línea sigue funcionando aquí.</item>
+        <item quantity="one">Has usado tu %1$d región gratuita. Elimínala para hacer espacio o consigue regiones ilimitadas con RideHud Pro. El mapa en línea sigue funcionando aquí.</item>
+        <item quantity="many">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con RideHud Pro. El mapa en línea sigue funcionando aquí.</item>
+        <item quantity="other">Has usado tus %1$d regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con RideHud Pro. El mapa en línea sigue funcionando aquí.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Gestionar mapas</string>
-    <string name="map_prompt_action_see_pro">Ver Radr Pro</string>
+    <string name="map_prompt_action_see_pro">Ver RideHud Pro</string>
     <string name="map_prompt_action_hide">Ocultar</string>
     <string name="map_prompt_action_not_now">Ahora no</string>
     <string name="map_prompt_action_dont_remind">No recordármelo</string>
@@ -392,6 +392,6 @@
     <string name="where_am_i_age">Actualizada hace %1$s</string>
     <string name="where_am_i_stale">Posición antigua. Puede que te hayas movido desde entonces.</string>
     <string name="where_am_i_waiting">Esperando una posición GPS. Ayuda estar a cielo abierto.</string>
-    <string name="where_am_i_private">Radr no la envía a nadie. Solo sale de tu teléfono si la compartes.</string>
+    <string name="where_am_i_private">RideHud no la envía a nadie. Solo sale de tu teléfono si la compartes.</string>
     <string name="where_am_i_message">Mi posición: %1$s\n%2$s\nTomada: %3$s\n%4$s</string>
 </resources>

@@ -1,5 +1,5 @@
-# Radr region builder: one pinned image that turns an OSM extract into a Radr regional pack.
-# Build from tools/region-builder:  docker build -t radr-region-builder:dev .
+# RideHud region builder: one pinned image that turns an OSM extract into a RideHud regional pack.
+# Build from tools/region-builder:  docker build -t ridehud-region-builder:dev .
 
 ARG VALHALLA_IMAGE=ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
 ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
@@ -45,15 +45,15 @@ COPY --from=basemap /protomaps-basemap.jar /opt/protomaps/protomaps-basemap.jar
 COPY . /opt/region-builder
 
 # Versions recorded in every manifest so a pack can be traced back to its toolchain.
-ENV RADR_PROTOMAPS_JAR=/opt/protomaps/protomaps-basemap.jar \
-    RADR_PROTOMAPS_COMMIT=${PROTOMAPS_COMMIT} \
-    RADR_PROTOMAPS_TILES_VERSION=4.15.2 \
-    RADR_PLANETILER_VERSION=0.10.2 \
-    RADR_PMTILES_VERSION=${PMTILES_VERSION} \
+ENV RIDEHUD_PROTOMAPS_JAR=/opt/protomaps/protomaps-basemap.jar \
+    RIDEHUD_PROTOMAPS_COMMIT=${PROTOMAPS_COMMIT} \
+    RIDEHUD_PROTOMAPS_TILES_VERSION=4.15.2 \
+    RIDEHUD_PLANETILER_VERSION=0.10.2 \
+    RIDEHUD_PMTILES_VERSION=${PMTILES_VERSION} \
     PYTHONPATH=/opt/region-builder \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 WORKDIR /data
-ENTRYPOINT ["python3", "-m", "radr_region_builder"]
+ENTRYPOINT ["python3", "-m", "ridehud_region_builder"]
 CMD ["--help"]

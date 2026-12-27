@@ -158,7 +158,7 @@
     <string name="settings_safety_notice_title">Avis de sécurité</string>
     <string name="settings_safety_notice_subtitle">Consulter les consignes d\'utilisation mains libres</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar et confidentialité</string>
-    <string name="settings_footer_version">Radr v%1$s | Protocole Sidecar v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Protocole Sidecar v%2$d</string>
 
     <string name="settings_nav_section_profile">Profil d\'itinéraire</string>
     <string name="settings_profile_motorcycle_title">Moto</string>
@@ -170,7 +170,7 @@
     <string name="settings_selection_use">Utiliser</string>
     <string name="settings_nav_section_units_audio">Unités, audio et sécurité</string>
     <string name="settings_distance_units_title">Unités de distance</string>
-    <string name="settings_distance_units_subtitle">Synchronisées en direct avec la montre via /radr/v1/settings</string>
+    <string name="settings_distance_units_subtitle">Synchronisées en direct avec la montre via /ridehud/v1/settings</string>
     <string name="settings_tts_title">Voix casque TTS</string>
     <string name="settings_tts_subtitle">Atténuation audio temporaire pour intercoms Bluetooth</string>
     <string name="settings_audio_test_title">Tester l\'audio du casque</string>
@@ -198,8 +198,8 @@
     <string name="settings_watch_disconnected">Aucune montre connectée</string>
     <string name="settings_watch_checking_long">Vérification de la montre\u2026</string>
     <string name="settings_watch_status_confirmed">Connectée via Wearable Data Layer v1 (préférences bidirectionnelles)</string>
-    <string name="settings_watch_status_paired">Associée ; ouvrez Radr sur la montre si le HUD reste inactif</string>
-    <string name="settings_watch_status_install">Installez Radr sur une montre Wear OS associée et gardez le Bluetooth activé</string>
+    <string name="settings_watch_status_paired">Associée ; ouvrez RideHud sur la montre si le HUD reste inactif</string>
+    <string name="settings_watch_status_install">Installez RideHud sur une montre Wear OS associée et gardez le Bluetooth activé</string>
     <string name="settings_watch_section_free_roam">Minicarte libre montre</string>
     <string name="settings_watch_free_roam_title">Afficher la carte sans navigation</string>
     <string name="settings_watch_free_roam_subtitle">Diffuse la minicarte orientée vers l\'avant sur la montre au repos (service GPS actif ; batterie supplémentaire)</string>
@@ -255,13 +255,13 @@
     <string name="attribution_line_format">%1$s : %2$s</string>
     <string name="attribution_active_tile_server">Serveur de tuiles actif : %1$s</string>
     <string name="attribution_privacy_title">Engagement de confidentialité</string>
-    <string name="attribution_privacy_body_1">Zéro SDK tiers d\'analyse ou de rapport de plantage. La navigation hors ligne et le relais montre fonctionnent entièrement sur vos appareils sans compte. La position n\'est utilisée que lorsque l\'application est ouverte ou pendant une session de trajet ou de carte libre montre au premier plan ; Radr ne demande jamais la localisation en arrière-plan.</string>
+    <string name="attribution_privacy_body_1">Zéro SDK tiers d\'analyse ou de rapport de plantage. La navigation hors ligne et le relais montre fonctionnent entièrement sur vos appareils sans compte. La position n\'est utilisée que lorsque l\'application est ouverte ou pendant une session de trajet ou de carte libre montre au premier plan ; RideHud ne demande jamais la localisation en arrière-plan.</string>
     <string name="attribution_privacy_body_2">Hors de vos régions téléchargées, les tuiles sont chargées depuis OpenFreeMap, qui peut voir votre adresse IP et la zone affichée. Les tuiles entièrement contenues dans une région téléchargée ne sont jamais demandées.</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Retour au compte</string>
     <string name="account_back_to_sign_in">Retour à la connexion</string>
-    <string name="account_default_rider_name">Pilote Radr</string>
+    <string name="account_default_rider_name">Pilote RideHud</string>
     <string name="account_badge_synced_time">Synchronisé : %1$s</string>
     <string name="account_sync_now">Synchroniser</string>
     <string name="account_sync">Synchro</string>
@@ -276,12 +276,12 @@
     <string name="account_continue_as_guest">Continuer en invité</string>
     <string name="auth_skip_for_now">Passer pour l\'instant</string>
     <string name="auth_badge_offline_first">HUD PILOTE HORS LIGNE</string>
-    <string name="auth_welcome_title">Bienvenue sur Radr</string>
+    <string name="auth_welcome_title">Bienvenue sur RideHud</string>
     <string name="auth_welcome_subtitle">Navigation hors ligne pour motos et vélos avec un HUD déporté Wear OS à fort contraste.</string>
     <string name="auth_guest_note">La carte, les lieux enregistrés et le HUD montre fonctionnent sans compte. Télécharger une région en nécessite un.</string>
     <string name="auth_or_with_email">ou par e-mail</string>
     <string name="auth_verify_title">Vérifiez votre e-mail</string>
-    <string name="auth_verify_body">Ouvrez le lien de vérification dans votre boîte de réception (ou touchez-le pour revenir dans Radr). Votre compte reste verrouillé jusqu\'à vérification.</string>
+    <string name="auth_verify_body">Ouvrez le lien de vérification dans votre boîte de réception (ou touchez-le pour revenir dans RideHud). Votre compte reste verrouillé jusqu\'à vérification.</string>
     <string name="auth_checking">Vérification\u2026</string>
     <string name="auth_ive_verified">J\'ai vérifié mon e-mail</string>
     <string name="auth_resend_email">Renvoyer l\'e-mail</string>
@@ -294,14 +294,14 @@
     <string name="auth_reset_set_new_title">Nouveau mot de passe</string>
     <string name="auth_reset_title">Réinitialiser le mot de passe</string>
     <string name="auth_reset_verified_for">Réinitialisation vérifiée pour %1$s</string>
-    <string name="auth_reset_complete_in_app">Terminez la réinitialisation directement dans Radr</string>
-    <string name="auth_reset_email_hint">Nous enverrons un lien qui s\'ouvre directement dans Radr</string>
+    <string name="auth_reset_complete_in_app">Terminez la réinitialisation directement dans RideHud</string>
+    <string name="auth_reset_email_hint">Nous enverrons un lien qui s\'ouvre directement dans RideHud</string>
     <string name="auth_email_label">Adresse e-mail</string>
     <string name="auth_sending">Envoi\u2026</string>
     <string name="auth_send_reset_email">Envoyer le lien</string>
     <string name="auth_have_reset_code">J\'ai un lien ou un code</string>
     <string name="auth_reset_code_label">Lien ou code reçu par e-mail</string>
-    <string name="auth_reset_code_placeholder">Ouvrez le lien dans Radr ou collez ici</string>
+    <string name="auth_reset_code_placeholder">Ouvrez le lien dans RideHud ou collez ici</string>
     <string name="auth_check">Vérifier</string>
     <string name="auth_new_password_label">Nouveau mot de passe</string>
     <string name="auth_password_min_length">Au moins 6 caractères</string>
@@ -328,11 +328,11 @@
     <string name="offline_suggest_off">Désactivé. Nous ne demanderons rien sans carte hors ligne</string>
     <string name="offline_suggest_next_reminder">Prochain rappel le %1$s</string>
     <string name="offline_suggest_ask">Proposer quand vous n\'avez pas de carte pour votre zone</string>
-    <string name="offline_compare_pro_plans">Comparer les offres Radr Pro</string>
+    <string name="offline_compare_pro_plans">Comparer les offres RideHud Pro</string>
     <string name="offline_section_active_downloads">Téléchargements en cours</string>
     <string name="offline_section_downloaded_regions">Régions téléchargées</string>
-    <string name="offline_downloaded_hint">Radr les utilise toutes ensemble. Partout ailleurs, la carte vient d\'OpenFreeMap avec du réseau.</string>
-    <string name="offline_empty_state">Rien de téléchargé : Radr utilise la carte en ligne. Téléchargez une région ci-dessous pour rouler sans réseau.</string>
+    <string name="offline_downloaded_hint">RideHud les utilise toutes ensemble. Partout ailleurs, la carte vient d\'OpenFreeMap avec du réseau.</string>
+    <string name="offline_empty_state">Rien de téléchargé : RideHud utilise la carte en ligne. Téléchargez une région ci-dessous pour rouler sans réseau.</string>
     <string name="offline_badge_pro_update">Màj Pro</string>
     <string name="offline_delete_cd">Supprimer %1$s</string>
     <string name="offline_import_button">Importer une région .pmtiles</string>
@@ -343,7 +343,7 @@
     <string name="offline_storage_title">Stockage hors ligne</string>
     <string name="offline_storage_used_and_free">%1$s utilisés, %2$s libres</string>
     <string name="offline_storage_used">%1$s utilisés</string>
-    <string name="offline_quota_unlimited">Radr Pro : packs régionaux illimités</string>
+    <string name="offline_quota_unlimited">RideHud Pro : packs régionaux illimités</string>
     <string name="offline_quota_free">Version gratuite : %1$d / %2$d packs régionaux</string>
     <string name="offline_badge_monthly_updates">Màj mensuelles</string>
     <string name="offline_badge_quarterly_updates">Màj trimestrielles</string>
@@ -436,17 +436,17 @@
         <item quantity="many">Vous avez %1$d thèmes enregistrés</item>
         <item quantity="other">Vous avez %1$d thèmes enregistrés</item>
     </plurals>
-    <string name="studio_max_themes_body">C\'est le maximum conservé par Radr. Supprimez un thème inutilisé ou modifiez-en un existant.</string>
+    <string name="studio_max_themes_body">C\'est le maximum conservé par RideHud. Supprimez un thème inutilisé ou modifiez-en un existant.</string>
     <string name="studio_back_to_themes">Retour aux thèmes</string>
-    <string name="studio_upgrade_title_support">Soutenir Radr Pro</string>
-    <string name="studio_upgrade_body">Créer vos propres couleurs pour le téléphone et la montre fait partie de Radr Pro. Choisir un thème prêt à l\'emploi reste toujours gratuit.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro inclut :</string>
+    <string name="studio_upgrade_title_support">Soutenir RideHud Pro</string>
+    <string name="studio_upgrade_body">Créer vos propres couleurs pour le téléphone et la montre fait partie de RideHud Pro. Choisir un thème prêt à l\'emploi reste toujours gratuit.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro inclut :</string>
     <string name="studio_upgrade_bullet_packs">- Packs régionaux hors ligne illimités et màj mensuelles</string>
     <string name="studio_upgrade_bullet_studio">- Studio de thèmes téléphone et montre complet avec préréglages</string>
     <string name="studio_upgrade_bullet_funding">- Finance l\'hébergement cartographique open source et les builds hors ligne</string>
     <string name="studio_upgrade_no_store">Cette version n\'a pas de boutique. Vous pouvez utiliser le Studio de thèmes gratuitement.</string>
     <string name="studio_upgrade_honor_note">Chaque pilote mérite un HUD sûr et lisible. Passez à Pro si vous le pouvez, ou continuez gratuitement.</string>
-    <string name="studio_upgrade_cta">Passer à Radr Pro</string>
+    <string name="studio_upgrade_cta">Passer à RideHud Pro</string>
     <string name="studio_upgrade_continue">Continuer sans passer à Pro</string>
 
     <string name="studio_shown_on_radar">Affiché sur le radar</string>
@@ -480,9 +480,9 @@
     <string name="studio_theme_name_label">Nom du thème</string>
     <string name="studio_save_replaces_existing">Un thème porte déjà ce nom. L\'enregistrement le remplacera.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">Vous avez %1$d thème enregistré, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
-        <item quantity="many">Vous avez %1$d thèmes enregistrés, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
-        <item quantity="other">Vous avez %1$d thèmes enregistrés, la limite de Radr. Utilisez un nom existant pour en remplacer un.</item>
+        <item quantity="one">Vous avez %1$d thème enregistré, la limite de RideHud. Utilisez un nom existant pour en remplacer un.</item>
+        <item quantity="many">Vous avez %1$d thèmes enregistrés, la limite de RideHud. Utilisez un nom existant pour en remplacer un.</item>
+        <item quantity="other">Vous avez %1$d thèmes enregistrés, la limite de RideHud. Utilisez un nom existant pour en remplacer un.</item>
     </plurals>
 
     <string name="studio_group_route">Itinéraire</string>

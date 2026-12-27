@@ -7,8 +7,8 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from radr_region_builder import cli, manifest, maptiles, mvt, places, publish, rider_overlay, routing
-from radr_region_builder.common import run, sha256_file
+from ridehud_region_builder import cli, manifest, maptiles, mvt, places, publish, rider_overlay, routing
+from ridehud_region_builder.common import run, sha256_file
 
 ROOT = Path("/data")
 SOURCE = Path("/opt/region-builder/tests/fixtures/tiny.osm")
