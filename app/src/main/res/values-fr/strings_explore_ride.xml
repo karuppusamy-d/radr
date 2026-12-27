@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">Votre position</string>
     <string name="explore_dropped_pin">Repère placé</string>
-    <string name="explore_search_pill_placeholder">Rechercher ou toucher la carte</string>
+    <string name="explore_search_pill_placeholder">Rechercher un lieu</string>
     <string name="explore_cd_open_search">Ouvrir la recherche</string>
     <string name="explore_cd_search">Rechercher</string>
     <string name="explore_cd_close_search">Fermer la recherche</string>

@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">உங்கள் இருப்பிடம்</string>
     <string name="explore_dropped_pin">குறித்த இடம்</string>
-    <string name="explore_search_pill_placeholder">இடங்களைத் தேடுங்கள் அல்லது வரைபடத்தைத் தட்டுங்கள்</string>
+    <string name="explore_search_pill_placeholder">இடங்களைத் தேடுங்கள்</string>
     <string name="explore_cd_open_search">தேடலைத் திற</string>
     <string name="explore_cd_search">தேடு</string>
     <string name="explore_cd_close_search">தேடலை மூடு</string>

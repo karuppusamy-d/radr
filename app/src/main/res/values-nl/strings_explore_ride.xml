@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">Jouw locatie</string>
     <string name="explore_dropped_pin">Geplaatste pin</string>
-    <string name="explore_search_pill_placeholder">Zoek plaatsen of tik op de kaart</string>
+    <string name="explore_search_pill_placeholder">Zoek plaatsen</string>
     <string name="explore_cd_open_search">Zoeken openen</string>
     <string name="explore_cd_search">Zoeken</string>
     <string name="explore_cd_close_search">Zoeken sluiten</string>

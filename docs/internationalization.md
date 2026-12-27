@@ -70,6 +70,7 @@ A label can be twice as long in Tamil or German as in English. Every language us
 - **Text read at a glance (`GlanceText` on both devices)**: distances, speeds and watch faces have a fixed space, so their text shrinks to fit. `WholeWordSize` in `:core:hud` skips sizes that break a word, which Compose's own auto-size does not. It stops at half the size, so shorten a watch text that gets smaller than 9.5 dp. Do not use it for labels in lists or on phone buttons: those wrap.
 - **Typography (`ui/theme/Type.kt`, `wear/.../theme/Type.kt`)**: Tamil, Hindi, Japanese and Korean have no extra letter spacing. Tamil and Hindi have taller lines for their vowel signs.
 - **Short phones**: fixed parts must leave room for the part that scrolls. In Theme Studio the picture scrolls with the themes when the screen is short or the text is large.
+- **Map search bar**: the text is only "Search places", so it takes one line at normal text size and hides little of the map. Large text may take two.
 - **Watch ride screen**: STOP always stays on the turn-only face. A status such as "Rerouting" takes the place of the speed and arrival line, and with large text also of the road name. The arrow gives up height first. Arrival times leave out AM and PM.
 - **New screens**: use `heightIn(min = ...)` instead of a fixed height around text, avoid `maxLines` on translated text, and add the screen to `ScreenCatalog.kt` or `WatchScreens.kt`.
 

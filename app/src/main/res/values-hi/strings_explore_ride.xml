@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">आपकी लोकेशन</string>
     <string name="explore_dropped_pin">पिन किया गया स्थान</string>
-    <string name="explore_search_pill_placeholder">स्थान खोजें या नक्शे पर टैप करें</string>
+    <string name="explore_search_pill_placeholder">स्थान खोजें</string>
     <string name="explore_cd_open_search">खोज खोलें</string>
     <string name="explore_cd_search">खोजें</string>
     <string name="explore_cd_close_search">खोज बंद करें</string>
