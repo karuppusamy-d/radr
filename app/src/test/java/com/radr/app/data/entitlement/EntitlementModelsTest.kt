@@ -53,6 +53,7 @@ class EntitlementModelsTest {
         assertTrue(state.hasAccess(ProFeature.CURVY_SCENIC_ROUTING))
         assertTrue(state.hasAccess(ProFeature.CHASE_RADAR_3D))
         assertTrue(state.hasAccess(ProFeature.THEME_STUDIO))
+        assertTrue(state.hasAccess(ProFeature.TRIP_TEMPLATES))
 
         assertFalse(state.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))
         assertFalse(state.hasAccess(ProFeature.ONLINE_STADIA_SEARCH))

@@ -1,5 +1,6 @@
 package com.radr.app.data
 
+import com.radr.app.data.gpx.GpxCodec
 import com.radr.app.data.navigation.ReplayNavigationEngine
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
@@ -377,6 +378,70 @@ class LocalDataStoresTest {
         assertEquals(PinRole.NONE, byId.getValue("old-home").role)
         assertEquals(PinRole.WORK, byId.getValue("new-work").role)
         assertEquals(PinRole.NONE, byId.getValue("old-work").role)
+    }
+
+    @Test
+    fun rideLogRemembersThatOlderRidesWereDropped() = runTest {
+        val file = File(tmp.root, "dropped.json")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        repeat(RideLogStore.MAX_ENTRIES) { store.add(rideEntry("r$it", startedAt = 1_000L + it)) }
+        assertNull("nothing is missing from a log that is just full", store.droppedThroughEpochMs.value)
+
+        store.add(rideEntry("newest", startedAt = 9_000L))
+        assertEquals(1_000L, store.droppedThroughEpochMs.value)
+        store.remove("newest")
+
+        val reloaded = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        reloaded.load()
+        assertEquals("deleting a ride does not bring the dropped one back", 1_000L, reloaded.droppedThroughEpochMs.value)
+    }
+
+    @Test
+    fun aFullRideLogFromAnOlderVersionCountsAsPossiblyIncomplete() = runTest {
+        val file = File(tmp.root, "old_full.json")
+        val rows = (0 until RideLogStore.MAX_ENTRIES).joinToString(",") {
+            """{"id":"r$it","startedAtEpochMs":${5_000 + it},"endedAtEpochMs":${6_000 + it},"distanceMeters":100,"durationSeconds":1,"riderProfile":"BICYCLE","destinationLabel":"x"}"""
+        }
+        file.writeText("""{"version":1,"entries":[$rows]}""")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        store.load()
+
+        assertEquals(RideLogStore.MAX_ENTRIES, store.entries.value.size)
+        assertEquals(5_000L, store.droppedThroughEpochMs.value)
+    }
+
+    @Test
+    fun rideJournalIsKeptWithItsRideAndLeavesWithIt() = runTest {
+        val file = File(tmp.root, "journal.json")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        store.add(rideEntry("a", startedAt = 1_000L))
+        store.add(rideEntry("b", startedAt = 2_000L))
+
+        assertTrue(store.setJournal("a", "  Wet road \n", listOf(" #Rain", "rain", "Night  ride", "#")))
+        assertFalse(store.setJournal("gone", "x", emptyList()))
+
+        val reloaded = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        reloaded.load()
+        val ride = reloaded.entries.value.single { it.id == "a" }
+        assertEquals("Wet road", ride.note)
+        assertEquals(listOf("Rain", "Night ride"), ride.tags)
+        assertEquals("the ride itself is unchanged", rideEntry("a", startedAt = 1_000L), ride.copy(note = "", tags = emptyList()))
+        assertEquals(rideEntry("b", startedAt = 2_000L), reloaded.entries.value.first())
+        assertFalse(GpxCodec.exportRide(ride).let { it.contains("Wet road") || it.contains("Rain") })
+
+        reloaded.remove("a")
+        assertFalse(file.readText().contains("Wet road"))
+    }
+
+    @Test
+    fun ridesWithoutAJournalStillLoad() = runTest {
+        val file = File(tmp.root, "before_journal.json")
+        file.writeText("""{"version":1,"entries":[{"id":"r","startedAtEpochMs":1,"endedAtEpochMs":2,"distanceMeters":100,"durationSeconds":1,"riderProfile":"BICYCLE","destinationLabel":"x"}]}""")
+        val store = RideLogStore(file, UnconfinedTestDispatcher(testScheduler))
+        store.load()
+
+        val ride = store.entries.value.single()
+        assertEquals("" to emptyList<String>(), ride.note to ride.tags)
     }
 
     private fun rideEntry(id: String, startedAt: Long, distance: Int = 1_200) = RideLogEntry(

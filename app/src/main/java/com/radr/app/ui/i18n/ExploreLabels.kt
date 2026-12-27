@@ -15,6 +15,9 @@ fun NearbyPlace.labelRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_label_hospital
     NearbyPlace.POLICE -> R.string.nearby_label_police
     NearbyPlace.TOILETS -> R.string.nearby_label_toilets
+    NearbyPlace.WATER -> R.string.nearby_label_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_label_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_label_moto_workshop
 }
 
 @StringRes
@@ -24,6 +27,9 @@ fun NearbyPlace.pluralRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_plural_hospital
     NearbyPlace.POLICE -> R.string.nearby_plural_police
     NearbyPlace.TOILETS -> R.string.nearby_plural_toilets
+    NearbyPlace.WATER -> R.string.nearby_plural_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_plural_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_plural_moto_workshop
 }
 
 @StringRes
@@ -33,6 +39,9 @@ fun NearbyPlace.titleNearYouRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_title_near_you_hospital
     NearbyPlace.POLICE -> R.string.nearby_title_near_you_police
     NearbyPlace.TOILETS -> R.string.nearby_title_near_you_toilets
+    NearbyPlace.WATER -> R.string.nearby_title_near_you_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_title_near_you_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_title_near_you_moto_workshop
 }
 
 @StringRes
@@ -42,6 +51,9 @@ fun NearbyPlace.titleAlongRouteRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_title_along_route_hospital
     NearbyPlace.POLICE -> R.string.nearby_title_along_route_police
     NearbyPlace.TOILETS -> R.string.nearby_title_along_route_toilets
+    NearbyPlace.WATER -> R.string.nearby_title_along_route_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_title_along_route_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_title_along_route_moto_workshop
 }
 
 @StringRes
@@ -51,6 +63,9 @@ fun NearbyPlace.emptyNearYouRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_empty_near_you_hospital
     NearbyPlace.POLICE -> R.string.nearby_empty_near_you_police
     NearbyPlace.TOILETS -> R.string.nearby_empty_near_you_toilets
+    NearbyPlace.WATER -> R.string.nearby_empty_near_you_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_empty_near_you_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_empty_near_you_moto_workshop
 }
 
 @StringRes
@@ -60,6 +75,9 @@ fun NearbyPlace.emptyAlongRouteRes(): Int = when (this) {
     NearbyPlace.HOSPITAL -> R.string.nearby_empty_along_route_hospital
     NearbyPlace.POLICE -> R.string.nearby_empty_along_route_police
     NearbyPlace.TOILETS -> R.string.nearby_empty_along_route_toilets
+    NearbyPlace.WATER -> R.string.nearby_empty_along_route_water
+    NearbyPlace.BIKE_REPAIR -> R.string.nearby_empty_along_route_bike_repair
+    NearbyPlace.MOTO_WORKSHOP -> R.string.nearby_empty_along_route_moto_workshop
 }
 
 @StringRes

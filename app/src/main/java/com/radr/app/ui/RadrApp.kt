@@ -46,10 +46,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.radr.app.domain.navigation.isDroppedPinLabel
 import com.radr.app.R
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
+import com.radr.app.data.ridelog.RideJournal
 import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
@@ -79,9 +81,16 @@ import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
+import com.radr.app.ui.saved.JournalDraft
+import com.radr.app.ui.saved.afterSaving
+import com.radr.app.ui.saved.knownStart
+import com.radr.app.ui.saved.PackingActions
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
+import com.radr.app.ui.saved.TemplateActions
+import com.radr.app.ui.saved.TemplateNameDialog
 import com.radr.app.ui.saved.SavedTab
+import com.radr.app.ui.saved.toTemplate
 import com.radr.app.ui.settings.AccountActions
 import com.radr.app.ui.settings.AccountScreen
 import com.radr.app.ui.settings.AuthGateScreen
@@ -98,6 +107,7 @@ import com.radr.app.ui.studio.StudioDraft
 import com.radr.app.ui.studio.StudioScreen
 import com.radr.app.ui.studio.StudioUpgradeDialog
 import com.radr.app.ui.studio.WatchPresence
+import com.radr.app.ui.upgrade.SupportPromptDialog
 import com.radr.app.ui.upgrade.UpgradeDialog
 import com.radr.app.ui.i18n.planNameRes
 import com.radr.app.ui.upgrade.UpgradeUiState
@@ -160,6 +170,8 @@ fun RadrApp(
     val place by app.place.collectAsStateWithLifecycle()
     val nearby by app.nearby.collectAsStateWithLifecycle()
     val choosingStop by app.choosingStop.collectAsStateWithLifecycle()
+    val supportPrompt by app.supportPrompt.collectAsStateWithLifecycle()
+    val audioTest by app.audioTest.collectAsStateWithLifecycle()
     val voiceOn by app.voiceOn.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
     val passengerUnlocked by app.isPassengerUnlocked.collectAsStateWithLifecycle()
@@ -174,6 +186,9 @@ fun RadrApp(
     val homePin by library.homePin.collectAsStateWithLifecycle()
     val workPin by library.workPin.collectAsStateWithLifecycle()
     val rides by library.rides.collectAsStateWithLifecycle()
+    val templates by library.templates.collectAsStateWithLifecycle()
+    val packingLists by library.packingLists.collectAsStateWithLifecycle()
+    val ridesDroppedThrough by library.ridesDroppedThrough.collectAsStateWithLifecycle()
     val account by library.account.collectAsStateWithLifecycle()
     val accountLoaded by library.accountLoaded.collectAsStateWithLifecycle()
     val accountSummary = remember(account, overrideTag, context) { account.toSummary(context) }
@@ -190,12 +205,16 @@ fun RadrApp(
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
+    // Kept here, so looking at another tab does not lose a note being written.
+    var journalDraft by rememberSaveable(stateSaver = JournalDraft.Saver) { mutableStateOf<JournalDraft?>(null) }
     var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
     var sharedRequest by rememberSaveable { mutableStateOf<SharedRequest?>(null) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
     var showPlans by rememberSaveable { mutableStateOf(false) }
+    var savingTemplate by rememberSaveable { mutableStateOf(false) }
     val play = entitlement.channel == DistributionChannel.PLAY
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
+    val mayAddTemplate = entitlement.mayAddTemplate(templates.templates.size)
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     // Kept here, so looking at another tab does not lose the colours being edited.
     var studioDraft by rememberSaveable(stateSaver = StudioDraft.Saver) { mutableStateOf<StudioDraft?>(null) }
@@ -513,8 +532,10 @@ fun RadrApp(
         showSignInToDownload = showSignInToDownload,
         showLocationSettingsDialog = showLocationSettingsDialog,
         showPlans = showPlans,
+        savingTemplate = savingTemplate,
         showStudioUpgradeDialog = showStudioUpgradeDialog,
         showBatterySaverPrompt = showBatterySaverPrompt,
+        showSupportPrompt = supportPrompt,
         incomingStep = activeIncomingStep,
         asksAboutGpx = asksAboutGpx,
     )
@@ -623,7 +644,7 @@ fun RadrApp(
                             onCloseNearby = app::closeNearby,
                         ),
                         trip = TripCommands(
-                            onClear = app::clearPlan,
+                            onClear = app::closeTrip,
                             onLeave = app::leaveDirections,
                             onProfile = app::setRiderProfile,
                             onRideStyle = app::setRideStyle,
@@ -635,6 +656,15 @@ fun RadrApp(
                             onEditorStopHandled = app::clearEditorStop,
                             onRemoveStop = app::removeStop,
                             onEdit = app::editTrip,
+                            onReverse = app::reverseTrip,
+                            onSaveTemplate = {
+                                when {
+                                    mayAddTemplate -> if (app.mayUseControls()) savingTemplate = true
+                                    play -> showPlans = true
+                                    else -> library.notifyTemplatesFull()
+                                }
+                            },
+                            templateNeedsPro = play && !mayAddTemplate,
                             onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         ),
                         ride = RideCommands(
@@ -648,6 +678,8 @@ fun RadrApp(
                         share = ShareActions(
                             onSend = { if (!shareText(context, it)) app.notify(resources.getString(R.string.app_no_share_app)) },
                             onCopy = { copyText(it.message(context)) },
+                            onSendText = { title, text -> if (!shareText(context, title, text)) app.notify(resources.getString(R.string.app_no_share_app)) },
+                            onCopyText = ::copyText,
                             onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify(resources.getString(R.string.app_gpx_send_failed)) } },
                         ),
                         layers = MapLayerActions(
@@ -673,6 +705,8 @@ fun RadrApp(
                         onMapViewport = app::onMapViewport,
                         onOpenSavedPlaces = {
                             savedTab = SavedTab.PLACES
+                            // A journal with nothing new in it must not cover the places the rider asked for.
+                            if (rides.none { it.id == journalDraft?.rideId && journalDraft?.changes(it) == true }) journalDraft = null
                             openTab(RadrTab.SAVED)
                         },
                         onSearchQuery = app::search,
@@ -726,10 +760,40 @@ fun RadrApp(
                                 onDropPin = { openTab(RadrTab.EXPLORE) },
                                 onImportGpx = ::importGpx,
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
-                                onRemoveRide = library::removeRide,
+                                onRemoveRide = { if (app.mayUseControls()) library.removeRide(it) },
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
+                                onRecapSeen = app::offerSupport,
+                                templates = TemplateActions(
+                                    onPlan = { if (app.openTemplate(it)) openTab(RadrTab.EXPLORE) },
+                                    onRename = { id, name -> if (app.mayUseControls()) library.renameTemplate(id, name) },
+                                    onDuplicate = { if (app.mayUseControls()) library.duplicateTemplate(it) },
+                                    onDelete = { if (app.mayUseControls()) library.removeTemplate(it) },
+                                    onOpenPlans = openPlans,
+                                ),
+                                packing = PackingActions(
+                                    onAdd = { kind, label -> if (app.mayUseControls()) library.editPacking { add(kind, label) } },
+                                    onRename = { kind, id, label -> if (app.mayUseControls()) library.editPacking { rename(kind, id, label) } },
+                                    onRemove = { kind, id -> if (app.mayUseControls()) library.editPacking { remove(kind, id) } },
+                                    onCheck = { kind, id, checked -> if (app.mayUseControls()) library.editPacking { setChecked(kind, id, checked) } },
+                                    onUncheckAll = { kind -> if (app.mayUseControls()) library.editPacking { uncheckAll(kind) } },
+                                    onReset = { kind -> if (app.mayUseControls()) library.editPacking { reset(kind) } },
+                                    onUsed = app::offerSupport,
+                                ),
+                                onJournalDraft = { journalDraft = it },
+                                onSaveJournal = { draft ->
+                                    if (app.mayUseControls()) library.saveJournal(draft.rideId, RideJournal.cleanNote(draft.note), draft.allTags) {
+                                        journalDraft = journalDraft.afterSaving(draft)
+                                        app.offerSupport()
+                                    }
+                                },
                             ),
                             contentPadding = innerPadding,
+                            ridesDroppedThrough = ridesDroppedThrough,
+                            journalDraft = journalDraft,
+                            packingLists = packingLists,
+                            templates = templates.templates,
+                            entitlement = entitlement,
+                            locked = motionLocked,
                         )
                         RadrTab.SETTINGS -> SettingsScreen(
                             sub = settingsSub,
@@ -784,10 +848,12 @@ fun RadrApp(
                                 onRequestNotificationPermission = ::requestNotificationPermission,
                                 onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
                                 onLanguage = { language -> AppLocales.apply(context, language, activity) },
+                                onVoiceTest = app::testHelmetAudio,
                             ),
                             contentPadding = innerPadding,
                             permissionState = permissionState,
                             currentLanguage = currentLanguage,
+                            voiceTest = audioTest,
                             accountContent = {
                                 val savedPlacesText = pluralStringResource(R.plurals.app_saved_places_count, pins.size, pins.size)
                                 val savedListsText = pluralStringResource(R.plurals.app_saved_lists_count, placeLists.size, placeLists.size)
@@ -982,6 +1048,24 @@ fun RadrApp(
             },
         )
     }
+    LaunchedEffect(motionLocked, plan.destination == null) {
+        if (motionLocked || plan.destination == null) savingTemplate = false
+    }
+    if (savingTemplate) {
+        val start = plan.knownStart(stringResource(R.string.trip_reverse_start_label))
+        TemplateNameDialog(
+            title = stringResource(R.string.template_save),
+            initialName = plan.label?.takeUnless(::isDroppedPinLabel).orEmpty(),
+            fixedStartText = plan.start?.let { stringResource(R.string.template_fixed_start, it.title()) }
+                ?: start?.let { stringResource(R.string.template_fixed_start_here) },
+            startsFixed = plan.start != null,
+            onSave = { name, fixed ->
+                savingTemplate = false
+                if (app.mayUseControls()) plan.toTemplate(name, start.takeIf { fixed })?.let(library::saveTemplate)
+            },
+            onDismiss = { savingTemplate = false },
+        )
+    }
     if (showStudioUpgradeDialog && entitlement.hasAccess(ProFeature.THEME_STUDIO)) {
         LaunchedEffect(Unit) {
             showPlans = false
@@ -999,6 +1083,15 @@ fun RadrApp(
                 app.unlockStudioHonor()
                 openSettings(SettingsSub.STUDIO)
             },
+        )
+    } else if (supportPrompt) {
+        SupportPromptDialog(
+            onSeePro = {
+                app.closeSupportPrompt()
+                showPlans = true
+            },
+            onContinueFree = app::continueFree,
+            onDismiss = app::closeSupportPrompt,
         )
     }
     if (showLocationSettingsDialog) {
@@ -1045,9 +1138,11 @@ internal fun isBlockingUiOpen(
     showSignInToDownload: Boolean = false,
     showLocationSettingsDialog: Boolean = false,
     showPlans: Boolean = false,
+    savingTemplate: Boolean = false,
     showStudioUpgradeDialog: Boolean = false,
     showBatterySaverPrompt: Boolean = false,
+    showSupportPrompt: Boolean = false,
     incomingStep: IncomingStep = IncomingStep.NONE,
     asksAboutGpx: Boolean = false,
 ): Boolean = showSafety || showSignInToDownload || showLocationSettingsDialog ||
-    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog() || asksAboutGpx
+    showPlans || savingTemplate || showStudioUpgradeDialog || showBatterySaverPrompt || showSupportPrompt || incomingStep.showsDialog() || asksAboutGpx

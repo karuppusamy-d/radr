@@ -2,6 +2,7 @@ package com.radr.app.data.navigation
 
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.domain.navigation.LocationFix
+import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.map.MapTokenPaint
 import com.radr.offline.valhalla.LatLon
 import com.radr.offline.valhalla.search.PlaceSearchException
@@ -101,6 +102,27 @@ class NearbyPlacesTest {
             val rules = pois.getValue(place.category).jsonObject.getValue("rules").jsonArray
             assertTrue("$place", rules.any { it.jsonObject.getValue("kind").jsonPrimitive.content == place.kind })
         }
+    }
+
+    @Test
+    fun waterAndRepairsAskForTheirOwnKindOnBothSearches() = runTest {
+        val asked = mutableSetOf<Pair<String, String>>()
+        val nearby = NearbyPlaces(nearest = { _, category, kind, _ ->
+            asked += category to kind
+            Result.success(emptyList())
+        })
+        val road = listOf(GeoPoint(10.0, 78.0), GeoPoint(10.05, 78.0))
+
+        // An older region pack has no such rows and answers with an empty list, which must stay a list and not become an error.
+        for (place in listOf(NearbyPlace.WATER, NearbyPlace.BIKE_REPAIR, NearbyPlace.MOTO_WORKSHOP)) {
+            asked.clear()
+            assertEquals(emptyList<SearchResult>(), nearby.find(place, fix()).getOrThrow())
+            assertEquals(emptyList<NearbyResult>(), nearby.findAlong(place, road).getOrThrow())
+            assertEquals(setOf(place.category to place.kind), asked)
+        }
+        assertEquals("drinking_water" to "drinking_water", NearbyPlace.WATER.category to NearbyPlace.WATER.kind)
+        assertEquals("vehicle_service" to "bicycle_repair_station", NearbyPlace.BIKE_REPAIR.category to NearbyPlace.BIKE_REPAIR.kind)
+        assertEquals("vehicle_service" to "motorcycle_repair", NearbyPlace.MOTO_WORKSHOP.category to NearbyPlace.MOTO_WORKSHOP.kind)
     }
 
     @Test

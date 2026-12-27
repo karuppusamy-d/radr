@@ -91,6 +91,7 @@
     <string name="place_type_convenience">सुविधा स्टोर</string>
     <string name="place_type_motorcycle_repair">मोटरसाइकिल मरम्मत</string>
     <string name="place_type_bicycle_repair">साइकिल मरम्मत</string>
+    <string name="place_type_bicycle_repair_station">साइकिल मरम्मत स्टेशन</string>
     <string name="place_type_viewpoint">व्यू पॉइंट</string>
     <string name="place_type_camp_site">कैंप स्थल</string>
     <string name="place_type_drinking_water">पीने का पानी</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">पुलिस स्टेशन</string>
     <string name="nearby_toilets_label">शौचालय</string>
     <string name="nearby_toilets_plural">शौचालय</string>
+    <string name="nearby_water_label">पानी</string>
+    <string name="nearby_water_plural">पीने के पानी की जगहें</string>
+    <string name="nearby_bike_repair_label">साइकिल मरम्मत</string>
+    <string name="nearby_bike_repair_plural">साइकिल मरम्मत स्टेशन</string>
+    <string name="nearby_moto_workshop_label">मोटरसाइकिल वर्कशॉप</string>
+    <string name="nearby_moto_workshop_plural">मोटरसाइकिल वर्कशॉप</string>
     <string name="nearby_error_location_off">नज़दीकी %1$s खोजने के लिए लोकेशन चालू करें।</string>
     <string name="nearby_error_region_missing">अपने आसपास %1$s खोजने के लिए ऑफ़लाइन नक्शे में यह क्षेत्र डाउनलोड करें।</string>
     <string name="nearby_error_read_failed">आपके इंस्टॉल किए गए नक्शों से %1$s नहीं पढ़े जा सके। क्षेत्र को फिर से डाउनलोड करके देखें।</string>

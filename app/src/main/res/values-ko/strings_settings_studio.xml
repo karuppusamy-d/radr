@@ -171,6 +171,14 @@
     <string name="settings_distance_units_subtitle">/radr/v1/settings로 워치와 실시간 동기화</string>
     <string name="settings_tts_title">헬멧 음성 TTS</string>
     <string name="settings_tts_subtitle">Bluetooth 헬멧 인터콤을 위한 일시적 음량 낮춤(덕킹)</string>
+    <string name="settings_audio_test_title">헬멧 오디오 테스트</string>
+    <string name="settings_audio_test_idle">출발 전에 샘플 안내를 한 번 재생합니다</string>
+    <string name="settings_audio_test_playing">샘플 안내를 재생하는 중...</string>
+    <string name="settings_audio_test_played">샘플을 재생했습니다. 들리지 않았다면 음량과 헬멧 연결을 확인하세요.</string>
+    <string name="settings_audio_test_played_english">음성 엔진에 앱 언어의 음성이 없어 샘플을 영어로 재생했습니다.</string>
+    <string name="settings_audio_test_unavailable">작동하는 음성 엔진이 없어 안내를 읽을 수 없습니다. 휴대전화의 텍스트 음성 변환 설정에서 설정하세요.</string>
+    <string name="settings_audio_test_play">재생</string>
+    <string name="settings_audio_test_parked_only">헬멧 오디오 테스트는 정차 중이고 라이드가 없을 때만 할 수 있습니다.</string>
     <string name="settings_motion_lockout_title">주행 중 조작 잠금</string>
     <string name="settings_motion_lockout_subtitle">8 km/h 이상 주행 시 검색, 장소, 지도 편집 잠금 (동승자가 해당 라이드에서 해제 가능)</string>
     <string name="settings_nav_section_screen">라이드 중 화면</string>
@@ -516,7 +524,7 @@
     <plurals name="upgrade_free_summary">
         <item quantity="other">무료 플랜은 지역 팩 %1$d개, 분기별 업데이트, 기본 오프라인 내비게이션을 제공합니다. 게스트 모드는 계정 없이 사용할 수 있습니다.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">무제한 지역 팩, 월간 업데이트, 테마 스튜디오, 오프라인 와인딩 및 경치 위주 오토바이 경로를 제공합니다. 온라인 경로 탐색과 검색은 무료 체험 한도를 공유합니다.</string>
+    <string name="upgrade_lifetime_desc">무제한 지역 팩, 월간 업데이트, 테마 스튜디오, 경로 템플릿 최대 100개, 오프라인 와인딩 및 경치 위주 오토바이 경로를 제공합니다. 온라인 경로 탐색과 검색은 무료 체험 한도를 공유합니다.</string>
     <string name="upgrade_subscription_desc">모든 오프라인 기능과 더불어 무료 체험 한도 이상의 온라인 경로 탐색 및 검색을 제공합니다. Google Play에서 취소할 때까지 자동 갱신됩니다.</string>
     <string name="upgrade_choose">%1$s 선택</string>
     <string name="upgrade_refresh_prices">가격 새로고침</string>

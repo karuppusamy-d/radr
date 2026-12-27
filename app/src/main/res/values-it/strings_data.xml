@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Minimarket</string>
     <string name="place_type_motorcycle_repair">Officina moto</string>
     <string name="place_type_bicycle_repair">Officina bici</string>
+    <string name="place_type_bicycle_repair_station">Stazione di riparazione bici</string>
     <string name="place_type_viewpoint">Belvedere</string>
     <string name="place_type_camp_site">Campeggio</string>
     <string name="place_type_drinking_water">Acqua potabile</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">stazioni di polizia</string>
     <string name="nearby_toilets_label">Bagni</string>
     <string name="nearby_toilets_plural">bagni</string>
+    <string name="nearby_water_label">Acqua</string>
+    <string name="nearby_water_plural">punti di acqua potabile</string>
+    <string name="nearby_bike_repair_label">Riparazione bici</string>
+    <string name="nearby_bike_repair_plural">stazioni di riparazione bici</string>
+    <string name="nearby_moto_workshop_label">Officina moto</string>
+    <string name="nearby_moto_workshop_plural">officine moto</string>
     <string name="nearby_error_location_off">Attiva la posizione per trovare %1$s più vicini.</string>
     <string name="nearby_error_region_missing">Scarica questa regione in Mappe offline per trovare %1$s vicino a te.</string>
     <string name="nearby_error_read_failed">Impossibile leggere %1$s dalle mappe installate. Prova a scaricare di nuovo la regione.</string>

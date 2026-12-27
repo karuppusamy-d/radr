@@ -173,6 +173,14 @@
     <string name="settings_distance_units_subtitle">Synchronisées en direct avec la montre via /radr/v1/settings</string>
     <string name="settings_tts_title">Voix casque TTS</string>
     <string name="settings_tts_subtitle">Atténuation audio temporaire pour intercoms Bluetooth</string>
+    <string name="settings_audio_test_title">Tester l\'audio du casque</string>
+    <string name="settings_audio_test_idle">Lit un exemple d\'instruction avant de partir</string>
+    <string name="settings_audio_test_playing">Lecture d\'un exemple d\'instruction...</string>
+    <string name="settings_audio_test_played">Exemple lu. Rien entendu ? Vérifiez le volume et la connexion du casque.</string>
+    <string name="settings_audio_test_played_english">Exemple lu en anglais, car votre synthèse vocale n\'a pas de voix pour la langue de l\'application.</string>
+    <string name="settings_audio_test_unavailable">Aucune synthèse vocale fonctionnelle trouvée : les instructions ne peuvent pas être lues. Configurez-en une dans les paramètres de synthèse vocale du téléphone.</string>
+    <string name="settings_audio_test_play">Lire</string>
+    <string name="settings_audio_test_parked_only">Testez l\'audio du casque à l\'arrêt, sans trajet en cours.</string>
     <string name="settings_motion_lockout_title">Verrouiller les commandes en roulant</string>
     <string name="settings_motion_lockout_subtitle">Verrouille la recherche, les lieux et l\'édition de carte en navigation dès 8 km/h ; un passager peut déverrouiller pour le trajet</string>
     <string name="settings_nav_section_screen">Écran pendant les trajets</string>
@@ -524,7 +532,7 @@
         <item quantity="many">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
         <item quantity="other">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Packs régionaux illimités, mises à jour mensuelles, Studio de thèmes et itinéraires moto Sinueux et Panoramique hors ligne. Le routage et la recherche en ligne partagent toujours l\'essai gratuit.</string>
+    <string name="upgrade_lifetime_desc">Packs régionaux illimités, mises à jour mensuelles, Studio de thèmes, jusqu\'à 100 modèles de trajet et itinéraires moto Sinueux et Panoramique hors ligne. Le routage et la recherche en ligne partagent toujours l\'essai gratuit.</string>
     <string name="upgrade_subscription_desc">Toutes les fonctions hors ligne plus le routage et la recherche en ligne au-delà de l\'essai. Renouvellement automatique jusqu\'à annulation dans Google Play.</string>
     <string name="upgrade_choose">Choisir %1$s</string>
     <string name="upgrade_refresh_prices">Actualiser les prix</string>

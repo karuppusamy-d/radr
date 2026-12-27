@@ -22,6 +22,7 @@ enum class ProFeature {
     CURVY_SCENIC_ROUTING,
     CHASE_RADAR_3D,
     THEME_STUDIO,
+    TRIP_TEMPLATES,
     CLOUD_SYNC,
 }
 
@@ -44,6 +45,7 @@ data class EntitlementState(
             ProFeature.CURVY_SCENIC_ROUTING,
             ProFeature.CHASE_RADAR_3D,
             ProFeature.THEME_STUDIO,
+            ProFeature.TRIP_TEMPLATES,
             -> true
 
             ProFeature.ONLINE_STADIA_ROUTING,
@@ -55,8 +57,12 @@ data class EntitlementState(
         RadrTier.FREE -> false
     }
 
+    // Counts every template on the phone, so a rider who leaves Pro with more than the free number adds none until they delete some.
+    fun mayAddTemplate(existing: Int): Boolean = hasAccess(ProFeature.TRIP_TEMPLATES) || existing < FREE_TEMPLATE_QUOTA
+
     companion object {
         const val FREE_REGION_QUOTA = 2
+        const val FREE_TEMPLATE_QUOTA = 2
         const val FREE_MONTHLY_ONLINE_TRIAL_QUOTA = 15
     }
 }

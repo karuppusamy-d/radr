@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Convenience store</string>
     <string name="place_type_motorcycle_repair">Motorcycle repair</string>
     <string name="place_type_bicycle_repair">Bicycle repair</string>
+    <string name="place_type_bicycle_repair_station">Bicycle repair station</string>
     <string name="place_type_viewpoint">Viewpoint</string>
     <string name="place_type_camp_site">Camp site</string>
     <string name="place_type_drinking_water">Drinking water</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">police stations</string>
     <string name="nearby_toilets_label">Toilets</string>
     <string name="nearby_toilets_plural">toilets</string>
+    <string name="nearby_water_label">Water</string>
+    <string name="nearby_water_plural">drinking water</string>
+    <string name="nearby_bike_repair_label">Bike repair</string>
+    <string name="nearby_bike_repair_plural">bike repair stations</string>
+    <string name="nearby_moto_workshop_label">Motorcycle workshop</string>
+    <string name="nearby_moto_workshop_plural">motorcycle workshops</string>
     <string name="nearby_error_location_off">Turn on location to find the nearest %1$s.</string>
     <string name="nearby_error_region_missing">Download this region in Offline Maps to find %1$s near you.</string>
     <string name="nearby_error_read_failed">Could not read %1$s from your installed maps. Try downloading the region again.</string>

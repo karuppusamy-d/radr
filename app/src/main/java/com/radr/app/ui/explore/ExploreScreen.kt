@@ -259,6 +259,9 @@ data class TripCommands(
     val onRemoveStop: (Int) -> Unit,
     val onEdit: (List<RouteStop>) -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
+    val onReverse: () -> Unit = {},
+    val onSaveTemplate: () -> Unit = {},
+    val templateNeedsPro: Boolean = false,
 )
 
 data class RideCommands(
@@ -299,6 +302,9 @@ fun ExploreScreen(
     var showRouteOptions by rememberSaveable { mutableStateOf(false) }
     var showLeaveRide by rememberSaveable { mutableStateOf(false) }
     var showRideMenu by rememberSaveable { mutableStateOf(false) }
+    // Kept while stops are added, because a rider who picks one often picks another.
+    var tripMinimized by rememberSaveable { mutableStateOf(false) }
+    var showWhereAmI by rememberSaveable { mutableStateOf(false) }
     var saving by rememberSaveable(stateSaver = SavingSaver) { mutableStateOf<RouteStop?>(null) }
     var sharing by rememberSaveable(stateSaver = SharingSaver) { mutableStateOf<OutgoingShare?>(null) }
     var draft by rememberSaveable(stateSaver = TripDraftSaver) { mutableStateOf<TripDraft?>(null) }
@@ -348,7 +354,7 @@ fun ExploreScreen(
     }
 
     val readingPlace = place != null || nearby != null
-    val overlayOpen = showSearch || showLayers || showRouteOptions || showLeaveRide || showRideMenu || saving != null || sharing != null || readingPlace || state.blockingUiOpen
+    val overlayOpen = showSearch || showLayers || showRouteOptions || showLeaveRide || showRideMenu || showWhereAmI || saving != null || sharing != null || readingPlace || state.blockingUiOpen
 
     val autoDimMs = state.settings.batterySaverDelay.timeoutMs
     // Pause auto-dim while the passenger unlock card is visible so a short dim delay never cuts off an accessibility timeout.
@@ -382,6 +388,7 @@ fun ExploreScreen(
         if (!planning) {
             draft = null
             showRouteOptions = false
+            tripMinimized = false
         }
     }
 
@@ -417,6 +424,7 @@ fun ExploreScreen(
         showRouteOptions = false
         showLeaveRide = false
         showRideMenu = false
+        showWhereAmI = false
         saving = null
         sharing = null
         draft = null
@@ -443,6 +451,7 @@ fun ExploreScreen(
         if (state.isMotionLocked) {
             showSearch = false
             showLayers = false
+            showWhereAmI = false
             sharing = null
             saving = null
             actions.trip.onChooseStop(false)
@@ -684,6 +693,7 @@ fun ExploreScreen(
                                     onPin = actions.onPin,
                                     onNearby = ::openNearby,
                                     selected = nearby?.kind,
+                                    onWhereAmI = { showWhereAmI = true },
                                 ) { if (state.isFreeRoamActive) FreeRoamChip() }
                             }
                             if (!readingPlace) {
@@ -861,6 +871,7 @@ fun ExploreScreen(
                                 onDim = actions.ride.onEnterDim,
                                 onLocked = ::showLockedPrompt,
                                 onLockAgain = { actions.ride.onPassengerUnlock(false) },
+                                onWhereAmI = { showWhereAmI = true },
                             ),
                         )
                         editing -> Unit
@@ -871,6 +882,8 @@ fun ExploreScreen(
                             modifier = tallest,
                             // The side panel shows only part of the summary, and Start must not need scrolling.
                             startFirst = sidePanel,
+                            minimized = tripMinimized,
+                            onMinimize = { tripMinimized = it },
                             actions = TripActions(
                                 onClose = actions.trip.onClear,
                                 onProfile = actions.trip.onProfile,
@@ -881,6 +894,9 @@ fun ExploreScreen(
                                 onAddStop = ::addStop,
                                 onShare = ::shareTrip,
                                 onStart = actions.trip.onStart,
+                                onReverse = actions.trip.onReverse,
+                                onSaveTemplate = actions.trip.onSaveTemplate,
+                                templateNeedsPro = actions.trip.templateNeedsPro,
                             ),
                         )
                         showMapPrompt -> MapDownloadPromptCard(
@@ -959,6 +975,19 @@ fun ExploreScreen(
 
     if (showLeaveRide && navigating) {
         LeaveRideSheet(state.nextStop, onSkip = actions.ride.onSkipStop, onEnd = actions.ride.onEnd, onDismiss = { showLeaveRide = false })
+    }
+
+    if (showWhereAmI) {
+        val title = stringResource(R.string.where_am_i_title)
+        WhereAmISheet(
+            fix = idleFix,
+            locationAllowed = state.permissionState.fineLocationGranted,
+            units = state.settings.unitSystem,
+            onAllowLocation = actions.onRequestLocationPermission,
+            onSend = { actions.share.onSendText(title, it) },
+            onCopy = actions.share.onCopyText,
+            onDismiss = { showWhereAmI = false },
+        )
     }
 
     sharing?.let { ShareSheet(it, here = rider?.point, actions = actions.share, onDismiss = { sharing = null }) }

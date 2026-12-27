@@ -37,6 +37,8 @@ data class ShareActions(
     val onSend: (OutgoingShare) -> Unit,
     val onCopy: (OutgoingShare) -> Unit,
     val onSendGpx: (OutgoingShare.Trip) -> Unit,
+    val onSendText: (title: String, text: String) -> Unit = { _, _ -> },
+    val onCopyText: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

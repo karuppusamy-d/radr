@@ -13,10 +13,12 @@ import java.io.IOException
 
 internal const val SHARED_TRIPS_DIR = "shared_trips"
 
-internal fun shareText(context: Context, share: OutgoingShare): Boolean = send(
+internal fun shareText(context: Context, share: OutgoingShare): Boolean = shareText(context, share.title, share.message)
+
+internal fun shareText(context: Context, title: String, text: String): Boolean = send(
     context,
-    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, share.title).putExtra(Intent.EXTRA_TEXT, share.message),
-    share.title,
+    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text),
+    title,
 )
 
 internal suspend fun shareGpx(context: Context, trip: OutgoingShare.Trip): Boolean {

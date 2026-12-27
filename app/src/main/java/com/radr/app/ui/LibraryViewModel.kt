@@ -6,6 +6,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.radr.app.BuildConfig
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.trips.TemplateResult
+import com.radr.app.data.trips.TripTemplate
+import com.radr.app.data.trips.TripTemplates
 import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.AccountResult
@@ -23,6 +27,8 @@ import com.radr.app.data.gpx.GpxDocument
 import com.radr.app.data.gpx.placesToSave
 import com.radr.app.data.gpx.title
 import com.radr.app.data.gpx.trip
+import com.radr.app.data.packing.PackingListStore
+import com.radr.app.data.packing.PackingLists
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPinsStore
@@ -83,6 +89,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val workPin: StateFlow<SavedPin?> = pins.map { list -> list.firstOrNull { it.role == PinRole.WORK } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val rides: StateFlow<List<RideLogEntry>> = container.rideLog.entries
+    val ridesDroppedThrough: StateFlow<Long?> = container.rideLog.droppedThroughEpochMs
+    val packingLists: StateFlow<PackingLists> = container.packingLists.lists
+    val templates: StateFlow<TripTemplates> = container.tripTemplates.templates
     val account: StateFlow<AccountState> = container.account.state.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState())
     val accountLoaded: StateFlow<Boolean> = container.account.state.map { true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -176,6 +185,36 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun removePin(id: String) = guarded(R.string.lib_err_remove_place) { container.savedPins.remove(id) }
+
+    fun saveJournal(id: String, note: String, tags: List<String>, onSaved: () -> Unit) = guarded(R.string.journal_save_failed) {
+        val saved = container.rideLog.setJournal(id, note, tags)
+        notify(localized().getString(if (saved) R.string.journal_saved else R.string.journal_save_failed))
+        if (saved) onSaved()
+    }
+
+    fun editPacking(edit: suspend PackingListStore.() -> Unit) = guarded(R.string.packing_save_failed) { container.packingLists.edit() }
+
+    fun saveTemplate(draft: TripTemplate) = guarded(R.string.template_save_failed) { notifyTemplate(container.tripTemplates.add(draft)) }
+
+    fun duplicateTemplate(id: String) = guarded(R.string.template_save_failed) { notifyTemplate(container.tripTemplates.duplicate(id)) }
+
+    fun renameTemplate(id: String, name: String) = guarded(R.string.template_save_failed) { container.tripTemplates.rename(id, name) }
+
+    fun removeTemplate(id: String) = guarded(R.string.template_save_failed) { container.tripTemplates.remove(id) }
+
+    fun notifyTemplatesFull() = notifyTemplate(TemplateResult.Full(templates.value.templates.size))
+
+    private fun notifyTemplate(result: TemplateResult) {
+        val ctx = localized()
+        notify(
+            when (result) {
+                is TemplateResult.Saved -> ctx.getString(R.string.template_saved, result.template.name)
+                is TemplateResult.Full -> ctx.getString(R.string.template_full, RadrFormat.formatInt(result.count, AppLocales.effectiveLocale(ctx)))
+                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_body, RadrFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(ctx)))
+                TemplateResult.Invalid -> ctx.getString(R.string.template_save_failed)
+            },
+        )
+    }
 
     fun removeRide(id: String) = guarded(R.string.lib_err_remove_ride) { container.rideLog.remove(id) }
 

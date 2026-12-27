@@ -55,6 +55,7 @@ private val PLACE_KIND_RES_IDS: Map<String, Int> = mapOf(
     "convenience" to R.string.place_type_convenience,
     "motorcycle_repair" to R.string.place_type_motorcycle_repair,
     "bicycle_repair" to R.string.place_type_bicycle_repair,
+    "bicycle_repair_station" to R.string.place_type_bicycle_repair_station,
     "viewpoint" to R.string.place_type_viewpoint,
     "camp_site" to R.string.place_type_camp_site,
     "drinking_water" to R.string.place_type_drinking_water,

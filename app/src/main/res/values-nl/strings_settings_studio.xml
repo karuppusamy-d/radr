@@ -172,6 +172,14 @@
     <string name="settings_distance_units_subtitle">Live gesynchroniseerd met het horloge via /radr/v1/settings</string>
     <string name="settings_tts_title">Helmstem TTS</string>
     <string name="settings_tts_subtitle">Tijdelijke geluidsdemping voor Bluetooth-helmintercoms</string>
+    <string name="settings_audio_test_title">Helmaudio testen</string>
+    <string name="settings_audio_test_idle">Speelt voor je rit een voorbeeldaanwijzing af</string>
+    <string name="settings_audio_test_playing">Voorbeeldaanwijzing wordt afgespeeld...</string>
+    <string name="settings_audio_test_played">Voorbeeld afgespeeld. Niets gehoord? Controleer het volume en de helmverbinding.</string>
+    <string name="settings_audio_test_played_english">Voorbeeld in het Engels afgespeeld, omdat je spraakengine geen stem heeft voor de taal van de app.</string>
+    <string name="settings_audio_test_unavailable">Geen werkende spraakengine gevonden, dus aanwijzingen kunnen niet worden uitgesproken. Stel er een in bij de tekst-naar-spraakinstellingen van je telefoon.</string>
+    <string name="settings_audio_test_play">Afspelen</string>
+    <string name="settings_audio_test_parked_only">Test helmaudio als je stilstaat en er geen rit loopt.</string>
     <string name="settings_motion_lockout_title">Bediening vergrendelen tijdens rijden</string>
     <string name="settings_motion_lockout_subtitle">Vergrendelt zoeken, plaatsen en kaartbewerkingen tijdens navigatie vanaf 8 km/h; passagiers kunnen voor die rit ontgrendelen</string>
     <string name="settings_nav_section_screen">Scherm tijdens ritten</string>
@@ -520,7 +528,7 @@
         <item quantity="one">Gratis bevat %1$d regiopakket, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
         <item quantity="other">Gratis bevat %1$d regiopakketten, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
+    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio, tot 100 ritsjablonen en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
     <string name="upgrade_subscription_desc">Alle offline functies plus online routering en zoeken boven de proeflimiet. Wordt automatisch verlengd tot je opzegt in Google Play.</string>
     <string name="upgrade_choose">Kies %1$s</string>
     <string name="upgrade_refresh_prices">Prijzen vernieuwen</string>

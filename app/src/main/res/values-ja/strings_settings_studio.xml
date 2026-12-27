@@ -171,6 +171,14 @@
     <string name="settings_distance_units_subtitle">/radr/v1/settings 経由でウォッチにリアルタイム同期</string>
     <string name="settings_tts_title">ヘルメット音声 TTS</string>
     <string name="settings_tts_subtitle">Bluetoothインカム向けの一時的な音量ダッキング</string>
+    <string name="settings_audio_test_title">ヘルメット音声をテスト</string>
+    <string name="settings_audio_test_idle">走行前に案内音声のサンプルを1つ再生します</string>
+    <string name="settings_audio_test_playing">サンプル音声を再生しています...</string>
+    <string name="settings_audio_test_played">サンプルを再生しました。聞こえない場合は、音量とヘルメットの接続を確認してください。</string>
+    <string name="settings_audio_test_played_english">音声エンジンにアプリの言語の音声がないため、サンプルを英語で再生しました。</string>
+    <string name="settings_audio_test_unavailable">利用できる音声エンジンが見つからないため、案内を読み上げられません。スマホのテキスト読み上げ設定で設定してください。</string>
+    <string name="settings_audio_test_play">再生</string>
+    <string name="settings_audio_test_parked_only">ヘルメット音声のテストは、停車中でライドをしていないときに行ってください。</string>
     <string name="settings_motion_lockout_title">走行中は操作をロック</string>
     <string name="settings_motion_lockout_subtitle">ナビ中の時速8 km以上で検索・場所・地図編集をロック（同乗者がそのライド限定で解除可能）</string>
     <string name="settings_nav_section_screen">ライド中の画面</string>
@@ -516,7 +524,7 @@
     <plurals name="upgrade_free_summary">
         <item quantity="other">無料プランには地域パック%1$d件、四半期更新、標準オフラインナビが含まれます。ゲストモードはアカウント不要で使えます。</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
+    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、ルートのテンプレート最大100件、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
     <string name="upgrade_subscription_desc">すべてのオフライン機能に加え、無料枠を超えるオンラインルート検索が利用できます。Google Playで解約するまで自動更新されます。</string>
     <string name="upgrade_choose">%1$sを選択</string>
     <string name="upgrade_refresh_prices">価格を更新</string>

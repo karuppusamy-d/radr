@@ -37,6 +37,9 @@ data class RideLogEntry(
     val destinationLabel: String,
     val encodedTrack: String? = null,
     val pointCount: Int = 0,
+    // Written by the rider after the ride, and never part of an export.
+    val note: String = "",
+    val tags: List<String> = emptyList(),
 ) {
     fun trackPoints(): List<GeoPoint> {
         val encoded = encodedTrack ?: return emptyList()
@@ -54,6 +57,8 @@ data class RideLogEntry(
 private data class RideLogFile(
     val version: Int = 1,
     val entries: List<RideLogEntry> = emptyList(),
+    // Start of the newest ride that was dropped to keep the log short.
+    val droppedThroughEpochMs: Long? = null,
 )
 
 class RideLogStore(
@@ -65,6 +70,7 @@ class RideLogStore(
     private val mutex = Mutex()
     private val state = MutableStateFlow<List<RideLogEntry>>(emptyList())
     private val readOnlyState = state.asStateFlow()
+    private val dropped = MutableStateFlow<Long?>(null)
     private val loadStarted = AtomicBoolean(false)
     private var loaded = false
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -76,6 +82,9 @@ class RideLogStore(
             return readOnlyState
         }
 
+    // Totals for the month of this moment and earlier can be too low. Null while no ride was ever dropped.
+    val droppedThroughEpochMs: StateFlow<Long?> = dropped.asStateFlow()
+
     suspend fun load() {
         loadStarted.set(true)
         mutex.withLock { ensureLoadedLocked() }
@@ -84,11 +93,18 @@ class RideLogStore(
     suspend fun add(entry: RideLogEntry) {
         mutex.withLock {
             ensureLoadedLocked()
-            val next = (listOf(entry) + state.value.filterNot { it.id == entry.id })
-                .sortedByDescending { it.startedAtEpochMs }
-                .take(MAX_ENTRIES)
-            persistLocked(next)
+            val all = (listOf(entry) + state.value.filterNot { it.id == entry.id }).sortedByDescending { it.startedAtEpochMs }
+            persistLocked(all.take(MAX_ENTRIES), listOfNotNull(dropped.value, all.getOrNull(MAX_ENTRIES)?.startedAtEpochMs).maxOrNull())
         }
+    }
+
+    // False when the ride is gone, for example because the rider deleted it.
+    suspend fun setJournal(id: String, note: String, tags: List<String>): Boolean = mutex.withLock {
+        ensureLoadedLocked()
+        val ride = state.value.firstOrNull { it.id == id } ?: return@withLock false
+        val changed = ride.copy(note = RideJournal.cleanNote(note), tags = RideJournal.cleanTags(tags))
+        if (changed != ride) persistLocked(state.value.map { if (it.id == id) changed else it })
+        true
     }
 
     suspend fun remove(id: String) {
@@ -101,30 +117,37 @@ class RideLogStore(
 
     private suspend fun ensureLoadedLocked() {
         if (loaded) return
-        state.value = withContext(io) { readFromDisk() }
+        val log = withContext(io) { readFromDisk() }
+        dropped.value = log.droppedThroughEpochMs
+        state.value = log.entries
         loaded = true
     }
 
     // Writes before publishing so the flow never shows rides that failed to reach disk.
-    private suspend fun persistLocked(next: List<RideLogEntry>) {
-        val payload = SidecarJson.json.encodeToString(RideLogFile.serializer(), RideLogFile(entries = next))
+    private suspend fun persistLocked(next: List<RideLogEntry>, droppedThrough: Long? = dropped.value) {
+        val payload = SidecarJson.json.encodeToString(RideLogFile.serializer(), RideLogFile(entries = next, droppedThroughEpochMs = droppedThrough))
         withContext(io) { writeAtomically(file, payload) }
+        dropped.value = droppedThrough
         state.value = next
     }
 
-    private fun readFromDisk(): List<RideLogEntry> {
-        if (!file.isFile) return emptyList()
+    private fun readFromDisk(): RideLogFile {
+        if (!file.isFile) return RideLogFile()
         return try {
             if (file.length() > MAX_FILE_BYTES) throw IOException("Ride log file is too large")
-            SidecarJson.json.decodeFromString(RideLogFile.serializer(), file.readText()).entries
+            val log = SidecarJson.json.decodeFromString(RideLogFile.serializer(), file.readText())
+            val entries = log.entries
                 .filter { it.id.isNotBlank() }
                 .distinctBy { it.id }
                 .sortedByDescending { it.startedAtEpochMs }
                 .take(MAX_ENTRIES)
+            // Files from before this field say nothing, and a full one has most likely dropped a ride already.
+            val full = entries.lastOrNull()?.startedAtEpochMs?.takeIf { entries.size == MAX_ENTRIES }
+            RideLogFile(entries = entries, droppedThroughEpochMs = log.droppedThroughEpochMs ?: full)
         } catch (e: Exception) {
             // Keep the unreadable file aside so the next save cannot overwrite data a support step might still recover.
             file.renameTo(File(file.absoluteFile.parentFile, "${file.name}.corrupt"))
-            emptyList()
+            RideLogFile()
         }
     }
 

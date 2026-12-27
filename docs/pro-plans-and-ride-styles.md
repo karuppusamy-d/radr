@@ -8,6 +8,8 @@ Free riders can still select **Continue without upgrading**. This stores only th
 
 In Explore, select Motorcycle, choose a destination and tap a style in the route preview. The row scrolls horizontally and locks during motion lockout. Changing the style recalculates the route and clears the old preview until the result arrives. Tapping the style already shown or loading does nothing, so it cannot spend another hosted trial request. Tapping it again after a failure or a fallback, or choosing the same rider profile, retries the request. A new destination or a different profile resets the style to Balanced. The preview card scrolls when the screen is too short for its controls, such as a phone in landscape. Bicycle never sends motorcycle options.
 
+Free riders can keep 2 [trip templates](trip-templates.md); Lifetime Offline and subscriptions raise that to 100. Riders who leave Pro can still open, rename and delete all the ones they have.
+
 | Style | Access | Valhalla preferences |
 | --- | --- | --- |
 | Balanced | All | Default costing, no extra options |
@@ -16,6 +18,10 @@ In Explore, select Motorcycle, choose a destination and tap a style in the route
 | Scenic | Lifetime Offline or subscription | Low highway preference, strongest toll and track avoidance and unpaved roads excluded |
 
 These are road preferences. Valhalla does not score views or count bends here, and the same road can win under several styles. Preview times remain the app's distance-based estimates.
+
+## The shared support popup
+
+Reversing a trip, the monthly recap, the ride journal and packing lists are free. On Play builds they share one popup with **Continue free** and **See Pro** ([SupportPrompt](../app/src/main/java/com/radr/app/ui/upgrade/SupportPrompt.kt)). It appears only after the rider has what they asked for, never before, and never during a ride, on the watch, on a paid plan or in the FOSS build. **Continue free** is remembered in its own preference and ends the question for all four features, and a rider who already continued free in Theme Studio is never asked. It does not open Theme Studio or change any access. It appears at most once each time the app is opened, so closing it without an answer gives peace until then. Starting a ride closes it.
 
 ## Routing and access
 

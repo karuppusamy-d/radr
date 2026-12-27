@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import com.radr.app.BuildConfig
+import com.radr.app.data.share.SharedPoint
+import com.radr.app.data.trips.request
+import com.radr.app.data.trips.TripTemplate
 import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.InvalidSessionException
@@ -64,7 +67,11 @@ import com.radr.app.domain.navigation.on
 import com.radr.app.i18n.AppLocales
 import com.radr.app.i18n.UiText
 import com.radr.app.map.MapTap
+import com.radr.app.navigation.AudioTestState
+import com.radr.app.navigation.HelmetAudioTest
 import com.radr.app.navigation.NavigationService
+import com.radr.app.ui.i18n.labelRes
+import com.radr.app.ui.upgrade.mayAskForSupport
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarCapabilities
@@ -358,6 +365,12 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         if (isMotionLocked.value) _lockedPrompts.tryEmit(Unit)
     }
 
+    // For screens without the unlock card of Explore. Says why nothing happened.
+    fun mayUseControls(): Boolean {
+        if (isMotionLocked.value) notify(localized().getString(R.string.ride_locked_while_riding))
+        return !isMotionLocked.value
+    }
+
     private var searchJob: Job? = null
 
     // The text already sent online, so pressing Search twice does not use up a second request.
@@ -416,6 +429,28 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun undoTrip() = if (plan.value.isAddingStop) notify(localized().getString(R.string.vm_still_adding_stop)) else planner.undo()
 
+    private val _supportPrompt = MutableStateFlow(false)
+    val supportPrompt: StateFlow<Boolean> = _supportPrompt.asStateFlow()
+
+    // Only in memory, so a rider who closes the popup without an answer has peace until they open the app again.
+    private var askedForSupport = false
+
+    // Called by the free features only once the rider has what they asked for.
+    fun offerSupport() {
+        if (!mayAskForSupport(entitlement.value, settings.value, settingsLoaded.value, isNavigating.value, askedForSupport)) return
+        askedForSupport = true
+        _supportPrompt.value = true
+    }
+
+    fun closeSupportPrompt() {
+        _supportPrompt.value = false
+    }
+
+    fun continueFree() {
+        closeSupportPrompt()
+        launch { settingsRepo.setSupportPromptAnswered() }
+    }
+
     // Counts how often the rider set off, whatever the lockout setting says.
     private var setOffs = 0
 
@@ -427,6 +462,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             isMotionLocked.collect { if (it) clearForRiding() }
+        }
+        viewModelScope.launch {
+            isNavigating.collect { if (it) closeSupportPrompt() }
         }
     }
 
@@ -569,6 +607,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         planner.changeAvoid(avoid)
     }
 
+    private val helmetAudioTest = HelmetAudioTest(viewModelScope)
+    val audioTest: StateFlow<AudioTestState> = helmetAudioTest.state
+
+    // The voice of a ride and the sample must never speak over each other.
+    fun testHelmetAudio(play: Boolean) {
+        val moving = RiderSafetyPolicy.isMoving(currentFix.value, System.currentTimeMillis()) ||
+            RiderSafetyPolicy.isTextEntryLockedOut(NavigationService.currentSpeedKmh.value)
+        when {
+            !play -> helmetAudioTest.stop()
+            isNavigating.value || moving -> notify(localized().getString(R.string.settings_audio_test_parked_only))
+            else -> helmetAudioTest.play(localized(), settings.value.unitSystem)
+        }
+    }
+
     val voiceOn: StateFlow<Boolean> = NavigationService.voiceOn
 
     fun toggleVoice() = NavigationService.toggleVoice(getApplication())
@@ -600,6 +652,24 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
     fun planGpx(trip: GpxTrip) {
         closeSheets()
         planner.planRoute(trip.destination.point, trip.destination.label, settings.value.riderProfile, stops = trip.stops, skipFirstStopIfNear = true)
+    }
+
+    // Plans the trip again and says what could not be kept. False leaves the rider where they are.
+    fun openTemplate(template: TripTemplate): Boolean {
+        if (!mayUseControls()) return false
+        val ctx = localized()
+        if (isNavigating.value) {
+            notify(ctx.getString(R.string.template_end_ride))
+            return false
+        }
+        closeSheets()
+        val trip = template.request(entitlement.value, settings.value.riderProfile) { SharedPoint(it).title() }
+        planner.planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid)
+        when {
+            trip.hasUnknownOption -> notify(ctx.getString(R.string.template_option_unknown))
+            trip.unavailableStyle != null -> notify(ctx.getString(R.string.template_style_unavailable, ctx.getString(trip.unavailableStyle.labelRes()), ctx.getString(trip.style.labelRes())))
+        }
+        return true
     }
 
     fun openSearchResult(result: SearchResult) {
@@ -689,10 +759,30 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearPlan() = planner.clear()
 
+    // Set while the rider looks at a trip they reversed, so the support popup waits until they are done with it.
+    private var reversedTrip = false
+
+    fun reverseTrip() {
+        if (isMotionLocked.value) return notifyLocked()
+        closePlace()
+        planner.reverse(localized().getString(R.string.trip_reverse_start_label)) { reversedTrip = true }
+    }
+
+    fun closeTrip() {
+        planner.clear()
+        askAfterReversing()
+    }
+
+    private fun askAfterReversing() {
+        if (reversedTrip) offerSupport()
+        reversedTrip = false
+    }
+
     // Back from a new route returns to the place it was planned to, so a rider can pick something else to do with it.
     fun leaveDirections() {
         val trip = plan.value
         planner.clear()
+        askAfterReversing()
         val end = trip.destination
         if (end != null && trip.stops.isEmpty() && trip.start == null) {
             openPlace(SelectedPlace(trip.label ?: localized().getString(R.string.place_dropped_pin), end))
@@ -831,9 +921,11 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private fun launchRide(route: NavigationRoute, useLiveGps: Boolean) {
         val s = settings.value
+        helmetAudioTest.stop()
         _recoverable.value = null
         _rideRoute.value = route
         closeSheets()
+        reversedTrip = false
         clearPlan()
         NavigationService.startNavigation(
             context = getApplication(),

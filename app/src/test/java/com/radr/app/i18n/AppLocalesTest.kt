@@ -14,6 +14,7 @@ import com.radr.app.data.map.catalog.RegionPackManifest
 import com.radr.app.data.navigation.BackendProxyAuthHeaders
 import com.radr.app.data.navigation.BackendProxyAuthProvider
 import com.radr.app.data.navigation.BackendProxyConfig
+import com.radr.app.data.navigation.NearbyPlace
 import com.radr.app.data.navigation.SqliteGeocoder
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.share.OutgoingShare
@@ -386,6 +387,21 @@ class AppLocalesTest {
             assertEquals("Tankstelle Mitte", deResult.title)
             assertTrue(deResult.isOffline)
             assertTrue(deResult.subtitle.contains("1,6"))
+        }
+    }
+
+    @Test
+    fun unnamedNearbyPlacesAreNamedInTheAppLanguage() {
+        withLanguage(AppLanguage.GERMAN) { ctx ->
+            for (place in NearbyPlace.entries) {
+                val unnamed = PlaceSearchResult(
+                    id = 1L, name = "Generic", nameEn = null, category = place.category, kind = place.kind, location = LatLon(48.13, 11.58),
+                    context = "Mitte", isGenericName = true, importance = 0.1, distanceMeters = 100.0, score = 0.0,
+                )
+                val fallback = place.kind.replace('_', ' ').replaceFirstChar { it.titlecase() }
+                val title = SqliteGeocoder.toSearchResult(ctx, unnamed, UnitSystem.METRIC).title
+                assertTrue("$place is named $title", title != fallback && title != "Generic")
+            }
         }
     }
 

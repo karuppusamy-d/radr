@@ -43,6 +43,7 @@ Phone base strings are split by domain under `app/src/main/res/values/` and mirr
 - `strings_data.xml` - account/auth/Firebase/Google Sign-In messages, geocoding subtitles and place types, nearby places, region catalog/download/storage errors, GPX codec errors, and Play Billing errors
 - `strings_explore_ride.xml` - Explore, Ride controls, Battery Saver, Locked ride, and Saved screens
 - `strings_settings_studio.xml` - Settings, Account, Offline Maps, Custom Basemaps, Theme Studio, Edit Colors, preview sample labels, and Upgrade dialog
+- `strings_trips.xml` - trip templates, reversing a trip, the monthly recap, the ride journal, packing lists, and the support popup they share
 
 Watch strings live in `wear/src/main/res/values{,-de,-fr,-es,-it,-nl,-ja,-ko,-ta,-hi}/strings.xml`.
 

@@ -176,6 +176,14 @@
     <string name="settings_distance_units_subtitle">Synced live to the watch via /radr/v1/settings</string>
     <string name="settings_tts_title">Helmet Voice TTS</string>
     <string name="settings_tts_subtitle">Transient audio ducking for Bluetooth helmet intercoms</string>
+    <string name="settings_audio_test_title">Test helmet audio</string>
+    <string name="settings_audio_test_idle">Plays one sample direction before you ride</string>
+    <string name="settings_audio_test_playing">Playing a sample direction...</string>
+    <string name="settings_audio_test_played">Sample played. Heard nothing? Check the volume and the helmet connection.</string>
+    <string name="settings_audio_test_played_english">Sample played in English, because your speech engine has no voice for the app language.</string>
+    <string name="settings_audio_test_unavailable">No working speech engine was found, so directions cannot be spoken. Set one up in the text-to-speech settings of your phone.</string>
+    <string name="settings_audio_test_play">Play</string>
+    <string name="settings_audio_test_parked_only">Test helmet audio while parked, without a ride running.</string>
     <string name="settings_motion_lockout_title">Lock Controls While Riding</string>
     <string name="settings_motion_lockout_subtitle">Lock search, places and map edits during navigation at 8 km/h or more; passengers can unlock for the ride</string>
     <string name="settings_nav_section_screen">Screen During Rides</string>
@@ -533,7 +541,7 @@
         <item quantity="one">Free includes %1$d regional pack, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
         <item quantity="other">Free includes %1$d regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
+    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio, up to 100 trip templates and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
     <string name="upgrade_subscription_desc">All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play.</string>
     <string name="upgrade_choose">Choose %1$s</string>
     <string name="upgrade_refresh_prices">Refresh prices</string>

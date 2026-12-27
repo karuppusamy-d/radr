@@ -172,6 +172,14 @@
     <string name="settings_distance_units_subtitle">/radr/v1/settings के ज़रिए घड़ी पर तुरंत सिंक</string>
     <string name="settings_tts_title">हेलमेट वॉइस TTS</string>
     <string name="settings_tts_subtitle">Bluetooth हेलमेट इंटरकॉम के लिए अस्थायी ऑडियो कमी</string>
+    <string name="settings_audio_test_title">हेलमेट ऑडियो जाँचें</string>
+    <string name="settings_audio_test_idle">सवारी से पहले एक नमूना निर्देश सुनाता है</string>
+    <string name="settings_audio_test_playing">नमूना निर्देश चल रहा है...</string>
+    <string name="settings_audio_test_played">नमूना चलाया गया। कुछ सुनाई नहीं दिया? वॉल्यूम और हेलमेट कनेक्शन जाँचें।</string>
+    <string name="settings_audio_test_played_english">आपके स्पीच इंजन में ऐप की भाषा की आवाज़ नहीं है, इसलिए नमूना अंग्रेज़ी में चलाया गया।</string>
+    <string name="settings_audio_test_unavailable">कोई चालू स्पीच इंजन नहीं मिला, इसलिए निर्देश बोले नहीं जा सकते। फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग में एक सेट करें।</string>
+    <string name="settings_audio_test_play">चलाएँ</string>
+    <string name="settings_audio_test_parked_only">हेलमेट ऑडियो तब जाँचें जब आप रुके हों और कोई सवारी न चल रही हो।</string>
     <string name="settings_motion_lockout_title">सवारी के दौरान नियंत्रण लॉक करें</string>
     <string name="settings_motion_lockout_subtitle">8 km/h या उससे अधिक की गति पर नेविगेशन के दौरान खोज, स्थान और नक्शा संपादन लॉक करें; सहयात्री सवारी के लिए अनलॉक कर सकते हैं</string>
     <string name="settings_nav_section_screen">सवारी के दौरान स्क्रीन</string>
@@ -520,7 +528,7 @@
         <item quantity="one">मुफ़्त में %1$d क्षेत्रीय पैक, तिमाही अपडेट और सामान्य ऑफ़लाइन नेविगेशन शामिल है। अतिथि मोड बिना खाते के काम करता है।</item>
         <item quantity="other">मुफ़्त में %1$d क्षेत्रीय पैक, तिमाही अपडेट और सामान्य ऑफ़लाइन नेविगेशन शामिल हैं। अतिथि मोड बिना खाते के काम करता है।</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">असीमित क्षेत्रीय पैक, मासिक अपडेट, थीम स्टूडियो और ऑफ़लाइन मोड़दार व सुंदर दृश्य वाले मोटरसाइकिल रूट। ऑनलाइन रूटिंग और खोज अभी भी मुफ़्त ट्रायल साझा करते हैं।</string>
+    <string name="upgrade_lifetime_desc">असीमित क्षेत्रीय पैक, मासिक अपडेट, थीम स्टूडियो, 100 तक यात्रा टेम्पलेट और ऑफ़लाइन मोड़दार व सुंदर दृश्य वाले मोटरसाइकिल रूट। ऑनलाइन रूटिंग और खोज अभी भी मुफ़्त ट्रायल साझा करते हैं।</string>
     <string name="upgrade_subscription_desc">सभी ऑफ़लाइन सुविधाएँ और ट्रायल के बाद भी ऑनलाइन रूटिंग व खोज। Google Play में रद्द करने तक अपने आप नवीनीकृत होता है।</string>
     <string name="upgrade_choose">%1$s चुनें</string>
     <string name="upgrade_refresh_prices">कीमतें रीफ़्रेश करें</string>

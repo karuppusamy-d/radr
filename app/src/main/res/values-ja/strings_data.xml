@@ -91,6 +91,7 @@
     <string name="place_type_convenience">コンビニ</string>
     <string name="place_type_motorcycle_repair">バイク整備店</string>
     <string name="place_type_bicycle_repair">自転車修理店</string>
+    <string name="place_type_bicycle_repair_station">自転車修理スタンド</string>
     <string name="place_type_viewpoint">展望台</string>
     <string name="place_type_camp_site">キャンプ場</string>
     <string name="place_type_drinking_water">水飲み場</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">警察署</string>
     <string name="nearby_toilets_label">トイレ</string>
     <string name="nearby_toilets_plural">トイレ</string>
+    <string name="nearby_water_label">水</string>
+    <string name="nearby_water_plural">水飲み場</string>
+    <string name="nearby_bike_repair_label">自転車修理</string>
+    <string name="nearby_bike_repair_plural">自転車修理スタンド</string>
+    <string name="nearby_moto_workshop_label">バイク整備</string>
+    <string name="nearby_moto_workshop_plural">バイク整備店</string>
     <string name="nearby_error_location_off">最寄りの%1$sを探すには位置情報をオンにしてください。</string>
     <string name="nearby_error_region_missing">周辺の%1$sを探すには、オフラインマップでこの地域をダウンロードしてください。</string>
     <string name="nearby_error_read_failed">インストール済みのマップから%1$sを読み込めませんでした。地域を再ダウンロードしてください。</string>

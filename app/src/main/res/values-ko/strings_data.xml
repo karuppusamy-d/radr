@@ -91,6 +91,7 @@
     <string name="place_type_convenience">편의점</string>
     <string name="place_type_motorcycle_repair">오토바이 정비</string>
     <string name="place_type_bicycle_repair">자전거 수리</string>
+    <string name="place_type_bicycle_repair_station">자전거 수리대</string>
     <string name="place_type_viewpoint">전망대</string>
     <string name="place_type_camp_site">캠핑장</string>
     <string name="place_type_drinking_water">식수대</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">경찰서</string>
     <string name="nearby_toilets_label">화장실</string>
     <string name="nearby_toilets_plural">화장실</string>
+    <string name="nearby_water_label">식수</string>
+    <string name="nearby_water_plural">식수대</string>
+    <string name="nearby_bike_repair_label">자전거 수리</string>
+    <string name="nearby_bike_repair_plural">자전거 수리대</string>
+    <string name="nearby_moto_workshop_label">오토바이 정비소</string>
+    <string name="nearby_moto_workshop_plural">오토바이 정비소</string>
     <string name="nearby_error_location_off">가장 가까운 %1$s 위치를 찾으려면 위치 기능을 켜세요.</string>
     <string name="nearby_error_region_missing">주변 %1$s 위치를 찾으려면 오프라인 지도에서 이 지역을 다운로드하세요.</string>
     <string name="nearby_error_read_failed">설치된 지도에서 %1$s 정보를 읽지 못했습니다. 이 지역을 다시 다운로드해 보세요.</string>
