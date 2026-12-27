@@ -1,0 +1,76 @@
+package com.radr.app.ui.saved
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.radr.app.data.ridelog.RideLogEntry
+import com.radr.core.protocol.RiderProfile
+import com.radr.core.protocol.UnitSystem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h1500dp-xhdpi", application = android.app.Application::class)
+class SavedScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val actions = SavedActions({}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
+    private val ride = RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")
+
+    @Test
+    fun aRideAndItsNotesCannotBeDeletedWhileMoving() {
+        var locked by mutableStateOf(false)
+        compose.setContent {
+            SavedScreen(SavedTab.RIDES, emptyList(), emptyList(), null, null, listOf(ride), UnitSystem.METRIC, "", actions, PaddingValues(), locked = locked)
+        }
+        compose.onNodeWithContentDescription("Delete ride").assertIsEnabled()
+        locked = true
+        compose.onNodeWithContentDescription("Delete ride").assertIsNotEnabled()
+    }
+
+    @Test
+    fun anUnsavedNoteSurvivesALookAtAnotherTab() {
+        var onSavedTab by mutableStateOf(true)
+        var draft by mutableStateOf<JournalDraft?>(null)
+        compose.setContent {
+            if (onSavedTab) SavedScreen(SavedTab.RIDES, emptyList(), emptyList(), null, null, listOf(ride), UnitSystem.METRIC, "", actions.copy(onJournalDraft = { draft = it }), PaddingValues(), journalDraft = draft)
+        }
+        compose.onNodeWithText("Beach").performClick()
+        compose.onNodeWithText("Notes").performTextInput("Wet road")
+        onSavedTab = false
+        compose.waitForIdle()
+        onSavedTab = true
+        compose.onNodeWithText("Wet road").assertExists()
+
+        // Going back still asks, because the note was never saved.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Keep editing").performClick()
+        assertEquals("Wet road", draft?.note)
+    }
+
+    @Test
+    fun aDraftSurvivesTheAppBeingClosedByAndroid() {
+        val scope = SaverScope { true }
+        for (draft in listOf(null, JournalDraft("r", "", emptyList()), JournalDraft("r", "Wet", listOf("Rain", "Hills"), "co"))) {
+            assertEquals(draft, with(JournalDraft.Saver) { scope.save(draft) }?.let(JournalDraft.Saver::restore))
+        }
+        assertFalse(JournalDraft.of(ride).changes(ride))
+        assertTrue(JournalDraft.of(ride).copy(typedTag = "rain").changes(ride))
+    }
+}

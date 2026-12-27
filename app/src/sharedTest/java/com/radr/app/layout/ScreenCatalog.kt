@@ -114,6 +114,7 @@ import com.radr.app.ui.saved.EditPackingItemDialog
 import com.radr.app.ui.saved.PackingActions
 import com.radr.app.ui.saved.PackingListPage
 import com.radr.app.ui.saved.ResetPackingListDialog
+import com.radr.app.ui.saved.JournalDraft
 import com.radr.app.ui.saved.RideJournalPage
 import com.radr.app.ui.saved.RideRecapPage
 import com.radr.app.ui.saved.SavedActions
@@ -346,10 +347,11 @@ internal val SCREENS: List<Screen> = buildList {
     }
     for (locked in listOf(false, true)) screen("saved: journal locked=$locked") {
         val ride = RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", note = "Wet", tags = listOf("Rain", "Hills"))
-        RideJournalPage(ride, listOf("Rain", "Coast"), UnitSystem.METRIC, locked, PaddingValues(), { _, _ -> }, {})
+        RideJournalPage(ride, JournalDraft.of(ride), listOf("Rain", "Coast"), UnitSystem.METRIC, locked, PaddingValues(), {}, {}, {})
     }
     screen("saved: journal, full") {
-        RideJournalPage(RideLogEntry("r", 0L, 0L, 1, 1, RiderProfile.BICYCLE, "Beach", tags = List(RideJournal.MAX_TAGS) { "T$it" }), emptyList(), UnitSystem.METRIC, false, PaddingValues(), { _, _ -> }, {})
+        val ride = RideLogEntry("r", 0L, 0L, 1, 1, RiderProfile.BICYCLE, "Beach", tags = List(RideJournal.MAX_TAGS) { "T$it" })
+        RideJournalPage(ride, JournalDraft.of(ride), emptyList(), UnitSystem.METRIC, false, PaddingValues(), {}, {}, {})
     }
     screen("saved: rides by tag") {
         SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", tags = listOf("Rain"))), UnitSystem.METRIC, "OK", savedActions, PaddingValues())

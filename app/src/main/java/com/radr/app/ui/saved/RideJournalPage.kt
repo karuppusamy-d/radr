@@ -40,34 +40,45 @@ import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.TextWithTrailing
 import com.radr.core.protocol.UnitSystem
 
-private val TagsSaver = listSaver<List<String>, String>(save = { it }, restore = { it })
+// What the rider wrote so far. Held above the Saved tab, so looking at another tab does not lose it.
+data class JournalDraft(val rideId: String, val note: String, val tags: List<String>, val typedTag: String = "") {
+    // A tag still in the field counts, because riders forget to press Add before Save.
+    val allTags: List<String> get() = RideJournal.cleanTags(tags + typedTag)
+
+    fun changes(ride: RideLogEntry): Boolean = RideJournal.cleanNote(note) != ride.note || allTags != ride.tags
+
+    companion object {
+        fun of(ride: RideLogEntry) = JournalDraft(ride.id, ride.note, ride.tags)
+
+        val Saver = listSaver<JournalDraft?, String>(
+            save = { draft -> draft?.let { listOf(it.rideId, it.note, it.typedTag) + it.tags }.orEmpty() },
+            restore = { saved -> if (saved.isEmpty()) null else JournalDraft(saved[0], saved[1], saved.drop(3), saved[2]) },
+        )
+    }
+}
 
 @Composable
 internal fun RideJournalPage(
     ride: RideLogEntry,
+    draft: JournalDraft,
     knownTags: List<String>,
     units: UnitSystem,
     locked: Boolean,
     contentPadding: PaddingValues,
-    onSave: (note: String, tags: List<String>) -> Unit,
+    onDraft: (JournalDraft) -> Unit,
+    onSave: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var note by rememberSaveable(ride.id) { mutableStateOf(ride.note) }
-    var tags by rememberSaveable(ride.id, stateSaver = TagsSaver) { mutableStateOf(ride.tags) }
-    var typed by rememberSaveable(ride.id) { mutableStateOf("") }
+    val tags = draft.tags
+    val typed = draft.typedTag
     var askDiscard by rememberSaveable { mutableStateOf(false) }
 
-    // A tag still in the field counts, because riders forget to press Add before Save.
-    val allTags = RideJournal.cleanTags(tags + typed)
-    val changed = RideJournal.cleanNote(note) != ride.note || allTags != ride.tags
+    val changed = draft.changes(ride)
     val full = tags.size >= RideJournal.MAX_TAGS
 
-    fun add(tag: String) {
-        tags = RideJournal.cleanTags(tags + tag)
-        typed = ""
-    }
+    fun add(tag: String) = onDraft(draft.copy(tags = RideJournal.cleanTags(tags + tag), typedTag = ""))
 
     fun leave() {
         if (changed) askDiscard = true else onBack()
@@ -79,8 +90,8 @@ internal fun RideJournalPage(
         if (locked) Text(stringResource(R.string.ride_locked_while_riding), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
 
         OutlinedTextField(
-            value = note,
-            onValueChange = { note = it.take(RideJournal.MAX_NOTE_CHARS) },
+            value = draft.note,
+            onValueChange = { onDraft(draft.copy(note = it.take(RideJournal.MAX_NOTE_CHARS))) },
             label = { Text(stringResource(R.string.journal_note_label)) },
             placeholder = { Text(stringResource(R.string.journal_note_hint)) },
             readOnly = locked,
@@ -95,7 +106,7 @@ internal fun RideJournalPage(
                 InputChip(
                     selected = true,
                     enabled = !locked,
-                    onClick = { tags = tags - tag },
+                    onClick = { onDraft(draft.copy(tags = tags - tag)) },
                     label = { Text(tag) },
                     trailingIcon = { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.journal_tag_remove, tag), modifier = Modifier.size(16.dp)) },
                 )
@@ -110,7 +121,7 @@ internal fun RideJournalPage(
             ) {
                 OutlinedTextField(
                     value = typed,
-                    onValueChange = { typed = it.take(RideJournal.MAX_TAG_CHARS + 1) },
+                    onValueChange = { onDraft(draft.copy(typedTag = it.take(RideJournal.MAX_TAG_CHARS + 1))) },
                     label = { Text(stringResource(R.string.journal_tag_new)) },
                     readOnly = locked,
                     singleLine = true,
@@ -123,13 +134,13 @@ internal fun RideJournalPage(
             if (others.isNotEmpty()) {
                 Text(stringResource(R.string.journal_tags_used), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    others.forEach { tag -> SuggestionChip(onClick = { tags = RideJournal.cleanTags(tags + tag) }, enabled = !locked, label = { Text(tag) }) }
+                    others.forEach { tag -> SuggestionChip(onClick = { onDraft(draft.copy(tags = RideJournal.cleanTags(tags + tag))) }, enabled = !locked, label = { Text(tag) }) }
                 }
             }
         }
 
         Text(stringResource(R.string.journal_private), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { onSave(RideJournal.cleanNote(note), allTags) }, enabled = changed && !locked, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onSave, enabled = changed && !locked, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.journal_save))
         }
     }

@@ -51,6 +51,7 @@ import com.radr.app.R
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
+import com.radr.app.data.ridelog.RideJournal
 import com.radr.app.data.map.catalog.RegionCatalogEntry
 import com.radr.app.data.settings.BatterySaverDelay
 import com.radr.app.data.settings.MapBaseStyle
@@ -80,6 +81,7 @@ import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
+import com.radr.app.ui.saved.JournalDraft
 import com.radr.app.ui.saved.knownStart
 import com.radr.app.ui.saved.PackingActions
 import com.radr.app.ui.saved.SavedActions
@@ -202,6 +204,8 @@ fun RadrApp(
     var tab by rememberSaveable { mutableStateOf(RadrTab.EXPLORE) }
     var settingsSub by rememberSaveable { mutableStateOf<SettingsSub?>(null) }
     var savedTab by rememberSaveable { mutableStateOf(SavedTab.PLACES) }
+    // Kept here, so looking at another tab does not lose a note being written.
+    var journalDraft by rememberSaveable(stateSaver = JournalDraft.Saver) { mutableStateOf<JournalDraft?>(null) }
     var exploreSearchOpen by rememberSaveable { mutableStateOf(false) }
     var sharedRequest by rememberSaveable { mutableStateOf<SharedRequest?>(null) }
     var showSafety by rememberSaveable { mutableStateOf(false) }
@@ -700,6 +704,8 @@ fun RadrApp(
                         onMapViewport = app::onMapViewport,
                         onOpenSavedPlaces = {
                             savedTab = SavedTab.PLACES
+                            // A journal with nothing new in it must not cover the places the rider asked for.
+                            if (rides.none { it.id == journalDraft?.rideId && journalDraft?.changes(it) == true }) journalDraft = null
                             openTab(RadrTab.SAVED)
                         },
                         onSearchQuery = app::search,
@@ -753,7 +759,7 @@ fun RadrApp(
                                 onDropPin = { openTab(RadrTab.EXPLORE) },
                                 onImportGpx = ::importGpx,
                                 onExportRide = { id -> library.prepareExport(id)?.let(exportLauncher::launch) },
-                                onRemoveRide = library::removeRide,
+                                onRemoveRide = { if (app.mayUseControls()) library.removeRide(it) },
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                                 onRecapSeen = app::offerSupport,
                                 templates = TemplateActions(
@@ -772,15 +778,18 @@ fun RadrApp(
                                     onReset = { kind -> if (app.mayUseControls()) library.editPacking { reset(kind) } },
                                     onUsed = app::offerSupport,
                                 ),
-                                onSaveJournal = { id, note, tags, onSaved ->
-                                    if (app.mayUseControls()) library.saveJournal(id, note, tags) {
-                                        onSaved()
+                                onJournalDraft = { journalDraft = it },
+                                onSaveJournal = { draft ->
+                                    if (app.mayUseControls()) library.saveJournal(draft.rideId, RideJournal.cleanNote(draft.note), draft.allTags) {
+                                        // Anything typed while it was saving stays open.
+                                        if (journalDraft == draft) journalDraft = null
                                         app.offerSupport()
                                     }
                                 },
                             ),
                             contentPadding = innerPadding,
                             ridesDroppedThrough = ridesDroppedThrough,
+                            journalDraft = journalDraft,
                             packingLists = packingLists,
                             templates = templates.templates,
                             entitlement = entitlement,

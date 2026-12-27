@@ -62,6 +62,9 @@ See `docs/internationalization.md`.
 
 - [ ] Check the Nearby buttons for water, bike repair and motorcycle workshops with a downloaded region pack; an imported `.pmtiles` file has no place list (`data/navigation/NearbyPlaces.kt`).
 - [ ] Try "Test helmet audio" with a real Bluetooth helmet headset, and on a phone without a speech engine (`navigation/HelmetAudioTest.kt`).
+- [ ] Decide whether closing the support popup without an answer should pause it for a while. Today it can return after the next recap, saved journal, packing list or reversed trip until the rider picks Continue free (`ui/RadrApp.kt`, `ui/upgrade/SupportPrompt.kt`).
+- [ ] Ask before deleting a ride that has notes or tags. Delete in the ride log is one tap without undo (`ui/saved/SavedScreen.kt`).
+- [ ] Decide whether the riding lock should also cover deleting places and lists on Saved > Places; it never did (`ui/saved/SavedScreen.kt`).
 - [ ] Decide whether ride notes, tags, packing lists and templates should join cloud sync. They are only on the phone and in Android's own backup today (`docs/rider-tools.md`).
 
 ### M0 - Feasibility Spike

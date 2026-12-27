@@ -24,6 +24,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -90,7 +91,9 @@ data class SavedActions(
     val onOpenAccount: () -> Unit,
     // Called once the rider is done with a recap.
     val onRecapSeen: () -> Unit = {},
-    val onSaveJournal: (rideId: String, note: String, tags: List<String>, onSaved: () -> Unit) -> Unit = { _, _, _, _ -> },
+    // Null closes the journal.
+    val onJournalDraft: (JournalDraft?) -> Unit = {},
+    val onSaveJournal: (JournalDraft) -> Unit = {},
     val packing: PackingActions = PackingActions(),
     val templates: TemplateActions = TemplateActions(),
 )
@@ -110,6 +113,7 @@ fun SavedScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     ridesDroppedThrough: Long? = null,
+    journalDraft: JournalDraft? = null,
     packingLists: PackingLists = PackingLists(),
     templates: List<TripTemplate> = emptyList(),
     entitlement: EntitlementState = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false),
@@ -132,17 +136,18 @@ fun SavedScreen(
         ) { RideRecapPage(rides, ridesDroppedThrough, units) }
         return
     }
-    var journalRideId by rememberSaveable { mutableStateOf<String?>(null) }
-    val journalRide = journalRideId?.let { id -> rides.firstOrNull { it.id == id } }
-    if (journalRide != null) {
+    val journalRide = journalDraft?.let { draft -> rides.firstOrNull { it.id == draft.rideId } }
+    if (journalDraft != null && journalRide != null) {
         RideJournalPage(
             ride = journalRide,
+            draft = journalDraft,
             knownTags = remember(rides) { RideJournal.tagsOf(rides) },
             units = units,
             locked = locked,
             contentPadding = contentPadding,
-            onSave = { note, tags -> actions.onSaveJournal(journalRide.id, note, tags) { journalRideId = null } },
-            onBack = { journalRideId = null },
+            onDraft = actions.onJournalDraft,
+            onSave = { actions.onSaveJournal(journalDraft) },
+            onBack = { actions.onJournalDraft(null) },
             modifier = modifier,
         )
         return
@@ -180,7 +185,7 @@ fun SavedScreen(
         ) {
             when (tab) {
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
-                SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { journalRideId = it })
+                SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { actions.onJournalDraft(JournalDraft.of(it)) })
                 SavedTab.TRIPS -> {
                     TemplatesSection(templates, entitlement, locked, actions.templates.onOpenPlans, onOpen = { templateId = it.id })
                     PackingSection(packingLists, locked, onOpenPacking = { packingKind = it })
@@ -499,7 +504,7 @@ internal fun rideSubtitle(context: Context, ride: RideLogEntry, units: UnitSyste
 )
 
 @Composable
-private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, chosenTag: String?, onTag: (String?) -> Unit, onOpenRecap: () -> Unit, onOpenJournal: (String) -> Unit) {
+private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boolean, actions: SavedActions, chosenTag: String?, onTag: (String?) -> Unit, onOpenRecap: () -> Unit, onOpenJournal: (RideLogEntry) -> Unit) {
     val context = LocalContext.current
     if (rides.isNotEmpty()) SurfaceGroup {
         RadrListItem(
@@ -531,14 +536,15 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, locked: Boole
                 title = ride.destinationLabel.ifBlank { stringResource(R.string.saved_ride_default_title) },
                 subtitle = if (ride.tags.isEmpty()) details else details + "\n" + ride.tags.joinToString(", "),
                 leadingIcon = RadrIcons.Clock,
-                onClick = { onOpenJournal(ride.id) }.takeUnless { locked },
+                onClick = { onOpenJournal(ride) }.takeUnless { locked },
                 trailing = {
-                    IconButton(onClick = { onOpenJournal(ride.id) }, enabled = !locked) {
+                    IconButton(onClick = { onOpenJournal(ride) }, enabled = !locked) {
                         Icon(RadrIcons.Edit, contentDescription = stringResource(R.string.journal_cd_open))
                     }
                     TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx)) }
-                    IconButton(onClick = { actions.onRemoveRide(ride.id) }) {
-                        Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Takes the notes with it, and there is no undo.
+                    IconButton(onClick = { actions.onRemoveRide(ride.id) }, enabled = !locked) {
+                        Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = if (locked) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
             )
