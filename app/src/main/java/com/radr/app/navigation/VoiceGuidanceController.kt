@@ -183,9 +183,12 @@ object VoiceCueFormatter {
     }
 }
 
+enum class VoiceEvent { READY, READY_IN_ENGLISH, UNAVAILABLE, SPOKEN }
+
 // Opt-in phone-side TextToSpeech controller using AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK for helmet Bluetooth intercoms.
 class VoiceGuidanceController(
     context: Context,
+    private val onEvent: (VoiceEvent) -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
@@ -210,15 +213,28 @@ class VoiceGuidanceController(
             if (status == TextToSpeech.SUCCESS) {
                 val engine = tts ?: return@TextToSpeech
                 engine.setAudioAttributes(navAudioAttributes)
-                activeTtsLocale = applyLocale(engine, requestedLocale)
+                val spoken = applyLocale(engine, requestedLocale)
+                activeTtsLocale = spoken ?: Locale.US
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
-                    override fun onDone(utteranceId: String?) = abandonAudioFocus()
+                    override fun onDone(utteranceId: String?) {
+                        abandonAudioFocus()
+                        onEvent(VoiceEvent.SPOKEN)
+                    }
                     @Deprecated("Deprecated in Android API")
-                    override fun onError(utteranceId: String?) = abandonAudioFocus()
-                    override fun onError(utteranceId: String?, errorCode: Int) = abandonAudioFocus()
+                    override fun onError(utteranceId: String?) = speechFailed()
+                    override fun onError(utteranceId: String?, errorCode: Int) = speechFailed()
                 })
                 isReady = true
+                onEvent(
+                    when (spoken?.language) {
+                        null -> VoiceEvent.UNAVAILABLE
+                        requestedLocale.language -> VoiceEvent.READY
+                        else -> VoiceEvent.READY_IN_ENGLISH
+                    },
+                )
+            } else {
+                onEvent(VoiceEvent.UNAVAILABLE)
             }
         }
     }
@@ -235,7 +251,13 @@ class VoiceGuidanceController(
         if (!deduplicator.shouldFire(key)) return
 
         requestDuckingAudioFocus()
-        tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
+        val queued = tts?.speak(announcement, TextToSpeech.QUEUE_FLUSH, null, "radr-${tick.sequenceNumber}")
+        if (queued != TextToSpeech.SUCCESS) speechFailed()
+    }
+
+    private fun speechFailed() {
+        abandonAudioFocus()
+        onEvent(VoiceEvent.UNAVAILABLE)
     }
 
     @Synchronized
@@ -243,13 +265,14 @@ class VoiceGuidanceController(
         requestedLocale = locale
         val engine = tts
         if (isReady && engine != null) {
-            activeTtsLocale = applyLocale(engine, locale)
+            activeTtsLocale = applyLocale(engine, locale) ?: Locale.US
         } else {
             activeTtsLocale = locale
         }
     }
 
-    private fun applyLocale(engine: TextToSpeech, requested: Locale): Locale {
+    // Null when the engine has a voice for neither the app language nor English.
+    private fun applyLocale(engine: TextToSpeech, requested: Locale): Locale? {
         val candidates = buildList {
             add(requested)
             val languageOnly = Locale.forLanguageTag(requested.language)
@@ -262,7 +285,7 @@ class VoiceGuidanceController(
                 return candidate
             }
         }
-        return Locale.US
+        return null
     }
 
     fun silence() {

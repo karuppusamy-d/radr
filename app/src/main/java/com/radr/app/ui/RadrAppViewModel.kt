@@ -64,6 +64,8 @@ import com.radr.app.domain.navigation.on
 import com.radr.app.i18n.AppLocales
 import com.radr.app.i18n.UiText
 import com.radr.app.map.MapTap
+import com.radr.app.navigation.AudioTestState
+import com.radr.app.navigation.HelmetAudioTest
 import com.radr.app.navigation.NavigationService
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
@@ -569,6 +571,20 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         planner.changeAvoid(avoid)
     }
 
+    private val helmetAudioTest = HelmetAudioTest(viewModelScope)
+    val audioTest: StateFlow<AudioTestState> = helmetAudioTest.state
+
+    // The voice of a ride and the sample must never speak over each other.
+    fun testHelmetAudio(play: Boolean) {
+        val moving = RiderSafetyPolicy.isMoving(currentFix.value, System.currentTimeMillis()) ||
+            RiderSafetyPolicy.isTextEntryLockedOut(NavigationService.currentSpeedKmh.value)
+        when {
+            !play -> helmetAudioTest.stop()
+            isNavigating.value || moving -> notify(localized().getString(R.string.settings_audio_test_parked_only))
+            else -> helmetAudioTest.play(localized(), settings.value.unitSystem)
+        }
+    }
+
     val voiceOn: StateFlow<Boolean> = NavigationService.voiceOn
 
     fun toggleVoice() = NavigationService.toggleVoice(getApplication())
@@ -831,6 +847,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     private fun launchRide(route: NavigationRoute, useLiveGps: Boolean) {
         val s = settings.value
+        helmetAudioTest.stop()
         _recoverable.value = null
         _rideRoute.value = route
         closeSheets()

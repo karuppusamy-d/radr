@@ -173,6 +173,14 @@
     <string name="settings_distance_units_subtitle">Sincronizzate in tempo reale con l\'orologio via /radr/v1/settings</string>
     <string name="settings_tts_title">Voce nel casco (TTS)</string>
     <string name="settings_tts_subtitle">Attenuazione audio temporanea per interfoni Bluetooth da casco</string>
+    <string name="settings_audio_test_title">Prova audio del casco</string>
+    <string name="settings_audio_test_idle">Riproduce un\'indicazione di esempio prima di partire</string>
+    <string name="settings_audio_test_playing">Riproduzione di un\'indicazione di esempio...</string>
+    <string name="settings_audio_test_played">Esempio riprodotto. Non hai sentito nulla? Controlla il volume e la connessione del casco.</string>
+    <string name="settings_audio_test_played_english">Esempio riprodotto in inglese, perché il motore vocale non ha una voce per la lingua dell\'app.</string>
+    <string name="settings_audio_test_unavailable">Nessun motore vocale funzionante trovato, quindi le indicazioni non possono essere lette. Configurane uno nelle impostazioni di sintesi vocale del telefono.</string>
+    <string name="settings_audio_test_play">Riproduci</string>
+    <string name="settings_audio_test_parked_only">Prova l\'audio del casco da fermo, senza un percorso in corso.</string>
     <string name="settings_motion_lockout_title">Blocca comandi in movimento</string>
     <string name="settings_motion_lockout_subtitle">Blocca ricerca, luoghi e modifiche mappa durante la navigazione a 8 km/h o più; i passeggeri possono sbloccarli per il percorso</string>
     <string name="settings_nav_section_screen">Schermo durante i percorsi</string>

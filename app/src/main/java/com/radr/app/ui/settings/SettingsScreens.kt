@@ -32,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +46,10 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,10 +64,12 @@ import com.radr.app.data.settings.BatterySaverLayout
 import com.radr.app.data.settings.DimMapMotion
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.i18n.AppLanguage
+import com.radr.app.navigation.AudioTestState
 import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.WatchLinkStatus
 import com.radr.app.ui.components.AvatarBadge
+import com.radr.app.ui.components.ButtonLabel
 import com.radr.app.ui.components.ChoiceGroup
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
@@ -142,6 +149,8 @@ data class SettingsActions(
     val onRequestNotificationPermission: () -> Unit = {},
     val onOpenBatterySettings: () -> Unit = {},
     val onLanguage: (AppLanguage) -> Unit = {},
+    // True plays the sample direction, false ends it.
+    val onVoiceTest: (Boolean) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,6 +171,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     permissionState: PhonePermissionState = PhonePermissionState(),
     currentLanguage: AppLanguage = AppLanguage.SYSTEM,
+    voiceTest: AudioTestState = AudioTestState.IDLE,
 ) {
     // StudioScreen owns its own TopAppBar and LazyColumn so it mounts full-bleed without nested scroll.
     if (sub == SettingsSub.STUDIO) {
@@ -192,7 +202,7 @@ fun SettingsScreen(
                 SettingsSub.ACCOUNT -> accountContent()
                 SettingsSub.OFFLINE_MAPS -> offlineMapsContent()
                 SettingsSub.BASEMAPS -> basemapsContent()
-                SettingsSub.NAV -> NavigationSettings(settings, actions)
+                SettingsSub.NAV -> NavigationSettings(settings, voiceTest, actions)
                 SettingsSub.WATCH -> WatchSettings(settings, watchLink, permissionState, actions)
                 SettingsSub.DEVELOPER -> DeveloperSettings(settings, diagnostics, actions)
                 SettingsSub.ATTRIBUTION -> AttributionScreen(settings)
@@ -457,7 +467,29 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 }
 
 @Composable
-private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions) {
+private fun HelmetAudioTestRow(state: AudioTestState, onTest: (Boolean) -> Unit) {
+    val stopTest by rememberUpdatedState { onTest(false) }
+    DisposableEffect(Unit) { onDispose { stopTest() } }
+    RadrListItem(
+        title = stringResource(R.string.settings_audio_test_title),
+        subtitle = stringResource(
+            when (state) {
+                AudioTestState.IDLE -> R.string.settings_audio_test_idle
+                AudioTestState.PLAYING -> R.string.settings_audio_test_playing
+                AudioTestState.PLAYED -> R.string.settings_audio_test_played
+                AudioTestState.PLAYED_IN_ENGLISH -> R.string.settings_audio_test_played_english
+                AudioTestState.UNAVAILABLE -> R.string.settings_audio_test_unavailable
+            },
+        ),
+        trailing = {
+            TextButton(onClick = { onTest(true) }, enabled = state != AudioTestState.PLAYING) { ButtonLabel(stringResource(R.string.settings_audio_test_play)) }
+        },
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun NavigationSettings(settings: RadrSettings, voiceTest: AudioTestState, actions: SettingsActions) {
     val activeLabel = stringResource(R.string.settings_selection_active)
     SectionHeading(stringResource(R.string.settings_nav_section_profile))
     SurfaceGroup {
@@ -501,6 +533,8 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
             settings.ttsEnabled,
             actions.onTts,
         )
+        GroupDivider()
+        HelmetAudioTestRow(voiceTest, actions.onVoiceTest)
         GroupDivider()
         SwitchRow(
             stringResource(R.string.settings_motion_lockout_title),

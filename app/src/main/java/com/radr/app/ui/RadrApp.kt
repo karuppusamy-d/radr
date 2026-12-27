@@ -160,6 +160,7 @@ fun RadrApp(
     val place by app.place.collectAsStateWithLifecycle()
     val nearby by app.nearby.collectAsStateWithLifecycle()
     val choosingStop by app.choosingStop.collectAsStateWithLifecycle()
+    val audioTest by app.audioTest.collectAsStateWithLifecycle()
     val voiceOn by app.voiceOn.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
     val passengerUnlocked by app.isPassengerUnlocked.collectAsStateWithLifecycle()
@@ -784,10 +785,12 @@ fun RadrApp(
                                 onRequestNotificationPermission = ::requestNotificationPermission,
                                 onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
                                 onLanguage = { language -> AppLocales.apply(context, language, activity) },
+                                onVoiceTest = app::testHelmetAudio,
                             ),
                             contentPadding = innerPadding,
                             permissionState = permissionState,
                             currentLanguage = currentLanguage,
+                            voiceTest = audioTest,
                             accountContent = {
                                 val savedPlacesText = pluralStringResource(R.plurals.app_saved_places_count, pins.size, pins.size)
                                 val savedListsText = pluralStringResource(R.plurals.app_saved_lists_count, placeLists.size, placeLists.size)

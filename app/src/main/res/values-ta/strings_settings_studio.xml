@@ -172,6 +172,14 @@
     <string name="settings_distance_units_subtitle">/radr/v1/settings வழியே வாட்சுடன் உடனுக்குடன் ஒத்திசைக்கப்படும்</string>
     <string name="settings_tts_title">ஹெல்மெட் குரல் TTS</string>
     <string name="settings_tts_subtitle">Bluetooth ஹெல்மெட் இண்டர்காம்களுக்கான தற்காலிக ஒலிக் குறைப்பு</string>
+    <string name="settings_audio_test_title">ஹெல்மெட் ஒலியைச் சோதி</string>
+    <string name="settings_audio_test_idle">பயணத்திற்கு முன் ஒரு மாதிரி வழிகாட்டலை ஒலிக்கும்</string>
+    <string name="settings_audio_test_playing">மாதிரி வழிகாட்டல் ஒலிக்கிறது...</string>
+    <string name="settings_audio_test_played">மாதிரி ஒலித்தது. எதுவும் கேட்கவில்லையா? ஒலியளவையும் ஹெல்மெட் இணைப்பையும் சரிபார்க்கவும்.</string>
+    <string name="settings_audio_test_played_english">உங்கள் பேச்சு இயந்திரத்தில் செயலியின் மொழிக்கான குரல் இல்லாததால் மாதிரி ஆங்கிலத்தில் ஒலித்தது.</string>
+    <string name="settings_audio_test_unavailable">இயங்கும் பேச்சு இயந்திரம் இல்லை, எனவே வழிகாட்டல்களைப் பேச முடியாது. ஃபோனின் உரையிலிருந்து பேச்சு அமைப்புகளில் ஒன்றை அமைக்கவும்.</string>
+    <string name="settings_audio_test_play">ஒலிக்கச் செய்</string>
+    <string name="settings_audio_test_parked_only">பயணம் இல்லாமல் நிறுத்தியிருக்கும்போது ஹெல்மெட் ஒலியைச் சோதிக்கவும்.</string>
     <string name="settings_motion_lockout_title">பயணத்தின்போது கட்டுப்பாடுகளைப் பூட்டு</string>
     <string name="settings_motion_lockout_subtitle">மணிக்கு 8 km அல்லது அதற்கு மேல் செல்லும்போது தேடல், இடங்கள் மற்றும் வரைபட மாற்றங்களைப் பூட்டும்; பயணிகள் இந்தப் பயணத்திற்குத் திறக்கலாம்</string>
     <string name="settings_nav_section_screen">பயணத்தின்போது திரை</string>

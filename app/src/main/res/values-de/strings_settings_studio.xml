@@ -172,6 +172,14 @@
     <string name="settings_distance_units_subtitle">Live über /radr/v1/settings mit der Watch synchronisiert</string>
     <string name="settings_tts_title">Helm-Sprachausgabe (TTS)</string>
     <string name="settings_tts_subtitle">Kurze Audio-Absenkung für Bluetooth-Helmsprechanlagen</string>
+    <string name="settings_audio_test_title">Helm-Audio testen</string>
+    <string name="settings_audio_test_idle">Spielt vor der Fahrt eine Beispielansage ab</string>
+    <string name="settings_audio_test_playing">Beispielansage läuft...</string>
+    <string name="settings_audio_test_played">Beispiel abgespielt. Nichts gehört? Prüfe die Lautstärke und die Verbindung zum Helm.</string>
+    <string name="settings_audio_test_played_english">Beispiel auf Englisch abgespielt, weil deine Sprachausgabe keine Stimme für die App-Sprache hat.</string>
+    <string name="settings_audio_test_unavailable">Keine funktionierende Sprachausgabe gefunden, daher können keine Ansagen gesprochen werden. Richte sie in den Text-in-Sprache-Einstellungen deines Handys ein.</string>
+    <string name="settings_audio_test_play">Abspielen</string>
+    <string name="settings_audio_test_parked_only">Teste das Helm-Audio im Stand und ohne laufende Fahrt.</string>
     <string name="settings_motion_lockout_title">Steuerung während der Fahrt sperren</string>
     <string name="settings_motion_lockout_subtitle">Sperrt Suche, Orte und Kartenbearbeitung während der Navigation ab 8 km/h; Beifahrer können für die Fahrt entsperren</string>
     <string name="settings_nav_section_screen">Bildschirm während der Fahrt</string>

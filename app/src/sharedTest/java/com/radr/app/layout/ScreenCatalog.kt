@@ -46,6 +46,7 @@ import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.i18n.AppLanguage
+import com.radr.app.navigation.AudioTestState
 import com.radr.app.ui.IncomingGpxHandler
 import com.radr.app.ui.IncomingLocationActions
 import com.radr.app.ui.IncomingLocationHandler
@@ -178,11 +179,11 @@ private val signedIn = AccountState(isSignedIn = true, uid = "u", displayName = 
 private val pending = PendingEmailVerification("u", "asha@example.com", "Asha", "t", verificationEmailSent = true)
 
 @Composable
-private fun Settings(sub: SettingsSub?, settings: RadrSettings = RadrSettings(), permissions: PhonePermissionState = PhonePermissionState(), link: WatchLinkStatus = WatchLinkStatus(checked = true), content: @Composable () -> Unit = {}) = SettingsScreen(
+private fun Settings(sub: SettingsSub?, settings: RadrSettings = RadrSettings(), permissions: PhonePermissionState = PhonePermissionState(), link: WatchLinkStatus = WatchLinkStatus(checked = true), voiceTest: AudioTestState = AudioTestState.IDLE, content: @Composable () -> Unit = {}) = SettingsScreen(
     sub = sub, settings = settings, isDarkTheme = true, account = guest, watchLink = link,
     diagnostics = SettingsDiagnostics(12, 3, "0", 2, planName = "Radr Pro", showProBadgeForStudio = true),
     actions = settingsActions, contentPadding = PaddingValues(), accountContent = content, offlineMapsContent = content, basemapsContent = content, studioContent = content,
-    permissionState = permissions,
+    permissionState = permissions, voiceTest = voiceTest,
 )
 
 @Composable
@@ -309,7 +310,7 @@ internal val SCREENS: List<Screen> = buildList {
     screen("saved: manage") { ManagePlaceDialog(home, lists, {}, {}, {}, {}, {}) }
 
     screen("settings") { Settings(null) }
-    screen("settings: navigation") { Settings(SettingsSub.NAV) }
+    for (state in AudioTestState.entries) screen("settings: navigation, audio test $state") { Settings(SettingsSub.NAV, voiceTest = state) }
     screen("settings: watch") { Settings(SettingsSub.WATCH) }
     screen("settings: watch, nothing allowed") {
         Settings(SettingsSub.WATCH, permissions = PhonePermissionState(false, false, false, false), link = WatchLinkStatus(true, true, "Pixel Watch", true))
