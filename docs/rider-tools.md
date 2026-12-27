@@ -19,3 +19,12 @@ A "Where am I" button at the end of the shortcut row on Explore, and a row in th
 - **Old positions are labeled**: a fix older than 30 seconds, the same limit the riding lock uses, shows a warning. The age on the card keeps counting while it is open.
 - **Accuracy is rounded up**, and an accuracy the phone does not report is called unknown instead of 0 m.
 - **Riding lock**: the row in the ride menu is locked while moving, and an open card closes when the lock engages, like the other sheets on the map.
+
+## Reverse a trip
+
+A planned trip has a "Reverse the trip" button under Start and Add stop. It swaps the start and the destination, turns the order of the stops around and plans a new route with the same vehicle, ride style and things to avoid. The old line is never turned around, because one-way roads and turn restrictions differ by direction.
+
+- **Known start only**: the button works once the app knows where the trip starts, which is a shared or saved start, or the position the route was planned from. Without a position it stays disabled. A start without a name becomes "Starting point".
+- **Undo**: the message that follows has Undo, which brings back the earlier trip without a new request.
+- **Starting it**: the reversed trip begins at the old destination. When the rider presses Start somewhere else, the route is planned again from where they are, as for a shared trip.
+- **Cost**: like any other change to a trip, this plans one route and counts as one online request where the plan has a limit.

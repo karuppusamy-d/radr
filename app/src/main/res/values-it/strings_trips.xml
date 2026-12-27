@@ -3,4 +3,7 @@
     <string name="support_prompt_body">Quello che hai appena usato è gratuito e lo resterà. Chi sceglie Radr Pro aiuta a pagare le mappe e il lavoro che c\'è dietro.\n\nScegli Continua gratis e non ti verrà più chiesto.</string>
     <string name="support_prompt_continue">Continua gratis</string>
     <string name="support_prompt_see_pro">Scopri Pro</string>
+    <string name="trip_reverse">Inverti il percorso</string>
+    <string name="trip_reverse_start_label">Punto di partenza</string>
+    <string name="trip_reversed">Percorso invertito e ricalcolato.</string>
 </resources>

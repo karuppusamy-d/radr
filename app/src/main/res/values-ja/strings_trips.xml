@@ -3,4 +3,7 @@
     <string name="support_prompt_body">今お使いの機能は無料で、これからも無料です。Radr Proを選ぶ方が、地図と開発の費用を支えています。\n\n「無料で続ける」を選ぶと、今後は表示されません。</string>
     <string name="support_prompt_continue">無料で続ける</string>
     <string name="support_prompt_see_pro">Proを見る</string>
+    <string name="trip_reverse">ルートを逆方向にする</string>
+    <string name="trip_reverse_start_label">出発地</string>
+    <string name="trip_reversed">逆方向にして、ルートを新しく作成しました。</string>
 </resources>

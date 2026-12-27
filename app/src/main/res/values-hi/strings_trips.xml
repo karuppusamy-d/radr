@@ -3,4 +3,7 @@
     <string name="support_prompt_body">आपने अभी जो इस्तेमाल किया वह मुफ़्त है और मुफ़्त ही रहेगा। Radr Pro चुनने वाले राइडर नक्शों और इसके पीछे के काम का खर्च उठाने में मदद करते हैं।\n\nमुफ़्त जारी रखें चुनें और आपसे दोबारा नहीं पूछा जाएगा।</string>
     <string name="support_prompt_continue">मुफ़्त जारी रखें</string>
     <string name="support_prompt_see_pro">Pro देखें</string>
+    <string name="trip_reverse">यात्रा उलटें</string>
+    <string name="trip_reverse_start_label">शुरुआती जगह</string>
+    <string name="trip_reversed">यात्रा उलट दी गई। रूट की नई योजना बनाई गई है।</string>
 </resources>

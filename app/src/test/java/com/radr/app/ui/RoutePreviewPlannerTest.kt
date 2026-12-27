@@ -91,6 +91,84 @@ class RoutePreviewPlannerTest {
     }
 
     @Test
+    fun reversingSwapsTheEndsAndPlansANewRoute() = runTest {
+        access.value = free.copy(tier = RadrTier.PRO_LIFETIME)
+        val avoid = RouteAvoid(tolls = true)
+        val beach = GeoPoint(13.1, 80.3)
+        val stops = listOf(RouteStop(GeoPoint(13.02, 80.21), "Tea"), RouteStop(GeoPoint(13.05, 80.25), "Fuel"))
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(beach, "Beach", motorcycle, RideStyle.SCENIC, stops = stops, avoid = avoid)
+        assertFalse("still finding the first route", planner.plan.value.canReverse)
+        runCurrent()
+        val before = planner.plan.value
+
+        var reversed = 0
+        planner.reverse("Starting point") { reversed += 1 }
+        assertEquals("not before the new route is there", 0, reversed)
+        runCurrent()
+
+        val after = planner.plan.value
+        assertEquals(1, reversed)
+        assertEquals(point to "Starting point", after.destination to after.label)
+        assertEquals(SharedPoint(beach, "Beach"), after.start)
+        assertEquals(listOf("Fuel", "Tea"), after.stops.map { it.label })
+        assertEquals(listOf(point, beach), origins)
+        assertEquals(listOf(listOf("Tea", "Fuel"), listOf("Fuel", "Tea")), requestedStops)
+        assertEquals(listOf(RideStyle.SCENIC, RideStyle.SCENIC), requests)
+        assertEquals(listOf(avoid, avoid), avoided)
+
+        planner.undo()
+        assertEquals("undo needs no request", before, planner.plan.value)
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun reversingTwiceLeadsBackToTheSameTrip() = runTest {
+        val gate = SharedPoint(GeoPoint(12.9, 77.5), "Gate")
+        val beach = GeoPoint(13.1, 80.3)
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(beach, "Beach", motorcycle, start = gate)
+        runCurrent()
+        planner.reverse("Starting point")
+        runCurrent()
+        assertEquals("a named start keeps its name", "Gate", planner.plan.value.label)
+        planner.reverse("Starting point")
+        runCurrent()
+
+        assertEquals(gate, planner.plan.value.start)
+        assertEquals(beach to "Beach", planner.plan.value.destination to planner.plan.value.label)
+    }
+
+    @Test
+    fun aTripWithoutAKnownStartIsNotReversed() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { null }
+        planner.planRoute(GeoPoint(13.1, 80.3), "Beach", motorcycle)
+        runCurrent()
+        val before = planner.plan.value
+        assertFalse(before.canReverse)
+
+        planner.reverse("Starting point")
+        runCurrent()
+        assertEquals(before, planner.plan.value)
+        assertEquals(emptyList<RideStyle>(), requests)
+    }
+
+    @Test
+    fun aFailedReversalDoesNotCountAsAResult() = runTest {
+        val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
+        planner.planRoute(GeoPoint(13.1, 80.3), "Beach", motorcycle)
+        runCurrent()
+        val before = planner.plan.value
+        fail = true
+        planner.reverse("Starting point") { throw AssertionError("no route was found") }
+        runCurrent()
+        assertNull(planner.plan.value.route)
+        assertTrue(planner.canUndo)
+        planner.undo()
+        assertEquals(before, planner.plan.value)
+    }
+
+    @Test
     fun lockedPresetsLeavePreviewAloneAndLossOfAccessReplans() = runTest {
         val planner = RoutePreviewPlanner(backgroundScope, routing, access) { point }
         planner.planRoute(point, "Beach", motorcycle)

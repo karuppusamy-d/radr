@@ -726,10 +726,30 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearPlan() = planner.clear()
 
+    // Set while the rider looks at a trip they reversed, so the support popup waits until they are done with it.
+    private var reversedTrip = false
+
+    fun reverseTrip() {
+        if (isMotionLocked.value) return notifyLocked()
+        closePlace()
+        planner.reverse(localized().getString(R.string.trip_reverse_start_label)) { reversedTrip = true }
+    }
+
+    fun closeTrip() {
+        planner.clear()
+        askAfterReversing()
+    }
+
+    private fun askAfterReversing() {
+        if (reversedTrip) offerSupport()
+        reversedTrip = false
+    }
+
     // Back from a new route returns to the place it was planned to, so a rider can pick something else to do with it.
     fun leaveDirections() {
         val trip = plan.value
         planner.clear()
+        askAfterReversing()
         val end = trip.destination
         if (end != null && trip.stops.isEmpty() && trip.start == null) {
             openPlace(SelectedPlace(trip.label ?: localized().getString(R.string.place_dropped_pin), end))
@@ -872,6 +892,7 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         _recoverable.value = null
         _rideRoute.value = route
         closeSheets()
+        reversedTrip = false
         clearPlan()
         NavigationService.startNavigation(
             context = getApplication(),

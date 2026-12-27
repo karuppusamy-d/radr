@@ -50,11 +50,16 @@ data class RoutePlanState(
     val start: SharedPoint? = null,
     val stops: List<RouteStop> = emptyList(),
     val avoid: RouteAvoid = RouteAvoid(),
+    // Where the last route was planned from, which is the rider's own position while [start] is null.
+    val origin: GeoPoint? = null,
     // The new stop is not in the list yet, so any other change to the trip would drop it.
     val isAddingStop: Boolean = false,
 ) {
     val isFull: Boolean get() = stops.size >= MAX_STOPS
     val canAddStop: Boolean get() = destination != null && !isFull && !isAddingStop
+
+    // Without a known start there is nothing to make the new destination.
+    val canReverse: Boolean get() = destination != null && (start?.point ?: origin) != null && !isRouting && !isAddingStop
 
     // An online result was opened and its coordinates are still being looked up.
     val isLocating: Boolean get() = isRouting && destination == null
@@ -215,6 +220,19 @@ internal class RoutePreviewPlanner(
         }
     }
 
+    // Plans a new route the other way, because one-way roads make the old line useless backwards.
+    fun reverse(startLabel: String, onReversed: () -> Unit = {}) {
+        val preview = current.value
+        val end = preview.destination ?: return
+        val from = preview.start ?: preview.origin?.let { SharedPoint(it, startLabel) } ?: return
+        if (!preview.canReverse) return
+        val next = preview.copy(destination = from.point, label = from.label, start = SharedPoint(end, preview.label), stops = preview.stops.reversed())
+        change(preview, next) {
+            onReversed()
+            UiText.of(R.string.trip_reversed) to "Trip reversed. This is a newly planned route."
+        }
+    }
+
     val canUndo: Boolean get() = undoPlan != null
 
     fun undo() {
@@ -316,7 +334,7 @@ internal class RoutePreviewPlanner(
                 return@launch
             }
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
-            val planned = if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview
+            val planned = (if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview).copy(origin = origin)
             val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops, avoid = avoid)
             ensureActive()
             current.value = result.fold(

@@ -3,4 +3,7 @@
     <string name="support_prompt_body">What you just used is free and stays free. Riders who choose Radr Pro help to pay for the maps and the work behind it.\n\nChoose Continue free and you will not be asked again.</string>
     <string name="support_prompt_continue">Continue free</string>
     <string name="support_prompt_see_pro">See Pro</string>
+    <string name="trip_reverse">Reverse the trip</string>
+    <string name="trip_reverse_start_label">Starting point</string>
+    <string name="trip_reversed">Trip reversed. This is a newly planned route.</string>
 </resources>

@@ -259,6 +259,7 @@ data class TripCommands(
     val onRemoveStop: (Int) -> Unit,
     val onEdit: (List<RouteStop>) -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
+    val onReverse: () -> Unit = {},
 )
 
 data class RideCommands(
@@ -886,6 +887,7 @@ fun ExploreScreen(
                                 onAddStop = ::addStop,
                                 onShare = ::shareTrip,
                                 onStart = actions.trip.onStart,
+                                onReverse = actions.trip.onReverse,
                             ),
                         )
                         showMapPrompt -> MapDownloadPromptCard(

@@ -627,7 +627,7 @@ fun RadrApp(
                             onCloseNearby = app::closeNearby,
                         ),
                         trip = TripCommands(
-                            onClear = app::clearPlan,
+                            onClear = app::closeTrip,
                             onLeave = app::leaveDirections,
                             onProfile = app::setRiderProfile,
                             onRideStyle = app::setRideStyle,
@@ -639,6 +639,7 @@ fun RadrApp(
                             onEditorStopHandled = app::clearEditorStop,
                             onRemoveStop = app::removeStop,
                             onEdit = app::editTrip,
+                            onReverse = app::reverseTrip,
                             onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         ),
                         ride = RideCommands(

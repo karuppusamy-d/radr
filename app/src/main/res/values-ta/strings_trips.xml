@@ -3,4 +3,7 @@
     <string name="support_prompt_body">நீங்கள் இப்போது பயன்படுத்தியது இலவசம், எப்போதும் இலவசமாகவே இருக்கும். Radr Pro ஐத் தேர்ந்தெடுப்பவர்கள் வரைபடங்களுக்கும் அதன் பின்னுள்ள பணிக்கும் உதவுகிறார்கள்.\n\nஇலவசமாகத் தொடரவும் என்பதைத் தேர்ந்தெடுத்தால் மீண்டும் கேட்கப்படாது.</string>
     <string name="support_prompt_continue">இலவசமாகத் தொடரவும்</string>
     <string name="support_prompt_see_pro">Pro ஐப் பார்</string>
+    <string name="trip_reverse">பயணத்தைத் திருப்பு</string>
+    <string name="trip_reverse_start_label">தொடக்க இடம்</string>
+    <string name="trip_reversed">பயணம் திருப்பப்பட்டது. வழித்தடம் புதிதாகத் திட்டமிடப்பட்டது.</string>
 </resources>

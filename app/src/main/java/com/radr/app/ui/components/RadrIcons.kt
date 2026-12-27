@@ -139,6 +139,7 @@ object RadrIcons {
     val Directions by lazy { icon("directions", "M12 2l10 10-10 10L2 12z", "M9 15v-3a1 1 0 0 1 1-1h5", "M13 8.5l2.5 2.5L13 13.5", autoMirror = true) }
     val Grip by lazy { icon("grip", line(5f, 9f, 19f, 9f), line(5f, 15f, 19f, 15f)) }
     val Options by lazy { icon("options", "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6") }
+    val Swap by lazy { icon("swap", "M7 21V3", "M3 7l4-4 4 4", "M17 3v18", "M13 17l4 4 4-4") }
     val Copy by lazy { icon("copy", "M9 9h12v12H9z", "M5 15H3V3h12v2") }
     val File by lazy { icon("file", "M14 2H6v20h12V6z", "M14 2v4h4") }
     val Send by lazy { icon("send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4z", autoMirror = true) }

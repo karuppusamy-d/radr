@@ -3,4 +3,7 @@
     <string name="support_prompt_body">Wat je net hebt gebruikt is gratis en blijft gratis. Rijders die voor Radr Pro kiezen, helpen de kaarten en het werk erachter te betalen.\n\nKies Gratis doorgaan en je krijgt deze vraag niet meer.</string>
     <string name="support_prompt_continue">Gratis doorgaan</string>
     <string name="support_prompt_see_pro">Pro bekijken</string>
+    <string name="trip_reverse">Rit omkeren</string>
+    <string name="trip_reverse_start_label">Vertrekpunt</string>
+    <string name="trip_reversed">Rit omgekeerd. De route is opnieuw gepland.</string>
 </resources>

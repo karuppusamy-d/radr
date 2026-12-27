@@ -145,6 +145,7 @@ internal data class TripActions(
     val onAddStop: () -> Unit,
     val onShare: () -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
+    val onReverse: () -> Unit = {},
 )
 
 @Composable
@@ -228,6 +229,9 @@ private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, act
     ) {
         SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, { actions.onStart(true) }, enabled = plan.canStart(entitlement))
         SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, primary = false, enabled = plan.canAddStop)
+    }
+    FitRow {
+        TextButton(onClick = actions.onReverse, enabled = plan.canReverse) { ButtonLabel(stringResource(R.string.trip_reverse), RadrIcons.Swap) }
     }
 }
 
