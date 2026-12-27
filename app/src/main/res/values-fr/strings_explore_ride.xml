@@ -150,6 +150,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">Options d\'itinéraire</string>
     <string name="trip_cd_close">Fermer l\'itinéraire</string>
+    <string name="trip_cd_show_details">Afficher les détails du trajet</string>
+    <string name="trip_cd_hide_details">Masquer les détails du trajet</string>
     <string name="trip_tolls_unchecked">Cet itinéraire hors ligne n\'a pas pu vérifier les péages.</string>
     <string name="trip_start_from_here">Partir plutôt de ma position</string>
     <string name="trip_action_replay">Simuler</string>

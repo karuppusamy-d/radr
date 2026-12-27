@@ -148,6 +148,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">Routenoptionen</string>
     <string name="trip_cd_close">Routenplanung schließen</string>
+    <string name="trip_cd_show_details">Fahrtdetails anzeigen</string>
+    <string name="trip_cd_hide_details">Fahrtdetails ausblenden</string>
     <string name="trip_tolls_unchecked">Bei dieser Offline-Route konnte die Maut nicht geprüft werden.</string>
     <string name="trip_start_from_here">Stattdessen von meinem Standort starten</string>
     <string name="trip_action_replay">Wiedergabe</string>

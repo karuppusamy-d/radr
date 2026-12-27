@@ -149,6 +149,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">Route options</string>
     <string name="trip_cd_close">Close directions</string>
+    <string name="trip_cd_show_details">Show trip details</string>
+    <string name="trip_cd_hide_details">Hide trip details</string>
     <string name="trip_tolls_unchecked">This offline route could not check for tolls.</string>
     <string name="trip_start_from_here">Start from my location instead</string>
     <string name="trip_action_replay">Replay</string>

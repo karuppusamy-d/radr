@@ -33,12 +33,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.R
@@ -71,6 +80,7 @@ import com.radr.app.ui.i18n.labelRes
 import com.radr.app.ui.title
 import com.radr.core.protocol.RiderProfile
 import com.radr.offline.valhalla.RideStyle
+import kotlin.math.abs
 
 // More rows than this would leave no map on a small phone, so they fold into one.
 internal const val TRIP_CARD_STOPS = 3
@@ -152,12 +162,30 @@ internal data class TripActions(
 )
 
 @Composable
-internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, settings: RadrSettings, actions: TripActions, modifier: Modifier = Modifier, startFirst: Boolean = false) {
+internal fun TripSummary(
+    plan: RoutePlanState,
+    entitlement: EntitlementState,
+    settings: RadrSettings,
+    actions: TripActions,
+    modifier: Modifier = Modifier,
+    startFirst: Boolean = false,
+    // Leaves only the time and distance, so the map has room to pick stops on.
+    minimized: Boolean = false,
+    onMinimize: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
+    val swipe = rememberCardSwipe { down -> onMinimize(down) }
     val avoidText = avoidSummary(context, plan.avoid, plan.profile)
-    BottomCard(modifier = modifier.verticalScroll(rememberScrollState())) {
+    BottomCard(modifier = modifier.nestedScroll(swipe).verticalScroll(rememberScrollState())) {
+        val resizeLabel = stringResource(if (minimized) R.string.trip_cd_show_details else R.string.trip_cd_hide_details)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = resizeLabel) { onMinimize(!minimized) }
+                    .semantics(mergeDescendants = true) { heading() },
+            ) {
                 val route = plan.route
                 val meters = route?.totalDistanceMeters
                 Text(
@@ -190,13 +218,19 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, se
                     Text(line, style = MaterialTheme.typography.bodyMedium, color = if (plan.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton(onClick = actions.onOptions) {
+            if (minimized) {
+                IconButton(onClick = { onMinimize(false) }) { Icon(RadrIcons.ChevronUp, contentDescription = resizeLabel) }
+            } else IconButton(onClick = actions.onOptions) {
                 BadgedBox(badge = { if (avoidText != null) Badge() }) { Icon(RadrIcons.Options, contentDescription = stringResource(R.string.trip_options_title)) }
             }
             IconButton(onClick = actions.onClose) { Icon(RadrIcons.Close, contentDescription = stringResource(R.string.trip_cd_close)) }
         }
-        if (startFirst) TripButtons(plan, entitlement, actions)
+        if (startFirst && !minimized) TripButtons(plan, entitlement, actions)
         if (plan.isRouting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        if (minimized) {
+            AddStopHint(plan)
+            return@BottomCard
+        }
         if (plan.route?.tollsUnchecked == true) {
             Text(stringResource(R.string.trip_tolls_unchecked), style = MaterialTheme.typography.bodySmall)
         }
@@ -213,10 +247,47 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, se
                 ButtonLabel(stringResource(R.string.trip_action_replay))
             }
         }
-        if (plan.stops.isEmpty() && plan.canAddStop) {
-            Text(stringResource(R.string.trip_hint_add_stop), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else if (plan.destination != null && plan.isFull) {
-            Text(pluralStringResource(R.plurals.trip_max_stops_reached, MAX_STOPS, MAX_STOPS), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (plan.stops.isEmpty() || plan.isFull) AddStopHint(plan)
+    }
+}
+
+@Composable
+private fun AddStopHint(plan: RoutePlanState) {
+    val text = when {
+        plan.canAddStop -> stringResource(R.string.trip_hint_add_stop)
+        plan.destination != null && plan.isFull -> pluralStringResource(R.plurals.trip_max_stops_reached, MAX_STOPS, MAX_STOPS)
+        else -> return
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private val CARD_SWIPE = 32.dp
+
+// Reports a swipe on a scrolling card, once per touch. A touch that first scrolls the card only scrolls it.
+@Composable
+private fun rememberCardSwipe(onSwipe: (down: Boolean) -> Unit): NestedScrollConnection {
+    val report by rememberUpdatedState(onSwipe)
+    val threshold = with(LocalDensity.current) { CARD_SWIPE.toPx() }
+    return remember(threshold) {
+        object : NestedScrollConnection {
+            private var pulled = 0f
+            private var settled = false
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || settled) return Offset.Zero
+                if (consumed.y != 0f) settled = true else pulled += available.y
+                if (!settled && abs(pulled) >= threshold) {
+                    settled = true
+                    report(pulled > 0f)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pulled = 0f
+                settled = false
+                return Velocity.Zero
+            }
         }
     }
 }

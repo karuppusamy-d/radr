@@ -302,6 +302,8 @@ fun ExploreScreen(
     var showRouteOptions by rememberSaveable { mutableStateOf(false) }
     var showLeaveRide by rememberSaveable { mutableStateOf(false) }
     var showRideMenu by rememberSaveable { mutableStateOf(false) }
+    // Kept while stops are added, because a rider who picks one often picks another.
+    var tripMinimized by rememberSaveable { mutableStateOf(false) }
     var showWhereAmI by rememberSaveable { mutableStateOf(false) }
     var saving by rememberSaveable(stateSaver = SavingSaver) { mutableStateOf<RouteStop?>(null) }
     var sharing by rememberSaveable(stateSaver = SharingSaver) { mutableStateOf<OutgoingShare?>(null) }
@@ -386,6 +388,7 @@ fun ExploreScreen(
         if (!planning) {
             draft = null
             showRouteOptions = false
+            tripMinimized = false
         }
     }
 
@@ -879,6 +882,8 @@ fun ExploreScreen(
                             modifier = tallest,
                             // The side panel shows only part of the summary, and Start must not need scrolling.
                             startFirst = sidePanel,
+                            minimized = tripMinimized,
+                            onMinimize = { tripMinimized = it },
                             actions = TripActions(
                                 onClose = actions.trip.onClear,
                                 onProfile = actions.trip.onProfile,

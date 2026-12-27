@@ -294,6 +294,7 @@ internal val SCREENS: List<Screen> = buildList {
     screen("trip: pro, avoiding, replay") {
         Trip(plan.copy(requestedStyle = RideStyle.CURVY, avoid = RouteAvoid(true, true, true), start = SharedPoint(point, "Gate")), pro, RadrSettings(developerReplayEnabled = true))
     }
+    screen("trip: minimized") { TripSummary(plan.copy(avoid = RouteAvoid(true, true, true)), free, RadrSettings(), tripActions, minimized = true) }
     screen("trip: finding route") { Trip(plan.copy(route = null, isRouting = true, profile = RiderProfile.BICYCLE)) }
     screen("route options") { RouteOptionsSheet(RouteAvoid(), RiderProfile.MOTORCYCLE, {}, {}) }
     screen("stop editor") { StopEditor(TripDraft(listOf(TripDraft.Row(0, RouteStop(point, "Tea")), TripDraft.Row(1, RouteStop(point, "Beach")))), "Gate", {}, {}, {}, {}) }

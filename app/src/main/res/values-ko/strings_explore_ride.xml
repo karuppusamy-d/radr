@@ -146,6 +146,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">경로 옵션</string>
     <string name="trip_cd_close">길찾기 닫기</string>
+    <string name="trip_cd_show_details">경로 세부정보 표시</string>
+    <string name="trip_cd_hide_details">경로 세부정보 숨기기</string>
     <string name="trip_tolls_unchecked">이 오프라인 경로에서는 유료 도로 여부를 확인하지 못했습니다.</string>
     <string name="trip_start_from_here">현재 위치에서 출발하기</string>
     <string name="trip_action_replay">재생</string>

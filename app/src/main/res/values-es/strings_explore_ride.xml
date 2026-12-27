@@ -150,6 +150,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">Opciones de ruta</string>
     <string name="trip_cd_close">Cerrar indicaciones</string>
+    <string name="trip_cd_show_details">Mostrar detalles de la ruta</string>
+    <string name="trip_cd_hide_details">Ocultar detalles de la ruta</string>
     <string name="trip_tolls_unchecked">Esta ruta sin conexión no pudo comprobar si hay peajes.</string>
     <string name="trip_start_from_here">Salir desde mi ubicación</string>
     <string name="trip_action_replay">Simular</string>

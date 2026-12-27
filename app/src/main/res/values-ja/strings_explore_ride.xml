@@ -146,6 +146,8 @@
     <string name="trip_arrival_and_avoid">%1$s、%2$s</string>
     <string name="trip_options_title">ルートオプション</string>
     <string name="trip_cd_close">経路案内を閉じる</string>
+    <string name="trip_cd_show_details">ルートの詳細を表示</string>
+    <string name="trip_cd_hide_details">ルートの詳細を隠す</string>
     <string name="trip_tolls_unchecked">このオフラインルートでは有料道路の有無を確認できませんでした。</string>
     <string name="trip_start_from_here">代わりに現在地から出発</string>
     <string name="trip_action_replay">再生</string>
