@@ -63,6 +63,7 @@ internal fun QuickChips(
     onNearby: (NearbyPlace) -> Unit,
     modifier: Modifier = Modifier,
     selected: NearbyPlace? = null,
+    onWhereAmI: () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
     Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -85,6 +86,7 @@ internal fun QuickChips(
                 label = { Text(stringResource(place.labelRes())) },
             )
         }
+        WhereAmIChip(onWhereAmI)
         trailing()
     }
 }

@@ -649,6 +649,8 @@ fun RadrApp(
                         share = ShareActions(
                             onSend = { if (!shareText(context, it)) app.notify(resources.getString(R.string.app_no_share_app)) },
                             onCopy = { copyText(it.message(context)) },
+                            onSendText = { title, text -> if (!shareText(context, title, text)) app.notify(resources.getString(R.string.app_no_share_app)) },
+                            onCopyText = ::copyText,
                             onSendGpx = { trip -> scope.launch { if (!shareGpx(context, trip)) app.notify(resources.getString(R.string.app_gpx_send_failed)) } },
                         ),
                         layers = MapLayerActions(

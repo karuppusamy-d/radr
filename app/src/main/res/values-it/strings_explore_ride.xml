@@ -382,4 +382,14 @@
     <string name="saved_ride_default_title">Percorso</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">Elimina percorso</string>
+    <string name="where_am_i_title">Dove sono</string>
+    <string name="where_am_i_menu_subtitle">Coordinate da leggere o condividere</string>
+    <string name="where_am_i_accuracy">Precisione di circa %1$s</string>
+    <string name="where_am_i_accuracy_unknown">Precisione sconosciuta</string>
+    <string name="where_am_i_age_now">Aggiornata meno di un minuto fa</string>
+    <string name="where_am_i_age">Aggiornata %1$s fa</string>
+    <string name="where_am_i_stale">Posizione vecchia. Potresti esserti spostato da allora.</string>
+    <string name="where_am_i_waiting">In attesa di una posizione GPS. Il cielo aperto aiuta.</string>
+    <string name="where_am_i_private">Radr non la invia a nessuno. Lascia il telefono solo se la condividi.</string>
+    <string name="where_am_i_message">La mia posizione: %1$s\n%2$s\nRilevata: %3$s\n%4$s</string>
 </resources>

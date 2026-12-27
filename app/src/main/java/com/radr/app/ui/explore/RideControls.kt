@@ -80,6 +80,7 @@ internal data class RideMenuActions(
     val onDim: () -> Unit,
     val onLocked: () -> Unit = {},
     val onLockAgain: () -> Unit = {},
+    val onWhereAmI: () -> Unit = {},
 )
 
 @Composable
@@ -168,6 +169,7 @@ internal fun RideBar(
                     lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RadrIcons.Plus, actions.onAddStop)
                     lockableRow(stringResource(R.string.share_trip_title), stringResource(R.string.ride_menu_share_subtitle), RadrIcons.Share, actions.onShare)
                     lockableRow(stringResource(R.string.map_layers_title), stringResource(R.string.ride_menu_layers_subtitle), RadrIcons.Layers, actions.onLayers)
+                    lockableRow(stringResource(R.string.where_am_i_title), stringResource(R.string.where_am_i_menu_subtitle), RadrIcons.Crosshair, actions.onWhereAmI)
                     RadrListItem(stringResource(R.string.ride_menu_dim_view), subtitle = stringResource(R.string.ride_menu_dim_subtitle), leadingIcon = RadrIcons.Moon, onClick = after(actions.onDim))
                     if (passengerUnlocked) {
                         RadrListItem(stringResource(R.string.ride_menu_lock_again), subtitle = stringResource(R.string.ride_menu_lock_again_subtitle), leadingIcon = RadrIcons.Lock, onClick = after(actions.onLockAgain))

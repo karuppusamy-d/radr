@@ -381,4 +381,14 @@
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_action_gpx" translatable="false">GPX</string>
     <string name="saved_cd_delete_ride">Delete ride</string>
+    <string name="where_am_i_title">Where am I</string>
+    <string name="where_am_i_menu_subtitle">Coordinates to read out or share</string>
+    <string name="where_am_i_accuracy">Accurate to about %1$s</string>
+    <string name="where_am_i_accuracy_unknown">Accuracy unknown</string>
+    <string name="where_am_i_age_now">Updated less than a minute ago</string>
+    <string name="where_am_i_age">Updated %1$s ago</string>
+    <string name="where_am_i_stale">Old position. You may have moved since then.</string>
+    <string name="where_am_i_waiting">Waiting for a GPS position. Open sky helps.</string>
+    <string name="where_am_i_private">Radr sends this to nobody. It leaves your phone only when you share it.</string>
+    <string name="where_am_i_message">My position: %1$s\n%2$s\nTaken: %3$s\n%4$s</string>
 </resources>

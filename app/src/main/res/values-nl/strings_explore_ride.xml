@@ -376,4 +376,14 @@
     <string name="saved_ride_default_title">Rit</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">Rit verwijderen</string>
+    <string name="where_am_i_title">Waar ben ik</string>
+    <string name="where_am_i_menu_subtitle">Coördinaten om voor te lezen of te delen</string>
+    <string name="where_am_i_accuracy">Nauwkeurig tot ongeveer %1$s</string>
+    <string name="where_am_i_accuracy_unknown">Nauwkeurigheid onbekend</string>
+    <string name="where_am_i_age_now">Minder dan een minuut geleden bijgewerkt</string>
+    <string name="where_am_i_age">%1$s geleden bijgewerkt</string>
+    <string name="where_am_i_stale">Oude positie. Je kunt sindsdien verplaatst zijn.</string>
+    <string name="where_am_i_waiting">Wachten op een GPS-positie. Vrij zicht op de hemel helpt.</string>
+    <string name="where_am_i_private">Radr stuurt dit naar niemand. Het verlaat je telefoon alleen als je het deelt.</string>
+    <string name="where_am_i_message">Mijn positie: %1$s\n%2$s\nBepaald: %3$s\n%4$s</string>
 </resources>

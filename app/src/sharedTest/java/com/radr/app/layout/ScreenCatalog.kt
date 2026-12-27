@@ -42,6 +42,7 @@ import com.radr.app.data.settings.ThemeTarget
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.data.share.SharedLocation
 import com.radr.app.data.share.SharedPoint
+import com.radr.app.domain.navigation.LocationFix
 import com.radr.app.domain.navigation.RouteAvoid
 import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.SearchResult
@@ -94,6 +95,7 @@ import com.radr.app.ui.explore.TripActions
 import com.radr.app.ui.explore.TripCard
 import com.radr.app.ui.explore.TripDraft
 import com.radr.app.ui.explore.TripSummary
+import com.radr.app.ui.explore.WhereAmISheet
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverRideOverlay
 import com.radr.app.ui.ride.BatterySaverTone
@@ -262,6 +264,9 @@ internal val SCREENS: List<Screen> = buildList {
     screen("stop editor") { StopEditor(TripDraft(listOf(TripDraft.Row(0, RouteStop(point, "Tea")), TripDraft.Row(1, RouteStop(point, "Beach")))), "Gate", {}, {}, {}, {}) }
     screen("share trip") { ShareSheet(OutgoingShare.Trip(SharedPoint(point, "Beach"), listOf(SharedPoint(point, "Tea")), RiderProfile.MOTORCYCLE), point, ShareActions({}, {}, {}), {}) }
     screen("share place") { ShareSheet(OutgoingShare.Place(SharedPoint(point, "Beach")), point, ShareActions({}, {}, {}), {}) }
+    screen("where am I") { WhereAmISheet(LocationFix(point, 8.0, 0.0, null, 0L), true, UnitSystem.METRIC, {}, {}, {}, {}) }
+    screen("where am I: no permission") { WhereAmISheet(null, false, UnitSystem.METRIC, {}, {}, {}, {}) }
+    screen("where am I: waiting") { WhereAmISheet(null, true, UnitSystem.METRIC, {}, {}, {}, {}) }
     for (kind in NearbyPlace.entries) for (along in listOf(false, true)) {
         screen("nearby: $kind along=$along") {
             NearbySheet(NearbyState(kind, along, false, if (along) listOf(NearbyResult(SearchResult("1", "Shell", "Fuel", point), LineOffset(400.0, 12_000.0))) else emptyList()), UnitSystem.METRIC, {}, {})

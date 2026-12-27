@@ -376,4 +376,14 @@
     <string name="saved_ride_default_title">सवारी</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">सवारी हटाएँ</string>
+    <string name="where_am_i_title">मैं कहाँ हूँ</string>
+    <string name="where_am_i_menu_subtitle">बताने या साझा करने के लिए निर्देशांक</string>
+    <string name="where_am_i_accuracy">लगभग %1$s तक सटीक</string>
+    <string name="where_am_i_accuracy_unknown">सटीकता अज्ञात</string>
+    <string name="where_am_i_age_now">एक मिनट से कम समय पहले अपडेट हुआ</string>
+    <string name="where_am_i_age">%1$s पहले अपडेट हुआ</string>
+    <string name="where_am_i_stale">पुरानी लोकेशन। हो सकता है आप तब से आगे बढ़ चुके हों।</string>
+    <string name="where_am_i_waiting">GPS लोकेशन की प्रतीक्षा है। खुला आसमान मदद करता है।</string>
+    <string name="where_am_i_private">Radr इसे किसी को नहीं भेजता। यह फ़ोन से तभी बाहर जाता है जब आप साझा करते हैं।</string>
+    <string name="where_am_i_message">मेरी लोकेशन: %1$s\n%2$s\nसमय: %3$s\n%4$s</string>
 </resources>

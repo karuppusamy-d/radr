@@ -382,4 +382,14 @@
     <string name="saved_ride_default_title">Trajet</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">Supprimer le trajet</string>
+    <string name="where_am_i_title">Où suis-je</string>
+    <string name="where_am_i_menu_subtitle">Coordonnées à dicter ou à partager</string>
+    <string name="where_am_i_accuracy">Précision d\'environ %1$s</string>
+    <string name="where_am_i_accuracy_unknown">Précision inconnue</string>
+    <string name="where_am_i_age_now">Mise à jour il y a moins d\'une minute</string>
+    <string name="where_am_i_age">Mise à jour il y a %1$s</string>
+    <string name="where_am_i_stale">Position ancienne. Vous avez peut-être bougé depuis.</string>
+    <string name="where_am_i_waiting">En attente d\'une position GPS. Un ciel dégagé aide.</string>
+    <string name="where_am_i_private">Radr ne l\'envoie à personne. Elle ne quitte votre téléphone que si vous la partagez.</string>
+    <string name="where_am_i_message">Ma position : %1$s\n%2$s\nRelevée : %3$s\n%4$s</string>
 </resources>
