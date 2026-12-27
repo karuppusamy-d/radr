@@ -74,9 +74,8 @@
     <string name="packing_item_warm">குளிருக்கான உடை</string>
     <string name="template_section">பயண வார்ப்புருக்கள்</string>
     <string name="template_empty">இன்னும் வார்ப்புருக்கள் இல்லை. ஆராய்வில் ஒரு பயணத்தைத் திட்டமிட்டு, \"வார்ப்புருவாகச் சேமி\" என்பதைத் தேர்வுசெய்யவும்.</string>
-    <string name="template_pro_title">அடிக்கடி செல்லும் பயணங்களைச் சேமி</string>
-    <string name="template_pro_body">வார்ப்புரு நிறுத்தங்கள், பயண பாணி, தவிர்க்க வேண்டியவற்றை வைத்திருந்து, திறக்கும்போது பயணத்தை மீண்டும் திட்டமிடும்.</string>
-    <string name="template_pro_ended">உங்கள் வார்ப்புருக்களைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். புதியவற்றை உருவாக்க Radr Pro தேவை.</string>
+    <string name="template_pro_title">மேலும் பயணங்களைச் சேமி</string>
+    <string name="template_pro_body">இலவசத் திட்டத்தில் %1$s வார்ப்புருக்கள் உள்ளன; அவற்றைத் திறக்கலாம், பெயர் மாற்றலாம், நீக்கலாம். மேலும் சேமிக்க Radr Pro தேவை.</string>
     <string name="template_save">வார்ப்புருவாகச் சேமி</string>
     <string name="template_fixed_start">எப்போதும் %1$s இலிருந்து தொடங்கு</string>
     <string name="template_fixed_start_here">இந்தப் பயணம் இப்போது தொடங்கும் இடத்திலிருந்தே எப்போதும் தொடங்கு</string>

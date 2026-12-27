@@ -209,6 +209,7 @@ fun RadrApp(
     var savingTemplate by rememberSaveable { mutableStateOf(false) }
     val play = entitlement.channel == DistributionChannel.PLAY
     val openPlans: (() -> Unit)? = if (play) ({ showPlans = true }) else null
+    val mayAddTemplate = entitlement.mayAddTemplate(templates.templates.size)
     var showStudioUpgradeDialog by rememberSaveable { mutableStateOf(false) }
     // Kept here, so looking at another tab does not lose the colours being edited.
     var studioDraft by rememberSaveable(stateSaver = StudioDraft.Saver) { mutableStateOf<StudioDraft?>(null) }
@@ -653,10 +654,12 @@ fun RadrApp(
                             onReverse = app::reverseTrip,
                             onSaveTemplate = {
                                 when {
-                                    entitlement.hasAccess(ProFeature.TRIP_TEMPLATES) -> if (app.mayUseControls()) savingTemplate = true
-                                    else -> showPlans = true
+                                    mayAddTemplate -> if (app.mayUseControls()) savingTemplate = true
+                                    play -> showPlans = true
+                                    else -> library.notifyTemplatesFull()
                                 }
-                            }.takeIf { play },
+                            },
+                            templateNeedsPro = play && !mayAddTemplate,
                             onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                         ),
                         ride = RideCommands(
@@ -779,8 +782,7 @@ fun RadrApp(
                             contentPadding = innerPadding,
                             ridesDroppedThrough = ridesDroppedThrough,
                             packingLists = packingLists,
-                            // The FOSS build has no Pro, so templates show there only if some were restored from a backup.
-                            templates = templates.templates.takeIf { play || it.isNotEmpty() },
+                            templates = templates.templates,
                             entitlement = entitlement,
                             locked = motionLocked,
                         )

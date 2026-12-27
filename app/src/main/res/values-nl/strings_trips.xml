@@ -74,9 +74,8 @@
     <string name="packing_item_warm">Warme laag</string>
     <string name="template_section">Ritsjablonen</string>
     <string name="template_empty">Nog geen sjablonen. Plan een rit in Ontdekken en kies \"Opslaan als sjabloon\".</string>
-    <string name="template_pro_title">Bewaar ritten die je vaak rijdt</string>
-    <string name="template_pro_body">Een sjabloon bewaart de stops, de rijstijl en wat je vermijdt, en plant de rit opnieuw als je het opent.</string>
-    <string name="template_pro_ended">Je kunt je sjablonen openen, hernoemen en verwijderen. Voor nieuwe heb je Radr Pro nodig.</string>
+    <string name="template_pro_title">Meer ritten bewaren</string>
+    <string name="template_pro_body">Gratis bevat %1$s sjablonen, die je kunt openen, hernoemen en verwijderen. Voor meer heb je Radr Pro nodig.</string>
     <string name="template_save">Opslaan als sjabloon</string>
     <string name="template_fixed_start">Altijd vertrekken vanaf %1$s</string>
     <string name="template_fixed_start_here">Altijd vertrekken waar deze rit nu begint</string>

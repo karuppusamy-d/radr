@@ -74,9 +74,8 @@
     <string name="packing_item_warm">Warme Schicht</string>
     <string name="template_section">Fahrtvorlagen</string>
     <string name="template_empty">Noch keine Vorlagen. Plane eine Fahrt unter Entdecken und wähle dann \"Als Vorlage speichern\".</string>
-    <string name="template_pro_title">Häufige Fahrten speichern</string>
-    <string name="template_pro_body">Eine Vorlage merkt sich Stopps, Fahrstil und was du meidest, und plant die Fahrt beim Öffnen neu.</string>
-    <string name="template_pro_ended">Du kannst deine Vorlagen öffnen, umbenennen und löschen. Neue Vorlagen brauchen Radr Pro.</string>
+    <string name="template_pro_title">Mehr Fahrten speichern</string>
+    <string name="template_pro_body">Free enthält %1$s Vorlagen, die du öffnen, umbenennen und löschen kannst. Mehr gibt es mit Radr Pro.</string>
     <string name="template_save">Als Vorlage speichern</string>
     <string name="template_fixed_start">Immer ab %1$s starten</string>
     <string name="template_fixed_start_here">Immer dort starten, wo diese Fahrt jetzt beginnt</string>

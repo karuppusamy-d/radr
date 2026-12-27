@@ -74,9 +74,8 @@
     <string name="packing_item_warm">Capa de abrigo</string>
     <string name="template_section">Plantillas de ruta</string>
     <string name="template_empty">Aún no hay plantillas. Planifica una ruta en Explorar y elige \"Guardar como plantilla\".</string>
-    <string name="template_pro_title">Guarda tus rutas habituales</string>
-    <string name="template_pro_body">Una plantilla guarda las paradas, el estilo y lo que evitas, y vuelve a planificar la ruta al abrirla.</string>
-    <string name="template_pro_ended">Puedes abrir, renombrar y eliminar tus plantillas. Para crear nuevas necesitas Radr Pro.</string>
+    <string name="template_pro_title">Guarda más rutas</string>
+    <string name="template_pro_body">El plan gratuito incluye %1$s plantillas, que puedes abrir, renombrar y eliminar. Para tener más necesitas Radr Pro.</string>
     <string name="template_save">Guardar como plantilla</string>
     <string name="template_fixed_start">Salir siempre de %1$s</string>
     <string name="template_fixed_start_here">Salir siempre de donde empieza ahora esta ruta</string>

@@ -74,9 +74,8 @@
     <string name="packing_item_warm">गरम कपड़े</string>
     <string name="template_section">यात्रा टेम्पलेट</string>
     <string name="template_empty">अभी कोई टेम्पलेट नहीं है। एक्सप्लोर में यात्रा की योजना बनाएँ, फिर \"टेम्पलेट के रूप में सहेजें\" चुनें।</string>
-    <string name="template_pro_title">अक्सर की जाने वाली यात्राएँ सहेजें</string>
-    <string name="template_pro_body">टेम्पलेट में स्टॉप, राइड स्टाइल और किससे बचना है, यह सब रहता है। खोलने पर यात्रा की नई योजना बनती है।</string>
-    <string name="template_pro_ended">आप अपने टेम्पलेट खोल सकते हैं, उनका नाम बदल सकते हैं और उन्हें हटा सकते हैं। नए बनाने के लिए Radr Pro चाहिए।</string>
+    <string name="template_pro_title">और यात्राएँ सहेजें</string>
+    <string name="template_pro_body">मुफ़्त में %1$s टेम्पलेट शामिल हैं, जिन्हें आप खोल सकते हैं, नाम बदल सकते हैं और हटा सकते हैं। और सहेजने के लिए Radr Pro चाहिए।</string>
     <string name="template_save">टेम्पलेट के रूप में सहेजें</string>
     <string name="template_fixed_start">हमेशा %1$s से शुरू करें</string>
     <string name="template_fixed_start_here">हमेशा वहीं से शुरू करें जहाँ से यह यात्रा अभी शुरू होती है</string>

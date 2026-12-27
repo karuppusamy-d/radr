@@ -74,9 +74,8 @@
     <string name="packing_item_warm">Warm layer</string>
     <string name="template_section">Trip templates</string>
     <string name="template_empty">No templates yet. Plan a trip in Explore, then choose \"Save as template\".</string>
-    <string name="template_pro_title">Save trips you ride often</string>
-    <string name="template_pro_body">A template keeps the stops, the ride style and what to avoid, and plans the trip again when you open it.</string>
-    <string name="template_pro_ended">You can open, rename and delete your templates. Creating new ones needs Radr Pro.</string>
+    <string name="template_pro_title">Save more trips</string>
+    <string name="template_pro_body">Free includes %1$s templates, which you can open, rename and delete. More need Radr Pro.</string>
     <string name="template_save">Save as template</string>
     <string name="template_fixed_start">Always start from %1$s</string>
     <string name="template_fixed_start_here">Always start where this trip starts now</string>

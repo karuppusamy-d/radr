@@ -532,7 +532,7 @@
         <item quantity="many">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
         <item quantity="other">La version gratuite inclut %1$d packs régionaux, des mises à jour trimestrielles et la navigation hors ligne standard. Le mode invité fonctionne sans compte.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Packs régionaux illimités, mises à jour mensuelles, Studio de thèmes, modèles de trajet et itinéraires moto Sinueux et Panoramique hors ligne. Le routage et la recherche en ligne partagent toujours l\'essai gratuit.</string>
+    <string name="upgrade_lifetime_desc">Packs régionaux illimités, mises à jour mensuelles, Studio de thèmes, jusqu\'à 100 modèles de trajet et itinéraires moto Sinueux et Panoramique hors ligne. Le routage et la recherche en ligne partagent toujours l\'essai gratuit.</string>
     <string name="upgrade_subscription_desc">Toutes les fonctions hors ligne plus le routage et la recherche en ligne au-delà de l\'essai. Renouvellement automatique jusqu\'à annulation dans Google Play.</string>
     <string name="upgrade_choose">Choisir %1$s</string>
     <string name="upgrade_refresh_prices">Actualiser les prix</string>

@@ -6,10 +6,10 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.radr.app.BuildConfig
+import com.radr.app.data.entitlement.EntitlementState
 import com.radr.app.data.trips.TemplateResult
 import com.radr.app.data.trips.TripTemplate
 import com.radr.app.data.trips.TripTemplates
-import com.radr.app.data.trips.TripTemplateStore
 import com.radr.app.R
 import com.radr.app.appContainer
 import com.radr.app.data.account.AccountResult
@@ -202,13 +202,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun removeTemplate(id: String) = guarded(R.string.template_save_failed) { container.tripTemplates.remove(id) }
 
+    fun notifyTemplatesFull() = notifyTemplate(TemplateResult.Full(templates.value.templates.size))
+
     private fun notifyTemplate(result: TemplateResult) {
         val ctx = localized()
         notify(
             when (result) {
                 is TemplateResult.Saved -> ctx.getString(R.string.template_saved, result.template.name)
-                TemplateResult.Full -> ctx.getString(R.string.template_full, RadrFormat.formatInt(TripTemplateStore.MAX_TEMPLATES, AppLocales.effectiveLocale(ctx)))
-                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_ended)
+                is TemplateResult.Full -> ctx.getString(R.string.template_full, RadrFormat.formatInt(result.count, AppLocales.effectiveLocale(ctx)))
+                TemplateResult.NeedsPro -> ctx.getString(R.string.template_pro_body, RadrFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(ctx)))
                 TemplateResult.Invalid -> ctx.getString(R.string.template_save_failed)
             },
         )

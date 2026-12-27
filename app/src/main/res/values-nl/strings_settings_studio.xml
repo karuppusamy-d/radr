@@ -528,7 +528,7 @@
         <item quantity="one">Gratis bevat %1$d regiopakket, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
         <item quantity="other">Gratis bevat %1$d regiopakketten, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio, ritsjablonen en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
+    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio, tot 100 ritsjablonen en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
     <string name="upgrade_subscription_desc">Alle offline functies plus online routering en zoeken boven de proeflimiet. Wordt automatisch verlengd tot je opzegt in Google Play.</string>
     <string name="upgrade_choose">Kies %1$s</string>
     <string name="upgrade_refresh_prices">Prijzen vernieuwen</string>

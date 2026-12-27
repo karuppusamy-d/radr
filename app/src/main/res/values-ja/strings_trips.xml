@@ -74,9 +74,8 @@
     <string name="packing_item_warm">防寒着</string>
     <string name="template_section">ルートのテンプレート</string>
     <string name="template_empty">テンプレートはまだありません。「探索」でルートを計画し、「テンプレートとして保存」を選んでください。</string>
-    <string name="template_pro_title">よく走るルートを保存</string>
-    <string name="template_pro_body">テンプレートは経由地、走行スタイル、避ける道を記録し、開くたびにルートを新しく計画します。</string>
-    <string name="template_pro_ended">テンプレートを開く、名前を変更する、削除することはできます。新しく作成するには Radr Pro が必要です。</string>
+    <string name="template_pro_title">もっとルートを保存</string>
+    <string name="template_pro_body">無料プランではテンプレートを%1$s件まで保存でき、開く、名前を変更する、削除することができます。さらに保存するには Radr Pro が必要です。</string>
     <string name="template_save">テンプレートとして保存</string>
     <string name="template_fixed_start">常に%1$sから出発</string>
     <string name="template_fixed_start_here">常に今の出発地から出発</string>

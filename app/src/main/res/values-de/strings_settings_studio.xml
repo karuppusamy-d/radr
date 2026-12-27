@@ -528,7 +528,7 @@
         <item quantity="one">Free enthält %1$d Regionspaket, Quartalsupdates und Standard-Offline-Navigation. Der Gastmodus funktioniert ohne Konto.</item>
         <item quantity="other">Free enthält %1$d Regionspakete, Quartalsupdates und Standard-Offline-Navigation. Der Gastmodus funktioniert ohne Konto.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Unbegrenzte Regionspakete, monatliche Updates, Theme Studio, Fahrtvorlagen sowie kurvige und landschaftliche Offline-Motorradrouten. Online-Routing und -Suche teilen weiterhin das Free-Kontingent.</string>
+    <string name="upgrade_lifetime_desc">Unbegrenzte Regionspakete, monatliche Updates, Theme Studio, bis zu 100 Fahrtvorlagen sowie kurvige und landschaftliche Offline-Motorradrouten. Online-Routing und -Suche teilen weiterhin das Free-Kontingent.</string>
     <string name="upgrade_subscription_desc">Alle Offline-Funktionen sowie Online-Routing und -Suche über das kostenlose Kontingent hinaus. Verlängert sich automatisch bis zur Kündigung bei Google Play.</string>
     <string name="upgrade_choose">%1$s wählen</string>
     <string name="upgrade_refresh_prices">Preise aktualisieren</string>

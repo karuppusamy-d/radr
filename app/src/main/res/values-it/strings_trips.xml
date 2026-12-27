@@ -74,9 +74,8 @@
     <string name="packing_item_warm">Strato caldo</string>
     <string name="template_section">Modelli di percorso</string>
     <string name="template_empty">Nessun modello. Pianifica un percorso in Esplora e scegli \"Salva come modello\".</string>
-    <string name="template_pro_title">Salva i percorsi abituali</string>
-    <string name="template_pro_body">Un modello conserva tappe, stile di guida e cosa evitare, e ricalcola il percorso quando lo apri.</string>
-    <string name="template_pro_ended">Puoi aprire, rinominare ed eliminare i tuoi modelli. Per crearne di nuovi serve Radr Pro.</string>
+    <string name="template_pro_title">Salva altri percorsi</string>
+    <string name="template_pro_body">Il piano gratuito include %1$s modelli, che puoi aprire, rinominare ed eliminare. Per averne altri serve Radr Pro.</string>
     <string name="template_save">Salva come modello</string>
     <string name="template_fixed_start">Parti sempre da %1$s</string>
     <string name="template_fixed_start_here">Parti sempre da dove inizia ora questo percorso</string>

@@ -260,7 +260,8 @@ data class TripCommands(
     val onEdit: (List<RouteStop>) -> Unit,
     val onStart: (useLiveGps: Boolean) -> Unit,
     val onReverse: () -> Unit = {},
-    val onSaveTemplate: (() -> Unit)? = null,
+    val onSaveTemplate: () -> Unit = {},
+    val templateNeedsPro: Boolean = false,
 )
 
 data class RideCommands(
@@ -890,6 +891,7 @@ fun ExploreScreen(
                                 onStart = actions.trip.onStart,
                                 onReverse = actions.trip.onReverse,
                                 onSaveTemplate = actions.trip.onSaveTemplate,
+                                templateNeedsPro = actions.trip.templateNeedsPro,
                             ),
                         )
                         showMapPrompt -> MapDownloadPromptCard(

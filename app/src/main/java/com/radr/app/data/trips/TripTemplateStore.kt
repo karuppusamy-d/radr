@@ -1,8 +1,8 @@
 package com.radr.app.data.trips
 
 import android.content.Context
+import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.EntitlementState
-import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.data.storage.JsonFileStore
@@ -86,14 +86,14 @@ data class TripTemplates(val version: Int = 1, val templates: List<TripTemplate>
 
 sealed interface TemplateResult {
     data class Saved(val template: TripTemplate) : TemplateResult
-    data object Full : TemplateResult
+    data class Full(val count: Int) : TemplateResult
     data object NeedsPro : TemplateResult
 
     // Deleted in the meantime, or without a name.
     data object Invalid : TemplateResult
 }
 
-// Pro is needed to create templates. Reading, renaming and deleting stay open, so a rider who leaves Pro keeps what they made.
+// Pro lifts the free number of templates. Reading, renaming and deleting stay open, so a rider who leaves Pro keeps what they made.
 class TripTemplateStore(
     file: File,
     private val access: () -> EntitlementState,
@@ -131,13 +131,13 @@ class TripTemplateStore(
     suspend fun remove(id: String) = edit { all -> all.filterNot { it.id == id } }
 
     private suspend fun create(source: (List<TripTemplate>) -> TripTemplate?): TemplateResult {
-        if (!access().hasAccess(ProFeature.TRIP_TEMPLATES)) return TemplateResult.NeedsPro
         var result: TemplateResult = TemplateResult.Invalid
         edit { all ->
             val new = source(all)?.let { it.copy(id = idGenerator(), name = cleanName(it.name)) }
             when {
                 new == null || new.name.isEmpty() -> all
-                all.size >= MAX_TEMPLATES -> all.also { result = TemplateResult.Full }
+                !access().mayAddTemplate(all.size) -> all.also { result = if (access().channel == DistributionChannel.PLAY) TemplateResult.NeedsPro else TemplateResult.Full(all.size) }
+                all.size >= MAX_TEMPLATES -> all.also { result = TemplateResult.Full(all.size) }
                 else -> (listOf(new) + all).also { result = TemplateResult.Saved(new) }
             }
         }

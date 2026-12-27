@@ -111,8 +111,7 @@ fun SavedScreen(
     modifier: Modifier = Modifier,
     ridesDroppedThrough: Long? = null,
     packingLists: PackingLists = PackingLists(),
-    // Null hides them.
-    templates: List<TripTemplate>? = null,
+    templates: List<TripTemplate> = emptyList(),
     entitlement: EntitlementState = EntitlementState(RadrTier.FREE, DistributionChannel.FOSS, billingAvailable = false),
     // While moving on a ride, nothing new opens. A page that is already open stays readable.
     locked: Boolean = false,
@@ -154,8 +153,8 @@ fun SavedScreen(
         return
     }
     var templateId by rememberSaveable { mutableStateOf<String?>(null) }
-    templates?.firstOrNull { it.id == templateId }?.let { template ->
-        TripTemplatePage(template, entitlement, locked, contentPadding, actions.templates, onBack = { templateId = null }, modifier = modifier)
+    templates.firstOrNull { it.id == templateId }?.let { template ->
+        TripTemplatePage(template, entitlement, entitlement.mayAddTemplate(templates.size), locked, contentPadding, actions.templates, onBack = { templateId = null }, modifier = modifier)
         return
     }
     Column(modifier = modifier.fillMaxSize()) {
@@ -183,7 +182,7 @@ fun SavedScreen(
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
                 SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { journalRideId = it })
                 SavedTab.TRIPS -> {
-                    if (templates != null) TemplatesSection(templates, entitlement, locked, actions.templates.onOpenPlans, onOpen = { templateId = it.id })
+                    TemplatesSection(templates, entitlement, locked, actions.templates.onOpenPlans, onOpen = { templateId = it.id })
                     PackingSection(packingLists, locked, onOpenPacking = { packingKind = it })
                 }
             }

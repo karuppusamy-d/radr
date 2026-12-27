@@ -247,7 +247,7 @@ private fun OtherTheme(target: ThemeTarget) {
 }
 
 @Composable
-private fun Trip(plan: RoutePlanState, access: EntitlementState = free, settings: RadrSettings = RadrSettings()) = TripSummary(plan, access, settings, tripActions)
+private fun Trip(plan: RoutePlanState, access: EntitlementState = free, settings: RadrSettings = RadrSettings()) = TripSummary(plan, access, settings, tripActions.copy(templateNeedsPro = !access.isPro))
 
 @Composable
 private fun Place(role: TripRole, hasTrip: Boolean) =
@@ -354,13 +354,13 @@ internal val SCREENS: List<Screen> = buildList {
     screen("saved: rides by tag") {
         SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", tags = listOf("Rain"))), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
     }
-    for ((name, access, saved) in listOf(Triple("free", free, emptyList()), Triple("pro, empty", pro, emptyList()), Triple("pro", pro, templates), Triple("after pro", free, templates))) {
+    for ((name, access, saved) in listOf(Triple("empty", free, emptyList()), Triple("free, one left", free, templates.take(1)), Triple("free, used up", free, templates), Triple("pro", pro, templates))) {
         screen("saved: templates, $name") {
             SavedScreen(SavedTab.TRIPS, emptyList(), lists, null, null, emptyList(), UnitSystem.METRIC, "OK", savedActions.copy(templates = templateActions), PaddingValues(), templates = saved, entitlement = access)
         }
     }
-    for ((name, access) in listOf("pro" to pro, "after pro" to free)) screen("template: $name") { TripTemplatePage(templates.first(), access, false, PaddingValues(), templateActions, {}) }
-    screen("template: locked") { TripTemplatePage(templates.last(), pro, true, PaddingValues(), templateActions, {}) }
+    for ((name, access) in listOf("pro" to pro, "free, used up" to free)) screen("template: $name") { TripTemplatePage(templates.first(), access, access.isPro, false, PaddingValues(), templateActions, {}) }
+    screen("template: locked") { TripTemplatePage(templates.last(), pro, true, true, PaddingValues(), templateActions, {}) }
     screen("template: save", deviceOnly = true) { TemplateNameDialog(stringResource(R.string.template_save), "Mahabalipuram", stringResource(R.string.template_fixed_start, "Marina Beach"), true, { _, _ -> }, {}) }
     screen("template: delete") { DeleteTemplateDialog("Sunday coast road", {}, {}) }
     for (kind in PackingKind.entries) screen("saved: packing $kind") { PackingListPage(kind, kind.original, false, PaddingValues(), PackingActions(), {}) }

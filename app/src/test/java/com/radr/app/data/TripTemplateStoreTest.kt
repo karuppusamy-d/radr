@@ -34,7 +34,9 @@ class TripTemplateStoreTest {
     private var ids = 0
     private var tier = RadrTier.PRO_LIFETIME
 
-    private fun access() = EntitlementState(tier, DistributionChannel.PLAY, billingAvailable = true)
+    private var channel = DistributionChannel.PLAY
+
+    private fun access() = EntitlementState(tier, channel, billingAvailable = true)
 
     private fun TestScope.store() = TripTemplateStore(file, ::access, UnconfinedTestDispatcher(testScheduler)) { "t${ids++}" }
 
@@ -80,17 +82,38 @@ class TripTemplateStoreTest {
     }
 
     @Test
-    fun leavingProKeepsTemplatesButMakesNoNewOnes() = runTest {
+    fun freeRidersKeepTwoTemplates() = runTest {
+        tier = RadrTier.FREE
+        val store = store()
+        assertTrue(store.add(coast) is TemplateResult.Saved)
+        assertTrue(store.duplicate("t0") is TemplateResult.Saved)
+        assertEquals(TemplateResult.NeedsPro, store.add(coast))
+        assertEquals(TemplateResult.NeedsPro, store.duplicate("t0"))
+
+        // The build without a store has nothing to sell, so it names the limit instead.
+        channel = DistributionChannel.FOSS
+        assertEquals(TemplateResult.Full(2), store.add(coast))
+        assertEquals(TemplateResult.Full(2), store().add(coast))
+        assertEquals(listOf("Coast road (2)", "Coast road"), store.names)
+
+        store.remove("t0")
+        assertTrue(store.add(coast) is TemplateResult.Saved)
+    }
+
+    @Test
+    fun leavingProKeepsEveryTemplateButMakesNoNewOnes() = runTest {
         val store = store()
         store.add(coast)
         store.add(coast.copy(name = "Hills"))
+        store.add(coast.copy(name = "Lake"))
 
         tier = RadrTier.FREE
         assertEquals(TemplateResult.NeedsPro, store.add(coast))
-        assertEquals(TemplateResult.NeedsPro, store.duplicate("t0"))
-        assertEquals(listOf("Hills", "Coast road"), store.names)
+        assertEquals(listOf("Lake", "Hills", "Coast road"), store.names)
 
         store.rename("t0", "Beach")
+        store.remove("t2")
+        assertEquals(TemplateResult.NeedsPro, store.duplicate("t0"))
         store.remove("t1")
         assertEquals(listOf("Beach"), store().also { it.load() }.names)
 
@@ -108,7 +131,7 @@ class TripTemplateStoreTest {
         assertFalse(file.exists())
 
         repeat(TripTemplateStore.MAX_TEMPLATES) { store.add(coast) }
-        assertEquals(TemplateResult.Full, store.add(coast))
+        assertEquals(TemplateResult.Full(TripTemplateStore.MAX_TEMPLATES), store.add(coast))
         assertEquals(TripTemplateStore.MAX_TEMPLATES, store.names.size)
         val first = store.templates.value.templates.first()
         store.rename(first.id, " ")

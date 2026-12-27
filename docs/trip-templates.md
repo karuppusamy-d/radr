@@ -14,10 +14,10 @@ A rider can save a planned trip under a name and plan it again later. A template
 | Plan | Create and duplicate | List, open, rename and delete |
 | --- | --- | --- |
 | Lifetime Offline or subscription | Yes | Yes |
-| Free on Play | No, a "Pro" row and button open the plans | Yes, for templates made earlier |
-| FOSS | No | Only if a backup brought some back, otherwise templates are not shown |
+| Free on Play | Up to 2 templates, then a "Pro" row and buttons open the plans | Yes |
+| FOSS | Up to 2 templates, then a message asks to delete one first | Yes |
 
-`ProFeature.TRIP_TEMPLATES` decides access. `TripTemplateStore` checks it itself when it creates or copies a template, so no screen can skip the rule. FOSS always runs on the Free tier and hides locked ride styles, and templates follow that convention.
+`EntitlementState.mayAddTemplate` decides whether one more template fits. It counts every template on the phone: a rider who leaves Pro with five keeps all of them, and can add new ones again once fewer than two are left. Deleting a template frees its place. `TripTemplateStore` checks the rule itself when it creates or copies a template, so no screen can skip it. FOSS always runs on the Free tier and has nothing to sell, so it never mentions Pro here.
 
 ## Riding lock
 
@@ -25,6 +25,6 @@ While moving on a ride no template opens and nothing about one can be changed. A
 
 ## Storage
 
-`TripTemplateStore` writes `trip_templates.json` through `JsonFileStore`, which packing lists use too: a change is on disk before the screen shows it, and a file that cannot be read is renamed to `.corrupt` instead of overwritten. There can be 100 templates with names of up to 60 characters. Vehicle and style are stored by name, so a value from another version is reported when the template is opened and does not lose the file.
+`TripTemplateStore` writes `trip_templates.json` through `JsonFileStore`, which packing lists use too: a change is on disk before the screen shows it, and a file that cannot be read is renamed to `.corrupt` instead of overwritten. With Pro there can be 100 templates, with names of up to 60 characters. Vehicle and style are stored by name, so a value from another version is reported when the template is opened and does not lose the file.
 
 Templates stay on the phone and are not part of cloud sync. Android's own backup covers them like saved places and the ride log, when the rider has it switched on.

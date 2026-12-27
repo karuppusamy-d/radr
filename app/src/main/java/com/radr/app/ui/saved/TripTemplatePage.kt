@@ -28,7 +28,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.entitlement.EntitlementState
-import com.radr.app.data.entitlement.ProFeature
 import com.radr.app.data.navigation.allowedFor
 import com.radr.app.data.share.SharedPoint
 import com.radr.app.data.trips.TemplatePlace
@@ -36,6 +35,7 @@ import com.radr.app.data.trips.TripTemplate
 import com.radr.app.data.trips.TripTemplateStore
 import com.radr.app.domain.navigation.isDroppedPinLabel
 import com.radr.app.domain.navigation.stopLetter
+import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.RoutePlanState
 import com.radr.app.ui.components.ButtonLabel
@@ -90,10 +90,9 @@ private fun TemplatePlace.title(context: Context): String =
 @Composable
 internal fun TemplatesSection(templates: List<TripTemplate>, entitlement: EntitlementState, locked: Boolean, onOpenPlans: (() -> Unit)?, onOpen: (TripTemplate) -> Unit) {
     val context = LocalContext.current
-    val canCreate = entitlement.hasAccess(ProFeature.TRIP_TEMPLATES)
     SectionHeading(stringResource(R.string.template_section))
     SurfaceGroup {
-        if (templates.isEmpty() && canCreate) EmptyText(stringResource(R.string.template_empty))
+        if (templates.isEmpty()) EmptyText(stringResource(R.string.template_empty))
         templates.forEachIndexed { index, template ->
             if (index > 0) GroupDivider()
             val end = template.destination.title(context)
@@ -108,11 +107,11 @@ internal fun TemplatesSection(templates: List<TripTemplate>, entitlement: Entitl
                 onClick = { onOpen(template) }.takeUnless { locked },
             )
         }
-        if (!canCreate && onOpenPlans != null) {
-            if (templates.isNotEmpty()) GroupDivider()
+        if (!entitlement.mayAddTemplate(templates.size) && onOpenPlans != null) {
+            GroupDivider()
             RadrListItem(
                 title = stringResource(R.string.template_pro_title),
-                subtitle = lockedOr(locked, stringResource(if (templates.isEmpty()) R.string.template_pro_body else R.string.template_pro_ended)),
+                subtitle = lockedOr(locked, stringResource(R.string.template_pro_body, RadrFormat.formatInt(EntitlementState.FREE_TEMPLATE_QUOTA, AppLocales.effectiveLocale(context)))),
                 leadingIcon = RadrIcons.Star,
                 onClick = onOpenPlans.takeUnless { locked },
                 trailing = { SyncBadge(stringResource(R.string.badge_pro), SyncTone.QUEUED) },
@@ -125,6 +124,7 @@ internal fun TemplatesSection(templates: List<TripTemplate>, entitlement: Entitl
 internal fun TripTemplatePage(
     template: TripTemplate,
     entitlement: EntitlementState,
+    canCreate: Boolean,
     locked: Boolean,
     contentPadding: PaddingValues,
     actions: TemplateActions,
@@ -166,9 +166,9 @@ internal fun TripTemplatePage(
         FitRow {
             TextButton(onClick = { renaming = true }, enabled = !locked) { ButtonLabel(stringResource(R.string.template_rename)) }
             val duplicate = stringResource(R.string.template_duplicate)
-            if (entitlement.hasAccess(ProFeature.TRIP_TEMPLATES)) {
+            if (canCreate || actions.onOpenPlans == null) {
                 TextButton(onClick = { actions.onDuplicate(template.id) }, enabled = !locked) { ButtonLabel(duplicate) }
-            } else if (actions.onOpenPlans != null) {
+            } else {
                 TextButton(onClick = actions.onOpenPlans, enabled = !locked) { ButtonLabel(stringResource(R.string.trip_style_pro, duplicate)) }
             }
             TextButton(onClick = { askDelete = true }, enabled = !locked) { ButtonLabel(stringResource(R.string.common_delete)) }

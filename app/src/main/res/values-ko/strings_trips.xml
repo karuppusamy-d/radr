@@ -74,9 +74,8 @@
     <string name="packing_item_warm">보온용 옷</string>
     <string name="template_section">경로 템플릿</string>
     <string name="template_empty">아직 템플릿이 없습니다. 탐색에서 경로를 계획한 뒤 \"템플릿으로 저장\"을 선택하세요.</string>
-    <string name="template_pro_title">자주 달리는 경로 저장</string>
-    <string name="template_pro_body">템플릿은 경유지, 주행 스타일, 피할 항목을 저장하고 열 때마다 경로를 새로 계획합니다.</string>
-    <string name="template_pro_ended">템플릿을 열고, 이름을 바꾸고, 삭제할 수 있습니다. 새로 만들려면 Radr Pro가 필요합니다.</string>
+    <string name="template_pro_title">더 많은 경로 저장</string>
+    <string name="template_pro_body">무료 플랜은 템플릿 %1$s개를 제공하며, 열고, 이름을 바꾸고, 삭제할 수 있습니다. 더 저장하려면 Radr Pro가 필요합니다.</string>
     <string name="template_save">템플릿으로 저장</string>
     <string name="template_fixed_start">항상 %1$s에서 출발</string>
     <string name="template_fixed_start_here">항상 지금 출발지에서 출발</string>

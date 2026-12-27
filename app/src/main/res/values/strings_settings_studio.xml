@@ -541,7 +541,7 @@
         <item quantity="one">Free includes %1$d regional pack, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
         <item quantity="other">Free includes %1$d regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio, trip templates and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
+    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio, up to 100 trip templates and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
     <string name="upgrade_subscription_desc">All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play.</string>
     <string name="upgrade_choose">Choose %1$s</string>
     <string name="upgrade_refresh_prices">Refresh prices</string>
