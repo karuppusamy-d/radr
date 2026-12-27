@@ -58,6 +58,13 @@ See `docs/internationalization.md`.
 - [ ] Refuse redirects of OpenFreeMap tile requests to another host. The tile list's address is checked, but `mapHttpClient` follows redirects, so OpenFreeMap could pass tile positions on. It sends none today, and custom map sources may need theirs (`OpenFreeMapTiles.kt`, `AppContainer.kt`).
 - [ ] Show those highways with no signal too: add trunk roads at zoom 5 in `tools/region-builder/radr_region_builder/maptiles.py`, then rebuild and publish every pack.
 
+### Trip templates and rider tools
+
+- [ ] Decide whether FOSS riders get trip templates. FOSS always runs on the Free tier, so they are hidden there, like the locked ride styles (`RadrApp.kt`, `docs/trip-templates.md`).
+- [ ] Check the Nearby buttons for water, bike repair and motorcycle workshops with a downloaded region pack; an imported `.pmtiles` file has no place list (`data/navigation/NearbyPlaces.kt`).
+- [ ] Try "Test helmet audio" with a real Bluetooth helmet headset, and on a phone without a speech engine (`navigation/HelmetAudioTest.kt`).
+- [ ] Decide whether ride notes, tags, packing lists and templates should join cloud sync. They are only on the phone and in Android's own backup today (`docs/rider-tools.md`).
+
 ### M0 - Feasibility Spike
 - [x] Upgrade `compose-bom` in `gradle/libs.versions.toml` from `2024.09.00` to `2026.12.00` aligned with Kotlin 2.5.0 and AGP 9.5.3.
 - [x] Add pure Kotlin/JVM `:core:protocol` module implementing the Sidecar v1 schema, path/capability constants, `kotlinx.serialization` JSON codec, ordering/freshness/haptic rules, and golden tests. See `docs/specs/sidecar-protocol.md`.
