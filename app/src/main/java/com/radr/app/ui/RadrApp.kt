@@ -82,6 +82,7 @@ import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
 import com.radr.app.ui.saved.JournalDraft
+import com.radr.app.ui.saved.afterSaving
 import com.radr.app.ui.saved.knownStart
 import com.radr.app.ui.saved.PackingActions
 import com.radr.app.ui.saved.SavedActions
@@ -781,8 +782,7 @@ fun RadrApp(
                                 onJournalDraft = { journalDraft = it },
                                 onSaveJournal = { draft ->
                                     if (app.mayUseControls()) library.saveJournal(draft.rideId, RideJournal.cleanNote(draft.note), draft.allTags) {
-                                        // Anything typed while it was saving stays open.
-                                        if (journalDraft == draft) journalDraft = null
+                                        journalDraft = journalDraft.afterSaving(draft)
                                         app.offerSupport()
                                     }
                                 },

@@ -57,6 +57,9 @@ data class JournalDraft(val rideId: String, val note: String, val tags: List<Str
     }
 }
 
+// Closes the page, unless the rider typed more while it was saving.
+internal fun JournalDraft?.afterSaving(saved: JournalDraft): JournalDraft? = takeIf { it != saved }
+
 @Composable
 internal fun RideJournalPage(
     ride: RideLogEntry,

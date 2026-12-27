@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
@@ -94,6 +96,32 @@ class SavedScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Keep editing").performClick()
         assertEquals("Wet road", draft?.note)
+    }
+
+    @Test
+    fun textTypedWhileANoteIsSavingStaysOpen() {
+        var rides by mutableStateOf(listOf(ride))
+        var draft by mutableStateOf<JournalDraft?>(null)
+        var saving: JournalDraft? = null
+        fun finishSaving() {
+            val saved = checkNotNull(saving)
+            rides = listOf(ride.copy(note = saved.note))
+            draft = draft.afterSaving(saved)
+        }
+        compose.setContent {
+            SavedScreen(SavedTab.RIDES, emptyList(), emptyList(), null, null, rides, UnitSystem.METRIC, "", actions.copy(onJournalDraft = { draft = it }, onSaveJournal = { saving = it }), PaddingValues(), journalDraft = draft)
+        }
+        compose.onNodeWithText("Beach").performClick()
+        compose.onNodeWithText("Notes").performTextInput("Wet road")
+        compose.onNodeWithText("Save journal").performScrollTo().performClick()
+        compose.onNodeWithText("Wet road").performTextReplacement("Wet road, slow down")
+        finishSaving()
+        compose.onNodeWithText("Wet road, slow down").assertExists()
+
+        compose.onNodeWithText("Save journal").performScrollTo().performClick()
+        finishSaving()
+        compose.onNodeWithText("Notes").assertDoesNotExist()
+        assertEquals("Wet road, slow down", rides.single().note)
     }
 
     @Test
