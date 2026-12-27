@@ -90,7 +90,7 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
     env: Env,
     nowMs: number
   ): Promise<PurchaseVerificationResult> {
-    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
+    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "net.techbuz.ridehud";
     const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS);
     const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS);
     if (!subProductIds.size && !lifetimeProductIds.size) throw billingUnavailable();

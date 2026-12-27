@@ -8,7 +8,7 @@ work="${RADR_VALHALLA_WORK_DIR:-$here/.work}"
 script="$work/src/valhalla-$version/scripts/valhalla_build_config"
 [[ -f "$script" ]] || { echo "missing $script; run build-android-deps.sh first" >&2; exit 1; }
 
-out="$here/../src/main/resources/com/radr/offline/valhalla/valhalla-defaults.json"
+out="$here/../src/main/resources/net/techbuz/ridehud/offline/valhalla/valhalla-defaults.json"
 # -I keeps Python from importing modules out of the downloaded source tree.
 (cd "$here" && python3 -I "$script") >"$out.part"
 mv "$out.part" "$out"

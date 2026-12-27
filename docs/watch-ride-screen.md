@@ -44,6 +44,6 @@ The watch learns its speed from the phone, so the lock works during a ride or wi
 
 ## Files
 
-- Rules: `wear/src/main/java/com/radr/app/presentation/WatchTurnWake.kt`, `wear/src/main/java/com/radr/app/presentation/WatchKeepScreenOn.kt`, `wear/src/main/java/com/radr/app/presentation/WatchMotionLock.kt`, `wear/src/main/java/com/radr/app/sidecar/WatchScreenMode.kt`, `core/protocol/src/main/kotlin/com/radr/core/protocol/TurnLead.kt`
-- Drawing: `core/hud/src/main/java/com/radr/core/hud/RouteBranches.kt`, `core/hud/src/main/java/com/radr/core/hud/ChaseRadarCanvas.kt`, `wear/src/main/java/com/radr/app/presentation/radar/HudOverlays.kt`, `wear/src/main/java/com/radr/app/presentation/WatchHudApp.kt`
-- Tests: `wear/src/test/java/com/radr/app/presentation/WatchTurnWakeTest.kt`, `core/hud/src/test/java/com/radr/core/hud/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/com/radr/core/protocol/TurnLeadTest.kt`
+- Rules: `wear/src/main/java/net/techbuz/ridehud/presentation/WatchTurnWake.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchKeepScreenOn.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchMotionLock.kt`, `wear/src/main/java/net/techbuz/ridehud/sidecar/WatchScreenMode.kt`, `core/protocol/src/main/kotlin/net/techbuz/ridehud/core/protocol/TurnLead.kt`
+- Drawing: `core/hud/src/main/java/net/techbuz/ridehud/core/hud/RouteBranches.kt`, `core/hud/src/main/java/net/techbuz/ridehud/core/hud/ChaseRadarCanvas.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/radar/HudOverlays.kt`, `wear/src/main/java/net/techbuz/ridehud/presentation/WatchHudApp.kt`
+- Tests: `wear/src/test/java/net/techbuz/ridehud/presentation/WatchTurnWakeTest.kt`, `core/hud/src/test/java/net/techbuz/ridehud/core/hud/RouteBranchesTest.kt`, `core/protocol/src/test/kotlin/net/techbuz/ridehud/core/protocol/TurnLeadTest.kt`

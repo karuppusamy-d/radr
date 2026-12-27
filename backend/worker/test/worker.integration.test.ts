@@ -122,8 +122,8 @@ describe("Radr backend proxy Worker integration", () => {
       }
       if (url.includes(":decodeIntegrityToken")) {
         return Response.json({ tokenPayloadExternal: {
-          requestDetails: { requestPackageName: "com.radr.app", timestampMillis: String(nowMs), nonce: "changing" },
-          appIntegrity: { appRecognitionVerdict: "PLAY_RECOGNIZED", packageName: "com.radr.app" },
+          requestDetails: { requestPackageName: "net.techbuz.ridehud", timestampMillis: String(nowMs), nonce: "changing" },
+          appIntegrity: { appRecognitionVerdict: "PLAY_RECOGNIZED", packageName: "net.techbuz.ridehud" },
           deviceIntegrity: { deviceRecognitionVerdict: ["MEETS_DEVICE_INTEGRITY"] },
         } });
       }

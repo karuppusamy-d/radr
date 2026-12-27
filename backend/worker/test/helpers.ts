@@ -91,7 +91,7 @@ export class StubAttestationVerifier implements AttestationVerifier {
       valid: true,
       subjectId,
       riderVerified: true,
-      appId: "com.radr.app",
+      appId: "net.techbuz.ridehud",
       provider,
       expiresAtEpochSec: Math.floor(Date.now() / 1000) + 3600,
     });
@@ -244,7 +244,7 @@ export function createTestEnv(
     FIREBASE_PROJECT_NUMBER: "123456789012",
     PLAY_PRO_SUBSCRIPTION_IDS: "radr_pro_annual",
     PLAY_PRO_LIFETIME_IDS: "radr_pro_lifetime",
-    ANDROID_PACKAGE_NAME: "com.radr.app",
+    ANDROID_PACKAGE_NAME: "net.techbuz.ridehud",
     ...overrides,
   };
 

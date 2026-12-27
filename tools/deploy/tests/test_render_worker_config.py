@@ -193,7 +193,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
             ({"FIREBASE_PROJECT_ID": "123456789012"}, "not its number"),
             ({"FIREBASE_APP_ID": ""}, "set together for App Check"),
             ({"FIREBASE_PROJECT_NUMBER": ""}, "set together for App Check"),
-            ({"FIREBASE_APP_ID": "com.radr.app"}, "must look like"),
+            ({"FIREBASE_APP_ID": "net.techbuz.ridehud"}, "must look like"),
             ({"FIREBASE_APP_ID": "1:999:android:0a1b"}, "different project"),
             ({"FIREBASE_PROJECT_NUMBER": "", "FIREBASE_APP_ID": ""}, "attestation provider"),
             ({"GOOGLE_SERVICE_ACCOUNT_EMAIL": "svc@example.iam.gserviceaccount.com"}, "set together"),

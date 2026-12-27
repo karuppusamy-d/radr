@@ -19,6 +19,6 @@ Implemented and verified on 2026-12-19 across `:core:protocol`, `:app`, and `:we
 
 No physical phone or Wear OS watch was attached over `adb` during M0 build verification. Run these checks on real paired hardware before advancing to M1:
 
-1. **Gate G2 (Offline PMTiles)**: Copy a regional `.pmtiles` file into `/data/data/com.radr.app/files/maps/`, enable airplane mode, launch `:app`, and confirm neon roads and OSM attribution render cleanly.
+1. **Gate G2 (Offline PMTiles)**: Copy a regional `.pmtiles` file into `/data/data/net.techbuz.ridehud/files/maps/`, enable airplane mode, launch `:app`, and confirm neon roads and OSM attribution render cleanly.
 2. **Gate G4 (Screen-off FGS)**: Grant fine location in `:app`, tap **START REPLAY NAVIGATION**, lock the phone screen, and confirm the persistent notification and watch ticks continue progressing.
 3. **Gates G5-G6 (Watch Ambient + Reconnect)**: Confirm `OngoingActivity` chip returns to the HUD, ambient mode dims safely without large filled neon shapes, haptics fire in ambient mode, and disconnecting/reconnecting converges cleanly without flashing obsolete turns.

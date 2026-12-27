@@ -39,7 +39,7 @@ python3 tools/release/release.py status
 [`version.properties`](../version.properties) holds the last released version and is the only place it is written; `tools/release/release.py` updates it. The root [`build.gradle.kts`](../build.gradle.kts) reads it for both apps:
 
 - `versionName` is the version itself, for example `0.2.0` or `0.2.0-rc.1`.
-- `versionCode` is `((major * 100 + minor) * 100 + patch) * 100 + stage`, times 10, plus a form-factor digit (0 for the phone, 1 for the watch). The stage is `N` for `-rc.N` and 99 for the final, so a candidate always installs below its final and the next version installs above both. Phone and watch share the `com.radr.app` application ID, and the last digit keeps their codes distinct on Google Play.
+- `versionCode` is `((major * 100 + minor) * 100 + patch) * 100 + stage`, times 10, plus a form-factor digit (0 for the phone, 1 for the watch). The stage is `N` for `-rc.N` and 99 for the final, so a candidate always installs below its final and the next version installs above both. Phone and watch share the `net.techbuz.ridehud` application ID, and the last digit keeps their codes distinct on Google Play.
 - The scheme caps the major version at 209, the minor and patch versions at 99 and candidates at `-rc.98`. The release script refuses a version outside it before tagging anything.
 
 Stay below 1.0 until 1.0.0 is declared on purpose: cut it with an explicit candidate version (`--rc-version 1.0.0-rc.1`), then edit `version.properties` and the newest CHANGELOG heading to `1.0.0` in the release preparation pull request.

@@ -4,14 +4,14 @@ This document describes Radr's offline regional pack catalog, entitlement-gated 
 
 ## Pack Manifest Contract and Catalog Client
 
-Region catalog and manifest models live in `app/src/main/java/com/radr/app/data/map/catalog/RegionCatalogModels.kt` and align with the M2 schemas in `tools/region-builder/schemas/catalog.schema.json` and `tools/region-builder/schemas/manifest.schema.json`:
+Region catalog and manifest models live in `app/src/main/java/net/techbuz/ridehud/data/map/catalog/RegionCatalogModels.kt` and align with the M2 schemas in `tools/region-builder/schemas/catalog.schema.json` and `tools/region-builder/schemas/manifest.schema.json`:
 
 - `RegionCatalogEntry` (summary entries from `GET /v1/regions/catalog`): `region_id`, `display_name`, `country_code`, `subdivision_codes`, `bbox` (`[minLon, minLat, maxLon, maxLat]`), `build_id`, `build_date` (ISO-8601 UTC timestamp or `YYYY-MM-DD`), `osm_timestamp`, `download_bytes`, `install_bytes`, `tier`, optional `claimed`, optional `available_on_tier`, and optional inline `files`. The Worker omits the private `manifest_key`.
 - `RegionPackManifest` (from `GET /v1/regions/<regionId>/manifest`): `schema_version` (`1`), `region_id`, `display_name`, `country_code`, `subdivision_codes`, `build_id`, `build_date`, `bbox`, `osm_timestamp`, `attribution`, and `files`.
 - `RegionPackFile`: `filename`, `role` (`map`, `routing`, `search`), `sha256`, `uncompressed_sha256` (required when `compression == "zstd"`), `compressed_bytes`, `uncompressed_bytes`, and `compression` (`none`, `zstd`). Every v1 pack manifest declares `map.pmtiles`, `valhalla_tiles.tar.zst`, and `places.sqlite.zst`.
 - `RegionCatalog`: `schema_version`, `generated_at`, and `regions`, with country grouping (`groupedByCountry()`) for the in-app country/state browser.
 
-The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/data/map/catalog/RegionCatalogClient.kt`:
+The Milestone 5 backend proxy client lives in `app/src/main/java/net/techbuz/ridehud/data/map/catalog/RegionCatalogClient.kt`:
 
 - `HttpRegionCatalogClient` calls `GET $baseUrl/v1/regions/catalog`, `GET $baseUrl/v1/regions/$regionId/manifest`, and `POST $baseUrl/v1/regions/$regionId/download-urls` with body `{"files": [...], "channel": "quarterly"|"monthly"}` using OkHttp, forwarding auth headers via `RegionAuthHeadersProvider` from the shared `BackendProxyConfig.authProvider` on every request.
 - `RegionDownloadGrant` decodes `{ region_id, build_id?, build_date?, channel?, tier?, expires_in_seconds?, expires_at?, files: [{ filename, url, role?, sha256?, uncompressed_sha256?, compressed_bytes?, uncompressed_bytes?, compression?, expires_at?, headers? }] }`.
@@ -21,7 +21,7 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 ## Structured Region Storage, SHA-256 Verification, and Zstd Decompression
 
-`app/src/main/java/com/radr/app/data/map/OfflineRegionStore.kt` preserves manual SAF `.pmtiles` imports under `filesDir/maps/` while managing structured region packs under `filesDir/regions/<regionId>/`:
+`app/src/main/java/net/techbuz/ridehud/data/map/OfflineRegionStore.kt` preserves manual SAF `.pmtiles` imports under `filesDir/maps/` while managing structured region packs under `filesDir/regions/<regionId>/`:
 
 - Pack layout: `filesDir/regions/<regionId>/manifest.json`, `map.pmtiles`, `valhalla_tiles.tar` (indexed Valhalla tar extract memory-mapped directly by `:offline-valhalla` via `ValhallaTileSource.extract(file)`), and `places.sqlite` (SQLite FTS5 + R-Tree database).
 - Staging layout: `filesDir/regions/.staging/<regionId>/` holds `manifest.json`, in-progress `<filename>.part` files, and verified `<filename>` files until all artifacts pass verification. Changing builds discards only artifacts whose hashes changed or whose filenames disappeared. The verified map stays in staging through both decompressions so an extraction failure can be retried without downloading it again.
@@ -35,7 +35,7 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 ## Offline Valhalla and SQLite Wiring in AppContainer
 
-`app/src/main/java/com/radr/app/di/AppContainer.kt` wires `:offline-valhalla`'s native routing and SQLite FTS5 place search into the app's fallback chains:
+`app/src/main/java/net/techbuz/ridehud/di/AppContainer.kt` wires `:offline-valhalla`'s native routing and SQLite FTS5 place search into the app's fallback chains:
 
 - `InstalledRegions` is the single list of what is downloaded, and everything offline reads from it. All regions are used together; there is no active region.
 - `ValhallaNativeRoutingProvider` receives the `valhalla_tiles.tar` of each region that covers both ends of the trip, through `ValhallaTileSource.extract(file)`.
@@ -46,7 +46,7 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 ## Entitlement Gating and Update Cadence
 
-`app/src/main/java/com/radr/app/data/map/catalog/RegionEntitlementPolicy.kt` enforces `EntitlementState` rules across the UI and download manager:
+`app/src/main/java/net/techbuz/ridehud/data/map/catalog/RegionEntitlementPolicy.kt` enforces `EntitlementState` rules across the UI and download manager:
 
 - `FREE` tier: allows up to `freeRegionQuota` (2) downloaded regional packs (counting installed packs plus active or paused new downloads) and quarterly updates (`installedUtcDate + 3 months <= availableUtcDate`). Manual SAF `.pmtiles` imports remain unrestricted and do not count toward the regional pack quota.
 - `PRO_SUBSCRIPTION` and `PRO_LIFETIME`: unlock `ProFeature.UNLIMITED_REGION_DOWNLOADS` and `ProFeature.MONTHLY_MAP_UPDATES` so every newer build timestamp or date is immediately eligible for update.
@@ -54,7 +54,7 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/com/radr/app/da
 
 ## Resumable WorkManager Downloader
 
-Background transfer components live in `app/src/main/java/com/radr/app/data/map/download/`:
+Background transfer components live in `app/src/main/java/net/techbuz/ridehud/data/map/download/`:
 
 - `ResumableFileDownloader`: uses OkHttp with `Range: bytes=<offset>-` to append onto existing `.part` files on HTTP `206 Partial Content`, falls back to byte 0 when a server returns `200 OK` or stale `416 Range Not Satisfiable`, and preserves partial bytes on coroutine cancellation. A missing or mismatched 206 range start fails before opening the output file. Grant URLs require HTTPS except on loopback, and grant headers cannot override Host or Range.
 - `RegionPackDownloadEngine`: checks storage budget, skips already-verified files in staging, requests presigned URLs for remaining files with the rider's `channel` (`quarterly` or `monthly`), verifies compressed SHA-256 per file, rejects conflicting grant identities and hashes, refreshes the remaining signed URLs once per file on a storage HTTP 403, and delegates Zstd decompression, `uncompressed_sha256` verification, and atomic swap to `OfflineRegionStore.installPackFromStaging(...)`.
@@ -63,7 +63,7 @@ Background transfer components live in `app/src/main/java/com/radr/app/data/map/
 
 ## SavedScreen Offline Maps UI
 
-`app/src/main/java/com/radr/app/ui/saved/SavedScreen.kt` (wired through `AppContainer`, `RadrAppViewModel`, and `RadrApp`) updates the Offline Maps tab with:
+`app/src/main/java/net/techbuz/ridehud/ui/saved/SavedScreen.kt` (wired through `AppContainer`, `RadrAppViewModel`, and `RadrApp`) updates the Offline Maps tab with:
 
 - Offline storage bar, Free vs. Pro regional pack quota and update cadence status, and the persisted `Wi-Fi only downloads` switch.
 - Active Downloads section showing per-region progress bar, byte counters, transfer phase (`Downloading`, `Verifying SHA-256`, `Extracting`, `Paused`, `Failed`), and Pause, Resume, Retry, and Cancel controls.
@@ -72,7 +72,7 @@ Background transfer components live in `app/src/main/java/com/radr/app/data/map/
 
 ## Download Prompt on the Map
 
-When the rider is somewhere no downloaded region covers, Explore offers the map for that place. `MapDownloadPromptPolicy` in `app/src/main/java/com/radr/app/data/map/download/MapDownloadPrompt.kt` holds the rules, and `MapDownloadPromptCard` draws the card.
+When the rider is somewhere no downloaded region covers, Explore offers the map for that place. `MapDownloadPromptPolicy` in `app/src/main/java/net/techbuz/ridehud/data/map/download/MapDownloadPrompt.kt` holds the rules, and `MapDownloadPromptCard` draws the card.
 
 - **Offer**: names the region with its download and installed size. Where several regions' boxes contain the rider, the card lists them and the rider picks one.
 - **Not now** hides it for 7 days. **Don't remind me** turns it off for every region. `Settings -> Offline Maps -> Suggest maps for my area` turns it back on and shows the next reminder date.
@@ -93,8 +93,8 @@ ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew :app:lintFossDebug :app:lintPla
 
 Unit test coverage:
 
-- `app/src/test/java/com/radr/app/data/map/catalog/RegionCatalogModelsTest.kt`: M2 manifest/catalog schema parsing (ISO-8601 UTC timestamps, `uncompressed_sha256`, summary catalog without inline `files[]`), bundled launch regions, HTTP `/v1/regions/catalog`, `/manifest`, and `/download-urls` contract, auth header forwarding, quota and Pro-monthly 403 mapping, and offline catalog cache fallback.
-- `app/src/test/java/com/radr/app/data/map/catalog/RegionEntitlementPolicyTest.kt`: Free 2-region quota (including active downloads), Pro subscription and lifetime unlimited downloads, and quarterly vs. monthly update gating across ISO-8601 UTC timestamps and `YYYY-MM-DD` dates.
-- `app/src/test/java/com/radr/app/data/map/catalog/RegionPackStoreAndCryptoTest.kt`: compressed SHA-256 and `uncompressed_sha256` verification, `ZstdDecompressor` -> `valhalla_tiles.tar` + `places.sqlite` header validation, atomic pack installation and update swap alongside manual `.pmtiles` imports, and storage budgeting.
-- `app/src/test/java/com/radr/app/data/map/download/ResumableDownloadTest.kt`: HTTP `Range` 206 resume, 200 fallback, 416 recovery, end-to-end engine download with mid-file resume and `channel` forwarding, SHA-256 failure cleanup and retained progress, storage checks across builds, cancellation during manifest resolution, and `RegionDownloadManager` quota/pause/resume/cancel/Wi-Fi toggle transitions.
-- `app/src/test/java/com/radr/app/data/navigation/FallbackProvidersTest.kt`: offline Valhalla -> PMTiles routing fallback and `ChainedOfflineGeocoder` SQLite -> PMTiles search fallback.
+- `app/src/test/java/net/techbuz/ridehud/data/map/catalog/RegionCatalogModelsTest.kt`: M2 manifest/catalog schema parsing (ISO-8601 UTC timestamps, `uncompressed_sha256`, summary catalog without inline `files[]`), bundled launch regions, HTTP `/v1/regions/catalog`, `/manifest`, and `/download-urls` contract, auth header forwarding, quota and Pro-monthly 403 mapping, and offline catalog cache fallback.
+- `app/src/test/java/net/techbuz/ridehud/data/map/catalog/RegionEntitlementPolicyTest.kt`: Free 2-region quota (including active downloads), Pro subscription and lifetime unlimited downloads, and quarterly vs. monthly update gating across ISO-8601 UTC timestamps and `YYYY-MM-DD` dates.
+- `app/src/test/java/net/techbuz/ridehud/data/map/catalog/RegionPackStoreAndCryptoTest.kt`: compressed SHA-256 and `uncompressed_sha256` verification, `ZstdDecompressor` -> `valhalla_tiles.tar` + `places.sqlite` header validation, atomic pack installation and update swap alongside manual `.pmtiles` imports, and storage budgeting.
+- `app/src/test/java/net/techbuz/ridehud/data/map/download/ResumableDownloadTest.kt`: HTTP `Range` 206 resume, 200 fallback, 416 recovery, end-to-end engine download with mid-file resume and `channel` forwarding, SHA-256 failure cleanup and retained progress, storage checks across builds, cancellation during manifest resolution, and `RegionDownloadManager` quota/pause/resume/cancel/Wi-Fi toggle transitions.
+- `app/src/test/java/net/techbuz/ridehud/data/navigation/FallbackProvidersTest.kt`: offline Valhalla -> PMTiles routing fallback and `ChainedOfflineGeocoder` SQLite -> PMTiles search fallback.

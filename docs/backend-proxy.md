@@ -1,6 +1,6 @@
 # Radr Backend Proxy (Cloudflare Worker + Private R2 + Stadia Maps)
 
-This document specifies the architecture, deployment setup, Cloudflare bindings, secrets, privacy rules, and HTTP API contract for the backend proxy under `backend/worker/` and the Android client proxy seam under `app/src/main/java/com/radr/app/data/navigation/`.
+This document specifies the architecture, deployment setup, Cloudflare bindings, secrets, privacy rules, and HTTP API contract for the backend proxy under `backend/worker/` and the Android client proxy seam under `app/src/main/java/net/techbuz/ridehud/data/navigation/`.
 
 ## Architecture Overview
 
@@ -73,7 +73,7 @@ After both checks succeed, `ProductionAttestationVerifier` returns `riderVerifie
 | `FREE_MONTHLY_TRIAL_QUOTA` | `"15"` | Combined monthly `/v1/route` + `/v1/search` + `/v1/place` requests for `FREE` and `PRO_LIFETIME`. |
 | `FREE_RATE_LIMIT_PER_MIN` | `"12"` | Per-minute rate limit for `FREE` subjects. |
 | `PRO_RATE_LIMIT_PER_MIN` | `"60"` | Per-minute rate limit for Pro subjects. |
-| `ANDROID_PACKAGE_NAME` | `com.radr.app` | Android package name verified against Play Integrity and Play Billing APIs. |
+| `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` | Android package name verified against Play Integrity and Play Billing APIs. |
 
 ### Production Secrets (`wrangler secret put`)
 
@@ -232,7 +232,7 @@ Looks up the coordinates of one autocomplete result through `/geocoding/v2/place
 The Android `:app` module integrates with the backend proxy without breaking local developer Stadia keys or altering Milestone 4 offline storage:
 
 - `app/build.gradle.kts` exposes `BuildConfig.BACKEND_PROXY_URL` from `-PRADR_BACKEND_PROXY_URL=...` or git-ignored `local.properties` (`RADR_BACKEND_PROXY_URL=...`), while keeping `BuildConfig.STADIA_MAPS_API_KEY` restricted to local `debug` builds and always empty in `release`.
-- `BackendProxyConfig` (`app/src/main/java/com/radr/app/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/manifest`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
+- `BackendProxyConfig` (`app/src/main/java/net/techbuz/ridehud/data/navigation/BackendProxyConfig.kt`) provides the endpoint URL builders (`/v1/route`, `/v1/search`, `/v1/regions/catalog`, `/v1/regions/:regionId/manifest`, `/v1/regions/:regionId/download-urls`) and `BackendProxyAuthProvider` for attaching bearer, Firebase App Check, Play Integrity, and Play Billing headers.
 - `StadiaValhallaRoutingProvider` and `StadiaPeliasGeocoder` select direct Stadia requests when `apiKey` is non-blank (local debug), switch to `BackendProxyConfig` with auth headers when `apiKey` is blank and `proxyConfig` is configured (release builds), and preserve offline/local fallback behavior when neither is configured.
 - `StadiaPeliasGeocoder.parsePeliasGeoJson` accepts both Pelias v1 (`id`, `label`) and Stadia Geocoding v2 (`gid`, `formatted_address_line`, `coarse_location`) feature properties.
 - `AppContainer` shares the same `BackendProxyConfig` with the region client. Its `RegionAuthHeadersProvider` reads fresh headers for each catalog, manifest and grant request. Region, route and search proxy clients reject redirects to keep attestation and purchase headers on the configured origin. The separate R2 downloader receives only the signed URL and grant headers. Worker grants sign the host and require no extra headers, so the downloader can set its own Range header.

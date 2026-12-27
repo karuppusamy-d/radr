@@ -80,7 +80,7 @@ All three are in the [Firebase console](https://console.firebase.google.com/proj
 |---|---|---|
 | `FIREBASE_PROJECT_ID` | **Your project > Project ID** (not the project name) | `my-project` |
 | `FIREBASE_PROJECT_NUMBER` | **Your project > Project number** | `123456789012` |
-| `FIREBASE_APP_ID` | **Your apps** > the Android app `com.radr.app` > **App ID** | `1:123456789012:android:abc123def456` |
+| `FIREBASE_APP_ID` | **Your apps** > the Android app `net.techbuz.ridehud` > **App ID** | `1:123456789012:android:abc123def456` |
 
 If no Android app is listed, [register it](firebase-setup.md#3-register-the-android-app-and-sha-fingerprints-required-for-google-sign-in) first. An ID containing `:web:` belongs to a web app and is rejected.
 
@@ -147,7 +147,7 @@ Set exactly one of `WORKER_CUSTOM_DOMAIN`, `WORKER_ROUTE_PATTERN` or `WORKERS_DE
 | `WORKERS_DEV_SUBDOMAIN` | `radr-app` | `radr-app` | `deploy-worker.yml` (alternative to a domain). The account's `workers.dev` name without the suffix, chosen first under **Workers & Pages** in the dashboard. The Workers are then served at `https://staging.<name>.workers.dev` and `https://production.<name>.workers.dev` |
 | `SOURCE_R2_BUCKET` | `radr-packs` | *(not used)* | `seed-staging-packs.yml` (defaults to `radr-packs`) |
 | `SOURCE_R2_PREFIX` | *(empty)* | *(not used)* | `seed-staging-packs.yml` |
-| `ANDROID_PACKAGE_NAME` | `com.radr.app` (or approved staging app ID) | `com.radr.app` | `deploy-worker.yml` (optional override) |
+| `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` (or approved staging app ID) | `net.techbuz.ridehud` | `deploy-worker.yml` (optional override) |
 | `ENABLE_STADIA_TRAFFIC` | `false` | `false` | `deploy-worker.yml` (optional; keep `false` unless paid traffic tier is approved) |
 
 ### Environment Secrets

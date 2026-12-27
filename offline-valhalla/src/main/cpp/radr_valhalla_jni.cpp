@@ -27,7 +27,7 @@ constexpr jint kCodeNativeFailure = -1;
 constexpr jint kCodeInterrupted = -2;
 constexpr jint kCodeInvalidHandle = -3;
 
-constexpr const char* kExceptionClass = "com/radr/offline/valhalla/ValhallaNativeException";
+constexpr const char* kExceptionClass = "net/techbuz/ridehud/offline/valhalla/ValhallaNativeException";
 
 struct interrupted_error final : std::exception {
   const char* what() const noexcept override {
@@ -135,7 +135,7 @@ Engine* from_handle(JNIEnv* env, jlong handle) {
 
 extern "C" {
 
-JNIEXPORT jlong JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeCreate(JNIEnv* env,
+JNIEXPORT jlong JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeCreate(JNIEnv* env,
                                                                                 jclass,
                                                                                 jbyteArray config_json) {
   return guarded<jlong>(env, 0, [&]() -> jlong {
@@ -147,7 +147,7 @@ JNIEXPORT jlong JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeCreate(
   });
 }
 
-JNIEXPORT jbyteArray JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeRoute(JNIEnv* env,
+JNIEXPORT jbyteArray JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeRoute(JNIEnv* env,
                                                                                     jclass,
                                                                                     jlong handle,
                                                                                     jbyteArray request) {
@@ -161,7 +161,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeRo
   });
 }
 
-JNIEXPORT jbyteArray JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeStatus(JNIEnv* env,
+JNIEXPORT jbyteArray JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeStatus(JNIEnv* env,
                                                                                      jclass,
                                                                                      jlong handle,
                                                                                      jbyteArray request) {
@@ -175,7 +175,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeSt
   });
 }
 
-JNIEXPORT void JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeInterrupt(JNIEnv*,
+JNIEXPORT void JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeInterrupt(JNIEnv*,
                                                                                   jclass,
                                                                                   jlong handle) {
   auto* engine = reinterpret_cast<Engine*>(handle);
@@ -184,13 +184,13 @@ JNIEXPORT void JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeInterrup
   }
 }
 
-JNIEXPORT void JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeDestroy(JNIEnv*,
+JNIEXPORT void JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeDestroy(JNIEnv*,
                                                                                 jclass,
                                                                                 jlong handle) {
   delete reinterpret_cast<Engine*>(handle);
 }
 
-JNIEXPORT jstring JNICALL Java_com_radr_offline_valhalla_ValhallaJni_nativeVersion(JNIEnv* env,
+JNIEXPORT jstring JNICALL Java_net_techbuz_ridehud_offline_valhalla_ValhallaJni_nativeVersion(JNIEnv* env,
                                                                                    jclass) {
   return env->NewStringUTF(VALHALLA_PRINT_VERSION);
 }

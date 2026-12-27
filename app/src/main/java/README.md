@@ -4,4 +4,4 @@
 Kotlin and Java source root for the Radr Android phone application module.
 
 ## Subdirectories & Boundaries
-- com: [./com/README.md](./com/README.md) - Package root containing the `com.radr.app` Android phone application source tree.
+- net: [./net/README.md](./net/README.md) - Package root containing the `net.techbuz.ridehud` Android phone application source tree.

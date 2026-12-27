@@ -51,7 +51,7 @@ Corner sizes come from `RadrShapes` in the app theme: 14 dp for fields and tiles
 
 ## Files
 
-- Shared drawing: `core/hud/src/main/java/com/radr/core/hud/`
-- Phone: `app/src/main/java/com/radr/app/ui/studio/`, `app/src/main/java/com/radr/app/ui/explore/MapLayersSheet.kt`, `app/src/main/java/com/radr/app/map/TwoFingerTilt.kt`, `app/src/main/java/com/radr/app/map/TiltTouchListener.kt`, `app/src/main/java/com/radr/app/data/settings/ThemeStudioRepository.kt`
-- Watch: `wear/src/main/java/com/radr/app/presentation/ThemeSwitcher.kt`
+- Shared drawing: `core/hud/src/main/java/net/techbuz/ridehud/core/hud/`
+- Phone: `app/src/main/java/net/techbuz/ridehud/ui/studio/`, `app/src/main/java/net/techbuz/ridehud/ui/explore/MapLayersSheet.kt`, `app/src/main/java/net/techbuz/ridehud/map/TwoFingerTilt.kt`, `app/src/main/java/net/techbuz/ridehud/map/TiltTouchListener.kt`, `app/src/main/java/net/techbuz/ridehud/data/settings/ThemeStudioRepository.kt`
+- Watch: `wear/src/main/java/net/techbuz/ridehud/presentation/ThemeSwitcher.kt`
 - Tests: `SampleRideTest`, `ThemeStudioAndWireSettingsTest`, `GalleryViewTest`, `ThemeEditingTest`, `TwoFingerTiltTest`, `ThemeSwitcherTest`, `WatchSidecarStoreTest`

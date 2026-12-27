@@ -31,7 +31,7 @@ val buildNative: Boolean = when (nativeMode) {
 }
 
 android {
-    namespace = "com.radr.offline.valhalla"
+    namespace = "net.techbuz.ridehud.offline.valhalla"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

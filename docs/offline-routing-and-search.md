@@ -8,14 +8,14 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 | Piece | File | Role |
 |---|---|---|
-| `PmtilesRoutingProvider` | [PmtilesRoutingProvider.kt](../app/src/main/java/com/radr/app/data/map/routing/PmtilesRoutingProvider.kt) | `RoutingProvider` that reads road tiles around the trip, builds a graph and runs `OfflineRouter` |
-| `RoadGraphBuilder` | [RoadGraphBuilder.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt) | Turns clipped tile road lines into a junction graph |
-| `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/com/radr/app/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
-| `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
-| `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
-| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
-| `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
-| Rerouting | [RideRerouter.kt](../app/src/main/java/com/radr/app/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
+| `PmtilesRoutingProvider` | [PmtilesRoutingProvider.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/PmtilesRoutingProvider.kt) | `RoutingProvider` that reads road tiles around the trip, builds a graph and runs `OfflineRouter` |
+| `RoadGraphBuilder` | [RoadGraphBuilder.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/RoadGraphBuilder.kt) | Turns clipped tile road lines into a junction graph |
+| `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
+| `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
+| `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/net/techbuz/ridehud/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
+| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
+| `RouteTracker` | [RouteTracker.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
+| Rerouting | [RideRerouter.kt](../app/src/main/java/net/techbuz/ridehud/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
 `AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
 

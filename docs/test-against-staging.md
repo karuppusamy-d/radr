@@ -20,7 +20,7 @@ By default App Check requires `PLAY_RECOGNIZED`, a label that only apps publishe
    keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep SHA256
    ```
 
-2. In the Firebase console, open **Security > App Check > Apps**, choose `com.radr.app`, then **Play Integrity**, and add that SHA-256.
+2. In the Firebase console, open **Security > App Check > Apps**, choose `net.techbuz.ridehud`, then **Play Integrity**, and add that SHA-256.
 3. In the advanced settings, turn off the `PLAY_RECOGNIZED` requirement and set the minimum device integrity to **Device integrity**.
 4. Leave App Check enforcement for **Authentication** off. Radr signs in over REST without an App Check token, so enforcing it would block sign-in.
 

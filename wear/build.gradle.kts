@@ -10,7 +10,7 @@ android {
         getByName("test").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
         getByName("androidTest").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
     }
-    namespace = "com.radr.app"
+    namespace = "net.techbuz.ridehud"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -18,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.radr.app"
+        applicationId = "net.techbuz.ridehud"
         minSdk = 30
         targetSdk = 36
         versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10 + 1

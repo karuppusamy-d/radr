@@ -17,7 +17,7 @@ FREE_REGION_QUOTA = "2"
 FREE_MONTHLY_TRIAL_QUOTA = "15"
 FREE_RATE_LIMIT_PER_MIN = "12"
 PRO_RATE_LIMIT_PER_MIN = "60"
-ANDROID_PACKAGE_NAME = "com.radr.app"
+ANDROID_PACKAGE_NAME = "net.techbuz.ridehud"
 
 # Private Cloudflare R2 bucket storing catalog.json and regional packs.
 [[r2_buckets]]

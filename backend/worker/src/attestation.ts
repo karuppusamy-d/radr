@@ -238,7 +238,7 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
     env: Env,
     nowMs: number
   ): Promise<AttestationResult> {
-    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
+    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "net.techbuz.ridehud";
     const accessToken = await getGoogleOAuthAccessToken(
       env,
       "https://www.googleapis.com/auth/playintegrity",
