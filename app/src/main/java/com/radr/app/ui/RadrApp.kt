@@ -41,14 +41,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.R
-import com.radr.app.data.account.AccountSyncBadge
 import com.radr.app.data.account.SyncScope
 import com.radr.app.data.entitlement.DistributionChannel
 import com.radr.app.data.entitlement.ProFeature
@@ -64,6 +62,7 @@ import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.i18n.AppLanguage
 import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.LibraryViewModel.Companion.toSummary
+import com.radr.app.ui.components.DialogText
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.explore.ExploreActions
 import com.radr.app.ui.explore.ExploreScreen
@@ -551,19 +550,10 @@ fun RadrApp(
         snackbarHost = { if (tab != RadrTab.EXPLORE) SnackbarHost(snackbar) },
         bottomBar = {
             if (!hideBottomBar) {
-                NavigationBar {
-                    RadrTab.entries.forEach { item ->
-                        NavigationBarItem(
-                            selected = tab == item,
-                            onClick = {
-                                // Re-tapping Settings pops back to its root, like a standard M3 tab.
-                                if (item == RadrTab.SETTINGS && tab == RadrTab.SETTINGS) settingsSub = null
-                                openTab(item)
-                            },
-                            icon = { Icon(item.icon, contentDescription = null) },
-                            label = { Text(stringResource(item.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        )
-                    }
+                RadrNavigationBar(tab) { item ->
+                    // Re-tapping Settings pops back to its root, like a standard M3 tab.
+                    if (item == RadrTab.SETTINGS && tab == RadrTab.SETTINGS) settingsSub = null
+                    openTab(item)
                 }
             }
         },
@@ -966,7 +956,7 @@ fun RadrApp(
         AlertDialog(
             onDismissRequest = { if (settings.safetyNoticeAccepted) showSafety = false },
             title = { Text(stringResource(R.string.app_safety_dialog_title)) },
-            text = { Text(stringResource(R.string.app_safety_dialog_body)) },
+            text = { DialogText(stringResource(R.string.app_safety_dialog_body)) },
             confirmButton = {
                 Button(onClick = {
                     showSafety = false
@@ -980,7 +970,7 @@ fun RadrApp(
         AlertDialog(
             onDismissRequest = { showSignInToDownload = false },
             title = { Text(stringResource(R.string.app_sign_in_download_title)) },
-            text = { Text(stringResource(R.string.app_sign_in_download_body, app.regionName(signInRegionId))) },
+            text = { DialogText(stringResource(R.string.app_sign_in_download_body, app.regionName(signInRegionId))) },
             confirmButton = {
                 Button(onClick = {
                     openSettings(SettingsSub.ACCOUNT)
@@ -1015,7 +1005,7 @@ fun RadrApp(
         AlertDialog(
             onDismissRequest = { showLocationSettingsDialog = false },
             title = { Text(stringResource(R.string.app_location_settings_title)) },
-            text = { Text(stringResource(R.string.app_location_settings_body)) },
+            text = { DialogText(stringResource(R.string.app_location_settings_body)) },
             confirmButton = {
                 Button(onClick = {
                     showLocationSettingsDialog = false
@@ -1033,6 +1023,20 @@ fun RadrApp(
             onTurnOn = { delay, layout -> app.completeBatterySaverPrompt(delay, layout) },
             onNotNow = { app.completeBatterySaverPrompt(BatterySaverDelay.OFF, settings.batterySaverLayout) },
         )
+    }
+}
+
+@Composable
+internal fun RadrNavigationBar(tab: RadrTab, onTab: (RadrTab) -> Unit) {
+    NavigationBar {
+        RadrTab.entries.forEach { item ->
+            NavigationBarItem(
+                selected = tab == item,
+                onClick = { onTab(item) },
+                icon = { Icon(item.icon, contentDescription = null) },
+                label = { Text(stringResource(item.titleRes)) },
+            )
+        }
     }
 }
 

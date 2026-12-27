@@ -58,17 +58,21 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.DialogText
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SectionHeading
 import com.radr.app.ui.components.SurfaceGroup
 import com.radr.app.ui.components.SwatchDot
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.core.protocol.SidecarColors
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.WatchHudStyle
@@ -129,8 +133,6 @@ internal fun EditColoursScreen(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 stringResource(
@@ -156,11 +158,11 @@ internal fun EditColoursScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FitRow(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), mainActionLast = true) {
             val ready = unfinishedCode == null
-            val button = Modifier.weight(1f).heightIn(min = 48.dp)
+            val button = Modifier.heightIn(min = 48.dp)
             if (draft.isOwnTheme) {
-                OutlinedButton(onClick = { askName = true }, enabled = ready, contentPadding = PAIRED_BUTTON_PADDING, modifier = button) {
+                OutlinedButton(onClick = { askName = true }, enabled = ready, contentPadding = FitButtonPadding, modifier = button) {
                     ButtonLabel(stringResource(R.string.studio_save_as_new))
                 }
                 Button(
@@ -168,12 +170,12 @@ internal fun EditColoursScreen(
                         actions.onSaveChanges(draft) { onSaved(draft.base.id) }
                     },
                     enabled = ready && draft.isChanged,
-                    contentPadding = PAIRED_BUTTON_PADDING,
+                    contentPadding = FitButtonPadding,
                     modifier = button,
                 ) { ButtonLabel(stringResource(R.string.studio_save_changes)) }
             } else {
                 Button(onClick = { askName = true }, enabled = ready, modifier = button) {
-                    Text(stringResource(R.string.studio_save_as_new_theme))
+                    ButtonLabel(stringResource(R.string.studio_save_as_new_theme))
                 }
             }
         }
@@ -197,7 +199,7 @@ internal fun EditColoursScreen(
         AlertDialog(
             onDismissRequest = { askDiscard = false },
             title = { Text(stringResource(R.string.studio_discard_title)) },
-            text = { Text(stringResource(R.string.studio_discard_body)) },
+            text = { DialogText(stringResource(R.string.studio_discard_body)) },
             confirmButton = { Button(onClick = { askDiscard = false }) { Text(stringResource(R.string.studio_keep_editing)) } },
             dismissButton = { TextButton(onClick = { actions.onDraft(null) }) { Text(stringResource(R.string.studio_discard)) } },
         )
@@ -214,17 +216,14 @@ private fun ColourRow(spec: TokenRowSpec, hex: String, expanded: Boolean, onClic
             .clickable(onClickLabel = clickLabel, onClick = onClick)
             .semantics { stateDescription = stateLabel }
             .heightIn(min = 52.dp)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            stringResource(spec.labelRes),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
+        TextWithTrailing(
             modifier = Modifier.weight(1f),
-        )
-        Text(hex, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            trailing = { Text(hex, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        ) { Text(stringResource(spec.labelRes), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold) }
         val square = MaterialTheme.shapes.small
         Box(Modifier.size(28.dp).clip(square).background(hexColor(hex)).border(1.dp, MaterialTheme.colorScheme.outline, square))
     }
@@ -286,9 +285,7 @@ private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPoin
             label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(min = 80.dp, max = 112.dp),
+            modifier = Modifier.widthIn(min = 80.dp, max = 132.dp),
         )
         Slider(
             value = value.coerceIn(range),

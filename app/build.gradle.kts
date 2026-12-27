@@ -125,6 +125,11 @@ android {
         localeFilters += listOf("en", "de", "fr", "es", "it", "nl", "ja", "ko", "ta", "hi")
     }
     testOptions.unitTests.isIncludeAndroidResources = true
+    // One list of screens for the text audit on the JVM and on a device.
+    sourceSets {
+        getByName("test").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+        getByName("androidTest").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+    }
 }
 
 apply(from = rootProject.file("gradle/robolectric.gradle.kts"))
@@ -163,6 +168,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.zstd.jni)
     androidTestImplementation(libs.androidx.junit)

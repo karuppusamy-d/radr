@@ -5,6 +5,11 @@ plugins {
 
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
+    // The same text check as the phone, on both the JVM and a watch.
+    sourceSets {
+        getByName("test").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+        getByName("androidTest").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+    }
     namespace = "com.radr.app"
     compileSdk {
         version = release(37) {
@@ -18,7 +23,7 @@ android {
         targetSdk = 36
         versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10 + 1
         versionName = rootProject.extra["radrVersionName"] as String
-
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -83,8 +88,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -13,6 +13,7 @@ import com.radr.core.protocol.UnitSystem
 import com.radr.core.protocol.WatchHudStyle
 import com.radr.core.protocol.withSide
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -23,6 +24,7 @@ data class DistanceDisplay(
 )
 
 object HudFormatters {
+    private val DAY_PERIOD = Regex("\\s*[abB]+\\s*")
 
     internal enum class DistanceUnit(
         @StringRes val formatRes: Int,
@@ -142,8 +144,12 @@ object HudFormatters {
         return context.getString(measurement.unit.formatRes, value)
     }
 
-    fun eta(context: Context, etaEpochSeconds: Long): String =
-        DateFormat.getTimeFormat(context).format(Date(etaEpochSeconds * 1_000L))
+    // Without AM or PM: an arrival is hours away at most, and some languages spell the marker out in a long word.
+    fun eta(context: Context, etaEpochSeconds: Long): String {
+        val locale = WatchLocales.effectiveLocale(context)
+        val pattern = DateFormat.getBestDateTimePattern(locale, if (DateFormat.is24HourFormat(context)) "Hm" else "hm")
+        return SimpleDateFormat(pattern.replace(DAY_PERIOD, ""), locale).format(Date(etaEpochSeconds * 1_000L))
+    }
 
     fun telemetry(context: Context, speedKmh: Int, unitSystem: UnitSystem, etaEpochSeconds: Long?): String {
         val speedText = speed(context, speedKmh, unitSystem)

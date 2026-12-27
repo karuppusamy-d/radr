@@ -1,6 +1,5 @@
 package com.radr.app.ui.explore
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +36,7 @@ import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.stopLetter
 import com.radr.app.ui.SelectedPlace
 import com.radr.app.ui.TripRole
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.RadrIcons
 
 internal data class PlaceActions(
@@ -72,7 +73,7 @@ internal fun PlaceSheet(
                     if (place.name == DROPPED_PIN) stringResource(R.string.explore_dropped_pin) else place.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -83,7 +84,7 @@ internal fun PlaceSheet(
                     is TripRole.Stop -> stringResource(R.string.place_standing_stop, stopLetter(role.index))
                     TripRole.None -> place.detail
                 }
-                if (standing.isNotBlank()) Text(standing, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (standing.isNotBlank()) Text(standing, style = MaterialTheme.typography.bodyMedium, color = muted)
                 if (distance != null) Text(distance, style = MaterialTheme.typography.bodyMedium, color = muted)
             }
             IconButton(onClick = actions.onSave, enabled = !place.isLocating) {
@@ -94,20 +95,20 @@ internal fun PlaceSheet(
         }
         if (place.isLocating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         val full = hasTrip && role == TripRole.None && stopCount >= MAX_STOPS
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FitRow(mainActionLast = role is TripRole.Stop && !riding) {
             when {
                 role is TripRole.Stop && !riding -> {
-                    SheetButton(stringResource(R.string.place_action_remove_stop), RadrIcons.Close, { actions.onRemoveStop(role.index) }, Modifier.weight(1f), primary = false, enabled = !tripBusy)
-                    SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
+                    SheetButton(stringResource(R.string.place_action_remove_stop), RadrIcons.Close, { actions.onRemoveStop(role.index) }, primary = false, enabled = !tripBusy)
+                    SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose)
                 }
-                role != TripRole.None -> SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose, Modifier.weight(1f))
+                role != TripRole.None -> SheetButton(stringResource(R.string.place_action_back_to_route), RadrIcons.Directions, actions.onClose)
                 hasTrip -> {
-                    SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), enabled = !full && !tripBusy && !place.isLocating)
-                    SheetButton(stringResource(R.string.place_action_go_instead), null, actions.onGoInstead, Modifier.weight(1f), primary = false, enabled = !tripBusy && !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, enabled = !full && !tripBusy && !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_go_instead), null, actions.onGoInstead, primary = false, enabled = !tripBusy && !place.isLocating)
                 }
                 else -> {
-                    SheetButton(stringResource(R.string.place_action_directions), RadrIcons.Directions, actions.onDirections, Modifier.weight(1f), enabled = !place.isLocating)
-                    SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, actions.onStart, Modifier.weight(1f), primary = false, enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_directions), RadrIcons.Directions, actions.onDirections, enabled = !place.isLocating)
+                    SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, actions.onStart, primary = false, enabled = !place.isLocating)
                 }
             }
         }
@@ -117,7 +118,7 @@ internal fun PlaceSheet(
                 Icon(RadrIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(OutgoingShare.coordinates(point).replace(",", ", "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = actions.onCopyCoordinates) { Text(stringResource(R.string.explore_action_copy), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                TextButton(onClick = actions.onCopyCoordinates) { Text(stringResource(R.string.explore_action_copy)) }
             }
         }
     }
@@ -137,8 +138,7 @@ internal fun SheetButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        // Two lines, so a large font never cuts the word that says what the button does.
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
     val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     if (primary) {

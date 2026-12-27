@@ -67,9 +67,9 @@
 
     <!-- Status banners and ambient notices. -->
     <string name="status_gps_lost">GPS இல்லை</string>
-    <string name="status_reconnecting">மீண்டும் இணைகிறது\u2026</string>
+    <string name="status_reconnecting">இணைகிறது\u2026</string>
     <string name="status_hud_paused_tap">HUD இடைநிறுத்தம் - தொடர தட்டு</string>
-    <string name="status_off_route_waiting">வழி மாறியது - சிக்னலுக்குக் காத்திருப்பு</string>
+    <string name="status_off_route_waiting">வழி மாறியது - சிக்னல் இல்லை</string>
     <string name="status_rerouting">புதிய வழி\u2026</string>
     <string name="status_delayed">தாமதம்</string>
     <string name="status_stop_for_menu">பட்டியலுக்கு நிறுத்து</string>
@@ -80,7 +80,7 @@
 
     <!-- Confirmation dialogs. -->
     <string name="dialog_stop_free_roam_title">ஃப்ரீ-ரோமை நிறுத்தவா?</string>
-    <string name="dialog_end_nav_title">வழிசெலுத்தலை முடிக்கவா?</string>
+    <string name="dialog_end_nav_title">பயணத்தை முடிக்கவா?</string>
     <string name="dialog_stop_free_roam_body">ஃபோனிலிருந்து நேரலை வரைபடம் வருவதை நிறுத்தும்.</string>
     <string name="dialog_end_nav_body">ஃபோன் இந்தப் பயணத்தை முடித்து வாட்ச் HUD ஐ அழிக்கும்.</string>
 
@@ -89,8 +89,8 @@
     <string name="cd_show_ride_controls">பயணக் கட்டுப்பாடுகளைக் காட்டு</string>
     <string name="hud_free_roam_badge">ஃப்ரீ-ரோம்</string>
     <!-- Keep "Chase Radar" untranslated. -->
-    <string name="free_roam_switch_radar">சாலைகளைக் காட்ட அமைப்புகளில் Chase Radar க்கு மாறு</string>
-    <string name="free_roam_waiting_map">ஃபோன் GPS &amp; ஆஃப்லைன் வரைபடத்திற்குக் காத்திருக்கிறது\u2026</string>
+    <string name="free_roam_switch_radar">அமைப்பில் Chase Radar ஐத் தேர்ந்தெடு</string>
+    <string name="free_roam_waiting_map">GPS, வரைபடம் வருகிறது\u2026</string>
     <!-- Keep "Radr" untranslated. -->
     <string name="idle_ready">Radr தயார்</string>
     <string name="idle_start_on_phone">ஃபோனில் வழியைத் தொடங்கு</string>

@@ -1,7 +1,8 @@
 package com.radr.app.ui
 
 import android.content.Context
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import com.radr.app.data.share.SharedPoint
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.domain.navigation.SearchResult
 import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.components.DialogText
 import java.util.Locale
 
 internal enum class IncomingStep { NONE, WAIT_UNTIL_STOPPED, ASK_ABOUT_RIDE, ASK_BEFORE_PLANNING, OPEN, EXPLAIN_SHORT_LINK, SAY_UNREADABLE }
@@ -145,7 +147,7 @@ internal fun IncomingLocationHandler(
         IncomingStep.EXPLAIN_SHORT_LINK -> AlertDialog(
             onDismissRequest = actions.onDone,
             title = { Text(stringResource(R.string.incoming_short_link_title)) },
-            text = { Text(stringResource(R.string.incoming_short_link_body)) },
+            text = { DialogText(stringResource(R.string.incoming_short_link_body)) },
             confirmButton = { Button(onClick = actions.onDone) { Text(stringResource(R.string.incoming_action_ok)) } },
         )
         IncomingStep.ASK_ABOUT_RIDE -> {
@@ -155,7 +157,7 @@ internal fun IncomingLocationHandler(
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text(stringResource(R.string.incoming_shared_place_title)) },
-                text = { Text("$name\n\n${stringResource(effectRes)}") },
+                text = { DialogText("$name\n\n${stringResource(effectRes)}") },
                 confirmButton = {
                     Button(onClick = {
                         shared?.let(actions.onOpen)
@@ -163,7 +165,7 @@ internal fun IncomingLocationHandler(
                     }) { Text(stringResource(if (place != null) R.string.incoming_action_go_there else R.string.incoming_action_search)) }
                 },
                 dismissButton = {
-                    Row {
+                    FlowRow(horizontalArrangement = Arrangement.End) {
                         if (place != null) {
                             TextButton(onClick = {
                                 actions.onSave(place.destination)
@@ -179,7 +181,7 @@ internal fun IncomingLocationHandler(
             AlertDialog(
                 onDismissRequest = actions.onDone,
                 title = { Text(stringResource(R.string.incoming_shared_place_title)) },
-                text = { Text("${place.summary(context)}\n\n${stringResource(R.string.incoming_effect_uses_trial)}") },
+                text = { DialogText("${place.summary(context)}\n\n${stringResource(R.string.incoming_effect_uses_trial)}") },
                 confirmButton = {
                     Button(onClick = {
                         actions.onOpen(place)
@@ -187,7 +189,7 @@ internal fun IncomingLocationHandler(
                     }) { Text(stringResource(R.string.incoming_action_plan_route)) }
                 },
                 dismissButton = {
-                    Row {
+                    FlowRow(horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
                             actions.onSave(place.destination)
                             actions.onDone()

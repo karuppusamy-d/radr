@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -186,6 +185,8 @@ fun ThemeGrid(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    // Scrolls with the themes, above the first one.
+    intro: (@Composable () -> Unit)? = null,
 ) {
     val own = studio.customThemes
     val builtIn = studio.themesFor(target).filterNot { it in own }
@@ -198,12 +199,13 @@ fun ThemeGrid(
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(THEME_COLUMNS),
-        state = rememberLazyGridState(initialFirstVisibleItemIndex = (start - THEME_COLUMNS).coerceAtLeast(0)),
+        state = rememberLazyGridState(initialFirstVisibleItemIndex = if (intro != null) 0 else (start - THEME_COLUMNS).coerceAtLeast(0)),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.selectableGroup().semantics { contentDescription = gridCd },
     ) {
+        if (intro != null) item(key = "intro", span = { GridItemSpan(maxLineSpan) }) { intro() }
         items(builtIn, key = { it.id }) { theme ->
             ThemeTile(target, theme, hudStyle, theme.id == selectedKey, theme.id == inUseKey, { onPick(theme.id) })
         }
@@ -226,12 +228,3 @@ fun ThemeGrid(
 }
 
 private const val PHONE_TILE_RATIO = 1.38f
-
-// Two buttons side by side have to keep their words whole when the text is large, so they give up their icon and most of their side padding.
-@Composable
-internal fun ButtonLabel(text: String, icon: ImageVector? = null) {
-    if (icon != null && LocalDensity.current.fontScale <= 1.15f) Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
-    Text(text, textAlign = TextAlign.Center)
-}
-
-internal val PAIRED_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)

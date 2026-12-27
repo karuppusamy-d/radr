@@ -43,7 +43,8 @@ See `docs/internationalization.md`.
 - [ ] Verify per-app language switching on real hardware: Android 13+ System Settings App Language sync, API 25-32 phone `MainActivity` recreation and live `NavigationService` channel/notification refresh, scrollable 11-entry language picker, and Wear OS 3 vs Wear OS 4+ watch language sync over `/radr/v1/settings`.
 - [ ] Field-test non-English `TextToSpeech` voice guidance across all 9 translated locales (including missing voice pack fallback to English) over a helmet Bluetooth intercom.
 - [ ] Verify offline and online map label rendering on real hardware: Devanagari (`hi`) and Tamil (`ta`) HarfBuzz shaping via bundled `font-faces` TTFs, and Japanese/Korean (`ja`, `ko`) labels via Android system `localIdeographFontFamily("sans-serif")`.
-- [ ] Inspect translated layouts across all 10 languages for clipping or wrapping on small phones and small round/square Wear OS watches (especially Theme Studio sliders, segmented buttons, `RideControls`, and watch `ThemeSwitcher` / `WatchPreferencesScreen`).
+- [x] Fix translated layouts that cut, squeeze or break labels in all 10 languages on a 360 dp phone and a 192 dp watch, and check them with `TextFitTest`, `WatchTextFitTest` and their device versions. See "Layout Rules for Long Labels" in `docs/internationalization.md`.
+- [ ] Look at the translated layouts on a real phone and round watch, in sunlight and with gloves.
 
 ### Combined offline maps and download prompt
 - [x] Prototype the flow in `docs/design/radr-hud-prototype.html` (toolbar group "Map flow") and bring the prototype up to date with the app.

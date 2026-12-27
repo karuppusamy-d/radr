@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPlaceList
 import com.radr.app.data.ridelog.RideLogEntry
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
@@ -93,12 +95,12 @@ fun SavedScreen(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.saved_title), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(R.string.saved_title), fontWeight = FontWeight.SemiBold) },
             actions = { TextButton(onClick = actions.onOpenAccount) { Text(syncLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
         PrimaryTabRow(selectedTabIndex = tab.ordinal) {
             SavedTab.entries.forEach { t ->
-                Tab(selected = t == tab, onClick = { actions.onTab(t) }, text = { Text(stringResource(t.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                Tab(selected = t == tab, onClick = { actions.onTab(t) }, text = { Text(stringResource(t.titleRes)) })
             }
         }
         Column(
@@ -177,7 +179,7 @@ private fun PlacesTab(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SectionHeading(stringResource(R.string.saved_section_lists))
-        TextButton(onClick = { showCreateList = true }) { Text(stringResource(R.string.saved_action_new_list), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        TextButton(onClick = { showCreateList = true }) { Text(stringResource(R.string.saved_action_new_list)) }
     }
 
     Row(
@@ -187,7 +189,7 @@ private fun PlacesTab(
         FilterChip(
             selected = activeSelectedList == null,
             onClick = { selectedListId = null },
-            label = { Text(stringResource(R.string.saved_list_all_count, pins.size), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(stringResource(R.string.saved_list_all_count, pins.size)) },
         )
         placeLists.forEach { list ->
             val count = pins.count { it.listId == list.id }
@@ -195,7 +197,7 @@ private fun PlacesTab(
                 selected = activeSelectedList?.id == list.id,
                 onClick = { selectedListId = if (activeSelectedList?.id == list.id) null else list.id },
                 leadingIcon = { Icon(RadrIcons.Folder, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                label = { Text(stringResource(R.string.saved_list_chip_count, list.displayName(), count), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(R.string.saved_list_chip_count, list.displayName(), count)) },
             )
         }
     }
@@ -209,7 +211,7 @@ private fun PlacesTab(
                 actions.onDeleteList(activeSelectedList.id)
                 selectedListId = null
             }) {
-                Text(stringResource(R.string.saved_action_delete_list, activeSelectedList.displayName()), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.saved_action_delete_list, activeSelectedList.displayName()), color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -246,17 +248,17 @@ private fun PlacesTab(
                 trailing = {
                     if (pin.role == PinRole.HOME) SyncBadge(stringResource(R.string.explore_role_home), SyncTone.OK)
                     if (pin.role == PinRole.WORK) SyncBadge(stringResource(R.string.explore_role_work), SyncTone.OK)
-                    TextButton(onClick = { managingPin = pin }) { Text(stringResource(R.string.saved_action_edit), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    TextButton(onClick = { managingPin = pin }) { Text(stringResource(R.string.saved_action_edit)) }
                 },
             )
         }
     }
 
     FilledTonalButton(onClick = actions.onDropPin, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.saved_action_drop_pin), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.saved_action_drop_pin))
     }
     TextButton(onClick = actions.onImportGpx, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.saved_action_import_gpx), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.saved_action_import_gpx))
     }
 
     if (showCreateList) {
@@ -295,7 +297,7 @@ private fun PlacesTab(
 }
 
 @Composable
-private fun CreateListDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+internal fun CreateListDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -311,14 +313,14 @@ private fun CreateListDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) 
             )
         },
         confirmButton = {
-            Button(onClick = { onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.saved_action_create), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Button(onClick = { onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.saved_action_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel)) } },
     )
 }
 
 @Composable
-private fun ManagePlaceDialog(
+internal fun ManagePlaceDialog(
     pin: SavedPin,
     lists: List<SavedPlaceList>,
     onDismiss: () -> Unit,
@@ -333,18 +335,18 @@ private fun ManagePlaceDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.saved_manage_pin_shortcut), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = pin.role == PinRole.HOME,
                         onClick = { onSetRole(if (pin.role == PinRole.HOME) PinRole.NONE else PinRole.HOME) },
                         leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(stringResource(if (pin.role == PinRole.HOME) R.string.saved_action_unpin_home else R.string.saved_action_pin_home), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(if (pin.role == PinRole.HOME) R.string.saved_action_unpin_home else R.string.saved_action_pin_home)) },
                     )
                     FilterChip(
                         selected = pin.role == PinRole.WORK,
                         onClick = { onSetRole(if (pin.role == PinRole.WORK) PinRole.NONE else PinRole.WORK) },
                         leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(stringResource(if (pin.role == PinRole.WORK) R.string.saved_action_unpin_work else R.string.saved_action_pin_work), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(if (pin.role == PinRole.WORK) R.string.saved_action_unpin_work else R.string.saved_action_pin_work)) },
                     )
                 }
                 Text(stringResource(R.string.saved_manage_move_to_list), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -360,14 +362,14 @@ private fun ManagePlaceDialog(
                         )
                     }
                 }
-                OutlinedButton(onClick = onRoute, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.saved_action_route_here), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                OutlinedButton(onClick = onRoute, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.saved_action_route_here)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDelete) { Text(stringResource(R.string.saved_action_delete_place), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.saved_action_delete_place), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_done), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_done)) }
         },
     )
 }
@@ -388,7 +390,7 @@ private fun RidesTab(rides: List<RideLogEntry>, units: UnitSystem, actions: Save
                 subtitle = stringResource(R.string.saved_ride_subtitle, date, distance, duration, profile),
                 leadingIcon = RadrIcons.Clock,
                 trailing = {
-                    TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    TextButton(onClick = { actions.onExportRide(ride.id) }) { Text(stringResource(R.string.saved_action_gpx)) }
                     IconButton(onClick = { actions.onRemoveRide(ride.id) }) {
                         Icon(RadrIcons.Trash, contentDescription = stringResource(R.string.saved_cd_delete_ride), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

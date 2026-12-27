@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +80,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,9 +126,11 @@ import com.radr.app.ui.SelectedPlace
 import com.radr.app.ui.TripRole
 import com.radr.app.ui.ViewCoverage
 import com.radr.app.ui.components.AvatarBadge
+import com.radr.app.ui.components.GlanceText
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SheetHandle
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.app.ui.i18n.joinWithAnd
 import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverRideOverlay
@@ -688,7 +692,7 @@ fun ExploreScreen(
                                     onAllowLocation = actions.onRequestLocationPermission,
                                     onAllowNotifications = actions.onRequestNotificationPermission,
                                 )
-                                state.recoverable?.let { RecoverySnackbar(it, state.entitlement, actions) }
+                                state.recoverable?.let { RecoverySnackbar(it, state.entitlement, actions.onDiscardRecovered, actions.onResumeRecovered) }
                             }
                         }
                     }
@@ -784,7 +788,7 @@ fun ExploreScreen(
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 // This button hides its text from TalkBack and reads the icon's label instead.
                                 icon = { Icon(RadrIcons.Crosshair, contentDescription = recenterLabel, modifier = Modifier.size(20.dp)) },
-                                text = { Text(recenterLabel, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                text = { Text(recenterLabel, fontWeight = FontWeight.Bold) },
                             )
                         }
                     }
@@ -982,12 +986,12 @@ internal fun placeDistance(context: Context, point: GeoPoint?, metersFromRoute: 
 }
 
 @Composable
-private fun FreeRoamChip() {
+internal fun FreeRoamChip() {
     ElevatedFilterChip(
         selected = true,
         onClick = {},
         leadingIcon = { Icon(RadrIcons.Watch, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        label = { Text(stringResource(R.string.explore_watch_free_roam), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(stringResource(R.string.explore_watch_free_roam)) },
     )
 }
 
@@ -1000,7 +1004,7 @@ internal fun offlineGapNote(context: Context, settings: RadrSettings, online: Bo
 }
 
 @Composable
-private fun OfflineGapNote(text: String) {
+internal fun OfflineGapNote(text: String) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.inverseSurface,
@@ -1013,12 +1017,12 @@ private fun OfflineGapNote(text: String) {
 }
 
 @Composable
-private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: () -> Unit) {
+internal fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: () -> Unit) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp),
@@ -1030,8 +1034,6 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
                 text = stringResource(R.string.explore_search_pill_placeholder),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.explore_cd_open_search), onClick = onSearch)
@@ -1056,7 +1058,7 @@ private fun SearchPill(account: AccountSummary, onSearch: () -> Unit, onAvatar: 
 }
 
 @Composable
-private fun PermissionBanner(
+internal fun PermissionBanner(
     permissionState: PhonePermissionState,
     onAllowLocation: () -> Unit,
     onAllowNotifications: () -> Unit,
@@ -1076,25 +1078,15 @@ private fun PermissionBanner(
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        TextWithTrailing(
             modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = action) { Text(stringResource(R.string.explore_action_allow), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
+            trailing = { TextButton(onClick = action) { Text(stringResource(R.string.explore_action_allow)) } },
+        ) { Text(message, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
     }
 }
 
 @Composable
-private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: EntitlementState, actions: ExploreActions) {
+internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: EntitlementState, onDiscard: () -> Unit, onResume: () -> Unit) {
     val replan = route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -1102,7 +1094,15 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitleme
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextWithTrailing(
+            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            trailing = {
+                TextButton(onClick = onDiscard) { Text(stringResource(R.string.explore_action_discard)) }
+                TextButton(onClick = onResume) {
+                    Text(stringResource(if (replan) R.string.explore_action_replan else R.string.explore_action_resume))
+                }
+            },
+        ) {
             Text(
                 text = stringResource(
                     if (replan) R.string.explore_recovery_replan_prompt else R.string.explore_recovery_resume_prompt,
@@ -1110,14 +1110,7 @@ private fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitleme
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = actions.onDiscardRecovered) { Text(stringResource(R.string.explore_action_discard), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            TextButton(onClick = actions.onResumeRecovered) {
-                Text(stringResource(if (replan) R.string.explore_action_replan else R.string.explore_action_resume), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
         }
     }
 }
@@ -1154,8 +1147,8 @@ internal fun NavBanner(tick: NavTickPayload?, settings: RadrSettings, onSearch: 
                 ManeuverGlyph(tick?.maneuverType ?: ManeuverType.STRAIGHT, tick?.maneuverModifier ?: ManeuverModifier.NONE, fg, Modifier.size(28.dp))
             }
             Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                Text(headline, fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(road, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                GlanceText(headline, fontSize = 24.sp)
+                Text(road, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             if (onSearch != null) IconButton(onClick = onSearch) { Icon(RadrIcons.Search, contentDescription = stringResource(R.string.explore_cd_search)) }
         }
@@ -1214,7 +1207,7 @@ internal fun AttributionPill(label: String) {
 }
 
 @Composable
-internal fun BottomCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun BottomCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1257,19 +1250,18 @@ internal fun ActiveNavSheet(
         }
         // Once ticks flow the banner carries guidance; the service line only matters for start-up and permission errors.
         if (tick == null && status.isNotBlank()) {
-            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (nextStop != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.ride_next_stop, nextStop), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                TextButton(onClick = onSkipStop) { Text(stringResource(R.string.ride_action_skip_stop), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextWithTrailing(trailing = { TextButton(onClick = onSkipStop) { Text(stringResource(R.string.ride_action_skip_stop)) } }) {
+                Text(stringResource(R.string.ride_next_stop, nextStop), style = MaterialTheme.typography.bodySmall)
             }
         }
         Button(
             onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(if (confirmEnd) R.string.ride_action_end_confirm else R.string.ride_action_end_ride), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) { Text(stringResource(if (confirmEnd) R.string.ride_action_end_confirm else R.string.ride_action_end_ride)) }
     }
 }
 
@@ -1283,7 +1275,7 @@ private fun TeleBox(label: String, value: String, modifier: Modifier = Modifier,
             .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        GlanceText(value, fontSize = 16.sp, color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

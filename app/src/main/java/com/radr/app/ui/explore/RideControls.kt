@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -39,15 +38,17 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.R
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.map.MapBearing
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.GlanceText
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.SessionState
 
@@ -65,8 +66,8 @@ internal fun SpeedBubble(speedKmh: Int, settings: RadrSettings) {
     val speed = RadrFormat.speedParts(LocalContext.current, speedKmh, settings.unitSystem)
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 3.dp, modifier = Modifier.size(68.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}) {
-            Text(speed.value, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(speed.unit, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GlanceText(speed.value, fontSize = 24.sp)
+            GlanceText(speed.unit, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Normal)
         }
     }
 }
@@ -83,7 +84,6 @@ internal data class RideMenuActions(
 
 @Composable
 internal fun PassengerUnlockCard(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
-    val largeFont = LocalDensity.current.fontScale > 1.3f
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -91,40 +91,22 @@ internal fun PassengerUnlockCard(onUnlock: () -> Unit, modifier: Modifier = Modi
         shadowElevation = 4.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
-        if (largeFont) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            TextWithTrailing(
+                modifier = Modifier.weight(1f),
+                trailing = { FilledTonalButton(onClick = onUnlock, modifier = Modifier.heightIn(min = RIDE_BUTTON)) { ButtonLabel(stringResource(R.string.ride_action_passenger)) } },
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Text(
-                        text = stringResource(R.string.ride_locked_while_riding),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                FilledTonalButton(onClick = onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = RIDE_BUTTON)) {
-                    Text(stringResource(R.string.ride_action_passenger), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(RadrIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Text(
                     text = stringResource(R.string.ride_locked_while_riding),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                FilledTonalButton(onClick = onUnlock, modifier = Modifier.heightIn(min = RIDE_BUTTON)) {
-                    Text(stringResource(R.string.ride_action_passenger), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
             }
         }
     }
@@ -153,7 +135,7 @@ internal fun RideBar(
                 RoundButton(RadrIcons.Close, stringResource(R.string.ride_cd_leave), onLeave, danger = true)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics(mergeDescendants = true) {}) {
                     val summary = rideSummary(context, tick, settings, nowEpochMs)
-                    Text(summary?.first ?: status.ifBlank { stringResource(R.string.ride_state_starting) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(summary?.first ?: status.ifBlank { stringResource(R.string.ride_state_starting) }, style = if (summary != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     summary?.second?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
                 }
                 RoundButton(if (expanded) RadrIcons.ChevronDown else RadrIcons.ChevronUp, stringResource(if (expanded) R.string.ride_cd_hide_options else R.string.ride_cd_show_options), { onExpand(!expanded) })
@@ -238,14 +220,14 @@ internal fun LeaveRideSheet(nextStop: String?, onSkip: () -> Unit, onEnd: () -> 
             )
             val tall = Modifier.fillMaxWidth().heightIn(min = 60.dp)
             if (nextStop != null) {
-                FilledTonalButton(onClick = leave(onSkip), modifier = tall) { Text(stringResource(R.string.ride_leave_skip_stop, nextStop), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                FilledTonalButton(onClick = leave(onSkip), modifier = tall) { Text(stringResource(R.string.ride_leave_skip_stop, nextStop), fontSize = 16.sp, textAlign = TextAlign.Center) }
             }
             Button(
                 onClick = leave(onEnd),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 modifier = tall,
-            ) { Text(stringResource(R.string.ride_leave_end_ride), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            TextButton(onClick = onDismiss, modifier = tall) { Text(stringResource(R.string.ride_leave_keep_riding), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { Text(stringResource(R.string.ride_leave_end_ride), fontSize = 16.sp) }
+            TextButton(onClick = onDismiss, modifier = tall) { Text(stringResource(R.string.ride_leave_keep_riding), fontSize = 16.sp) }
         }
     }
 }

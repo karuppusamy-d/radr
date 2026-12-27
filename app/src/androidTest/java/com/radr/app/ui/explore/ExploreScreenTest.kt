@@ -106,13 +106,13 @@ class ExploreScreenTest {
         phone.setContent { ExploreScreen(state(null).copy(editorStop = coming), actions(onEditorStopHandled = { coming = null }, onEdit = { saved = it }), PaddingValues()) }
         compose.onNodeWithContentDescription("Edit stops").performClick()
         compose.runOnIdle { coming = EditorStop.Finding("Cafe") }
-        compose.onNodeWithText("Finding Cafe...").assertIsDisplayed()
+        compose.onNodeWithText("Finding Cafe\u2026").assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsNotEnabled()
         compose.onNodeWithText("Add stop").assertIsNotEnabled()
 
         // As when the rider turns the phone.
         phone.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Finding Cafe...").assertIsDisplayed()
+        compose.onNodeWithText("Finding Cafe\u2026").assertIsDisplayed()
 
         compose.runOnIdle { coming = EditorStop.Found(RouteStop(route.geometry[0], "Cafe")) }
         compose.onNodeWithText("Done").assertIsEnabled().performClick()

@@ -4,11 +4,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -86,7 +88,7 @@ fun NearbyChips(onSelect: (NearbyPlace) -> Unit, modifier: Modifier = Modifier) 
                 selected = false,
                 onClick = { onSelect(place) },
                 leadingIcon = { NearbyDot(place) },
-                label = { Text(stringResource(place.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(place.labelRes())) },
             )
         }
     }
@@ -130,7 +132,7 @@ fun InlineSearchOverlay(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -145,8 +147,6 @@ fun InlineSearchOverlay(
                                 text = stringResource(if (choosingStop) R.string.explore_search_stop_placeholder else R.string.explore_search_places_placeholder),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         BasicTextField(
@@ -194,8 +194,6 @@ fun InlineSearchOverlay(
                     label = {
                         Text(
                             if (homePin != null) stringResource(R.string.explore_chip_home_named, homePin.label) else stringResource(R.string.explore_chip_set_home),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
@@ -205,8 +203,6 @@ fun InlineSearchOverlay(
                     label = {
                         Text(
                             if (workPin != null) stringResource(R.string.explore_chip_work_named, workPin.label) else stringResource(R.string.explore_chip_set_work),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
@@ -313,22 +309,22 @@ fun SavePlaceDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(stringResource(R.string.explore_save_pin_shortcut), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = selectedRole == PinRole.NONE,
                         onClick = { selectedRole = PinRole.NONE },
-                        label = { Text(stringResource(R.string.explore_role_place), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.explore_role_place)) },
                     )
                     FilterChip(
                         selected = selectedRole == PinRole.HOME,
                         onClick = { selectedRole = PinRole.HOME },
-                        label = { Text(stringResource(R.string.explore_role_home), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.explore_role_home)) },
                         leadingIcon = { Icon(RadrIcons.Home, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                     FilterChip(
                         selected = selectedRole == PinRole.WORK,
                         onClick = { selectedRole = PinRole.WORK },
-                        label = { Text(stringResource(R.string.explore_role_work), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.explore_role_work)) },
                         leadingIcon = { Icon(RadrIcons.Briefcase, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                 }
@@ -352,10 +348,10 @@ fun SavePlaceDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(label.trim().ifEmpty { initialLabel }, selectedListId, selectedRole) },
-            ) { Text(stringResource(R.string.explore_action_save), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { Text(stringResource(R.string.explore_action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_cancel)) }
         },
     )
 }

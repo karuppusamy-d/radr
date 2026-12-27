@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.navigation.NearbyPlace
@@ -75,7 +74,7 @@ internal fun QuickChips(
                 selected = false,
                 onClick = { onPin(pin) },
                 leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(labelRes)) },
             )
         }
         NearbyPlace.entries.forEach { place ->
@@ -83,7 +82,7 @@ internal fun QuickChips(
                 selected = place == selected,
                 onClick = { onNearby(place) },
                 leadingIcon = { NearbyDot(place) },
-                label = { Text(stringResource(place.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(place.labelRes())) },
             )
         }
         trailing()

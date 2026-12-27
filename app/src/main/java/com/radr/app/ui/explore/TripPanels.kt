@@ -4,10 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,9 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +61,9 @@ import com.radr.app.domain.navigation.RouteStop
 import com.radr.app.domain.navigation.stopLetter
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.RoutePlanState
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.ChoiceGroup
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.i18n.descriptionRes
 import com.radr.app.ui.i18n.joinWithAnd
@@ -198,7 +198,7 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, se
         }
         if (plan.start != null) {
             TextButton(onClick = actions.onPlanFromHere, enabled = !plan.isAddingStop) {
-                Text(stringResource(R.string.trip_start_from_here), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.trip_start_from_here))
             }
         }
         ProfilePicker(plan.profile, actions.onProfile)
@@ -206,7 +206,7 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, se
         if (!startFirst) TripButtons(plan, entitlement, actions)
         if (settings.developerReplayEnabled) {
             FilledTonalButton(onClick = { actions.onStart(false) }, enabled = plan.canStart(entitlement), modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.trip_action_replay), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ButtonLabel(stringResource(R.string.trip_action_replay))
             }
         }
         if (plan.stops.isEmpty() && plan.canAddStop) {
@@ -219,12 +219,15 @@ internal fun TripSummary(plan: RoutePlanState, entitlement: EntitlementState, se
 
 @Composable
 private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, actions: TripActions) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, { actions.onStart(true) }, Modifier.weight(1f), enabled = plan.canStart(entitlement))
-        SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, Modifier.weight(1f), primary = false, enabled = plan.canAddStop)
-        FilledTonalIconButton(onClick = actions.onShare, enabled = plan.destination != null, modifier = Modifier.size(52.dp)) {
-            Icon(RadrIcons.Share, contentDescription = stringResource(R.string.share_trip_title))
-        }
+    FitRow(
+        trailing = {
+            FilledTonalIconButton(onClick = actions.onShare, enabled = plan.destination != null, modifier = Modifier.size(52.dp)) {
+                Icon(RadrIcons.Share, contentDescription = stringResource(R.string.share_trip_title))
+            }
+        },
+    ) {
+        SheetButton(stringResource(R.string.place_action_start), RadrIcons.Navigation, { actions.onStart(true) }, enabled = plan.canStart(entitlement))
+        SheetButton(stringResource(R.string.place_action_add_stop), RadrIcons.Plus, actions.onAddStop, primary = false, enabled = plan.canAddStop)
     }
 }
 
@@ -239,27 +242,21 @@ internal fun avoidSummary(context: Context, avoid: RouteAvoid, profile: RiderPro
     return context.getString(R.string.trip_avoiding_summary, joinWithAnd(context, names))
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfilePicker(profile: RiderProfile, onProfile: (RiderProfile) -> Unit) {
     val context = LocalContext.current
-    val choices = listOf(RiderProfile.MOTORCYCLE to RadrIcons.Motorcycle, RiderProfile.BICYCLE to RadrIcons.Bicycle)
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        choices.forEachIndexed { i, (choice, icon) ->
-            SegmentedButton(
-                selected = profile == choice,
-                onClick = { onProfile(choice) },
-                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
-                icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(RadrFormat.profile(context, choice), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-    }
+    ChoiceGroup(
+        options = listOf(RiderProfile.MOTORCYCLE, RiderProfile.BICYCLE),
+        selected = profile,
+        onSelect = onProfile,
+        label = { RadrFormat.profile(context, it) },
+        icon = { if (it == RiderProfile.MOTORCYCLE) RadrIcons.Motorcycle else RadrIcons.Bicycle },
+    )
 }
 
 @Composable
 private fun RideStylePicker(plan: RoutePlanState, entitlement: EntitlementState, onRideStyle: (RideStyle) -> Unit, onOpenPlans: (() -> Unit)?) {
-    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (style in listOf(RideStyle.BALANCED, RideStyle.FASTEST, RideStyle.CURVY, RideStyle.SCENIC)) {
             val locked = style.allowedFor(plan.profile, entitlement) != style
             if (locked && onOpenPlans == null) continue
@@ -270,8 +267,6 @@ private fun RideStylePicker(plan: RoutePlanState, entitlement: EntitlementState,
                 label = {
                     Text(
                         if (locked) stringResource(R.string.trip_style_pro, styleLabel) else styleLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 },
             )

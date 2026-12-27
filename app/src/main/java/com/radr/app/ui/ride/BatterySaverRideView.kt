@@ -36,9 +36,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +79,13 @@ import com.radr.app.data.settings.RadrSettings
 import com.radr.app.domain.navigation.GeoPoint
 import com.radr.app.map.RiderMarker
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.ChoiceGroup
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
+import com.radr.app.ui.components.GlanceText
 import com.radr.app.ui.components.RadrIcons
+import com.radr.app.ui.components.TileGrid
 import com.radr.app.ui.i18n.shortLabelRes
 import com.radr.core.protocol.ManeuverModifier
 import com.radr.core.protocol.ManeuverType
@@ -407,23 +410,14 @@ private fun WireframeMapLayout(
                     )
                 }
                 Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                    Text(
-                        text = copy.headline,
-                        color = colors.primaryText,
-                        fontSize = if (copy.compactHeadline) 30.sp else 40.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = if (copy.compactHeadline) 34.sp else 42.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    GlanceText(copy.headline, color = colors.primaryText, fontSize = if (copy.compactHeadline) 30.sp else 40.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = copy.instruction,
                         color = colors.secondaryText,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = 20.sp,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -529,16 +523,7 @@ private fun TurnOnlyLayout(
                 modifier = Modifier.size(116.dp),
             )
             Spacer(Modifier.height(18.dp))
-            Text(
-                text = copy.headline,
-                color = colors.primaryText,
-                fontSize = if (copy.compactHeadline) 36.sp else 58.sp,
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = if (copy.compactHeadline) 40.sp else 62.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            GlanceText(copy.headline, color = colors.primaryText, fontSize = if (copy.compactHeadline) 36.sp else 58.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
                 text = copy.shortAction,
@@ -617,42 +602,23 @@ private fun CorridorStripLayout(
                         modifier = Modifier.size(42.dp),
                     )
                     Column {
-                        Text(
-                            text = copy.headline,
-                            color = colors.primaryText,
-                            fontSize = if (copy.compactHeadline) 24.sp else 34.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 36.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        GlanceText(copy.headline, color = colors.primaryText, fontSize = if (copy.compactHeadline) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold)
                         Text(
                             text = copy.shortAction,
                             color = colors.secondaryText,
                             fontSize = 14.sp,
+                            lineHeight = 21.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = copy.speedNumber,
-                        color = colors.accent,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 38.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    GlanceText(copy.speedNumber, color = colors.accent, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = copy.speedUnit,
                         color = colors.labelText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -663,7 +629,7 @@ private fun CorridorStripLayout(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
@@ -723,19 +689,20 @@ private fun CorridorStripLayout(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f)) {
+                    GlanceText(copy.remainingValue, color = colors.primaryText, fontSize = 21.sp)
+                    SaverLabel(copy.remainingLabel, colors)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(copy.etaValue, color = colors.primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.ride_label_eta), color = colors.labelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    GlanceText(copy.etaValue, color = colors.primaryText, fontSize = 21.sp)
+                    SaverLabel(stringResource(R.string.ride_label_eta), colors, TextAlign.End)
                 }
             }
             Text(
                 text = copy.tapHint,
                 color = colors.hintText,
                 fontSize = 11.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -782,8 +749,13 @@ private fun SaverUnlockButton(colors: SaverColors, onUnlock: () -> Unit) {
         border = BorderStroke(1.dp, colors.unlockBorder),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text(stringResource(R.string.ride_action_unlock), color = colors.primaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.ride_action_unlock), color = colors.primaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+private fun SaverLabel(text: String, colors: SaverColors, textAlign: TextAlign? = null) {
+    Text(text, color = colors.labelText, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = textAlign)
 }
 
 @Composable
@@ -802,25 +774,25 @@ private fun SaverFooter(copy: SaverCopy, colors: SaverColors, shiftX: Dp, shiftY
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Text(copy.speedValue, color = colors.accent, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.ride_label_speed), color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GlanceText(copy.speedValue, color = colors.accent, fontSize = 21.sp)
+                    SaverLabel(stringResource(R.string.ride_label_speed), colors)
                 }
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(copy.remainingValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(copy.remainingLabel, color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GlanceText(copy.remainingValue, color = colors.primaryText, fontSize = 21.sp)
+                    SaverLabel(copy.remainingLabel, colors, TextAlign.Center)
                 }
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(copy.etaValue, color = colors.primaryText, fontSize = 21.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.ride_label_eta), color = colors.labelText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GlanceText(copy.etaValue, color = colors.primaryText, fontSize = 21.sp)
+                    SaverLabel(stringResource(R.string.ride_label_eta), colors, TextAlign.End)
                 }
             }
             Text(
                 text = copy.tapHint,
                 color = colors.hintText,
                 fontSize = 11.sp,
-                lineHeight = 14.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -841,7 +813,7 @@ private fun LockedPill(color: Color, borderColor: Color, modifier: Modifier = Mo
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
         Icon(RadrIcons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
-        Text(stringResource(R.string.ride_saver_pill_locked), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(R.string.ride_saver_pill_locked), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1168,17 +1140,13 @@ fun BatterySaverPromptDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().selectableGroup(),
-                        ) {
+                        TileGrid(Modifier.fillMaxWidth().selectableGroup()) {
                             BatterySaverLayout.entries.forEach { layout ->
                                 val selected = chosenLayout == layout
                                 LayoutPreviewOption(
                                     layout = layout,
                                     selected = selected,
                                     onClick = { chosenLayout = layout },
-                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
@@ -1191,36 +1159,26 @@ fun BatterySaverPromptDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            delayOptions.forEachIndexed { index, delayOption ->
-                                SegmentedButton(
-                                    selected = chosenDelay == delayOption,
-                                    onClick = { chosenDelay = delayOption },
-                                    shape = SegmentedButtonDefaults.itemShape(index, delayOptions.size),
-                                ) {
-                                    Text(stringResource(delayOption.localLabelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
+                        ChoiceGroup(delayOptions, chosenDelay, { chosenDelay = it }, label = { stringResource(it.localLabelRes()) })
                     }
+
+                    Text(
+                        text = stringResource(R.string.ride_saver_setup_footer),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onNotNow, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.map_prompt_action_not_now), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitRow(mainActionLast = true) {
+                    OutlinedButton(onClick = onNotNow, contentPadding = FitButtonPadding) {
+                        ButtonLabel(stringResource(R.string.map_prompt_action_not_now))
                     }
-                    Button(onClick = { onTurnOn(chosenDelay, chosenLayout) }, modifier = Modifier.weight(1.25f)) {
-                        Text(stringResource(R.string.ride_saver_setup_turn_on), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Button(onClick = { onTurnOn(chosenDelay, chosenLayout) }, contentPadding = FitButtonPadding) {
+                        ButtonLabel(stringResource(R.string.ride_saver_setup_turn_on))
                     }
                 }
-
-                Text(
-                    text = stringResource(R.string.ride_saver_setup_footer),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
@@ -1243,16 +1201,16 @@ private fun LayoutPreviewOption(
             .background(bgColor)
             .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
-        LayoutMiniCanvas(layout = layout, modifier = Modifier.width(64.dp).height(106.dp))
+        LayoutMiniCanvas(layout = layout, modifier = Modifier.width(52.dp).height(84.dp))
         Text(
             text = stringResource(layout.shortLabelRes()),
             fontSize = 11.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
             color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }

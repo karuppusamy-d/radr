@@ -209,7 +209,7 @@
     <string name="map_layers_preset_daylight">Daglicht</string>
     <string name="map_layers_source_auto">Automatisch</string>
     <string name="map_layers_source_auto_detail">gedownloade regio\'s, daarna OpenFreeMap</string>
-    <string name="map_layers_source_custom_pmtiles">Aangepaste .pmtiles</string>
+    <string name="map_layers_source_custom_pmtiles">Aangepaste PMTiles</string>
     <string name="map_layers_source_tile_server">Aangepaste tileserver</string>
     <string name="map_layers_source_subtitle">%1$s: %2$s</string>
     <string name="map_layers_3d_buildings">3D-gebouwen</string>

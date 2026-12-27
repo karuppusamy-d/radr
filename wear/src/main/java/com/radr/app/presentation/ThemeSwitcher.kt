@@ -46,7 +46,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
@@ -63,7 +63,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
-import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.radr.app.R
@@ -94,7 +93,6 @@ private const val SAMPLE_ETA_MINUTE = 24
 // Derived from SampleRide because SampleRide does not expose DISTANCE_METERS yet.
 private val SAMPLE_DISTANCE_METERS = (-SampleRide.RIDER_Y).toInt()
 
-// Longer words are cut off on the smallest watch with large text.
 internal enum class ThemeButton(@StringRes val labelRes: Int, val enabled: Boolean) {
     USE(R.string.theme_button_use, true),
     CURRENT(R.string.theme_button_current, false),
@@ -228,21 +226,17 @@ internal fun ThemeSwitcherScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                Text(
+                GlanceText(
                     stringResource(R.string.theme_page_count, pager.currentPage + 1, themes.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                Row(Modifier.padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlanceText(
                         shown.label,
                         color = White,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     DownArrow(Modifier.padding(start = 4.dp).size(10.dp))
@@ -255,7 +249,7 @@ internal fun ThemeSwitcherScreen(
                 buttonSize = EdgeButtonSize.ExtraSmall,
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = if (accent.luminance() > 0.2f) Black else White),
                 modifier = Modifier.align(Alignment.BottomCenter).semantics { liveRegion = LiveRegionMode.Polite },
-            ) { Text(stringResource(button.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            ) { GlanceText(stringResource(button.labelRes)) }
             if (notice) StatusPill(stringResource(R.string.theme_phone_no_reply), HudTone.WARN, modifier = Modifier.align(Alignment.Center))
         }
     }
@@ -283,7 +277,7 @@ private fun ThemeList(themes: List<ThemeTokens>, state: WatchHudUiState, isRound
         TransformingLazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
             item {
                 ListHeader(modifier = Modifier.transformedHeight(this, spec), transformation = SurfaceTransformation(spec)) {
-                    Text(stringResource(R.string.theme_list_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    RowText(stringResource(R.string.theme_list_title), TextAlign.Center)
                 }
             }
             items(themes, key = { it.id }) { theme ->
@@ -291,7 +285,7 @@ private fun ThemeList(themes: List<ThemeTokens>, state: WatchHudUiState, isRound
                     selected = theme.id == state.themeKey,
                     onSelect = { onPick(themes.indexOf(theme)) },
                     icon = { ThemeIcon(theme, state, isRound) },
-                    label = { Text(theme.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { RowText(theme.label) },
                     transformation = SurfaceTransformation(spec),
                     modifier = Modifier.transformedHeight(this, spec).fillMaxWidth(),
                 )

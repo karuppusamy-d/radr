@@ -38,7 +38,7 @@
 
     <!-- Search and Save Place dialog -->
     <string name="explore_search_stop_placeholder">நிறுத்தத்தைத் தேடு\u2026</string>
-    <string name="explore_search_places_placeholder">இடங்கள், முகவரிகள், முக்கிய இடங்கள் தேடு\u2026</string>
+    <string name="explore_search_places_placeholder">இடங்கள், முகவரிகளைத் தேடு\u2026</string>
     <string name="explore_chip_home_named">வீடு: %1$s</string>
     <string name="explore_chip_set_home">வீட்டை அமை</string>
     <string name="explore_chip_work_named">பணி: %1$s</string>
@@ -209,7 +209,7 @@
     <string name="map_layers_preset_daylight">பகல்நேரம்</string>
     <string name="map_layers_source_auto">தானியங்கி</string>
     <string name="map_layers_source_auto_detail">பதிவிறக்கிய பகுதிகள், பிறகு OpenFreeMap</string>
-    <string name="map_layers_source_custom_pmtiles">தனிப்பயன் .pmtiles</string>
+    <string name="map_layers_source_custom_pmtiles">தனிப்பயன் PMTiles</string>
     <string name="map_layers_source_tile_server">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="map_layers_source_subtitle">%1$s: %2$s</string>
     <string name="map_layers_3d_buildings">3D கட்டிடங்கள்</string>
@@ -257,7 +257,7 @@
 
     <!-- Active ride, battery saver, and locked ride -->
     <string name="ride_state_starting">தொடங்குகிறது\u2026</string>
-    <string name="ride_state_gps_lost">GPS சிக்னல் துண்டிக்கப்பட்டது</string>
+    <string name="ride_state_gps_lost">GPS சிக்னல் இல்லை</string>
     <string name="ride_state_off_route">வழித்தடம் மாறிவிட்டது</string>
     <string name="ride_state_rerouting">புதிய வழித்தடம்\u2026</string>
     <string name="ride_state_arrived">சேர்ந்துவிட்டீர்கள்</string>

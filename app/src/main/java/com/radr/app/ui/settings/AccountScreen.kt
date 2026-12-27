@@ -10,15 +10,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -66,9 +67,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,6 +84,11 @@ import com.radr.app.data.account.PendingEmailVerification
 import com.radr.app.data.account.SyncScope
 import com.radr.app.ui.PasswordResetUiState
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.ChoiceGroup
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.app.ui.resolvePasswordResetResendEmail
 import com.radr.app.ui.components.AvatarBadge
 import com.radr.app.ui.components.GroupDivider
@@ -175,12 +179,12 @@ fun AccountScreen(
                     SyncBadge(badge, if (synced) SyncTone.OK else SyncTone.QUEUED, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.onSyncNow, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(if (account.lastSyncEpochMs != null) R.string.account_sync_now else R.string.account_sync))
+            FitRow {
+                Button(onClick = actions.onSyncNow, enabled = !busy, contentPadding = FitButtonPadding) {
+                    ButtonLabel(stringResource(if (account.lastSyncEpochMs != null) R.string.account_sync_now else R.string.account_sync))
                 }
-                OutlinedButton(onClick = actions.onSignOut, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.account_sign_out))
+                OutlinedButton(onClick = actions.onSignOut, contentPadding = FitButtonPadding) {
+                    ButtonLabel(stringResource(R.string.account_sign_out))
                 }
             }
             if (account.onlineSessionEnded) {
@@ -255,16 +259,13 @@ private fun SignedOutAccount(
 ) {
     SurfaceGroup {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextWithTrailing(
+                trailing = { SyncBadge(stringResource(if (isGuest) R.string.account_badge_guest else R.string.account_badge_local_only), SyncTone.GUEST) },
+            ) {
                 Text(
                     stringResource(if (isGuest) R.string.account_guest_mode_active else R.string.account_local_first_riding),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                SyncBadge(
-                    stringResource(if (isGuest) R.string.account_badge_guest else R.string.account_badge_local_only),
-                    SyncTone.GUEST,
                 )
             }
             Text(
@@ -303,9 +304,9 @@ private fun SignedOutAccount(
             enabled = !busy,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp),
         ) {
-            Text(stringResource(R.string.account_continue_as_guest), fontWeight = FontWeight.SemiBold)
+            ButtonLabel(stringResource(R.string.account_continue_as_guest))
         }
     }
 }
@@ -371,7 +372,7 @@ fun AuthGateScreen(
                         onClick = onContinueAsGuest,
                         enabled = !busy,
                     ) {
-                        Text(stringResource(R.string.auth_skip_for_now), fontWeight = FontWeight.SemiBold)
+                        ButtonLabel(stringResource(R.string.auth_skip_for_now))
                     }
                 }
 
@@ -453,9 +454,9 @@ fun AuthGateScreen(
                     enabled = !busy,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .heightIn(min = 48.dp),
                 ) {
-                    Text(stringResource(R.string.account_continue_as_guest), fontWeight = FontWeight.SemiBold)
+                    ButtonLabel(stringResource(R.string.account_continue_as_guest))
                 }
 
                 Row(
@@ -628,31 +629,23 @@ private fun EmailVerificationCard(
                 enabled = !busy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.auth_checking), fontWeight = FontWeight.SemiBold)
+                    ButtonLabel(stringResource(R.string.auth_checking))
                 } else {
-                    Text(stringResource(R.string.auth_ive_verified), fontWeight = FontWeight.SemiBold)
+                    ButtonLabel(stringResource(R.string.auth_ive_verified))
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                FilledTonalButton(
-                    onClick = onResend,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.auth_resend_email))
+            FitRow {
+                FilledTonalButton(onClick = onResend, enabled = !busy, contentPadding = FitButtonPadding) {
+                    ButtonLabel(stringResource(R.string.auth_resend_email))
                 }
-                OutlinedButton(
-                    onClick = onCancel,
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.auth_use_another))
+                OutlinedButton(onClick = onCancel, enabled = !busy, contentPadding = FitButtonPadding) {
+                    ButtonLabel(stringResource(R.string.auth_use_another))
                 }
             }
 
@@ -790,18 +783,18 @@ private fun InAppPasswordResetCard(
                     enabled = !busy && email.isNotBlank(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .heightIn(min = 52.dp),
                 ) {
                     if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.auth_sending), fontWeight = FontWeight.SemiBold)
+                        ButtonLabel(stringResource(R.string.auth_sending))
                     } else {
-                        Text(stringResource(R.string.auth_send_reset_email), fontWeight = FontWeight.SemiBold)
+                        ButtonLabel(stringResource(R.string.auth_send_reset_email))
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { enterCodeManually = true }, enabled = !busy) {
                         Text(stringResource(R.string.auth_have_reset_code))
                     }
@@ -887,18 +880,18 @@ private fun InAppPasswordResetCard(
                     enabled = canConfirm,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .heightIn(min = 52.dp),
                 ) {
                     if (busy) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.auth_updating_password), fontWeight = FontWeight.SemiBold)
+                        ButtonLabel(stringResource(R.string.auth_updating_password))
                     } else {
-                        Text(stringResource(R.string.auth_update_password), fontWeight = FontWeight.SemiBold)
+                        ButtonLabel(stringResource(R.string.auth_update_password))
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (resendTargetEmail.isNotBlank()) {
                         TextButton(onClick = { onSendResetEmail(resendTargetEmail) }, enabled = !busy) {
                             Text(stringResource(R.string.auth_resend_email))
@@ -932,12 +925,12 @@ private fun GoogleSignInButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -1177,7 +1170,7 @@ private fun FirebaseEmailPasswordCard(
                 enabled = canSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 if (busy) {
                     CircularProgressIndicator(
@@ -1186,15 +1179,9 @@ private fun FirebaseEmailPasswordCard(
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        stringResource(if (createMode) R.string.auth_creating_account else R.string.auth_signing_in),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    ButtonLabel(stringResource(if (createMode) R.string.auth_creating_account else R.string.auth_signing_in))
                 } else {
-                    Text(
-                        stringResource(if (createMode) R.string.auth_create_account else R.string.auth_sign_in),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    ButtonLabel(stringResource(if (createMode) R.string.auth_create_account else R.string.auth_sign_in))
                 }
             }
 
@@ -1245,58 +1232,12 @@ private fun AuthModeSwitcher(
     createMode: Boolean,
     onSelect: (Boolean) -> Unit,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            AuthModeTab(
-                label = stringResource(R.string.auth_sign_in),
-                selected = !createMode,
-                onClick = { onSelect(false) },
-                modifier = Modifier.weight(1f),
-            )
-            AuthModeTab(
-                label = stringResource(R.string.auth_create_account),
-                selected = createMode,
-                onClick = { onSelect(true) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthModeTab(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val bg = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
-    val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier = modifier
-            .height(40.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(bg)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = fg,
-        )
-    }
+    ChoiceGroup(
+        options = listOf(false, true),
+        selected = createMode,
+        onSelect = onSelect,
+        label = { create -> stringResource(if (create) R.string.auth_create_account else R.string.auth_sign_in) },
+    )
 }
 
 @Composable

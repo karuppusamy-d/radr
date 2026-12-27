@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.map.catalog.RegionCatalogEntry
@@ -49,6 +49,9 @@ import com.radr.app.data.map.download.MapDownloadPrompt
 import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.download.RegionDownloadStatus
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
 
 data class MapPromptActions(
     val onDownload: (RegionCatalogEntry) -> Unit = {},
@@ -84,24 +87,21 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
             if (single != null) stringResource(R.string.map_prompt_offer_title_single, single.displayName)
             else stringResource(R.string.map_prompt_offer_title_multiple),
         )
-        CardBody(stringResource(R.string.map_prompt_offer_body))
-        if (single != null) {
-            CardBody(sizeLine(context, single))
-        } else {
-            // Large text or many matches must not push the buttons off the screen.
-            Column(
-                modifier = Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                entries.forEach { entry -> RegionChoice(entry, selected = entry == picked, onSelect = { pickedId = entry.regionId }) }
+        // Large text or many matches must not push the buttons off the screen.
+        Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CardBody(stringResource(R.string.map_prompt_offer_body))
+            if (single != null) {
+                CardBody(sizeLine(context, single))
+            } else {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    entries.forEach { entry -> RegionChoice(entry, selected = entry == picked, onSelect = { pickedId = entry.regionId }) }
+                }
             }
         }
-        Button(onClick = { picked?.let(actions.onDownload) }, enabled = picked != null, modifier = Modifier.fillMaxWidth()) {
-            Text(
+        Button(onClick = { picked?.let(actions.onDownload) }, enabled = picked != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            ButtonLabel(
                 if (picked != null) stringResource(R.string.map_prompt_action_download_region, picked.displayName)
                 else stringResource(R.string.map_prompt_action_choose_region),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
@@ -148,13 +148,13 @@ private fun LimitCard(freeRegionQuota: Int, actions: MapPromptActions) {
     BottomCard {
         CardTitle(stringResource(R.string.map_prompt_limit_title))
         CardBody(body)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = actions.onManageMaps, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.map_prompt_action_manage_maps), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitRow {
+            Button(onClick = actions.onManageMaps, contentPadding = FitButtonPadding) {
+                ButtonLabel(stringResource(R.string.map_prompt_action_manage_maps))
             }
             actions.onOpenPlans?.let { open ->
-                OutlinedButton(onClick = open, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.map_prompt_action_see_pro), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OutlinedButton(onClick = open, contentPadding = FitButtonPadding) {
+                    ButtonLabel(stringResource(R.string.map_prompt_action_see_pro))
                 }
             }
         }
@@ -175,16 +175,16 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
         } else {
             LinearProgressIndicator(progress = { progress.progressFraction }, modifier = barModifier, drawStopIndicator = {})
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(onClick = { actions.onCancelDownload(progress.regionId) }) {
-                Text(stringResource(R.string.explore_action_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ButtonLabel(stringResource(R.string.explore_action_cancel))
             }
             FilledTonalButton(onClick = { actions.onHideDownload(progress.regionId) }) {
-                Text(stringResource(R.string.map_prompt_action_hide), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ButtonLabel(stringResource(R.string.map_prompt_action_hide))
             }
             if (stopped) {
                 Button(onClick = { actions.onResumeDownload(progress.regionId) }) {
-                    Text(stringResource(R.string.explore_action_resume), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ButtonLabel(stringResource(R.string.explore_action_resume))
                 }
             }
         }
@@ -193,12 +193,12 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
 
 @Composable
 private fun ReminderButtons(actions: MapPromptActions) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = actions.onNotNow, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.map_prompt_action_not_now), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FitRow {
+        FilledTonalButton(onClick = actions.onNotNow, contentPadding = FitButtonPadding) {
+            ButtonLabel(stringResource(R.string.map_prompt_action_not_now))
         }
-        TextButton(onClick = actions.onNeverAsk, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.map_prompt_action_dont_remind), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = actions.onNeverAsk, contentPadding = FitButtonPadding) {
+            ButtonLabel(stringResource(R.string.map_prompt_action_dont_remind))
         }
     }
 }
