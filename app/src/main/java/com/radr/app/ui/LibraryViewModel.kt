@@ -23,6 +23,8 @@ import com.radr.app.data.gpx.GpxDocument
 import com.radr.app.data.gpx.placesToSave
 import com.radr.app.data.gpx.title
 import com.radr.app.data.gpx.trip
+import com.radr.app.data.packing.PackingListStore
+import com.radr.app.data.packing.PackingLists
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPinsStore
@@ -84,6 +86,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val rides: StateFlow<List<RideLogEntry>> = container.rideLog.entries
     val ridesDroppedThrough: StateFlow<Long?> = container.rideLog.droppedThroughEpochMs
+    val packingLists: StateFlow<PackingLists> = container.packingLists.lists
     val account: StateFlow<AccountState> = container.account.state.stateIn(viewModelScope, SharingStarted.Eagerly, AccountState())
     val accountLoaded: StateFlow<Boolean> = container.account.state.map { true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -183,6 +186,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         notify(localized().getString(if (saved) R.string.journal_saved else R.string.journal_save_failed))
         if (saved) onSaved()
     }
+
+    fun editPacking(edit: suspend PackingListStore.() -> Unit) = guarded(R.string.packing_save_failed) { container.packingLists.edit() }
 
     fun removeRide(id: String) = guarded(R.string.lib_err_remove_ride) { container.rideLog.remove(id) }
 

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,7 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,9 +43,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
+import com.radr.app.data.packing.PackingKind
+import com.radr.app.data.packing.PackingLists
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPlaceList
@@ -64,7 +68,7 @@ import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.UnitSystem
 import java.util.Locale
 
-enum class SavedTab(@StringRes val titleRes: Int) { PLACES(R.string.saved_tab_places), RIDES(R.string.saved_tab_rides) }
+enum class SavedTab(@StringRes val titleRes: Int) { PLACES(R.string.saved_tab_places), RIDES(R.string.saved_tab_rides), TRIPS(R.string.saved_tab_trips) }
 
 data class SavedActions(
     val onTab: (SavedTab) -> Unit,
@@ -83,6 +87,7 @@ data class SavedActions(
     // Called once the rider is done with a recap.
     val onRecapSeen: () -> Unit = {},
     val onSaveJournal: (rideId: String, note: String, tags: List<String>, onSaved: () -> Unit) -> Unit = { _, _, _, _ -> },
+    val packing: PackingActions = PackingActions(),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +105,7 @@ fun SavedScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     ridesDroppedThrough: Long? = null,
+    packingLists: PackingLists = PackingLists(),
     // While moving on a ride, nothing new opens. A page that is already open stays readable.
     locked: Boolean = false,
 ) {
@@ -134,14 +140,23 @@ fun SavedScreen(
         )
         return
     }
+    var packingKind by rememberSaveable { mutableStateOf<PackingKind?>(null) }
+    packingKind?.let { kind ->
+        PackingListPage(kind, packingLists.of(kind), locked, contentPadding, actions.packing, onBack = { packingKind = null }, modifier = modifier)
+        return
+    }
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.saved_title), fontWeight = FontWeight.SemiBold) },
             actions = { TextButton(onClick = actions.onOpenAccount) { Text(syncLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         )
-        PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-            SavedTab.entries.forEach { t ->
-                Tab(selected = t == tab, onClick = { actions.onTab(t) }, text = { Text(stringResource(t.titleRes)) })
+        // Equal tabs that fill the width, and scroll only when large text needs more room.
+        BoxWithConstraints {
+            PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 0.dp, minTabWidth = maxWidth / SavedTab.entries.size) {
+                SavedTab.entries.forEach { t ->
+                    // The tab centers its label. Centering inside the unbounded width of a scrolling row would round the line edges by many pixels.
+                    Tab(selected = t == tab, onClick = { actions.onTab(t) }, text = { Text(stringResource(t.titleRes), textAlign = TextAlign.Start) })
+                }
             }
         }
         Column(
@@ -154,6 +169,7 @@ fun SavedScreen(
             when (tab) {
                 SavedTab.PLACES -> PlacesTab(pins, placeLists, homePin, workPin, actions)
                 SavedTab.RIDES -> RidesTab(rides, units, locked, actions, chosenTag, onTag = { chosenTag = it }, onOpenRecap = { showRecap = true }, onOpenJournal = { journalRideId = it })
+                SavedTab.TRIPS -> TripsTab(packingLists, locked, onOpenPacking = { packingKind = it })
             }
         }
     }
@@ -437,6 +453,26 @@ internal fun ManagePlaceDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.explore_action_done)) }
         },
     )
+}
+
+@Composable
+private fun TripsTab(packingLists: PackingLists, locked: Boolean, onOpenPacking: (PackingKind) -> Unit) {
+    SectionHeading(stringResource(R.string.packing_section))
+    SurfaceGroup {
+        PackingKind.entries.forEachIndexed { index, kind ->
+            if (index > 0) GroupDivider()
+            RadrListItem(
+                title = stringResource(kind.titleRes),
+                subtitle = lockedOr(locked, packingProgress(packingLists.of(kind))),
+                leadingIcon = when (kind) {
+                    PackingKind.CYCLING -> RadrIcons.Bicycle
+                    PackingKind.COMMUTING -> RadrIcons.Briefcase
+                    PackingKind.TOURING -> RadrIcons.Motorcycle
+                },
+                onClick = { onOpenPacking(kind) }.takeUnless { locked },
+            )
+        }
+    }
 }
 
 internal fun rideSubtitle(context: Context, ride: RideLogEntry, units: UnitSystem): String = context.getString(

@@ -28,6 +28,9 @@ import com.radr.app.data.navigation.NearbyResult
 import com.radr.app.data.navigation.LineOffset
 import com.radr.app.data.navigation.PersistedActiveRoute
 import com.radr.app.data.navigation.ReplayNavigationEngine
+import com.radr.app.data.packing.PackingItem
+import com.radr.app.data.packing.PackingKind
+import com.radr.app.data.packing.PackingListStore
 import com.radr.app.data.pins.PinRole
 import com.radr.app.data.pins.SavedPin
 import com.radr.app.data.pins.SavedPlaceList
@@ -104,6 +107,10 @@ import com.radr.app.ui.ride.LockedRideActions
 import com.radr.app.ui.saved.CreateListDialog
 import com.radr.app.ui.saved.ManagePlaceDialog
 import com.radr.app.ui.saved.DiscardChangesDialog
+import com.radr.app.ui.saved.EditPackingItemDialog
+import com.radr.app.ui.saved.PackingActions
+import com.radr.app.ui.saved.PackingListPage
+import com.radr.app.ui.saved.ResetPackingListDialog
 import com.radr.app.ui.saved.RideJournalPage
 import com.radr.app.ui.saved.RideRecapPage
 import com.radr.app.ui.saved.SavedActions
@@ -326,6 +333,12 @@ internal val SCREENS: List<Screen> = buildList {
     screen("saved: rides by tag") {
         SavedScreen(SavedTab.RIDES, emptyList(), lists, null, null, listOf(RideLogEntry("r", 0L, 3_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach", tags = listOf("Rain"))), UnitSystem.METRIC, "OK", savedActions, PaddingValues())
     }
+    for (kind in PackingKind.entries) screen("saved: packing $kind") { PackingListPage(kind, kind.original, false, PaddingValues(), PackingActions(), {}) }
+    screen("saved: packing, locked") { PackingListPage(PackingKind.CYCLING, PackingKind.CYCLING.original, true, PaddingValues(), PackingActions(), {}) }
+    screen("saved: packing, empty") { PackingListPage(PackingKind.CYCLING, emptyList(), false, PaddingValues(), PackingActions(), {}) }
+    screen("saved: packing, full") { PackingListPage(PackingKind.CYCLING, List(PackingListStore.MAX_ITEMS) { PackingItem("$it", "Tent") }, false, PaddingValues(), PackingActions(), {}) }
+    screen("packing: edit item", deviceOnly = true) { EditPackingItemDialog("Tent", {}, {}, {}) }
+    screen("packing: reset") { ResetPackingListDialog({}, {}) }
     screen("leave without saving") { DiscardChangesDialog({}, {}) }
     screen("saved: recap") {
         val ride = RideLogEntry("r", 1_780_000_000_000L, 1_780_003_600_000L, 42_000, 3_600, RiderProfile.MOTORCYCLE, "Beach")

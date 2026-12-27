@@ -45,3 +45,15 @@ Every ride in Saved > Ride Log opens a journal page for notes and tags. Once a r
 - **Tags**: up to 10 per ride and 24 characters each. A leading `#` and extra spaces are removed, and upper and lower case make no difference. A tag still in the text field is saved too. Notes hold up to 2000 characters.
 - **Leaving**: a page with unsaved changes asks before it closes.
 - **Riding lock**: while moving on a ride no journal opens. One that is already open stays readable, but its fields and Save are locked.
+
+## Packing lists
+
+Saved > Trips has three packing lists: cycling, commuting and touring. Each starts with a short set of suggestions that the rider can tick, rename, delete or add to. "Uncheck all" prepares a list for the next ride, and "Reset list" brings back the original items after a question.
+
+- **Storage**: `PackingListStore` writes `packing_lists.json` and holds only the lists the rider changed. Suggested items are stored by name of the suggestion, so they follow the app language until they are renamed.
+- **Limits**: 100 items per list and 60 characters per item.
+- **Riding lock**: while moving on a ride no list opens. One that is already open stays readable, but nothing on it can be changed.
+
+## Data on the phone
+
+The ride journal is part of `ride_log.json`; packing lists have `packing_lists.json`. All of these are in the private storage of the app and are never uploaded by Radr. Android's own backup covers them like the existing ride log and saved places, when the rider has it switched on.

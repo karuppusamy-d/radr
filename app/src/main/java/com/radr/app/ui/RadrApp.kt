@@ -79,6 +79,7 @@ import com.radr.app.ui.ride.BatterySaverPolicy
 import com.radr.app.ui.ride.BatterySaverPromptDialog
 import com.radr.app.ui.ride.BatterySaverTone
 import com.radr.app.ui.ride.BrightTurnLatch
+import com.radr.app.ui.saved.PackingActions
 import com.radr.app.ui.saved.SavedActions
 import com.radr.app.ui.saved.SavedScreen
 import com.radr.app.ui.saved.SavedTab
@@ -177,6 +178,7 @@ fun RadrApp(
     val homePin by library.homePin.collectAsStateWithLifecycle()
     val workPin by library.workPin.collectAsStateWithLifecycle()
     val rides by library.rides.collectAsStateWithLifecycle()
+    val packingLists by library.packingLists.collectAsStateWithLifecycle()
     val ridesDroppedThrough by library.ridesDroppedThrough.collectAsStateWithLifecycle()
     val account by library.account.collectAsStateWithLifecycle()
     val accountLoaded by library.accountLoaded.collectAsStateWithLifecycle()
@@ -737,6 +739,15 @@ fun RadrApp(
                                 onRemoveRide = library::removeRide,
                                 onOpenAccount = { openSettings(SettingsSub.ACCOUNT) },
                                 onRecapSeen = app::offerSupport,
+                                packing = PackingActions(
+                                    onAdd = { kind, label -> if (app.mayUseControls()) library.editPacking { add(kind, label) } },
+                                    onRename = { kind, id, label -> if (app.mayUseControls()) library.editPacking { rename(kind, id, label) } },
+                                    onRemove = { kind, id -> if (app.mayUseControls()) library.editPacking { remove(kind, id) } },
+                                    onCheck = { kind, id, checked -> if (app.mayUseControls()) library.editPacking { setChecked(kind, id, checked) } },
+                                    onUncheckAll = { kind -> if (app.mayUseControls()) library.editPacking { uncheckAll(kind) } },
+                                    onReset = { kind -> if (app.mayUseControls()) library.editPacking { reset(kind) } },
+                                    onUsed = app::offerSupport,
+                                ),
                                 onSaveJournal = { id, note, tags, onSaved ->
                                     if (app.mayUseControls()) library.saveJournal(id, note, tags) {
                                         onSaved()
@@ -746,6 +757,7 @@ fun RadrApp(
                             ),
                             contentPadding = innerPadding,
                             ridesDroppedThrough = ridesDroppedThrough,
+                            packingLists = packingLists,
                             locked = motionLocked,
                         )
                         RadrTab.SETTINGS -> SettingsScreen(

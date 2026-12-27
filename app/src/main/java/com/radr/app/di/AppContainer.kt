@@ -39,6 +39,7 @@ import com.radr.app.data.navigation.SqliteGeocoder
 import com.radr.app.data.navigation.StadiaPeliasGeocoder
 import com.radr.app.data.navigation.StadiaValhallaRoutingProvider
 import com.radr.app.data.navigation.ValhallaNativeRoutingProvider
+import com.radr.app.data.packing.PackingListStore
 import com.radr.app.data.pins.SavedPinsStore
 import com.radr.app.data.ridelog.RideLogStore
 import com.radr.app.data.settings.RadrPreferencesRepository
@@ -106,6 +107,7 @@ class AppContainer(
     val offlineRegionStore = OfflineRegionStore(appContext)
     val savedPins = SavedPinsStore(appContext)
     val rideLog = RideLogStore(appContext)
+    val packingLists = PackingListStore(appContext)
 
     @Volatile
     private var latestUnitSystem: UnitSystem = UnitSystem.METRIC
