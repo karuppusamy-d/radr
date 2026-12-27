@@ -91,6 +91,7 @@
     <string name="place_type_convenience">மளிகைக் கடை</string>
     <string name="place_type_motorcycle_repair">மோட்டார்சைக்கிள் பழுதுபார்ப்பு</string>
     <string name="place_type_bicycle_repair">சைக்கிள் பழுதுபார்ப்பு</string>
+    <string name="place_type_bicycle_repair_station">சைக்கிள் பழுதுபார்ப்பு நிலையம்</string>
     <string name="place_type_viewpoint">காட்சி முனை</string>
     <string name="place_type_camp_site">முகாம் தளம்</string>
     <string name="place_type_drinking_water">குடிநீர்</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">காவல் நிலையங்கள்</string>
     <string name="nearby_toilets_label">கழிப்பறைகள்</string>
     <string name="nearby_toilets_plural">கழிப்பறைகள்</string>
+    <string name="nearby_water_label">குடிநீர்</string>
+    <string name="nearby_water_plural">குடிநீர் இடங்கள்</string>
+    <string name="nearby_bike_repair_label">சைக்கிள் பழுது</string>
+    <string name="nearby_bike_repair_plural">சைக்கிள் பழுதுபார்ப்பு நிலையங்கள்</string>
+    <string name="nearby_moto_workshop_label">மோட்டார்சைக்கிள் பட்டறை</string>
+    <string name="nearby_moto_workshop_plural">மோட்டார்சைக்கிள் பட்டறைகள்</string>
     <string name="nearby_error_location_off">அருகிலுள்ள %1$s கண்டறிய இருப்பிடத்தை இயக்கவும்.</string>
     <string name="nearby_error_region_missing">உங்களுக்கு அருகிலுள்ள %1$s கண்டறிய ஆஃப்லைன் வரைபடங்களில் இந்தப் பகுதியைப் பதிவிறக்கவும்.</string>
     <string name="nearby_error_read_failed">நிறுவப்பட்ட வரைபடங்களிலிருந்து %1$s விவரங்களைப் படிக்க முடியவில்லை. பகுதியை மீண்டும் பதிவிறக்க முயற்சிக்கவும்.</string>

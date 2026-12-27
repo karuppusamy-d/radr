@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Tienda de conveniencia</string>
     <string name="place_type_motorcycle_repair">Taller de motos</string>
     <string name="place_type_bicycle_repair">Taller de bicis</string>
+    <string name="place_type_bicycle_repair_station">Punto de reparación de bicis</string>
     <string name="place_type_viewpoint">Mirador</string>
     <string name="place_type_camp_site">Camping</string>
     <string name="place_type_drinking_water">Agua potable</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">comisarías</string>
     <string name="nearby_toilets_label">Aseos</string>
     <string name="nearby_toilets_plural">aseos</string>
+    <string name="nearby_water_label">Agua</string>
+    <string name="nearby_water_plural">fuentes de agua potable</string>
+    <string name="nearby_bike_repair_label">Reparación de bicis</string>
+    <string name="nearby_bike_repair_plural">puntos de reparación de bicis</string>
+    <string name="nearby_moto_workshop_label">Taller de motos</string>
+    <string name="nearby_moto_workshop_plural">talleres de motos</string>
     <string name="nearby_error_location_off">Activa la ubicación para encontrar %1$s cerca.</string>
     <string name="nearby_error_region_missing">Descarga esta región en Mapas sin conexión para buscar %1$s cerca de ti.</string>
     <string name="nearby_error_read_failed">No se pudieron leer %1$s de tus mapas instalados. Prueba a descargar la región de nuevo.</string>

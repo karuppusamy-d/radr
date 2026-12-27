@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Kiosk</string>
     <string name="place_type_motorcycle_repair">Motorradwerkstatt</string>
     <string name="place_type_bicycle_repair">Fahrradwerkstatt</string>
+    <string name="place_type_bicycle_repair_station">Fahrrad-Reparaturstation</string>
     <string name="place_type_viewpoint">Aussichtspunkt</string>
     <string name="place_type_camp_site">Campingplatz</string>
     <string name="place_type_drinking_water">Trinkwasser</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">Polizeiwachen</string>
     <string name="nearby_toilets_label">Toiletten</string>
     <string name="nearby_toilets_plural">Toiletten</string>
+    <string name="nearby_water_label">Wasser</string>
+    <string name="nearby_water_plural">Trinkwasserstellen</string>
+    <string name="nearby_bike_repair_label">Fahrradreparatur</string>
+    <string name="nearby_bike_repair_plural">Fahrrad-Reparaturstationen</string>
+    <string name="nearby_moto_workshop_label">Motorradwerkstatt</string>
+    <string name="nearby_moto_workshop_plural">Motorradwerkstätten</string>
     <string name="nearby_error_location_off">Schalte den Standort ein, um %1$s in der Nähe zu finden.</string>
     <string name="nearby_error_region_missing">Lade diese Region unter Offline-Karten herunter, um %1$s in deiner Nähe zu finden.</string>
     <string name="nearby_error_read_failed">%1$s konnten nicht aus deinen installierten Karten gelesen werden. Lade die Region erneut herunter.</string>

@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Supérette</string>
     <string name="place_type_motorcycle_repair">Réparation moto</string>
     <string name="place_type_bicycle_repair">Réparation vélo</string>
+    <string name="place_type_bicycle_repair_station">Station de réparation vélo</string>
     <string name="place_type_viewpoint">Point de vue</string>
     <string name="place_type_camp_site">Camping</string>
     <string name="place_type_drinking_water">Eau potable</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">postes de police</string>
     <string name="nearby_toilets_label">Toilettes</string>
     <string name="nearby_toilets_plural">toilettes</string>
+    <string name="nearby_water_label">Eau</string>
+    <string name="nearby_water_plural">points d\'eau potable</string>
+    <string name="nearby_bike_repair_label">Réparation vélo</string>
+    <string name="nearby_bike_repair_plural">stations de réparation vélo</string>
+    <string name="nearby_moto_workshop_label">Atelier moto</string>
+    <string name="nearby_moto_workshop_plural">ateliers moto</string>
     <string name="nearby_error_location_off">Activez la localisation pour trouver les %1$s les plus proches.</string>
     <string name="nearby_error_region_missing">Téléchargez cette région dans Cartes hors ligne pour trouver des %1$s près de vous.</string>
     <string name="nearby_error_read_failed">Impossible de lire les %1$s dans vos cartes installées. Essayez de retélécharger la région.</string>

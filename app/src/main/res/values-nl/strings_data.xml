@@ -91,6 +91,7 @@
     <string name="place_type_convenience">Buurtwinkel</string>
     <string name="place_type_motorcycle_repair">Motorwerkplaats</string>
     <string name="place_type_bicycle_repair">Fietsenmaker</string>
+    <string name="place_type_bicycle_repair_station">Fietsreparatiepunt</string>
     <string name="place_type_viewpoint">Uitzichtpunt</string>
     <string name="place_type_camp_site">Camping</string>
     <string name="place_type_drinking_water">Drinkwater</string>
@@ -121,6 +122,12 @@
     <string name="nearby_police_plural">politiebureaus</string>
     <string name="nearby_toilets_label">Toiletten</string>
     <string name="nearby_toilets_plural">toiletten</string>
+    <string name="nearby_water_label">Water</string>
+    <string name="nearby_water_plural">drinkwaterpunten</string>
+    <string name="nearby_bike_repair_label">Fietsreparatie</string>
+    <string name="nearby_bike_repair_plural">fietsreparatiepunten</string>
+    <string name="nearby_moto_workshop_label">Motorwerkplaats</string>
+    <string name="nearby_moto_workshop_plural">motorwerkplaatsen</string>
     <string name="nearby_error_location_off">Zet locatie aan om de dichtstbijzijnde %1$s te vinden.</string>
     <string name="nearby_error_region_missing">Download deze regio via Offline kaarten om %1$s bij jou in de buurt te vinden.</string>
     <string name="nearby_error_read_failed">Kan %1$s niet lezen uit je geïnstalleerde kaarten. Probeer de regio opnieuw te downloaden.</string>

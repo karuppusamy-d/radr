@@ -16,7 +16,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-// Both are needed in region packs: "health" also holds clinics, and a shop that sells firewood has the kind "fuel" too.
+// Both are needed in region packs: "health" also holds clinics, "vehicle_service" also holds shops that only sell, and a shop that sells firewood has the kind "fuel" too.
 enum class NearbyPlace(
     val category: String,
     val kind: String,
@@ -30,6 +30,9 @@ enum class NearbyPlace(
     HOSPITAL("health", "hospital", "Hospital", "hospitals", R.string.nearby_hospital_label, R.string.nearby_hospital_plural),
     POLICE("emergency", "police", "Police", "police stations", R.string.nearby_police_label, R.string.nearby_police_plural),
     TOILETS("toilets", "toilets", "Toilets", "toilets", R.string.nearby_toilets_label, R.string.nearby_toilets_plural),
+    WATER("drinking_water", "drinking_water", "Water", "drinking water", R.string.nearby_water_label, R.string.nearby_water_plural),
+    BIKE_REPAIR("vehicle_service", "bicycle_repair_station", "Bike repair", "bike repair stations", R.string.nearby_bike_repair_label, R.string.nearby_bike_repair_plural),
+    MOTO_WORKSHOP("vehicle_service", "motorcycle_repair", "Motorcycle workshop", "motorcycle workshops", R.string.nearby_moto_workshop_label, R.string.nearby_moto_workshop_plural),
     ;
 
     fun label(context: Context): String = AppLocales.localizedContext(context).getString(labelRes)
