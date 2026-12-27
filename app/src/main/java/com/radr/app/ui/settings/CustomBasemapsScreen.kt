@@ -22,13 +22,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.settings.BasemapSourceType
 import com.radr.app.data.settings.CURATED_TILE_SERVER_PRESETS
 import com.radr.app.data.settings.CustomBasemapConfig
 import com.radr.app.data.settings.TileServerKind
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
@@ -93,7 +95,7 @@ fun CustomBasemapsContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FilledTonalButton(onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.basemaps_manage_offline))
+                        ButtonLabel(stringResource(R.string.basemaps_manage_offline))
                     }
                 }
             }
@@ -111,13 +113,9 @@ fun CustomBasemapsContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onImportCustomPmtiles, modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.basemaps_import_local_file),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    FitRow(mainActionLast = true) {
+                        FilledTonalButton(onClick = onImportCustomPmtiles, contentPadding = FitButtonPadding) {
+                            ButtonLabel(stringResource(R.string.basemaps_import_local_file))
                         }
                         Button(
                             onClick = {
@@ -129,13 +127,9 @@ fun CustomBasemapsContent(
                                 )
                             },
                             enabled = pmtilesPath.isNotBlank(),
-                            modifier = Modifier.weight(1f),
+                            contentPadding = FitButtonPadding,
                         ) {
-                            Text(
-                                stringResource(R.string.basemaps_apply_pmtiles),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            ButtonLabel(stringResource(R.string.basemaps_apply_pmtiles))
                         }
                     }
                     Text(
@@ -237,7 +231,7 @@ fun CustomBasemapsContent(
                         enabled = tileUrl.trim().startsWith("http://") || tileUrl.trim().startsWith("https://"),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.basemaps_apply_tile_server))
+                        ButtonLabel(stringResource(R.string.basemaps_apply_tile_server))
                     }
                 }
             }

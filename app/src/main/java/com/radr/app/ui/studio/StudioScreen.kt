@@ -2,9 +2,9 @@ package com.radr.app.ui.studio
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,9 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -35,21 +32,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.settings.MapBaseStyle
 import com.radr.app.data.settings.ThemeStudioReducer
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.ui.components.ButtonLabel
+import com.radr.app.ui.components.ChoiceGroup
+import com.radr.app.ui.components.DialogText
+import com.radr.app.ui.components.FitButtonPadding
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.SurfaceGroup
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.app.ui.i18n.labelRes
 import com.radr.core.protocol.ThemeTokens
 import com.radr.core.protocol.WatchHudStyle
@@ -120,7 +124,7 @@ fun StudioScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ThemeGallery(
+internal fun ThemeGallery(
     studio: ThemeStudioState,
     watch: WatchPresence,
     baseStyle: MapBaseStyle,
@@ -197,63 +201,74 @@ private fun ThemeGallery(
                 }
             },
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            ThemeTarget.entries.forEachIndexed { index, item ->
-                SegmentedButton(
-                    selected = target == item,
-                    onClick = { onTarget(item) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeTarget.entries.size),
+        val intro = @Composable { side: Dp ->
+            Column {
+                ChoiceGroup(ThemeTarget.entries, target, onTarget, label = { stringResource(it.labelRes()) }, modifier = Modifier.padding(horizontal = side))
+                ThemeSample(
+                    target,
+                    if (comparing) onDevice else shown,
+                    hudStyle,
+                    tag = if (comparing) stringResource(R.string.studio_in_use_now) else null,
+                    modifier = Modifier.padding(start = side, end = side, top = 10.dp),
+                )
+                TextWithTrailing(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 6.dp),
+                    trailing = if (!view.canCompare) null else {
+                        {
+                            FilterChip(
+                                selected = comparing,
+                                onClick = { wantsCompare = !comparing },
+                                label = {
+                                    Text(
+                                        stringResource(if (comparing) R.string.studio_back_to_preview else R.string.studio_compare_with_current),
+                                    )
+                                },
+                            )
+                        }
+                    },
                 ) {
-                    Text(stringResource(item.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (comparing) onDevice.label else shown.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when {
+                            !comparing -> view.statusText(context, shown)
+                            target == ThemeTarget.WATCH && watch == WatchPresence.AWAY -> stringResource(R.string.studio_last_seen_watch)
+                            target == ThemeTarget.PHONE -> stringResource(R.string.studio_on_phone_now)
+                            else -> stringResource(R.string.studio_on_watch_now)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
-        ThemeSample(
-            target,
-            if (comparing) onDevice else shown,
-            hudStyle,
-            tag = if (comparing) stringResource(R.string.studio_in_use_now) else null,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-        )
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(if (comparing) onDevice.label else shown.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    when {
-                        !comparing -> view.statusText(context, shown)
-                        target == ThemeTarget.WATCH && watch == WatchPresence.AWAY -> stringResource(R.string.studio_last_seen_watch)
-                        target == ThemeTarget.PHONE -> stringResource(R.string.studio_on_phone_now)
-                        else -> stringResource(R.string.studio_on_watch_now)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (view.canCompare) {
-                FilterChip(
-                    selected = comparing,
-                    onClick = { wantsCompare = !comparing },
-                    label = {
-                        Text(
-                            stringResource(if (comparing) R.string.studio_back_to_preview else R.string.studio_compare_with_current),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                )
-            }
-        }
-        key(target) {
-            ThemeGrid(target, studio, hudStyle, shown.id, studio.keyInUse(target, baseStyle), onPick = { onPick(it) }, Modifier.weight(1f), PaddingValues(horizontal = 12.dp, vertical = 4.dp))
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = ::edit, enabled = !comparing, contentPadding = PAIRED_BUTTON_PADDING, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                ButtonLabel(stringResource(R.string.studio_edit_colors), RadrIcons.Edit)
-            }
-            Button(onClick = { actions.onUse(target, shown.id) }, enabled = view.canUse && !comparing, contentPadding = PAIRED_BUTTON_PADDING, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                ButtonLabel(stringResource(view.useLabelRes))
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // On a short phone or with large text the parts above would take the room of the themes, so they scroll with them.
+            // Always counts two rows of buttons: picking a theme changes their labels, which must not change the layout.
+            val roomy = maxHeight >= 414.dp + 190.dp * LocalDensity.current.fontScale
+            Column {
+                if (roomy) intro(16.dp)
+                key(target) {
+                    ThemeGrid(
+                        target,
+                        studio,
+                        hudStyle,
+                        shown.id,
+                        studio.keyInUse(target, baseStyle),
+                        onPick = { onPick(it) },
+                        Modifier.weight(1f),
+                        PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        // The grid already pads 12 of the 16 dp.
+                        intro = if (roomy) null else { { intro(4.dp) } },
+                    )
+                }
+                FitRow(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), mainActionLast = true) {
+                    OutlinedButton(onClick = ::edit, enabled = !comparing, contentPadding = FitButtonPadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                        ButtonLabel(stringResource(R.string.studio_edit_colors), RadrIcons.Edit)
+                    }
+                    Button(onClick = { actions.onUse(target, shown.id) }, enabled = view.canUse && !comparing, contentPadding = FitButtonPadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                        ButtonLabel(stringResource(view.useLabelRes))
+                    }
+                }
             }
         }
     }
@@ -270,7 +285,7 @@ private fun ThemeGallery(
                     ),
                 )
             },
-            text = { Text(stringResource(R.string.studio_max_themes_body)) },
+            text = { DialogText(stringResource(R.string.studio_max_themes_body)) },
             confirmButton = {
                 FilledTonalButton(onClick = { showFull = false }) { Text(stringResource(R.string.studio_back_to_themes)) }
             },

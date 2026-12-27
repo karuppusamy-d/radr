@@ -4,7 +4,7 @@
     <string name="explore_badge_pro" translatable="false">PRO</string>
     <string name="explore_your_location">Your location</string>
     <string name="explore_dropped_pin">Dropped pin</string>
-    <string name="explore_search_pill_placeholder">Search places or tap the map</string>
+    <string name="explore_search_pill_placeholder">Search places</string>
     <string name="explore_cd_open_search">Open search</string>
     <string name="explore_cd_search">Search</string>
     <string name="explore_cd_close_search">Close search</string>

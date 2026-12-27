@@ -2,7 +2,6 @@ package com.radr.app.ui.explore
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.share.OutgoingShare
 import com.radr.app.domain.navigation.GeoPoint
+import com.radr.app.ui.components.FitRow
 import com.radr.app.ui.components.RadrIcons
 
 data class ShareActions(
@@ -81,10 +81,10 @@ internal fun ShareSheet(share: OutgoingShare, here: GeoPoint?, actions: ShareAct
                 }
             }
             SheetButton(stringResource(R.string.share_action_send), RadrIcons.Send, { send(actions.onSend) }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetButton(stringResource(R.string.explore_action_copy), RadrIcons.Copy, { send(actions.onCopy) }, Modifier.weight(1f), primary = false)
+            FitRow {
+                SheetButton(stringResource(R.string.explore_action_copy), RadrIcons.Copy, { send(actions.onCopy) }, primary = false)
                 if (share is OutgoingShare.Trip) {
-                    SheetButton(stringResource(R.string.share_action_gpx_file), RadrIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, Modifier.weight(1f), primary = false)
+                    SheetButton(stringResource(R.string.share_action_gpx_file), RadrIcons.File, { send { actions.onSendGpx(it as OutgoingShare.Trip) } }, primary = false)
                 }
             }
         }

@@ -28,7 +28,7 @@ The map uses three local font sources. Label translations depend on the names av
 Radr keeps `ComponentActivity` and native platform themes on both phone and watch without adding `androidx.appcompat`.
 
 - Both `app/build.gradle.kts` and `wear/build.gradle.kts` set `generateLocaleConfig = true` and restrict `localeFilters` to the ten supported tags. The base language is `unqualifiedResLocale=en` in `src/main/res/resources.properties`. Both app bundles disable language splits with `bundle.language.enableSplit = false` so the phone picker and watch sync can switch languages offline.
-- **Phone (`app/src/main/java/com/radr/app/i18n/AppLocales.kt`)**: On Android 13+ (API 33+), reads and writes `LocaleManager.applicationLocales`, synchronizing with Android System Settings > App Language (guarded so unchanged values do not trigger recreation loops). On API 25-32, stores the override tag synchronously in `SharedPreferences("radr_locale")`, wraps `Activity`/`Service` base contexts via `createConfigurationContext` (`setLocale` + `setLayoutDirection`), updates `RideNotifications` channels, and recreates `MainActivity`. On upgrade to API 33+, a saved override moves to Android once if the platform has no selection. An existing platform selection takes precedence. The Settings language picker scrolls vertically to fit System default and all 10 languages on compact screens. Settings rows allow up to five lines per title and subtitle for longer translations.
+- **Phone (`app/src/main/java/com/radr/app/i18n/AppLocales.kt`)**: On Android 13+ (API 33+), reads and writes `LocaleManager.applicationLocales`, synchronizing with Android System Settings > App Language (guarded so unchanged values do not trigger recreation loops). On API 25-32, stores the override tag synchronously in `SharedPreferences("radr_locale")`, wraps `Activity`/`Service` base contexts via `createConfigurationContext` (`setLocale` + `setLayoutDirection`), updates `RideNotifications` channels, and recreates `MainActivity`. On upgrade to API 33+, a saved override moves to Android once if the platform has no selection. An existing platform selection takes precedence. The Settings language picker scrolls vertically to fit System default and all 10 languages on compact screens. Settings rows wrap their titles and subtitles without a line limit.
 - **Watch sync (`core/protocol` + `wear/src/main/java/com/radr/app/i18n/WatchLocales.kt`)**: `SettingsPayload` carries an optional additive `@SerialName("lang") val languageTag: String? = null` field (`null` = follow watch system locale). `SidecarStatePublisher` mirrors `AppLocales.overrideTag` over `/radr/v1/settings`. `WatchPreferencesRepository` persists `language_tag`, and `WatchLocales.applyFromPhone` applies it via `LocaleManager` on Wear OS 4+ (API 33+) or `SharedPreferences("radr_wear_locale")` + context wrapping + `recreateSignal` on Wear OS 3 (API 30-32).
 - **Live services**: `NavigationService` collects `AppLocales.overrideTag.drop(1)` (for API 25-32) and overrides `onConfigurationChanged` (for API 33+) to refresh notification channel names, TTS locale, `statusSummary`, and the active ongoing notification. A dismissed notification stays hidden until the next stage. The current maneuver and distance are resolved again even before the next GPS update. `WatchNavigationService` refreshes its notification channel and ongoing activity status (using `#s#` + `Status.TextPart` so localized text is never misparsed as template syntax).
 
@@ -61,6 +61,19 @@ Long-lived state exposed from ViewModels and services uses `UiText` (`app/src/ma
 - **Shared theme previews (`:core:hud`)**: `CachedPicture` reads `LocalLayoutDirection` and `LocalLocaleList`, and `HudPicture` accepts `HudSampleLabels` inside its cache key so previews redraw immediately on locale or unit changes.
 - **RTL readiness**: `RadrIcons` enables `autoMirror = true` only on directional UI icons (`Back`, `ChevronRight`, `LogOut`, `Skip`, `Send`, `Directions`) and never on physical turn arrows or map glyphs.
 
+## Layout Rules for Long Labels
+
+A label can be twice as long in Tamil or German as in English. Every language uses the same rules, so a screen changes its arrangement but never cuts, squeezes or breaks a label.
+
+- **Buttons and choices (`ui/components/FitRow.kt`)**: `FitRow` places its items side by side at equal width while every label fits on one line. Otherwise it stacks them at full width, with the main action on top. Items are at least 48 dp high. `ChoiceGroup` uses the same rule for a choice out of a few and replaces Material's segmented buttons, which cut long labels. `TileGrid` picks one to three columns by the longest word. Chips, and buttons in a dialog's button area, wrap with `FlowRow`. Only rows that can grow without limit, such as saved lists and place categories, scroll sideways.
+- **Lists and settings (`ui/components/M3Blocks.kt`)**: titles and subtitles have no line limit. A control moves below the text when it would leave the text too little room. The text of a dialog scrolls (`DialogText`).
+- **Text read at a glance (`GlanceText` on both devices)**: distances, speeds and watch faces have a fixed space, so their text shrinks to fit. `WholeWordSize` in `:core:hud` skips sizes that break a word, which Compose's own auto-size does not. It stops at half the size, so shorten a watch text that gets smaller than 9.5 dp. Do not use it for labels in lists or on phone buttons: those wrap.
+- **Typography (`ui/theme/Type.kt`, `wear/.../theme/Type.kt`)**: Tamil, Hindi, Japanese and Korean have no extra letter spacing. Tamil and Hindi have taller lines for their vowel signs.
+- **Short phones**: fixed parts must leave room for the part that scrolls. In Theme Studio the picture scrolls with the themes when the screen is short or the text is large.
+- **Map search bar**: the text is only "Search places", so it takes one line at normal text size and hides little of the map. Large text may take two.
+- **Watch ride screen**: STOP always stays on the turn-only face. A status such as "Rerouting" takes the place of the speed and arrival line, and with large text also of the road name. The arrow gives up height first. Arrival times leave out AM and PM.
+- **New screens**: use `heightIn(min = ...)` instead of a fixed height around text, avoid `maxLines` on translated text, and add the screen to `ScreenCatalog.kt` or `WatchScreens.kt`.
+
 ## Non-Translatable Terms
 
 Never translate `Radr`, `Radr Pro`, `PRO`, `Google`, `Google Play`, `Wear OS`, `Firebase`, `Android`, `Bluetooth`, `Chase Radar`, `GPS`, `GPX`, `PMTiles`, `.pmtiles`, `XYZ`, `TileJSON`, `OLED`, `HUD`, `TTS`, `Wi-Fi`, `5G`, `SHA-256`, built-in theme proper names (`Atlas Day`, `Atlas Night`, `Dusk Slate`, `Phosphor`, `Voltage`, `Synthwave`, `Wireframe`, `Pit Lane`, `Lapis`, `Deep Sweep`, `Wet Asphalt`, `Moonless`), or license/attribution identifiers (`OpenFreeMap (c) OpenMapTiles Data from OpenStreetMap`, `OpenStreetMap`, `OpenMapTiles`, `OpenTopoMap`, `Protomaps`, `MapLibre`, `Ferrostar`, `Valhalla`, `Pelias`, `Noto Sans`, `ODbL`, `BSD-2-Clause`, `BSD-3-Clause`, `SIL Open Font License 1.1`, `CC-BY-SA`). Built-in theme inspiration taglines are localized via `SettingsLabels.kt`.
@@ -74,7 +87,7 @@ To add another language (for example Portuguese `pt`, additional Indic scripts, 
 3. Add trip-share patterns, dropped-pin sentinels, placeholder names (`TripShare.kt`, `TripStops.kt`, `SharedLocationParser.kt`), and offline category keywords (`SearchText.kt`).
 4. For additional complex scripts, bundle SIL OFL TrueType fonts under `app/src/main/assets/fonts/` and add `font-faces` entries with matching `unicode-range` blocks in `OfflineMapStyleBuilder.kt`.
 5. For RTL locales, test full layout mirroring (`RadrIcons` already restricts `autoMirror = true` to directional UI icons and keeps turn arrows unmirrored).
-6. Extend `TranslationParityTest`, `AppLocalesTest`, `WatchLocalesTest`, and `SearchTextTest`, then run unit tests and `lint`.
+6. Extend `TranslationParityTest`, `AppLocalesTest`, `WatchLocalesTest`, and `SearchTextTest`, add the tag to `WatchTextFitTest` and `WatchTextFitDeviceTest`, then run unit tests and `lint`. `TextFitTest` fails for every label that does not fit.
 
 ## Testing
 
@@ -85,3 +98,16 @@ Gradle caches the API 32 and 36 Robolectric runtimes via `gradle/robolectric.gra
 - `app/src/test/java/com/radr/app/map/OfflineMapStyleBuilderTest.kt` checks bundled glyph PBF ranges and `font-faces` Devanagari/Tamil TrueType assets.
 - `wear/src/test/java/com/radr/app/i18n/WatchLocalesTest.kt` covers `WatchLocales` (all 10 tags), `HudFormatters`, `WatchScreenMode`, `ThemeButton`, and `WatchNavigationService` status specs on pure JVM.
 - `offline-valhalla/src/test/java/com/radr/offline/valhalla/search/SearchTextTest.kt` verifies diacritic-folded Latin (`de`, `fr`, `es`, `it`, `nl`) and native-script (`ja`, `ko`, `ta`, `hi`) category keywords.
+
+### Text fit
+
+`TextFitTest` (`:app`) and `WatchTextFitTest` (`:wear`) draw the screens of `ScreenCatalog.kt` and `WatchScreens.kt` in all 10 languages, at normal and large text size. The phone is 360 dp wide, once tall enough for every row and once 560 dp high. Watch faces are drawn on a 192 dp round watch, and watch lists on a taller one. They fail when a text is cut, cropped, split inside a word or pushed off the screen, or when a scrolling part has no room. On a watch face they also fail when a text reaches past the round edge, is too small, or is under the clock. Both run with the unit tests.
+
+`TextFitDeviceTest` and `WatchTextFitDeviceTest` repeat the check with the fonts and dialog sizes of a real device, without the watch lists, so run them before a release and after changing a dialog. They have found squeezed dialog buttons that the unit tests missed. For example, on an emulator with the app and test APKs installed:
+
+```bash
+adb shell settings put system font_scale 1.3
+adb shell am instrument -w -e pictures true -e class 'com.radr.app.layout.TextFitDeviceTest#everyLabelIsReadable[ta]' com.radr.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+With `pictures true` they also save a picture of each screen under the app's external files, in `layouts/<language>/`.

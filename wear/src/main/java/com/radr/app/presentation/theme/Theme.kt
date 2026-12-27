@@ -3,6 +3,7 @@ package com.radr.app.presentation.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import com.radr.core.hud.AmbientInk
@@ -61,5 +62,7 @@ fun RadrWearTheme(
     content: @Composable () -> Unit,
 ) {
     val scheme = remember(tokens.hudAccent, ambient) { radrWearColorScheme(tokens, ambient) }
-    MaterialTheme(colorScheme = scheme, content = content)
+    val language = LocalConfiguration.current.locales[0].language
+    val typography = remember(language) { radrWearTypography(language) }
+    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }

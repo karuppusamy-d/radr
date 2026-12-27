@@ -172,7 +172,7 @@ internal fun StopEditor(
             if (draft.canAdd) {
                 TextButton(onClick = onAdd, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(RadrIcons.Plus, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.place_action_add_stop), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                    Text(stringResource(R.string.place_action_add_stop), modifier = Modifier.padding(start = 10.dp))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 8.dp)) {
@@ -187,7 +187,7 @@ internal fun StopEditor(
                     modifier = Modifier.weight(1f),
                 )
                 Button(onClick = onDone, enabled = finding == null, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.explore_action_done), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.explore_action_done))
                 }
             }
         }

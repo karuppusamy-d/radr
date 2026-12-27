@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">Tu ubicación</string>
     <string name="explore_dropped_pin">Marcador colocado</string>
-    <string name="explore_search_pill_placeholder">Busca lugares o toca el mapa</string>
+    <string name="explore_search_pill_placeholder">Buscar lugares</string>
     <string name="explore_cd_open_search">Abrir búsqueda</string>
     <string name="explore_cd_search">Buscar</string>
     <string name="explore_cd_close_search">Cerrar búsqueda</string>

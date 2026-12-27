@@ -51,7 +51,7 @@
 
     <string name="basemap_source_automatic_title">Automatisch</string>
     <string name="basemap_source_automatic_desc">Je gedownloade regio\'s, en overal elders online via OpenFreeMap</string>
-    <string name="basemap_source_custom_pmtiles_title">Aangepaste .pmtiles</string>
+    <string name="basemap_source_custom_pmtiles_title">Aangepaste PMTiles</string>
     <string name="basemap_source_custom_pmtiles_desc">Lokaal of extern Protomaps .pmtiles-archief</string>
     <string name="basemap_source_tile_server_title">Aangepaste tileserver</string>
     <string name="basemap_source_tile_server_desc">Vector style JSON, TileJSON of XYZ-rastertegel-URL</string>
@@ -129,7 +129,7 @@
         <item quantity="other">%1$d regio\'s gedownload, samen gebruikt</item>
     </plurals>
     <string name="settings_basemap_auto_subtitle">Automatisch: gedownloade regio\'s, daarna OpenFreeMap</string>
-    <string name="settings_basemap_custom_pmtiles_subtitle">Aangepaste .pmtiles</string>
+    <string name="settings_basemap_custom_pmtiles_subtitle">Aangepaste PMTiles</string>
     <string name="settings_basemap_tile_server_fallback">Aangepaste tileserver</string>
     <string name="settings_basemap_row_subtitle">%1$s | PMTiles &amp; tileservers</string>
     <string name="settings_theme_studio_subtitle">Telefoon: %1$s | Horloge: %2$s</string>
@@ -228,7 +228,7 @@
     <string name="settings_dev_stat_live_ticks_value">%1$d RPCs</string>
     <string name="settings_dev_stat_snapshots">Permanente snapshots</string>
     <string name="settings_dev_stat_snapshots_value">%1$d DataItems</string>
-    <string name="settings_dev_stat_cloud_events">Cloudsynchronisatie-gebeurtenissen</string>
+    <string name="settings_dev_stat_cloud_events">Cloudsync-gebeurtenissen</string>
     <string name="settings_dev_stat_regions">Gedownloade regio\'s</string>
     <string name="settings_dev_force_resync">Volledige horlogesync forceren</string>
 

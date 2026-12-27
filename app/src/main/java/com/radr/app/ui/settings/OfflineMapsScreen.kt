@@ -7,6 +7,7 @@ import android.os.storage.StorageManager
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import com.radr.app.data.map.download.RegionDownloadProgress
 import com.radr.app.data.map.download.RegionDownloadStatus
 import com.radr.app.i18n.AppLocales
 import com.radr.app.ui.RadrFormat
+import com.radr.app.ui.components.ButtonLabel
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
@@ -171,7 +173,7 @@ fun OfflineMapsContent(
     )
 
     if (!unlimitedDownloads && actions.onOpenPlans != null) {
-        FilledTonalButton(onClick = actions.onOpenPlans) { Text(stringResource(R.string.offline_compare_pro_plans)) }
+        FilledTonalButton(onClick = actions.onOpenPlans) { ButtonLabel(stringResource(R.string.offline_compare_pro_plans)) }
     }
 
     val activeDownloads = state.downloads.values.sortedBy { it.displayName.lowercase(effectiveLocale) }
@@ -255,7 +257,7 @@ fun OfflineMapsContent(
     )
 
     Button(onClick = actions.onImportRegion, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.offline_import_button))
+        ButtonLabel(stringResource(R.string.offline_import_button))
     }
     Text(
         stringResource(R.string.offline_import_note),
@@ -307,7 +309,7 @@ private fun StorageAndPlanCard(
     val context = LocalContext.current
     SurfaceGroup {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.offline_storage_title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (freeBytes > 0) {
@@ -329,7 +331,7 @@ private fun StorageAndPlanCard(
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                 drawStopIndicator = {},
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (unlimitedDownloads) {
                         stringResource(R.string.offline_quota_unlimited)
@@ -445,7 +447,7 @@ private fun DownloadProgressRow(
                 drawStopIndicator = {},
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 stringResource(
                     R.string.offline_bytes_progress,
@@ -514,7 +516,7 @@ private fun RegionalCatalogSection(
     }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        SectionHeading(stringResource(R.string.offline_section_catalog))
+        SectionHeading(stringResource(R.string.offline_section_catalog), Modifier.weight(1f))
         IconButton(onClick = actions.onRefreshCatalog, enabled = !catalogLoading) {
             Icon(
                 RadrIcons.Refresh,

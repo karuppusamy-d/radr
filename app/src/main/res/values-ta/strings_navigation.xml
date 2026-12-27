@@ -37,7 +37,7 @@
     <string name="maneuver_keep_right">வலதுபுறம் செல்லவும்</string>
     <string name="maneuver_fork">பிரிவுப் பாதை</string>
     <string name="maneuver_enter_roundabout">ரவுண்டானாவில் நுழையவும்</string>
-    <string name="maneuver_exit_roundabout">ரவுண்டானாவிலிருந்து வெளியேறவும்</string>
+    <string name="maneuver_exit_roundabout">ரவுண்டானாவை விட்டு வெளியேறவும்</string>
     <string name="maneuver_arrive">சேருமிடம்</string>
     <string name="maneuver_arrive_at_stop">நிறுத்தத்தை அடைதல்</string>
     <string name="maneuver_continue">தொடரவும்</string>
@@ -61,7 +61,7 @@
     <string name="tts_maneuver_straight">நேராகத் தொடரவும்</string>
     <string name="tts_maneuver_uturn">யு-டர்ன் செய்யவும்</string>
     <string name="tts_maneuver_roundabout">ரவுண்டானாவில் நுழையவும்</string>
-    <string name="tts_maneuver_exit_roundabout">ரவுண்டானாவிலிருந்து வெளியேறவும்</string>
+    <string name="tts_maneuver_exit_roundabout">ரவுண்டானாவை விட்டு வெளியேறவும்</string>
     <string name="tts_maneuver_merge">இணையவும்</string>
     <string name="tts_maneuver_merge_left">இடதுபுறம் இணையவும்</string>
     <string name="tts_maneuver_merge_right">வலதுபுறம் இணையவும்</string>

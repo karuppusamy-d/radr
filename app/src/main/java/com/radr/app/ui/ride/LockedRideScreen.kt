@@ -3,8 +3,8 @@ package com.radr.app.ui.ride
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,8 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.radr.app.R
@@ -157,25 +158,16 @@ fun LockedRideScreen(
                 if (!follow) {
                     AttributionPill(attribution)
                 }
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (follow) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            AttributionPill(attribution)
-                        }
-                    } else {
-                        FilledTonalButton(onClick = {
-                            follow = true
-                            recenterRequests += 1
-                        }) { Text(stringResource(R.string.explore_recenter), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    FilledTonalButton(onClick = onEnterBatterySaver, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.ride_action_dim), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.ride_action_unlock), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
+                LockedRideActions(
+                    follow = follow,
+                    attribution = attribution,
+                    onRecenter = {
+                        follow = true
+                        recenterRequests += 1
+                    },
+                    onDim = onEnterBatterySaver,
+                    onUnlock = onUnlock,
+                )
                 ActiveNavSheet(
                     tick = tick,
                     settings = settings,
@@ -183,6 +175,42 @@ fun LockedRideScreen(
                     onEndRide = app::stopRide,
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun LockedRideActions(follow: Boolean, attribution: String, onRecenter: () -> Unit, onDim: () -> Unit, onUnlock: () -> Unit) {
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            Box {
+                if (follow) {
+                    AttributionPill(attribution)
+                } else {
+                    FilledTonalButton(onClick = onRecenter) { Text(stringResource(R.string.explore_recenter)) }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                FilledTonalButton(onClick = onDim, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    Icon(RadrIcons.Moon, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(stringResource(R.string.ride_action_dim))
+                }
+                FilledTonalButton(onClick = onUnlock) { Text(stringResource(R.string.ride_action_unlock)) }
+            }
+        },
+    ) { (left, right), constraints ->
+        val gap = 8.dp.roundToPx()
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val beside = left.maxIntrinsicWidth(Constraints.Infinity) + gap + right.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
+        val start = left.measure(loose)
+        val end = right.measure(loose)
+        val height = if (beside) maxOf(start.height, end.height) else start.height + gap + end.height
+        // Always at the right and at the bottom, so that Unlock stays in one place during a ride.
+        layout(constraints.maxWidth, height) {
+            start.placeRelative(0, if (beside) height - start.height else 0)
+            end.placeRelative(constraints.maxWidth - end.width, height - end.height)
         }
     }
 }

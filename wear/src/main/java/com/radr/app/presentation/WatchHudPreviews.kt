@@ -20,7 +20,7 @@ import com.radr.core.protocol.ThemeCatalog
 import com.radr.core.protocol.WatchHudStyle
 
 // Synthetic Chennai-like block grid so previews exercise roads, water, extruded buildings, and the route ribbon.
-private object PreviewFixtures {
+internal object PreviewFixtures {
     private const val SID = "preview-sid"
     private const val ORIGIN_LAT = 13.0580
     private const val ORIGIN_LON = 80.2540

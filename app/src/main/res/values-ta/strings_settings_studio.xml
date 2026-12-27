@@ -51,7 +51,7 @@
 
     <string name="basemap_source_automatic_title">தானியங்கி</string>
     <string name="basemap_source_automatic_desc">உங்கள் பதிவிறக்கிய பகுதிகள், மற்ற இடங்களில் ஆன்லைனில் OpenFreeMap</string>
-    <string name="basemap_source_custom_pmtiles_title">தனிப்பயன் .pmtiles</string>
+    <string name="basemap_source_custom_pmtiles_title">தனிப்பயன் PMTiles</string>
     <string name="basemap_source_custom_pmtiles_desc">உள்ளூர் அல்லது தொலைநிலை Protomaps .pmtiles தொகுப்பு</string>
     <string name="basemap_source_tile_server_title">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="basemap_source_tile_server_desc">வெக்டர் style JSON, TileJSON அல்லது XYZ ராஸ்டர் டைல் URL</string>
@@ -129,7 +129,7 @@
         <item quantity="other">%1$d பகுதிகள் பதிவிறக்கப்பட்டன, ஒன்றாகப் பயன்படுகின்றன</item>
     </plurals>
     <string name="settings_basemap_auto_subtitle">தானியங்கி: பதிவிறக்கிய பகுதிகள், பிறகு OpenFreeMap</string>
-    <string name="settings_basemap_custom_pmtiles_subtitle">தனிப்பயன் .pmtiles</string>
+    <string name="settings_basemap_custom_pmtiles_subtitle">தனிப்பயன் PMTiles</string>
     <string name="settings_basemap_tile_server_fallback">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="settings_basemap_row_subtitle">%1$s | PMTiles &amp; டைல் சேவையகங்கள்</string>
     <string name="settings_theme_studio_subtitle">ஃபோன்: %1$s | வாட்ச்: %2$s</string>
@@ -291,7 +291,7 @@
     <string name="auth_sending">அனுப்புகிறது\u2026</string>
     <string name="auth_send_reset_email">மீட்டமைப்பு மின்னஞ்சல் அனுப்பு</string>
     <string name="auth_have_reset_code">என்னிடம் மீட்டமைப்பு இணைப்பு/குறியீடு உள்ளது</string>
-    <string name="auth_reset_code_label">மின்னஞ்சலிலிருந்து மீட்டமைப்பு இணைப்பு அல்லது குறியீடு</string>
+    <string name="auth_reset_code_label">மின்னஞ்சலில் வந்த மீட்டமைப்பு இணைப்பு அல்லது குறியீடு</string>
     <string name="auth_reset_code_placeholder">Radr இல் இணைப்பைத் திறக்கவும் அல்லது இங்கே ஒட்டவும்</string>
     <string name="auth_check">சரிபார்</string>
     <string name="auth_new_password_label">புதிய கடவுச்சொல்</string>
@@ -421,7 +421,7 @@
     <string name="studio_use_on_watch">வாட்சில் பயன்படுத்து</string>
     <string name="studio_back_to_preview">முன்னோட்டத்திற்குத் திரும்பு</string>
     <string name="studio_compare_with_current">தற்போதையதுடன் ஒப்பிடு</string>
-    <string name="studio_edit_colors">வண்ணங்களைத் திருத்து</string>
+    <string name="studio_edit_colors">வண்ணம் திருத்து</string>
     <plurals name="studio_max_themes_title">
         <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது</item>
         <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன</item>

@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">현재 위치</string>
     <string name="explore_dropped_pin">지정한 핀</string>
-    <string name="explore_search_pill_placeholder">장소를 검색하거나 지도를 탭하세요</string>
+    <string name="explore_search_pill_placeholder">장소 검색</string>
     <string name="explore_cd_open_search">검색 열기</string>
     <string name="explore_cd_search">검색</string>
     <string name="explore_cd_close_search">검색 닫기</string>

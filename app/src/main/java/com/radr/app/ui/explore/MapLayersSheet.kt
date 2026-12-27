@@ -4,9 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.radr.app.R
 import com.radr.app.data.settings.BasemapSourceType
@@ -64,6 +63,8 @@ import com.radr.app.data.settings.MapOverlay
 import com.radr.app.data.settings.RadrSettings
 import com.radr.app.data.settings.ThemeStudioState
 import com.radr.app.data.settings.ThemeTarget
+import com.radr.app.ui.components.TextWithTrailing
+import com.radr.app.ui.components.TileGrid
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
 import com.radr.app.ui.components.SectionHeading
@@ -195,10 +196,7 @@ private fun LayerList(
         SectionHeading(stringResource(R.string.map_layers_show_on_map), inset)
         val details: List<DetailTile> = listOf(DetailTile(stringResource(R.string.map_layers_detail_3d), RadrIcons.Cube, settings.camera3d, actions.onToggleCamera)) +
             DETAILS.map { (overlay, labelRes, icon) -> DetailTile(stringResource(labelRes), icon, overlay in settings.mapOverlays) { actions.onToggleOverlay(overlay) } }
-        // Three in a row would break "Cycleways" in two once the text is large.
-        details.chunked(if (LocalDensity.current.fontScale > 1.3f) 2 else 3).forEach { row ->
-            Row(inset.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { DetailTileCard(it, Modifier.weight(1f)) } }
-        }
+        TileGrid(inset.fillMaxWidth()) { details.forEach { DetailTileCard(it) } }
         val phoneKey = studio.keyInUse(ThemeTarget.PHONE, settings.mapBaseStyle)
         val phoneLabel = if (phoneKey == null) stringResource(R.string.map_layers_preset_colors) else studio.phoneActiveTokens.label
         ThemeStrip(ThemeTarget.PHONE, stringResource(R.string.map_layers_phone_map), phoneLabel, studio, phoneKey, settings.hudStyle, actions, onShowAll)
@@ -239,24 +237,25 @@ private fun ThemeStrip(
         if (index >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.animateScrollToItem((index - 1).coerceAtLeast(0))
     }
     Column {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeading(title, Modifier.alignByBaseline())
-            Text(
-                status,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).alignByBaseline().semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            TextButton(onClick = { onShowAll(target) }, modifier = Modifier.alignByBaseline()) {
-                Text(stringResource(R.string.map_layers_all_themes, themes.size), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextWithTrailing(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+            trailing = { TextButton(onClick = { onShowAll(target) }) { Text(stringResource(R.string.map_layers_all_themes, themes.size)) } },
+        ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                SectionHeading(title)
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Lines up with the heading, which has the same inset, when it moves to its own line.
+                    modifier = Modifier.padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         }
         LazyRow(state = list, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.selectableGroup()) {
             items(themes, key = { it.id }) { theme ->
                 val chosen = theme.id == active
-                ThemeTile(target, theme, hudStyle, chosen, chosen, { actions.onSelectTheme(target, theme.id) }, Modifier.width(if (target == ThemeTarget.PHONE) 94.dp else 78.dp))
+                ThemeTile(target, theme, hudStyle, chosen, chosen, { actions.onSelectTheme(target, theme.id) }, Modifier.width((if (target == ThemeTarget.PHONE) 94.dp else 78.dp) * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)))
             }
         }
     }
@@ -265,12 +264,12 @@ private fun ThemeStrip(
 @Composable
 private fun MoreMapSettings(settings: RadrSettings, showProBadgeForStudio: Boolean, actions: MapLayerActions) {
     SectionHeading(stringResource(R.string.map_layers_quick_presets), Modifier.padding(horizontal = 16.dp))
-    Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MapLayerPreset.entries.forEach { preset ->
             FilterChip(
                 selected = settings.mapPreset == preset,
                 onClick = { actions.onApplyPreset(preset) },
-                label = { Text(stringResource(preset.localTitleRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(stringResource(preset.localTitleRes())) },
             )
         }
     }
@@ -322,8 +321,6 @@ private fun DetailTileCard(tile: DetailTile, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (tile.on) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

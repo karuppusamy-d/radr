@@ -27,9 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.radr.app.BuildConfig
@@ -67,6 +63,7 @@ import com.radr.app.ui.PhonePermissionState
 import com.radr.app.ui.RadrFormat
 import com.radr.app.ui.WatchLinkStatus
 import com.radr.app.ui.components.AvatarBadge
+import com.radr.app.ui.components.ChoiceGroup
 import com.radr.app.ui.components.GroupDivider
 import com.radr.app.ui.components.RadrIcons
 import com.radr.app.ui.components.RadrListItem
@@ -76,6 +73,7 @@ import com.radr.app.ui.components.SurfaceGroup
 import com.radr.app.ui.components.SwatchDot
 import com.radr.app.ui.components.SyncBadge
 import com.radr.app.ui.components.SyncTone
+import com.radr.app.ui.components.TextWithTrailing
 import com.radr.app.ui.i18n.labelRes
 import com.radr.app.ui.i18n.shortLabelRes
 import com.radr.app.ui.i18n.titleRes
@@ -217,11 +215,8 @@ private fun SettingsRoot(
     val context = LocalContext.current
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
-    // Translated labels can exceed two lines when badges and icons share a compact screen.
-    val settingsTextLines = 5
     SurfaceGroup {
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = account.title,
             subtitle = account.subtitle,
             leading = { AvatarBadge(account.initials, size = 44) },
@@ -231,7 +226,6 @@ private fun SettingsRoot(
         actions.onOpenPlans?.let { open ->
             GroupDivider()
             RadrListItem(
-                maxTextLines = settingsTextLines,
                 title = stringResource(R.string.brand_radr_pro),
                 subtitle = stringResource(R.string.settings_current_plan, diagnostics.planName),
                 leadingIcon = RadrIcons.Star,
@@ -243,7 +237,6 @@ private fun SettingsRoot(
     SectionHeading(stringResource(R.string.settings_section_maps_appearance))
     SurfaceGroup {
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_offline_maps),
             subtitle = if (diagnostics.regionCount == 0) {
                 stringResource(R.string.settings_offline_maps_none)
@@ -262,7 +255,6 @@ private fun SettingsRoot(
             }
         }
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_basemaps),
             subtitle = stringResource(R.string.settings_basemap_row_subtitle, basemapSubtitle),
             leadingIcon = RadrIcons.Globe,
@@ -270,7 +262,6 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_studio),
             subtitle = stringResource(R.string.settings_theme_studio_subtitle, diagnostics.phoneThemeLabel, diagnostics.watchThemeLabel),
             leadingIcon = RadrIcons.Palette,
@@ -303,21 +294,10 @@ private fun SettingsRoot(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                AppThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = settings.themeMode == mode,
-                        onClick = { actions.onThemeMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index, AppThemeMode.entries.size),
-                    ) {
-                        Text(stringResource(mode.titleRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            ChoiceGroup(AppThemeMode.entries, settings.themeMode, actions.onThemeMode, label = { stringResource(it.titleRes()) })
         }
         GroupDivider()
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_seed_color_title),
             subtitle = stringResource(R.string.settings_seed_color_subtitle),
             trailing = {
@@ -334,7 +314,6 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_language_title),
             subtitle = currentLanguage.displayLabel(context),
             leadingIcon = RadrIcons.Globe,
@@ -347,7 +326,6 @@ private fun SettingsRoot(
         val units = stringResource(if (settings.unitSystem == UnitSystem.IMPERIAL) R.string.settings_units_imperial else R.string.settings_units_metric)
         val ttsState = stringResource(if (settings.ttsEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_nav),
             subtitle = stringResource(R.string.settings_nav_subtitle, RadrFormat.profile(context, settings.riderProfile), units, ttsState),
             leadingIcon = RadrIcons.Navigation,
@@ -357,7 +335,6 @@ private fun SettingsRoot(
         val freeRoamNote = stringResource(if (settings.watchFreeRoamMap) R.string.settings_free_roam_on else R.string.settings_free_roam_off)
         val watchName = watchLink.nodeName ?: stringResource(if (watchLink.checked) R.string.settings_watch_none else R.string.settings_watch_checking)
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_watch),
             subtitle = stringResource(R.string.settings_watch_subtitle, RadrFormat.hudStyle(context, settings.hudStyle), freeRoamNote, watchName),
             leadingIcon = RadrIcons.Watch,
@@ -369,7 +346,6 @@ private fun SettingsRoot(
     SurfaceGroup {
         val replayState = stringResource(if (settings.developerReplayEnabled) R.string.common_on else R.string.common_off)
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_developer),
             subtitle = stringResource(R.string.settings_developer_subtitle, replayState),
             leadingIcon = RadrIcons.Code,
@@ -377,7 +353,6 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_safety_notice_title),
             subtitle = stringResource(R.string.settings_safety_notice_subtitle),
             leadingIcon = RadrIcons.Shield,
@@ -385,7 +360,6 @@ private fun SettingsRoot(
         )
         GroupDivider()
         RadrListItem(
-            maxTextLines = settingsTextLines,
             title = stringResource(R.string.settings_sub_attribution),
             subtitle = stringResource(R.string.settings_attribution_subtitle),
             leadingIcon = RadrIcons.Info,
@@ -420,7 +394,7 @@ private fun SettingsRoot(
 }
 
 @Composable
-private fun LanguagePickerDialog(
+internal fun LanguagePickerDialog(
     currentLanguage: AppLanguage,
     onSelect: (AppLanguage) -> Unit,
     onDismiss: () -> Unit,
@@ -574,52 +548,21 @@ private fun NavigationSettings(settings: RadrSettings, actions: SettingsActions)
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                BatterySaverDelay.entries.forEachIndexed { index, delay ->
-                    SegmentedButton(
-                        selected = settings.batterySaverDelay == delay,
-                        onClick = { actions.onBatterySaverDelay(delay) },
-                        shape = SegmentedButtonDefaults.itemShape(index, BatterySaverDelay.entries.size),
-                    ) {
-                        Text(stringResource(delay.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            ChoiceGroup(BatterySaverDelay.entries, settings.batterySaverDelay, actions.onBatterySaverDelay, label = { stringResource(it.labelRes()) })
             Text(
                 text = stringResource(R.string.settings_battery_saver_layout_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                BatterySaverLayout.entries.forEachIndexed { index, layout ->
-                    SegmentedButton(
-                        selected = settings.batterySaverLayout == layout,
-                        onClick = { actions.onBatterySaverLayout(layout) },
-                        shape = SegmentedButtonDefaults.itemShape(index, BatterySaverLayout.entries.size),
-                    ) {
-                        Text(stringResource(layout.shortLabelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            ChoiceGroup(BatterySaverLayout.entries, settings.batterySaverLayout, actions.onBatterySaverLayout, label = { stringResource(it.shortLabelRes()) })
             Text(
                 text = stringResource(R.string.settings_dim_map_motion_label),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                DimMapMotion.entries.forEachIndexed { index, motion ->
-                    SegmentedButton(
-                        selected = settings.dimMapMotion == motion,
-                        onClick = { actions.onDimMapMotion(motion) },
-                        shape = SegmentedButtonDefaults.itemShape(index, DimMapMotion.entries.size),
-                        icon = {},
-                    ) {
-                        Text(stringResource(motion.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            ChoiceGroup(DimMapMotion.entries, settings.dimMapMotion, actions.onDimMapMotion, label = { stringResource(it.labelRes()) })
             Text(
                 text = stringResource(R.string.settings_dim_map_motion_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -637,32 +580,28 @@ private fun WatchSettings(
     actions: SettingsActions,
 ) {
     SurfaceGroup {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        TextWithTrailing(
+            modifier = Modifier.padding(14.dp),
+            trailing = { FilledTonalButton(onClick = actions.onRefreshWatch) { Text(stringResource(R.string.common_refresh)) } },
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = watchLink.nodeName ?: stringResource(
-                        if (watchLink.checked) R.string.settings_watch_disconnected else R.string.settings_watch_checking_long,
-                    ),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(
-                        when {
-                            watchLink.radrConfirmed -> R.string.settings_watch_status_confirmed
-                            watchLink.connected -> R.string.settings_watch_status_paired
-                            else -> R.string.settings_watch_status_install
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (watchLink.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            FilledTonalButton(onClick = actions.onRefreshWatch) { Text(stringResource(R.string.common_refresh)) }
+            Text(
+                text = watchLink.nodeName ?: stringResource(
+                    if (watchLink.checked) R.string.settings_watch_disconnected else R.string.settings_watch_checking_long,
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(
+                    when {
+                        watchLink.radrConfirmed -> R.string.settings_watch_status_confirmed
+                        watchLink.connected -> R.string.settings_watch_status_paired
+                        else -> R.string.settings_watch_status_install
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (watchLink.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 

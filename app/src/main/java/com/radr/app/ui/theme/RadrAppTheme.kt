@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.radr.app.data.settings.AppSeed
 
@@ -158,7 +159,9 @@ fun RadrAppTheme(
 ) {
     val scheme = remember(dark, seed) { radrColorScheme(dark, seed) }
     val extended = remember(dark) { extendedColors(dark) }
+    val language = LocalConfiguration.current.locales[0].language
+    val typography = remember(language) { radrTypography(language) }
     CompositionLocalProvider(LocalRadrColors provides extended) {
-        MaterialTheme(colorScheme = scheme, typography = Typography, shapes = RadrShapes, content = content)
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = RadrShapes, content = content)
     }
 }

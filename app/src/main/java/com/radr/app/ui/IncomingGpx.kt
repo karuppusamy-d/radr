@@ -1,7 +1,8 @@
 package com.radr.app.ui
 
 import android.content.Context
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import com.radr.app.data.gpx.title
 import com.radr.app.data.gpx.trip
 import com.radr.app.domain.navigation.MAX_STOPS
 import com.radr.app.i18n.AppLocales
+import com.radr.app.ui.components.DialogText
 
 // Says what planning this file does, because Radr picks its own roads and never follows a recorded line.
 internal fun gpxSummary(context: Context, trip: GpxTrip, navigating: Boolean, usesTrial: Boolean): String {
@@ -70,7 +72,7 @@ internal fun IncomingGpxHandler(
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(document.title) },
-        text = { Text(gpxSummary(context, trip, navigating, checks.usesTrial)) },
+        text = { DialogText(gpxSummary(context, trip, navigating, checks.usesTrial)) },
         confirmButton = {
             Button(onClick = {
                 onPlan(trip)
@@ -78,7 +80,7 @@ internal fun IncomingGpxHandler(
             }) { Text(stringResource(R.string.gpx_action_plan_route)) }
         },
         dismissButton = {
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
                     onSave(document)
                     onDone()

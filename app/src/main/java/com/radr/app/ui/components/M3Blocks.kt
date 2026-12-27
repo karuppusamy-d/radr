@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,15 +28,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.radr.app.ui.theme.LocalRadrColors
+import com.radr.core.hud.WholeWordSize
 
 val ScreenPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 
@@ -76,7 +83,6 @@ fun RadrListItem(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
-    maxTextLines: Int = 2,
 ) {
     val clickModifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(
@@ -92,31 +98,92 @@ fun RadrListItem(
             leading != null -> leading()
             leadingIcon != null -> LeadingIcon(leadingIcon)
         }
-        Column(modifier = Modifier.weight(1f)) {
+        TextWithTrailing(trailing, Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = titleColor,
-                maxLines = maxTextLines,
-                overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = maxTextLines,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (trailing != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), content = trailing)
-        } else if (onClick != null) {
+        if (trailing == null && onClick != null) {
             Icon(RadrIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
+}
+
+// The controls sit beside the text, and move below it when they would leave too little room to read.
+@Composable
+fun TextWithTrailing(trailing: (@Composable RowScope.() -> Unit)?, modifier: Modifier = Modifier, text: @Composable ColumnScope.() -> Unit) {
+    if (trailing == null) {
+        Column(modifier, TextGap, content = text)
+        return
+    }
+    Layout(
+        modifier = modifier,
+        content = {
+            Column(verticalArrangement = TextGap, content = text)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), content = trailing)
+        },
+    ) { (words, controls), constraints ->
+        val gap = 12.dp.roundToPx()
+        val controlsWidth = controls.maxIntrinsicWidth(Constraints.Infinity)
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else words.maxIntrinsicWidth(Constraints.Infinity) + gap + controlsWidth
+        val beside = room - controlsWidth - gap
+        val fits = controlsWidth == 0 || (beside >= words.minIntrinsicWidth(Constraints.Infinity) && controlsWidth <= room * MAX_TRAILING_SHARE)
+        val wordsPlaced = words.measure(Constraints.fixedWidth(if (!fits || controlsWidth == 0) room else beside))
+        val controlsPlaced = controls.measure(Constraints(maxWidth = room))
+        val height = if (fits) maxOf(wordsPlaced.height, controlsPlaced.height) else wordsPlaced.height + gap / 2 + controlsPlaced.height
+        layout(room, height) {
+            wordsPlaced.placeRelative(0, if (fits) (height - wordsPlaced.height) / 2 else 0)
+            controlsPlaced.placeRelative(if (fits) room - controlsPlaced.width else 0, if (fits) (height - controlsPlaced.height) / 2 else height - controlsPlaced.height)
+        }
+    }
+}
+
+private const val MAX_TRAILING_SHARE = 0.55f
+private val TextGap = Arrangement.spacedBy(2.dp)
+
+// Scrolls, because a dialog on a short phone or with large text cuts what does not fit.
+@Composable
+fun DialogText(text: String) = Column(Modifier.verticalScroll(rememberScrollState())) { Text(text) }
+
+// Centred, so a label that needs a second line still looks like a button.
+@Composable
+fun ButtonLabel(text: String, icon: ImageVector? = null) {
+    if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+    Text(text, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+}
+
+// For values read at a glance in a fixed space: shrinks to stay on one line instead of losing its end.
+@Composable
+fun GlanceText(
+    text: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight = FontWeight.Bold,
+    textAlign: TextAlign? = null,
+) {
+    Text(
+        text = text,
+        color = color,
+        fontWeight = fontWeight,
+        textAlign = textAlign,
+        maxLines = 1,
+        softWrap = false,
+        // Relative to the text, because it changes size.
+        lineHeight = 1.3.em,
+        autoSize = WholeWordSize(fontSize),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -146,8 +213,8 @@ fun SyncBadge(text: String, tone: SyncTone, modifier: Modifier = Modifier) {
         color = fg,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        lineHeight = 16.sp,
+        textAlign = TextAlign.Center,
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
@@ -225,10 +292,8 @@ fun StatRow(label: String, value: String) {
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
     }
 }

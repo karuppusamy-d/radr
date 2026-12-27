@@ -32,10 +32,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.material3.CircularProgressIndicator
@@ -43,6 +43,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import com.radr.app.R
+import com.radr.app.presentation.GlanceText
 import com.radr.core.hud.AmbientRoute
 import com.radr.core.hud.AmbientTrack
 import com.radr.core.hud.BezelPath
@@ -135,10 +136,12 @@ fun NorthPip(headingDeg: () -> Float, isRound: Boolean, modifier: Modifier = Mod
                 .clearAndSetSemantics { contentDescription = northDescription },
             contentAlignment = Alignment.Center,
         ) {
+            // Part of the drawing, so it scales with the dot and not with the text size.
+            val letter = with(LocalDensity.current) { (pipPx * 0.62f).toSp() }
             Text(
                 text = stringResource(R.string.hud_north),
                 color = White,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = letter, lineHeight = letter, letterSpacing = 0.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
@@ -172,13 +175,7 @@ fun ManeuverPill(
             modifier = Modifier.size(24.dp),
         )
         Column {
-            Text(
-                text = distanceText,
-                color = White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-            )
+            GlanceText(distanceText, color = White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
             if (!roadName.isNullOrBlank()) {
                 Text(
                     text = roadName,
@@ -196,16 +193,14 @@ fun ManeuverPill(
 fun StatusPill(text: String, tone: HudTone, modifier: Modifier = Modifier) {
     val color = tone.borderColor(WarnAmber)
     val shape = RoundedCornerShape(50)
-    Text(
+    GlanceText(
         text = text,
         color = color,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        maxLines = 2,
         modifier = modifier
-            .widthIn(max = 190.dp)
+            .widthIn(max = 176.dp)
             .background(Black.copy(alpha = 0.8f), shape)
             .border(1.dp, color.copy(alpha = 0.7f), shape)
             .padding(horizontal = 10.dp, vertical = 2.dp),
@@ -215,12 +210,11 @@ fun StatusPill(text: String, tone: HudTone, modifier: Modifier = Modifier) {
 @Composable
 fun TelemetryPill(text: String, accent: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
-    Text(
+    GlanceText(
         text = text,
         color = White,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
         modifier = modifier
             .background(Black.copy(alpha = 0.75f), shape)
             .border(1.dp, accent.copy(alpha = 0.45f), shape)
