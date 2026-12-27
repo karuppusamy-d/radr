@@ -53,6 +53,8 @@ data class RadrSettings(
     val dimMapMotion: DimMapMotion = DimMapMotion.TEN_PER_SECOND,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
+    // The rider chose Continue free in the support popup that the free features share.
+    val supportPromptAnswered: Boolean = false,
     val basemap: CustomBasemapConfig = CustomBasemapConfig(),
     val routeAvoid: RouteAvoid = RouteAvoid(),
 ) {
@@ -125,6 +127,7 @@ class RadrPreferencesRepository(
             dimMapMotion = enumOrNull<DimMapMotion>(prefs[KEY_DIM_MAP_MOTION]) ?: DimMapMotion.TEN_PER_SECOND,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
+            supportPromptAnswered = prefs[KEY_SUPPORT_PROMPT_ANSWERED] ?: false,
             routeAvoid = RouteAvoid(
                 highways = prefs[KEY_AVOID_HIGHWAYS] ?: false,
                 tolls = prefs[KEY_AVOID_TOLLS] ?: false,
@@ -260,6 +263,10 @@ class RadrPreferencesRepository(
         dataStore.edit { it[KEY_STUDIO_HONOR_UNLOCKED] = unlocked }
     }
 
+    suspend fun setSupportPromptAnswered() {
+        dataStore.edit { it[KEY_SUPPORT_PROMPT_ANSWERED] = true }
+    }
+
     suspend fun setBasemap(config: CustomBasemapConfig) {
         dataStore.edit { prefs ->
             prefs[KEY_BASEMAP_SOURCE] = config.sourceType.name
@@ -367,6 +374,7 @@ class RadrPreferencesRepository(
         val KEY_DIM_MAP_MOTION = stringPreferencesKey("dim_map_motion")
         val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
         val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")
+        val KEY_SUPPORT_PROMPT_ANSWERED = booleanPreferencesKey("support_prompt_answered")
         val KEY_BASEMAP_SOURCE = stringPreferencesKey("basemap_source_type")
         val KEY_BASEMAP_PMTILES = stringPreferencesKey("basemap_custom_pmtiles")
         val KEY_BASEMAP_TILE_KIND = stringPreferencesKey("basemap_tile_kind")

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_prompt_body">Wat je net hebt gebruikt is gratis en blijft gratis. Rijders die voor Radr Pro kiezen, helpen de kaarten en het werk erachter te betalen.\n\nKies Gratis doorgaan en je krijgt deze vraag niet meer.</string>
+    <string name="support_prompt_continue">Gratis doorgaan</string>
+    <string name="support_prompt_see_pro">Pro bekijken</string>
+</resources>

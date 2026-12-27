@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_prompt_body">Lo que acabas de usar es gratis y lo seguirá siendo. Quienes eligen Radr Pro ayudan a pagar los mapas y el trabajo que hay detrás.\n\nElige Seguir gratis y no se te volverá a preguntar.</string>
+    <string name="support_prompt_continue">Seguir gratis</string>
+    <string name="support_prompt_see_pro">Ver Pro</string>
+</resources>

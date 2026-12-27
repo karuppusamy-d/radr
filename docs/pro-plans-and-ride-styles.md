@@ -17,6 +17,10 @@ In Explore, select Motorcycle, choose a destination and tap a style in the route
 
 These are road preferences. Valhalla does not score views or count bends here, and the same road can win under several styles. Preview times remain the app's distance-based estimates.
 
+## The shared support popup
+
+Reversing a trip, the monthly recap, the ride journal and packing lists are free. On Play builds they share one popup with **Continue free** and **See Pro** ([SupportPrompt](../app/src/main/java/com/radr/app/ui/upgrade/SupportPrompt.kt)). It appears only after the rider has what they asked for, never before, and never during a ride, on the watch, on a paid plan or in the FOSS build. **Continue free** is remembered in its own preference and ends the question for all four features, and a rider who already continued free in Theme Studio is never asked. It does not open Theme Studio or change any access. Closing the popup without an answer leaves the question open for another time, and starting a ride closes it.
+
 ## Routing and access
 
 [FallbackRoutingProvider](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) reads the latest entitlement on each plan or reroute. The Studio honor flag never grants `CURVY_SCENIC_ROUTING`. Lifetime Offline uses installed Valhalla tiles for paid styles. Subscription can also use hosted Valhalla. Standard requests retain the existing hosted trial and offline fallback behavior. The [backend quota rules](backend-proxy.md) are unchanged.

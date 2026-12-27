@@ -67,6 +67,7 @@ import com.radr.app.map.MapTap
 import com.radr.app.navigation.AudioTestState
 import com.radr.app.navigation.HelmetAudioTest
 import com.radr.app.navigation.NavigationService
+import com.radr.app.ui.upgrade.mayAskForSupport
 import com.radr.core.protocol.NavTickPayload
 import com.radr.core.protocol.RiderProfile
 import com.radr.core.protocol.SidecarCapabilities
@@ -418,6 +419,23 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
 
     fun undoTrip() = if (plan.value.isAddingStop) notify(localized().getString(R.string.vm_still_adding_stop)) else planner.undo()
 
+    private val _supportPrompt = MutableStateFlow(false)
+    val supportPrompt: StateFlow<Boolean> = _supportPrompt.asStateFlow()
+
+    // Called by the free features only once the rider has what they asked for.
+    fun offerSupport() {
+        if (mayAskForSupport(entitlement.value, settings.value, settingsLoaded.value, isNavigating.value)) _supportPrompt.value = true
+    }
+
+    fun closeSupportPrompt() {
+        _supportPrompt.value = false
+    }
+
+    fun continueFree() {
+        closeSupportPrompt()
+        launch { settingsRepo.setSupportPromptAnswered() }
+    }
+
     // Counts how often the rider set off, whatever the lockout setting says.
     private var setOffs = 0
 
@@ -429,6 +447,9 @@ class RadrAppViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             isMotionLocked.collect { if (it) clearForRiding() }
+        }
+        viewModelScope.launch {
+            isNavigating.collect { if (it) closeSupportPrompt() }
         }
     }
 

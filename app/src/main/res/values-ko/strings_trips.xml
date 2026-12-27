@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_prompt_body">방금 사용한 기능은 무료이며 앞으로도 무료입니다. Radr Pro를 선택한 라이더들이 지도와 개발 비용을 돕습니다.\n\n무료로 계속을 선택하면 다시 묻지 않습니다.</string>
+    <string name="support_prompt_continue">무료로 계속</string>
+    <string name="support_prompt_see_pro">Pro 보기</string>
+</resources>

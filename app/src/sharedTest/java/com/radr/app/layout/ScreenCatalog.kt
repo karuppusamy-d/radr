@@ -125,6 +125,7 @@ import com.radr.app.ui.studio.StudioUpgradeDialog
 import com.radr.app.ui.studio.ThemeGallery
 import com.radr.app.ui.studio.WatchPresence
 import com.radr.app.ui.theme.RadrAppTheme
+import com.radr.app.ui.upgrade.SupportPromptDialog
 import com.radr.app.ui.upgrade.UpgradeDialog
 import com.radr.app.ui.upgrade.UpgradeOption
 import com.radr.app.ui.upgrade.UpgradeUiState
@@ -344,6 +345,7 @@ internal val SCREENS: List<Screen> = buildList {
         screen("studio: edit $target") { Studio(target, draft = true) }
     }
     screen("studio upgrade") { StudioUpgradeDialog({}, {}, {}) }
+    screen("support prompt") { SupportPromptDialog({}, {}, {}) }
     screen("plans") {
         val options = listOf(UpgradeOption(RadrTier.PRO_LIFETIME, "$29.99", null) {}, UpgradeOption(RadrTier.PRO_SUBSCRIPTION, "$19.99", "P1Y") {})
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})

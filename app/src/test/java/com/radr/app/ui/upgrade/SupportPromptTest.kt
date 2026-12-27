@@ -1,0 +1,58 @@
+package com.radr.app.ui.upgrade
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.radr.app.data.entitlement.DistributionChannel
+import com.radr.app.data.entitlement.EntitlementState
+import com.radr.app.data.entitlement.RadrTier
+import com.radr.app.data.settings.RadrPreferencesRepository
+import com.radr.app.data.settings.RadrSettings
+import com.radr.app.ui.isBlockingUiOpen
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class SupportPromptTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val free = EntitlementState(RadrTier.FREE, DistributionChannel.PLAY, billingAvailable = true)
+
+    private fun asks(access: EntitlementState = free, settings: RadrSettings = RadrSettings(), loaded: Boolean = true, riding: Boolean = false) =
+        mayAskForSupport(access, settings, loaded, riding)
+
+    @Test
+    fun onlyAParkedFreeRiderOfTheStoreBuildIsAsked() {
+        assertTrue(asks())
+        assertFalse("during a ride", asks(riding = true))
+        assertFalse("before the saved answer is known", asks(loaded = false))
+        assertFalse("without a store", asks(free.copy(channel = DistributionChannel.FOSS, billingAvailable = false)))
+        assertFalse(asks(free.copy(tier = RadrTier.PRO_LIFETIME)))
+        assertFalse(asks(free.copy(tier = RadrTier.PRO_SUBSCRIPTION)))
+    }
+
+    @Test
+    fun continuingFreeHereOrInThemeStudioAnswersForGood() {
+        assertFalse(asks(settings = RadrSettings(supportPromptAnswered = true)))
+        assertFalse(asks(settings = RadrSettings(studioHonorUnlocked = true)))
+    }
+
+    @Test
+    fun theAnswerIsKeptAndDoesNotOpenThemeStudio() = runTest {
+        val repo = RadrPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "support.preferences_pb") })
+        assertFalse(repo.settings.first().supportPromptAnswered)
+        repo.setSupportPromptAnswered()
+
+        val after = repo.settings.first()
+        assertTrue(after.supportPromptAnswered)
+        assertFalse(after.studioHonorUnlocked)
+        assertFalse(free.canEnterStudio(after.studioHonorUnlocked))
+    }
+
+    @Test
+    fun theOpenPopupCountsAsBlockingUi() = assertTrue(isBlockingUiOpen(showSupportPrompt = true))
+}

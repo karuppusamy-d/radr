@@ -98,6 +98,7 @@ import com.radr.app.ui.studio.StudioDraft
 import com.radr.app.ui.studio.StudioScreen
 import com.radr.app.ui.studio.StudioUpgradeDialog
 import com.radr.app.ui.studio.WatchPresence
+import com.radr.app.ui.upgrade.SupportPromptDialog
 import com.radr.app.ui.upgrade.UpgradeDialog
 import com.radr.app.ui.i18n.planNameRes
 import com.radr.app.ui.upgrade.UpgradeUiState
@@ -160,6 +161,7 @@ fun RadrApp(
     val place by app.place.collectAsStateWithLifecycle()
     val nearby by app.nearby.collectAsStateWithLifecycle()
     val choosingStop by app.choosingStop.collectAsStateWithLifecycle()
+    val supportPrompt by app.supportPrompt.collectAsStateWithLifecycle()
     val audioTest by app.audioTest.collectAsStateWithLifecycle()
     val voiceOn by app.voiceOn.collectAsStateWithLifecycle()
     val motionLocked by app.isMotionLocked.collectAsStateWithLifecycle()
@@ -516,6 +518,7 @@ fun RadrApp(
         showPlans = showPlans,
         showStudioUpgradeDialog = showStudioUpgradeDialog,
         showBatterySaverPrompt = showBatterySaverPrompt,
+        showSupportPrompt = supportPrompt,
         incomingStep = activeIncomingStep,
         asksAboutGpx = asksAboutGpx,
     )
@@ -1005,6 +1008,15 @@ fun RadrApp(
                 openSettings(SettingsSub.STUDIO)
             },
         )
+    } else if (supportPrompt) {
+        SupportPromptDialog(
+            onSeePro = {
+                app.closeSupportPrompt()
+                showPlans = true
+            },
+            onContinueFree = app::continueFree,
+            onDismiss = app::closeSupportPrompt,
+        )
     }
     if (showLocationSettingsDialog) {
         AlertDialog(
@@ -1052,7 +1064,8 @@ internal fun isBlockingUiOpen(
     showPlans: Boolean = false,
     showStudioUpgradeDialog: Boolean = false,
     showBatterySaverPrompt: Boolean = false,
+    showSupportPrompt: Boolean = false,
     incomingStep: IncomingStep = IncomingStep.NONE,
     asksAboutGpx: Boolean = false,
 ): Boolean = showSafety || showSignInToDownload || showLocationSettingsDialog ||
-    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || incomingStep.showsDialog() || asksAboutGpx
+    showPlans || showStudioUpgradeDialog || showBatterySaverPrompt || showSupportPrompt || incomingStep.showsDialog() || asksAboutGpx
