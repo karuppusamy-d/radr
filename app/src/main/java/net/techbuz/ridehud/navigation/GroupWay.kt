@@ -61,6 +61,7 @@ internal class GroupWay(
     private var progress: GroupProgress? = null
     private var onLine: OnLine? = null
     private var stopsBehind = saved.stopsBehind
+    private var stopsBehindOn = saved.stopsBehindOn
 
     val isActive: Boolean get() = plan() != null
 
@@ -78,6 +79,7 @@ internal class GroupWay(
         }
         val isAway = !route.isOn(plan.shared)
         stopsBehind = route.stops.size - latest.remainingStops.size
+        stopsBehindOn = route.routeId
         added = added.filter { it in latest.remainingStops }
         if (isAway && !hasReachedGoal) noteGoal(plan, latest, route, here)
         // The road back can be the same one, and must not take the rider past the place where everyone waits.
@@ -163,7 +165,6 @@ internal class GroupWay(
         // A stop can have been reached while the phone was looking for the way.
         passed = passed + way.passed
         added = way.added
-        stopsBehind = 0
         hasReachedGoal = false
         plan()?.let(::store)
     }
@@ -231,7 +232,7 @@ internal class GroupWay(
     // Not with every fix: a restarted app finds the place again from some hundred metres away.
     private fun store(plan: GroupPlan) {
         val along = progress?.alongMeters ?: saved.alongMeters
-        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from), hasRiddenHalf, stopsBehind)
+        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from), hasRiddenHalf, stopsBehind, stopsBehindOn)
         val hasMoved = along != null && saved.alongMeters.let { it == null || abs(along - it) >= SAVE_EVERY_METERS }
         if (!hasMoved && now.copy(alongMeters = saved.alongMeters) == saved) return
         saved = now
@@ -274,7 +275,7 @@ internal fun NavigationRoute.isOn(shared: SharedRoute): Boolean = routeId == sha
 // A saved shared route, or its rest, goes on from the stored distance. A way back goes on behind the stops the rider has been to.
 internal fun NavigationRoute.resumedAt(saved: SavedGroupWay?): NavigationRoute {
     if (saved == null) return this
-    if (routeId != saved.groupRouteId && !routeId.startsWith("${saved.groupRouteId}+")) return copy(resumesAfterStops = saved.stopsBehind)
+    if (routeId != saved.groupRouteId && !routeId.startsWith("${saved.groupRouteId}+")) return copy(resumesAfterStops = if (saved.stopsBehindOn == routeId) saved.stopsBehind else 0)
     val along = saved.alongMeters ?: return this
     val cutMeters = if (routeId == saved.groupRouteId) 0.0 else routeId.removePrefix("${saved.groupRouteId}+").substringBefore('-').toIntOrNull()?.let { it / 100.0 } ?: return this
     return copy(resumesAtMeters = (along - cutMeters).coerceAtLeast(0.0))

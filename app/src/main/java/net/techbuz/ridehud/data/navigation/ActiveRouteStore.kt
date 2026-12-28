@@ -56,8 +56,9 @@ data class SavedGroupWay(
     val added: List<PersistedStop> = emptyList(),
     // Half of a round trip, which is enough to arrive at its end. It stays true for a rider who turns around.
     val hasRiddenHalf: Boolean = false,
-    // How many stops of the saved route are behind the rider.
+    // How many stops are behind the rider, and the id of the route they were counted on. On any other route it says nothing.
     val stopsBehind: Int = 0,
+    val stopsBehindOn: String? = null,
 )
 
 @Serializable

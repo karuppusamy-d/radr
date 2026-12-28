@@ -857,6 +857,20 @@ class GroupWayTest {
         }
     }
 
+    // Outside the group nobody counts the stops any more, and the file still has the number from before.
+    @Test
+    fun aRestartOnAnOrdinaryRouteKeepsTheStopsAhead() = rideTest(straight, 3_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 4_000)
+        assertEquals(1, saved.stopsBehind)
+        isInGroup = false
+        ride(0 to 4_000, 300 to 4_000)
+        assertEquals(listOf("Lake"), route.stops.map { it.label })
+        with(restarted()) {
+            fix(at(300, 4_000))
+            assertEquals(listOf("Lake"), progress.remainingStops.map { it.label })
+        }
+    }
+
     // The way to the cafe and the way on from there are one road.
     @Test
     fun aRestartJustBehindTheStopKnowsThatItIsBehind() = rideTest(outAndBack, 5_000 to "Cafe") {
@@ -998,7 +1012,6 @@ class GroupWayTest {
         assertEquals(1, saved.stopsBehind)
         rerouter.addStop(RouteStop(at(500, 7_000), "Pump"))
         assertEquals(listOf("Pump", "Lake"), route.stops.map { it.label })
-        assertEquals(0, saved.stopsBehind)
         assertEquals(listOf("Pump", "Lake"), restarted().apply { fix(at(40, 5_040)) }.progress.remainingStops.map { it.label })
     }
 
