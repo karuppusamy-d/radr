@@ -1,6 +1,7 @@
 package net.techbuz.ridehud.ui.explore
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,6 +82,11 @@ internal data class RideMenuActions(
     val onLocked: () -> Unit = {},
     val onLockAgain: () -> Unit = {},
     val onWhereAmI: () -> Unit = {},
+    // Null when there is nothing of a group ride to open.
+    @StringRes val groupText: Int? = null,
+    val onOpenGroup: () -> Unit = {},
+    // Null outside a group ride.
+    val onLeaveGroup: (() -> Unit)? = null,
 )
 
 @Composable
@@ -165,6 +171,11 @@ internal fun RideBar(
                 }
                 HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    // Never locked: a rider can always get out of the group, and without scrolling.
+                    if (actions.onLeaveGroup != null) {
+                        RideHudListItem(stringResource(R.string.group_leave), subtitle = stringResource(R.string.group_menu_leave_body), leadingIcon = RideHudIcons.LogOut, onClick = after(actions.onLeaveGroup))
+                    }
+                    if (actions.groupText != null) lockableRow(stringResource(actions.groupText), stringResource(R.string.group_card_title), RideHudIcons.User, actions.onOpenGroup)
                     if (nextStop != null) RideHudListItem(stringResource(R.string.ride_menu_skip_stop), subtitle = nextStop, leadingIcon = RideHudIcons.Skip, onClick = after(actions.onSkipStop))
                     lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RideHudIcons.Plus, actions.onAddStop)
                     lockableRow(stringResource(R.string.share_trip_title), stringResource(R.string.ride_menu_share_subtitle), RideHudIcons.Share, actions.onShare)
@@ -204,7 +215,7 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, d
 // Asked every time, so one stray touch in a pocket cannot end the ride.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LeaveRideSheet(nextStop: String?, onSkip: () -> Unit, onEnd: () -> Unit, onDismiss: () -> Unit) {
+internal fun LeaveRideSheet(nextStop: String?, onSkip: () -> Unit, onEnd: () -> Unit, onDismiss: () -> Unit, leavesGroup: Boolean = false) {
     fun leave(action: () -> Unit): () -> Unit = {
         onDismiss()
         action()
@@ -220,6 +231,7 @@ internal fun LeaveRideSheet(nextStop: String?, onSkip: () -> Unit, onEnd: () -> 
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
+            if (leavesGroup) Text(stringResource(R.string.group_end_ride_leaves), style = MaterialTheme.typography.bodyLarge)
             val tall = Modifier.fillMaxWidth().heightIn(min = 60.dp)
             if (nextStop != null) {
                 FilledTonalButton(onClick = leave(onSkip), modifier = tall) { Text(stringResource(R.string.ride_leave_skip_stop, nextStop), fontSize = 16.sp, textAlign = TextAlign.Center) }

@@ -39,6 +39,10 @@ val groupRidesEnabled: Boolean = (
         ?: localProps.getProperty("RIDEHUD_GROUP_RIDES_ENABLED", "")
     ).trim() == "true"
 
+// One place for the host of an invite: the links the app makes and the ones it opens can then never differ.
+val rideInviteHost: String = providers.fileContents(layout.projectDirectory.file("src/main/java/net/techbuz/ridehud/data/group/RideInvite.kt")).asText.get()
+    .let { Regex("""const val HOST = "([a-z0-9.-]+)"""").find(it)?.groupValues?.get(1) ?: error("RideInvite.HOST was not found") }
+
 fun playProductIds(property: String): String {
     val raw = providers.gradleProperty(property).orNull ?: localProps.getProperty(property, "")
     val ids = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -69,6 +73,7 @@ android {
         buildConfigField("String", "FIREBASE_AUTH_DOMAIN", "\"${firebaseAuthDomain.replace("\"", "\\\"")}\"")
         buildConfigField("boolean", "GROUP_RIDES_ENABLED", "$groupRidesEnabled")
         manifestPlaceholders["firebaseAuthHost"] = firebaseAuthDomain
+        manifestPlaceholders["rideInviteHost"] = rideInviteHost
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
@@ -134,6 +139,8 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
     // One list of screens for the text audit on the JVM and on a device.
     sourceSets {
+        // Only then does Android learn of the invite links at all. A page that is not hosted yet would also spoil the check of the sign-in link on Android 11 and older.
+        if (groupRidesEnabled) getByName("play").manifest.srcFile("src/groupRides/AndroidManifest.xml")
         getByName("test").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
         getByName("androidTest").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
     }
@@ -168,6 +175,7 @@ dependencies {
     implementation(libs.ferrostar.core)
     implementation(libs.okhttp)
     implementation(libs.tink.android)
+    implementation(libs.zxing.core)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)

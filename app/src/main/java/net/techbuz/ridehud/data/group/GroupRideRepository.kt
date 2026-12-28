@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.techbuz.ridehud.data.map.online.NetworkState
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import kotlin.random.Random
 
@@ -42,7 +43,7 @@ internal class Invitation(val invite: RideInvite, val preview: RidePreview, val 
 }
 
 // The route as the group will get it, for the leader to look at before anything is sent.
-internal class PlannedRide(val shared: SharedRoute, val packed: ByteArray) {
+internal class PlannedRide(val shared: SharedRoute, val packed: ByteArray, val usesBasicRouter: Boolean = false) {
     override fun toString(): String = "PlannedRide"
 }
 
@@ -108,6 +109,9 @@ internal class GroupRideRepository(
     private val _state = MutableStateFlow(if (server == null) GroupRideState.NotAvailable else GroupRideState.Loading)
     val state: StateFlow<GroupRideState> = _state.asStateFlow()
 
+    // Whether [preview], [join] and [create] can work, so a screen that sent the rider to sign in knows when to go on.
+    val isSignedIn: Flow<Boolean> = model.map { it.isSignedIn }.distinctUntilChanged()
+
     // Guards [model] and the store. Never held while waiting for the server, so leaving works at any time.
     private val storing = Mutex()
 
@@ -155,8 +159,10 @@ internal class GroupRideRepository(
             InviteLink.NewerVersion -> return RideResult.Failed(RideFailure.InviteNeedsUpdate)
             is InviteLink.Valid -> parsed.invite
         }
-        whyNotReady()?.let { return RideResult.Failed(it) }
-        if (model.value.live?.ride?.id == invite.rideId) return RideResult.Failed(RideFailure.InThisRide)
+        val whyNot = whyNotReady()
+        // Said first, because no signal and no sign-in would change it.
+        model.value.live?.let { return RideResult.Failed(if (it.ride.id == invite.rideId) RideFailure.InThisRide else RideFailure.InAnotherRide) }
+        whyNot?.let { return RideResult.Failed(it) }
         return withContext(background) {
             when (val answer = ask { it.preview(invite) }) {
                 is RideResult.Failed -> answer
@@ -201,7 +207,7 @@ internal class GroupRideRepository(
     suspend fun plan(trip: SharedTrip, meetingPoint: RouteStop? = trip.defaultMeetingPoint): RidePlan = withContext(background) {
         when (val plan = planner.plan(trip, meetingPoint)) {
             is SharedRoutePlan.Planned -> when (val packed = RoutePackage.encode(plan)) {
-                is PackedRoute.Ready -> RidePlan.Ready(PlannedRide(packed.shared, packed.bytes))
+                is PackedRoute.Ready -> RidePlan.Ready(PlannedRide(packed.shared, packed.bytes, usesBasicRouter = plan.route.source == RouteSource.PHONE_BASIC))
                 PackedRoute.TooLong -> RidePlan.TooLong
                 PackedRoute.PlannedOnline, PackedRoute.Invalid -> RidePlan.NotPlanned(SharedRoutePlan.NoRoute(IllegalStateException("This route cannot be shared")))
             }

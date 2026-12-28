@@ -16,6 +16,7 @@ Material 3 phone UI for RideHud: a single `Scaffold` with a four-tab `Navigation
 - theme: [./theme/README.md](./theme/README.md) - `RideHudAppTheme` Material 3 light and dark schemes per `AppSeed`, extended warn colors, and `Typography`.
 - explore (no README) - `ExploreScreen`: full-screen `MapLibreHudView` with search pill, nearby chips, map buttons, place sheet, trip card and summary, and ride controls, one file per part; `ExploreSheets.kt` holds the inline search. See `docs/map-controls-revamp.md`.
 - saved (no README) - `SavedScreen` with Places, Ride Log and Trips tabs (`SavedTab`), and the pages they open: monthly recap, ride journal, packing lists and trip templates.
+- group (no README) - `GroupRideScreens` and `GroupRideViewModel`: the pages of a group ride, hidden behind a build switch. See `docs/group-rides-screens.md`.
 - studio (no README) - `StudioScreen` Theme Studio: pictures of every theme on the phone map and the watch, `EditColoursScreen` for a rider's own colours, and `PhoneMapPicture`.
 - settings (no README) - `SettingsScreen` root plus Account & Cloud Sync, Navigation & Rider, Watch Sidecar & Haptics, Extras/GPX/Diagnostics, and Attribution & Privacy subpages (`SettingsSub`); `AccountScreen`.
 - components (no README) - Shared M3 blocks (`SurfaceGroup`, `RideHudListItem`, `SyncBadge`, `AvatarBadge`, `SwatchDot`, `StatRow`, ...) and `RideHudIcons` stroke icons that avoid an icon library dependency.

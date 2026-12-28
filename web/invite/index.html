@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Y/CC9S+a9ApIlhqLutC7r1LWbUt+13eWFIp9V4FItGU='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Group ride invite - RideHud</title>
+<style>
+:root { --page: #fbfcfe; --card: #f0f1f7; --text: #1a1c20; --quiet: #44474e; --accent: #1f7a54; --on-accent: #ffffff; --line: #c4c6d0; }
+@media (prefers-color-scheme: dark) { :root { --page: #111318; --card: #1d2026; --text: #e2e2e9; --quiet: #c4c6d0; --accent: #6fe79c; --on-accent: #00391c; --line: #44474e; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 1.0625rem/1.55 system-ui, sans-serif; overflow-wrap: break-word; }
+main { max-width: 38rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+h1 { margin: 0 0 .75rem; font-size: 1.75rem; line-height: 1.2; }
+h2 { margin: 2rem 0 .5rem; font-size: 1.1875rem; line-height: 1.3; }
+p { margin: 0 0 .75rem; }
+ol { margin: 0; padding-left: 1.5rem; }
+li { margin-bottom: .5rem; }
+.name { margin-bottom: 1.5rem; color: var(--accent); font-weight: 700; }
+.button { display: inline-block; min-height: 3rem; margin: .25rem 0 .75rem; padding: .7rem 1.5rem; border-radius: 1.5rem; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.note { padding: .875rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); }
+.quiet { margin-top: 2rem; color: var(--quiet); font-size: .9375rem; }
+</style>
+</head>
+<body>
+<main>
+<p class="name">RideHud</p>
+<h1>You are invited to a group ride</h1>
+<p>This link belongs in the RideHud app. You see this page because the app is not on this device, or because the link was opened in a browser.</p>
+
+<h2>What RideHud is</h2>
+<p>RideHud gives motorcycle riders and cyclists directions on an Android phone, and shows the next turn on a Wear OS watch. In a group ride everyone gets the same route.</p>
+
+<h2>How to join</h2>
+<ol>
+<li>Install RideHud from Google Play on your Android phone. Joining is free and needs an account in the app.</li>
+<li>Go back to the message with the invite and tap the link again, or scan the QR code again.</li>
+<li>RideHud shows the ride. Ask to join, and wait until the leader lets you in.</li>
+</ol>
+<p><a class="button" href="https://play.google.com/store/apps/details?id=net.techbuz.ridehud" rel="noreferrer">RideHud on Google Play</a></p>
+<p class="note">Group rides need the version from Google Play. RideHud from another source, such as an open source build, cannot join. There is no version for iPhone.</p>
+
+<h2>RideHud is installed, but this page opens</h2>
+<ol>
+<li>Update RideHud in Google Play.</li>
+<li>In the Android settings, open Apps, RideHud, Open by default, and allow RideHud to open its supported links.</li>
+<li>Tap the invite link in the message again. Reloading this page does not open the app.</li>
+</ol>
+
+<p class="quiet">This page cannot see which ride you are invited to. It does not read the secret part of the link, and your browser does not send that part to the website. The page has no scripts, no cookies and no analytics. If the invite no longer works in the app, ask the person who sent it for a new link.</p>
+</main>
+</body>
+</html>

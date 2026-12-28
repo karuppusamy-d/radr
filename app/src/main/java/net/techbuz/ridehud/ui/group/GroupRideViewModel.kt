@@ -1,0 +1,636 @@
+package net.techbuz.ridehud.ui.group
+
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.techbuz.ridehud.R
+import net.techbuz.ridehud.data.entitlement.ProFeature
+import net.techbuz.ridehud.data.group.GroupRideRepository
+import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.MAX_RIDER_NAME_CHARS
+import net.techbuz.ridehud.data.group.MAX_RIDE_NAME_CHARS
+import net.techbuz.ridehud.data.group.RideEnding
+import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RidePlan
+import net.techbuz.ridehud.data.group.RideResult
+import net.techbuz.ridehud.data.group.SharedRoutePlan
+import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.group.cleanName
+import net.techbuz.ridehud.data.map.LineMapGaps
+import net.techbuz.ridehud.data.pins.PinRole
+import net.techbuz.ridehud.di.AppContainer
+import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.RouteStop
+
+// The screens of a group ride. Nothing here is saved by Android: names, places and the invite link live only in memory, so a killed app asks for the link again.
+@OptIn(ExperimentalCoroutinesApi::class)
+class GroupRideViewModel internal constructor(
+    private val rides: GroupRideRepository,
+    private val invites: MutableStateFlow<String?>,
+    mayLead: Flow<Boolean>,
+    // A new value whenever the maps on this phone have changed.
+    installedMaps: Flow<Any?>,
+    private val accountName: suspend () -> String?,
+    private val places: GroupPlaces,
+    // Goes on while the phone sleeps.
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) : ViewModel() {
+    private val _ui = MutableStateFlow(GroupUi(ride = rides.state.value))
+    internal val ui: StateFlow<GroupUi> = _ui.asStateFlow()
+
+    private val _messages = MutableSharedFlow<GroupMessage>(extraBufferCapacity = 4)
+    internal val messages: SharedFlow<GroupMessage> = _messages.asSharedFlow()
+
+    // The trip that has become a ride. Its plan has done its job, but the map can show another one.
+    private val _created = MutableSharedFlow<SharedTrip>(extraBufferCapacity = 1)
+    internal val created: SharedFlow<SharedTrip> = _created.asSharedFlow()
+
+    private var planning: Job? = null
+    private var previewing: Job? = null
+    private var searching: Job? = null
+
+    private val halt = RiderHalt()
+    private var halting: Job? = null
+    private var isLocked = false
+    private var canLock = true
+    private var hasDirections = false
+    private var isVisible = false
+    private var wasHidden = false
+
+    // Set at each return to the app. The motion it reports first can be the one from before.
+    private var trustsHaltAtMs = 0L
+
+    // Nothing opens before the app has said how the rider moves, because it could open over the map of a ride that already goes on.
+    private val knowsMotion = CompletableDeferred<Unit>()
+
+    // A page that waits for the next halt.
+    private var waits = false
+
+    // Whether the ending has already opened by itself. A form and an invite know it themselves.
+    private var endingHasOpened = false
+
+    init {
+        viewModelScope.launch { mayLead.collect { may -> _ui.update { it.copy(mayLead = may) } } }
+        viewModelScope.launch { rides.isSignedIn.collect(::onSignedIn) }
+        viewModelScope.launch {
+            knowsMotion.await()
+            rides.state.collect(::show)
+        }
+        viewModelScope.launch { invites.filterNotNull().collect(::openInvite) }
+        viewModelScope.launch {
+            installedMaps.collect { if (((_ui.value.create?.plan as? RidePlan.NotPlanned)?.plan) is SharedRoutePlan.MissingMaps) plan() }
+        }
+        viewModelScope.launch {
+            val lines = rides.state.map { ((it as? GroupRideState.InRide)?.route as? GroupRouteState.Ready)?.shared?.route?.geometry }.distinctUntilChanged()
+            combine(lines, installedMaps) { line, _ -> line }.mapLatest { line -> line?.let { places.gapsAlong(it) } }
+                .collect { gaps -> _ui.update { it.copy(routeGaps = gaps?.takeIf { it.gaps.isNotEmpty() }) } }
+        }
+    }
+
+    private fun show(ride: GroupRideState) {
+        val before = _ui.value
+        _ui.update { it.copy(ride = ride) }
+        when (ride) {
+            is GroupRideState.Asked -> _ui.update { it.copy(create = null, join = if (ride.isSent) it.join?.takeUnless(JoinDraft::isAsking) else it.join) }
+            is GroupRideState.InRide -> {
+                val created = before.create?.takeIf { ride.isCreated && it.isCreating }
+                _ui.update {
+                    it.copy(
+                        join = it.join?.takeUnless(JoinDraft::isAsking),
+                        create = it.create?.takeIf { draft -> draft.isCreating && created == null },
+                        showsInvite = it.showsInvite || created != null,
+                        // The question was whether to cancel the request.
+                        asksToLeave = it.asksToLeave && before.ride !is GroupRideState.Asked,
+                    )
+                }
+                created?.let { _created.tryEmit(it.trip) }
+                if (ride.refusal != null && ride.refusal != (before.ride as? GroupRideState.InRide)?.refusal && !showsFailures) say(R.string.group_command_failed, ride.refusal)
+            }
+            is GroupRideState.None -> ride.ending?.let { onEnding(it, ride.refusal) }
+            else -> Unit
+        }
+    }
+
+    private fun onEnding(ending: RideEnding, refusal: RideFailure?) {
+        val now = _ui.value
+        val isRefused = ending == RideEnding.REFUSED && (now.create?.isCreating == true || now.join?.isAsking == true)
+        _ui.update { it.copy(showsInvite = false, asksToLeave = false, failure = null) }
+        when {
+            // Back to what the rider typed, which says why.
+            isRefused -> {
+                _ui.update { it.copy(create = it.create?.refused(refusal), join = it.join?.refused(refusal)) }
+                dismissEnding()
+                openOrWait(refusal?.let { GroupMessage(R.string.group_command_failed, it) } ?: GroupMessage(ending.sentence))
+            }
+            // The rider did this themselves, so there is nothing to explain.
+            ending == RideEnding.LEFT -> {
+                say(ending.sentence)
+                dropSentDrafts()
+                // An invite that has just been opened is about another ride.
+                if (_ui.value.join == null) _ui.update { it.copy(isOpen = false) }
+                dismissEnding()
+            }
+            else -> {
+                dropSentDrafts()
+                endingHasOpened = false
+                openOrWait(GroupMessage(ending.sentence))
+            }
+        }
+    }
+
+    // Their ride or request is over, so no answer comes any more.
+    private fun dropSentDrafts() = _ui.update { it.copy(create = it.create?.takeUnless(CreateDraft::isCreating), join = it.join?.takeUnless(JoinDraft::isAsking)) }
+
+    // A refusal is news, so it may open by itself again.
+    private fun CreateDraft.refused(why: RideFailure?): CreateDraft = if (isCreating) copy(isCreating = false, failure = why ?: failure, hasOpened = false) else this
+
+    private fun JoinDraft.refused(why: RideFailure?): JoinDraft =
+        if (isAsking) copy(isAsking = false, failure = why ?: failure, step = if (why?.endsInvite == true) JoinStep.Failed(why) else step, hasOpened = false) else this
+
+    private fun dismissEnding() {
+        viewModelScope.launch { rides.dismissEnding() }
+    }
+
+    private fun say(text: Int, why: RideFailure? = null) {
+        _messages.tryEmit(GroupMessage(text, why))
+    }
+
+    // While moving
+
+    internal fun onMotion(motion: RiderMotion) {
+        val setsOff = motion.isLocked && !isLocked
+        isLocked = motion.isLocked
+        canLock = motion.canLock
+        hasDirections = motion.hasDirections
+        if (wasHidden) trustsHaltAtMs = now() + RiderHalt.MIN_STILL_MS
+        wasHidden = false
+        isVisible = true
+        halt.onSpeed(motion.speedKmh, motion.hasDirections, now())
+        // A rider in the settings looks at no group page. Coming back from there closes it.
+        if (setsOff && _ui.value.screen != GroupScreen.NONE) closeForRiding()
+        openAtHalt()
+        knowsMotion.complete(Unit)
+    }
+
+    // The screen is off or another app is in front. The last speed says nothing any more, and a page that opens now would be used up unseen.
+    internal fun onHidden() {
+        isVisible = false
+        wasHidden = true
+        halting?.cancel()
+        halt.onSpeed(null, hasDirections, now())
+    }
+
+    // A rider who sets off needs the map back. What they typed or opened stays, and is promised only if it will open by itself.
+    private fun closeForRiding() {
+        close()
+        if (waits && _ui.value.page != GroupScreen.ENDED) say(R.string.group_locked_body)
+    }
+
+    // Nothing opens by itself over the map of a rider who is moving: one line now, and the page at the next halt.
+    private fun openOrWait(line: GroupMessage) {
+        val isOpen = _ui.value.isOpen
+        when {
+            isVisible && !isLocked && msToOpening() == 0L -> openByItself()
+            // A passenger, or a slow rider, already looks at the page.
+            isOpen && !isLocked -> Unit
+            else -> {
+                _messages.tryEmit(line)
+                if (!isOpen) waits = true
+                openAtHalt()
+            }
+        }
+    }
+
+    // For a page that opens by itself. An invite that the rider taps needs only the halt.
+    private fun msToOpening(): Long? = halt.msLeft(now())?.let { maxOf(it, trustsHaltAtMs - now()) }
+
+    private fun openAtHalt() {
+        halting?.cancel()
+        if (!isVisible) return
+        halting = viewModelScope.launch {
+            delay(msToOpening() ?: return@launch)
+            if (waits && !isLocked) openByItself()
+        }
+    }
+
+    // Once for each thing, or it would come back at every traffic light.
+    private fun openByItself() {
+        val wasOpen = _ui.value.isOpen
+        openPage()
+        if (wasOpen) return
+        when (_ui.value.page) {
+            GroupScreen.JOIN -> changeJoin { it.copy(hasOpened = true) }
+            GroupScreen.ENDED -> endingHasOpened = true
+            in FORM -> changeCreate { it.copy(hasOpened = true) }
+            else -> Unit
+        }
+    }
+
+    private fun openPage() {
+        waits = false
+        _ui.update { it.copy(isOpen = it.page != GroupScreen.NONE) }
+        if (_ui.value.join?.step == JoinStep.Loading && previewing?.isActive != true) lookAtInvite()
+    }
+
+    // Opening and closing
+
+    fun open() {
+        _ui.update { it.copy(away = null, showsInvite = false, failure = null) }
+        openPage()
+    }
+
+    // One step back, and out of the last page.
+    fun back() {
+        val now = _ui.value
+        when (now.screen) {
+            GroupScreen.INVITE -> _ui.update { it.copy(showsInvite = false) }
+            GroupScreen.ENDED -> {
+                _ui.update { it.copy(isOpen = it.create != null) }
+                dismissEnding()
+            }
+            GroupScreen.CREATE -> when {
+                now.create?.isPicking == true -> pickMeetingPoint(false)
+                now.create?.showsRoute == true -> showRoute(false)
+                else -> closeForm()
+            }
+            GroupScreen.NEEDS_PLAN, GroupScreen.SIGN_IN -> closeForm()
+            GroupScreen.JOIN -> closeInvite()
+            else -> _ui.update { it.copy(isOpen = false) }
+        }
+    }
+
+    // What was already sent goes on, and its answer may need the draft.
+    private fun closeForm() {
+        if (_ui.value.create?.isCreating == true) return _ui.update { it.copy(isOpen = false) }
+        planning?.cancel()
+        searching?.cancel()
+        _ui.update { it.copy(create = null, isOpen = false) }
+    }
+
+    // Shows what was behind it: an ending, or the form of a ride of their own.
+    private fun closeInvite() {
+        if (_ui.value.join?.isAsking == true) return _ui.update { it.copy(isOpen = false) }
+        previewing?.cancel()
+        _ui.update { it.copy(join = null) }
+        _ui.update { it.copy(isOpen = it.page == GroupScreen.ENDED || it.page in FORM) }
+    }
+
+    // From an invite to another ride, which goes.
+    fun openRideInstead() {
+        previewing?.cancel()
+        _ui.update { it.copy(join = null, isOpen = true, showsInvite = false, failure = null) }
+    }
+
+    // Out of the group pages in one step. Nothing is thrown away: a form, an invite and an ending come back at the next halt, or wait on the map once they have done so.
+    fun close() {
+        val now = _ui.value
+        waits = when (now.page) {
+            GroupScreen.JOIN -> now.join?.hasOpened == false
+            GroupScreen.ENDED -> !endingHasOpened
+            in FORM -> now.create?.hasOpened == false
+            else -> false
+        }
+        _ui.update { it.copy(isOpen = false) }
+    }
+
+    fun showInvite() = _ui.update { it.copy(showsInvite = true, failure = null) }
+
+    internal fun goAway(errand: GroupErrand) = _ui.update { it.copy(away = errand) }
+
+    // The rider has left the account or the maps, done or not.
+    fun comeBack() {
+        _ui.update { it.copy(away = null) }
+        if (isLocked && _ui.value.isOpen) closeForRiding()
+    }
+
+    private fun onSignedIn(isSignedIn: Boolean) {
+        _ui.update { it.copy(isSignedIn = isSignedIn) }
+        if (!isSignedIn) return
+        changeCreate { if (it.failure == RideFailure.SignInAgain) it.copy(failure = null) else it }
+        changeJoin { if (it.failure == RideFailure.SignInAgain) it.copy(failure = null) else it }
+        if (_ui.value.away == GroupErrand.ACCOUNT) comeBack()
+        if ((_ui.value.join?.step as? JoinStep.Failed)?.why == RideFailure.SignInAgain) lookAtInvite()
+    }
+
+    // Creating
+
+    internal fun rideTogether(trip: SharedTrip, name: String?) {
+        val ride = _ui.value.ride
+        waits = false
+        if (ride is GroupRideState.InRide || ride is GroupRideState.Asked) {
+            _ui.update { it.copy(isOpen = true, away = null, showsInvite = false, failure = RideFailure.InAnotherRide) }
+            return
+        }
+        _ui.update {
+            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint))
+        }
+        plan()
+        viewModelScope.launch {
+            val own = ownName()
+            changeCreate { if (it.riderName.isEmpty()) it.copy(riderName = own) else it }
+        }
+    }
+
+    private suspend fun ownName(): String = accountName()?.let { cleanName(it, MAX_RIDER_NAME_CHARS) }.orEmpty()
+
+    private fun changeCreate(change: (CreateDraft) -> CreateDraft) = _ui.update { it.copy(create = it.create?.let(change)) }
+
+    fun setRideName(name: String) = changeCreate { it.copy(rideName = name.takeChars(MAX_RIDE_NAME_CHARS)) }
+
+    fun setRiderName(name: String) = _ui.update {
+        val short = name.takeChars(MAX_RIDER_NAME_CHARS)
+        if (it.join != null) it.copy(join = it.join.copy(riderName = short)) else it.copy(create = it.create?.copy(riderName = short))
+    }
+
+    fun setAdult(isAdult: Boolean) = _ui.update {
+        if (it.join != null) it.copy(join = it.join.copy(isAdult = isAdult)) else it.copy(create = it.create?.copy(isAdult = isAdult))
+    }
+
+    private fun plan() {
+        planning?.cancel()
+        val draft = _ui.value.create ?: return
+        changeCreate { it.copy(plan = null, failure = null, showsRoute = false) }
+        planning = viewModelScope.launch {
+            val plan = rides.plan(draft.trip, draft.meetingPoint)
+            ensureActive()
+            changeCreate { it.copy(plan = plan) }
+        }
+    }
+
+    fun planAgain() = plan()
+
+    fun showRoute(shows: Boolean) = changeCreate { it.copy(showsRoute = shows) }
+
+    fun pickMeetingPoint(isPicking: Boolean) {
+        searching?.cancel()
+        changeCreate { it.copy(isPicking = isPicking, query = "", found = null) }
+        if (isPicking) {
+            viewModelScope.launch {
+                val saved = places.saved()
+                changeCreate { it.copy(saved = saved) }
+            }
+        }
+    }
+
+    // Only the maps on this phone, because the route has to run inside them anyway.
+    fun searchMeetingPoint(query: String) {
+        searching?.cancel()
+        changeCreate { it.copy(query = query, found = null) }
+        if (query.isBlank()) return
+        val near = _ui.value.create?.trip?.destination?.point ?: return
+        searching = viewModelScope.launch {
+            delay(SEARCH_PAUSE_MS)
+            val found = places.search(query.trim(), near)
+            ensureActive()
+            changeCreate { it.copy(found = found) }
+        }
+    }
+
+    internal fun setMeetingPoint(place: RouteStop) {
+        pickMeetingPoint(false)
+        changeCreate { it.copy(meetingPoint = place) }
+        plan()
+    }
+
+    fun create() {
+        val draft = _ui.value.create ?: return
+        val ready = (draft.plan as? RidePlan.Ready)?.takeIf { draft.canCreate } ?: return
+        changeCreate { it.copy(isCreating = true, failure = null) }
+        viewModelScope.launch {
+            val result = rides.create(ready.ride, draft.rideName, draft.riderName)
+            // Once the ride is stored, its own state says how it goes on.
+            if (result is RideResult.Failed && rides.state.value is GroupRideState.None && _ui.value.create?.isCreating == true) {
+                changeCreate { it.refused(result.why) }
+                if (!_ui.value.isOpen) openOrWait(GroupMessage(R.string.group_command_failed, result.why))
+            }
+        }
+    }
+
+    // Joining
+
+    private suspend fun openInvite(link: String) {
+        invites.value = null
+        // The first look at the storage is still under way when a link has started the app.
+        if (rides.state.first { it != GroupRideState.Loading } == GroupRideState.NotAvailable) return
+        val own = ownName()
+        knowsMotion.await()
+        previewing?.cancel()
+        _ui.update { it.copy(away = null, showsInvite = false, join = JoinDraft(link, own)) }
+        // The rider has just tapped the link, so only the lock makes it wait.
+        if (!isLocked && (!canLock || halt.msLeft(now()) == 0L)) return openPage()
+        close()
+        say(R.string.group_invite_waits)
+        openAtHalt()
+    }
+
+    fun lookAtInvite() {
+        previewing?.cancel()
+        val link = _ui.value.join?.link ?: return
+        changeJoin { it.copy(step = JoinStep.Loading, failure = null) }
+        previewing = viewModelScope.launch {
+            val answer = rides.preview(link)
+            ensureActive()
+            val ride = rides.state.value
+            when {
+                answer is RideResult.Failed && answer.why == RideFailure.InThisRide -> _ui.update { it.copy(join = null) }
+                answer is RideResult.Failed -> changeJoin { it.copy(step = JoinStep.Failed(answer.why)) }
+                ride is GroupRideState.InRide || ride is GroupRideState.Asked -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.InAnotherRide)) }
+                answer is RideResult.Done && answer.value.freePlaces <= 0 -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.RideFull)) }
+                answer is RideResult.Done -> changeJoin { it.copy(step = JoinStep.Ready(answer.value)) }
+            }
+        }
+    }
+
+    private fun changeJoin(change: (JoinDraft) -> JoinDraft) = _ui.update { it.copy(join = it.join?.let(change)) }
+
+    fun askToJoin(leaveOtherPhone: Boolean = false) {
+        val draft = _ui.value.join ?: return
+        val invitation = (draft.step as? JoinStep.Ready)?.invitation?.takeIf { draft.canAsk } ?: return
+        changeJoin { it.copy(isAsking = true, failure = null) }
+        viewModelScope.launch {
+            val why = (rides.join(invitation, draft.riderName, leaveOtherPhone) as? RideResult.Failed)?.why ?: return@launch
+            if (rides.state.value !is GroupRideState.None) return@launch
+            // Another invite may have been opened since.
+            if (_ui.value.join?.run { isAsking && this.link == draft.link } != true) return@launch
+            changeJoin { it.refused(why) }
+            if (!_ui.value.isOpen) openOrWait(GroupMessage(R.string.group_command_failed, why))
+        }
+    }
+
+    // In the ride
+
+    // Whether the page that the rider sees has room for the reason of a command that failed.
+    private val showsFailures: Boolean get() = !isLocked && _ui.value.screen in setOf(GroupScreen.RIDE, GroupScreen.INVITE, GroupScreen.WAITING)
+
+    private fun command(run: suspend () -> RideResult<Unit>) {
+        // The buttons are off by then, but a question can still be open.
+        if (_ui.value.isBusy) return say(R.string.group_command_busy)
+        _ui.update { it.copy(isBusy = true, failure = null) }
+        viewModelScope.launch {
+            val why = (run() as? RideResult.Failed)?.why?.takeIf { rides.state.value !is GroupRideState.None }
+            _ui.update { it.copy(isBusy = false, failure = why.takeIf { showsFailures }) }
+            if (why != null && !showsFailures) say(R.string.group_command_failed, why)
+        }
+    }
+
+    fun letIn(number: Int) = command { rides.accept(number) }
+
+    fun decline(number: Int) = command { rides.decline(number) }
+
+    fun remove(number: Int) = command { rides.remove(number) }
+
+    fun setSweep(number: Int, isSweep: Boolean) = command { rides.setSweep(number, isSweep) }
+
+    fun handOver(number: Int) = command { rides.handOver(number) }
+
+    fun takeOver() = command { rides.takeOver() }
+
+    fun makeNewLink() = command { rides.makeNewLink() }
+
+    fun startForAll() = command { rides.start() }
+
+    fun endForEveryone() {
+        _ui.update { it.copy(asksToLeave = false) }
+        command { rides.endForEveryone() }
+    }
+
+    fun retry() = command { rides.retry() }
+
+    fun connectAgain() {
+        viewModelScope.launch { rides.connectAgain() }
+    }
+
+    fun dismissFailure() {
+        _ui.update { it.copy(failure = null) }
+        dismissEnding()
+    }
+
+    fun askToLeave(asks: Boolean) = _ui.update { it.copy(asksToLeave = asks) }
+
+    // Never waits for another command or for a signal.
+    fun leave() {
+        _ui.update { it.copy(asksToLeave = false) }
+        viewModelScope.launch { rides.leave() }
+    }
+
+    // Told by the rider and not by the directions, which may have arrived or stopped by themselves. First, or the group hears of an arrival.
+    fun leaveAndEndDirections(endDirections: () -> Unit) {
+        leave()
+        endDirections()
+    }
+
+    fun giveUpStoredRide() {
+        _ui.update { it.copy(isOpen = false) }
+        viewModelScope.launch { rides.giveUpStoredRide() }
+    }
+
+    internal companion object {
+        private const val SEARCH_PAUSE_MS = 250L
+
+        // The pages of a ride that is not created yet.
+        private val FORM = setOf(GroupScreen.CREATE, GroupScreen.NEEDS_PLAN, GroupScreen.SIGN_IN)
+
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                GroupRideViewModel(
+                    rides = container.groupRides,
+                    invites = container.incomingInvite,
+                    mayLead = container.entitlements.state.map { it.hasAccess(ProFeature.GROUP_RIDE_LEADING) },
+                    installedMaps = container.installedRegions.regions,
+                    accountName = { container.account.state.first().displayName },
+                    places = AppPlaces(container),
+                )
+            }
+        }
+    }
+}
+
+internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
+    onBack = ::back,
+    onClose = ::close,
+    onRideName = ::setRideName,
+    onRiderName = ::setRiderName,
+    onAdult = ::setAdult,
+    onPickMeetingPoint = ::pickMeetingPoint,
+    onSearch = ::searchMeetingPoint,
+    onMeetingPoint = ::setMeetingPoint,
+    onPlanAgain = ::planAgain,
+    onShowRoute = ::showRoute,
+    onCreate = ::create,
+    onLookAgain = ::lookAtInvite,
+    onAskToJoin = ::askToJoin,
+    onOpenRide = ::openRideInstead,
+    onInvite = ::showInvite,
+    onNewLink = ::makeNewLink,
+    onLetIn = ::letIn,
+    onDecline = ::decline,
+    onRemove = ::remove,
+    onSweep = ::setSweep,
+    onHandOver = ::handOver,
+    onTakeOver = ::takeOver,
+    onStartForAll = ::startForAll,
+    onRetry = ::retry,
+    onConnectAgain = ::connectAgain,
+    onDismissFailure = ::dismissFailure,
+    onAskToLeave = ::askToLeave,
+    onLeave = ::leave,
+    onEndForEveryone = ::endForEveryone,
+    onGiveUp = ::giveUpStoredRide,
+)
+
+// Where a meeting point can come from, and which part of a line has no map on this phone.
+internal interface GroupPlaces {
+    suspend fun saved(): List<RouteStop>
+
+    suspend fun search(query: String, near: GeoPoint): List<RouteStop>
+
+    suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps
+}
+
+private class AppPlaces(private val container: AppContainer) : GroupPlaces {
+    // Home stays out, so that nobody sends it to a group with one wrong tap.
+    override suspend fun saved(): List<RouteStop> = container.savedPins.pins.first().filter { it.role != PinRole.HOME }.map { RouteStop(it.point, it.label) }
+
+    override suspend fun search(query: String, near: GeoPoint): List<RouteStop> =
+        container.geocoder.search(query, near).getOrDefault(emptyList()).mapNotNull { found -> found.point?.let { RouteStop(it, found.title) } }
+
+    override suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps = withContext(Dispatchers.IO) {
+        LineMapGaps.along(line) {
+            ensureActive()
+            container.mapCoverage.covers(it)
+        }
+    }
+}
+
+// Whole characters, so that an emoji at the end is not cut in half.
+private fun String.takeChars(max: Int): String = if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
+
+// These cannot be solved on the join screen, so it makes room for the reason.
+private val RideFailure.endsInvite: Boolean
+    get() = this in setOf(RideFailure.Gone, RideFailure.Declined, RideFailure.Removed, RideFailure.RideFull, RideFailure.RequestsFull, RideFailure.JoinLimit, RideFailure.SwitchedOff)

@@ -1005,6 +1005,8 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun replanIfUnavailable(route: NavigationRoute): Boolean {
+        // The leader's subscription covers the style of a shared route, and another route would not be the group's.
+        if (route.groupRouteId != null) return false
         val needsNewPlan = planner.replanIfUnavailable(route) {
             if (_recoverable.value?.routeId == route.routeId) discardRecovered()
         }
@@ -1053,10 +1055,11 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         )
     }
 
-    fun stopRide() {
-        // NavigationService handles restoring free-roam automatically when watchFreeRoamMap is enabled.
-        NavigationService.stop(getApplication())
-    }
+    // To plan something else. NavigationService handles restoring free-roam automatically when watchFreeRoamMap is enabled.
+    fun stopRide() = NavigationService.stop(getApplication(), staysInGroup = true)
+
+    // The rider's own "End ride", which also takes them out of a group ride.
+    fun endRide() = NavigationService.stop(getApplication())
 
     fun setWatchFreeRoamMap(enabled: Boolean) {
         launch {

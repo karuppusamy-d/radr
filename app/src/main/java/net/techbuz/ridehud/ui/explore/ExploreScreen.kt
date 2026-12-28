@@ -3,6 +3,7 @@ package net.techbuz.ridehud.ui.explore
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -128,6 +129,7 @@ import net.techbuz.ridehud.ui.ViewCoverage
 import net.techbuz.ridehud.ui.components.AvatarBadge
 import net.techbuz.ridehud.ui.components.GlanceText
 import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SheetHandle
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.components.TextWithTrailing
@@ -206,6 +208,17 @@ data class ExploreUiState(
     val batterySaverHudAccentHex: String = "#39FF14",
     val blockingUiOpen: Boolean = false,
     val onExploreTab: Boolean = true,
+    val group: GroupOnMap? = null,
+)
+
+// What the map says about the group ride, or a request to join one.
+data class GroupOnMap(
+    @StringRes val text: Int,
+    // The row in the ride menu that opens the same page.
+    @StringRes val menuText: Int = text,
+    // False once the ride is over and only its ending is left to read.
+    val canLeave: Boolean = true,
+    val directionsAreShared: Boolean = false,
 )
 
 data class ExploreActions(
@@ -229,6 +242,8 @@ data class ExploreActions(
     val onRequestLocationPermission: () -> Unit = {},
     val onRequestNotificationPermission: () -> Unit = {},
     val onSearchOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    val onOpenGroup: () -> Unit = {},
+    val onLeaveGroup: () -> Unit = {},
 )
 
 data class PlaceCommands(
@@ -264,6 +279,8 @@ data class TripCommands(
     val onReverse: () -> Unit = {},
     val onSaveTemplate: () -> Unit = {},
     val templateNeedsPro: Boolean = false,
+    // Null while there are no group rides.
+    val onRideTogether: (() -> Unit)? = null,
 )
 
 data class RideCommands(
@@ -713,6 +730,7 @@ fun ExploreScreen(
                                     onAllowLocation = actions.onRequestLocationPermission,
                                     onAllowNotifications = actions.onRequestNotificationPermission,
                                 )
+                                state.group?.let { GroupRideCard(it, actions.onOpenGroup) }
                                 state.recoverable?.let { RecoverySnackbar(it, state.entitlement, actions.onDiscardRecovered, actions.onResumeRecovered) }
                             }
                         }
@@ -883,6 +901,9 @@ fun ExploreScreen(
                                 onLocked = ::showLockedPrompt,
                                 onLockAgain = { actions.ride.onPassengerUnlock(false) },
                                 onWhereAmI = { showWhereAmI = true },
+                                groupText = state.group?.menuText,
+                                onOpenGroup = actions.onOpenGroup,
+                                onLeaveGroup = actions.onLeaveGroup.takeIf { state.group?.canLeave == true },
                             ),
                         )
                         editing -> Unit
@@ -926,6 +947,7 @@ fun ExploreScreen(
                                 onReverse = actions.trip.onReverse,
                                 onSaveTemplate = actions.trip.onSaveTemplate,
                                 templateNeedsPro = actions.trip.templateNeedsPro,
+                                onRideTogether = actions.trip.onRideTogether,
                             ),
                         )
                         showMapPrompt -> MapDownloadPromptCard(
@@ -1003,7 +1025,7 @@ fun ExploreScreen(
     if (showRouteOptions) RouteOptionsSheet(plan.avoid, plan.profile, actions.trip.onAvoid, onDismiss = { showRouteOptions = false })
 
     if (showLeaveRide && navigating) {
-        LeaveRideSheet(state.nextStop, onSkip = actions.ride.onSkipStop, onEnd = actions.ride.onEnd, onDismiss = { showLeaveRide = false })
+        LeaveRideSheet(state.nextStop, onSkip = actions.ride.onSkipStop, onEnd = actions.ride.onEnd, onDismiss = { showLeaveRide = false }, leavesGroup = state.group?.directionsAreShared == true)
     }
 
     if (showWhereAmI) {
@@ -1148,8 +1170,22 @@ internal fun PermissionBanner(
 }
 
 @Composable
+internal fun GroupRideCard(group: GroupOnMap, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        RideHudListItem(stringResource(R.string.group_card_title), subtitle = stringResource(group.text), leadingIcon = RideHudIcons.User)
+    }
+}
+
+@Composable
 internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: EntitlementState, onDiscard: () -> Unit, onResume: () -> Unit) {
-    val replan = route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
+    // A shared route keeps its style, as in replanIfUnavailable.
+    val replan = route.groupRouteId == null && route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -1,0 +1,86 @@
+package net.techbuz.ridehud.ui.group
+
+import android.content.Context
+import net.techbuz.ridehud.R
+import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.RideEnding
+import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RideLink
+import net.techbuz.ridehud.data.group.RideMemberState
+import net.techbuz.ridehud.i18n.AppLanguage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = android.app.Application::class)
+class GroupRideTextsTest {
+    private val failures = listOf(
+        RideFailure.NoSignal, RideFailure.SignInAgain, RideFailure.NotVerified, RideFailure.SwitchedOff, RideFailure.NotAvailable, RideFailure.TooManyRequests(90_000),
+        RideFailure.Failed(true), RideFailure.Failed(false), RideFailure.SubscriptionRequired, RideFailure.BillingUnavailable, RideFailure.TooManyNewRides(90_000),
+        RideFailure.NotAnInvite, RideFailure.InviteNeedsUpdate, RideFailure.Gone, RideFailure.Removed, RideFailure.Declined, RideFailure.OnOtherPhone(RideMemberState.JOINED),
+        RideFailure.RideFull, RideFailure.RequestsFull, RideFailure.JoinLimit, RideFailure.NotLeader, RideFailure.NotAccepted, RideFailure.NotStarted,
+        RideFailure.LeaderPresent(null), RideFailure.LeaderPresent(1_798_000_000_000), RideFailure.SweepPresent, RideFailure.HandOverFirst, RideFailure.WrongMemberState(null),
+        RideFailure.OutOfDate, RideFailure.NoRide, RideFailure.InAnotherRide, RideFailure.InThisRide, RideFailure.NameNotAllowed, RideFailure.StorageFailed,
+        RideFailure.StorageBusy, RideFailure.KeyMissing, RideFailure.UnreadableRequest, RideFailure.NotStored(RideFailure.NoSignal),
+    )
+
+    private fun inEveryLanguage(check: (Context) -> Unit) {
+        for (language in AppLanguage.entries.mapNotNull { it.tag }) {
+            RuntimeEnvironment.setQualifiers("+$language")
+            check(RuntimeEnvironment.getApplication())
+        }
+    }
+
+    @Test
+    fun everyFailureHasASentenceOfItsOwn() {
+        // A failure that is added later has to be added here as well.
+        assertEquals(RideFailure::class.java.declaredClasses.filter { RideFailure::class.java.isAssignableFrom(it) }.toSet(), failures.map { it.javaClass }.toSet())
+        inEveryLanguage { context -> assertEquals(failures.size, failures.map { it.text(context) }.filter { it.isNotBlank() && '%' !in it }.toSet().size) }
+    }
+
+    @Test
+    fun everyEndingHasATitleAndASentenceOfItsOwn() = inEveryLanguage { context ->
+        assertEquals(RideEnding.entries.size, RideEnding.entries.map { context.getString(it.sentence) }.toSet().size)
+        assertTrue(RideEnding.entries.all { context.getString(it.title).isNotBlank() })
+    }
+
+    @Test
+    fun waitingTimesAreRoundedUp() {
+        val context = RuntimeEnvironment.getApplication()
+        assertTrue("2 minutes" in RideFailure.TooManyRequests(60_001).text(context))
+        assertTrue("1 minute." in RideFailure.TooManyRequests(60_000).text(context))
+        assertTrue("1 minute." in RideFailure.TooManyNewRides(0).text(context))
+    }
+
+    @Test
+    fun aWorkingConnectionSaysNothingAndEveryOtherOneDoes() {
+        assertEquals(setOf(RideLink.IDLE, RideLink.CONNECTING, RideLink.ONLINE), RideLink.entries.filter { it.note == null }.toSet())
+    }
+
+    // The card can be read in traffic, and without the feature there is none.
+    @Test
+    fun theMapHasACardOnlyWhenThereIsSomethingToOpen() {
+        assertNull(GroupRideState.NotAvailable.cardText)
+        assertNull(GroupRideState.Loading.cardText)
+        assertNull(GroupRideState.None().cardText)
+        for (ending in RideEnding.entries) assertNotNull(GroupRideState.None(ending).cardText)
+    }
+
+    // Decided in the plan: nobody watches the ride, and this phase has no positions.
+    @Test
+    fun noTextMentionsPositionsOrPromisesHelp() {
+        val context = RuntimeEnvironment.getApplication()
+        val texts = R.string::class.java.fields.filter { it.name.startsWith("group_") }.map { it.name to context.getString(it.getInt(null)) }
+        assertTrue(texts.size > 150)
+        val words = Regex("position|live|track|pin|safe |rescue|emergency|help", RegexOption.IGNORE_CASE)
+        assertFalse(texts.filter { words.containsMatchIn(it.second) }.joinToString(), texts.any { words.containsMatchIn(it.second) })
+    }
+}

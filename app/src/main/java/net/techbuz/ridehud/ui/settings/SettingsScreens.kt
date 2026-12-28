@@ -790,6 +790,8 @@ private val ATTRIBUTION_ROWS: List<Pair<Int, Int>> = listOf(
     R.string.attribution_label_map_font to R.string.attribution_value_map_font,
     R.string.attribution_label_nav_core to R.string.attribution_value_nav_core,
     R.string.attribution_label_routing_search to R.string.attribution_value_routing_search,
+    R.string.attribution_label_tink to R.string.attribution_value_tink,
+    R.string.attribution_label_zxing to R.string.attribution_value_zxing,
 )
 
 @Composable

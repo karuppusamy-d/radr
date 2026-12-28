@@ -46,6 +46,7 @@ class TripSummaryTest {
 
     private var mapNote by mutableStateOf<String?>(null)
     private var opened = 0
+    private var rideTogether by mutableStateOf<(() -> Unit)?>(null)
 
     private fun show(height: Dp? = null) = compose.setContent {
         Box(Modifier.testTag("card")) {
@@ -53,7 +54,7 @@ class TripSummaryTest {
                 plan,
                 EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, billingAvailable = true),
                 RideHudSettings(),
-                TripActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+                TripActions({}, {}, {}, {}, {}, {}, {}, {}, {}, onRideTogether = rideTogether),
                 modifier = if (height == null) Modifier else Modifier.height(height),
                 minimized = minimized,
                 onMinimize = { minimized = it },
@@ -61,6 +62,16 @@ class TripSummaryTest {
                 onMapNote = { opened++ },
             )
         }
+    }
+
+    // Null while the feature is switched off.
+    @Test
+    fun rideTogetherIsOfferedOnlyWithTheFeature() {
+        show()
+        compose.onNodeWithText("Ride together").assertDoesNotExist()
+        rideTogether = { opened++ }
+        compose.onNodeWithText("Ride together").performScrollTo().performClick()
+        assertEquals(1, opened)
     }
 
     @Test
