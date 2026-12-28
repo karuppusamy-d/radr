@@ -14,7 +14,19 @@ import net.techbuz.ridehud.domain.navigation.reroute
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,6 +59,44 @@ class FallbackProvidersTest {
             return result.map { it.copy(rideStyle = rideStyle) }
         }
     }
+
+    // [keepsComputing] stands for native code that does not stop when it is cancelled.
+    private class TimedRouting(
+        private val scope: TestScope,
+        private val takesMs: Long,
+        private val result: Result<NavigationRoute>,
+        private val keepsComputing: Boolean = false,
+    ) : RoutingProvider {
+        var startedAt: Long? = null
+        var cancelled = false
+
+        override suspend fun computeRoute(
+            origin: GeoPoint,
+            destination: GeoPoint,
+            destinationLabel: String,
+            profile: RiderProfile,
+            originHeadingDegrees: Double?,
+            rideStyle: RideStyle,
+            stops: List<RouteStop>,
+            avoid: RouteAvoid,
+        ): Result<NavigationRoute> {
+            startedAt = scope.currentTime
+            try {
+                if (keepsComputing) withContext(NonCancellable) { delay(takesMs) } else delay(takesMs)
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
+            }
+            return result.map { it.copy(rideStyle = rideStyle) }
+        }
+    }
+
+    private fun TestScope.finds(id: String, afterMs: Long) = TimedRouting(this, afterMs, Result.success(online.copy(routeId = id)))
+
+    private fun TestScope.fails(afterMs: Long, message: String = "no route") = TimedRouting(this, afterMs, Result.failure(IOException(message)))
+
+    private suspend fun RoutingProvider.plan(style: RideStyle = RideStyle.BALANCED) =
+        computeRoute(here, here, "x", RiderProfile.MOTORCYCLE, rideStyle = style)
 
     private class FixedGeocoder(private val result: Result<List<SearchResult>>) : Geocoder {
         var calls = 0
@@ -97,6 +147,164 @@ class FallbackProvidersTest {
         assertEquals("offline", noKey.computeRoute(here, here, "x", RiderProfile.MOTORCYCLE).getOrThrow().routeId)
         assertEquals(0, graph.calls)
         assertEquals(1, keyless.calls)
+    }
+
+    @Test
+    fun onlineAnswerWithinThreeSecondsNeedsNoLocalRouter() = runTest {
+        val native = finds("native", 100)
+        val pmtiles = finds("pmtiles", 100)
+        val route = FallbackRoutingProvider(finds("online", 2_900), native, pmtiles) { free }.plan().getOrThrow()
+        assertEquals("online", route.routeId)
+        assertEquals(2_900, currentTime)
+        assertNull(native.startedAt)
+        assertNull(pmtiles.startedAt)
+    }
+
+    @Test
+    fun earlyOnlineFailureGoesToTheLocalRoutersAtOnce() = runTest {
+        val native = fails(500)
+        val pmtiles = finds("pmtiles", 500)
+        val route = FallbackRoutingProvider(fails(1_000), native, pmtiles) { free }.plan().getOrThrow()
+        assertEquals("pmtiles", route.routeId)
+        assertEquals(1_000L, native.startedAt)
+        assertEquals(1_500L, pmtiles.startedAt)
+        assertEquals(2_000, currentTime)
+    }
+
+    @Test
+    fun withoutAnOnlineRouterNothingWaitsForOne() = runTest {
+        val found = FallbackRoutingProvider(null, fails(200), finds("pmtiles", 300)) { free }.plan().getOrThrow()
+        assertEquals("pmtiles", found.routeId)
+        assertEquals(500, currentTime)
+        val failure = FallbackRoutingProvider(null, fails(200), fails(300, "no map")) { free }.plan().exceptionOrNull()
+        assertEquals("no map", failure?.message)
+        assertEquals(1_000, currentTime)
+    }
+
+    @Test
+    fun nativeRouteWinsOverASlowOnlineRequestAndCancelsIt() = runTest {
+        val remote = finds("online", 30_000)
+        val native = finds("native", 500)
+        val pmtiles = finds("pmtiles", 1)
+        val route = FallbackRoutingProvider(remote, native, pmtiles) { free }.plan().getOrThrow()
+        assertEquals("native", route.routeId)
+        assertEquals(3_000L, native.startedAt)
+        assertEquals(3_500, currentTime)
+        assertNull(pmtiles.startedAt)
+        runCurrent()
+        assertTrue(remote.cancelled)
+    }
+
+    @Test
+    fun lateOnlineRouteDoesNotWaitForANativeRouterThatKeepsComputing() = runTest {
+        val native = TimedRouting(this, 40_000, Result.success(offline), keepsComputing = true)
+        val provider = FallbackRoutingProvider(finds("online", 5_000), native, finds("pmtiles", 1)) { free }
+        // Rerouting calls it this way, and withContext would wait for anything still attached to its job.
+        val route = withContext(CoroutineName("reroute")) { provider.plan().getOrThrow() }
+        assertEquals("online", route.routeId)
+        assertEquals(3_000L, native.startedAt)
+        assertEquals(5_000, currentTime)
+    }
+
+    @Test
+    fun nativeRouteStillCountsAfterTheOnlineRequestFailsLate() = runTest {
+        val pmtiles = finds("pmtiles", 1)
+        val route = FallbackRoutingProvider(fails(4_000), finds("native", 3_000), pmtiles) { free }.plan().getOrThrow()
+        assertEquals("native", route.routeId)
+        assertEquals(6_000, currentTime)
+        assertNull(pmtiles.startedAt)
+    }
+
+    @Test
+    fun pmtilesStartsOnceTheOnlineRequestHasHadTenSeconds() = runTest {
+        val remote = finds("online", 30_000)
+        val pmtiles = finds("pmtiles", 700)
+        val route = FallbackRoutingProvider(remote, fails(100), pmtiles) { free }.plan().getOrThrow()
+        assertEquals("pmtiles", route.routeId)
+        assertEquals(10_000L, pmtiles.startedAt)
+        assertEquals(10_700, currentTime)
+        runCurrent()
+        assertTrue(remote.cancelled)
+    }
+
+    @Test
+    fun pmtilesStartsAsSoonAsBothOthersHaveFailed() = runTest {
+        val onlineLast = finds("pmtiles", 1)
+        FallbackRoutingProvider(fails(6_000), fails(100), onlineLast) { free }.plan().getOrThrow()
+        assertEquals(6_000L, onlineLast.startedAt)
+
+        val before = currentTime
+        val nativeLast = finds("pmtiles", 1)
+        FallbackRoutingProvider(finds("online", 50_000), fails(12_000), nativeLast) { free }.plan().getOrThrow()
+        assertEquals(before + 15_000, nativeLast.startedAt)
+    }
+
+    @Test
+    fun onlineRouteBeatsPmtilesWhenItComesFirst() = runTest {
+        suspend fun plan(onlineMs: Long) = FallbackRoutingProvider(finds("online", onlineMs), fails(100), finds("pmtiles", 5_000)) { free }.plan().getOrThrow()
+        assertEquals("online", plan(8_000).routeId)
+        assertEquals(8_000, currentTime)
+        assertEquals("online", plan(12_000).routeId)
+        assertEquals(20_000, currentTime)
+    }
+
+    @Test
+    fun riderWithoutAnOfflineMapGetsTheLateOnlineRoute() = runTest {
+        val route = FallbackRoutingProvider(finds("online", 40_000), fails(10), fails(10)) { free }.plan().getOrThrow()
+        assertEquals("online", route.routeId)
+        assertEquals(40_000, currentTime)
+    }
+
+    @Test
+    fun onlineRequestThatNeverEndsLeavesThePmtilesFailure() = runTest {
+        val remote = TimedRouting(this, 3_600_000, Result.success(online), keepsComputing = true)
+        val result = FallbackRoutingProvider(remote, fails(10, "no tiles"), fails(10, "no map")) { free }.plan()
+        assertEquals("no map", result.exceptionOrNull()?.message)
+        assertEquals(FallbackRoutingProvider.ONLINE_LIMIT_MS, currentTime)
+    }
+
+    @Test
+    fun cancelledCallerStopsEveryRouter() = runTest {
+        val remote = finds("online", 30_000)
+        val native = finds("native", 30_000)
+        val whileNative = launch { FallbackRoutingProvider(remote, native, fails(1)) { free }.plan() }
+        advanceTimeBy(4_000)
+        whileNative.cancelAndJoin()
+        runCurrent()
+        assertTrue(remote.cancelled)
+        assertTrue(native.cancelled)
+
+        val pmtiles = finds("pmtiles", 30_000)
+        val whilePmtiles = launch { FallbackRoutingProvider(finds("online", 30_000), fails(1), pmtiles) { free }.plan() }
+        advanceTimeBy(11_000)
+        whilePmtiles.cancelAndJoin()
+        runCurrent()
+        assertTrue(pmtiles.cancelled)
+    }
+
+    @Test
+    fun interruptMeantForAnAbandonedRouteOnlyFailsTheNativeRouter() = runTest {
+        val native = FixedRouting(Result.success(offline)) { throw CancellationException("interrupted") }
+        val route = FallbackRoutingProvider(null, native, finds("pmtiles", 1)) { free }.plan().getOrThrow()
+        assertEquals("pmtiles", route.routeId)
+    }
+
+    @Test
+    fun accessLostDuringASlowOnlineRequestDiscardsPaidRoutes() = runTest {
+        var access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
+        val provider = FallbackRoutingProvider(finds("online", 5_000), finds("native", 3_000), finds("pmtiles", 1)) { access }
+        launch {
+            delay(4_000)
+            access = free
+        }
+        val downgraded = provider.plan(RideStyle.SCENIC).getOrThrow()
+        assertEquals("pmtiles", downgraded.routeId)
+        assertEquals(RideStyle.BALANCED, downgraded.rideStyle)
+        assertNull(downgraded.fallbackFrom)
+
+        access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
+        val noTiles = FallbackRoutingProvider(finds("online", 30_000), fails(1), finds("pmtiles", 1)) { access }
+        assertEquals(RideStyle.SCENIC, noTiles.plan(RideStyle.SCENIC).getOrThrow().fallbackFrom)
     }
 
     @Test

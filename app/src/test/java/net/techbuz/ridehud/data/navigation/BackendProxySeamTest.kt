@@ -1,14 +1,32 @@
 package net.techbuz.ridehud.data.navigation
 
+import net.techbuz.ridehud.data.entitlement.DistributionChannel
+import net.techbuz.ridehud.data.entitlement.EntitlementState
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.NavigationRoute
+import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import okio.Buffer
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -88,6 +106,75 @@ class BackendProxySeamTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun cancelledRouteRequestCancelsTheHttpCall() = runBlocking {
+        val received = CompletableDeferred<Unit>()
+        val answer = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/route") { exchange ->
+            received.complete(Unit)
+            answer.await(20, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val httpCancelled = CompletableDeferred<Unit>()
+            val client = OkHttpClient.Builder().eventListener(object : EventListener() {
+                override fun canceled(call: Call) {
+                    httpCancelled.complete(Unit)
+                }
+            }).build()
+            val provider = StadiaValhallaRoutingProvider("", httpClient = client, proxyConfig = BackendProxyConfig("http://127.0.0.1:${server.address.port}"))
+            var result: Result<*>? = null
+            val request = launch(Dispatchers.Default) {
+                result = provider.computeRoute(GeoPoint(13.058, 80.254), GeoPoint(13.06, 80.258), "Marina", RiderProfile.BICYCLE)
+            }
+            withTimeout(5_000) {
+                received.await()
+                request.cancel()
+                httpCancelled.await()
+                request.join()
+            }
+            assertNull(result)
+        } finally {
+            answer.countDown()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun waitingForATokenCountsTowardTheOnlineHeadStart() = runTest {
+        val tokenWait = CompletableDeferred<Unit>()
+        val proxy = BackendProxyConfig("https://proxy.ridehud.example") {
+            try {
+                awaitCancellation()
+            } finally {
+                tokenWait.complete(Unit)
+            }
+        }
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE).copy(routeId = "native")
+        val native = FixedRoute(Result.success(route))
+        val result = FallbackRoutingProvider(StadiaValhallaRoutingProvider("", proxyConfig = proxy), native, native) {
+            EntitlementState(RideHudTier.FREE, DistributionChannel.PLAY, true)
+        }.computeRoute(GeoPoint(13.058, 80.254), GeoPoint(13.06, 80.258), "Marina", RiderProfile.MOTORCYCLE)
+        assertEquals("native", result.getOrThrow().routeId)
+        assertEquals(FallbackRoutingProvider.NATIVE_AFTER_MS, currentTime)
+        tokenWait.await()
+    }
+
+    private class FixedRoute(private val result: Result<NavigationRoute>) : RoutingProvider {
+        override suspend fun computeRoute(
+            origin: GeoPoint,
+            destination: GeoPoint,
+            destinationLabel: String,
+            profile: RiderProfile,
+            originHeadingDegrees: Double?,
+            rideStyle: RideStyle,
+            stops: List<RouteStop>,
+            avoid: RouteAvoid,
+        ) = result
     }
 
     private fun stubClient(

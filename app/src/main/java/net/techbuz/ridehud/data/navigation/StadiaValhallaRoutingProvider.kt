@@ -11,12 +11,19 @@ import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.offline.valhalla.RideStyle
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 
 // Hosted Stadia Maps Valhalla routing adapter supporting local debug keys and the release backend proxy.
@@ -77,7 +84,7 @@ class StadiaValhallaRoutingProvider(
                 }
             }
 
-            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+            httpClient.newCall(requestBuilder.build()).executeCancellable { response ->
                 if (!useDirectDebugKey) activeProxy?.recordTrial(response)
                 val body = response.body.string()
                 if (!response.isSuccessful) {
@@ -92,6 +99,25 @@ class StadiaValhallaRoutingProvider(
                     stops = stops,
                 ).copy(rideStyle = rideStyle.forProfile(profile), avoid = avoid)
             }
+        }.onFailure {
+            // A cancelled caller must see the cancellation, not a failed route.
+            ensureActive()
+        }
+    }
+
+    // execute() blocks its thread and does not notice a cancelled coroutine.
+    private suspend fun <T> Call.executeCancellable(read: suspend (Response) -> T): T = coroutineScope {
+        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                this@executeCancellable.cancel()
+            }
+        }
+        try {
+            execute().use { read(it) }
+        } finally {
+            canceller.cancel()
         }
     }
 

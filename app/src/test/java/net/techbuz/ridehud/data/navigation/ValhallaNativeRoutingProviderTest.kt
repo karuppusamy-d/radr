@@ -15,8 +15,12 @@ import net.techbuz.ridehud.offline.valhalla.ValhallaNativeException
 import net.techbuz.ridehud.offline.valhalla.ValhallaTileSource
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchException
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
@@ -31,6 +35,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class ValhallaNativeRoutingProviderTest {
 
@@ -113,6 +119,39 @@ class ValhallaNativeRoutingProviderTest {
         val outside = provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE)
         assertTrue(outside.exceptionOrNull()!!.message!!.contains("outside"))
         assertEquals(2, opened.size)
+    }
+
+    @Test
+    fun abandonedRouteIsInterruptedAndLeavesTheEngineToTheNextRequest() = runBlocking {
+        val tiles = createTempTileFile()
+        val computing = CompletableDeferred<Unit>()
+        val interrupted = CountDownLatch(1)
+        val engine = object : ValhallaEngine {
+            override fun route(requestJson: String): String {
+                if (computing.complete(Unit)) {
+                    check(interrupted.await(20, TimeUnit.SECONDS)) { "never interrupted" }
+                    throw ValhallaNativeException(ValhallaNativeException.CODE_INTERRUPTED, 499, "interrupted")
+                }
+                return sampleValhallaResponseJson()
+            }
+
+            override fun status(requestJson: String): String = "{}"
+
+            override fun interrupt() = interrupted.countDown()
+
+            override fun close() = Unit
+        }
+        val provider = ValhallaNativeRoutingProvider(
+            OfflineValhallaRouter(tileSource = { ValhallaTileSource.extract(tiles) }, engineFactory = { engine }, engineAvailable = { true }),
+        )
+        val origin = GeoPoint(13.0580, 80.2540)
+        val destination = GeoPoint(13.0604, 80.2580)
+        val abandoned = launch { provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE) }
+        withTimeout(5_000) {
+            computing.await()
+            abandoned.cancel()
+            assertTrue(provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE).isSuccess)
+        }
     }
 
     @Test
