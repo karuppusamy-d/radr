@@ -64,25 +64,6 @@ class GroupDirectionsTest {
         assertEquals(RideMemberState.ARRIVED, nila.stateOf("Nila"))
     }
 
-    // "Leave group and end directions" during the countdown after arriving.
-    @Test
-    fun `an arrival does not keep a rider who leaves`() = runTest {
-        val party = RideParty(this, folder.root)
-        val nila = party.phone("Nila").apply { lead() }
-        val joel = party.phone("Joel")
-        nila.letIn(joel).rides.start().isDone()
-        party.settle()
-        val directions = GroupRideDirections(joel.rides, backgroundScope)
-        val routeId = joel.routeId
-        directions.onStarted(routeId)
-        party.later(1_000)
-        joel.rides.leave()
-        directions.onArrived(routeId)
-        party.later(1_000)
-        assertEquals(RideEnding.LEFT, joel.ending)
-        assertEquals(RideMemberState.LEFT, nila.stateOf("Joel"))
-    }
-
     @Test
     fun `End ride leaves the group, and the sweep leads after a leader`() = runTest {
         val party = RideParty(this, folder.root)

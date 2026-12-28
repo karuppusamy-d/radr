@@ -1,10 +1,12 @@
 package net.techbuz.ridehud.ui.group
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -116,24 +118,28 @@ internal typealias RouteMap = @Composable (SharedRoute, Modifier) -> Unit
 private fun RoutePage(shared: SharedRoute, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues, routeMap: RouteMap) {
     BackHandler(onBack = actions.onBack)
     val route = shared.route
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.group_shared_route), fontWeight = FontWeight.SemiBold) },
-            navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
-        )
-        routeMap(shared, Modifier.fillMaxWidth().weight(1f))
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = contentPadding.calculateBottomPadding())) {
-            RideHudListItem(
-                title = stringResource(R.string.group_meet_at, placeName(shared.meetingPoint)),
-                subtitle = listOfNotNull(distanceFromRider(shared.meetingPoint, phone), stringResource(R.string.group_meet_at_body)).joinToString("\n"),
-                leadingIcon = RideHudIcons.Pin,
+    BoxWithConstraints {
+        val half = maxHeight / 2
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text(stringResource(R.string.group_shared_route), fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
             )
-            route.stops.forEachIndexed { i, stop -> RideHudListItem(title = placeName(stop), leading = { LetterBadge(stopLetter(i)) }) }
-            RideHudListItem(
-                title = placeName(RouteStop(route.geometry.last(), route.destinationLabel)),
-                subtitle = RideHudFormat.distance(LocalContext.current, route.totalDistanceMeters, phone.units),
-                leading = { DestinationBadge() },
-            )
+            routeMap(shared, Modifier.fillMaxWidth().weight(1f))
+            // Measured first, so the map gets all that a short list leaves.
+            Column(Modifier.fillMaxWidth().heightIn(max = half).verticalScroll(rememberScrollState()).padding(bottom = contentPadding.calculateBottomPadding())) {
+                RideHudListItem(
+                    title = stringResource(R.string.group_meet_at, placeName(shared.meetingPoint)),
+                    subtitle = listOfNotNull(distanceFromRider(shared.meetingPoint, phone), stringResource(R.string.group_meet_at_body)).joinToString("\n"),
+                    leadingIcon = RideHudIcons.Pin,
+                )
+                route.stops.forEachIndexed { i, stop -> RideHudListItem(title = placeName(stop), leading = { LetterBadge(stopLetter(i)) }) }
+                RideHudListItem(
+                    title = placeName(RouteStop(route.geometry.last(), route.destinationLabel)),
+                    subtitle = RideHudFormat.distance(LocalContext.current, route.totalDistanceMeters, phone.units),
+                    leading = { DestinationBadge() },
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.ui.explore
 
+import androidx.annotation.StringRes
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,8 +82,10 @@ internal data class RideMenuActions(
     val onLocked: () -> Unit = {},
     val onLockAgain: () -> Unit = {},
     val onWhereAmI: () -> Unit = {},
+    // Null when there is nothing of a group ride to open.
+    @StringRes val groupText: Int? = null,
+    val onOpenGroup: () -> Unit = {},
     // Null outside a group ride.
-    val onRiders: (() -> Unit)? = null,
     val onLeaveGroup: (() -> Unit)? = null,
 )
 
@@ -172,7 +175,7 @@ internal fun RideBar(
                     if (actions.onLeaveGroup != null) {
                         RideHudListItem(stringResource(R.string.group_leave), subtitle = stringResource(R.string.group_menu_leave_body), leadingIcon = RideHudIcons.LogOut, onClick = after(actions.onLeaveGroup))
                     }
-                    if (actions.onRiders != null) lockableRow(stringResource(R.string.group_menu_riders), stringResource(R.string.group_card_title), RideHudIcons.User, actions.onRiders)
+                    if (actions.groupText != null) lockableRow(stringResource(actions.groupText), stringResource(R.string.group_card_title), RideHudIcons.User, actions.onOpenGroup)
                     if (nextStop != null) RideHudListItem(stringResource(R.string.ride_menu_skip_stop), subtitle = nextStop, leadingIcon = RideHudIcons.Skip, onClick = after(actions.onSkipStop))
                     lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RideHudIcons.Plus, actions.onAddStop)
                     lockableRow(stringResource(R.string.share_trip_title), stringResource(R.string.ride_menu_share_subtitle), RideHudIcons.Share, actions.onShare)

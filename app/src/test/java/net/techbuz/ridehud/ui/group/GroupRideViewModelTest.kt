@@ -32,6 +32,7 @@ import net.techbuz.ridehud.data.group.TOWN
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.navigation.GroupRideDirections
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,7 +59,7 @@ class GroupRideViewModelTest {
         }
     }
 
-    private inner class Scene(test: TestScope) {
+    private inner class Scene(val test: TestScope) {
         val scope = test.backgroundScope
         val party = RideParty(test, folder.root)
         val screens = mutableListOf<Screens>()
@@ -77,6 +78,7 @@ class GroupRideViewModelTest {
                     override suspend fun search(query: String, near: GeoPoint) = listOf(RouteStop(near, query)).also { searches += query }
                     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { maps.value > 0 }
                 },
+                { test.testScheduler.currentTime },
             )
             val messages = mutableListOf<GroupMessage>()
             val created = mutableListOf<SharedTrip>()
@@ -88,6 +90,7 @@ class GroupRideViewModelTest {
                 screens += this
                 scope.launch { model.messages.toList(messages) }
                 scope.launch { model.created.toList(created) }
+                atHome()
                 party.settle()
             }
 
@@ -104,9 +107,20 @@ class GroupRideViewModelTest {
                 party.settle()
             }
 
-            fun setOff() = model.onMotion(isMoving = true, isLocked = true)
+            fun ride(speedKmh: Int?, hasLock: Boolean = true) {
+                model.onMotion(RiderMotion(speedKmh, hasDirections = true, isLocked = hasLock && (speedKmh ?: 0) >= 8, canLock = hasLock))
+                party.settle()
+            }
 
-            fun halt() = model.onMotion(isMoving = false, isLocked = false)
+            // Without a position and without directions.
+            fun atHome() = model.onMotion(RiderMotion(null, hasDirections = false, isLocked = false, canLock = true))
+
+            fun setOff() = ride(30)
+
+            fun halt() {
+                ride(0)
+                party.later(RiderHalt.MIN_STILL_MS)
+            }
 
             fun ask() {
                 model.setAdult(true)
@@ -443,7 +457,7 @@ class GroupRideViewModelTest {
         letIn(joel)
         joel.model.close()
         // A passenger, or a rider without the lock: nothing opens by itself over the map for them either.
-        joel.model.onMotion(isMoving = true, isLocked = false)
+        joel.ride(30, hasLock = false)
         nila.model.endForEveryone()
         assertEquals(GroupScreen.NONE, joel.screen)
         assertEquals(listOf(GroupMessage(RideEnding.ENDED.sentence)), joel.messages)
@@ -513,14 +527,303 @@ class GroupRideViewModelTest {
         joel.halt()
         assertEquals(GroupScreen.JOIN, joel.screen)
         assertTrue(joel.ui.join?.step is JoinStep.Ready)
-        joel.setOff()
-        assertEquals(GroupScreen.NONE, joel.screen)
-        joel.halt()
-        assertTrue(joel.ui.join?.step is JoinStep.Ready)
         joel.model.back()
         joel.setOff()
         joel.halt()
         assertEquals("closed for good", GroupScreen.NONE, joel.screen)
+    }
+
+    @Test
+    fun `slowing down opens nothing, and neither does the start of a halt`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.setOff()
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        for (speed in listOf(7, 8, 7, 8, 3)) {
+            joel.ride(speed)
+            party.later(10_000)
+            assertEquals("at $speed km/h", GroupScreen.NONE, joel.screen)
+        }
+        joel.ride(0)
+        party.later(4_000)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.ride(2)
+        party.later(999)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        party.later(1)
+        assertEquals("one halt", GroupScreen.JOIN, joel.screen)
+        for (speed in listOf(3, 7)) {
+            joel.ride(speed)
+            assertEquals("still open at $speed km/h", GroupScreen.JOIN, joel.screen)
+        }
+        assertEquals("said once", listOf(GroupMessage(R.string.group_invite_waits)), joel.messages)
+    }
+
+    @Test
+    fun `at the second traffic light nothing opens by itself`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.setOff()
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        joel.halt()
+        assertEquals(GroupScreen.JOIN, joel.screen)
+        repeat(2) {
+            joel.setOff()
+            assertEquals(GroupScreen.NONE, joel.screen)
+            joel.halt()
+            assertEquals(GroupScreen.NONE, joel.screen)
+        }
+        assertEquals("nothing is promised any more", listOf(GroupMessage(R.string.group_invite_waits)), joel.messages)
+        assertEquals(R.string.group_card_invite, joel.ui.cardText)
+        joel.model.open()
+        assertTrue(joel.ui.join?.step is JoinStep.Ready)
+        joel.setOff()
+        val other = checkNotNull(Screens("Asha").apply { createRide() }.phone.inRide.inviteLink)
+        joel.open(other)
+        joel.halt()
+        assertEquals("another invite is news", GroupScreen.JOIN, joel.screen)
+        assertEquals(other, joel.ui.join?.link)
+    }
+
+    @Test
+    fun `an ending opens by itself once and can still be found after that`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        letIn(joel)
+        joel.setOff()
+        nila.model.endForEveryone()
+        party.settle()
+        joel.halt()
+        assertEquals(GroupScreen.ENDED, joel.screen)
+        joel.setOff()
+        joel.halt()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertEquals("not dismissed", RideEnding.ENDED, joel.phone.ending)
+        assertEquals(RideEnding.ENDED.title, joel.ui.cardText)
+        assertEquals(RideEnding.ENDED.title, joel.ui.menuText)
+        joel.model.open()
+        assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `a refusal and a second ending are news, and come back once more`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.setOff()
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        joel.halt()
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "RIDE_FULL").takeIf { request.command == "POST /join" } }
+        joel.ask()
+        assertEquals(RideFailure.RideFull, joel.joinFailure)
+        joel.setOff()
+        joel.halt()
+        assertEquals("the refusal", GroupScreen.JOIN, joel.screen)
+        joel.model.back()
+        party.server.refuseWith = { null }
+
+        letIn(joel)
+        joel.model.back()
+        nila.model.endForEveryone()
+        assertEquals(GroupScreen.ENDED, joel.screen)
+        joel.model.back()
+        nila.model.back()
+        nila.createRide()
+        letIn(joel)
+        joel.ride(5)
+        nila.model.endForEveryone()
+        assertEquals("on the page that is open", GroupScreen.ENDED, joel.screen)
+        joel.setOff()
+        joel.halt()
+        assertEquals("the second ending", GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `news of a slow rider waits too`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        letIn(joel)
+        joel.model.back()
+        joel.ride(5)
+        nila.model.endForEveryone()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertEquals(listOf(GroupMessage(RideEnding.ENDED.sentence)), joel.messages)
+        joel.ride(0)
+        party.later(4_999)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        party.later(1)
+        assertEquals(GroupScreen.ENDED, joel.screen)
+        joel.model.back()
+        joel.ride(5)
+        joel.open(checkNotNull(Screens("Asha").apply { createRide() }.phone.inRide.inviteLink))
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertEquals(GroupMessage(R.string.group_invite_waits), joel.messages.last())
+        // Without another reading of the speed.
+        joel.ride(0)
+        party.later(5_000)
+        assertEquals(GroupScreen.JOIN, joel.screen)
+    }
+
+    @Test
+    fun `a position lost in a tunnel opens nothing`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.halt()
+        joel.ride(null)
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        party.later(120_000)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.halt()
+        assertEquals(GroupScreen.JOIN, joel.screen)
+    }
+
+    @Test
+    fun `without the lock an invite opens at any speed and nothing closes`() = ridesTest {
+        nila.createRide()
+        val link = checkNotNull(nila.phone.inRide.inviteLink)
+        val joel = Screens("Joel")
+        joel.ride(50, hasLock = false)
+        joel.open(link)
+        assertEquals(GroupScreen.JOIN, joel.screen)
+        joel.ride(5, hasLock = false)
+        joel.ride(50, hasLock = false)
+        assertEquals("nothing closes without the lock", GroupScreen.JOIN, joel.screen)
+        assertEquals(emptyList<GroupMessage>(), joel.messages)
+    }
+
+    // The window is opened again, by a link or by the rider, while directions already run.
+    @Test
+    fun `nothing opens before the phone has said how the rider moves`() = ridesTest {
+        nila.createRide()
+        val link = checkNotNull(nila.phone.inRide.inviteLink)
+        val joel = Screens("Joel")
+        letIn(joel)
+        nila.model.endForEveryone()
+        party.settle()
+        assertEquals(RideEnding.ENDED, joel.phone.ending)
+        for (phone in listOf(joel.phone, party.phone("Ravi"))) {
+            val invites = MutableStateFlow(link.takeIf { phone != joel.phone })
+            val model = GroupRideViewModel(phone.rides, invites, MutableStateFlow(true), MutableStateFlow(0), { "Me" }, NoPlaces, { test.testScheduler.currentTime })
+            party.settle()
+            assertFalse(model.ui.value.isOpen)
+            model.onMotion(RiderMotion(50, hasDirections = true, isLocked = true, canLock = true))
+            party.settle()
+            assertFalse(model.ui.value.isOpen)
+            model.onMotion(RiderMotion(0, hasDirections = true, isLocked = false, canLock = true))
+            party.later(RiderHalt.MIN_STILL_MS)
+            assertTrue(model.ui.value.isOpen)
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `an open settings page is not closed, and nothing is said over it`() = ridesTest {
+        nila.model.rideTogether(HILLS, "Hills")
+        nila.model.goAway(GroupErrand.MAPS)
+        nila.setOff()
+        assertEquals(emptyList<GroupMessage>(), nila.messages)
+        assertEquals(GroupErrand.MAPS, nila.ui.away)
+        nila.model.comeBack()
+        assertEquals(GroupScreen.NONE, nila.screen)
+        assertEquals(listOf(GroupMessage(R.string.group_locked_body)), nila.messages)
+    }
+
+    // Requests that are taken back
+
+    @Test
+    fun `a request that is cancelled before it was sent leaves no page behind`() = ridesTest {
+        nila.createRide()
+        val link = checkNotNull(nila.phone.inRide.inviteLink)
+        val joel = Screens("Joel")
+        joel.open(link)
+        joel.phone.loseSignal()
+        joel.ask()
+        assertEquals(GroupScreen.WAITING, joel.screen)
+        joel.model.leave()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertNull(joel.ui.join)
+        assertNull(joel.ui.cardText)
+        joel.phone.findSignal()
+        joel.open(link)
+        assertTrue(joel.ui.join?.step is JoinStep.Ready)
+        joel.model.back()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertNull(joel.ui.join)
+    }
+
+    @Test
+    fun `a ride that is left before it was created leaves no form behind`() = ridesTest {
+        val link = checkNotNull(Screens("Asha").apply { createRide() }.phone.inRide.inviteLink)
+        nila.phone.loseSignal()
+        nila.createRide()
+        nila.model.leave()
+        assertEquals(GroupScreen.NONE, nila.screen)
+        assertNull(nila.ui.create)
+        nila.phone.findSignal()
+        nila.open(link)
+        nila.model.back()
+        assertEquals(GroupScreen.NONE, nila.screen)
+        assertNull(nila.ui.join)
+    }
+
+    @Test
+    fun `leaving one ride keeps the open invite to another`() = ridesTest {
+        nila.createRide()
+        nila.open(checkNotNull(Screens("Asha").apply { createRide() }.phone.inRide.inviteLink))
+        nila.model.leave()
+        assertEquals(GroupScreen.JOIN, nila.screen)
+        assertNotNull(nila.ui.join)
+    }
+
+    @Test
+    fun `back on an invite shows the form that was behind it`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.model.rideTogether(HILLS, "Mine")
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        assertEquals(GroupScreen.JOIN, joel.screen)
+        joel.model.back()
+        assertEquals(GroupScreen.CREATE, joel.screen)
+        assertEquals("Mine", joel.ui.create?.rideName)
+        assertTrue("planned all the same", joel.ui.create?.plan is RidePlan.Ready)
+        assertNull(joel.ui.join)
+        joel.model.back()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        assertNull(joel.ui.create)
+    }
+
+    @Test
+    fun `the ride menu says Riders only in a ride`() = ridesTest {
+        assertNull(nila.ui.menuText)
+        nila.model.rideTogether(HILLS, "Hills")
+        assertEquals(R.string.group_card_form, nila.ui.menuText)
+        nila.createRide()
+        assertEquals(R.string.group_menu_riders, nila.ui.menuText)
+        val joel = Screens("Joel")
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        assertEquals(R.string.group_card_invite, joel.ui.menuText)
+        joel.ask()
+        assertEquals(R.string.group_card_waiting, joel.ui.menuText)
+    }
+
+    // "Leave group and end directions" during the countdown after arriving, which would otherwise count as an arrival.
+    @Test
+    fun `leaving comes before the end of the directions`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        letIn(joel)
+        nila.model.startForAll()
+        party.settle()
+        val routeId = checkNotNull(joel.phone.inRide.sharedRouteId)
+        val directions = GroupRideDirections(joel.phone.rides, scope)
+        directions.onStarted(routeId)
+        party.later(1_000)
+        fun reports() = party.server.received.count { it.command == "POST /me" }
+        val before = reports()
+        joel.model.leaveAndEndDirections { directions.onArrived(routeId) }
+        party.later(1_000)
+        assertEquals(GroupRideState.None(), joel.phone.state)
+        assertEquals(RideMemberState.LEFT, nila.phone.inRide.riders.single { it.name == "Joel" }.state)
+        assertEquals("no arrival is reported", before, reports())
     }
 
     @Test
@@ -761,4 +1064,10 @@ class GroupRideViewModelTest {
         assertEquals(MAX_RIDER_NAME_CHARS, name.codePointCount(0, name.length))
         assertFalse(name.last().isHighSurrogate())
     }
+}
+
+private object NoPlaces : GroupPlaces {
+    override suspend fun saved() = emptyList<RouteStop>()
+    override suspend fun search(query: String, near: GeoPoint) = emptyList<RouteStop>()
+    override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { true }
 }

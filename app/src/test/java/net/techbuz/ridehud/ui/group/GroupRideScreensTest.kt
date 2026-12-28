@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.ui.group
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,26 +8,34 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
+import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.settings.AppSeed
@@ -323,6 +332,33 @@ class GroupRideScreensTest {
         compose.onNodeWithText("Create ride").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("route true", "back"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun theMapOfTheRouteGetsAllThatAShortListLeaves() {
+        fun routeWith(stops: Int) = GroupSamples.shared.copy(route = GroupSamples.shared.route.copy(stops = List(stops) { GroupSamples.shared.meetingPoint }))
+        fun page(stops: Int) = GroupSamples.none.copy(create = GroupSamples.create.copy(showsRoute = true, plan = RidePlan.Ready(PlannedRide(routeWith(stops), ByteArray(0), usesBasicRouter = false))))
+        ui = page(stops = 1)
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { _, modifier -> Box(modifier.testTag("map")) }) } }
+        val map = compose.onNodeWithTag("map")
+        assertTrue("more than half of the page", map.getUnclippedBoundsInRoot().height > 400.dp)
+        assertTrue("nothing is left empty under the list", compose.onNodeWithText("24.3 km").getUnclippedBoundsInRoot().bottom > 760.dp)
+        ui = page(stops = 20)
+        compose.waitForIdle()
+        assertEquals("a long list takes half and scrolls", 400f, map.getUnclippedBoundsInRoot().bottom.value, 1f)
+        compose.onNodeWithText("24.3 km").performScrollTo().assertIsDisplayed()
+    }
+
+    // The arrow itself has no text, but it moves the badge away from the edge.
+    @Test
+    fun theRowOfTheSweepShowsTheLeaderThatItOpens() {
+        fun badgeEnd() = compose.onNodeWithText("Sweep", useUnmergedTree = true).getUnclippedBoundsInRoot().right
+        show(GroupSamples.joined)
+        val withoutArrow = badgeEnd()
+        ui = GroupSamples.none.copy(ride = GroupSamples.leading)
+        compose.waitForIdle()
+        assertTrue(badgeEnd() <= withoutArrow - 18.dp)
     }
 
     @Test

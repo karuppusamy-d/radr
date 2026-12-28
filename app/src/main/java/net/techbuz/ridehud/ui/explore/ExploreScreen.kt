@@ -214,6 +214,8 @@ data class ExploreUiState(
 // What the map says about the group ride, or a request to join one.
 data class GroupOnMap(
     @StringRes val text: Int,
+    // The row in the ride menu that opens the same page.
+    @StringRes val menuText: Int = text,
     // False once the ride is over and only its ending is left to read.
     val canLeave: Boolean = true,
     val directionsAreShared: Boolean = false,
@@ -899,7 +901,8 @@ fun ExploreScreen(
                                 onLocked = ::showLockedPrompt,
                                 onLockAgain = { actions.ride.onPassengerUnlock(false) },
                                 onWhereAmI = { showWhereAmI = true },
-                                onRiders = actions.onOpenGroup.takeIf { state.group != null },
+                                groupText = state.group?.menuText,
+                                onOpenGroup = actions.onOpenGroup,
                                 onLeaveGroup = actions.onLeaveGroup.takeIf { state.group?.canLeave == true },
                             ),
                         )

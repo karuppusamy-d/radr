@@ -96,8 +96,11 @@ import net.techbuz.ridehud.ui.group.GroupPhone
 import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
 import net.techbuz.ridehud.ui.group.GroupScreen
+import net.techbuz.ridehud.ui.group.RiderMotion
 import net.techbuz.ridehud.ui.group.actions
 import net.techbuz.ridehud.ui.group.cardText
+import net.techbuz.ridehud.ui.group.menuText
+import net.techbuz.ridehud.ui.group.riderSpeedKmh
 import net.techbuz.ridehud.ui.group.sharedRouteId
 import net.techbuz.ridehud.ui.group.toOutgoingShare
 import net.techbuz.ridehud.ui.group.toSharedTrip
@@ -661,7 +664,7 @@ fun RideHudApp(
                         blockingUiOpen = blockingUiOpen,
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
-                            GroupOnMap(it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null)
+                            GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null)
                         },
                     ),
                     actions = ExploreActions(
@@ -1030,7 +1033,13 @@ fun RideHudApp(
     var groupPassenger by remember(groupUi.isOpen) { mutableStateOf(false) }
     val groupLocked = if (isNavigating) motionLocked else riderMoving && settings.motionLockout && !groupPassenger
     val groupMoving = riderMoving || actuallyMoving
-    LaunchedEffect(groupLocked, groupMoving) { group.onMotion(groupMoving, groupLocked) }
+    val groupMotion = RiderMotion(
+        speedKmh = riderSpeedKmh(tick, isNavigating, currentFix, System.currentTimeMillis()),
+        hasDirections = isNavigating,
+        isLocked = groupLocked,
+        canLock = settings.motionLockout && !(if (isNavigating) passengerUnlocked else groupPassenger),
+    )
+    LaunchedEffect(groupMotion) { group.onMotion(groupMotion) }
     if (shareChecks != null) {
         val groupRoute = (groupState as? GroupRideState.InRide)?.route as? GroupRouteState.Ready
         GroupRideScreens(
@@ -1076,11 +1085,7 @@ fun RideHudApp(
                     openTab(RideHudTab.EXPLORE)
                     app.planRouteTo(it.point, it.label.ifBlank { null }, startNow = true)
                 },
-                onLeaveAndEndRide = {
-                    // Told by the rider, not by the directions: those may have arrived or stopped by themselves.
-                    group.leave()
-                    app.stopRide()
-                },
+                onLeaveAndEndRide = { group.leaveAndEndDirections(app::stopRide) },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
             ),
             routeMap = { shared, modifier ->

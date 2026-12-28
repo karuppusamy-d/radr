@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
@@ -43,9 +44,20 @@ class GroupOnMapTest {
     fun aMovingRiderLeavesTheGroupWithoutScrolling() {
         var left = 0
         compose.setContent {
-            RideBar(null, RideHudSettings(), "", true, {}, {}, "Tea", true, RideMenuActions({}, {}, {}, {}, {}, onRiders = {}, onLeaveGroup = { left += 1 }))
+            RideBar(null, RideHudSettings(), "", true, {}, {}, "Tea", true, RideMenuActions({}, {}, {}, {}, {}, groupText = R.string.group_menu_riders, onLeaveGroup = { left += 1 }))
         }
         compose.onNodeWithText("Leave group").assertIsDisplayed().performClick()
         assertEquals(1, left)
+    }
+
+    @Test
+    fun theRideMenuNamesAndOpensWhatWaits() {
+        var opened = 0
+        val menu = RideMenuActions({}, {}, {}, {}, {}, groupText = R.string.group_card_invite, onOpenGroup = { opened += 1 })
+        compose.setContent { RideBar(null, RideHudSettings(), "", true, {}, {}, null, false, menu) }
+        compose.onNodeWithText("Riders").assertDoesNotExist()
+        compose.onNodeWithText("Leave group").assertDoesNotExist()
+        compose.onNodeWithText("An invite is waiting").performClick()
+        assertEquals(1, opened)
     }
 }

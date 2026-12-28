@@ -76,6 +76,8 @@ internal data class CreateDraft(
     val query: String = "",
     // Null before anything was searched, and while a search runs.
     val found: List<RouteStop>? = null,
+    // Has already opened by itself at a halt.
+    val hasOpened: Boolean = false,
 ) {
     val canCreate: Boolean get() = plan is RidePlan.Ready && isAdult && !isCreating && rideName.isNotBlank() && riderName.isNotBlank()
 
@@ -89,6 +91,8 @@ internal data class JoinDraft(
     val isAdult: Boolean = false,
     val isAsking: Boolean = false,
     val failure: RideFailure? = null,
+    // Has already opened by itself at a halt.
+    val hasOpened: Boolean = false,
 ) {
     val canAsk: Boolean get() = step is JoinStep.Ready && isAdult && !isAsking && riderName.isNotBlank()
 

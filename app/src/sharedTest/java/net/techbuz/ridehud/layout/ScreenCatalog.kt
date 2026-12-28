@@ -18,6 +18,7 @@ import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.gpx.GpxDocument
 import net.techbuz.ridehud.data.gpx.GpxWaypoint
+import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.map.InstalledRegion
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
@@ -106,6 +107,7 @@ import net.techbuz.ridehud.ui.explore.TripSummary
 import net.techbuz.ridehud.ui.explore.WhereAmISheet
 import net.techbuz.ridehud.ui.group.GroupActions
 import net.techbuz.ridehud.ui.group.GroupRideScreens
+import net.techbuz.ridehud.ui.group.title
 import net.techbuz.ridehud.ui.ride.BatterySaverPromptDialog
 import net.techbuz.ridehud.ui.ride.BatterySaverRideOverlay
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -451,7 +453,8 @@ internal val SCREENS: List<Screen> = buildList {
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
     screen("group: trip card") { TripSummary(plan, free, RideHudSettings(), tripActions.copy(onRideTogether = {})) }
     screen("group: template") { TripTemplatePage(templates.first(), pro, true, false, PaddingValues(), templateActions.copy(onRideTogether = {}), {}) }
-    for (locked in listOf(false, true)) screen("group: ride menu locked=$locked") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, locked, rideMenu.copy(onRiders = {}, onLeaveGroup = {})) }
+    for (locked in listOf(false, true)) screen("group: ride menu locked=$locked") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, locked, rideMenu.copy(groupText = R.string.group_menu_riders, onLeaveGroup = {})) }
+    for (text in listOf(R.string.group_card_waiting, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form) + RideEnding.entries.map { it.title }.distinct()) screen("group: ride menu $text") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, false, rideMenu.copy(groupText = text)) }
     screen("group: leave ride") { LeaveRideSheet(null, {}, {}, {}, leavesGroup = true) }
 
     for (step in listOf(IncomingStep.ASK_ABOUT_RIDE, IncomingStep.ASK_BEFORE_PLANNING, IncomingStep.EXPLAIN_SHORT_LINK)) screen("shared place: $step") {

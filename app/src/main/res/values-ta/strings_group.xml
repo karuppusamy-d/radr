@@ -173,13 +173,13 @@
     <string name="group_end_expired">குழுப் பயணம் அதன் கால வரம்பை அடைந்தது: தொடங்கி 12 மணிநேரம், அல்லது தொடங்காமல் 7 நாட்கள். அது இந்த ஃபோனிலிருந்து நீக்கப்பட்டது.</string>
     <string name="group_end_removed_title">நீங்கள் இனி பயணத்தில் இல்லை</string>
     <string name="group_end_removed">தலைவர் உங்களைக் குழுப் பயணத்திலிருந்து நீக்கினார். இந்தப் பயணத்தில் நீங்கள் மீண்டும் சேர முடியாது.</string>
-    <string name="group_end_declined_title">நீங்கள் சேர்க்கப்படவில்லை</string>
+    <string name="group_end_declined_title">உங்களைச் சேர்க்கவில்லை</string>
     <string name="group_end_declined">தலைவர் உங்கள் கோரிக்கையை நிராகரித்தார். இது தவறு என்றால், இணைப்பை அனுப்பியவரிடம் பேசவும்.</string>
     <string name="group_end_invite_title">இந்த அழைப்பு வேலை செய்யவில்லை</string>
     <string name="group_end_invite">பயணம் முடிந்துவிட்டது, அல்லது தலைவர் புதிய இணைப்பை உருவாக்கினார்; எனவே உங்கள் கோரிக்கை செல்லாது. இணைப்பை மீண்டும் அனுப்பத் தலைவரிடம் கேட்கவும்.</string>
     <string name="group_end_other_phone_title">பயணம் இனி இந்த ஃபோனில் இல்லை</string>
     <string name="group_end_other_phone">உங்கள் கணக்கு வேறொரு ஃபோனில் இந்தப் பயணத்தின் இடத்தை விட்டுக்கொடுத்தது.</string>
-    <string name="group_end_signed_out_title">வெளியேறிவிட்டீர்கள்</string>
+    <string name="group_end_signed_out_title">வெளியேறினீர்கள்</string>
     <string name="group_end_signed_out">இந்த ஃபோனில் உள்ள கணக்கு வெளியேறியது அல்லது மாறியது, எனவே குழுப் பயணத்திலிருந்து விலகி, இந்த ஃபோனிலிருந்து நீக்கப்பட்டது.</string>
     <string name="group_end_refused_title">அது நடக்கவில்லை</string>
     <string name="group_end_refused">RideHud சேவையகம் பயணத்தையோ கோரிக்கையையோ ஏற்கவில்லை.</string>
@@ -226,7 +226,7 @@
     <string name="group_see_route">வழித்தடத்தைப் பார்</string>
     <string name="group_invite_waits">குழு அழைப்பு கிடைத்தது. நிறுத்தியதும் அது திறக்கும்.</string>
     <string name="group_card_invite">ஓர் அழைப்பு காத்திருக்கிறது</string>
-    <string name="group_card_form">இன்னும் உருவாக்கப்படவில்லை</string>
+    <string name="group_card_form">இன்னும் உருவாக்கவில்லை</string>
     <string name="group_command_failed">செய்யப்படவில்லை. %1$s</string>
     <string name="group_command_busy">வேறொன்று இன்னும் அனுப்பப்படுவதால் இது செய்யப்படவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.</string>
     <string name="group_leave_or_end">விலகு அல்லது பயணத்தை முடி</string>
