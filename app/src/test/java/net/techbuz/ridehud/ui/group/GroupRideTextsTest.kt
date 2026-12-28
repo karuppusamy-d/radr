@@ -74,6 +74,18 @@ class GroupRideTextsTest {
         for (ending in RideEnding.entries) assertNotNull(GroupRideState.None(ending).cardText)
     }
 
+    // The phone knows only who has tapped a button, so it judges nobody.
+    @Test
+    fun aRiderWithoutACheckInIsOnlyNotCheckedInYet() {
+        val context = RuntimeEnvironment.getApplication()
+        val names = R.string::class.java.fields.map { it.name }.filter { it.startsWith("group_checkin") || it.startsWith("group_regroup") || it.startsWith("group_line") }
+        val texts = names.map { context.getString(R.string::class.java.getField(it).getInt(null)) }
+        assertTrue(texts.size > 25)
+        val words = Regex("missing|\\blate\\b|behind|lost|slow|waiting for", RegexOption.IGNORE_CASE)
+        assertEquals(emptyList<String>(), texts.filter { words.containsMatchIn(it) })
+        assertTrue("Not checked in yet" in texts)
+    }
+
     // Decided in the plan: nobody watches the ride, and this phase has no positions.
     @Test
     fun noTextMentionsPositionsOrPromisesHelp() {

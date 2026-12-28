@@ -1,21 +1,33 @@
 package net.techbuz.ridehud.ui.explore
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.R
+import net.techbuz.ridehud.core.protocol.ManeuverType
+import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.settings.RideHudSettings
+import net.techbuz.ridehud.layout.GroupSamples
 import net.techbuz.ridehud.offline.valhalla.RideStyle
+import net.techbuz.ridehud.ui.group.GroupLine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +50,23 @@ class GroupOnMapTest {
         route = curvy.copy(groupRouteId = "group-1")
         compose.onNodeWithText("Resume").assertExists()
         compose.onNodeWithText("Replan").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLineAboutTheGroupNeverMovesTheTurn() {
+        val tick = NavTickPayload(sessionId = "s", routeRevision = 1, sequenceNumber = 1, timestampMs = 1, state = SessionState.NAVIGATING, maneuverType = ManeuverType.TURN_LEFT, distanceToManeuverMeters = 900, roadName = "Hill Road")
+        var line by mutableStateOf<GroupLine?>(null)
+        compose.setContent { Column(Modifier.width(360.dp)) { TurnAndGroup(tick, RideHudSettings(), {}, line) } }
+        fun turn() = compose.onNodeWithText("Hill Road", substring = true).getUnclippedBoundsInRoot()
+        val alone = turn()
+        for (sample in GroupSamples.lines) {
+            line = sample
+            compose.waitForIdle()
+            assertEquals(alone, turn())
+        }
+        val text = compose.onNodeWithText("Group ride, 1 rider")
+        assertTrue(text.getUnclippedBoundsInRoot().top >= alone.bottom)
+        text.assertHasNoClickAction()
     }
 
     @Test

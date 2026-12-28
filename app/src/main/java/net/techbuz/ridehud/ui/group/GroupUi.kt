@@ -3,6 +3,7 @@ package net.techbuz.ridehud.ui.group
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.Invitation
+import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.SharedTrip
@@ -15,13 +16,16 @@ import net.techbuz.ridehud.domain.navigation.RouteStop
 // A page of the settings that the rider went to from a group page, and comes back from.
 internal enum class GroupErrand { ACCOUNT, MAPS }
 
-internal enum class GroupScreen { NONE, JOIN, CREATE, NEEDS_PLAN, SIGN_IN, WAITING, RIDE, INVITE, ENDED, STORAGE_BUSY }
+internal enum class GroupScreen { NONE, JOIN, CREATE, NEEDS_PLAN, SIGN_IN, WAITING, RIDE, INVITE, REGROUP, CHECK_IN, ENDED, STORAGE_BUSY }
 
 // Everything the group pages show. It holds names, places and the link, so no class here prints them.
 internal data class GroupUi(
     val ride: GroupRideState = GroupRideState.NotAvailable,
     val isOpen: Boolean = false,
     val showsInvite: Boolean = false,
+    // While the leader chooses where the group waits.
+    val regroup: RegroupDraft? = null,
+    val showsCheckIn: Boolean = false,
     val create: CreateDraft? = null,
     val join: JoinDraft? = null,
     val away: GroupErrand? = null,
@@ -44,7 +48,12 @@ internal data class GroupUi(
         get() = when {
             !isAvailable -> GroupScreen.NONE
             join != null && !(join.isAsking && ride is GroupRideState.Asked) -> GroupScreen.JOIN
-            ride is GroupRideState.InRide -> if (showsInvite && ride.inviteLink != null) GroupScreen.INVITE else GroupScreen.RIDE
+            ride is GroupRideState.InRide -> when {
+                showsInvite && ride.inviteLink != null -> GroupScreen.INVITE
+                regroup != null && ride.isLeader && ride.regroup != null -> GroupScreen.REGROUP
+                showsCheckIn && ride.regroup?.active != null -> GroupScreen.CHECK_IN
+                else -> GroupScreen.RIDE
+            }
             ride is GroupRideState.Asked -> GroupScreen.WAITING
             ride == GroupRideState.StorageBusy -> GroupScreen.STORAGE_BUSY
             ride is GroupRideState.None && ride.ending != null -> GroupScreen.ENDED
@@ -57,6 +66,17 @@ internal data class GroupUi(
         }
 
     override fun toString(): String = "GroupUi($screen)"
+}
+
+internal data class RegroupDraft(
+    val chosen: RegroupStop? = null,
+    // Places beside the line from the maps on this phone. Null while it looks for them.
+    val places: List<RegroupStop>? = null,
+    val isPicking: Boolean = false,
+    // What the last tap on the map hit. Null before one, and empty when it was not on the route.
+    val picked: List<RegroupStop>? = null,
+) {
+    override fun toString(): String = "RegroupDraft"
 }
 
 internal data class CreateDraft(

@@ -19,6 +19,17 @@ internal fun DoubleArray.firstAtLeast(value: Double): Int {
 // How far a place is from the route, and how far along the route the closest point is.
 data class LineOffset(val offMeters: Double, val alongMeters: Double)
 
+// Neighbouring pieces of the line are one place, which the line can pass more than once. The closest point of each pass, in the order of the line.
+internal fun List<LineOffset>.onePerPass(): List<LineOffset> {
+    val passes = mutableListOf<MutableList<LineOffset>>()
+    for (place in this) {
+        if (passes.isEmpty() || place.alongMeters - passes.last().last().alongMeters > ONE_PLACE_METERS) passes += mutableListOf(place) else passes.last() += place
+    }
+    return passes.map { pass -> pass.minBy { it.offMeters } }
+}
+
+private const val ONE_PLACE_METERS = 100.0
+
 // The part of the route still to be ridden. Cut by the distance left, because on a round trip the closest point of the line can be the way back.
 internal fun aheadOf(route: List<GeoPoint>, remainingMeters: Int?): List<GeoPoint> {
     if (remainingMeters == null || route.size < 2) return route

@@ -55,3 +55,43 @@ After 10 seconds on the shared line the directions return to the shared route, c
 - **After a restart** the saved route goes on, also a way back. `active_route.json.group` beside it has the distance along the line (written every 500 m), where the way back leads, the skipped stops and the added ones. It is deleted with the saved route.
 
 A known limit: a rider who turns for home on the shared line before the end of an out-and-back road is still on the line, and the ordinary tracker leads them home. Only when they leave the line does the way lead to the stop.
+
+## The line while riding
+
+While the directions follow the shared route, one line stands under the turn card. [`GroupLine`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupLine.kt) has the cases of [the plan](group-rides-plan.md#on-the-phone) that need no live position, in its order:
+
+| When | Line |
+|---|---|
+| The next stop where this rider has to go is at most 2 km away | "Regroup at Hill Cafe, 1.9 km" |
+| It is further away | "Everyone regroups at Hill Cafe, 4.0 km" |
+| It is less than 50 m away, up to 50 m behind the rider, or the phone does not know the distance | "Regroup at Hill Cafe" |
+| No stop is left | "Group ride, 6 riders" |
+
+A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop. The line names no rider and never tells anyone that they are behind.
+
+The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. The dim view, the locked view, the notification and the watch show nothing of it.
+
+## Screens
+
+[`RegroupScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/RegroupScreens.kt) has the parts, and the rules for [pages while moving](group-rides-screens.md#while-moving) hold for them: the lock closes them, nobody sees a list or a name while it is on, and they do not open again at the next halt. No page opens by itself for a regroup stop or a check-in.
+
+- **The group page** shows the active stop, how far it is and how many have checked in, and leads to the check-in page. The leader also has the button Regroup stop, once the ride has started.
+- **Regroup stop**, for a leader who has stopped, offers the stops of the trip, up to 8 fuel stations, toilets and water points within 100 m of the line from the maps on this phone, and Pick on the map. Only what is ahead of the leader is offered, with its distance. When the phone does not know where on the line the leader is, it says how far each place is from the start. A tap on the map counts within 100 m of the line. Where the line passes twice, the leader chooses which time.
+- **The check-in page** lists who has checked in, with the time, and who is "not checked in yet". Riders who have arrived are left out, because nobody waits for them. The button "I am here" is there for everyone who has not checked in, and also on the group page within 500 m of the stop. Further away the phone asks once more, but it never refuses: its position can be old, and a rider without one can check in too.
+
+A stop or a check-in without a signal counts at once on the phone that made it, and says "Will be sent later".
+
+**Decided differently from the prototype.** It says "4 of 6 are here", "Here since 09:51" and "Not here yet". The app says "have checked in", "Checked in at 09:51" and "Not checked in yet", because the phone knows only who has tapped the button and not who is there.
+
+## Tests
+
+| Test | What it checks |
+|---|---|
+| `RegroupTest` | The rules above with several phones and a fake server: a handover, a removal with a key change, an older item, lost answers, odd contents |
+| `GroupProgressTest`, `GroupWayTest`, `SharedRouteCutTest` | Made-up GPS through the real tracker and rerouter: loops, out-and-back roads, turning just before the end of a leg, the way back, a restart, added and skipped stops, no route |
+| `NavigationServiceTest`, `GroupDirectionsTest` | The same through the service, and that ordinary rides reroute as before |
+| `LinePlaceTest`, `GroupLineTest`, `GroupOnMapTest` | The distance to a stop, the words of the line, and that it never moves the turn |
+| `GroupRideViewModelTest`, `GroupRideScreensTest`, `GroupPlacesTest` | The pages, without a signal, while moving, after a handover, and what is offered |
+| `GroupRideTextsTest`, `TextFitTest` | No text judges a rider or promises anything, and every page fits in 10 languages |
+
+Not tried yet: real roads, a real phone and server, the map of Pick on the map, and TalkBack itself.

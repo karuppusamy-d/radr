@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.UnitSystem
+import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
@@ -48,6 +49,7 @@ import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.isDroppedPinLabel
+import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.GroupDivider
@@ -69,6 +71,8 @@ internal data class GroupPhone(
     val position: GeoPoint? = null,
     // The shared route that the directions follow just now.
     val directionsRouteId: String? = null,
+    // Null when the phone does not know it.
+    val line: LinePlace? = null,
     // Regions without a map on this phone, and those already on their way.
     val regions: List<RegionCatalogEntry> = emptyList(),
     val loadingRegions: Set<String> = emptySet(),
@@ -109,6 +113,14 @@ internal data class GroupActions(
     val onStartForAll: () -> Unit = {},
     val onStartRiding: () -> Unit = {},
     val onDirectionsTo: (RouteStop) -> Unit = {},
+    val onOpenRegroup: (fromMeters: Double?) -> Unit = {},
+    val onChooseRegroup: (RegroupStop) -> Unit = {},
+    val onPickRegroup: (Boolean) -> Unit = {},
+    val onMapTap: (GeoPoint, name: String?) -> Unit = { _, _ -> },
+    val onSetRegroup: () -> Unit = {},
+    val onClearRegroup: (RegroupStop) -> Unit = {},
+    val onShowCheckIn: (Boolean) -> Unit = {},
+    val onCheckIn: (RegroupStop) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onConnectAgain: () -> Unit = {},
     val onDismissFailure: () -> Unit = {},

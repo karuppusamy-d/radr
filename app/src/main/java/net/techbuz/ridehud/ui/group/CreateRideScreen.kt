@@ -30,6 +30,7 @@ import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.stopLetter
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -109,8 +110,11 @@ private fun MeetingPointRow(place: RouteStop, phone: GroupPhone, actions: GroupA
     )
 }
 
-// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map.
-internal typealias RouteMap = @Composable (SharedRoute, Modifier) -> Unit
+// What a tap on the map of the shared route does, and the place it has chosen.
+internal class MapPick(val chosen: GeoPoint?, val onTap: (GeoPoint, name: String?) -> Unit)
+
+// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map. Without a [MapPick] it is only to look at.
+internal typealias RouteMap = @Composable (SharedRoute, MapPick?, Modifier) -> Unit
 
 // Only to look at, so that the leader knows what the group will get.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,7 +129,7 @@ private fun RoutePage(shared: SharedRoute, phone: GroupPhone, actions: GroupActi
                 title = { Text(stringResource(R.string.group_shared_route), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
             )
-            routeMap(shared, Modifier.fillMaxWidth().weight(1f))
+            routeMap(shared, null, Modifier.fillMaxWidth().weight(1f))
             // Measured first, so the map gets all that a short list leaves.
             Column(Modifier.fillMaxWidth().heightIn(max = half).verticalScroll(rememberScrollState()).padding(bottom = contentPadding.calculateBottomPadding())) {
                 RideHudListItem(

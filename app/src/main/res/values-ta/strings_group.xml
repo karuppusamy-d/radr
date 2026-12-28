@@ -31,11 +31,11 @@
     <string name="group_consent_title">மற்றவர்கள் பார்ப்பவை</string>
     <string name="group_consent_who_leader">நீங்கள் சேர்ப்பவர்கள் உங்களைப் பார்ப்பார்கள்</string>
     <string name="group_consent_who_rider">இந்தப் பயணத்தில் உள்ளவர்கள் உங்களைப் பார்ப்பார்கள்</string>
-    <string name="group_consent_what">உங்கள் பெயர், மேலும் நீங்கள் சேர்ந்தது, புறப்பட்டது, வந்து சேர்ந்தது அல்லது விலகியது.</string>
+    <string name="group_consent_what">உங்கள் பெயர், நீங்கள் சேர்ந்தது, புறப்பட்டது, வந்து சேர்ந்தது அல்லது விலகியது, மேலும் ஒரு நிறுத்தத்தில் நீங்கள் செக்-இன் செய்யும் நேரம்.</string>
     <string name="group_consent_time">இந்தப் பயணத்திற்கு மட்டும்</string>
     <string name="group_consent_time_body">பயணம் தொடங்கிய 12 மணிநேரத்திற்குள் முடிவடையும்; யாரும் தொடங்காவிட்டால் 7 நாட்களுக்குப் பிறகு முடிவடையும். பின்னர் அது நீக்கப்படும்.</string>
     <string name="group_consent_server">குறியாக்கம் செய்யப்பட்டது</string>
-    <string name="group_consent_server_body">பெயர்கள், பயணத்தின் பெயர், வழித்தடம் ஆகியவற்றை RideHud சேவையகத்தால் படிக்க முடியாது. எந்தக் கணக்குகள் பயணத்தில் உள்ளன, அவை எப்போது புறப்பட்டு வந்து சேர்ந்தன என்பது அதற்குத் தெரியும்.</string>
+    <string name="group_consent_server_body">பெயர்கள், பயணத்தின் பெயர், வழித்தடம் ஆகியவற்றை RideHud சேவையகத்தால் படிக்க முடியாது. எந்தக் கணக்குகள் பயணத்தில் உள்ளன, அவை எப்போது புறப்பட்டன, செக்-இன் செய்தன, வந்து சேர்ந்தன என்பது அதற்குத் தெரியும்.</string>
     <string name="group_not_a_safety_service">இது பாதுகாப்புச் சேவை அல்ல. உங்களுக்காக யாரும் பயணத்தைக் கண்காணிப்பதில்லை.</string>
     <string name="group_adult">எனக்கு 18 வயது அல்லது அதற்கு மேல்</string>
     <string name="group_plan_title">குழுவை வழிநடத்த சந்தா தேவை</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">இந்த ஃபோனால் பகிரப்பட்ட வழித்தடத்தைப் படிக்க முடியவில்லை.</string>
     <string name="group_route_missing_maps">இந்த வழித்தடத்தில் %1$s தூரத்திற்கு இந்த ஃபோனில் ஆஃப்லைன் வரைபடம் இல்லை. சிக்னல் இல்லாதபோதும் திருப்பங்கள் காட்டப்படும், ஆனால் வரைபடம் காலியாக இருக்கும், வழித்தடத்தை விட்டு விலகினால் RideHud புதிய வழியைக் கண்டறிய முடியாது.</string>
     <string name="group_take_over">பயணத்தை வழிநடத்து</string>
-    <string name="group_take_over_now">தலைவரின் ஃபோனுடன் சேவையகத்திற்கு 15 நிமிடங்களாகத் தொடர்பு இல்லை. நீங்கள் பொறுப்பேற்கலாம்: மற்றவர்களைச் சேர்க்க, நீக்க, பயணத்தை முடிக்க முடியும். தற்போதைய தலைவர் குழுவில் ரைடராக இருப்பார்.</string>
+    <string name="group_take_over_now">தலைவரின் ஃபோனுடன் சேவையகத்திற்கு 15 நிமிடங்களாகத் தொடர்பு இல்லை. நீங்கள் பொறுப்பேற்கலாம்: மற்றவர்களைச் சேர்க்க, நீக்க, மீண்டும் கூடும் இடத்தை அமைக்க, பயணத்தை முடிக்க முடியும். தற்போதைய தலைவர் குழுவில் ரைடராக இருப்பார்.</string>
     <string name="group_take_over_later">தலைவரின் ஃபோனுடன் சேவையகத்திற்கு இப்போது தொடர்பு இல்லை. இதே நிலை நீடித்தால், %1$s முதல் வேறொருவர் பொறுப்பேற்கலாம்.</string>
     <string name="group_take_over_stop">நீங்கள் நின்ற பிறகு பொறுப்பேற்கலாம்.</string>
     <string name="group_make_sweep">கடைசி ரைடராக்கு</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">தலைவராக்கு</string>
     <string name="group_make_leader_body">நீங்கள் ரைடராகப் பயணத்தில் இருப்பீர்கள்.</string>
     <string name="group_hand_over_title">%1$s என்பவரைத் தலைவராக்கவா?</string>
-    <string name="group_hand_over_body">புதிய தலைவர் மற்றவர்களைச் சேர்க்கலாம், நீக்கலாம், அனைவருக்கும் பயணத்தை முடிக்கலாம். நீங்கள் ரைடராக இருப்பீர்கள்; புதிய தலைவர் இணைப்பில் இருக்கும் வரை நீங்களாகவே பொறுப்பைத் திரும்பப் பெற முடியாது.</string>
+    <string name="group_hand_over_body">புதிய தலைவர் மற்றவர்களைச் சேர்க்கலாம், நீக்கலாம், மீண்டும் கூடும் இடத்தை அமைக்கலாம், அனைவருக்கும் பயணத்தை முடிக்கலாம். நீங்கள் ரைடராக இருப்பீர்கள்; புதிய தலைவர் இணைப்பில் இருக்கும் வரை நீங்களாகவே பொறுப்பைத் திரும்பப் பெற முடியாது.</string>
     <string name="group_remove">பயணத்திலிருந்து நீக்கு</string>
     <string name="group_remove_title">%1$s என்பவரைப் பயணத்திலிருந்து நீக்கவா?</string>
     <string name="group_remove_body">இவர் இனிக் குழுவைப் பார்க்க முடியாது, இந்தப் பயணத்தில் மீண்டும் சேர முடியாது. அவரது ஃபோனில் இயங்கும் வழிகாட்டுதல் தொடரும், அவர் வழித்தடத்தை நினைவில் வைத்திருக்கலாம்.</string>
@@ -230,6 +230,35 @@
     <string name="group_command_failed">செய்யப்படவில்லை. %1$s</string>
     <string name="group_command_busy">வேறொன்று இன்னும் அனுப்பப்படுவதால் இது செய்யப்படவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.</string>
     <string name="group_leave_or_end">விலகு அல்லது பயணத்தை முடி</string>
+    <string name="group_regroup_stop">மீண்டும் கூடும் இடம்</string>
+    <string name="group_regroup_moving">நீங்கள் நின்ற பிறகு மீண்டும் கூடும் இடத்தை அமைக்கலாம்.</string>
+    <string name="group_regroup_here">இங்கே, வழித்தடத்தில்</string>
+    <string name="group_regroup_ahead">இன்னும் %1$s, வழித்தடத்தில்</string>
+    <string name="group_regroup_from_start">வழித்தடத்தின் தொடக்கத்திலிருந்து %1$s</string>
+    <string name="group_regroup_active">மீண்டும் கூடும் அடுத்த இடம்</string>
+    <string name="group_regroup_pick">வரைபடத்தில் தேர்வுசெய்</string>
+    <string name="group_regroup_pick_body">வழித்தடத்தில் உள்ள இடங்கள் மட்டும்</string>
+    <string name="group_regroup_tap">வழித்தடத்தில் ஓர் இடத்தைத் தட்டுங்கள்.</string>
+    <string name="group_regroup_tapped">குழு இங்கே காத்திருக்கும்.</string>
+    <string name="group_regroup_twice">வழித்தடம் இந்த இடத்தை ஒன்றுக்கு மேற்பட்ட முறை கடக்கிறது. எந்த முறை என்று தேர்வுசெய்யுங்கள்.</string>
+    <string name="group_regroup_off_route">அந்த இடம் வழித்தடத்தில் இல்லை. வழித்தடத்திற்கு அருகில் தட்டுங்கள்.</string>
+    <string name="group_regroup_note">வழிகாட்டுதலுடன் செல்லும் ரைடர்கள் இதை அடுத்த திருப்பத்தின் கீழே காண்பார்கள். இதற்கு முந்தைய கூடும் இடங்கள் இனி கணக்கில் இல்லை.</string>
+    <string name="group_regroup_set">%1$s: அமை</string>
+    <string name="group_regroup_clear">மீண்டும் கூடும் இடத்தை நீக்கு</string>
+    <string name="group_regroup_later">பின்னர் அனுப்பப்படும்</string>
+    <string name="group_cd_checkins">யார் செக்-இன் செய்தார்கள் என்று காட்டு</string>
+    <string name="group_checkin">நான் வந்துவிட்டேன்</string>
+    <string name="group_checkin_count">%2$s பேரில் %1$s பேர் செக்-இன் செய்துள்ளனர்</string>
+    <string name="group_checkin_at">செக்-இன் செய்த நேரம்: %1$s</string>
+    <string name="group_checkin_done">செக்-இன் செய்துள்ளார்</string>
+    <string name="group_checkin_not_yet">இன்னும் செக்-இன் செய்யவில்லை</string>
+    <string name="group_checkin_everyone">அனைவரும் செக்-இன் செய்துவிட்டனர்: %1$s.</string>
+    <string name="group_checkin_body">இன்னும் செக்-இன் செய்யாதவர் “நான் வந்துவிட்டேன்” என்பதைத் தட்டவில்லை. காரணம் RideHud-க்குத் தெரியாது.</string>
+    <string name="group_checkin_far_title">இப்போது செக்-இன் செய்யவா?</string>
+    <string name="group_checkin_far_body">%1$s உங்களிடமிருந்து நேர்கோட்டில் %2$s தொலைவில் உள்ளது. அங்கே சென்ற பிறகு மட்டும் செக்-இன் செய்யுங்கள்.</string>
+    <string name="group_line_regroup_here">கூடும் இடம்: %1$s</string>
+    <string name="group_line_regroup">கூடும் இடம்: %1$s, %2$s</string>
+    <string name="group_line_regroup_ahead">அனைவரும் கூடும் இடம்: %1$s, %2$s</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடம் காத்திருக்கவும்.</item>
         <item quantity="other">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடங்கள் காத்திருக்கவும்.</item>
@@ -241,5 +270,9 @@
     <plurals name="group_free_places">
         <item quantity="one">%1$d இடம் காலியாக உள்ளது</item>
         <item quantity="other">%1$d இடங்கள் காலியாக உள்ளன</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="one">குழுப் பயணம், %1$d ரைடர்</item>
+        <item quantity="other">குழுப் பயணம், %1$d ரைடர்கள்</item>
     </plurals>
 </resources>

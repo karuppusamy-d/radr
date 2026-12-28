@@ -140,7 +140,7 @@ internal val GroupUi.cardText: Int?
 
 // What the row in the ride menu opens.
 internal val GroupUi.menuText: Int?
-    @StringRes get() = if (page == GroupScreen.RIDE || page == GroupScreen.INVITE) R.string.group_menu_riders else cardText
+    @StringRes get() = if (page in setOf(GroupScreen.RIDE, GroupScreen.INVITE, GroupScreen.REGROUP, GroupScreen.CHECK_IN)) R.string.group_menu_riders else cardText
 
 internal fun GroupRider.shownName(context: Context): String = name ?: context.getString(R.string.group_rider_number, RideHudFormat.formatInt(number + 1, AppLocales.effectiveLocale(context)))
 

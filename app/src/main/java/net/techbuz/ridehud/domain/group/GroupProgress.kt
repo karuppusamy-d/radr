@@ -4,6 +4,7 @@ import net.techbuz.ridehud.data.navigation.LineOffset
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.bearingDegrees
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
 import net.techbuz.ridehud.data.navigation.RouteLine
+import net.techbuz.ridehud.data.navigation.onePerPass
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import kotlin.math.abs
 
@@ -59,12 +60,7 @@ internal class GroupProgress(private val line: RouteLine, startMeters: Double? =
         val forward = if (course == null) emptyList() else places.filter { turn(course, line.courseAt(it.alongMeters)) < SAME_DIRECTION_DEGREES }
         val candidates = forward.ifEmpty { places }
         if (candidates.isEmpty()) return null
-        // Neighbouring pieces of the line are one place, and the closest point of it is where the rider is.
-        val passes = mutableListOf(mutableListOf(candidates.first()))
-        for (place in candidates.drop(1)) {
-            if (place.alongMeters - passes.last().last().alongMeters > ONE_PLACE_METERS) passes += mutableListOf(place) else passes.last() += place
-        }
-        val best = passes.map { pass -> pass.minBy { it.offMeters } }.minBy { abs(it.alongMeters - last) }
+        val best = candidates.onePerPass().minBy { abs(it.alongMeters - last) }
         return Match(best.alongMeters, best.offMeters, isForward = forward.isNotEmpty())
     }
 
@@ -88,7 +84,6 @@ internal class GroupProgress(private val line: RouteLine, startMeters: Double? =
         const val FREE_METERS = 150.0
         const val COURSE_METERS = 30.0
         const val SAME_DIRECTION_DEGREES = 90.0
-        const val ONE_PLACE_METERS = 100.0
         const val TRAIL_STEP_METERS = 10.0
         const val TRAIL_POINTS = 6
     }

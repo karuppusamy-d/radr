@@ -19,6 +19,7 @@ import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.HILLS
 import net.techbuz.ridehud.data.group.LAKE
 import net.techbuz.ridehud.data.group.MAX_RIDER_NAME_CHARS
+import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RideMemberState
@@ -26,9 +27,11 @@ import net.techbuz.ridehud.data.group.RideParty
 import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RideRole
+import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.TOWN
+import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
@@ -77,6 +80,7 @@ class GroupRideViewModelTest {
                     override suspend fun saved() = listOf(CAFE)
                     override suspend fun search(query: String, near: GeoPoint) = listOf(RouteStop(near, query)).also { searches += query }
                     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { maps.value > 0 }
+                    override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = listOf(shared.regroupStopAt(fromMeters + 500, "Fuel"))
                 },
                 { test.testScheduler.currentTime },
             )
@@ -1140,6 +1144,134 @@ class GroupRideViewModelTest {
         assertNull(nila.ui.create)
     }
 
+    // Regroup stops
+
+    private suspend fun Scene.setOffWith(guest: Scene.Screens) {
+        nila.createRide()
+        letIn(guest)
+        nila.model.startForAll()
+        party.settle()
+        for (screens in listOf(nila, guest)) screens.model.open()
+        party.settle()
+    }
+
+    private val Scene.Screens.waitsAt get() = phone.inRide.regroup?.active?.place?.label
+
+    @Test
+    fun `the leader sets a stop from the maps, and clears it`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        assertEquals("the stop of the trip", "Hill Cafe", joel.waitsAt)
+        nila.model.openRegroup(100.0)
+        assertEquals(GroupScreen.REGROUP, nila.screen)
+        val fuel = checkNotNull(nila.ui.regroup?.places).single()
+        assertEquals("from where the leader is", 600.0, fuel.alongMeters, 0.01)
+        nila.model.setRegroup()
+        assertEquals("nothing was chosen", GroupScreen.REGROUP, nila.screen)
+        nila.model.chooseRegroup(fuel)
+        nila.model.setRegroup()
+        assertEquals(GroupScreen.RIDE, nila.screen)
+        party.later(1_000)
+        assertEquals("Fuel", joel.waitsAt)
+
+        nila.model.openRegroup(null)
+        nila.model.clearRegroup(checkNotNull(nila.phone.inRide.regroup?.active))
+        assertEquals(GroupScreen.RIDE, nila.screen)
+        party.later(1_000)
+        assertEquals("the next one of the trip", "Hill Cafe", joel.waitsAt)
+        joel.model.openRegroup(null)
+        assertEquals("only the leader has that page", GroupScreen.RIDE, joel.screen)
+    }
+
+    @Test
+    fun `a place is picked on the map, only on the route`() = ridesTest {
+        setOffWith(Screens("Joel"))
+        nila.model.openRegroup(null)
+        nila.model.pickRegroup(true)
+        nila.model.tapRegroup(GeoPoint(13.05, 80.01), "Far Road")
+        assertEquals(emptyList<Any>(), nila.ui.regroup?.picked)
+        assertNull(nila.ui.regroup?.chosen)
+        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), "Ridge Road")
+        assertEquals("Ridge Road", nila.ui.regroup?.chosen?.place?.label)
+        nila.model.back()
+        assertEquals("back to the list, and nothing stays chosen", GroupScreen.REGROUP to null, nila.screen to nila.ui.regroup?.chosen)
+        nila.model.pickRegroup(true)
+        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), null)
+        nila.model.setRegroup()
+        assertEquals(GroupScreen.RIDE, nila.screen)
+        assertEquals("", nila.waitsAt)
+    }
+
+    @Test
+    fun `without a signal a stop and a check-in are kept and sent later`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        for (screens in listOf(nila, joel)) screens.phone.loseSignal()
+        nila.model.openRegroup(null)
+        nila.model.chooseRegroup(checkNotNull(nila.ui.regroup?.places).single())
+        nila.model.setRegroup()
+        assertEquals(GroupScreen.RIDE to true, nila.screen to nila.phone.inRide.regroup?.isChangeWaiting)
+        joel.model.checkIn(checkNotNull(joel.phone.inRide.regroup?.active))
+        party.settle()
+        assertEquals(true, joel.phone.inRide.regroup?.isCheckInWaiting)
+        assertNull(joel.ui.failure)
+        for (screens in listOf(nila, joel)) screens.phone.findSignal()
+        party.later(60_000)
+        assertEquals("Fuel", joel.waitsAt)
+        assertEquals("further along than the new stop", setOf(joel.phone.number("Joel")), nila.phone.inRide.regroup?.checkedIn?.keys)
+    }
+
+    @Test
+    fun `the check-in page ends with the stop and does not come back for another one`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        joel.model.showCheckIn(true)
+        assertEquals(GroupScreen.CHECK_IN, joel.screen)
+        for (screens in listOf(joel, nila)) {
+            screens.model.checkIn(checkNotNull(screens.phone.inRide.regroup?.active))
+            party.later(1_000)
+        }
+        assertEquals("everyone is there", GroupScreen.RIDE, joel.screen)
+        assertEquals("Hill Cafe", joel.phone.inRide.regroup?.everyoneAt?.place?.label)
+        nila.model.openRegroup(12_000.0)
+        nila.model.chooseRegroup(checkNotNull(nila.ui.regroup?.places).single())
+        nila.model.setRegroup()
+        party.later(1_000)
+        assertEquals("Fuel", joel.waitsAt)
+        assertEquals(GroupScreen.RIDE, joel.screen)
+    }
+
+    @Test
+    fun `whoever hands over loses the page of the leader`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        nila.model.openRegroup(null)
+        nila.model.handOver(nila.phone.number("Joel"))
+        assertEquals(GroupScreen.RIDE, nila.screen)
+        assertNull(nila.ui.regroup)
+        joel.model.openRegroup(null)
+        assertEquals(GroupScreen.REGROUP, joel.screen)
+    }
+
+    @Test
+    fun `the lock closes the pages of a stop, and no halt opens them`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        for (open in listOf({ nila.model.openRegroup(null) }, { nila.model.showCheckIn(true) })) {
+            open()
+            nila.setOff()
+            assertEquals(GroupScreen.NONE, nila.screen)
+            nila.halt()
+            assertEquals("a red light changes nothing", GroupScreen.NONE, nila.screen)
+            nila.model.open()
+            assertEquals("the group page, and not what was open before", GroupScreen.RIDE, nila.screen)
+        }
+        joel.model.close()
+        joel.setOff()
+        joel.halt()
+        assertEquals("nor does a check-in ask for itself", GroupScreen.NONE, joel.screen)
+    }
+
     @Test
     fun `names are cut between whole characters`() = ridesTest {
         nila.model.rideTogether(HILLS, null)
@@ -1154,4 +1286,5 @@ private object NoPlaces : GroupPlaces {
     override suspend fun saved() = emptyList<RouteStop>()
     override suspend fun search(query: String, near: GeoPoint) = emptyList<RouteStop>()
     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { true }
+    override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = emptyList<RegroupStop>()
 }

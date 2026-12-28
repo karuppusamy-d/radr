@@ -34,10 +34,7 @@ internal class GroupRideDirections(private val rides: GroupRideRepository, priva
     override fun plan(routeId: String): GroupPlan? {
         val ride = rides.state.value as? GroupRideState.InRide
         val shared = (ride?.route as? GroupRouteState.Ready)?.shared?.takeIf { it.route.routeId == routeId } ?: return null
-        val regroup = ride.regroup
-        // Whoever has checked in may ride off without being sent back.
-        val hasCheckedIn = ride.self?.number in regroup?.checkedIn.orEmpty()
-        return GroupPlan(shared, isRiding = ride.phase == RidePhase.RIDING, stops = regroup?.stops.orEmpty().drop(if (hasCheckedIn) 1 else 0))
+        return GroupPlan(shared, isRiding = ride.phase == RidePhase.RIDING, stops = ride.regroup?.stopsFor(ride.self?.number).orEmpty())
     }
 
     // The rider may have left that ride and joined another while the directions went on. A ride that is still being read decides later.

@@ -142,6 +142,8 @@ import net.techbuz.ridehud.ui.ride.IdleTouchClock
 import net.techbuz.ridehud.ui.settings.AccountSummary
 import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.ui.studio.hexColor
+import net.techbuz.ridehud.ui.group.GroupLine
+import net.techbuz.ridehud.ui.group.GroupLineCard
 import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import net.techbuz.ridehud.ui.title
 import net.techbuz.ridehud.ui.toSelectedPlace
@@ -219,6 +221,8 @@ data class GroupOnMap(
     // False once the ride is over and only its ending is left to read.
     val canLeave: Boolean = true,
     val directionsAreShared: Boolean = false,
+    // Under the turn card, only while the directions follow the shared route.
+    val line: GroupLine? = null,
 )
 
 data class ExploreActions(
@@ -681,10 +685,11 @@ fun ExploreScreen(
                     when {
                         // In the side panel an open sheet needs this height, and would lie over the search bar.
                         sidePanel && readingPlace && !navigating && !planning -> Unit
-                        navigating -> NavBanner(
+                        navigating -> TurnAndGroup(
                             tick = tick,
                             settings = state.settings,
                             onSearch = if (state.isMotionLocked) ::showLockedPrompt else ::openSearch,
+                            line = state.group?.line,
                         )
                         edited != null && planning -> StopEditor(
                             draft = edited,
@@ -1214,6 +1219,13 @@ internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitlem
 }
 
 // The lock screen passes no onSearch, and names the destination here so that it is never shown.
+// The turn comes first, so that nothing the group does moves or covers it.
+@Composable
+internal fun TurnAndGroup(tick: NavTickPayload?, settings: RideHudSettings, onSearch: () -> Unit, line: GroupLine?) {
+    NavBanner(tick, settings, onSearch)
+    if (line != null) GroupLineCard(line, settings.unitSystem)
+}
+
 @Composable
 internal fun NavBanner(tick: NavTickPayload?, settings: RideHudSettings, onSearch: (() -> Unit)?, hiddenDestination: String? = null) {
     val context = LocalContext.current

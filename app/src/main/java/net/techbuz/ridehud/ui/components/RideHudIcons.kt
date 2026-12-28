@@ -103,6 +103,7 @@ object RideHudIcons {
         )
     }
     val Play by lazy { icon("play", poly("5 3 19 12 5 21 5 3", true)) }
+    val Flag by lazy { icon("flag", "M5 4h13l-3 4.5 3 4.5H5z", line(5f, 21f, 5f, 3f)) }
     val Pin by lazy { icon("pin", "M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z", circle(12f, 10f, 3f)) }
     val Key by lazy {
         icon("key", "M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4")

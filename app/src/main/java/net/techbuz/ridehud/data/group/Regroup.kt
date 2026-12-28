@@ -1,5 +1,7 @@
 package net.techbuz.ridehud.data.group
 
+import net.techbuz.ridehud.data.navigation.onePerPass
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import kotlin.math.roundToInt
 
@@ -17,6 +19,9 @@ internal data class GroupRegroup(
 ) {
     val active: RegroupStop? get() = stops.firstOrNull()
 
+    // Where this rider still has to go. Whoever has checked in may ride off without being sent back.
+    fun stopsFor(member: Int?): List<RegroupStop> = if (member in checkedIn) stops.drop(1) else stops
+
     override fun toString(): String = "GroupRegroup(${stops.size} stops, ${checkedIn.size} checked in)"
 }
 
@@ -27,6 +32,12 @@ private const val CM_PER_METER = 100.0
 
 // Whole centimetres can end just past the line.
 private const val ROUNDING_METERS = 0.01
+
+// A road that the line takes twice has a stop for each time.
+internal fun SharedRoute.regroupStopsNear(point: GeoPoint, name: String?): List<RegroupStop> =
+    line.placesNear(point, MAX_OFF_LINE_METERS, 0.0, line.lengthMeters).onePerPass().map { regroupStopAt(it.alongMeters, name.orEmpty()) }
+
+internal fun SharedRoute.regroupStopAt(alongMeters: Double, name: String) = RegroupStop(RouteStop(line.pointAt(alongMeters), name), alongMeters)
 
 internal val RegroupStop.alongCm: Int get() = (alongMeters * CM_PER_METER).roundToInt()
 

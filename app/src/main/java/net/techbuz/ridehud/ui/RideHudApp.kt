@@ -72,6 +72,9 @@ import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RiderSafetyPolicy
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.domain.navigation.on
+import net.techbuz.ridehud.navigation.NavigationService
+import net.techbuz.ridehud.navigation.placeOf
 import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.map.MapLibreHudView
@@ -100,6 +103,7 @@ import net.techbuz.ridehud.ui.group.RiderMotion
 import net.techbuz.ridehud.ui.group.RiderMotionEffect
 import net.techbuz.ridehud.ui.group.actions
 import net.techbuz.ridehud.ui.group.cardText
+import net.techbuz.ridehud.ui.group.line
 import net.techbuz.ridehud.ui.group.menuText
 import net.techbuz.ridehud.ui.group.riderSpeedKmh
 import net.techbuz.ridehud.ui.group.sharedRouteId
@@ -595,6 +599,18 @@ fun RideHudApp(
     val groupState = groupUi.ride
     // Not in the map's view of the ride: what follows the shared route, also after a reroute.
     val groupDirectionsId = rideRoute?.groupRouteId?.takeIf { isNavigating && it == (groupState as? GroupRideState.InRide)?.sharedRouteId }
+    val rideLeft by NavigationService.rideLeft.collectAsStateWithLifecycle()
+    val groupRide = groupState as? GroupRideState.InRide
+    val groupShared = (groupRide?.route as? GroupRouteState.Ready)?.shared
+    val groupPlace = remember(groupShared, groupRide?.regroup, groupDirectionsId, rideRoute, rideLeft, currentFix) {
+        val route = rideRoute
+        when {
+            groupShared == null -> null
+            // Other directions, such as those to the meeting point, say nothing about the line.
+            isNavigating -> if (groupDirectionsId == null || route == null) null else groupShared.placeOf(route, rideLeft.on(route).meters, groupRide.regroup?.stops.orEmpty() + groupShared.regroupStops)
+            else -> currentFix?.let { groupShared.placeOf(it.point) }
+        }
+    }
     val rideTogether: ((SharedTrip, String?) -> Unit)? = if (groupUi.isAvailable) {
         { trip, name -> if (app.mayUseControls()) group.rideTogether(trip, name) }
     } else {
@@ -665,7 +681,8 @@ fun RideHudApp(
                         blockingUiOpen = blockingUiOpen,
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
-                            GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null)
+                            GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null,
+                                line = groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace))
                         },
                     ),
                     actions = ExploreActions(
@@ -1042,7 +1059,6 @@ fun RideHudApp(
     )
     RiderMotionEffect(groupMotion, group::onMotion, group::onHidden)
     if (shareChecks != null) {
-        val groupRoute = (groupState as? GroupRideState.InRide)?.route as? GroupRouteState.Ready
         GroupRideScreens(
             ui = groupUi,
             phone = GroupPhone(
@@ -1051,6 +1067,7 @@ fun RideHudApp(
                 isMoving = groupMoving,
                 position = currentFix?.point,
                 directionsRouteId = groupDirectionsId,
+                line = groupPlace,
                 regions = regionCatalog.regions.filter { entry -> regions.none { it.regionId == entry.regionId } },
                 loadingRegions = regionDownloads.values.filter { it.isActive }.mapTo(HashSet()) { it.regionId },
                 sellsPlans = play,
@@ -1073,8 +1090,8 @@ fun RideHudApp(
                 onSendLink = { link -> if (!shareText(context, resources.getString(R.string.group_card_title), link)) app.notify(resources.getString(R.string.app_no_share_app)) },
                 onCopyLink = { copyText(it, isSecret = true) },
                 onStartRiding = {
-                    if (groupRoute != null) {
-                        val route = groupRoute.shared.route
+                    if (groupShared != null) {
+                        val route = groupShared.route
                         app.clearPlan()
                         group.close()
                         openTab(RideHudTab.EXPLORE)
@@ -1089,7 +1106,7 @@ fun RideHudApp(
                 onLeaveAndEndRide = { group.leaveAndEndDirections(app::stopRide) },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
             ),
-            routeMap = { shared, modifier ->
+            routeMap = { shared, pick, modifier ->
                 Box(modifier) {
                     MapLibreHudView(
                         regionFiles = regionFiles,
@@ -1098,7 +1115,8 @@ fun RideHudApp(
                         destinationPin = shared.route.geometry.last(),
                         savedPins = emptyList(),
                         stopPins = shared.route.stops.map { it.point },
-                        selectedPin = shared.meetingPoint.point,
+                        selectedPin = if (pick == null) shared.meetingPoint.point else pick.chosen,
+                        onMapClick = pick?.let { { tap -> it.onTap(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName) } },
                         rider = null,
                         followRider = false,
                         cameraPadding = PaddingValues(top = 24.dp, bottom = 24.dp),

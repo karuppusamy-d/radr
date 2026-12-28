@@ -31,11 +31,11 @@
     <string name="group_consent_title">Wat anderen zien</string>
     <string name="group_consent_who_leader">Rijders die je toelaat zien jou</string>
     <string name="group_consent_who_rider">Rijders in deze rit zien jou</string>
-    <string name="group_consent_what">Je naam, en of je meedoet, vertrokken, aangekomen of gestopt bent.</string>
+    <string name="group_consent_what">Je naam, of je meedoet, vertrokken, aangekomen of gestopt bent, en wanneer je je bij een stop meldt.</string>
     <string name="group_consent_time">Alleen voor deze rit</string>
     <string name="group_consent_time_body">Een rit eindigt uiterlijk 12 uur na de start, of na 7 dagen als niemand hem start. Daarna wordt hij verwijderd.</string>
     <string name="group_consent_server">Versleuteld</string>
-    <string name="group_consent_server_body">De server van RideHud kan de namen, de naam van de rit en de route niet lezen. Hij weet welke accounts meedoen en wanneer ze vertrekken en aankomen.</string>
+    <string name="group_consent_server_body">De server van RideHud kan de namen, de naam van de rit en de route niet lezen. Hij weet welke accounts meedoen en wanneer ze vertrekken, zich melden en aankomen.</string>
     <string name="group_not_a_safety_service">Dit is geen veiligheidsdienst. Niemand houdt de rit voor je in de gaten.</string>
     <string name="group_adult">Ik ben 18 jaar of ouder</string>
     <string name="group_plan_title">Voor het leiden van een groep heb je het abonnement nodig</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">Deze telefoon kan de gedeelde route niet lezen.</string>
     <string name="group_route_missing_maps">Voor %1$s van deze route staat er geen offlinekaart op deze telefoon. Zonder signaal krijg je daar nog wel de afslagen, maar de kaart blijft leeg en RideHud kan geen nieuwe weg vinden als je de route verlaat.</string>
     <string name="group_take_over">De rit leiden</string>
-    <string name="group_take_over_now">De server heeft al 15 minuten geen verbinding met de telefoon van de leider. Je kunt het overnemen: rijders toelaten, verwijderen en de rit beëindigen. De huidige leider blijft in de groep.</string>
+    <string name="group_take_over_now">De server heeft al 15 minuten geen verbinding met de telefoon van de leider. Je kunt het overnemen: rijders toelaten, verwijderen, hergroepeerstops instellen en de rit beëindigen. De huidige leider blijft in de groep.</string>
     <string name="group_take_over_later">De server heeft nu geen verbinding met de telefoon van de leider. Blijft dat zo, dan kan een rijder het vanaf %1$s overnemen.</string>
     <string name="group_take_over_stop">Je kunt de leiding overnemen zodra je stilstaat.</string>
     <string name="group_make_sweep">Sluiter maken</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">Leider maken</string>
     <string name="group_make_leader_body">Je blijft als rijder in de rit.</string>
     <string name="group_hand_over_title">%1$s leider maken?</string>
-    <string name="group_hand_over_body">De nieuwe leider kan rijders toelaten, verwijderen en de rit voor iedereen beëindigen. Jij blijft als rijder in de rit en kunt de leiding niet zelf terugnemen zolang de nieuwe leider verbonden is.</string>
+    <string name="group_hand_over_body">De nieuwe leider kan rijders toelaten, verwijderen, hergroepeerstops instellen en de rit voor iedereen beëindigen. Jij blijft als rijder in de rit en kunt de leiding niet zelf terugnemen zolang de nieuwe leider verbonden is.</string>
     <string name="group_remove">Uit de rit verwijderen</string>
     <string name="group_remove_title">%1$s uit de rit verwijderen?</string>
     <string name="group_remove_body">Deze rijder ziet de groep niet meer en kan niet opnieuw meedoen aan deze rit. Navigatie die op die telefoon loopt gaat door, en de rijder kan de route onthouden.</string>
@@ -230,6 +230,35 @@
     <string name="group_command_failed">Niet uitgevoerd. %1$s</string>
     <string name="group_command_busy">Niet uitgevoerd, omdat er nog iets anders wordt verzonden. Probeer het zo opnieuw.</string>
     <string name="group_leave_or_end">Verlaten of rit beëindigen</string>
+    <string name="group_regroup_stop">Hergroepeerstop</string>
+    <string name="group_regroup_moving">Je kunt een hergroepeerstop instellen zodra je stilstaat.</string>
+    <string name="group_regroup_here">Hier, op de route</string>
+    <string name="group_regroup_ahead">Over %1$s, op de route</string>
+    <string name="group_regroup_from_start">%1$s vanaf het begin van de route</string>
+    <string name="group_regroup_active">De volgende hergroepeerstop</string>
+    <string name="group_regroup_pick">Kiezen op de kaart</string>
+    <string name="group_regroup_pick_body">Alleen plaatsen op de route</string>
+    <string name="group_regroup_tap">Tik op een plaats op de route.</string>
+    <string name="group_regroup_tapped">De groep zou hier wachten.</string>
+    <string name="group_regroup_twice">De route komt hier vaker langs. Kies welke keer.</string>
+    <string name="group_regroup_off_route">Die plaats ligt niet op de route. Tik dichter bij de route.</string>
+    <string name="group_regroup_note">Rijders met navigatie zien hem onder de volgende afslag. Hergroepeerstops ervoor tellen niet meer.</string>
+    <string name="group_regroup_set">%1$s instellen</string>
+    <string name="group_regroup_clear">Hergroepeerstop wissen</string>
+    <string name="group_regroup_later">Wordt later verzonden</string>
+    <string name="group_cd_checkins">Bekijk wie zich heeft gemeld</string>
+    <string name="group_checkin">Ik ben er</string>
+    <string name="group_checkin_count">%1$s van %2$s hebben zich gemeld</string>
+    <string name="group_checkin_at">Gemeld om %1$s</string>
+    <string name="group_checkin_done">Gemeld</string>
+    <string name="group_checkin_not_yet">Nog niet gemeld</string>
+    <string name="group_checkin_everyone">Iedereen heeft zich gemeld bij %1$s.</string>
+    <string name="group_checkin_body">Wie zich nog niet heeft gemeld, heeft niet op ‘Ik ben er’ getikt. RideHud weet niet waarom.</string>
+    <string name="group_checkin_far_title">Nu melden?</string>
+    <string name="group_checkin_far_body">%1$s is hemelsbreed %2$s van jou. Meld je pas als je er bent.</string>
+    <string name="group_line_regroup_here">Hergroeperen: %1$s</string>
+    <string name="group_line_regroup">Hergroeperen: %1$s, %2$s</string>
+    <string name="group_line_regroup_ahead">Iedereen hergroepeert: %1$s, %2$s</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Te veel pogingen. Wacht %1$d minuut.</item>
         <item quantity="other">Te veel pogingen. Wacht %1$d minuten.</item>
@@ -241,5 +270,9 @@
     <plurals name="group_free_places">
         <item quantity="one">%1$d plek vrij</item>
         <item quantity="other">%1$d plekken vrij</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="one">Groepsrit, %1$d rijder</item>
+        <item quantity="other">Groepsrit, %1$d rijders</item>
     </plurals>
 </resources>

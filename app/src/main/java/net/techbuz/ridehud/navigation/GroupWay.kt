@@ -5,6 +5,7 @@ import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.alongCm
+import net.techbuz.ridehud.data.group.regroupStopsNear
 import net.techbuz.ridehud.data.navigation.PersistedStop
 import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
@@ -158,7 +159,7 @@ internal class GroupWay(
         val whole = joinLegs(listOf(this, rest), listOf(join.stop ?: RouteStop(rest.geometry.first(), "")))
         val silent = if (join.stop == null) maneuvers.indexOfLast { it.maneuverType == ManeuverType.ARRIVE } else -1
         return whole.copy(
-            routeId = "$routeId@${shared.route.routeId}",
+            routeId = routeId + backTo(shared),
             maneuvers = whole.maneuvers.filterIndexed { i, _ -> i != silent },
             stops = before + listOfNotNull(join.stop) + rest.stops,
             holdsAtStop = join.stop?.let { before.size },
@@ -198,6 +199,30 @@ private val SharedRoute.isRoundTrip get() = haversineMeters(route.geometry.first
 
 // The parts that [from] cuts have their own ids, or the engine's progress on the old one would count for the new one.
 internal fun NavigationRoute.isOn(shared: SharedRoute): Boolean = routeId == shared.route.routeId || routeId.startsWith("${shared.route.routeId}+")
+
+// Where a rider is on the shared line, as far as the phone can tell. [joins] are the stops on a way back to it, which ends like the shared route.
+internal data class LinePlace(private val alongMeters: Double, private val isOnLine: Boolean, private val joins: Set<Int> = emptySet()) {
+    // Null on a way back, where it would be a distance to the end and not a place.
+    val onLineMeters: Double? get() = alongMeters.takeIf { isOnLine }
+
+    // Below 0 behind the rider.
+    fun metersTo(stop: RegroupStop): Int? = if (isOnLine || stop.alongCm in joins) (stop.alongMeters - alongMeters).roundToInt() else null
+}
+
+// From the directions. [route] has only the stops that are still ahead.
+internal fun SharedRoute.placeOf(route: NavigationRoute, leftMeters: Int?, stops: List<RegroupStop>): LinePlace? {
+    val along = line.lengthMeters - (leftMeters ?: return null)
+    return when {
+        route.isOn(this) -> LinePlace(along, isOnLine = true)
+        route.routeId.endsWith(backTo(this)) -> LinePlace(along, isOnLine = false, joins = stops.filter { it.place in route.stops }.mapTo(HashSet()) { it.alongCm })
+        else -> null
+    }
+}
+
+// Without directions. Null also where the line passes twice, because one position does not tell which time it is.
+internal fun SharedRoute.placeOf(position: GeoPoint): LinePlace? = regroupStopsNear(position, null).singleOrNull()?.let { LinePlace(it.alongMeters, isOnLine = true) }
+
+private fun backTo(shared: SharedRoute) = "@${shared.route.routeId}"
 
 // The shared route without what is behind the rider, so that the tracker cannot match an earlier leg, and without arrivals at stops that are [passed].
 internal fun SharedRoute.from(alongMeters: Double, passed: Set<Int> = emptySet()): NavigationRoute {

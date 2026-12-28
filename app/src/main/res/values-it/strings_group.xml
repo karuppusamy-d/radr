@@ -31,11 +31,11 @@
     <string name="group_consent_title">Cosa vedono gli altri</string>
     <string name="group_consent_who_leader">Ti vedono le persone che accetti</string>
     <string name="group_consent_who_rider">Ti vedono i partecipanti a questo giro</string>
-    <string name="group_consent_what">Il tuo nome, e se ti sei unito, sei partito, sei arrivato o hai lasciato il giro.</string>
+    <string name="group_consent_what">Il tuo nome, se ti sei unito, sei partito, sei arrivato o hai lasciato il giro, e quando ti segnali a una sosta.</string>
     <string name="group_consent_time">Solo per questo giro</string>
     <string name="group_consent_time_body">Un giro termina al massimo 12 ore dopo la partenza, o dopo 7 giorni se nessuno lo avvia. Poi viene eliminato.</string>
     <string name="group_consent_server">Crittografato</string>
-    <string name="group_consent_server_body">Il server di RideHud non può leggere i nomi, il nome del giro né il percorso. Sa quali account partecipano e quando partono e arrivano.</string>
+    <string name="group_consent_server_body">Il server di RideHud non può leggere i nomi, il nome del giro né il percorso. Sa quali account partecipano e quando partono, si segnalano e arrivano.</string>
     <string name="group_not_a_safety_service">Questo non è un servizio di sicurezza. Nessuno sorveglia il giro per te.</string>
     <string name="group_adult">Ho almeno 18 anni</string>
     <string name="group_plan_title">Guidare un gruppo richiede l\'abbonamento</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">Questo telefono non riesce a leggere il percorso condiviso.</string>
     <string name="group_route_missing_maps">%1$s di questo percorso non hanno una mappa offline su questo telefono. Senza segnale ricevi comunque le svolte, ma la mappa resta vuota e RideHud non può trovare un\'altra strada se lasci il percorso.</string>
     <string name="group_take_over">Guida il giro</string>
-    <string name="group_take_over_now">Il server non ha connessione con il telefono della guida da 15 minuti. Puoi prendere la guida: accettare o rimuovere partecipanti e terminare il giro. La guida attuale resta nel gruppo.</string>
+    <string name="group_take_over_now">Il server non ha connessione con il telefono della guida da 15 minuti. Puoi prendere la guida: accettare o rimuovere partecipanti, fissare punti di raggruppamento e terminare il giro. La guida attuale resta nel gruppo.</string>
     <string name="group_take_over_later">Al momento il server non ha connessione con il telefono della guida. Se resta così, un partecipante potrà prendere la guida dalle %1$s.</string>
     <string name="group_take_over_stop">Potrai prendere la guida quando ti sarai fermato.</string>
     <string name="group_make_sweep">Nomina chiudifila</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">Cedi la guida</string>
     <string name="group_make_leader_body">Resti nel giro come partecipante.</string>
     <string name="group_hand_over_title">Cedere la guida a %1$s?</string>
-    <string name="group_hand_over_body">La nuova guida può accettare o rimuovere partecipanti e terminare il giro per tutti. Tu resti come partecipante e non puoi riprendere la guida da solo finché la nuova guida è connessa.</string>
+    <string name="group_hand_over_body">La nuova guida può accettare o rimuovere partecipanti, fissare punti di raggruppamento e terminare il giro per tutti. Tu resti come partecipante e non puoi riprendere la guida da solo finché la nuova guida è connessa.</string>
     <string name="group_remove">Rimuovi dal giro</string>
     <string name="group_remove_title">Rimuovere %1$s dal giro?</string>
     <string name="group_remove_body">Questa persona non vede più il gruppo e non può più partecipare a questo giro. Le indicazioni attive sul suo telefono continuano, e potrebbe ricordare il percorso.</string>
@@ -230,6 +230,35 @@
     <string name="group_command_failed">Non eseguito. %1$s</string>
     <string name="group_command_busy">Non eseguito, perché è ancora in corso un altro invio. Riprova tra un momento.</string>
     <string name="group_leave_or_end">Esci o termina il giro</string>
+    <string name="group_regroup_stop">Punto di raggruppamento</string>
+    <string name="group_regroup_moving">Potrai fissare un punto di raggruppamento quando ti sarai fermato.</string>
+    <string name="group_regroup_here">Qui, sul percorso</string>
+    <string name="group_regroup_ahead">Tra %1$s, sul percorso</string>
+    <string name="group_regroup_from_start">A %1$s dall\'inizio del percorso</string>
+    <string name="group_regroup_active">Il prossimo punto di raggruppamento</string>
+    <string name="group_regroup_pick">Scegli sulla mappa</string>
+    <string name="group_regroup_pick_body">Solo luoghi sul percorso</string>
+    <string name="group_regroup_tap">Tocca un luogo sul percorso.</string>
+    <string name="group_regroup_tapped">Il gruppo aspetterebbe qui.</string>
+    <string name="group_regroup_twice">Il percorso passa di qui più di una volta. Scegli quale.</string>
+    <string name="group_regroup_off_route">Quel luogo non è sul percorso. Tocca più vicino al tracciato.</string>
+    <string name="group_regroup_note">Chi usa le indicazioni lo vede sotto la prossima svolta. I punti di raggruppamento precedenti non contano più.</string>
+    <string name="group_regroup_set">Fissa %1$s</string>
+    <string name="group_regroup_clear">Annulla il punto di raggruppamento</string>
+    <string name="group_regroup_later">Verrà inviato più tardi</string>
+    <string name="group_cd_checkins">Mostra chi si è segnalato</string>
+    <string name="group_checkin">Sono qui</string>
+    <string name="group_checkin_count">%1$s di %2$s si sono segnalati</string>
+    <string name="group_checkin_at">Segnalato alle %1$s</string>
+    <string name="group_checkin_done">Segnalato</string>
+    <string name="group_checkin_not_yet">Non ancora segnalato</string>
+    <string name="group_checkin_everyone">Tutti si sono segnalati: %1$s.</string>
+    <string name="group_checkin_body">Chi non si è ancora segnalato non ha toccato «Sono qui». RideHud non sa perché.</string>
+    <string name="group_checkin_far_title">Segnalarti adesso?</string>
+    <string name="group_checkin_far_body">%1$s è a %2$s da te in linea d\'aria. Segnalati solo quando sei lì.</string>
+    <string name="group_line_regroup_here">Raggruppamento: %1$s</string>
+    <string name="group_line_regroup">Raggruppamento: %1$s, tra %2$s</string>
+    <string name="group_line_regroup_ahead">Tutti si raggruppano: %1$s, tra %2$s</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Troppi tentativi. Attendi %1$d minuto.</item>
         <item quantity="many">Troppi tentativi. Attendi %1$d minuti.</item>
@@ -244,5 +273,10 @@
         <item quantity="one">%1$d posto libero</item>
         <item quantity="many">%1$d posti liberi</item>
         <item quantity="other">%1$d posti liberi</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="one">Giro di gruppo, %1$d partecipante</item>
+        <item quantity="many">Giro di gruppo, %1$d partecipanti</item>
+        <item quantity="other">Giro di gruppo, %1$d partecipanti</item>
     </plurals>
 </resources>
