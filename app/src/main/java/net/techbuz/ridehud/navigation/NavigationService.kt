@@ -625,7 +625,7 @@ class NavigationService : Service() {
     ): RideRerouter {
         val container = applicationContext.appContainer
         val group = route.groupRouteId?.let { id ->
-            GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), activeRouteStore::saveGroupWay)
+            GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), save = activeRouteStore::saveGroupWay)
         }
         if (group != null) engine.hasRiddenHalf = group::hasRiddenHalf
         return RideRerouter(

@@ -17,19 +17,23 @@ import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.domain.navigation.joinLegs
 import net.techbuz.ridehud.domain.navigation.withStop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // What directions need to know of the group ride. [stops] are the regroup stops where this rider still has to go, the active one first.
 class GroupPlan internal constructor(internal val shared: SharedRoute, internal val isRiding: Boolean, internal val stops: List<RegroupStop>)
 
-// The way back to the group for a rider who has left the shared line, as docs/group-rides-regroup.md describes it. [RideRerouter] asks and rides it, one call after the other.
+// The way back to the group for a rider who has left the shared line, as docs/group-rides-regroup.md describes it. [RideRerouter] asks and rides it, always on the same thread, because a rider can come back to the line while a new way is still being looked for.
 internal class GroupWay(
     private val routing: RoutingProvider,
     // Null when the rider is not in that ride any more, or it is still being read. Then a new route is an ordinary one.
     private val plan: () -> GroupPlan?,
     route: NavigationRoute,
     private var saved: SavedGroupWay,
+    private val routingContext: CoroutineContext = Dispatchers.Default,
     private val save: (SavedGroupWay) -> Unit,
 ) {
     // A route that was found but is not ridden yet. [accept] makes it count.
@@ -116,30 +120,44 @@ internal class GroupWay(
         val before = order.take(behindAdded)
         val join = order.getOrNull(behindAdded)
         val to = join?.at ?: destination
-        return routing.computeRoute(here, to.point, to.label, shared.route.riderProfile, course, stops = before.map { it.at }).map { leg ->
-            Way(if (join == null) leg.through(before) else leg.through(before).joinedTo(shared, join, passed), goals.firstOrNull()?.cm, passed, added)
+        return withContext(routingContext) {
+            routing.computeRoute(here, to.point, to.label, shared.route.riderProfile, course, stops = before.map { it.at }).map { leg ->
+                Way(if (join == null) leg.through(before) else leg.through(before).joinedTo(shared, join, passed), goals.firstOrNull()?.cm, passed, added)
+            }
         }
     }
 
-    // For a rider who does not want to go to [stop]. On the line no new route is needed, only the arrival there goes.
-    suspend fun findWithout(stop: RouteStop, latest: NavigationProgress, route: NavigationRoute, here: GeoPoint, course: Double?, nowMs: Long): Result<Way> {
+    // The rider can have been at the goal, or the leader can have changed it, while the phone was looking for [way].
+    fun isStillWanted(way: Way): Boolean = plan()?.let { goals(it).firstOrNull()?.cm == way.goalCm && way.added == added } ?: true
+
+    // For a rider who does not want to go to [stop].
+    suspend fun findWithout(stop: RouteStop, latest: NavigationProgress, here: GeoPoint, course: Double?): Result<Way> {
         val plan = plan() ?: return Result.failure(IllegalStateException())
+        return find(here, course, added - stop, passedWithout(stop, plan, latest))
+    }
+
+    // The same on the line, where no new route is needed and only the arrival there goes. Null anywhere else.
+    fun onLineWithout(stop: RouteStop, latest: NavigationProgress, route: NavigationRoute, nowMs: Long): Way? {
+        val plan = plan() ?: return null
         val stillAdded = added - stop
-        val nowPassed = if (stop in added) passed else passed + listOfNotNull(cmOf(stop, plan, latest))
         val along = when {
             stillAdded.isNotEmpty() -> null
             route.isOn(plan.shared) && latest.routeId != route.routeId -> plan.shared.line.lengthMeters - route.totalDistanceMeters
             route.isOn(plan.shared) && !latest.isOffRoute -> latest.remainingDistanceMeters?.let { plan.shared.line.lengthMeters - it }
             else -> onLine?.takeIf { it.isBack && nowMs - it.lastMs <= MAX_GAP_MS }?.lastMeters
-        } ?: return find(here, course, stillAdded, nowPassed)
-        return Result.success(Way(plan.shared.from(along, nowPassed), null, nowPassed, stillAdded))
+        } ?: return null
+        val nowPassed = passedWithout(stop, plan, latest)
+        return Way(plan.shared.from(along, nowPassed), null, nowPassed, stillAdded)
     }
+
+    private fun passedWithout(stop: RouteStop, plan: GroupPlan, latest: NavigationProgress): Set<Int> = if (stop in added) passed else passed + listOfNotNull(cmOf(stop, plan, latest))
 
     suspend fun findWith(stop: RouteStop, here: GeoPoint, course: Double?): Result<Way> = find(here, course, added + stop)
 
     fun accept(way: Way) {
         goalCm = way.goalCm
-        passed = way.passed
+        // A stop can have been reached while the phone was looking for the way.
+        passed = passed + way.passed
         added = way.added
         hasReachedGoal = false
         onLine = null

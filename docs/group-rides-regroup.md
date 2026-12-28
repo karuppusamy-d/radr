@@ -40,6 +40,7 @@ A rider on the shared line rides the shared route like any other, and a regroup 
 - **The road after the stop does not count before the rider has been at the stop** (`holdsAtStop`). On an out-and-back road the way home would otherwise match at once and lead past the place where everyone waits.
 - **When the active stop changes** while a rider is on the way back, the route is planned again, once the GPS says where they are. Behind the stop they are on the shared line, and nothing changes any more. Without a map or a signal there is no new route, so the directions still go to the old stop, also when the leader has cleared it, and nothing says so. The line under the turn card already names the right one. The phone tries again every 12 seconds.
 - **No route:** the directions stay as they are, the phone says why there is no new one and tries again after 12 seconds. Coming back to the line works without one.
+- **While the phone looks for a route**, which can take up to a minute on a weak signal, it still follows the rider. It drops an answer that comes too late: the rider is back on the line or has been at the stop, or the leader has changed it. There is only one request at a time. A stop that the rider skips or adds meanwhile is always answered, and on the line a skip needs no route.
 
 ### Back on the shared line
 

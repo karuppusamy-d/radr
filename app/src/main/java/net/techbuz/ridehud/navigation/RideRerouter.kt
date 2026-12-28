@@ -16,8 +16,13 @@ import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.i18n.UiText
 import net.techbuz.ridehud.ui.addedStopMessage
 import net.techbuz.ridehud.core.protocol.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,6 +50,9 @@ internal class RideRerouter(
     private var offSince: Long? = null
     private var lastAttempt: Long? = null
 
+    // The phone's own request in a group ride.
+    private var search: Job? = null
+
     private fun localized(): Context? = context?.let(AppLocales::localizedContext)
 
     private fun emitNote(note: UiText?, fallback: String?) {
@@ -55,41 +63,53 @@ internal class RideRerouter(
     private fun resolveText(text: UiText, fallback: String): String =
         localized()?.let(text::resolve) ?: fallback
 
-    suspend fun follow() {
-        progress.collect { requests.withLock { onProgress(it) } }
+    suspend fun follow(): Unit = coroutineScope {
+        progress.collect { if (group == null) requests.withLock { if (isDue(it)) reroute(it) } else onGroupProgress(group, it) }
     }
 
-    private suspend fun onProgress(latest: NavigationProgress) {
-        val here = latest.riderLocation
-        val now = elapsedMs()
-        if (group != null && here != null && !hasArrived()) {
-            val back = group.backOnLine(latest, route, now)
-            if (back != null) {
-                if (ride(back)) emitNote(null, null)
-                return
-            }
-            if (group.hasNewGoal(latest, route) && lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } != true) {
-                lastAttempt = now
-                if (withContext(routingContext) { group.find(here, latest.course()) }.getOrNull()?.let(::ride) == true) {
-                    emitNote(null, null)
-                    return
-                }
-            }
-        }
-        if (latest.state != SessionState.OFF_ROUTE || here == null || hasArrived()) {
-            offSince = null
-            emitNote(null, null)
+    // A request can take as long as it wants, and the rider can still come back to the shared line without its answer.
+    private fun CoroutineScope.onGroupProgress(group: GroupWay, latest: NavigationProgress) {
+        val back = if (latest.riderLocation == null || hasArrived()) null else group.backOnLine(latest, route, elapsedMs())
+        if (back != null) {
+            search?.cancel()
+            if (ride(back)) emitNote(null, null)
             return
         }
+        val hasNewGoal = latest.riderLocation != null && !hasArrived() && group.hasNewGoal(latest, route) && !isTooEarly()
+        if (!(isDue(latest) || hasNewGoal) || requests.isLocked) return
+        // At once, so that a skipped stop cannot come in between.
+        search = launch(start = CoroutineStart.UNDISPATCHED) { requests.withLock { if (hasNewGoal) findNewGoal(group, latest) else reroute(latest) } }
+    }
+
+    private suspend fun findNewGoal(group: GroupWay, latest: NavigationProgress) {
+        lastAttempt = elapsedMs()
+        val way = group.find(latest.riderLocation ?: return, latest.course()).getOrNull() ?: return
+        if (group.isStillWanted(way) && ride(way)) emitNote(null, null)
+    }
+
+    private fun isTooEarly(): Boolean = lastAttempt?.let { elapsedMs() - it < REROUTE_COOLDOWN_MS } == true
+
+    // Whether the rider has been off the route long enough for a new one. Says so to them, too.
+    private fun isDue(latest: NavigationProgress): Boolean {
+        if (latest.state != SessionState.OFF_ROUTE || latest.riderLocation == null || hasArrived()) {
+            offSince = null
+            emitNote(null, null)
+            return false
+        }
+        val now = elapsedMs()
         val since = offSince ?: now.also {
             offSince = it
             emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
         }
-        if (now - since < REROUTE_AFTER_MS || lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } == true) return
-        lastAttempt = now
+        return now - since >= REROUTE_AFTER_MS && !isTooEarly()
+    }
+
+    private suspend fun reroute(latest: NavigationProgress) {
+        val here = latest.riderLocation ?: return
+        lastAttempt = elapsedMs()
         emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
         (groupWay { it.find(here, latest.course()) } ?: findRoute(here, latest, remainingStops()))
-            .onSuccess { if (ride(it)) emitNote(null, null) }
+            .onSuccess { if (it.forGroup?.let { way -> group?.isStillWanted(way) } != false && ride(it)) emitNote(null, null) }
             .onFailure {
                 val reason = it.message
                 val text = if (reason != null) {
@@ -111,7 +131,9 @@ internal class RideRerouter(
             val latest = progress.value
             val here: GeoPoint = latest.riderLocation
                 ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
-            (groupWay { it.findWithout(stops.first(), latest, route, here, latest.course(), elapsedMs()) } ?: findRoute(here, latest, stops.drop(1))).fold(
+            // Without a request where the rider is on the shared line, also when they have come back to it during one.
+            val found = onLineWithout(stops.first()) ?: (groupWay { it.findWithout(stops.first(), latest, here, latest.course()) } ?: findRoute(here, latest, stops.drop(1))).let { onLineWithout(stops.first()) ?: it }
+            found.fold(
                 onSuccess = {
                     ride(it)
                     null
@@ -184,7 +206,9 @@ internal class RideRerouter(
 
     // Null outside a group ride, where every new route is an ordinary one.
     private suspend fun groupWay(find: suspend (GroupWay) -> Result<GroupWay.Way>): Result<Found>? =
-        group?.takeIf { it.isActive }?.let { way -> withContext(routingContext) { find(way) }.map { Found(it.route, it) } }
+        group?.takeIf { it.isActive }?.let { way -> find(way).map { Found(it.route, it) } }
+
+    private fun onLineWithout(stop: RouteStop): Result<Found>? = group?.onLineWithout(stop, progress.value, route, elapsedMs())?.let { Result.success(Found(it.route, it)) }
 
     private fun ride(way: GroupWay.Way): Boolean = ride(Found(way.route, way))
 

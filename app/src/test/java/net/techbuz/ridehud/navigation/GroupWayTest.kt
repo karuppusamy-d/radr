@@ -1,10 +1,14 @@
 package net.techbuz.ridehud.navigation
 
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
@@ -60,6 +64,11 @@ class GroupWayTest {
 
         // How much longer the phone plans a way than the straight line that the rider takes.
         var detour = 0
+
+        // How long a request takes, whether or not it finds a way.
+        var routingSeconds = 0
+        private var running = 0
+        var mostAtOnce = 0
         val requests = mutableListOf<Request>()
         val routes = mutableListOf(start)
         val notes = mutableListOf<String?>()
@@ -75,6 +84,13 @@ class GroupWayTest {
                 avoid: RouteAvoid,
             ): Result<NavigationRoute> {
                 requests += Request(origin, destinationLabel, stops.map { it.label }, profile, rideStyle, avoid)
+                running += 1
+                mostAtOnce = maxOf(mostAtOnce, running)
+                try {
+                    delay(routingSeconds * 1_000L)
+                } finally {
+                    running -= 1
+                }
                 if (!hasSignal) return Result.failure(IOException("no map here"))
                 val places = stops + RouteStop(destination, destinationLabel)
                 val points = listOf(origin) + (if (detour > 0) listOf(GeoPoint(origin.latitude - detour / 2 / 111_194.93, origin.longitude)) else emptyList()) + places.map { it.point }
@@ -90,7 +106,7 @@ class GroupWayTest {
                 true
             },
             routingContext = EmptyCoroutineContext,
-            group = GroupWay(router, { if (isInGroup) GroupPlan(shared, isRiding, stops) else null }, start, saved) { saved = it }.also { engine.hasRiddenHalf = it::hasRiddenHalf },
+            group = GroupWay(router, { if (isInGroup) GroupPlan(shared, isRiding, stops) else null }, start, saved, EmptyCoroutineContext) { saved = it }.also { engine.hasRiddenHalf = it::hasRiddenHalf },
         )
 
         init {
@@ -110,7 +126,7 @@ class GroupWayTest {
         }
 
         suspend fun fix(at: GeoPoint, speed: Double = 0.0, course: Double? = null, accuracy: Double = 5.0) {
-            clock += 1_000
+            wait(1)
             gps.emit(LocationFix(at, accuracy, speed, course, clock))
             scope.runCurrent()
         }
@@ -121,7 +137,11 @@ class GroupWayTest {
         // A tunnel, where the phone gets nothing at all.
         fun wait(seconds: Int) {
             clock += seconds * 1_000
+            scope.advanceTimeBy(seconds * 1_000L)
         }
+
+        // A tap of the rider, while they ride on.
+        fun ask(what: suspend RideRerouter.() -> String?): Deferred<String?> = scope.async { rerouter.what() }.also { scope.runCurrent() }
 
         // The app is stopped and started with what it has stored.
         fun restarted() = Rider(scope, shared, PersistedActiveRoute.from("s", 1, route).toNavigationRoute().resumedAt(saved), saved).also {
@@ -730,6 +750,148 @@ class GroupWayTest {
         assertMeters(1_160, cutAt())
         assertEquals(SessionState.NAVIGATING, progress.state)
         assertNull(notes.last())
+    }
+
+    // On a weak signal a request takes longer than the time until the next one.
+    @Test
+    fun aRequestThatHangsDoesNotKeepARiderOffTheLine() {
+        for (seconds in listOf(4, 11, 60, 600)) for (isFound in listOf(false, true)) rideTest(straight, 5_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_000, 500 to 2_000)
+            val way = routes.size
+            hasSignal = isFound
+            routingSeconds = seconds
+            ride(500 to 2_000, 500 to 3_000, 0 to 3_000)
+            // A way that was found can be ridden before the rider is back, and then the time starts again.
+            ride(0 to 3_000, 0 to 3_600)
+            assertTrue("$seconds s, found: $isFound", isOnSharedRoute())
+            assertTrue(cutAt() in 3_100.0..3_590.0)
+            val count = routes.size
+            assertTrue(isFound || count == way + 1)
+            // The answer is late, and the rider has the shared route by now.
+            ride(0 to 3_600, 0 to 4_800)
+            assertEquals("$seconds s, found: $isFound", count, routes.size)
+            assertEquals(1, mostAtOnce)
+            assertNull(notes.last())
+        }
+    }
+
+    @Test
+    fun aRequestForANewStopDoesNotKeepARiderOffTheLineEither() {
+        for (isFound in listOf(false, true)) rideTest(straight, 9_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_000, 150 to 2_000)
+            val way = route.geometry
+            ride(way.between(0, 3_000))
+            hasSignal = isFound
+            routingSeconds = if (isFound) 600 else 11
+            stops = listOf(RegroupStop(RouteStop(at(0, 8_500), "Lookout"), 8_500.0)) + stops
+            // It comes nearer to the line all the time, and is never off this way.
+            ride(way.between(3_000, 6_300))
+            assertEquals("Lookout", requests.last().to)
+            assertEquals(SessionState.NAVIGATING, progress.state)
+            assertTrue("found: $isFound", isOnSharedRoute())
+            assertEquals(1, mostAtOnce)
+        }
+    }
+
+    @Test
+    fun crossingTheLineDuringARequestIsNotComingBack() {
+        for (degrees in listOf(84, 45)) for (seconds in listOf(0, 15)) rideTest(straight, 5_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_000, 1_000 to 2_000)
+            hasSignal = false
+            routingSeconds = 11
+            val north = (400 / tan(Math.toRadians(degrees.toDouble()))).roundToInt()
+            // Over it and back again, further along.
+            ride(1_000 to 2_000, 400 to 3_000 - north, 0 to 3_000)
+            stand(0, 3_000, seconds)
+            ride(0 to 3_000, -400 to 3_000 + north, -100 to 3_600, 0 to 3_600)
+            stand(0, 3_600, seconds)
+            ride(0 to 3_600, 400 to 3_600)
+            assertTrue("$degrees degrees, $seconds s", routes.drop(1).none { it.isOn(shared) })
+        }
+    }
+
+    @Test
+    fun aSkipIsAnsweredAlsoWhenTheRiderComesBackMeanwhile() {
+        for (isFound in listOf(false, true)) rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+            ride(0 to 0, 0 to 2_000, 500 to 2_000)
+            routingSeconds = 90
+            hasSignal = isFound
+            val answer = ask { skipStop() }
+            ride(500 to 2_000, 500 to 2_300, 0 to 2_300, 0 to 2_600)
+            assertTrue("found: $isFound", isOnSharedRoute() && !answer.isCompleted)
+            assertEquals(listOf("Cafe", "Lake"), route.stops.map { it.label })
+            ride(0 to 2_600, 0 to 3_200)
+            assertNull(answer.await())
+            assertTrue("on the line it needs no new route", isOnSharedRoute())
+            assertTrue(cutAt() > 2_700)
+            assertEquals(listOf("Lake"), route.stops.map { it.label })
+            assertEquals(1, mostAtOnce)
+        }
+    }
+
+    @Test
+    fun anAddedStopIsAnsweredAlsoWhenTheRiderComesBackMeanwhile() {
+        for (isFound in listOf(false, true)) rideTest(straight, 5_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_000, 500 to 2_000)
+            routingSeconds = 90
+            hasSignal = isFound
+            val answer = ask { addStop(RouteStop(at(500, 4_500), "Pump")) }
+            ride(500 to 2_000, 500 to 2_300, 0 to 2_300, 0 to 2_600)
+            assertTrue("found: $isFound", isOnSharedRoute() && !answer.isCompleted)
+            ride(0 to 2_600, 0 to 3_100)
+            assertTrue(answer.await().orEmpty().startsWith(if (isFound) "Added as stop" else "Could not add Pump"))
+            assertEquals(if (isFound) listOf("Pump", "Cafe") else listOf("Cafe"), route.stops.map { it.label })
+            assertEquals(1, mostAtOnce)
+        }
+    }
+
+    @Test
+    fun aStopReachedDuringARequestStaysReached() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 4_700, 500 to 4_700)
+        routingSeconds = 60
+        val answer = ask { addStop(RouteStop(at(500, 7_000), "Pump")) }
+        ride(500 to 4_700, 0 to 5_000, 200 to 5_200)
+        assertTrue(!answer.isCompleted)
+        assertEquals(setOf(500_000), saved.passed)
+        wait(60)
+        fix(at(200, 5_200))
+        answer.await()
+        assertEquals(listOf("Cafe", "Pump", "Lake"), route.stops.map { it.label })
+        assertEquals(setOf(500_000), saved.passed)
+    }
+
+    @Test
+    fun aLateAnswerForAStopTheLeaderHasClearedIsNotRidden() = rideTest(straight, 9_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000)
+        val way = route.geometry
+        ride(way.between(0, 1_000))
+        val count = routes.size
+        val cafe = stops
+        routingSeconds = 30
+        stops = listOf(RegroupStop(RouteStop(at(0, 6_000), "Lookout"), 6_000.0)) + stops
+        ride(way.between(1_000, 1_200))
+        assertEquals("Lookout", requests.last().to)
+        stops = cafe
+        ride(way.between(1_200, 2_200))
+        assertEquals("the way to the cafe is still the right one", count, routes.size)
+        assertEquals(listOf("Cafe"), route.stops.map { it.label })
+    }
+
+    // The way was asked for before the rider had been there on another road.
+    @Test
+    fun aLateAnswerDoesNotLeadBackToAStopTheRiderHasBeenTo() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000)
+        routingSeconds = 250
+        val before = requests.size
+        ride(500 to 2_000, 500 to 3_000)
+        val count = routes.size
+        assertEquals("one is on its way", before + 1, requests.size)
+        routingSeconds = 0
+        ride(500 to 3_000, 500 to 5_000, 0 to 5_000, -500 to 5_000, -500 to 5_600)
+        assertTrue("nothing leads to the cafe any more", routes.drop(count).none { way -> way.stops.any { it.label == "Cafe" } })
+        ride(-500 to 5_600, -500 to 6_500)
+        assertEquals("Lake", requests.last().to)
+        assertEquals(listOf("Lake"), route.stops.map { it.label })
     }
 
     @Test
