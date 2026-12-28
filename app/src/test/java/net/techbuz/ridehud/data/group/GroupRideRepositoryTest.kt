@@ -6,7 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -1551,6 +1553,118 @@ class GroupRideRepositoryTest {
         assertEquals(GroupRideState.None(RideEnding.REFUSED, RideFailure.SubscriptionRequired), meera.state)
     }
 
+    // Stored without a signal, [stored] is on its way again by itself when [taps] come. They get their turn after the answer to it.
+    private suspend fun TestPhone.behindItsRepeat(stored: suspend (GroupRideRepository) -> Unit, vararg taps: suspend (GroupRideRepository) -> RideResult<Unit>): List<RideFailure?> = coroutineScope {
+        loseSignal()
+        stored(rides)
+        val requests = mutableListOf<Runnable>()
+        radio.waiting = requests
+        findSignal()
+        party.later(2_000)
+        val answers = taps.map { tap -> async { tap(rides) } }
+        party.settle()
+        assertTrue("they wait", answers.all { it.isActive })
+        radio.waiting = null
+        requests.single().run()
+        answers.awaitAll().map { (it as? RideResult.Failed)?.why }
+    }
+
+    private fun refuse(vararg commands: String) {
+        server.refuseWith = { request -> FakeRideServer.Refused(409, "RIDE_FULL").takeIf { request.command in commands } }
+    }
+
+    @Test
+    fun aRefusalThatComesWhileACallWaitsIsNotLost() = rideTest {
+        ravi.ask(nila.lead())
+        refuse("POST /members/1")
+        assertEquals(listOf(RideFailure.RideFull), nila.behindItsRepeat({ it.accept(1) }, { it.retry() }))
+        assertNull("the rider has heard it", nila.inRide.refusal)
+        assertEquals(listOf(null), nila.behindItsRepeat({ it.accept(1) }, { it.makeNewLink() }))
+        assertEquals("nobody has heard it", RideFailure.RideFull, nila.inRide.refusal)
+        nila.rides.retry().isDone()
+        assertNull("the next call", nila.inRide.refusal)
+
+        for ((code, why) in listOf("SUBSCRIPTION_REQUIRED" to RideFailure.SubscriptionRequired, "NOT_FOUND" to RideFailure.SwitchedOff)) {
+            server.refuseWith = { request -> FakeRideServer.Refused(if (why == RideFailure.SwitchedOff) 404 else 403, code).takeIf { request.command == "POST " } }
+            val planned = (meera.rides.plan(HILLS) as RidePlan.Ready).ride
+            assertEquals(listOf(why), meera.behindItsRepeat({ it.create(planned, "Hills", "Meera") }, { it.retry() }))
+            assertEquals(GroupRideState.None(RideEnding.REFUSED, why), meera.state)
+        }
+    }
+
+    @Test
+    fun aSecondRefusalOfTheSameKindIsNotTakenForTheFirst() = rideTest {
+        nila.lead()
+        refuse("POST /invite", "PUT /items/invite")
+        for ((call, answer) in listOf<Pair<suspend (GroupRideRepository) -> RideResult<Unit>, RideFailure>>(
+            suspend { rides: GroupRideRepository -> rides.retry() } to RideFailure.RideFull,
+            suspend { rides: GroupRideRepository -> rides.setSweep(0, isSweep = true) } to RideFailure.HandOverFirst,
+        )) {
+            nila.loseSignal()
+            assertEquals(RideFailure.NoSignal, nila.rides.makeNewLink().why)
+            val requests = mutableListOf<Runnable>()
+            nila.radio.waiting = requests
+            nila.findSignal()
+            party.later(2_000)
+            requests.removeFirst().run()
+            party.settle()
+            assertEquals(RideFailure.RideFull, nila.inRide.refusal)
+            val waiting = async { call(nila.rides) }
+            party.settle()
+            nila.radio.waiting = null
+            requests.single().run()
+            assertEquals(answer, waiting.await().why)
+            assertEquals(RideFailure.RideFull.takeIf { answer != it }, nila.inRide.refusal)
+        }
+    }
+
+    @Test
+    fun aRepeatedTapHearsWhatBecameOfTheFirst() = rideTest {
+        ravi.ask(nila.lead())
+        meera.ask(checkNotNull(nila.inRide.inviteLink))
+        refuse("POST /members/1")
+        assertEquals(listOf(RideFailure.RideFull), nila.behindItsRepeat({ it.accept(1) }, { it.accept(1) }))
+        assertNull(nila.inRide.refusal)
+        server.refuseWith = null
+        assertEquals(listOf(null, null), nila.behindItsRepeat({ it.accept(1) }, { it.accept(1) }, { it.retry() }))
+        assertEquals("another guest", listOf(null, RideFailure.WrongMemberState(RideMemberState.JOINED)), nila.behindItsRepeat({ it.accept(2) }, { it.accept(2) }, { it.accept(1) }))
+
+        refuse("POST /members/2")
+        assertEquals(listOf(RideFailure.RideFull), nila.behindItsRepeat({ it.remove(2) }, { it.remove(2) }))
+        server.refuseWith = null
+        assertEquals(listOf(null), nila.behindItsRepeat({ it.remove(2) }, { it.remove(2) }))
+        assertEquals(listOf("joined", "joined", "removed"), room.members.map { it.state })
+
+        val link = nila.inRide.inviteLink
+        refuse("POST /invite", "PUT /items/invite")
+        assertEquals(listOf(RideFailure.RideFull), nila.behindItsRepeat({ it.makeNewLink() }, { it.makeNewLink() }))
+        assertEquals(link, nila.inRide.inviteLink)
+        server.refuseWith = null
+        server.received.clear()
+        assertEquals(listOf(null), nila.behindItsRepeat({ it.makeNewLink() }, { it.makeNewLink() }))
+        assertEquals("one new link", 1, server.commands("POST /invite").size)
+        party.phone("Joel").ask(checkNotNull(nila.inRide.inviteLink))
+    }
+
+    @Test
+    fun aTapWithNothingOfItsKindWaitingIsANewCommand() = rideTest {
+        ravi.ask(nila.lead())
+        server.received.clear()
+        assertEquals(listOf(null, null), nila.behindItsRepeat({ it.accept(1) }, { it.makeNewLink() }, { it.makeNewLink() }))
+        assertEquals(2, server.commands("POST /invite").size)
+    }
+
+    @Test
+    fun aRepeatedRemovalThatEndedTheRideIsDone() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        nila.rides.reportArrived()
+        party.later(2_000)
+        assertEquals(listOf(null), nila.behindItsRepeat({ it.remove(1) }, { it.remove(1) }))
+        assertEquals(RideEnding.ENDED, nila.ending)
+    }
+
     // The roster
 
     @Test
@@ -1903,6 +2017,27 @@ class GroupRideRepositoryTest {
         party.later(10 * MINUTE)
         assertTrue(server.rooms.isEmpty())
         assertEquals(emptyList<RideErrand>(), nila.store().loadErrands())
+    }
+
+    @Test
+    fun aRequestThatMayHaveArrivedIsTakenBackWhenTheServerIsSwitchedOff() = rideTest {
+        val invitation = (ravi.rides.preview(nila.lead()) as RideResult.Done).value
+        server.isOn = false
+        assertEquals(RideFailure.SwitchedOff, ravi.rides.join(invitation, "Ravi").why)
+        assertEquals("the first try", emptyList<RideErrand>(), ravi.store().loadErrands())
+
+        server.isOn = true
+        ravi.radio.losesAnswerTo = { it == "POST /join" }
+        assertEquals(RideFailure.NoSignal, ravi.rides.join(invitation, "Ravi").why)
+        ravi.radio.losesAnswerTo = { false }
+        server.isOn = false
+        party.later(5_000)
+        assertEquals(GroupRideState.None(RideEnding.REFUSED, RideFailure.SwitchedOff), ravi.state)
+        assertEquals("pending", room.members[1].state)
+        server.isOn = true
+        party.later(10 * MINUTE)
+        assertEquals("left", room.members[1].state)
+        assertEquals(emptyList<RideErrand>(), ravi.store().loadErrands())
     }
 
     @Test

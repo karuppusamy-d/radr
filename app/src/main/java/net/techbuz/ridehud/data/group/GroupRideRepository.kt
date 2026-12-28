@@ -95,6 +95,9 @@ internal class GroupRideRepository(
         val canSendErrands: Boolean get() = storage == Storage.READY && errands.any { it.account == account?.subject }
     }
 
+    // A command that the server has confirmed or refused.
+    private class Settled(val kind: RideCommand.Kind, val member: Int?, val why: RideFailure?)
+
     private data class ConnectionKey(val place: Bytes?, val number: Int, val linkWithout: RideLink)
 
     private val network: StateFlow<NetworkState> =
@@ -110,6 +113,10 @@ internal class GroupRideRepository(
 
     // Held for a whole command: the server cannot know that an old one overtook a newer one.
     private val sending = Mutex()
+
+    // Grows only while [sending] is held, so a call can tell what was settled while it waited for its turn. Without names and keys.
+    @Volatile
+    private var settled = emptyList<Settled>()
 
     // The server's limit counts for the whole account, so after a 429 nothing is sent before this.
     @Volatile
@@ -231,8 +238,7 @@ internal class GroupRideRepository(
         )
     }
 
-    suspend fun accept(number: Int): RideResult<Unit> = commanding { place ->
-        waiting(place) { it.kind == RideCommand.Kind.ACCEPT && it.member == number }?.let { return@commanding flush(place, it) }
+    suspend fun accept(number: Int): RideResult<Unit> = commanding(RideCommand.Kind.ACCEPT, number) { place ->
         whyNotLeading(place)?.let { return@commanding it }
         val live = liveAt(place) ?: return@commanding RideFailure.NoRide
         val ride = live.ride
@@ -254,8 +260,7 @@ internal class GroupRideRepository(
     suspend fun decline(number: Int): RideResult<Unit> = asLeader("members/$number", """{"action":"decline"}""")
 
     // Changes the ride key, so the rider can read nothing any more. Also for a rider who has left.
-    suspend fun remove(number: Int): RideResult<Unit> = commanding { place ->
-        waiting(place) { it.kind == RideCommand.Kind.REMOVE && it.member == number }?.let { return@commanding flush(place, it) }
+    suspend fun remove(number: Int): RideResult<Unit> = commanding(RideCommand.Kind.REMOVE, number) { place ->
         whyNotLeading(place)?.let { return@commanding it }
         val ride = rideAt(place) ?: return@commanding RideFailure.NoRide
         val target = ride.members.firstOrNull { it.number == number }
@@ -289,8 +294,7 @@ internal class GroupRideRepository(
     }
 
     // The old link stops working, and guests who are still waiting need the new one.
-    suspend fun makeNewLink(): RideResult<Unit> = commanding { place ->
-        waiting(place) { it.kind == RideCommand.Kind.NEW_LINK }?.let { return@commanding flush(place, it) }
+    suspend fun makeNewLink(): RideResult<Unit> = commanding(RideCommand.Kind.NEW_LINK) { place ->
         whyNotLeading(place)?.let { return@commanding it }
         val ride = rideAt(place) ?: return@commanding RideFailure.NoRide
         val keys = checkNotNull(ride.keys)
@@ -347,7 +351,8 @@ internal class GroupRideRepository(
     }
 
     // Sends now what waits for a signal, such as a ride that could not be created. The phone also does it by itself.
-    suspend fun retry(): RideResult<Unit> = commanding { place ->
+    // A refusal that came while this waited is the answer, and what was stored behind it has been tried by then.
+    suspend fun retry(): RideResult<Unit> = commanding({ _, settled -> settled.why != null }) { place ->
         // The caller hears a refusal, so the state need not say it as well.
         flush(place).also { if (it?.isOpen == false) clearRefusal() }
     }
@@ -548,20 +553,41 @@ internal class GroupRideRepository(
         return if (isStored) flushFrom(ride.place, ride.outbox.first(), isFirstTry = true) else RideFailure.StorageFailed
     }
 
-    private suspend fun commanding(work: suspend (place: Bytes) -> RideFailure?): RideResult<Unit> {
+    // What [isAnswer] picks from the commands that were settled while this waited is the answer, and then there is no work. It also gets the model as it was at the call.
+    private suspend fun commanding(
+        isAnswer: (Model, Settled) -> Boolean = { _, _ -> false },
+        work: suspend (place: Bytes) -> RideFailure?,
+    ): RideResult<Unit> {
         if (server == null) return RideResult.Failed(RideFailure.NotAvailable)
+        var known = 0
+        var before = model.value
         val whyNot: suspend () -> RideFailure? = {
             awaitLoaded()
+            known = settled.size
+            before = model.value
             null
         }
         return owned(whyNot) {
-            clearRefusal()
+            val news = settled.drop(known)
+            val answer = news.firstOrNull { isAnswer(before, it) }
+            // Only a refusal that was there at the call: the rider may not have seen a later one.
+            if (news.none { it.why != null && it !== answer }) clearRefusal()
             val now = model.value
             when {
+                answer != null -> answer.why
                 now.storage == Storage.BUSY -> RideFailure.StorageBusy
                 now.live == null -> RideFailure.NoRide
                 else -> work(now.live.ride.place)
             }
+        }
+    }
+
+    // For the commands that are stored. The same call again sends the same bytes, or says what became of them in the meantime.
+    private suspend fun commanding(kind: RideCommand.Kind, member: Int? = null, work: suspend (place: Bytes) -> RideFailure?): RideResult<Unit> {
+        val isSame = { command: RideCommand -> command.kind == kind && command.member == member }
+        return commanding({ before, settled -> settled.kind == kind && settled.member == member && before.live?.ride?.outbox.orEmpty().any(isSame) }) { place ->
+            val same = waiting(place, isSame)
+            if (same != null) flush(place, same) else work(place)
         }
     }
 
@@ -650,13 +676,16 @@ internal class GroupRideRepository(
                 is RideResult.Done -> confirm(place, command, answer)
                 is RideResult.Failed -> refuse(place, ride, command, answer.why, isFirstTry)
             }
-            if (command == last || why?.isOpen == true) return why
-            if (why == null) {
-                hasSent = true
-            } else if (command.kind != RideCommand.Kind.OWN_STATE) {
-                refused = refused ?: why
-                locked { if (liveAt(place) != null) publish(model.value.copy(refusal = why)) }
+            if (command.kind != RideCommand.Kind.OWN_STATE && (why == null || !command.waitsAfter(why))) {
+                if (why != null && command != last) {
+                    refused = refused ?: why
+                    locked { if (liveAt(place) != null) publish(model.value.copy(refusal = why)) }
+                }
+                // Only now, or a call in between would clear a refusal that nobody has seen.
+                settled = settled + Settled(command.kind, command.member, why)
             }
+            if (command == last || why?.isOpen == true) return why
+            if (why == null) hasSent = true
         }
     }
 
@@ -676,15 +705,12 @@ internal class GroupRideRepository(
     }
 
     private suspend fun refuse(place: Bytes, ride: GroupRide, command: RideCommand, why: RideFailure, isFirstTry: Boolean): RideFailure? {
-        if (why.isOpen) {
-            // A new ride or request would otherwise appear by itself on the day the server turns group rides on.
-            if (why != RideFailure.SwitchedOff || !command.isFirst) return why
-        }
+        if (command.waitsAfter(why)) return why
         val ending = endingFor(why, ride)
         when {
             ending != null -> finish(place, ending)
-            // An earlier try may have worked and only its answer was lost. A refused request, in contrast, has left nothing behind.
-            command.isFirst -> finish(place, RideEnding.REFUSED, why, tellServer = command.kind == RideCommand.Kind.CREATE && !isFirstTry)
+            // An earlier try may have worked and only its answer was lost. A server that refuses a request has none from before, but one that is switched off has not looked.
+            command.isFirst -> finish(place, RideEnding.REFUSED, why, tellServer = !isFirstTry && (command.kind == RideCommand.Kind.CREATE || why == RideFailure.SwitchedOff))
             else -> {
                 val again = if (why == RideFailure.OutOfDate) ride.sealAgain(command) else null
                 change(place) { live -> live.copy(ride = live.ride.copy(outbox = listOfNotNull(again) + (live.ride.outbox - command))) }
@@ -899,6 +925,9 @@ internal class GroupRideRepository(
 }
 
 private val RideCommand.isFirst get() = kind == RideCommand.Kind.CREATE || kind == RideCommand.Kind.JOIN
+
+// A new ride or request would otherwise appear by itself on the day the server turns group rides on.
+private fun RideCommand.waitsAfter(why: RideFailure): Boolean = why.isOpen && !(isFirst && why == RideFailure.SwitchedOff)
 
 private val GroupRide.present: Set<Int> get() = members.filter { it.state.isInRide }.mapTo(HashSet()) { it.number }
 

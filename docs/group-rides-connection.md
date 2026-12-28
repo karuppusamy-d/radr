@@ -33,7 +33,7 @@ In `InRide`:
 - `takeOverAtMs` and `endsAtMs` are times of this phone's own clock, also when that clock is wrong. `takeOverAtMs` is null while the leader is connected. It is only the time: the screen also has to know that the rider has stopped.
 - `route` is `None`, `Loading`, `Ready`, `NeedsUpdate` (a newer app packed it) or `Damaged`. The leader sees the same decoded package as everyone else.
 - `isSending` is true while something the rider did has not reached the server. The phone sends it by itself; `retry()` does so at once.
-- `refusal` says why the server did not take something that was sent later, when nobody was waiting for the answer any more, for example an `accept` for a ride that is full by now. It goes with `dismissEnding()` or the next command and is not kept over a restart of the app.
+- `refusal` says why the server did not take something that was sent later, when nobody was waiting for the answer any more, for example an `accept` for a ride that is full by now. It goes with `dismissEnding()` or the next command, but a command only clears a refusal that was there when it was called. It is not kept over a restart of the app.
 - `isKeyMissing` is true when this phone has not received the newest ride key. For a moment that is normal after a removal. If it stays, the names may be old and this phone cannot lead; another rider has to.
 - `link` is the live connection:
 
@@ -81,7 +81,7 @@ All of them can be called from any thread, and everything that changes something
 | `reportStarted()`, `reportArrived()` | For this rider alone. They answer nothing and never fail: the phone stores them and sends them when it can. When the last rider has arrived, the ride ends. |
 | `leave()` | Leaves the ride or cancels a request, at once and without a signal |
 | `endForEveryone()` | For the leader. Needs a connection. |
-| `retry()` | Sends at once what waits. Answers the first refusal, or why it still cannot be sent. |
+| `retry()` | Sends at once what waits. Answers the first refusal, or why it still cannot be sent. If the phone is just sending by itself, it waits for that and answers a refusal that comes from it. |
 | `connectAgain()`, `dismissEnding()`, `giveUpStoredRide()` | See above |
 
 Names are cleaned before they are sealed: control and direction characters go, spaces are joined, and the rest is cut to the allowed length. `NameNotAllowed` means that nothing visible is left.
@@ -116,8 +116,8 @@ Names are cleaned before they are sealed: control and direction characters go, s
 
 `isOpen` is true for the failures after which the same command may still work, or already has.
 
-- After an open failure of `accept`, `remove` or `makeNewLink` the command is stored. The phone repeats it by itself with the same bytes, also after a restart, and calling the function again repeats it too. Only one of them can wait at a time, because the bytes of the next one build on it; that is what `NotStored` says.
-- For `create` and `join` the state tells: once it is `InRide` or `Asked`, the ride or request is stored and repeated in the same way. While it is `None`, nothing was stored. `SwitchedOff` always ends in `None`, or the ride would appear by itself on the day the server is turned on.
+- After an open failure of `accept`, `remove` or `makeNewLink` the command is stored. The phone repeats it by itself with the same bytes, also after a restart, and calling the function again repeats it too. If the phone is just sending it by itself, the call waits and answers what became of it, so a second tap on `makeNewLink` makes no second link. Only one of them can wait at a time, because the bytes of the next one build on it; that is what `NotStored` says.
+- For `create` and `join` the state tells: once it is `InRide` or `Asked`, the ride or request is stored and repeated in the same way. While it is `None`, nothing was stored. `SwitchedOff` always ends in `None`, or the ride would appear by itself on the day the server is turned on. If an earlier try may have reached the server, the phone tells it to take the ride or request back.
 - `decline`, `setSweep`, `handOver`, `takeOver`, `start` and `endForEveryone` are never stored. The rider tries again.
 
 ## What the phone does by itself
