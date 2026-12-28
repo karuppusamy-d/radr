@@ -218,6 +218,21 @@ class ValhallaAndPersistenceTest {
         assertEquals("nothing is left", emptyList<String>(), tempFolder.root.list().orEmpty().toList())
     }
 
+    // The app can be stopped at any moment, and then the old route must still be there.
+    @Test
+    fun theGoodRouteIsNeverDeletedForTheNextOne() {
+        val file = object : File(tempFolder.root, "active_route.json") {
+            override fun delete(): Boolean = throw AssertionError("the only whole file")
+        }
+        val store = ActiveRouteStore(file)
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.BICYCLE)
+        for (revision in 1..2) {
+            store.save(PersistedActiveRoute.from("s", revision, route))
+            assertEquals(revision, store.load()?.routeRevision)
+        }
+        assertEquals(listOf("active_route.json"), tempFolder.root.list().orEmpty().toList())
+    }
+
     @Test
     fun anOddFileOfAGroupRideIsNoFile() {
         val store = ActiveRouteStore(File(tempFolder.root, "active_route.json"))

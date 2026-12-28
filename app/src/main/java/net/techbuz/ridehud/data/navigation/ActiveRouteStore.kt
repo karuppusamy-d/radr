@@ -173,9 +173,9 @@ class ActiveRouteStore(
 
     private fun partOf(file: File) = File(file.parentFile, "${file.name}.part")
 
+    // The rename replaces the old file, which stays whole until then.
     private fun write(file: File, text: String) {
         partOf(file).writeText(text)
-        if (file.exists()) file.delete()
         partOf(file).renameTo(file)
     }
 
