@@ -11,8 +11,8 @@ See `docs/group-rides-plan.md` and `docs/design/group-rides-prototype.html`.
 - [ ] Give `ridehud.techbuz.net` a DNS record and host the invite page and `assetlinks.json` there before invite links ship.
 - [ ] Have a lawyer check age, consent and location law before live positions are released.
 - [ ] Complete Google Play's precise location declaration, due 27 January 2027 for all apps, also without group rides (https://support.google.com/googleplay/android-developer/answer/17033915?hl=en).
-- [ ] Start the phone's own router when the online route has not answered after 3 seconds (`data/navigation/FallbackProviders.kt`, `StadiaValhallaRoutingProvider.kt`).
-- [ ] Check offline maps along the whole route, not only at the rider's position (`data/map/download/MapDownloadPrompt.kt`).
+- [x] Start the phone's own router when the online route has not answered after 3 seconds (`data/navigation/FallbackProviders.kt`, `StadiaValhallaRoutingProvider.kt`).
+- [x] Check offline maps along the whole route, not only at the rider's position (`data/map/download/MapDownloadPrompt.kt`).
 - [ ] Ask Stadia in writing whether a route from its service may be shared with other riders in a group.
 
 ### Ride notifications, lock screen and shared places

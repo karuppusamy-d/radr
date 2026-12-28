@@ -46,7 +46,7 @@ Bluetooth is fourth because it reuses the message format, keys and freshness rul
 
 ## Two earlier fixes, separate from this feature
 
-Both help every rider and should ship first. They come from reading the code and have not been tried on a phone.
+Both help every rider and ship first. They are built as described in [offline-routing-and-search.md](offline-routing-and-search.md) and [region-catalog-downloader.md](region-catalog-downloader.md), and have not been tried on a phone with a weak signal. This is how the plan put them:
 
 1. **Weak signal.** `FallbackRoutingProvider` waits for the online route to fail before it asks the phone's own router, and `StadiaValhallaRoutingProvider` uses a plain `OkHttpClient()` with no limit on the whole call. After 3 seconds without an answer, start the native router and keep the online request running; take whichever of the two succeeds first. Use the basic PMTiles router only when the online request has failed or 10 seconds have passed, because it is the weakest of the three. Do not simply cancel at 3 seconds: a rider with no offline map would then get no route. Three details matter: `execute()` blocks, so a coroutine timeout alone does not stop it; `getHeaders()` can wait for a token before the call begins and must count toward the 3 seconds; and an online request that loses the race must be cancelled, though it may still use one of a free rider's monthly requests.
 2. **Missing maps.** `MapDownloadPromptPolicy` looks only at where the rider is. When a route is planned, check points along it with `OfflineMapCoverage.covers`, match gaps to catalog regions, and offer them. Free riders have two regions, so the card must handle a route that needs more.
