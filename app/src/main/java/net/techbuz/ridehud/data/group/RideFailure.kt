@@ -94,6 +94,9 @@ internal sealed interface RideFailure {
     // The guest's request does not open. It can only be declined.
     data object UnreadableRequest : RideFailure
 
+    // An earlier command still waits for the server, and [why] it does. This one was not stored, because its bytes would build on that.
+    data class NotStored(val why: RideFailure) : RideFailure
+
     // The same command may still succeed, or already has.
     val isOpen: Boolean
         get() = when (this) {

@@ -129,7 +129,7 @@ A phone opens the roster, invite and regroup stop only with its newest key, or t
   - `Unreadable` means that the ride is lost: the Keystore key is missing or invalidated, the tag is wrong, or the content does not parse, for example because another version wrote it. **Only this is a reason for the app to delete, and only after a second `load()` says the same**, because Android 11 and older may also report a missing key while the Keystore is not answering.
   - `TryLater` is everything else, such as a Keystore that is busy or a file that cannot be read just now. The ride may be fine. If it stays like this, the rider can choose to give the ride up, and the app then calls `delete()`.
 - Loading never changes or deletes a file. `save()` replaces the files whatever state they are in, also with another ride. If it fails, the old ride is still there and nothing new is left behind. With a Keystore key that no longer works it fails until `delete()` has removed the key.
-- `delete()` removes the ride, its route and the Keystore key. `errands.json` stays until the server has answered or the ride is too old to exist.
+- `delete()` removes the ride, its route and the Keystore key. `errands.json` stays until the server has answered, or until the app starts and the ride is too old to exist.
 - A route file that is damaged, missing or cannot be read costs only the route. The phone then also forgets the version, so it gets the route again.
 - The app uses one instance of the store, because its lock belongs to the instance.
 - [`backup_rules.xml`](../app/src/main/res/xml/backup_rules.xml) and [`data_extraction_rules.xml`](../app/src/main/res/xml/data_extraction_rules.xml) keep the folder out of cloud backups and transfers to a new phone.

@@ -62,7 +62,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         }
     }
 
-    fun room(id: String): Room = rooms[id]?.takeIf { it.expiresAtMs > nowMs() } ?: throw Refused(404, "RIDE_NOT_FOUND")
+    fun room(id: String): Room = rooms[id]?.takeIf { it.expiresAtMs > nowMs() }?.also { it.lookForLeader() } ?: throw Refused(404, "RIDE_NOT_FOUND")
 
     private fun ok(body: Any? = null) = Response.Builder().code(if (body == null) 204 else 200).body((body ?: "").toString().toResponseBody())
 
@@ -131,9 +131,25 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         var expiresAtMs = nowMs() + 7 * 24 * HOUR
         val sockets = HashMap<Int, FakeSocket>()
 
-        // When the leader's phone was last heard while it had no open connection, or null.
-        var leaderAwaySinceMs: Long? = nowMs()
+        private var awaySinceMs: Long? = nowMs()
+
+        // A connection counts only for 15 minutes after its last sign of life.
+        val leaderAwaySinceMs: Long?
+            get() {
+                val heard = heardAtMs(members.first { it.role == "leader" }.number)
+                val last = maxOf(heard ?: awaySinceMs ?: nowMs(), startedAtMs ?: 0)
+                awaySinceMs = if (heard != null && nowMs() - last < 15 * MINUTE) null else last
+                return awaySinceMs
+            }
+
         val active get() = members.filter { it.isActive }
+
+        private fun heardAtMs(number: Int) = sockets[number]?.heardAtMs
+
+        // Silence brings no event, so each request looks again.
+        fun lookForLeader() {
+            if (awaySinceMs != leaderAwaySinceMs) broadcastState()
+        }
 
         fun place(account: String) = members.filter { it.account == account }.let { own -> own.firstOrNull { it.state == "removed" } ?: own.lastOrNull() }
 
@@ -167,6 +183,8 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 if (inRide) throw Refused(409, "ALREADY_IN_RIDE", mapOf("number" to place.number, "state" to place.state))
                 checkNotBlocked(place)
                 if (active.size >= 20) throw Refused(409, "RIDE_FULL")
+                if (members.count { it.isPending } >= 20) throw Refused(409, "REQUESTS_FULL")
+                if (members.size > 255 || members.count { it.account == account } >= 10) throw Refused(409, "JOIN_LIMIT")
                 val member = Member(members.size, account, "rider", "pending", sealed, null)
                 members += member
                 announce(member)
@@ -195,6 +213,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 "accept" -> {
                     if (target.isActive) return
                     if (!target.isPending) throw wrongState
+                    if (active.size >= 20) throw Refused(409, "RIDE_FULL")
                     checkKey(body, key)
                     target.state = "joined"
                     target.joinedAtMs = nowMs()
@@ -228,7 +247,8 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         private fun remove(target: Member, body: JsonObject, wrongState: Refused) {
             if (target.state == "removed") return
             if (target.role == "leader") throw Refused(409, "HAND_OVER_FIRST")
-            if (!target.isActive && !(target.state == "left" && target.joinedAtMs != null)) throw wrongState
+            val cameBack = members.any { it !== target && it.account == target.account && (it.isActive || it.isPending) }
+            if (cameBack || (!target.isActive && !(target.state == "left" && target.joinedAtMs != null))) throw wrongState
             checkKey(body, key + 1)
             val staying = active - target
             val boxes = body.getValue("boxes").jsonArray.associate { it.jsonObject.getValue("member").jsonPrimitive.int to it.jsonObject.text("box") }
@@ -272,7 +292,6 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             state = "riding"
             startedAtMs = nowMs()
             expiresAtMs = nowMs() + 12 * HOUR
-            if (leaderAwaySinceMs != null) leaderAwaySinceMs = nowMs()
             broadcastState()
         }
 
@@ -321,14 +340,15 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             val since = leaderAwaySinceMs
             if (since == null || nowMs() - since < 15 * MINUTE) throw Refused(409, "LEADER_PRESENT", mapOf("leaderAwaySinceMs" to since))
             val sweep = active.firstOrNull { it.role == "sweep" }
-            if (sweep != null && sweep !== caller && sweep.number in sockets) throw Refused(409, "SWEEP_PRESENT")
+            val heard = sweep?.takeIf { it !== caller }?.let { heardAtMs(it.number) }
+            if (heard != null && nowMs() - heard < 15 * MINUTE) throw Refused(409, "SWEEP_PRESENT")
         }
 
         private fun promote(next: Member) {
             val old = members.firstOrNull { it.role == "leader" }
             old?.role = "rider"
             next.role = "leader"
-            leaderAwaySinceMs = if (next.number in sockets) null else nowMs()
+            awaySinceMs = null
             old?.let(::announce)
             broadcast(json("type" to "member", "member" to view(next)), except = next.number)
             hello(next)
@@ -346,19 +366,19 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             val member = placeInRide(account)
             close(member.number, 4003)
             sockets[member.number] = socket
+            socket.onPing = { socket.heardAtMs = nowMs() }
+            socket.onPing()
             socket.onGone = { if (sockets[member.number] === socket) gone(member.number) }
             socket.opened()
-            if (member.role == "leader") leaderAwaySinceMs = null
             hello(member)
             if (member.role == "leader") broadcastState(except = member.number)
         }
 
         private fun gone(number: Int) {
+            // Read while the connection still counts, so that the end of a long silence does not start the time again.
+            val wasLeader = members[number].role == "leader" && leaderAwaySinceMs.let { true }
             sockets.remove(number)
-            if (members[number].role == "leader") {
-                leaderAwaySinceMs = nowMs()
-                broadcastState()
-            }
+            if (wasLeader) broadcastState()
         }
 
         fun close(number: Int, code: Int) {
@@ -430,9 +450,12 @@ internal class FakeRadio(private val server: FakeRideServer) : WebSocket.Factory
 
     // Dead zones that the phone does not notice: nothing arrives, and nothing is closed.
     var isDeaf = false
+
+    // A slow line: events wait in [FakeSocket.arrive], while requests are answered.
+    var isLate = false
     val sockets = mutableListOf<FakeSocket>()
 
-    val calls: Call.Factory = OkHttpClient.Builder().dispatcher(Dispatcher(SameThread)).addInterceptor(Interceptor { chain ->
+    val calls: Call.Factory = OkHttpClient.Builder().dispatcher(Dispatcher(SameThread())).addInterceptor(Interceptor { chain ->
         val request = chain.request()
         if (!hasSignal) throw IOException("No signal")
         val received = request.received()
@@ -470,8 +493,14 @@ internal class FakeRadio(private val server: FakeRideServer) : WebSocket.Factory
         account = header("Authorization").orEmpty().removePrefix("Bearer "), method, url.encodedPath, Buffer().also { body?.writeTo(it) }.readByteArray(), headers.toMap(),
     )
 
-    private object SameThread : AbstractExecutorService() {
-        override fun execute(command: Runnable) = command.run()
+    // Requests that are already signed wait here while this is not null.
+    var waiting: MutableList<Runnable>? = null
+
+    private inner class SameThread : AbstractExecutorService() {
+        override fun execute(command: Runnable) {
+            waiting?.add(command) ?: command.run()
+        }
+
         override fun shutdown() = Unit
         override fun shutdownNow(): List<Runnable> = emptyList()
         override fun isShutdown() = false
@@ -482,6 +511,9 @@ internal class FakeRadio(private val server: FakeRideServer) : WebSocket.Factory
 
 internal class FakeSocket(private val request: Request, val listener: WebSocketListener, private val radio: FakeRadio) : WebSocket {
     var onGone: () -> Unit = {}
+    var onPing: () -> Unit = {}
+    var heardAtMs = 0L
+    private val late = ArrayDeque<String>()
     val sent = mutableListOf<String>()
     var isOpen = false
         private set
@@ -494,8 +526,10 @@ internal class FakeSocket(private val request: Request, val listener: WebSocketL
     fun receive(event: JsonObject) = receive(event.toString())
 
     fun receive(text: String) {
-        if (isOpen && !radio.isDeaf) listener.onMessage(this, text)
+        if (radio.isLate) late += text else if (isOpen && !radio.isDeaf) listener.onMessage(this, text)
     }
+
+    fun arrive(count: Int = late.size) = repeat(count) { listener.onMessage(this, late.removeFirst()) }
 
     fun closedByServer(code: Int) {
         if (isOpen && !radio.isDeaf) listener.onClosing(this, code, "")
@@ -511,12 +545,16 @@ internal class FakeSocket(private val request: Request, val listener: WebSocketL
         if (!isOpen) return
         isOpen = false
         radio.sockets -= this
-        onGone()
+        // Out of a dead zone the server hears nothing, so the connection stays open there.
+        if (!radio.isDeaf) onGone()
     }
 
     override fun send(text: String): Boolean {
         sent += text
-        if (text == "ping") receive("pong")
+        if (text == "ping" && !radio.isDeaf) {
+            onPing()
+            receive("pong")
+        }
         return isOpen
     }
 

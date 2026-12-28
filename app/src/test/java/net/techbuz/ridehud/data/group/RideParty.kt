@@ -1,11 +1,19 @@
 package net.techbuz.ridehud.data.group
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,6 +41,7 @@ import net.techbuz.ridehud.offline.valhalla.RideStyle
 import java.io.File
 import java.security.ProviderException
 import java.security.UnrecoverableKeyException
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 
 internal val TOWN = RouteStop(GeoPoint(13.0, 80.0), "Town Gate")
@@ -79,12 +88,19 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
         val keystore = MemoryKeystore()
         val dir = File(folder, "$name-${GroupRideStore.DIR_NAME}")
         val accounts = MutableStateFlow<RideAccount?>(RideAccount(account, hasSession = true))
+
+        // False while the phone still reads who is signed in.
+        val isAccountKnown = MutableStateFlow(true)
         val isActive = MutableStateFlow(true)
         val network = MutableStateFlow(NetworkState(online = true))
         val clock = TestTime()
         var isSubscriber = true
         var beforeHeaders: suspend () -> Unit = {}
-        private val dispatcher = StandardTestDispatcher(test.testScheduler)
+
+        // Every state since the last start, also those that lasted only for a moment.
+        val shown = mutableListOf<GroupRideState>()
+        val background = HeldDispatcher(StandardTestDispatcher(test.testScheduler))
+        val disk = HeldDispatcher(StandardTestDispatcher(test.testScheduler))
         private lateinit var app: CoroutineScope
         lateinit var rides: GroupRideRepository
             private set
@@ -99,18 +115,20 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
             BackendProxyAuthHeaders(bearerToken = account.subject, playPurchaseToken = receipt)
         }
 
-        fun store() = GroupRideStore(dir, keystore, dispatcher)
+        fun store() = GroupRideStore(dir, keystore, disk)
 
         fun start() {
-            app = CoroutineScope(dispatcher + Job(test.backgroundScope.coroutineContext.job))
+            app = CoroutineScope(background + Job(test.backgroundScope.coroutineContext.job))
             val access = EntitlementState(RideHudTier.PRO_SUBSCRIPTION, DistributionChannel.PLAY, billingAvailable = true)
             rides = GroupRideRepository(
                 server = RideServerClient("https://proxy.test", headers(null), headers("receipt"), radio.calls, radio) { network.value.online },
                 store = store(),
-                planner = SharedRoutePlanner(FallbackRoutingProvider(null, StraightRouter, StraightRouter) { access }, dispatcher) { true },
-                accounts = accounts, isActive = isActive, network = network, mayLead = { isSubscriber },
-                scope = app, time = clock, random = Random(1), background = dispatcher,
+                planner = SharedRoutePlanner(FallbackRoutingProvider(null, StraightRouter, StraightRouter) { access }, background) { true },
+                accounts = isAccountKnown.filter { it }.flatMapLatest { accounts }, isActive = isActive, network = network, mayLead = { isSubscriber },
+                scope = app, time = clock, random = Random(1), background = background,
             )
+            shown.clear()
+            app.launch(Dispatchers.Unconfined) { rides.state.toList(shown) }
             settle()
         }
 
@@ -123,6 +141,16 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
         fun restart() {
             kill()
             start()
+        }
+
+        // The files and the key as they are now. The answer puts them back, as if the app had been stopped before it deleted them.
+        fun keepFiles(): () -> Unit {
+            val files = dir.listFiles().orEmpty().filter { it.name != GroupRideStore.ERRANDS_FILE }.associate { it.name to it.readBytes() }
+            val key = keystore.key
+            return {
+                files.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
+                keystore.key = key
+            }
         }
 
         fun loseSignal() {
@@ -182,12 +210,31 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
     }
 }
 
+// Real threads finish in any order. While [isHolding] everything new waits here, and a test can let the last one go first.
+@OptIn(InternalCoroutinesApi::class)
+internal class HeldDispatcher(private val next: CoroutineDispatcher) : CoroutineDispatcher(), Delay by next as Delay {
+    private val held = mutableListOf<Pair<CoroutineContext, Runnable>>()
+    var isHolding = false
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        if (isHolding) held += context to block else next.dispatch(context, block)
+    }
+
+    fun releaseLast() = held.removeLast().let { (context, block) -> next.dispatch(context, block) }
+
+    fun release() {
+        isHolding = false
+        held.forEach { (context, block) -> next.dispatch(context, block) }
+        held.clear()
+    }
+}
+
 internal fun RideResult<*>.isDone() = check(this is RideResult.Done) { "Failed: ${(this as RideResult.Failed).why}" }
 
 internal val RideResult<*>.why get() = (this as RideResult.Failed).why
 
 internal class MemoryKeystore : RideStoreCipher {
-    private var key: RideSecret? = null
+    var key: RideSecret? = null
     var failure: Exception? = null
     private val context = RideContext(RideId.random(), RidePurpose.ROUTE)
 

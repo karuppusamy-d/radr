@@ -1,13 +1,20 @@
 package net.techbuz.ridehud.data.group
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.techbuz.ridehud.data.account.InvalidSessionException
 import net.techbuz.ridehud.data.group.RideParty.TestPhone
+import net.techbuz.ridehud.data.map.online.NetworkState
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -304,6 +311,7 @@ class GroupRideRepositoryTest {
         nila.radio.losesAnswerTo = { true }
         assertEquals(RideFailure.NoSignal, nila.rides.handOver(1).why)
         nila.radio.losesAnswerTo = { false }
+        party.settle()
         assertEquals("the server did it, so this phone no longer leads", RideFailure.NotLeader, nila.rides.handOver(1).why)
         assertTrue(ravi.inRide.isLeader)
         ravi.radio.losesAnswerTo = { true }
@@ -1311,7 +1319,7 @@ class GroupRideRepositoryTest {
     fun aBuildWithoutGroupRidesDoesNothing() = rideTest {
         val rides = GroupRideRepository(
             server = null, nila.store(), SharedRoutePlanner(net.techbuz.ridehud.data.navigation.FallbackRoutingProvider(null, StraightRouter, StraightRouter) { error("Not asked") }) { true },
-            accounts = MutableStateFlow(RideAccount("Nila", true)), isActive = MutableStateFlow(true), network = MutableStateFlow(net.techbuz.ridehud.data.map.online.NetworkState(true)),
+            accounts = MutableStateFlow(RideAccount("Nila", true)), isActive = MutableStateFlow(true), network = MutableStateFlow(NetworkState(true)),
             mayLead = { true }, scope = backgroundScope, time = nila.clock,
         )
         party.settle()
@@ -1325,5 +1333,741 @@ class GroupRideRepositoryTest {
         rides.dismissEnding()
         assertEquals(GroupRideState.NotAvailable, rides.state.value)
         assertTrue(server.received.isEmpty())
+    }
+
+    // What a screen or a service does that closes before the work is done.
+    private fun TestPhone.fromAClosedScreen(vararg calls: suspend (GroupRideRepository) -> Unit) {
+        val screen = CoroutineScope(Dispatchers.Unconfined + Job())
+        for (call in calls) screen.launch { call(rides) }
+        screen.cancel()
+    }
+
+    @Test
+    fun whatARiderDidGoesOnWhenItsScreenCloses() = rideTest {
+        val link = nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.start().isDone()
+        party.settle()
+        // Another change is being written, so the storage is not free.
+        fun TestPhone.whileStoring(vararg calls: suspend (GroupRideRepository) -> Unit) {
+            disk.isHolding = true
+            room.routeVersion++
+            socket.receive(json("type" to "route", "version" to room.routeVersion))
+            party.settle()
+            fromAClosedScreen(*calls)
+            disk.release()
+            party.later(5_000)
+        }
+        ravi.whileStoring({ it.reportStarted() }, { it.reportArrived() })
+        assertEquals("arrived", room.members[1].state)
+        meera.whileStoring({ it.leave() })
+        assertEquals(RideEnding.LEFT to "left", meera.ending to room.members[2].state)
+        meera.whileClosed { it.dismissEnding() }
+        assertEquals(GroupRideState.None(), meera.state)
+        nila.whileStoring({ it.setSweep(1, isSweep = true) })
+        assertEquals("sweep", room.members[1].role)
+        nila.radio.sockets.single().closedByServer(4003)
+        party.settle()
+        nila.whileClosed { it.connectAgain() }
+        assertEquals(RideLink.ONLINE, nila.inRide.link)
+
+        val joel = party.phone("Joel")
+        val invitation = (joel.rides.preview(link) as RideResult.Done).value
+        joel.whileClosed { it.join(invitation, "Joel") }
+        assertEquals("Joel", nila.inRide.guests.single().name)
+        nila.whileClosed { it.accept(3) }
+        assertEquals("joined", room.members[3].state)
+        nila.whileClosed { it.remove(3) }
+        assertEquals("removed", room.members[3].state)
+        ravi.whileStoring({ it.leaveBeforeSignOut() })
+        assertEquals(RideEnding.SIGNED_OUT to "left", ravi.ending to room.members[1].state)
+    }
+
+    private fun TestPhone.whileClosed(call: suspend (GroupRideRepository) -> Unit) {
+        fromAClosedScreen(call)
+        party.settle()
+    }
+
+    @Test
+    fun whatARiderDidWhileTheAppWasStartingGoesOnToo() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.start().isDone()
+        for (phone in listOf(ravi, meera)) {
+            phone.kill()
+            phone.disk.isHolding = true
+            phone.start()
+            assertEquals(GroupRideState.Loading, phone.state)
+        }
+        ravi.fromAClosedScreen({ it.leave() })
+        meera.fromAClosedScreen({ it.reportArrived() })
+        for (phone in listOf(ravi, meera)) phone.disk.release()
+        party.later(5_000)
+        assertEquals(listOf("joined", "left", "arrived"), room.members.map { it.state })
+
+        nila.kill()
+        nila.keystore.failure = ProviderException()
+        nila.start()
+        nila.whileClosed { it.giveUpStoredRide() }
+        assertEquals(GroupRideState.None(), nila.state)
+    }
+
+    // From the answer to [command] on, what the app starts last goes first. The loops that watch the state look only after [andThen].
+    private suspend fun TestPhone.rightAfterSending(command: String, isSent: () -> Boolean, andThen: suspend (GroupRideRepository) -> Unit, isDone: () -> Boolean) {
+        server.refuseWith = { request ->
+            if (request.command == command && !radio.losesAnswerTo(command)) background.isHolding = true
+            null
+        }
+        radio.losesAnswerTo = { false }
+        party.later(MINUTE)
+        assertTrue(background.isHolding)
+        fun letLastGoFirst(until: () -> Boolean) {
+            while (!until()) {
+                background.releaseLast()
+                party.settle()
+            }
+        }
+        letLastGoFirst(isSent)
+        val screen = CoroutineScope(Dispatchers.Unconfined + Job())
+        screen.launch { andThen(rides) }
+        party.settle()
+        letLastGoFirst(isDone)
+        server.refuseWith = null
+        background.release()
+        party.later(5 * MINUTE)
+        screen.cancel()
+    }
+
+    private val sendingLocks = GroupRideRepository::class.java.getDeclaredField("sending").apply { isAccessible = true }
+
+    // The function that sent something has finished once nobody holds this.
+    private val TestPhone.isIdle get() = !(sendingLocks.get(rides) as Mutex).isLocked
+
+    @Test
+    fun aReportRightAfterTheLastOneWasSentIsNotForgotten() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        party.settle()
+        ravi.radio.losesAnswerTo = { it == "POST /me" }
+        ravi.rides.reportStarted()
+        fun isSending() = (ravi.rides.state.value as GroupRideState.InRide).isSending
+        ravi.rightAfterSending("POST /me", { !isSending() && ravi.isIdle }, { it.reportArrived() }, ::isSending)
+        assertEquals("arrived", room.members[1].state)
+    }
+
+    @Test
+    fun leavingRightAfterTheLastErrandWasSentIsNotForgotten() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        val first = room
+        ravi.radio.losesAnswerTo = { it == "POST /leave" }
+        ravi.rides.leave()
+        party.settle()
+        ravi.ask(meera.lead())
+        val second = server.rooms.values.single { it !== first }
+        ravi.rightAfterSending("POST /leave", { !ravi.dir.resolve(GroupRideStore.ERRANDS_FILE).exists() && ravi.isIdle }, { it.leave() }, { ravi.rides.state.value is GroupRideState.None })
+        assertEquals("left", second.members[1].state)
+        assertEquals(emptyList<RideErrand>(), ravi.store().loadErrands())
+    }
+
+    @Test
+    fun aReportWithoutASignalDoesNotHoldUpTheLeader() = rideTest {
+        ravi.ask(nila.lead())
+        nila.letIn(meera)
+        nila.rides.start().isDone()
+        nila.loseSignal()
+        nila.rides.reportStarted()
+        assertEquals(RideFailure.NoSignal, nila.rides.remove(2).why)
+        assertEquals(listOf(RideCommand.Kind.REMOVE, RideCommand.Kind.OWN_STATE), nila.stored()?.outbox?.map { it.kind })
+        nila.findSignal()
+        party.later(5_000)
+        assertEquals("removed", room.members[2].state)
+        assertEquals("started", room.members[0].state)
+        // Also when only the report cannot be sent.
+        server.refuseWith = { request -> FakeRideServer.Refused(500, "INTERNAL_ERROR").takeIf { request.command == "POST /me" } }
+        nila.rides.reportArrived()
+        nila.rides.accept(1).isDone()
+    }
+
+    @Test
+    fun onlyTheFirstOfTwoCommandsIsStoredWithoutASignal() = rideTest {
+        val link = nila.lead()
+        val joel = party.phone("Joel")
+        nila.letIn(joel)
+        ravi.ask(link)
+        meera.ask(link)
+        nila.loseSignal()
+        assertEquals(RideFailure.NoSignal, nila.rides.accept(2).why)
+        val notStored = RideFailure.NotStored(RideFailure.NoSignal)
+        assertFalse(notStored.isOpen)
+        assertEquals(notStored, nila.rides.accept(3).why)
+        assertEquals(notStored, nila.rides.remove(1).why)
+        assertEquals(notStored, nila.rides.makeNewLink().why)
+        assertEquals("the first one again", RideFailure.NoSignal, nila.rides.accept(2).why)
+        nila.findSignal()
+        party.later(MINUTE)
+        assertEquals(listOf("joined", "joined", "joined", "pending"), room.members.map { it.state })
+        nila.rides.accept(3).isDone()
+    }
+
+    @Test
+    fun aRefusalWithNobodyWaitingForItIsInTheState() = rideTest {
+        ravi.ask(nila.lead())
+        val full = { request: FakeRideServer.Received -> FakeRideServer.Refused(409, "RIDE_FULL").takeIf { request.text.contains("accept") } }
+        fun acceptLater() {
+            nila.loseSignal()
+            server.refuseWith = full
+        }
+        acceptLater()
+        assertEquals(RideFailure.NoSignal, nila.rides.accept(1).why)
+        nila.findSignal()
+        party.later(2_000)
+        assertEquals(RideFailure.RideFull, nila.inRide.refusal)
+        nila.rides.dismissEnding()
+        assertNull(nila.inRide.refusal)
+
+        acceptLater()
+        nila.rides.accept(1)
+        nila.findSignal()
+        party.later(2_000)
+        assertEquals(RideFailure.RideFull, nila.inRide.refusal)
+        nila.rides.setSweep(0, isSweep = true)
+        assertNull("the next command", nila.inRide.refusal)
+
+        // Whoever asks gets the answer, and then the state need not say it as well.
+        acceptLater()
+        nila.rides.accept(1)
+        nila.radio.hasSignal = true
+        assertEquals(RideFailure.RideFull, nila.rides.retry().why)
+        assertNull(nila.inRide.refusal)
+        assertFalse(nila.inRide.isSending)
+
+        meera.loseSignal()
+        meera.rides.create((meera.rides.plan(HILLS) as RidePlan.Ready).ride, "Hills", "Meera")
+        server.refuseWith = { request -> FakeRideServer.Refused(403, "SUBSCRIPTION_REQUIRED").takeIf { request.command == "POST " } }
+        meera.radio.hasSignal = true
+        assertEquals(RideFailure.SubscriptionRequired, meera.rides.retry().why)
+        assertEquals(GroupRideState.None(RideEnding.REFUSED, RideFailure.SubscriptionRequired), meera.state)
+    }
+
+    // The roster
+
+    @Test
+    fun aRosterThatArrivesLateDoesNotLoseARider() = rideTest {
+        val joel = party.phone("Joel")
+        val link = nila.lead()
+        for (guest in listOf(ravi, meera, joel)) guest.ask(link)
+        // The live connection stalls, but the answers arrive.
+        nila.radio.isLate = true
+        nila.rides.accept(1).isDone()
+        nila.rides.accept(2).isDone()
+        // Ravi and the roster with Ravi alone.
+        nila.socket.arrive(2)
+        party.settle()
+        assertEquals(RideFailure.OutOfDate, nila.rides.accept(3).why)
+        nila.radio.isLate = false
+        party.settle()
+        nila.rides.accept(3).isDone()
+        party.settle()
+        for (phone in listOf(nila, ravi, meera, joel)) assertEquals(listOf("Nila", "Ravi", "Meera", "Joel"), phone.stored()?.roster?.riders?.map { it.name })
+        nila.rides.remove(1).isDone()
+    }
+
+    @Test
+    fun aRepeatThatChangesNothingLeavesTheNewerRosterAlone() = rideTest {
+        val joel = party.phone("Joel")
+        for (isRemoval in listOf(false, true)) {
+            val leader = party.phone("Leader$isRemoval")
+            val second = party.phone("Second$isRemoval")
+            val third = party.phone("Third$isRemoval")
+            val link = leader.lead()
+            val ride = checkNotNull(server.rooms.values.singleOrNull { it.members[0].account == leader.name })
+            leader.letIn(second)
+            third.ask(link)
+            if (isRemoval) leader.rides.accept(2).isDone()
+            leader.rides.start().isDone()
+            party.settle()
+            leader.radio.losesAnswerTo = { it == "POST /members/2" }
+            assertEquals(RideFailure.NoSignal, (if (isRemoval) leader.rides.remove(2) else leader.rides.accept(2)).why)
+            leader.loseSignal()
+            party.later(16 * MINUTE)
+            second.rides.takeOver().isDone()
+            party.settle()
+            joel.ask(second.inRide.inviteLink!!)
+            second.rides.accept(3).isDone()
+            party.settle()
+            second.rides.handOver(0).isDone()
+            leader.radio.losesAnswerTo = { it.startsWith("POST /members") }
+            leader.findSignal()
+            assertEquals(RideLink.ONLINE, leader.inRide.link)
+            leader.radio.losesAnswerTo = { false }
+            party.later(MINUTE)
+            assertFalse(leader.inRide.isSending)
+            assertEquals(ride.active.size, leader.stored()?.roster?.riders?.size)
+            assertTrue(leader.stored()?.roster?.riders.orEmpty().any { it.name == "Joel" })
+            joel.rides.leave()
+            party.settle()
+            leader.rides.endForEveryone().isDone()
+        }
+    }
+
+    @Test
+    fun aRiderWhoCameBackIsNotRemovedUnderTheOldNumber() = rideTest {
+        val link = nila.lead()
+        nila.letIn(ravi)
+        ravi.rides.leave()
+        party.settle()
+        ravi.ask(link)
+        assertEquals(RideFailure.WrongMemberState(RideMemberState.LEFT), nila.rides.remove(1).why)
+        nila.rides.accept(2).isDone()
+        nila.rides.remove(2).isDone()
+        assertEquals(RideEnding.REMOVED, ravi.ending)
+    }
+
+    @Test
+    fun aRideTakesTwentyRidersAndTwentyRequests() = rideTest {
+        val link = nila.lead()
+        ravi.ask(link)
+        fun stranger(state: String) = room.members.add(FakeRideServer.Member(room.members.size, "s${room.members.size}", "rider", state, null, party.serverNowMs))
+        repeat(19) { stranger("pending") }
+        val invitation = (meera.rides.preview(link) as RideResult.Done).value
+        assertEquals(RideFailure.RequestsFull, meera.rides.join(invitation, "Meera").why)
+        room.members.filter { it.number > 1 }.forEach { it.state = "joined" }
+        assertEquals(RideFailure.RideFull, nila.rides.accept(1).why)
+        assertEquals("the request stays", 1, nila.inRide.guests.size)
+        assertEquals(RideFailure.RideFull, meera.rides.join(invitation, "Meera").why)
+        room.members.filter { it.number > 1 }.forEach { it.state = "left" }
+        repeat(10) {
+            meera.rides.join(invitation, "Meera").isDone()
+            meera.rides.leave()
+            party.settle()
+        }
+        assertEquals(RideFailure.JoinLimit, meera.rides.join(invitation, "Meera").why)
+    }
+
+    @Test
+    fun aRemovalThatEndsTheRideIsDoneWhenItsAnswerWasLost() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        nila.rides.reportArrived()
+        party.later(2_000)
+        nila.isActive.value = false
+        party.settle()
+        nila.radio.losesAnswerTo = { it == "POST /members/1" }
+        assertEquals(RideFailure.NoSignal, nila.rides.remove(1).why)
+        assertTrue(server.rooms.isEmpty())
+        nila.radio.losesAnswerTo = { false }
+        nila.rides.remove(1).isDone()
+        assertEquals(RideEnding.ENDED, nila.ending)
+    }
+
+    @Test
+    fun aCommandWaitsForTheKeyThatTheLastOneMade() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.radio.isLate = true
+        nila.rides.remove(1).isDone()
+        val next = async { nila.rides.remove(2) }
+        party.later(3_000)
+        assertTrue(nila.inRide.isKeyMissing && next.isActive)
+        nila.socket.arrive()
+        party.settle()
+        next.await().isDone()
+        assertEquals("not for ever", RideFailure.KeyMissing, nila.rides.makeNewLink().why)
+    }
+
+    @Test
+    fun aKeyThatIsOlderThanTheOneInUseIsIgnored() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.remove(2).isDone()
+        val before = ravi.stored()
+        val box = room.members[1].boxes.first().second
+        ravi.socket.receive(json("type" to "key", "key" to 0, "box" to box))
+        party.settle()
+        assertFalse(ravi.inRide.isKeyMissing)
+        assertEquals(before?.keys?.toList(), ravi.stored()?.keys?.toList())
+        assertEquals(before?.serverState, ravi.stored()?.serverState)
+    }
+
+    @Test
+    fun aChangeThatCannotBeStoredStillCounts() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        ravi.keystore.failure = ProviderException()
+        nila.letIn(meera)
+        nila.rides.remove(2).isDone()
+        assertEquals(RideMemberState.REMOVED, ravi.inRide.riders[2].state)
+        assertFalse(ravi.inRide.isKeyMissing)
+        ravi.keystore.failure = null
+        nila.rides.start().isDone()
+        party.settle()
+        assertEquals("the next change stores it as well", 1, ravi.stored()?.keys?.newest)
+    }
+
+    @Test
+    fun aRiderWithARouteGetsANewOne() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        val leader = nila.stored()!!
+        val plan = nila.rides.plan(HILLS, CAFE) as RidePlan.Ready
+        val sealed = SealedRoute.seal(leader.id, plan.ride.packed)!!
+        val roster = Roster(sealed.key, leader.roster!!.riders)
+        val states = ravi.shown.size
+        ravi.radio.losesAnswerTo = { it == "GET /route" }
+        // No function does this yet, so the test does what a leader would send.
+        room.putItem("Nila", "roster", json("key" to 0, "data" to Base64Url.encode(leader.keys!!.sealRoster(roster)!!)))
+        party.settle()
+        room.route = sealed.bytes
+        room.routeVersion = 2
+        room.broadcast(json("type" to "route", "version" to 2))
+        party.settle()
+        assertEquals("not damaged, only old", GroupRouteState.Loading, ravi.inRide.route)
+        ravi.radio.losesAnswerTo = { false }
+        party.later(5_000)
+        assertEquals("Hill Cafe", (ravi.inRide.route as GroupRouteState.Ready).shared.meetingPoint.label)
+        assertTrue(ravi.shown.size > states)
+    }
+
+    // What follows from who leads and from the start
+
+    @Test
+    fun aNewLeaderOrSweepTakesTheRoleFromTheOneBefore() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        party.phone("Joel").ask(nila.inRide.inviteLink!!)
+        nila.rides.setSweep(1, isSweep = true).isDone()
+        party.settle()
+        fun member(number: Int, role: String, state: String = "joined") = json("type" to "member", "member" to json("number" to number, "role" to role, "state" to state, "joinedAtMs" to 1))
+        nila.socket.receive(member(2, "sweep"))
+        assertEquals(listOf(RideRole.LEADER, RideRole.RIDER, RideRole.SWEEP), nila.inRide.riders.map { it.role })
+        nila.socket.receive(member(1, "leader", "left"))
+        assertEquals("nobody who is gone leads", RideRole.LEADER, nila.inRide.self?.role)
+        assertEquals(1, nila.inRide.guests.size)
+        nila.socket.receive(member(1, "leader"))
+        assertEquals(listOf(RideRole.RIDER, RideRole.LEADER, RideRole.SWEEP), nila.inRide.riders.map { it.role })
+        assertFalse(nila.inRide.isLeader)
+        assertEquals(emptyList<GroupGuest>(), nila.inRide.guests)
+        assertNull(nila.inRide.inviteLink)
+        assertEquals(RideFailure.NotLeader, nila.rides.start().why)
+    }
+
+    @Test
+    fun aStartedRideStaysStarted() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        val lobby = room.view()
+        ravi.socket.receive(json("type" to "state", "ride" to changed(lobby, "state" to "riding")))
+        assertEquals("a start has a time", RidePhase.LOBBY, ravi.inRide.phase)
+        nila.rides.start().isDone()
+        val before = ravi.inRide
+        party.later(HOUR)
+        val riding = room.view()
+        for (state in listOf(lobby, changed(riding, "startedAtMs" to party.serverNowMs), changed(riding, "startedAtMs" to null), changed(riding, "state" to "lobby"))) {
+            ravi.socket.receive(json("type" to "state", "ride" to state))
+            assertEquals(before.phase to before.endsAtMs, ravi.inRide.phase to ravi.inRide.endsAtMs)
+        }
+        room.startedAtMs = party.serverNowMs
+        ravi.restart()
+        party.later(MINUTE)
+        assertEquals(before.endsAtMs, ravi.inRide.endsAtMs)
+        assertFalse(ravi.inRide.link == RideLink.ONLINE)
+    }
+
+    @Test
+    fun aLeaderWhosePhoneIsSilentIsGoneAfterFifteenMinutes() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        // The battery is empty. The server still has the connection.
+        nila.radio.isDeaf = true
+        nila.kill()
+        party.later(10 * MINUTE)
+        assertNull(ravi.inRide.takeOverAtMs)
+        assertEquals(RideFailure.LeaderPresent(null), ravi.rides.takeOver().why)
+        party.later(5 * MINUTE)
+        ravi.rides.takeOver().isDone()
+        assertTrue(ravi.inRide.isLeader)
+    }
+
+    @Test
+    fun startedAfterArrivedDoesNotGoBack() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        ravi.loseSignal()
+        ravi.rides.reportArrived()
+        ravi.rides.reportStarted()
+        assertEquals(RideMemberState.ARRIVED, ravi.inRide.self?.state)
+        ravi.findSignal()
+        party.later(2_000)
+        assertEquals("arrived", room.members[1].state)
+        ravi.loseSignal()
+        ravi.rides.reportStarted()
+        assertEquals(RideMemberState.ARRIVED, ravi.inRide.self?.state)
+    }
+
+    @Test
+    fun aNewLinkLeavesNoGuestsBehind() = rideTest {
+        ravi.ask(nila.lead())
+        assertEquals(1, nila.inRide.guests.size)
+        nila.radio.isLate = true
+        nila.rides.makeNewLink().isDone()
+        assertEquals(emptyList<GroupGuest>(), nila.inRide.guests)
+    }
+
+    // Starting and joining
+
+    @Test
+    fun joiningTheSameRideAgainIsTheSameRequest() = rideTest {
+        val invitation = (ravi.rides.preview(nila.lead()) as RideResult.Done).value
+        ravi.radio.losesAnswerTo = { it == "POST /join" }
+        assertEquals(RideFailure.NoSignal, ravi.rides.join(invitation, "Ravi").why)
+        ravi.radio.losesAnswerTo = { false }
+        ravi.rides.join(invitation, "Ravi").isDone()
+        assertEquals(1, server.commands("POST /join").map { it.text }.toSet().size)
+        assertEquals(RideFailure.InThisRide, ravi.rides.join(invitation, "Ravi").why)
+        val other = (ravi.rides.preview(meera.lead()) as RideResult.Done).value
+        assertEquals(RideFailure.InAnotherRide, ravi.rides.join(other, "Ravi").why)
+    }
+
+    @Test
+    fun aRideIsNotMadeForAnAccountThatIsGone() = rideTest {
+        val invitation = (ravi.rides.preview(nila.lead()) as RideResult.Done).value
+        val sent = server.received.size
+        // The session ends while the command waits for its turn.
+        for (after in listOf(RideAccount("Ravi", hasSession = false), null)) {
+            val gate = CompletableDeferred<Unit>()
+            ravi.beforeHeaders = { gate.await() }
+            val turn = async { ravi.rides.join(invitation, "Ravi", leaveOtherPhone = true) }
+            party.settle()
+            val joining = async { ravi.rides.join(invitation, "Ravi") }
+            party.settle()
+            ravi.accounts.value = after
+            party.settle()
+            gate.complete(Unit)
+            assertEquals(RideFailure.SignInAgain, turn.await().why)
+            assertEquals(RideFailure.SignInAgain, joining.await().why)
+            ravi.beforeHeaders = {}
+            ravi.signIn("Ravi")
+        }
+        assertEquals(sent, server.received.size)
+
+        // Or while the request is being made: here the account changes as the place on the other phone is given up.
+        party.phone("RaviOld", account = "Ravi").ask(nila.inRide.inviteLink!!)
+        val requests = mutableListOf<Runnable>()
+        ravi.radio.waiting = requests
+        val joining = async { ravi.rides.join(invitation, "Ravi", leaveOtherPhone = true) }
+        party.settle()
+        ravi.radio.waiting = null
+        ravi.signIn("Other")
+        requests.single().run()
+        assertEquals(RideFailure.StorageFailed, joining.await().why)
+        party.settle()
+        assertEquals(1, server.commands("POST /join").size)
+        assertTrue(ravi.state is GroupRideState.None)
+        assertTrue(ravi.shown.none { it is GroupRideState.Asked })
+        ravi.hasNothingStored()
+    }
+
+    // Without anybody looking
+
+    @Test
+    fun aRideThatTheServerRefusedAtOnceLeavesNoErrand() = rideTest {
+        val planned = (nila.rides.plan(HILLS) as RidePlan.Ready).ride
+        server.isOn = false
+        nila.rides.create(planned, "Hills", "Nila")
+        assertEquals(emptyList<RideErrand>(), nila.store().loadErrands())
+        server.received.clear()
+        party.later(HOUR)
+        assertTrue(server.received.isEmpty())
+
+        // A first try whose answer was lost may have worked.
+        server.isOn = true
+        nila.radio.losesAnswerTo = { it == "POST " }
+        nila.rides.create(planned, "Hills", "Nila")
+        nila.radio.losesAnswerTo = { false }
+        server.isOn = false
+        party.later(5_000)
+        assertEquals(RideEnding.REFUSED, nila.ending)
+        assertEquals(1, nila.store().loadErrands().size)
+        nila.isActive.value = false
+        party.later(MINUTE)
+        server.received.clear()
+        party.later(24 * HOUR)
+        assertTrue("hidden, it does not ask again and again", server.received.isEmpty())
+        server.isOn = true
+        nila.isActive.value = true
+        party.later(10 * MINUTE)
+        assertTrue(server.rooms.isEmpty())
+        assertEquals(emptyList<RideErrand>(), nila.store().loadErrands())
+    }
+
+    @Test
+    fun hiddenAndWithoutANetworkNothingIsTried() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.start().isDone()
+        for (phone in listOf(ravi, meera)) {
+            phone.isActive.value = false
+            phone.loseSignal()
+        }
+        ravi.rides.reportStarted()
+        meera.rides.leave()
+        party.later(2 * MINUTE)
+        val tries = listOf(ravi, meera).map { it.countConnections() }
+        party.later(5 * HOUR)
+        assertEquals(listOf(0, 0), tries.map { it() })
+        ravi.findSignal()
+        assertEquals("started", room.members[1].state)
+        // Opening the app is a reason to try as well.
+        meera.radio.hasSignal = true
+        meera.isActive.value = true
+        party.settle()
+        assertEquals("left", room.members[2].state)
+    }
+
+    @Test
+    fun aHiddenRideEndsOnTimeToo() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        party.settle()
+        ravi.isActive.value = false
+        party.later(12 * HOUR + MINUTE)
+        assertEquals(RideEnding.EXPIRED, ravi.ending)
+        ravi.hasNothingStored()
+    }
+
+    @Test
+    fun errandsThatAreTooOldAreDeleted() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        ravi.loseSignal()
+        ravi.rides.leave()
+        ravi.kill()
+        party.later(9 * 24 * HOUR)
+        ravi.start()
+        assertFalse(ravi.dir.exists())
+    }
+
+    // Starting the app
+
+    @Test
+    fun aRideThatWasAlreadyLeftDoesNotComeBack() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        val stopBeforeDeleting = ravi.keepFiles()
+        ravi.loseSignal()
+        ravi.rides.leave()
+        ravi.kill()
+        stopBeforeDeleting()
+        ravi.radio.hasSignal = true
+        ravi.network.value = NetworkState(online = true)
+        // Sending is faster than reading the ride.
+        ravi.disk.isHolding = true
+        ravi.start()
+        repeat(6) {
+            ravi.disk.release()
+            ravi.disk.isHolding = true
+            party.settle()
+        }
+        ravi.disk.release()
+        party.later(5_000)
+        assertEquals(setOf(GroupRideState.Loading, GroupRideState.None()), ravi.shown.toSet())
+        assertEquals("left", room.members[1].state)
+        ravi.hasNothingStored()
+    }
+
+    @Test
+    fun aRideThatIsOverOrOfAnotherAccountIsNeverShown() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        for (phone in listOf(ravi, meera)) phone.kill()
+        ravi.accounts.value = null
+        ravi.start()
+        assertEquals(RideEnding.SIGNED_OUT, ravi.ending)
+        party.later(8 * 24 * HOUR)
+        server.received.clear()
+        meera.start()
+        assertEquals(RideEnding.EXPIRED, meera.ending)
+        for (phone in listOf(ravi, meera)) assertTrue(phone.shown.none { it is GroupRideState.InRide })
+        assertTrue(server.received.isEmpty())
+    }
+
+    @Test
+    fun aRideWaitsUntilItIsKnownWhoIsSignedIn() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        ravi.kill()
+        ravi.isAccountKnown.value = false
+        ravi.start()
+        party.later(2_000)
+        assertEquals(GroupRideState.Loading, ravi.state)
+        val link = nila.inRide.inviteLink!!
+        assertEquals("a screen does not wait for ever", RideFailure.NotVerified, ravi.rides.preview(link).why)
+        ravi.isAccountKnown.value = true
+        assertEquals(2, ravi.inRide.riders.size)
+    }
+
+    @Test
+    fun anExpiredRideIsNotConnected() = rideTest {
+        nila.lead()
+        nila.isActive.value = false
+        nila.kill()
+        nila.start()
+        server.received.clear()
+        // The phone slept, so no timer has run.
+        nila.clock.bootedAtMs -= 8 * 24 * HOUR
+        nila.isActive.value = true
+        assertEquals(RideEnding.EXPIRED, nila.ending)
+        assertTrue(server.commands("GET /live").isEmpty())
+    }
+
+    @Test
+    fun signingOutWhileTheAppStartsLeavesTheRide() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        ravi.kill()
+        ravi.disk.isHolding = true
+        ravi.start()
+        val signingOut = async { ravi.rides.leaveBeforeSignOut() }
+        party.later(1_000)
+        ravi.disk.release()
+        signingOut.await()
+        assertEquals("left", room.members[1].state)
+
+        meera.kill()
+        meera.disk.isHolding = true
+        meera.start()
+        val before = party.serverNowMs
+        meera.rides.leaveBeforeSignOut()
+        assertEquals("never longer than this", 3_000L, party.serverNowMs - before)
+    }
+
+    @Test
+    fun anAcceptedRiderIsNotAGuestAgain() = rideTest {
+        ravi.ask(nila.lead())
+        server.refuseWith = { request ->
+            if (request.text.contains("accept")) room.members[1].boxes += 0 to Base64Url.encode(ByteArray(120))
+            null
+        }
+        nila.rides.accept(1).isDone()
+        assertTrue(ravi.inRide.isKeyMissing)
+        ravi.socket.receive(json("type" to "hello", "serverTimeMs" to 1, "you" to json("number" to 1, "role" to "rider", "state" to "pending")))
+        party.settle()
+        assertEquals("that hello cannot be true", RideLink.WAITING, ravi.inRide.link)
+    }
+
+    @Test
+    fun ridersAreInOrderAfterEveryHello() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        val hello = room.helloFor(room.members[1])
+        val members = hello.getValue("members") as kotlinx.serialization.json.JsonArray
+        ravi.socket.receive(changed(hello, "members" to members.reversed()))
+        assertEquals(listOf(0, 1, 2), ravi.inRide.riders.map { it.number })
     }
 }

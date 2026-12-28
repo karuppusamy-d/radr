@@ -13,6 +13,7 @@ import net.techbuz.ridehud.data.account.InvalidSessionException
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -141,6 +142,8 @@ internal class RideServerClient(
         private const val ROUTE_TIMEOUT_SECONDS = 120L
         private const val MAX_ANSWER_BYTES = 64 * 1024
         private const val HTTP_PING_SECONDS = 10L
+        private const val MAX_IDLE = 5
+        private const val IDLE_SECONDS = 30L
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val BYTES = "application/octet-stream".toMediaType()
         private val UNREADABLE = RideResult.Failed(RideFailure.Failed(mayRepeat = true))
@@ -155,7 +158,9 @@ internal class RideServerClient(
             // Sign-in headers must stay on the configured origin.
             val live = http.newBuilder().followRedirects(false).build()
             // Without pings a dead HTTP/2 connection in the pool would serve every later request. The live connection has its own, rarer ones.
-            val calls = live.newBuilder().pingInterval(HTTP_PING_SECONDS, TimeUnit.SECONDS).build()
+            // An idle connection would keep the radio awake with them, so it closes soon.
+            val calls = live.newBuilder().pingInterval(HTTP_PING_SECONDS, TimeUnit.SECONDS)
+                .connectionPool(ConnectionPool(MAX_IDLE, IDLE_SECONDS, TimeUnit.SECONDS)).build()
             return RideServerClient(baseUrl, auth, leaderAuth, calls, live, isOnline)
         }
     }

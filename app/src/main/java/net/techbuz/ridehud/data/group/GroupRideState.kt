@@ -40,6 +40,8 @@ internal sealed interface GroupRideState {
         // This phone did not get the newest ride key. It cannot lead, and names may be out of date.
         val isKeyMissing: Boolean,
         val link: RideLink,
+        // Why the server did not take something that was sent without anybody waiting for the answer. Until [GroupRideRepository.dismissEnding] or the next command.
+        val refusal: RideFailure? = null,
     ) : GroupRideState {
         val self: GroupRider? get() = riders.firstOrNull { it.isSelf }
         val isLeader: Boolean get() = self?.role == RideRole.LEADER
@@ -119,7 +121,7 @@ internal val GroupRide.isAsking: Boolean get() = role != RideRole.LEADER && serv
 
 private const val TAKE_OVER_MS = 15 * 60_000L
 
-internal fun LiveRide.toState(link: RideLink, route: GroupRouteState): GroupRideState {
+internal fun LiveRide.toState(link: RideLink, route: GroupRouteState, refusal: RideFailure? = null): GroupRideState {
     val sending = ride.outbox.map { it.kind }
     if (ride.isAsking) return GroupRideState.Asked(ride.preview, isSent = RideCommand.Kind.JOIN !in sending, link)
     val server = ride.serverState
@@ -127,7 +129,8 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState): GroupRide
     val phase = server?.state ?: RidePhase.LOBBY
     val names = ride.roster?.riders.orEmpty().associate { it.number to it.name }
     // What the rider has reported counts here at once, whether or not the server has heard of it.
-    val reported = ride.outbox.lastOrNull { it.kind == RideCommand.Kind.OWN_STATE }?.state
+    val reported = ride.outbox.filter { it.kind == RideCommand.Kind.OWN_STATE }.map { it.state }
+    fun ownState(state: RideMemberState) = if (state == RideMemberState.ARRIVED || RideMemberState.ARRIVED in reported) RideMemberState.ARRIVED else reported.lastOrNull() ?: state
     // Before the first hello the leader is alone.
     val ownNumber = ride.ownNumber ?: 0
     val members = ride.members.ifEmpty { listOf(RideServerMember(ownNumber, ride.role, RideMemberState.JOINED)) }
@@ -138,7 +141,7 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState): GroupRide
         phase = phase,
         riders = members.map {
             val isSelf = it.number == ownNumber
-            GroupRider(it.number, names[it.number], it.role, if (isSelf && reported != null) reported else it.state, isSelf)
+            GroupRider(it.number, names[it.number], it.role, if (isSelf) ownState(it.state) else it.state, isSelf)
         },
         guests = guests.map { GroupGuest(it.number, it.request?.name) },
         inviteLink = if (isLeader && isCreated) ride.invite?.link(RideInvite.HOST) else null,
@@ -148,6 +151,7 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState): GroupRide
         isSending = sending.isNotEmpty(),
         isKeyMissing = server != null && !ride.canRead,
         link = link,
+        refusal = refusal,
     )
 }
 
@@ -155,11 +159,14 @@ internal fun GroupRide.takeOverAtMs(leaderAwaySinceMs: Long?): Long? = leaderAwa
 
 // Opens what the phone has stored. The key is in the roster, so a newer roster can make a route readable.
 internal fun GroupRide.openRoute(): GroupRouteState {
-    val held = route ?: return if ((serverState?.routeVersion ?: 0) > 0) GroupRouteState.Loading else GroupRouteState.None
-    val content = roster?.let { SealedRoute.open(id, it.routeKey, held.sealed.toByteArray()) } ?: return GroupRouteState.Damaged
+    val hasNewer = (serverState?.routeVersion ?: 0) > (route?.version ?: 0)
+    val held = route ?: return if (hasNewer) GroupRouteState.Loading else GroupRouteState.None
+    // The key of a newer route can come before the route itself.
+    val unreadable = if (hasNewer) GroupRouteState.Loading else GroupRouteState.Damaged
+    val content = roster?.let { SealedRoute.open(id, it.routeKey, held.sealed.toByteArray()) } ?: return unreadable
     return when (val opened = RoutePackage.decode(content)) {
         is OpenedRoute.Opened -> GroupRouteState.Ready(opened.shared)
         OpenedRoute.NewerVersion -> GroupRouteState.NeedsUpdate
-        OpenedRoute.Damaged -> GroupRouteState.Damaged
+        OpenedRoute.Damaged -> unreadable
     }
 }

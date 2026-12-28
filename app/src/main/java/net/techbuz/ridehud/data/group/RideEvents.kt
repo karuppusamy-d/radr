@@ -102,7 +102,7 @@ internal data class LiveRide(val ride: GroupRide, val guests: List<WaitingGuest>
         val clock = RideClock.at(hello.serverTimeMs, now)
         val state = hello.ride
         if (state == null) {
-            return if (hello.you.state == RideMemberState.PENDING && ride.keys == null) copy(ride = ride.copy(clock = clock)) else null
+            return if (hello.you.state == RideMemberState.PENDING && ride.isAsking) copy(ride = ride.copy(clock = clock)) else null
         }
         val accepted = hello.members.filter { it.state != RideMemberState.PENDING }
         val self = accepted.singleOrNull { it.number == hello.you.number }
@@ -117,7 +117,7 @@ internal data class LiveRide(val ride: GroupRide, val guests: List<WaitingGuest>
                 role = hello.you.role,
                 serverState = state,
                 keys = ride.keysWith(hello.keys, state.key),
-                members = accepted.map { RideServerMember(it.number, it.role, it.state, it.joinedAtMs) },
+                members = accepted.map { RideServerMember(it.number, it.role, it.state, it.joinedAtMs) }.sortedBy { it.number },
             ),
             guests = emptyList(),
         )
@@ -138,11 +138,18 @@ internal data class LiveRide(val ride: GroupRide, val guests: List<WaitingGuest>
         }
         // Never accepted, so not a rider: the request was cancelled or declined.
         if (member.joinedAtMs == null) return copy(guests = others)
-        val isSelf = member.number == ride.ownNumber
-        val role = if (isSelf) member.role else ride.role
+        // There is one leader and one sweep, and neither is somebody who has gone.
+        val isUnique = member.role != RideRole.RIDER
+        if (isUnique && !member.state.isInRide) return this
+        val rest = ride.members.filter { it.number != member.number }.map { if (isUnique && it.role == member.role) it.copy(role = RideRole.RIDER) else it }
+        val role = when {
+            member.number == ride.ownNumber -> member.role
+            isUnique && member.role == ride.role -> RideRole.RIDER
+            else -> ride.role
+        }
         val changed = RideServerMember(member.number, member.role, member.state, member.joinedAtMs)
         return LiveRide(
-            ride.copy(role = role, members = (ride.members.filter { it.number != member.number } + changed).sortedBy { it.number }),
+            ride.copy(role = role, members = (rest + changed).sortedBy { it.number }),
             // A phone that stops leading forgets who is waiting.
             if (role == RideRole.LEADER) others else emptyList(),
         )
@@ -164,7 +171,12 @@ internal data class LiveRide(val ride: GroupRide, val guests: List<WaitingGuest>
     fun after(event: RideEvent.StateChanged): LiveRide = if (isPossible(event.ride)) copy(ride = ride.copy(serverState = event.ride)) else this
 
     // A key number never goes back, or the server could make the group use a key that a removed rider still has.
-    private fun isPossible(state: RideServerState) = state.key in NUMBERS && state.key >= (ride.keys?.newest ?: 0) && state.routeVersion >= 0
+    // Neither does the start of the ride, which says when the keys and names have to go.
+    private fun isPossible(state: RideServerState): Boolean {
+        val startedAtMs = ride.serverState?.startedAtMs
+        return state.key in NUMBERS && state.key >= (ride.keys?.newest ?: 0) && state.routeVersion >= 0 &&
+            (state.state == RidePhase.RIDING) == (state.startedAtMs != null) && (startedAtMs == null || state.startedAtMs == startedAtMs)
+    }
 
     private fun withItem(kind: String, key: Int, data: String, member: Int?): LiveRide {
         val keys = ride.keys ?: return this
