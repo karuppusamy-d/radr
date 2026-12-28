@@ -8,7 +8,7 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 See `docs/group-rides-plan.md` and `docs/design/group-rides-prototype.html`.
 - [x] Get the plan, the designs and the decisions approved before any feature code. Approved on 28 December 2026.
 - [ ] Phase 0 road test: two phones and one ride room on staging, one position every 10 s, screen off, through a real dead zone. It decides whether live positions (phase 2) go ahead, so do it before that release.
-- [ ] Give `ridehud.techbuz.net` a DNS record and host the invite page and `assetlinks.json` there before invite links ship.
+- [ ] Deploy the invite page to `ridehud.techbuz.net` with `.github/workflows/deploy-invite-page.yml`, and before invite links ship deploy it from `production` with only the Play signing fingerprint in `APP_CERT_SHA256` (`docs/group-rides-invite-page.md`).
 - [ ] Have a lawyer check age, consent and location law before live positions are released.
 - [ ] Complete Google Play's precise location declaration, due 27 January 2027 for all apps, also without group rides (https://support.google.com/googleplay/android-developer/answer/17033915?hl=en).
 - [x] Start the phone's own router when the online route has not answered after 3 seconds (`data/navigation/FallbackProviders.kt`, `StadiaValhallaRoutingProvider.kt`).
