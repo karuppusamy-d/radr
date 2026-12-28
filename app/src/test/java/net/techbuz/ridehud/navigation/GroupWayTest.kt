@@ -448,7 +448,7 @@ class GroupWayTest {
         rerouter.addStop(RouteStop(at(300, 3_000), "Pump"))
         assertEquals("" to listOf("Cafe", "Pump"), requests.single().let { it.to to it.stops })
         assertEquals(listOf("Cafe", "Pump"), route.stops.map { it.label })
-        assertEquals("nothing after the cafe counts before it", 0, route.holdsAtStop)
+        assertEquals("nothing after the cafe counts before it", listOf(0), route.holdsAtStops)
         assertEquals("on along the line", shared.route.geometry.takeLast(2), route.geometry.takeLast(2))
         assertEquals("nothing changes while nothing happens", 1, requests.size)
         ride(route.geometry.between(0, 600))
@@ -624,6 +624,18 @@ class GroupWayTest {
         }
     }
 
+    // A real road has a point every few metres, and the stored distance is some hundred metres old.
+    @Test
+    fun theFirstDistanceAfterARestartIsExact() = rideTest(road(*((0..5_000 step 20) + (4_980 downTo 0 step 20)).map { 0 to it }.toTypedArray()), 5_000 to "Cafe") {
+        for ((from, to, left) in listOf(Triple(0 to 0, 0 to 2_400, 7_600), Triple(0 to 2_400, 0 to 5_000, 5_000), Triple(0 to 5_000, 0 to 2_600, 2_600))) {
+            ride(from, to)
+            with(restarted()) {
+                fix(at(3, to.second))
+                assertEquals(left.toDouble(), checkNotNull(progress.remainingDistanceMeters).toDouble(), 2.0)
+            }
+        }
+    }
+
     // The stored place is up to 500 m old, in both directions.
     @Test
     fun aRestartNeverSkipsAStopThatIsStillAhead() {
@@ -735,6 +747,67 @@ class GroupWayTest {
         ride(0 to 2_800, 0 to 3_000)
         assertNull(rerouter.skipStop())
         assertTrue("without it the shared route is back", isOnSharedRoute())
+    }
+
+    // The road home from the lake is also the road to the cafe, and the lake lies on it.
+    @Test
+    fun everyRegroupStopBeforeTheLineHoldsTheWay() = rideTest(outAndBack, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 1_000, 300 to 1_000)
+        rerouter.addStop(RouteStop(at(-300, 3_500), "Pump"))
+        val all = listOf("Cafe", "Pump", "Lake")
+        assertEquals(all, route.stops.map { it.label })
+        hasSignal = false
+        ride(300 to 1_000, 300 to 1_200, 0 to 1_200, 0 to 2_600)
+        assertEquals("the lake comes after the cafe", all, progress.remainingStops.map { it.label })
+        ride(0 to 2_600, 0 to 5_000)
+        assertEquals(all.drop(1), progress.remainingStops.map { it.label })
+    }
+
+    // The road from the cafe to the lake is also the way on from there.
+    private val spur = road(0 to 0, 0 to 5_000, 0 to 3_200, -5_000 to 3_200)
+
+    private suspend fun Rider.leaveTheCafe() {
+        ride(0 to 0, 0 to 1_000, 300 to 1_000)
+        rerouter.addStop(RouteStop(at(1_000, 4_000), "Pump"))
+        assertEquals(listOf("Cafe", "Pump", "Lake"), route.stops.map { it.label })
+        hasSignal = false
+        ride(300 to 1_000, 0 to 3_000, 200 to 3_200)
+    }
+
+    private suspend fun Rider.assertHeldAtTheLake() {
+        assertEquals(SessionState.NAVIGATING, progress.state)
+        assertEquals(listOf("Pump", "Lake"), progress.remainingStops.map { it.label })
+        ride(200 to 3_200, 0 to 3_400, 0 to 4_500)
+        assertEquals("not behind the lake yet", listOf("Pump", "Lake"), progress.remainingStops.map { it.label })
+        assertEquals(SessionState.OFF_ROUTE, progress.state)
+    }
+
+    @Test
+    fun behindTheFirstRegroupStopTheNextOneHolds() = rideTest(spur, 3_000 to "Cafe", 5_000 to "Lake") {
+        leaveTheCafe()
+        assertHeldAtTheLake()
+    }
+
+    @Test
+    fun aRestartBetweenTwoRegroupStopsHoldsAtTheNextOne() = rideTest(spur, 3_000 to "Cafe", 5_000 to "Lake") {
+        leaveTheCafe()
+        with(restarted()) {
+            hasSignal = false
+            fix(at(200, 3_200))
+            assertHeldAtTheLake()
+        }
+    }
+
+    // The way to the cafe and the way on from there are one road.
+    @Test
+    fun aRestartJustBehindTheStopKnowsThatItIsBehind() = rideTest(outAndBack, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 4_700, 110 to 4_700, 0 to 5_000, 0 to 4_930)
+        assertTrue(!isOnSharedRoute())
+        with(restarted()) {
+            fix(at(0, 4_920))
+            assertEquals(emptyList<RouteStop>(), progress.remainingStops)
+            assertEquals(4_920.0, checkNotNull(progress.remainingDistanceMeters).toDouble(), 5.0)
+        }
     }
 
     @Test
@@ -852,12 +925,23 @@ class GroupWayTest {
         val answer = ask { addStop(RouteStop(at(500, 7_000), "Pump")) }
         ride(500 to 4_700, 0 to 5_000, 200 to 5_200)
         assertTrue(!answer.isCompleted)
-        assertEquals(setOf(500_000), saved.passed)
+        assertEquals(setOf(500_000) to 1, saved.passed to saved.stopsBehind)
         wait(60)
         fix(at(200, 5_200))
         answer.await()
         assertEquals(listOf("Cafe", "Pump", "Lake"), route.stops.map { it.label })
         assertEquals(setOf(500_000), saved.passed)
+    }
+
+    // The app can be stopped before the first fix on the new way.
+    @Test
+    fun theStopsBehindBelongToOneWay() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 4_700, 500 to 4_700, 0 to 5_000, 40 to 5_040)
+        assertEquals(1, saved.stopsBehind)
+        rerouter.addStop(RouteStop(at(500, 7_000), "Pump"))
+        assertEquals(listOf("Pump", "Lake"), route.stops.map { it.label })
+        assertEquals(0, saved.stopsBehind)
+        assertEquals(listOf("Pump", "Lake"), restarted().apply { fix(at(40, 5_040)) }.progress.remainingStops.map { it.label })
     }
 
     @Test

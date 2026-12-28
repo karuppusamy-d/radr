@@ -56,6 +56,8 @@ data class SavedGroupWay(
     val added: List<PersistedStop> = emptyList(),
     // Half of a round trip, which is enough to arrive at its end. It stays true for a rider who turns around.
     val hasRiddenHalf: Boolean = false,
+    // How many stops of the saved route are behind the rider.
+    val stopsBehind: Int = 0,
 )
 
 @Serializable
@@ -80,7 +82,7 @@ data class PersistedActiveRoute(
     val source: String = RouteSource.ONLINE.name,
     val groupRouteId: String? = null,
     val noArrivalBeforeMeters: Int? = null,
-    val holdsAtStop: Int? = null,
+    val holdsAtStops: List<Int> = emptyList(),
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -107,7 +109,7 @@ data class PersistedActiveRoute(
         source = RouteSource.entries.find { it.name == source } ?: RouteSource.ONLINE,
         groupRouteId = groupRouteId,
         noArrivalBeforeMeters = noArrivalBeforeMeters,
-        holdsAtStop = holdsAtStop,
+        holdsAtStops = holdsAtStops,
     )
 
     companion object {
@@ -146,7 +148,7 @@ data class PersistedActiveRoute(
             source = route.source.name,
             groupRouteId = route.groupRouteId,
             noArrivalBeforeMeters = route.noArrivalBeforeMeters,
-            holdsAtStop = route.holdsAtStop,
+            holdsAtStops = route.holdsAtStops,
         )
     }
 }

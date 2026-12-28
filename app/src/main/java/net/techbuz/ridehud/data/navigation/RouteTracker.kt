@@ -58,16 +58,25 @@ internal class RouteTracker(
         }
     }
 
+    // For a ride that goes on after a restart: the rider has been at [alongMeters], so nothing before it counts.
+    fun startAt(alongMeters: Double) {
+        this.alongMeters = alongMeters
+        furthestMeters = alongMeters
+    }
+
     fun locate(point: GeoPoint): Match {
-        val floor = if (matchedOnce) furthestMeters - BACK_WINDOW_M else Double.NEGATIVE_INFINITY
+        val floor = if (matchedOnce) furthestMeters - BACK_WINDOW_M else furthestMeters
         // Road distance since the last match is rarely over twice the straight-line distance, so matches further ahead pay for the excess.
         val moved = lastOnRoutePoint?.let { ReplayNavigationEngine.haversineMeters(it, point) } ?: 0.0
-        val aheadLimit = (if (matchedOnce) furthestMeters else 0.0) + FREE_AHEAD_M + 2.0 * moved
+        val aheadLimit = furthestMeters + FREE_AHEAD_M + 2.0 * moved
         val window = if (matchedOnce) project(point, floor, minOf(furthestMeters + AHEAD_WINDOW_M, limitMeters), aheadLimit) else null
         val chosen = if (window != null && window.offset <= offRouteMeters) {
             window
         } else {
-            val global = project(point, floor, limitMeters, aheadLimit, resumesAtMeters.takeIf { !matchedOnce })
+            val resumed = resumesAtMeters?.takeIf { !matchedOnce }?.let { project(point, floor, limitMeters, aheadLimit, around = it) }
+            // The stored distance only tells which time the line comes here. Of that piece the nearest point counts.
+            val nearest = resumed?.let { project(point, max(floor, it.along - offRouteMeters), minOf(limitMeters, it.along + offRouteMeters)) }?.takeIf { it.offset < resumed.offset - OVERLAP_MARGIN_M }
+            val global = nearest ?: resumed ?: project(point, floor, limitMeters, aheadLimit)
             if (window == null || (global != null && global.offset < window.offset)) global else window
         } ?: return Match(alongMeters, Double.POSITIVE_INFINITY, false)
         val onRoute = chosen.offset <= offRouteMeters

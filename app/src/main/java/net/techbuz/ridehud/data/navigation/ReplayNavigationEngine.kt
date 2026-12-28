@@ -50,8 +50,9 @@ class ReplayNavigationEngine(
         val loopRoute = destination == null || route.geometry.isEmpty() ||
             haversineMeters(route.geometry.first(), destination) <= 2 * ARRIVAL_RADIUS_M
         val stopManeuvers = route.maneuvers.indices.filter { it < route.maneuvers.lastIndex && route.maneuvers[it].maneuverType == ManeuverType.ARRIVE }
-        var stopsReached = 0
-        var maneuverIndex = 0
+        var stopsReached = route.resumesAfterStops.coerceIn(0, stopManeuvers.size)
+        var maneuverIndex = if (stopsReached == 0) 0 else stopManeuvers[stopsReached - 1] + 1
+        if (stopsReached > 0) tracker.startAt(maneuverAlong[maneuverIndex - 1])
         var metAtMeters: Double? = null
         var riddenMeters = 0.0
         var riddenTo: GeoPoint? = null
@@ -79,7 +80,7 @@ class ReplayNavigationEngine(
                     return@collect
                 }
 
-                tracker.limitMeters = route.holdsAtStop?.takeIf { stopsReached <= it }?.let(stopManeuvers::getOrNull)?.let { maneuverAlong[it] + PAST_STOP_M } ?: Double.POSITIVE_INFINITY
+                tracker.limitMeters = route.holdsAtStops.firstOrNull { it >= stopsReached }?.let(stopManeuvers::getOrNull)?.let { maneuverAlong[it] + PAST_STOP_M } ?: Double.POSITIVE_INFINITY
                 val match = tracker.locate(fix.point)
                 val isOffRoute = !match.onRoute
                 // The tracker can jump to the end of a round trip, so this counts what was ridden, from where the rider first met the route.

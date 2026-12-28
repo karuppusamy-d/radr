@@ -85,10 +85,11 @@ data class NavigationRoute(
     val groupRouteId: String? = null,
     // Of a group's round trip, where the destination is near the start. An arrival is final there, so nobody arrives before riding this far.
     val noArrivalBeforeMeters: Int? = null,
-    // The place of a regroup stop in [stops]. What comes after it does not count before the rider has been there.
-    val holdsAtStop: Int? = null,
-    // About how far along this route a ride goes on after a restart. Never saved with the route.
+    // Places of regroup stops in [stops]. What comes after one of them does not count before the rider has been there.
+    val holdsAtStops: List<Int> = emptyList(),
+    // About how far along this route a ride goes on after a restart, and how many of its stops are behind the rider. Never saved with the route.
     val resumesAtMeters: Double? = null,
+    val resumesAfterStops: Int = 0,
 )
 
 // Turns one route per leg into a single ride that arrives at each stop on the way.

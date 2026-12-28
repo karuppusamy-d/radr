@@ -60,6 +60,7 @@ internal class GroupWay(
     private var hasReachedGoal = false
     private var progress: GroupProgress? = null
     private var onLine: OnLine? = null
+    private var stopsBehind = saved.stopsBehind
 
     val isActive: Boolean get() = plan() != null
 
@@ -76,6 +77,7 @@ internal class GroupWay(
             return null
         }
         val isAway = !route.isOn(plan.shared)
+        stopsBehind = route.stops.size - latest.remainingStops.size
         added = added.filter { it in latest.remainingStops }
         if (isAway && !hasReachedGoal) noteGoal(plan, latest, route, here)
         // The road back can be the same one, and must not take the rider past the place where everyone waits.
@@ -159,6 +161,7 @@ internal class GroupWay(
         // A stop can have been reached while the phone was looking for the way.
         passed = passed + way.passed
         added = way.added
+        stopsBehind = 0
         hasReachedGoal = false
         onLine = null
         plan()?.let(::store)
@@ -205,7 +208,7 @@ internal class GroupWay(
         return copy(
             maneuvers = maneuvers.filterIndexed { i, _ -> i != middle },
             stops = heard.map { it.at },
-            holdsAtStop = heard.indexOfFirst { it.goal != null }.takeIf { it >= 0 },
+            holdsAtStops = heard.indices.filter { heard[it].goal != null },
             noArrivalBeforeMeters = middle?.let { maneuvers[it].distanceFromStartMeters },
         )
     }
@@ -219,7 +222,7 @@ internal class GroupWay(
             routeId = "$routeId@${goal.cm}${backTo(shared)}",
             maneuvers = whole.maneuvers.filterIndexed { i, _ -> i != silent },
             stops = stops + listOfNotNull(goal.stop) + rest.stops,
-            holdsAtStop = if (join.isSilent) holdsAtStop else stops.size,
+            holdsAtStops = holdsAtStops + listOfNotNull(stops.size.takeIf { !join.isSilent }),
             noArrivalBeforeMeters = shared.route.noArrivalBeforeMeters?.let { totalDistanceMeters + (rest.noArrivalBeforeMeters ?: 0) },
         )
     }
@@ -227,7 +230,7 @@ internal class GroupWay(
     // Not with every fix: a restarted app finds the place again from some hundred metres away.
     private fun store(plan: GroupPlan) {
         val along = progress?.alongMeters ?: saved.alongMeters
-        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from), hasRiddenHalf)
+        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from), hasRiddenHalf, stopsBehind)
         val hasMoved = along != null && saved.alongMeters.let { it == null || abs(along - it) >= SAVE_EVERY_METERS }
         if (!hasMoved && now.copy(alongMeters = saved.alongMeters) == saved) return
         saved = now
@@ -267,14 +270,12 @@ private val SharedRoute.isRoundTrip get() = haversineMeters(route.geometry.first
 // The parts that [from] cuts have their own ids, or the engine's progress on the old one would count for the new one.
 internal fun NavigationRoute.isOn(shared: SharedRoute): Boolean = routeId == shared.route.routeId || routeId.startsWith("${shared.route.routeId}+")
 
-// A saved shared route, or its rest, goes on from the stored distance. Any other route begins where the rider is.
+// A saved shared route, or its rest, goes on from the stored distance. A way back goes on behind the stops the rider has been to.
 internal fun NavigationRoute.resumedAt(saved: SavedGroupWay?): NavigationRoute {
-    val along = saved?.alongMeters ?: return this
-    val cutMeters = when {
-        routeId == saved.groupRouteId -> 0.0
-        routeId.startsWith("${saved.groupRouteId}+") -> routeId.removePrefix("${saved.groupRouteId}+").substringBefore('-').toIntOrNull()?.let { it / 100.0 } ?: return this
-        else -> return this
-    }
+    if (saved == null) return this
+    if (routeId != saved.groupRouteId && !routeId.startsWith("${saved.groupRouteId}+")) return copy(resumesAfterStops = saved.stopsBehind)
+    val along = saved.alongMeters ?: return this
+    val cutMeters = if (routeId == saved.groupRouteId) 0.0 else routeId.removePrefix("${saved.groupRouteId}+").substringBefore('-').toIntOrNull()?.let { it / 100.0 } ?: return this
     return copy(resumesAtMeters = (along - cutMeters).coerceAtLeast(0.0))
 }
 
