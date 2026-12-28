@@ -138,6 +138,10 @@ class RegionDownloadManager(
     private val _completedRegionIds = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val completedRegionIds: SharedFlow<String> = _completedRegionIds.asSharedFlow()
 
+    // Finished and not deleted since. A finished download leaves [downloads] before its region is in the installed list.
+    private val _finishedIds = MutableStateFlow<Set<String>>(emptySet())
+    val finishedIds: StateFlow<Set<String>> = _finishedIds.asStateFlow()
+
     fun createEngine(): RegionPackDownloadEngine = RegionPackDownloadEngine(
         store = store,
         catalogClient = catalogClient,
@@ -229,7 +233,11 @@ class RegionDownloadManager(
         }
 
         val stagedBytes = store.stagedBytesFor(manifest)
-        val budget = store.checkStorageBudget(manifest, availableBytesProvider(), stagedBytes)
+        // The other downloads have not used all of their space yet.
+        val promised = _downloads.value.values.filter { it.isActive && it.regionId != manifest.regionId }
+            .mapNotNull { store.loadStagingManifest(it.regionId) }
+            .sumOf(store::outstandingBytes)
+        val budget = store.checkStorageBudget(manifest, (availableBytesProvider() - promised).coerceAtLeast(0L), stagedBytes)
         if (!budget.hasSufficientSpace) {
             val needMb = ctx?.let { RideHudFormat.megabytes(it, budget.requiredBytes) }
                 ?: String.format(Locale.US, "%.0f MB", budget.requiredBytes / 1_048_576.0)
@@ -288,6 +296,7 @@ class RegionDownloadManager(
         workIds.remove(regionId)
         scheduler.cancel(regionId)
         store.clearStaging(regionId)
+        _finishedIds.update { it - regionId }
         _downloads.update { it - regionId }
     }
 
@@ -360,6 +369,8 @@ class RegionDownloadManager(
                 }
                 WorkInfo.State.SUCCEEDED -> {
                     workIds.remove(regionId)
+                    // First, so a reader that misses the download already finds it here.
+                    _finishedIds.update { it + regionId }
                     _downloads.update { it - regionId }
                     _completedRegionIds.tryEmit(regionId)
                     continue

@@ -246,6 +246,11 @@
     <string name="map_prompt_route_title">경로 일부에 오프라인 지도가 없습니다</string>
     <string name="map_prompt_route_body">출발하기 전에 빠진 지역을 다운로드하세요. 신호가 없어도 지도, 길안내, 검색을 이용할 수 있습니다.</string>
     <string name="map_prompt_route_no_room">무료 플랜으로는 이 경로의 모든 지역을 저장할 수 없습니다. 아직 없는 지역: %1$s</string>
+    <string name="map_prompt_route_choose">경로가 지나는 지역을 모두 선택하세요. 신호가 없어도 지도, 길안내, 검색을 이용할 수 있습니다.</string>
+    <string name="map_prompt_route_needs_more">이 경로에는 무료 플랜으로 저장할 수 있는 것보다 많은 지역이 필요합니다.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="other">무료 플랜으로 지역 %1$d개를 더 저장할 수 있습니다.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="other">지역 %1$d개 다운로드</item>
     </plurals>

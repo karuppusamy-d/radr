@@ -30,7 +30,7 @@ The Milestone 5 backend proxy client lives in `app/src/main/java/net/techbuz/rid
   - `valhalla_tiles.tar.zst` -> `valhalla_tiles.tar` checking `uncompressed_sha256`, output size budget, and `ZstdDecompressor::requireValidTarHeader`.
   - `places.sqlite.zst` -> `places.sqlite` checking `uncompressed_sha256`, output size budget, and `ZstdDecompressor::requireValidSqliteHeader`.
 - Atomic install and update swap: packs unpack into a temporary sibling directory, validate the PMTiles v3 magic header on `map.pmtiles`, write `manifest.json`, and swap into `filesDir/regions/<regionId>/` using a backup rename so a failed update preserves the previous pack.
-- Storage budgeting: `checkStorageBudget(...)` verifies available device storage covers remaining compressed download bytes, decompressed archive sizes, and a 64 MiB safety headroom before starting downloads. The check credits space that replacing the staging manifest will reclaim. Rejected updates leave the existing files intact.
+- Storage budgeting: `checkStorageBudget(...)` verifies available device storage covers remaining compressed download bytes, decompressed archive sizes, and a 64 MiB safety headroom before starting downloads. Space that other queued or running downloads will still use does not count as free. The check credits space that replacing the staging manifest will reclaim. Rejected updates leave the existing files intact.
 - `listRegions()` returns both structured region packs and manual `.pmtiles` imports so MapLibre rendering and `NavigationService` corridor extraction pick up downloaded packs automatically.
 
 ## Offline Valhalla and SQLite Wiring in AppContainer
@@ -87,16 +87,20 @@ When the rider is somewhere no downloaded region covers, Explore offers the map 
 While a planned route is shown, the prompt is about the route and not about where the rider is. The rider's own position counts again once the route is closed. The rules above still apply, except that the route needs no location fix, because it can start somewhere else.
 
 - **Where it shows**: a line in the trip card says that part of the route has no offline map, or which download is running. Tapping it opens the card in place of the trip card. Close, Back or a started download leads back, so **Start** is always within reach.
-- **What it offers**: the fewest regions that cover the gaps, all with one button. Installed regions and regions on their way are left out. A guest signs in once for all of them.
-- **Free limit**: the regions that cover the most of the route come first, as many as the plan has room for, and the card names the ones that are still missing. With no room at all, it names them next to **Manage maps** and **See RideHud Pro**.
+- **What it offers**: every region that is the only likely one for some stretch, all with one button. Installed regions and regions on their way are left out. A guest signs in once for all of them.
+- **When the app cannot tell**: the boxes of neighbouring regions overlap, so for some stretches two or three regions are possible. The card then lists those too, not ticked, and asks the rider to tick the ones the route runs through. The regions that are certain are ticked from the start. The button is off while nothing is ticked.
+- **Free limit**: the regions that cover the most of the route come first, as many as the plan has room for, and the card names the ones that are still missing. Where the rider ticks, the card says how many the plan has room for, and says so when the route needs more. With no room at all, the card opens with **Manage maps** and **See RideHud Pro**, and names the missing regions only if it is sure of them.
+- **Running downloads**: a download for one part of the route does not hide the offer for another part. Its progress shows once nothing is left to offer.
+- **Several regions at once**: they start one after another in the order of the card, with one message for all of them.
 - **Nothing to offer**: parts of the route that no catalog region covers never open a card on their own.
 
-`LineMapGaps` in `app/src/main/java/net/techbuz/ridehud/data/map/LineMapGaps.kt` does the work and needs no Android classes. `LineMapGaps.along(line, isCovered)` finds the stretches without a map (`gaps`), and `regionsToCover(regions, onTheWay)` picks the regions for them. A line can have gaps for which no region exists.
+`LineMapGaps` in `app/src/main/java/net/techbuz/ridehud/data/map/LineMapGaps.kt` does the work and needs no Android classes. `LineMapGaps.along(line, isCovered)` finds the stretches without a map (`gaps`), and `regionsFor(regions, onTheWay)` sorts the regions for them into `needed` and `possible`. A line can have gaps for which no region exists.
 
-- It checks a point every 2 km, or every tenth of a trip under 20 km. A gap under 5 km is ignored as the edge of a map, unless it is at least half of the trip. A region that would add less than that is left out too.
-- The catalog knows only the box around a region, and the boxes of neighbours overlap. After a download the route is checked again against the real map, so a region that the boxes hid is offered next.
-- A small pack in a big box is skipped where a larger and much denser pack is offered. Puducherry is four towns far apart, and its box spans most of southern India.
-- `routeMapCheck` in `RideHudAppViewModel.kt` runs the check on a background thread, and again after each download. A new route cancels it.
+- It checks a point every 2 km, or every tenth of a trip under 20 km. A gap under 5 km is ignored as the edge of a map, unless it is at least half of the trip. With a point every 2 km, a gap of up to 6 km can go unseen. A region that would add less than that is left out too.
+- The catalog knows only the box around a region. After a download the route is checked again against the real map, so a region that the boxes hid is offered next.
+- A small pack in a big box is skipped where another pack is at least 3 times larger and more than 4 times denser. Puducherry is four towns far apart, and its box spans most of southern India.
+- `routeMapCheck` in `RideHudAppViewModel.kt` runs the check on a background thread, and again after each download. A new route cancels it. While the same route is checked again, the last answer stays.
+- Every answer carries the route and the installed regions it was made for. The map screen shows it only on that route, and a region that finished downloading since then is neither offered again nor replaced by its neighbour.
 
 ## Verification
 

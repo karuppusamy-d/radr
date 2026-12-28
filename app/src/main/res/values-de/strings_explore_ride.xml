@@ -250,6 +250,12 @@
     <string name="map_prompt_route_title">Für einen Teil deiner Route fehlt die Offline-Karte</string>
     <string name="map_prompt_route_body">Lade die fehlenden Karten vor der Abfahrt herunter. Dann funktionieren Karte, Navigation und Suche auch ohne Signal.</string>
     <string name="map_prompt_route_no_room">Der Free-Tarif hat nicht genug Platz für alle Regionen dieser Route. Es fehlt noch: %1$s.</string>
+    <string name="map_prompt_route_choose">Wähle alle Regionen, durch die deine Route führt. Dann funktionieren Karte, Navigation und Suche auch ohne Signal.</string>
+    <string name="map_prompt_route_needs_more">Diese Route braucht mehr Regionen, als der Free-Tarif Platz hat.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">Dein Free-Tarif hat noch Platz für %1$d Region.</item>
+        <item quantity="other">Dein Free-Tarif hat noch Platz für %1$d Regionen.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">%1$d Region herunterladen</item>
         <item quantity="other">%1$d Regionen herunterladen</item>

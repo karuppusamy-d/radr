@@ -254,6 +254,13 @@
     <string name="map_prompt_route_title">Parte de tu ruta no tiene mapa sin conexión</string>
     <string name="map_prompt_route_body">Descarga lo que falta antes de salir. Así el mapa, las indicaciones y la búsqueda funcionan sin cobertura.</string>
     <string name="map_prompt_route_no_room">El plan gratuito no tiene espacio para todas las regiones de esta ruta. Aún falta: %1$s.</string>
+    <string name="map_prompt_route_choose">Marca todas las regiones por las que pasa tu ruta. Así el mapa, las indicaciones y la búsqueda funcionan sin cobertura.</string>
+    <string name="map_prompt_route_needs_more">Esta ruta necesita más regiones de las que caben en el plan gratuito.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">En el plan gratuito cabe %1$d región más.</item>
+        <item quantity="many">En el plan gratuito caben %1$d regiones más.</item>
+        <item quantity="other">En el plan gratuito caben %1$d regiones más.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">Descargar %1$d región</item>
         <item quantity="many">Descargar %1$d regiones</item>

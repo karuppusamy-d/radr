@@ -251,6 +251,12 @@
     <string name="map_prompt_route_title">Part of your route has no offline map</string>
     <string name="map_prompt_route_body">Download what is missing before you set off. Then the map, directions and search work without signal.</string>
     <string name="map_prompt_route_no_room">Your free plan has no room for every region on this route. Still missing: %1$s.</string>
+    <string name="map_prompt_route_choose">Tick every region your route runs through. Then the map, directions and search work without signal.</string>
+    <string name="map_prompt_route_needs_more">This route needs more regions than your free plan has room for.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">Your free plan has room for %1$d more region.</item>
+        <item quantity="other">Your free plan has room for %1$d more regions.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">Download %1$d region</item>
         <item quantity="other">Download %1$d regions</item>

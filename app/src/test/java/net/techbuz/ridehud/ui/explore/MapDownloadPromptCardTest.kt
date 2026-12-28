@@ -1,10 +1,23 @@
 package net.techbuz.ridehud.ui.explore
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
@@ -42,16 +55,88 @@ class MapDownloadPromptCardTest {
 
     @Test
     fun saysWhichRegionsTheFreePlanHasNoRoomFor() {
-        show(MapDownloadPrompt.RouteOffer(regions.take(1), leftOut = regions.subList(1, 3)))
+        show(MapDownloadPrompt.RouteOffer(regions.take(3), room = 1))
         compose.onNodeWithText("Still missing: Kerala and Karnataka.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Download Tamil Nadu").assertIsDisplayed()
     }
 
     @Test
+    fun aRouteWithoutDoubtHasNothingToTick() {
+        show(MapDownloadPrompt.RouteOffer(regions.take(2)))
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
+        compose.onNodeWithText("Tick every region", substring = true).assertDoesNotExist()
+    }
+
+    private fun row(name: String) = compose.onNode(isToggleable() and hasText(name))
+
+    @Test
+    fun theRiderTicksTheUnclearRegionsAndTheNeededOnesAreTicked() {
+        show(MapDownloadPrompt.RouteOffer(regions.take(1), possible = regions.subList(1, 3)))
+        compose.onNodeWithText("Tick every region your route runs through.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This route needs more regions", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("has room for", substring = true).assertDoesNotExist()
+        row("Tamil Nadu").assertIsOn()
+        row("Kerala").assertIsOff()
+        row("Karnataka").assertIsOff().performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithText("Download 2 regions").performClick()
+        assertEquals(listOf(listOf(regions[0], regions[2])), downloads)
+    }
+
+    @Test
+    fun theButtonStaysOffUntilSomethingIsTicked() {
+        show(MapDownloadPrompt.RouteOffer(emptyList(), possible = regions.take(3), room = 2))
+        compose.onNodeWithText("Choose a region").assertIsNotEnabled()
+        compose.onNodeWithText("Your free plan has room for 2 more regions.").assertIsDisplayed()
+        compose.onNodeWithText("This route needs more regions", substring = true).assertDoesNotExist()
+        row("Tamil Nadu").performScrollTo().performClick()
+        compose.onNodeWithText("Download Tamil Nadu").assertIsEnabled()
+        row("Karnataka").performScrollTo().performClick()
+        // The plan is full, so only the ticked ones can change.
+        row("Kerala").assertIsNotEnabled()
+        row("Karnataka").performScrollTo().performClick()
+        row("Tamil Nadu").performScrollTo().performClick()
+        row("Kerala").assertIsEnabled()
+        compose.onNodeWithText("Choose a region").assertIsNotEnabled().performClick()
+        assertEquals(emptyList<List<RegionCatalogEntry>>(), downloads)
+    }
+
+    @Test
+    fun saysWhenTheRouteNeedsMoreThanTheFreePlanTakes() {
+        show(MapDownloadPrompt.RouteOffer(regions.take(1), possible = regions.subList(1, 3), room = 1))
+        compose.onNodeWithText("This route needs more regions than your free plan has room for.").assertIsDisplayed()
+        compose.onNodeWithText("Your free plan has room for 1 more region.").assertIsDisplayed()
+        // The rider may still trade the ticked region for another one.
+        row("Kerala").assertIsNotEnabled()
+        row("Tamil Nadu").performScrollTo().performClick()
+        row("Kerala").performScrollTo().performClick()
+        compose.onNodeWithText("Download Kerala").performClick()
+        assertEquals(listOf(listOf(regions[1])), downloads)
+    }
+
+    @Test
     fun aFullPlanNamesTheRouteAndNotTheRidersArea() {
-        show(MapDownloadPrompt.LimitReached(2, routeNeeds = regions.take(1)))
+        show(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeeds = regions.take(1)))
         compose.onNodeWithText("Part of your route has no offline map").assertIsDisplayed()
         compose.onNodeWithText("Still missing: Tamil Nadu.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Manage maps").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFullPlanDoesNotNameRegionsItIsNotSureOf() {
+        show(MapDownloadPrompt.LimitReached(2, aboutRoute = true))
+        compose.onNodeWithText("This route needs more regions than your free plan has room for.").assertIsDisplayed()
+        compose.onNodeWithText("Still missing", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aLongListOfMissingRegionsScrollsAndKeepsTheButtonsOnTheScreen() {
+        compose.setContent {
+            Box(Modifier.height(320.dp)) {
+                MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeeds = regions.take(36)), false, MapPromptActions())
+            }
+        }
+        compose.onNode(hasScrollAction()).assertExists()
+        compose.onNodeWithText("Manage maps").assertIsDisplayed()
+        compose.onNodeWithText("Not now").assertIsDisplayed()
     }
 }

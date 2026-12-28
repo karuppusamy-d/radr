@@ -246,6 +246,11 @@
     <string name="map_prompt_route_title">ルートの一部にオフラインマップがありません</string>
     <string name="map_prompt_route_body">出発前に足りない地域をダウンロードしてください。圏外でも地図・案内・検索が使えます。</string>
     <string name="map_prompt_route_no_room">無料プランの枠では、このルートのすべての地域を保存できません。不足している地域: %1$s</string>
+    <string name="map_prompt_route_choose">ルートが通る地域をすべて選んでください。圏外でも地図・案内・検索が使えます。</string>
+    <string name="map_prompt_route_needs_more">このルートには、無料プランの枠より多くの地域が必要です。</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="other">無料プランではあと%1$d件の地域を保存できます。</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="other">%1$d件の地域をダウンロード</item>
     </plurals>

@@ -15,14 +15,20 @@ sealed interface MapDownloadPrompt {
 
     data class Offer(val entries: List<RegionCatalogEntry>) : MapDownloadPrompt
 
-    // [leftOut] are the regions the route needs too, but the rider's plan has no room for.
-    data class RouteOffer(val entries: List<RegionCatalogEntry>, val leftOut: List<RegionCatalogEntry> = emptyList()) : MapDownloadPrompt {
+    // The route runs through every [needed] region and through some of the [possible] ones, which the rider has to tell. [room] is how many the plan still takes.
+    data class RouteOffer(
+        val needed: List<RegionCatalogEntry>,
+        val possible: List<RegionCatalogEntry> = emptyList(),
+        val room: Int = needed.size + possible.size,
+    ) : MapDownloadPrompt {
         override val aboutRoute: Boolean get() = true
+
+        // The possible regions are for a stretch that no needed one covers, so at least one of them comes on top.
+        val needsMore: Boolean get() = needed.size + (if (possible.isEmpty()) 0 else 1) > room
     }
 
-    data class LimitReached(val freeRegionQuota: Int, val routeNeeds: List<RegionCatalogEntry> = emptyList()) : MapDownloadPrompt {
-        override val aboutRoute: Boolean get() = routeNeeds.isNotEmpty()
-    }
+    // [routeNeeds] is empty when only the rider could tell which regions the route needs.
+    data class LimitReached(val freeRegionQuota: Int, override val aboutRoute: Boolean = false, val routeNeeds: List<RegionCatalogEntry> = emptyList()) : MapDownloadPrompt
 
     data class InProgress(val progress: RegionDownloadProgress, override val aboutRoute: Boolean = false) : MapDownloadPrompt
 }
@@ -46,6 +52,10 @@ data class MapPromptInputs(
     val routeShown: Boolean = false,
     // Null until the downloaded regions have been checked along the shown route.
     val routeGaps: LineMapGaps? = null,
+    // The regions that were on the phone when [routeGaps] was made. It says nothing about any other region.
+    val routeCheckedIds: Set<String> = emptySet(),
+    // Regions that [downloads] does not list, because their download is just starting or has just finished.
+    val comingIds: Set<String> = emptySet(),
 )
 
 // Decides whether the map screen offers a download for the planned route or for where the rider is. Never asks when we could not deliver one now.
@@ -66,7 +76,7 @@ object MapDownloadPromptPolicy {
         if (running != null) {
             return if (running.regionId in input.hiddenProgressIds) MapDownloadPrompt.Hidden else MapDownloadPrompt.InProgress(running)
         }
-        if (input.riderCovered != false || !input.mayAsk || here.isEmpty()) return MapDownloadPrompt.Hidden
+        if (input.riderCovered != false || !input.mayAsk || here.isEmpty() || here.any { it.regionId in input.comingIds }) return MapDownloadPrompt.Hidden
 
         val gate = input.gate(here.first(), input.newDownloadIds())
         return if (gate is RegionDownloadGate.QuotaReached) {
@@ -77,22 +87,25 @@ object MapDownloadPromptPolicy {
     }
 
     private fun forRoute(input: MapPromptInputs, gaps: LineMapGaps): MapDownloadPrompt {
-        val missing = input.offeredRegions.filter { it.regionId !in input.installedBuildDates }
-        val running = input.unfinished(missing.filter(gaps::touches))
-        running.firstOrNull { it.regionId !in input.hiddenProgressIds }?.let { return MapDownloadPrompt.InProgress(it, aboutRoute = true) }
-        if (!input.mayAsk) return MapDownloadPrompt.Hidden
-
-        val needed = gaps.regionsToCover(missing, onTheWay = running.mapTo(HashSet()) { it.regionId })
-        if (needed.isEmpty()) return MapDownloadPrompt.Hidden
+        val unchecked = input.offeredRegions.filter { it.regionId !in input.routeCheckedIds }
+        val unfinished = input.unfinished(unchecked)
+        val coming = (input.comingIds + input.installedBuildDates.keys) - input.routeCheckedIds
+        val (needed, possible) = gaps.regionsFor(unchecked, onTheWay = coming + unfinished.map { it.regionId })
+        val wanted = if (input.mayAsk) needed + possible else emptyList()
         // Each region taken uses a slot, so the next one is judged as if this one were already downloading.
         val taken = input.newDownloadIds()
-        val (fits, leftOut) = needed.partition { entry ->
+        val room = wanted.count { entry ->
             (input.gate(entry, taken) !is RegionDownloadGate.QuotaReached).also { if (it) taken += entry.regionId }
         }
-        return if (fits.isEmpty()) {
-            MapDownloadPrompt.LimitReached(input.entitlement.freeRegionQuota, routeNeeds = leftOut)
-        } else {
-            MapDownloadPrompt.RouteOffer(fits, leftOut)
+        // A download for one part of the route must not hide that another part still has no map.
+        if (room > 0) return MapDownloadPrompt.RouteOffer(needed, possible, room)
+
+        val onRoute = gaps.likelyRegions(unchecked).mapTo(HashSet()) { it.regionId }
+        val progress = unfinished.firstOrNull { it.regionId in onRoute && it.regionId !in input.hiddenProgressIds }
+        return when {
+            progress != null -> MapDownloadPrompt.InProgress(progress, aboutRoute = true)
+            wanted.isEmpty() -> MapDownloadPrompt.Hidden
+            else -> MapDownloadPrompt.LimitReached(input.entitlement.freeRegionQuota, aboutRoute = true, routeNeeds = if (possible.isEmpty()) needed else emptyList())
         }
     }
 
@@ -103,8 +116,9 @@ object MapDownloadPromptPolicy {
         regions.mapNotNull { downloads[it.regionId] }.filter { it.isActive || (suggestMaps && it.status != RegionDownloadStatus.COMPLETED) }
 
     private fun MapPromptInputs.newDownloadIds(): MutableSet<String> = downloads.values
-        .filter { (it.isActive || it.status == RegionDownloadStatus.PAUSED) && it.regionId !in installedBuildDates }
-        .mapTo(HashSet()) { it.regionId }
+        .filter { it.isActive || it.status == RegionDownloadStatus.PAUSED }
+        .mapTo(HashSet(comingIds)) { it.regionId }
+        .also { it -= installedBuildDates.keys }
 
     private fun MapPromptInputs.gate(entry: RegionCatalogEntry, newDownloadIds: Set<String>): RegionDownloadGate = RegionEntitlementPolicy.evaluateDownload(
         regionId = entry.regionId,

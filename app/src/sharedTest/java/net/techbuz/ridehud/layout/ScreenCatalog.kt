@@ -315,9 +315,14 @@ internal val SCREENS: List<Screen> = buildList {
     screen("map offer: route") { MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(BundledRegionCatalog.catalog.regions.take(2)), true, routeActions) }
     screen("map offer: route, over the limit") {
         val regions = BundledRegionCatalog.catalog.regions
-        MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(regions.take(1), leftOut = regions.subList(1, 4)), true, routeActions)
+        MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(regions.take(4), room = 1), true, routeActions)
     }
-    screen("map limit: route") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, routeNeeds = BundledRegionCatalog.catalog.regions.take(3)), true, routeActions) }
+    for (room in listOf(1, 2)) screen("map offer: route, to choose, room for $room") {
+        val regions = BundledRegionCatalog.catalog.regions
+        MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(regions.take(1), regions.subList(1, 3), room), true, routeActions)
+    }
+    screen("map limit: route, unclear") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true), true, routeActions) }
+    screen("map limit: route") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeeds = BundledRegionCatalog.catalog.regions.take(3)), true, routeActions) }
     screen("map limit") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2), true, promptActions) }
     for (status in listOf(RegionDownloadStatus.DOWNLOADING, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) screen("map download: $status") { Download(status) }
     screen("map layers") {

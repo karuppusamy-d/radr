@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertArrayEquals
@@ -501,6 +503,44 @@ class ResumableDownloadTest {
         assertTrue(runCatching { older.await() }.exceptionOrNull() is CancellationException)
         assertEquals(1, scheduler.enqueued.size)
         assertEquals(latest.buildId, testStore.loadStagingManifest(testRegion.regionId)?.buildId)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aFinishedRegionIsKnownBeforeItsDownloadIsGoneAndForgottenWhenDeleted() = runTest {
+        val region = testRegion.regionId
+        val scheduler = RecordingWorkScheduler()
+        val manager = createManager(scheduler = scheduler)
+        manager.enqueueDownload(testRegion).getOrThrow()
+        val seen = mutableListOf<Pair<Boolean, Boolean>>()
+        val watcher = launch(UnconfinedTestDispatcher(testScheduler)) {
+            manager.downloads.collect { seen += (region in it) to (region in manager.finishedIds.value) }
+        }
+        manager.reconcileWorkInfos(listOf(WorkInfo(scheduler.lastId, WorkInfo.State.SUCCEEDED, setOf(AndroidRegionWorkScheduler.regionTag(region)))))
+        watcher.cancel()
+        assertEquals(listOf(true to false, false to true), seen)
+        manager.cancelDownload(region)
+        assertEquals(emptySet<String>(), manager.finishedIds.value)
+    }
+
+    @Test
+    fun spaceForQueuedDownloadsIsNotPromisedTwice() = runTest {
+        val second = sampleManifest("in-kerala", "Kerala")
+        val alone = testStore.estimateRequiredBytes(second)
+        val outstanding = testStore.outstandingBytes(testRegion)
+        assertTrue(outstanding > 0)
+        var free = alone + outstanding - 1
+        val manager = createManager(availableBytes = { free })
+        manager.enqueueDownload(testRegion).getOrThrow()
+        assertTrue(manager.enqueueDownload(second).exceptionOrNull() is InsufficientStorageException)
+        free += 1
+        manager.enqueueDownload(second).getOrThrow()
+
+        // A paused download holds no space back.
+        manager.cancelDownload(second.regionId)
+        manager.pauseDownload(testRegion.regionId)
+        free = alone
+        manager.enqueueDownload(second).getOrThrow()
     }
 
     @Test

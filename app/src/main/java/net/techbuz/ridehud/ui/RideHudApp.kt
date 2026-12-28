@@ -220,9 +220,6 @@ fun RideHudApp(
     // Kept here, so looking at another tab does not lose the colours being edited.
     var studioDraft by rememberSaveable(stateSaver = StudioDraft.Saver) { mutableStateOf<StudioDraft?>(null) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
-    // The region a guest asked for; the download starts once they are signed in.
-    var pendingDownloadIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var showSignInToDownload by rememberSaveable { mutableStateOf(false) }
     var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
     var permissionState by remember { mutableStateOf(readPhonePermissionState(context)) }
@@ -423,27 +420,17 @@ fun RideHudApp(
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
 
-    fun downloadRegions(entries: List<RegionCatalogEntry>) {
-        if (canDownloadRegions || !app.downloadServerConfigured) {
-            entries.forEach(app::downloadRegion)
-        } else {
-            pendingDownloadIds = entries.map { it.regionId }
-            showSignInToDownload = true
-        }
+    val regionSignIn = rememberRegionSignIn(signedIn = canDownloadRegions, onSignInScreen = settingsSub == SettingsSub.ACCOUNT) { regionIds ->
+        app.downloadRegionsById(regionIds)
+        openTab(RideHudTab.EXPLORE)
     }
 
-    LaunchedEffect(canDownloadRegions, pendingDownloadIds) {
-        val regionIds = pendingDownloadIds
-        if (canDownloadRegions && regionIds.isNotEmpty()) {
-            pendingDownloadIds = emptyList()
-            showSignInToDownload = false
-            regionIds.forEach(app::downloadRegionById)
-            openTab(RideHudTab.EXPLORE)
+    fun downloadRegions(entries: List<RegionCatalogEntry>) {
+        if (canDownloadRegions || !app.downloadServerConfigured) {
+            app.downloadRegions(entries)
+        } else {
+            regionSignIn.ask(entries.map { it.regionId })
         }
-    }
-    // Leaving the sign-in screen drops the request, so a later sign-in never starts a forgotten download.
-    LaunchedEffect(tab, settingsSub, showSignInToDownload) {
-        if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadIds = emptyList()
     }
 
     LaunchedEffect(tab) {
@@ -465,7 +452,7 @@ fun RideHudApp(
     }
 
     val showAuthGate = settingsLoaded && settings.safetyNoticeAccepted && accountLoaded && !account.authGateCompleted
-    val showBatterySaverPrompt = !showAuthGate && !showSafety && !showSignInToDownload && !showLocationSettingsDialog &&
+    val showBatterySaverPrompt = !showAuthGate && !showSafety && !regionSignIn.isAsking && !showLocationSettingsDialog &&
         !showPlans && !showStudioUpgradeDialog && tab == RideHudTab.EXPLORE && !exploreSearchOpen && !batterySaverActive &&
         BatterySaverPolicy.shouldShowFirstRidePrompt(
             settingsLoaded = settingsLoaded,
@@ -530,7 +517,7 @@ fun RideHudApp(
     val asksAboutGpx = incoming == null && incomingGpx != null && shareChecks?.mayAsk == true
     val blockingUiOpen = isBlockingUiOpen(
         showSafety = showSafety,
-        showSignInToDownload = showSignInToDownload,
+        showSignInToDownload = regionSignIn.isAsking,
         showLocationSettingsDialog = showLocationSettingsDialog,
         showPlans = showPlans,
         savingTemplate = savingTemplate,
@@ -594,7 +581,8 @@ fun RideHudApp(
                         regionFiles = regionFiles,
                         viewCoverage = viewCoverage,
                         network = network,
-                        mapPrompt = mapPrompt,
+                        mapPrompt = mapPrompt.prompt,
+                        mapPromptRouteId = mapPrompt.routeId,
                         mapHttpClient = app.mapHttpClient,
                         plan = plan,
                         place = place,
@@ -1032,19 +1020,19 @@ fun RideHudApp(
             },
         )
     }
-    if (showSignInToDownload && pendingDownloadIds.isNotEmpty()) {
+    if (regionSignIn.isAsking && regionSignIn.regionIds.isNotEmpty()) {
         AlertDialog(
-            onDismissRequest = { showSignInToDownload = false },
+            onDismissRequest = { regionSignIn.isAsking = false },
             title = { Text(stringResource(R.string.app_sign_in_download_title)) },
-            text = { DialogText(stringResource(R.string.app_sign_in_download_body, joinWithAnd(context, pendingDownloadIds.map(app::regionName)))) },
+            text = { DialogText(stringResource(R.string.app_sign_in_download_body, joinWithAnd(context, regionSignIn.regionIds.map(app::regionName)))) },
             confirmButton = {
                 Button(onClick = {
                     openSettings(SettingsSub.ACCOUNT)
-                    showSignInToDownload = false
+                    regionSignIn.isAsking = false
                 }) { Text(stringResource(R.string.app_sign_in_download_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSignInToDownload = false }) { Text(stringResource(R.string.app_sign_in_download_dismiss)) }
+                TextButton(onClick = { regionSignIn.isAsking = false }) { Text(stringResource(R.string.app_sign_in_download_dismiss)) }
             },
         )
     }

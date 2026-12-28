@@ -250,6 +250,12 @@
     <string name="map_prompt_route_title">आपके रूट के एक हिस्से का ऑफ़लाइन नक्शा नहीं है</string>
     <string name="map_prompt_route_body">निकलने से पहले बाकी नक्शे डाउनलोड करें। फिर बिना सिग्नल के भी नक्शा, दिशा-निर्देश और खोज काम करेंगे।</string>
     <string name="map_prompt_route_no_room">मुफ़्त प्लान में इस रूट के सभी क्षेत्रों के लिए जगह नहीं है। अभी भी चाहिए: %1$s।</string>
+    <string name="map_prompt_route_choose">आपका रूट जिन क्षेत्रों से गुज़रता है, उन सभी को चुनें। फिर बिना सिग्नल के भी नक्शा, दिशा-निर्देश और खोज काम करेंगे।</string>
+    <string name="map_prompt_route_needs_more">इस रूट के लिए मुफ़्त प्लान की जगह से ज़्यादा क्षेत्र चाहिए।</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">मुफ़्त प्लान में %1$d और क्षेत्र के लिए जगह है।</item>
+        <item quantity="other">मुफ़्त प्लान में %1$d और क्षेत्रों के लिए जगह है।</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">%1$d क्षेत्र डाउनलोड करें</item>
         <item quantity="other">%1$d क्षेत्र डाउनलोड करें</item>

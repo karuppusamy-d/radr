@@ -250,6 +250,12 @@
     <string name="map_prompt_route_title">Voor een deel van je route is er geen offline kaart</string>
     <string name="map_prompt_route_body">Download wat ontbreekt voordat je vertrekt. Dan werken kaart, route en zoeken ook zonder signaal.</string>
     <string name="map_prompt_route_no_room">Het gratis abonnement heeft geen ruimte voor alle regio\'s op deze route. Dit ontbreekt nog: %1$s.</string>
+    <string name="map_prompt_route_choose">Vink alle regio\'s aan waar je route doorheen gaat. Dan werken kaart, route en zoeken ook zonder signaal.</string>
+    <string name="map_prompt_route_needs_more">Deze route heeft meer regio\'s nodig dan er in het gratis abonnement passen.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">Je gratis abonnement heeft nog ruimte voor %1$d regio.</item>
+        <item quantity="other">Je gratis abonnement heeft nog ruimte voor %1$d regio\'s.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">%1$d regio downloaden</item>
         <item quantity="other">%1$d regio\'s downloaden</item>

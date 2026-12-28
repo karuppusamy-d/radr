@@ -71,6 +71,7 @@ import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.navigation.AudioTestState
 import net.techbuz.ridehud.navigation.HelmetAudioTest
 import net.techbuz.ridehud.navigation.NavigationService
+import net.techbuz.ridehud.ui.i18n.joinWithAnd
 import net.techbuz.ridehud.ui.i18n.labelRes
 import net.techbuz.ridehud.ui.upgrade.mayAskForSupport
 import net.techbuz.ridehud.core.protocol.NavTickPayload
@@ -80,6 +81,7 @@ import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import net.techbuz.ridehud.offline.valhalla.RideStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,6 +100,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -139,30 +142,63 @@ data class ViewCoverage(
 internal fun regionFilesOnceSettingsLoad(installed: Flow<List<InstalledRegion>?>, loadedSpec: Flow<MapRenderSpec?>): Flow<List<File>?> =
     combine(installed, loadedSpec) { list, spec -> if (spec == null) null else list?.map { it.file } }
 
-internal data class RouteMapCheck(val shown: Boolean, val gaps: LineMapGaps? = null)
+// [gaps] is null until the maps along the route have been checked, and [checkedIds] are the regions they were checked with.
+internal data class RouteMapCheck(val routeId: String?, val gaps: LineMapGaps? = null, val checkedIds: Set<String> = emptySet())
 
-// Checks the maps along the planned route. A new route or a new download cancels the check that is running.
+// Checks the maps along the planned route. A new route or a new download cancels the check that is running, and only a new route takes the last answer down.
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun routeMapCheck(
-    route: Flow<List<GeoPoint>?>,
+    route: Flow<NavigationRoute?>,
     installed: Flow<List<InstalledRegion>?>,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     isCovered: (GeoPoint) -> Boolean,
-): Flow<RouteMapCheck> = combine(route.distinctUntilChanged(), installed, ::Pair)
-    .transformLatest { (line, regions) ->
-        // Takes down the answer for the last route at once.
-        emit(RouteMapCheck(shown = line != null))
-        if (line == null || regions == null) return@transformLatest
-        // The block runs inside the collector until it first suspends, and a blocked collector never sees the next route.
-        yield()
-        val check = currentCoroutineContext()
-        val gaps = LineMapGaps.along(line) { point ->
-            check.ensureActive()
-            isCovered(point)
-        }
-        emit(RouteMapCheck(shown = true, gaps))
+): Flow<RouteMapCheck> = route.distinctUntilChanged()
+    .transformLatest { planned ->
+        emit(RouteMapCheck(planned?.routeId))
+        if (planned == null) return@transformLatest
+        emitAll(
+            installed.filterNotNull().mapLatest { regions ->
+                // The block runs inside the collector until it first suspends, and a blocked collector never sees the next list.
+                yield()
+                val check = currentCoroutineContext()
+                val gaps = LineMapGaps.along(planned.geometry) { point ->
+                    check.ensureActive()
+                    isCovered(point)
+                }
+                RouteMapCheck(planned.routeId, gaps, regions.mapNotNullTo(HashSet()) { it.regionId })
+            },
+        )
     }
     .flowOn(dispatcher)
+
+// [routeId] is the planned route the prompt was made for.
+data class MapPromptAnswer(val prompt: MapDownloadPrompt = MapDownloadPrompt.Hidden, val routeId: String? = null)
+
+// One after another, so the most useful region gets the last free slot. Leaves out a region that a newer request took over.
+internal suspend fun startInOrder(entries: List<RegionCatalogEntry>, start: suspend (RegionCatalogEntry) -> Result<Unit>): List<Pair<RegionCatalogEntry, Result<Unit>>> =
+    entries.mapNotNull { entry ->
+        try {
+            entry to start(entry)
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+internal fun startedMessage(context: Context, results: List<Pair<RegionCatalogEntry, Result<Unit>>>, wifiOnly: Boolean): String {
+    val queued = results.filter { it.second.isSuccess }.map { it.first.displayName }
+    val hint = if (wifiOnly) context.getString(R.string.vm_queued_wifi_only) else ""
+    val problems = results.mapNotNull { (entry, result) ->
+        val error = result.exceptionOrNull() ?: return@mapNotNull null
+        if (error is RegionCatalogHttpException && error.statusCode == 404) {
+            context.getString(R.string.vm_region_unavailable, entry.displayName)
+        } else {
+            error.message ?: context.getString(R.string.vm_region_start_failed, entry.displayName)
+        }
+    }
+    val started = if (queued.isEmpty()) emptyList() else listOf(context.getString(R.string.vm_queued_region, joinWithAnd(context, queued), hint))
+    return (started + problems.distinct()).joinToString("\n")
+}
 
 data class WatchLinkStatus(
     val checked: Boolean = false,
@@ -267,13 +303,16 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
 
     private val hiddenDownloadIds = MutableStateFlow<Set<String>>(emptySet())
 
+    // Asked for, but not in the list of downloads until the server has answered.
+    private val startingIds = MutableStateFlow<Set<String>>(emptySet())
+
     // Coverage only changes over kilometres, so GPS jitter must not reread tiles every second.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val riderCoverage = combine(
         currentFix.map { fix -> fix?.point?.let { GeoPoint(it.latitude.toGrid(), it.longitude.toGrid()) } }.distinctUntilChanged(),
         installedRegions,
     ) { point, list -> point to list }
-        .mapLatest { (point, list) -> point to if (point == null || list == null) null else container.mapCoverage.covers(point) }
+        .mapLatest { (point, list) -> Triple(point, if (point == null || list == null) null else container.mapCoverage.covers(point), list) }
         .flowOn(Dispatchers.IO)
 
     // Covers both idle GPS movement and free roam so automatic map prompts never appear while moving.
@@ -331,23 +370,32 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     )
     val plan = planner.plan
 
-    val mapPrompt: StateFlow<MapDownloadPrompt> = combine(
+    // Stays on after the first look, so coming back to the app finds the last answer instead of checking the route again.
+    private val routeMaps: StateFlow<RouteMapCheck> = routeMapCheck(
+        // A started ride keeps its plan, but nobody chooses a download while riding.
+        route = combine(plan, isNavigating) { planned, navigating -> planned.route.takeUnless { navigating } },
+        installed = installedRegions,
+        isCovered = container.mapCoverage::covers,
+    ).stateIn(viewModelScope, SharingStarted.Lazily, RouteMapCheck(null))
+
+    val mapPrompt: StateFlow<MapPromptAnswer> = combine(
         combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
         combine(settings, settingsLoaded, entitlement, ::Triple),
-        combine(regions, regionDownloads, hiddenDownloadIds, ::Triple),
-        routeMapCheck(
-            // A started ride keeps its plan, but nobody chooses a download while riding.
-            route = combine(plan, isNavigating) { planned, navigating -> planned.route?.geometry.takeUnless { navigating } },
-            installed = installedRegions,
-            isCovered = container.mapCoverage::covers,
-        ),
-    ) { (riderState, net, offered), (prefs, loaded, access), (installed, downloads, hidden), route ->
-        if (!loaded) return@combine MapDownloadPrompt.Hidden
+        combine(regions, regionDownloads, combine(hiddenDownloadIds, startingIds, ::Pair), ::Triple),
+        routeMaps,
+    ) { (riderState, net, offered), (prefs, loaded, access), (installed, _, hiddenAndStarting), route ->
+        if (!loaded) return@combine MapPromptAnswer()
         val (rider, moving) = riderState
-        MapDownloadPromptPolicy.evaluate(
+        val (point, covered, coveredBy) = rider
+        // Read in the order a region moves through these three, so none slips between them.
+        val starting = startingIds.value
+        val downloads = regionDownloads.value
+        val finished = downloadManager.finishedIds.value
+        val prompt = MapDownloadPromptPolicy.evaluate(
             MapPromptInputs(
-                rider = rider.first,
-                riderCovered = rider.second,
+                rider = point,
+                // An answer for other regions than the installed ones is out of date.
+                riderCovered = covered.takeIf { coveredBy == installed },
                 riderMoving = moving,
                 usesAutomaticMap = prefs.basemap.sourceType == BasemapSourceType.AUTOMATIC,
                 suggestMaps = prefs.suggestMaps,
@@ -356,14 +404,17 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
                 offeredRegions = offered,
                 installedBuildDates = installed.mapNotNull { r -> r.regionId?.let { it to r.buildDate.orEmpty() } }.toMap(),
                 downloads = downloads,
-                hiddenProgressIds = hidden,
+                hiddenProgressIds = hiddenAndStarting.first,
                 entitlement = access,
                 nowMs = System.currentTimeMillis(),
-                routeShown = route.shown,
+                routeShown = route.routeId != null,
                 routeGaps = route.gaps,
+                routeCheckedIds = route.checkedIds,
+                comingIds = starting + finished,
             ),
         )
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapDownloadPrompt.Hidden)
+        MapPromptAnswer(prompt, route.routeId)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapPromptAnswer())
 
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
@@ -1155,28 +1206,24 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         (_regionCatalog.value.regions + BundledRegionCatalog.catalog.regions).firstOrNull { it.regionId == regionId }?.displayName ?: regionId
 
     // Used right after sign-in, when the catalog on screen can still be the bundled one.
-    fun downloadRegionById(regionId: String) {
-        val entry = (_regionCatalog.value.regions + BundledRegionCatalog.catalog.regions).firstOrNull { it.regionId == regionId } ?: return
-        downloadRegion(entry)
+    fun downloadRegionsById(regionIds: List<String>) {
+        val known = _regionCatalog.value.regions + BundledRegionCatalog.catalog.regions
+        downloadRegions(regionIds.mapNotNull { id -> known.firstOrNull { it.regionId == id } })
     }
 
-    fun downloadRegion(entry: RegionCatalogEntry) {
-        hiddenDownloadIds.update { it - entry.regionId }
+    fun downloadRegions(entries: List<RegionCatalogEntry>) {
+        val ids = entries.map { it.regionId }.toSet()
+        hiddenDownloadIds.update { it - ids }
+        startingIds.update { it + ids }
         viewModelScope.launch {
-            downloadManager.enqueueCatalogEntry(entry)
-                .onSuccess {
-                    val ctx = localized()
-                    val hint = if (wifiOnlyDownloads.value) ctx.getString(R.string.vm_queued_wifi_only) else ""
-                    notify(ctx.getString(R.string.vm_queued_region, entry.displayName, hint))
+            val results = startInOrder(entries) { entry ->
+                try {
+                    downloadManager.enqueueCatalogEntry(entry)
+                } finally {
+                    startingIds.update { it - entry.regionId }
                 }
-                .onFailure { err ->
-                    val ctx = localized()
-                    if (err is RegionCatalogHttpException && err.statusCode == 404) {
-                        notify(ctx.getString(R.string.vm_region_unavailable, entry.displayName))
-                    } else {
-                        notify(err.message ?: ctx.getString(R.string.vm_region_start_failed, entry.displayName))
-                    }
-                }
+            }
+            if (results.isNotEmpty()) notify(startedMessage(localized(), results, wifiOnlyDownloads.value))
         }
     }
 

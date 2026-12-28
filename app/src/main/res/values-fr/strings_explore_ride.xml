@@ -254,6 +254,13 @@
     <string name="map_prompt_route_title">Une partie de votre itinéraire n\'a pas de carte hors ligne</string>
     <string name="map_prompt_route_body">Téléchargez ce qui manque avant de partir. La carte, le guidage et la recherche fonctionneront alors sans réseau.</string>
     <string name="map_prompt_route_no_room">La version gratuite n\'a pas assez de place pour toutes les régions de cet itinéraire. Il manque encore : %1$s.</string>
+    <string name="map_prompt_route_choose">Cochez toutes les régions que traverse votre itinéraire. La carte, le guidage et la recherche fonctionneront alors sans réseau.</string>
+    <string name="map_prompt_route_needs_more">Cet itinéraire demande plus de régions que la version gratuite n\'en permet.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">La version gratuite a encore de la place pour %1$d région.</item>
+        <item quantity="many">La version gratuite a encore de la place pour %1$d régions.</item>
+        <item quantity="other">La version gratuite a encore de la place pour %1$d régions.</item>
+    </plurals>
     <plurals name="map_prompt_action_download_regions">
         <item quantity="one">Télécharger %1$d région</item>
         <item quantity="many">Télécharger %1$d régions</item>

@@ -100,73 +100,158 @@ class MapDownloadPromptPolicyTest {
         }
     }
 
-    // Chennai to Bengaluru to Panaji with nothing downloaded.
-    private val longRoute = LineMapGaps.along(listOf(chennai, GeoPoint(12.97, 77.59), GeoPoint(15.49, 73.83))) { false }
-    private val planned = ready.copy(rider = null, riderCovered = null, routeShown = true, routeGaps = longRoute)
-    private val routeRegions = longRoute.regionsToCover(ready.offeredRegions).map { it.regionId }
+    private val bengaluru = GeoPoint(12.97, 77.59)
+    private val mysuru = GeoPoint(12.30, 76.65)
 
-    private fun routeOffer(input: MapPromptInputs) = MapDownloadPromptPolicy.evaluate(input) as MapDownloadPrompt.RouteOffer
-    private fun List<RegionCatalogEntry>.ids() = map { it.regionId }
+    private fun without(vararg places: GeoPoint) = LineMapGaps.along(places.toList()) { false }
+    private fun planned(gaps: LineMapGaps?) = ready.copy(rider = null, riderCovered = null, routeShown = true, routeGaps = gaps)
+    private fun entries(vararg ids: String) = ids.map { id -> ready.offeredRegions.single { it.regionId == id } }
+    private fun installed(vararg ids: String) = ids.associateWith { "2026-12-20" }
+    private fun answer(input: MapPromptInputs) = MapDownloadPromptPolicy.evaluate(input)
+
+    // Panaji and the road through Hubballi lie in one box each.
+    private val coast = planned(without(GeoPoint(15.49, 73.83), GeoPoint(15.36, 75.12)))
+    private val coastOffer = MapDownloadPrompt.RouteOffer(entries("in-karnataka", "in-goa"))
+
+    // Mysuru to Ooty, where no box settles which state the road is in.
+    private val hills = planned(without(mysuru, GeoPoint(11.41, 76.70)))
+    private val hillStates = entries("in-tamil-nadu", "in-kerala", "in-karnataka").toSet()
 
     @Test
     fun aShownRouteWinsOverTheRidersOwnPosition() {
-        val both = planned.copy(rider = berlin, riderCovered = false)
-        assertEquals(routeRegions, routeOffer(both.copy(entitlement = pro)).entries.ids())
-        val covered = LineMapGaps.along(listOf(chennai, GeoPoint(12.97, 77.59))) { true }
-        assertEquals(MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(both.copy(routeGaps = covered)))
-        assertEquals(MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(both.copy(routeGaps = null)))
+        val both = coast.copy(rider = berlin, riderCovered = false)
+        assertEquals(coastOffer, answer(both))
+        assertEquals(MapDownloadPrompt.Hidden, answer(both.copy(routeGaps = LineMapGaps.along(listOf(chennai, bengaluru)) { true })))
+        assertEquals(MapDownloadPrompt.Hidden, answer(both.copy(routeGaps = null)))
         assertEquals(listOf("de-berlin"), offered(both.copy(routeShown = false)))
     }
 
     @Test
     fun theRouteFollowsTheSameQuietRules() {
         val quiet = mapOf(
-            "moving" to planned.copy(riderMoving = true),
-            "own map source" to planned.copy(usesAutomaticMap = false),
-            "do not remind" to planned.copy(suggestMaps = false),
-            "snoozed" to planned.copy(snoozedUntilMs = 1_001),
-            "offline" to planned.copy(online = false),
-            "download server missing" to planned.copy(offeredRegions = emptyList()),
-            "everything installed" to planned.copy(installedBuildDates = routeRegions.associateWith { "2026-12-20" }, entitlement = pro, offeredRegions = ready.offeredRegions.filter { it.regionId in routeRegions }),
-            "no region covers it" to planned.copy(routeGaps = LineMapGaps.along(listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 1.0))) { false }),
+            "moving" to coast.copy(riderMoving = true),
+            "own map source" to coast.copy(usesAutomaticMap = false),
+            "do not remind" to coast.copy(suggestMaps = false),
+            "snoozed" to coast.copy(snoozedUntilMs = 1_001),
+            "offline" to coast.copy(online = false),
+            "download server missing" to coast.copy(offeredRegions = emptyList()),
+            "no region covers it" to planned(without(GeoPoint(0.0, 0.0), GeoPoint(0.0, 1.0))),
         )
-        quiet.forEach { (why, input) -> assertEquals(why, MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(input)) }
+        quiet.forEach { (why, input) -> assertEquals(why, MapDownloadPrompt.Hidden, answer(input)) }
     }
 
     @Test
-    fun aFreeRiderIsOfferedWhatFitsAndToldWhatDoesNot() {
-        assertEquals(3, routeRegions.size)
-        val fresh = routeOffer(planned)
-        assertEquals(routeRegions.take(2), fresh.entries.ids())
-        assertEquals(routeRegions.drop(2), fresh.leftOut.ids())
+    fun aFreeRiderIsToldWhatDoesNotFit() {
+        val oneUsed = answer(coast.copy(installedBuildDates = installed("de-berlin"), routeCheckedIds = setOf("de-berlin"))) as MapDownloadPrompt.RouteOffer
+        assertEquals(coastOffer.copy(room = 1), oneUsed)
+        assertTrue(oneUsed.needsMore)
+        assertFalse(coastOffer.needsMore)
 
-        val oneUsed = routeOffer(planned.copy(installedBuildDates = mapOf("de-berlin" to "2026-12-20")))
-        assertEquals(routeRegions.take(1), oneUsed.entries.ids())
-        assertEquals(routeRegions.drop(1), oneUsed.leftOut.ids())
-
-        val full = MapDownloadPromptPolicy.evaluate(planned.copy(installedBuildDates = mapOf("de-berlin" to "2026-12-20", "us-delaware" to "2026-12-20")))
-        assertEquals(routeRegions, (full as MapDownloadPrompt.LimitReached).routeNeeds.ids())
-        assertTrue(full.aboutRoute)
-
-        assertEquals(emptyList<RegionCatalogEntry>(), routeOffer(planned.copy(entitlement = pro)).leftOut)
+        val full = installed("de-berlin", "us-delaware")
+        val noRoom = coast.copy(installedBuildDates = full, routeCheckedIds = full.keys)
+        assertEquals(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeeds = coastOffer.needed), answer(noRoom))
+        assertEquals(coastOffer, answer(noRoom.copy(entitlement = pro)))
     }
 
     @Test
-    fun aDownloadForTheRouteShowsAsProgressAndIsNotOfferedAgain() {
-        val running = planned.copy(downloads = download("in-goa", RegionDownloadStatus.DOWNLOADING))
-        val shown = MapDownloadPromptPolicy.evaluate(running) as MapDownloadPrompt.InProgress
-        assertEquals("in-goa", shown.progress.regionId)
+    fun aFreeRiderTicksAsManyUnclearRegionsAsThePlanTakes() {
+        val two = answer(hills) as MapDownloadPrompt.RouteOffer
+        assertEquals(emptyList<RegionCatalogEntry>(), two.needed)
+        assertEquals(hillStates, two.possible.toSet())
+        assertEquals(2, two.room)
+
+        val one = answer(hills.copy(installedBuildDates = installed("de-berlin"), routeCheckedIds = setOf("de-berlin")))
+        assertEquals(two.copy(room = 1), one)
+
+        val full = installed("de-berlin", "us-delaware")
+        // It cannot name what is missing, because only the rider could tell.
+        assertEquals(MapDownloadPrompt.LimitReached(2, aboutRoute = true), answer(hills.copy(installedBuildDates = full, routeCheckedIds = full.keys)))
+        assertEquals(3, (answer(hills.copy(entitlement = pro)) as MapDownloadPrompt.RouteOffer).room)
+    }
+
+    @Test
+    fun aFullPlanDoesNotNameOnlyPartOfWhatIsMissing() {
+        val mixed = planned(without(chennai, bengaluru, GeoPoint(15.49, 73.83)))
+        val offer = answer(mixed.copy(entitlement = pro)) as MapDownloadPrompt.RouteOffer
+        assertEquals(entries("in-goa", "in-karnataka").toSet(), offer.needed.toSet())
+        assertEquals(entries("in-tamil-nadu", "in-andhra-pradesh").toSet(), offer.possible.toSet())
+        val full = installed("de-berlin", "us-delaware")
+        assertEquals(MapDownloadPrompt.LimitReached(2, aboutRoute = true), answer(mixed.copy(installedBuildDates = full, routeCheckedIds = full.keys)))
+    }
+
+    @Test
+    fun aRouteWithAnUnclearStretchNeedsMoreThanItsCertainRegions() {
+        val offer = MapDownloadPrompt.RouteOffer(entries("in-goa"), entries("in-kerala", "in-tamil-nadu"), room = 1)
+        assertTrue(offer.needsMore)
+        assertFalse(offer.copy(room = 2).needsMore)
+    }
+
+    @Test
+    fun aDownloadDoesNotHideThatAnotherRegionIsMissing() {
+        for (status in listOf(RegionDownloadStatus.QUEUED, RegionDownloadStatus.DOWNLOADING, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) {
+            val rest = answer(coast.copy(downloads = download("in-goa", status))) as MapDownloadPrompt.RouteOffer
+            assertEquals("$status", entries("in-karnataka"), rest.needed + rest.possible)
+        }
+    }
+
+    @Test
+    fun theRoutesOwnDownloadsShowAsProgressOnceNothingIsLeftToOffer() {
+        val both = coast.copy(downloads = download("in-goa", RegionDownloadStatus.DOWNLOADING) + download("in-karnataka", RegionDownloadStatus.QUEUED))
+        val shown = answer(both) as MapDownloadPrompt.InProgress
+        assertEquals("in-karnataka", shown.progress.regionId)
         assertTrue(shown.aboutRoute)
+        // Following a download needs no signal and no reminders.
+        assertEquals(shown, answer(both.copy(online = false, suggestMaps = false)))
+        assertEquals("in-goa", (answer(both.copy(hiddenProgressIds = setOf("in-karnataka"))) as MapDownloadPrompt.InProgress).progress.regionId)
+        assertEquals(MapDownloadPrompt.Hidden, answer(both.copy(hiddenProgressIds = setOf("in-goa", "in-karnataka"))))
 
-        val hidden = running.copy(hiddenProgressIds = setOf("in-goa"))
-        assertEquals(MapDownloadPrompt.Hidden, MapDownloadPromptPolicy.evaluate(hidden.copy(suggestMaps = false)))
-        // The running download already holds one of the two free slots.
-        val rest = routeOffer(hidden)
-        assertEquals(1, rest.entries.size)
-        assertFalse("in-goa" in (rest.entries + rest.leftOut).ids())
+        // The first region holds the last slot, so there is nothing to offer for the other one yet.
+        val last = coast.copy(downloads = download("in-goa", RegionDownloadStatus.DOWNLOADING), installedBuildDates = installed("de-berlin"), routeCheckedIds = setOf("de-berlin"))
+        assertEquals("in-goa", (answer(last) as MapDownloadPrompt.InProgress).progress.regionId)
+    }
 
-        val elsewhere = planned.copy(downloads = download("de-berlin", RegionDownloadStatus.DOWNLOADING))
-        assertTrue(MapDownloadPromptPolicy.evaluate(elsewhere) is MapDownloadPrompt.RouteOffer)
+    @Test
+    fun aStoppedDownloadForTheRouteIsOnlyMentionedWhileRemindersAreOn() {
+        val goa = planned(without(GeoPoint(15.70, 73.80), GeoPoint(15.00, 73.95)))
+        for (status in listOf(RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) {
+            val stopped = goa.copy(downloads = download("in-goa", status))
+            assertEquals("$status", "in-goa", (answer(stopped) as MapDownloadPrompt.InProgress).progress.regionId)
+            assertEquals("$status", MapDownloadPrompt.Hidden, answer(stopped.copy(suggestMaps = false)))
+        }
+    }
+
+    @Test
+    fun aDownloadThatOnlyTouchesTheRouteByItsBoxIsNotAboutIt() {
+        val offer = answer(hills)
+        for (status in listOf(RegionDownloadStatus.QUEUED, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) {
+            val puducherry = hills.copy(downloads = download("in-puducherry", status))
+            assertEquals("$status", hillStates, (answer(puducherry) as MapDownloadPrompt.RouteOffer).possible.toSet())
+            assertEquals("$status", MapDownloadPrompt.Hidden, answer(puducherry.copy(online = false)))
+        }
+        assertTrue(offer is MapDownloadPrompt.RouteOffer)
+    }
+
+    @Test
+    fun aRegionThatJustArrivedIsNeitherOfferedAgainNorReplacedByItsNeighbour() {
+        // Tamil Nadu holds this whole ride, and so do Karnataka's and Kerala's boxes.
+        val ride = planned(without(bengaluru, mysuru))
+        val loading = ride.copy(downloads = download("in-karnataka", RegionDownloadStatus.EXTRACTING))
+        assertTrue(answer(loading) is MapDownloadPrompt.InProgress)
+        // The download has left the list, but the region is not in the installed ones yet.
+        assertEquals(MapDownloadPrompt.Hidden, answer(ride.copy(comingIds = setOf("in-karnataka"))))
+        // It is installed now, but the route was last checked without it.
+        val arrived = ride.copy(comingIds = setOf("in-karnataka"), installedBuildDates = installed("in-karnataka"))
+        assertEquals(MapDownloadPrompt.Hidden, answer(arrived))
+        // Checked again with it, a gap that is left is real.
+        val rest = answer(arrived.copy(routeCheckedIds = setOf("in-karnataka"))) as MapDownloadPrompt.RouteOffer
+        assertFalse(entries("in-karnataka").single() in rest.needed + rest.possible)
+        assertEquals(1, rest.room)
+    }
+
+    @Test
+    fun aRegionThatJustArrivedIsNotOfferedForTheRidersPositionEither() {
+        assertEquals(MapDownloadPrompt.Hidden, answer(ready.copy(comingIds = setOf("de-berlin"))))
+        assertEquals(listOf("de-berlin"), offered(ready.copy(comingIds = setOf("in-goa"))))
     }
 
     @Test

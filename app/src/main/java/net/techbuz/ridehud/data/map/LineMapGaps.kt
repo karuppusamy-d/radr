@@ -8,40 +8,51 @@ import kotlin.math.ceil
 // A stretch of the line without an offline map, measured along the line. The samples are evenly spaced points on it.
 data class MapGap(val fromMeters: Double, val toMeters: Double, val samples: List<GeoPoint>)
 
+// [needed] regions are the only likely ones for some stretch. For the rest of the gaps only the rider knows which of the [possible] ones the line runs through.
+data class RegionsForGaps(val needed: List<RegionCatalogEntry>, val possible: List<RegionCatalogEntry>)
+
 // Which parts of a line have no offline map, and which regions would cover them.
 class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMeters: Double, private val shortestMeters: Double) {
     private val samples = gaps.flatMap { it.samples }
 
-    fun touches(region: RegionCatalogEntry): Boolean = isReal(samples.count(region.bbox::contains))
-
-    // The fewest regions that cover the gaps, the most useful first. Pass only regions that are not installed, and name the ones already downloading in [onTheWay].
-    fun regionsToCover(regions: List<RegionCatalogEntry>, onTheWay: Set<String> = emptySet()): List<RegionCatalogEntry> {
-        // Neighbours' boxes overlap; the smallest one is the likeliest match.
-        val bySize = regions.filter(::touches).sortedBy { it.boxArea }
-        val open = samples.map { point -> likelyRegions(bySize.filter { it.bbox.contains(point) }) }
-            .filter { choices -> choices.isNotEmpty() && choices.none { it.regionId in onTheWay } }
-        val needs = open.distinct()
-        val picked = (0..needs.size).firstNotNullOfOrNull { room -> pick(needs, room) }.orEmpty().toMutableList()
-        fun addedBy(region: RegionCatalogEntry) = open.count { choices -> region in choices && picked.none { it != region && it in choices } }
-        // A region needed only for a sliver at a border is not worth a download.
-        while (true) picked -= picked.minByOrNull(::addedBy)?.takeUnless { isReal(addedBy(it)) } ?: break
-        return picked.sortedByDescending { region -> open.count { region in it } }
+    // Pass only regions without a map on the phone, and name the ones already downloading in [onTheWay].
+    fun regionsFor(regions: List<RegionCatalogEntry>, onTheWay: Set<String> = emptySet()): RegionsForGaps {
+        val choices = choicesAlong(regions)
+        val likely = choices.flatten().flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        val needed = likely.filter { region -> choices.stretches { it.singleOrNull() == region }.isNotEmpty() }
+        val covered = onTheWay + needed.map { it.regionId }
+        // The boxes of neighbours overlap, so they cannot tell which region this stretch is in.
+        val unclear = choices.stretches { here -> here.isNotEmpty() && here.none { it.regionId in covered } }.flatten().flatten().toSet()
+        return RegionsForGaps(needed.filter { it.regionId !in onTheWay }, likely.filter { it in unclear })
     }
+
+    // The regions that may really cover a part of the gaps, and not only with an empty corner of their box.
+    fun likelyRegions(regions: List<RegionCatalogEntry>): List<RegionCatalogEntry> {
+        val choices = choicesAlong(regions).flatten()
+        return regions.filter { region -> isReal(choices.count { region in it }) }
+    }
+
+    // For each sample of each gap, the regions it may be in.
+    private fun choicesAlong(regions: List<RegionCatalogEntry>): List<List<List<RegionCatalogEntry>>> {
+        val useful = regions.filter { region -> isReal(samples.count(region.bbox::contains)) }.sortedBy { it.boxArea }
+        return gaps.map { gap -> gap.samples.map { point -> withoutScattered(useful.filter { it.bbox.contains(point) }) } }
+    }
+
+    private fun List<List<List<RegionCatalogEntry>>>.stretches(test: (List<RegionCatalogEntry>) -> Boolean): List<List<List<RegionCatalogEntry>>> =
+        flatMap { gap ->
+            val runs = arrayListOf(ArrayList<List<RegionCatalogEntry>>())
+            gap.forEach { if (test(it)) runs.last() += it else runs += ArrayList<List<RegionCatalogEntry>>() }
+            runs.filter { isReal(it.size) }
+        }
 
     private fun isReal(sampleCount: Int): Boolean = sampleCount > 0 && sampleCount * stepMeters >= shortestMeters
 
-    // Branching on the point with the fewest choices settles most regions without trying alternatives.
-    private fun pick(needs: List<List<RegionCatalogEntry>>, room: Int): List<RegionCatalogEntry>? {
-        val tightest = needs.minByOrNull { it.size } ?: return emptyList()
-        if (room == 0) return null
-        return tightest.firstNotNullOfOrNull { region -> pick(needs.filter { region !in it }, room - 1)?.plus(region) }
-    }
-
     // A small pack in a big box is a few scattered places, like Puducherry, and would leave most of the gap open.
-    private fun likelyRegions(here: List<RegionCatalogEntry>): List<RegionCatalogEntry> = here.filterNot { region ->
+    private fun withoutScattered(here: List<RegionCatalogEntry>): List<RegionCatalogEntry> = here.filterNot { region ->
         // The catalog may leave a size out, which says nothing about the pack.
-        region.resolvedDownloadBytes > 0 &&
-            here.any { it.resolvedDownloadBytes > region.resolvedDownloadBytes && it.density > SCATTERED_RATIO * region.density }
+        region.resolvedDownloadBytes > 0 && here.any {
+            it.boxArea > 0 && it.resolvedDownloadBytes >= SCATTERED_BYTES_RATIO * region.resolvedDownloadBytes && it.density > SCATTERED_DENSITY_RATIO * region.density
+        }
     }
 
     private val RegionCatalogEntry.boxArea: Double get() = (bbox.maxLon - bbox.minLon) * (bbox.maxLat - bbox.minLat)
@@ -50,10 +61,13 @@ class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMe
     companion object {
         private const val STEP_M = 2_000.0
 
-        // Packs reach past their border, so anything shorter is an edge and not a part of the ride without a map.
+        // Packs reach past their border, so anything shorter is an edge and not a part of the ride without a map. Between two samples up to 6 km can go unseen.
         private const val SHORTEST_GAP_M = 5_000.0
         private const val MIN_STEPS = 10
-        private const val SCATTERED_RATIO = 4.0
+        private const val SCATTERED_DENSITY_RATIO = 4.0
+
+        // A city pack is dense too, but not much bigger than the thinly mapped state around it.
+        private const val SCATTERED_BYTES_RATIO = 3
 
         // Blocking when [isCovered] reads map files. It is called once per sample, so it can also throw to cancel.
         fun along(line: List<GeoPoint>, isCovered: (GeoPoint) -> Boolean): LineMapGaps {

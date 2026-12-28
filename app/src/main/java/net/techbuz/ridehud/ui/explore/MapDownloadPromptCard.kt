@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,8 +97,7 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
             if (single != null) stringResource(R.string.map_prompt_offer_title_single, single.displayName)
             else stringResource(R.string.map_prompt_offer_title_multiple),
         )
-        // Large text or many matches must not push the buttons off the screen.
-        Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ScrollingBody {
             CardBody(stringResource(R.string.map_prompt_offer_body))
             if (single != null) {
                 CardBody(sizeLine(context, single))
@@ -119,23 +121,42 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
 @Composable
 private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Boolean, actions: MapPromptActions) {
     val context = LocalContext.current
+    val rows = offer.needed + offer.possible
+    val choosing = offer.possible.isNotEmpty()
+    var ticked by rememberSaveable(rows.map { it.regionId }, offer.room) { mutableStateOf(offer.needed.take(offer.room).map { it.regionId }) }
+    val picked = rows.filter { it.regionId in ticked }
     BottomCard {
         CardTitle(stringResource(R.string.map_prompt_route_title), actions.onClose)
-        Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CardBody(stringResource(R.string.map_prompt_route_body))
-            offer.entries.forEach { entry ->
-                Column {
-                    Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    CardBody(sizeLine(context, entry))
+        ScrollingBody {
+            CardBody(stringResource(if (choosing) R.string.map_prompt_route_choose else R.string.map_prompt_route_body))
+            if (choosing) {
+                if (offer.needsMore) CardBody(stringResource(R.string.map_prompt_route_needs_more))
+                if (offer.room < rows.size) CardBody(pluralStringResource(R.plurals.map_prompt_route_room, offer.room, offer.room))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rows.forEach { entry ->
+                        val selected = entry in picked
+                        RegionChoice(entry, selected, many = true, enabled = selected || picked.size < offer.room, onSelect = {
+                            ticked = if (selected) ticked - entry.regionId else ticked + entry.regionId
+                        })
+                    }
                 }
+            } else {
+                picked.forEach { entry ->
+                    Column {
+                        Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        CardBody(sizeLine(context, entry))
+                    }
+                }
+                if (offer.needsMore) CardBody(noRoomLine(context, rows - picked.toSet()))
             }
-            if (offer.leftOut.isNotEmpty()) CardBody(noRoomLine(context, offer.leftOut))
         }
-        Button(onClick = { actions.onDownload(offer.entries) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            val count = offer.entries.size
+        Button(onClick = { actions.onDownload(picked) }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             ButtonLabel(
-                offer.entries.singleOrNull()?.let { stringResource(R.string.map_prompt_action_download_region, it.displayName) }
-                    ?: pluralStringResource(R.plurals.map_prompt_action_download_regions, count, count),
+                when (picked.size) {
+                    0 -> stringResource(R.string.map_prompt_action_choose_region)
+                    1 -> stringResource(R.string.map_prompt_action_download_region, picked.single().displayName)
+                    else -> pluralStringResource(R.plurals.map_prompt_action_download_regions, picked.size, picked.size)
+                },
             )
         }
         if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
@@ -144,24 +165,27 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
 }
 
 @Composable
-private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect: () -> Unit) {
+private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect: () -> Unit, many: Boolean = false, enabled: Boolean = true) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-        contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
+        contentColor = (if (selected) scheme.onSecondaryContainer else scheme.onSurface).let { if (enabled) it else it.copy(alpha = 0.6f) },
         border = if (selected) BorderStroke(1.dp, scheme.primary) else null,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .then(
+                    if (many) Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })
+                    else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RadioButton(selected = selected, onClick = null)
+            if (many) Checkbox(checked = selected, onCheckedChange = null, enabled = enabled) else RadioButton(selected = selected, onClick = null)
             Column {
                 Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(sizeLine(context, entry), style = MaterialTheme.typography.bodySmall)
@@ -170,12 +194,18 @@ private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect:
     }
 }
 
+// Large text or many regions must not push the buttons off the screen.
+@Composable
+private fun ColumnScope.ScrollingBody(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+
 @Composable
 private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptActions) {
     val context = LocalContext.current
     val freeRegionQuota = limit.freeRegionQuota
     val hasPlans = actions.onOpenPlans != null
     val body = when {
+        limit.aboutRoute && limit.routeNeeds.isEmpty() -> stringResource(R.string.map_prompt_route_needs_more)
         limit.aboutRoute -> noRoomLine(context, limit.routeNeeds)
         freeRegionQuota == 2 && hasPlans -> stringResource(R.string.map_prompt_limit_body_two_with_pro)
         freeRegionQuota == 2 -> stringResource(R.string.map_prompt_limit_body_two)
@@ -184,7 +214,7 @@ private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptA
     }
     BottomCard {
         CardTitle(stringResource(if (limit.aboutRoute) R.string.map_prompt_route_title else R.string.map_prompt_limit_title), actions.onClose)
-        CardBody(body)
+        ScrollingBody { CardBody(body) }
         FitRow {
             Button(onClick = actions.onManageMaps, contentPadding = FitButtonPadding) {
                 ButtonLabel(stringResource(R.string.map_prompt_action_manage_maps))
