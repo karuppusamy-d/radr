@@ -351,7 +351,7 @@ internal class GroupRideRepository(
     }
 
     // Sends now what waits for a signal, such as a ride that could not be created. The phone also does it by itself.
-    // A refusal that came while this waited is the answer, and what was stored behind it has been tried by then.
+    // A refusal that came while this waited is the answer, and the phone goes on by itself with what is stored behind it.
     suspend fun retry(): RideResult<Unit> = commanding({ _, settled -> settled.why != null }) { place ->
         // The caller hears a refusal, so the state need not say it as well.
         flush(place).also { if (it?.isOpen == false) clearRefusal() }
@@ -602,7 +602,10 @@ internal class GroupRideRepository(
     // For the commands that are stored. Their bytes build on the ones before, so they cannot wait in line behind them.
     private suspend fun whyNotLeading(place: Bytes): RideFailure? {
         val before = rideAt(place)?.outbox?.lastOrNull { it.kind != RideCommand.Kind.OWN_STATE }
-        if (before != null) flush(place, before)?.takeIf { it.isOpen }?.let { return RideFailure.NotStored(it) }
+        val why = before?.let { flush(place, it) }
+        if (why?.isOpen == true) return RideFailure.NotStored(why)
+        // The caller asked for something else, so the answer cannot say it.
+        if (why != null) showRefusal(place, why)
         if (rideAt(place) == null) return RideFailure.Gone
         if (rideAt(place)?.role != RideRole.LEADER) return RideFailure.NotLeader
         return whyNoKey(place)
@@ -679,7 +682,7 @@ internal class GroupRideRepository(
             if (command.kind != RideCommand.Kind.OWN_STATE && (why == null || !command.waitsAfter(why))) {
                 if (why != null && command != last) {
                     refused = refused ?: why
-                    locked { if (liveAt(place) != null) publish(model.value.copy(refusal = why)) }
+                    showRefusal(place, why)
                 }
                 // Only now, or a call in between would clear a refusal that nobody has seen.
                 settled = settled + Settled(command.kind, command.member, why)
@@ -784,6 +787,8 @@ internal class GroupRideRepository(
     }
 
     private suspend fun reconnect() = locked { publish(model.value.copy(connection = model.value.connection + 1)) }
+
+    private suspend fun showRefusal(place: Bytes, why: RideFailure) = locked { if (liveAt(place) != null) publish(model.value.copy(refusal = why)) }
 
     private suspend fun clearRefusal() = locked { if (model.value.live != null) publish(model.value.copy(refusal = null)) }
 

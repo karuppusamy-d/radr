@@ -1545,6 +1545,13 @@ class GroupRideRepositoryTest {
         assertNull(nila.inRide.refusal)
         assertFalse(nila.inRide.isSending)
 
+        // Another command sends it on its way, and answers only for itself.
+        acceptLater()
+        nila.rides.accept(1)
+        nila.radio.hasSignal = true
+        nila.rides.makeNewLink().isDone()
+        assertEquals(RideFailure.RideFull, nila.inRide.refusal)
+
         meera.loseSignal()
         meera.rides.create((meera.rides.plan(HILLS) as RidePlan.Ready).ride, "Hills", "Meera")
         server.refuseWith = { request -> FakeRideServer.Refused(403, "SUBSCRIPTION_REQUIRED").takeIf { request.command == "POST " } }
