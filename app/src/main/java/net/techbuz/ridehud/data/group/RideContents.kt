@@ -1,6 +1,7 @@
 package net.techbuz.ridehud.data.group
 
 import com.google.crypto.tink.util.Bytes
+import net.techbuz.ridehud.data.storage.cleanLine
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 
@@ -125,6 +126,19 @@ internal fun isValidName(name: String, maxChars: Int): Boolean {
         }
     }
     return visible
+}
+
+// What a rider typed, or a map called a place, as a name that every phone accepts. Null when nothing visible is left.
+internal fun cleanName(text: String, maxChars: Int): String? {
+    val clean = StringBuilder()
+    text.codePoints().forEach { char ->
+        // A letter in front, because [isValidName] also refuses a name with nothing to see in it.
+        val alone = String(Character.toChars(char))
+        clean.append(if (isValidName("x$alone", 2)) alone else " ")
+    }
+    val line = clean.toString().cleanLine(Int.MAX_VALUE)
+    val end = if (line.codePointCount(0, line.length) > maxChars) line.offsetByCodePoints(0, maxChars) else line.length
+    return line.substring(0, end).trim().takeIf { isValidName(it, maxChars) }
 }
 
 private fun isBlank(char: Int) = char in BLANK_IN_NAMES || Character.getType(char).toByte() == Character.SPACE_SEPARATOR

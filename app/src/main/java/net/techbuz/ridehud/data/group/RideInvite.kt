@@ -48,6 +48,9 @@ internal class RideInvite private constructor(val rideId: RideId, val secret: Ri
     }
 
     companion object {
+        // Printed QR codes hold it, so it must stay in use.
+        const val HOST = "ridehud.techbuz.net"
+
         fun create(rideId: RideId) = RideInvite(rideId, RideSecret.randomKey())
 
         // Null when the secret is not 32 bytes long.

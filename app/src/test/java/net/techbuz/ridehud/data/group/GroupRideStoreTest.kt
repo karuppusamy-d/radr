@@ -76,7 +76,7 @@ class GroupRideStoreTest {
     private val checkIn = checkNotNull(keys.sealItem(RideItemKind.CHECKIN, byteArrayOf(3), member = 3))
 
     private val waiting = GroupRide(
-        rideId, RideRole.RIDER, pair, invite.secret, RidePreview("Sunday hills", "Nila", 24_310, 1),
+        rideId, "firebase:demo:rider", RideClock(1_000, 900, 50, 3), RideRole.RIDER, pair, invite.secret, RidePreview("Sunday hills", "Nila", 24_310, 1),
         joinRequest = RideSecret(checkNotNull(invite.sealJoinRequest(JoinRequest("Ravi", pair.publicKey)))),
     )
     private val riding = waiting.copy(
@@ -89,7 +89,12 @@ class GroupRideStoreTest {
         route = HeldRoute(2, RideSecret(route.bytes)),
         serverState = RideServerState(RidePhase.RIDING, false, 1, 1, 5, 9, null),
         members = listOf(RideServerMember(3, RideRole.SWEEP, RideMemberState.STARTED, 4)),
+        outbox = listOf(
+            RideCommand.accept(4, 1, byteArrayOf(1), Roster(route.key, listOf(RosterRider(3, "Ravi", pair.publicKey))), byteArrayOf(2)),
+            RideCommand.newLink(RideInvite.create(rideId), byteArrayOf(3)), RideCommand.route, RideCommand.ownState(RideMemberState.ARRIVED),
+        ),
     )
+    private val errands = RideErrand.Kind.entries.map { RideErrand(it, rideId, "firebase:demo:rider", RideClock(null, 900, 50, 3)) }
 
     private fun assertSame(expected: GroupRide, stored: StoredRide) = assertEquals(expected, (stored as StoredRide.Loaded).ride)
 
@@ -136,6 +141,34 @@ class GroupRideStoreTest {
         assertNull(keystore.key)
         assertEquals(StoredRide.None, store().load())
         assertTrue(store().delete())
+    }
+
+    @Test
+    fun errandsOutliveTheRideTheyAreAbout() = runTest {
+        assertEquals(emptyList<RideErrand>(), store().loadErrands())
+        store().save(riding)
+        assertTrue(store().saveErrands(errands))
+        assertTrue(store().delete())
+        assertNull(keystore.key)
+        assertEquals(listOf(GroupRideStore.ERRANDS_FILE), dir.list()?.toList())
+        store().save(waiting)
+        // A broken Keystore must not keep a rider in the ride they left.
+        keystore.failure = ProviderException()
+        assertEquals(errands, store().loadErrands())
+        keystore.failure = null
+        assertTrue(store().saveErrands(emptyList()))
+        assertSame(waiting, store().load())
+        assertTrue(store().delete())
+        assertFalse(dir.exists())
+    }
+
+    @Test
+    fun damagedErrandsAreNone() = runTest {
+        store().saveErrands(errands)
+        File(dir, GroupRideStore.ERRANDS_FILE).writeText("[{}")
+        assertEquals(emptyList<RideErrand>(), store().loadErrands())
+        assertTrue(store().saveErrands(errands))
+        assertEquals(errands, store().loadErrands())
     }
 
     @Test

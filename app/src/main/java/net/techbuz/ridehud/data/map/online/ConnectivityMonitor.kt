@@ -26,10 +26,14 @@ class ConnectivityMonitor(context: Context) {
             }
         }
         // No callback arrives while there is no network at all, so report the starting state first.
-        trySend(manager.getNetworkCapabilities(manager.activeNetwork)?.toState() ?: NetworkState())
+        trySend(current())
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.conflate().distinctUntilChanged()
+
+    fun isOnline(): Boolean = current().online
+
+    private fun current() = manager.getNetworkCapabilities(manager.activeNetwork)?.toState() ?: NetworkState()
 
     // Validated means the system reached the internet, which a captive hotspot does not offer.
     private fun NetworkCapabilities.toState() = NetworkState(

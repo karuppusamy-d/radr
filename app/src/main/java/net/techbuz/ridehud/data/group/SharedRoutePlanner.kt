@@ -30,6 +30,15 @@ internal data class SharedTrip(
     // Null when the leader has to pick one.
     val defaultMeetingPoint: RouteStop? get() = listOfNotNull(start, stops.firstOrNull()).firstOrNull { it.point !in ownPositions }
 
+    // Riders are already at the meeting point when the ride starts. When it is a stop, the way to it is not part of the ride either.
+    fun stopsFrom(meetingPoint: RouteStop): List<RouteStop> {
+        val index = stops.indexOfFirst { it.isAt(meetingPoint) }
+        // A round trip passes its start again later, and the stops before that still belong to it.
+        return if (index > 0 && start?.isAt(meetingPoint) == true) stops else stops.drop(index + 1)
+    }
+
+    private fun RouteStop.isAt(other: RouteStop) = samePlace(point, label, other.point, other.label)
+
     override fun toString(): String = "SharedTrip(${stops.size} stops)"
 }
 
@@ -58,9 +67,7 @@ internal class SharedRoutePlanner(
     private val routing = routing.onPhoneOnly()
 
     suspend fun plan(trip: SharedTrip, meetingPoint: RouteStop? = trip.defaultMeetingPoint): SharedRoutePlan {
-        // Riders are already there when the ride starts.
-        val isAtFirstStop = meetingPoint != null && trip.stops.firstOrNull()?.let { samePlace(it.point, it.label, meetingPoint.point, meetingPoint.label) } == true
-        val stops = if (isAtFirstStop) trip.stops.drop(1) else trip.stops
+        val stops = if (meetingPoint == null) trip.stops else trip.stopsFrom(meetingPoint)
         val places = (listOfNotNull(meetingPoint) + stops + trip.destination).map { it.point }
         // Comes first, because a meeting point would not help such a trip.
         if (places.any { it in trip.ownPositions }) return SharedRoutePlan.UsesOwnPosition

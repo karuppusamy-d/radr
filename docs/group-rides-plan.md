@@ -1,6 +1,6 @@
 # Group rides: plan
 
-Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); the keys, encrypted formats and storage on the phone (pull request 2), not used by any screen yet, described in [group-rides-encryption.md](group-rides-encryption.md); and planning and packing the shared route (pull request 3), also without a screen, described in [group-rides-route.md](group-rides-route.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
+Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); the keys, encrypted formats and storage on the phone (pull request 2), not used by any screen yet, described in [group-rides-encryption.md](group-rides-encryption.md); planning and packing the shared route (pull request 3), also without a screen, described in [group-rides-route.md](group-rides-route.md); and the phone's connection to a ride (pull request 4a), off by default and without a screen, described in [group-rides-connection.md](group-rides-connection.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
 
 A small group that already knows each other rides the same route. Each rider sees who is together, who has dropped back and whose position is old. Riders share their live position with the group only, only during the ride, and only after they tap Start riding.
 
@@ -329,7 +329,8 @@ Before phase 2 is released: update the privacy policy and Play data safety form,
 | 1 | `RideRoom`: create, preview, join, accept, remove, leave, take over, end, expiry, events. Off by default. | 1 |
 | 2 | Keys, key boxes, encrypted items, `GroupRideStore`, backup rules, test vectors | 1 |
 | 3 | Route source, planning on the phone only, meeting point, route package | 1 |
-| 4 | Create, invite, join, accept, lobby, take over, App Links, invite page | 1 |
+| 4a | The phone's connection: requests, live events, storing and repeating commands, leaving without signal, the switch in the app | 1 |
+| 4b | Screens to create, invite, join, accept, wait in the lobby and take over; App Links; invite page | 1 |
 | 5 | Regroup stops, check-in, reroute through them, return to the shared line, the line while riding. Release behind the server switch. | 1 |
 | 6 | Position record format with test vectors, position records in `RideRoom` | 2 |
 | 7 | `GroupProgress`, freshness, sending and receiving in `NavigationService`, notification | 2 |

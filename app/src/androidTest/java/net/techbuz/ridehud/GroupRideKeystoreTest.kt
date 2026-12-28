@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import net.techbuz.ridehud.data.group.GroupRide
 import net.techbuz.ridehud.data.group.GroupRideStore
+import net.techbuz.ridehud.data.group.RideClock
 import net.techbuz.ridehud.data.group.RideId
 import net.techbuz.ridehud.data.group.RideKeys
 import net.techbuz.ridehud.data.group.RideRole
@@ -25,7 +26,7 @@ class GroupRideKeystoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(File(context.filesDir, GroupRideStore.DIR_NAME), GroupRideStore.RIDE_FILE)
         val id = RideId.random()
-        val ride = GroupRide(id, RideRole.LEADER, RiderKeyPair.generate(), RideSecret.randomKey(), keys = RideKeys.create(id))
+        val ride = GroupRide(id, "account", RideClock(null, 0, 0, 0), RideRole.LEADER, RiderKeyPair.generate(), RideSecret.randomKey(), keys = RideKeys.create(id))
 
         assertTrue(GroupRideStore(context).save(ride))
         assertEquals(ride, (GroupRideStore(context).load() as StoredRide.Loaded).ride)
