@@ -37,7 +37,7 @@ When the server has created the ride, the invite page opens with a QR code, Send
 2. `GroupRideViewModel` waits until the stored ride has been read and then opens the invite. It works the same for an app that was closed and one that is open, and the safety notice of a first start comes first.
 3. The page shows the ride name, the leader, the length, the free places and the consent. Ask to join leads to the waiting page with Cancel request, and from there to the group page once the leader has let the rider in.
 
-If the rider has to sign in, the page says so and is there again afterwards. An invite to the ride the phone is in opens that ride. An invite to another ride changes nothing and offers Open my ride. Back on an invite drops only the invite and shows the form that was open before it. A request that is cancelled before it could be sent leaves nothing behind. The phone knows both by itself, so they are said without a signal. Every other reason has its own sentence.
+If the rider has to sign in, the page says so and is there again afterwards. An invite to the ride the phone is in opens that ride. An invite to another ride changes nothing and offers Open my ride. The phone knows both by itself, so they are said without a signal. Every other reason has its own sentence. Back on an invite drops only the invite and shows the form that was open before it. A request that is cancelled before it could be sent leaves nothing behind.
 
 **Where the link can go.** The link is kept only in memory. No page saves a name, a place or the link in saved instance state, `toString()` of the classes that hold them says nothing about them, and a copied link is marked as sensitive. If Android ends the app before the rider has asked to join, the rider opens the link again. Outside the app's control are the browser history when the link opens in a browser, the app the link was sent with, and what Android itself notes about a link that is opened.
 
@@ -90,6 +90,8 @@ Nothing of the group covers the map of a rider who sets off, and nothing opens b
 **Once and not at every traffic light.** An invite, a form or an ending opens by itself at one halt only. When the rider sets off again it closes without a line, is not dismissed, and from then on waits on the card of the map and in the ride menu until the rider taps it. A new invite, a new refusal and a new ending are news and may open once themselves.
 
 **Without a position.** After 30 seconds without one, such as in a tunnel, the directions report a speed of 0 and the state `GPS_UNAVAILABLE`, and the last position of the phone is too old to count. `riderSpeedKmh` therefore reads it as unknown. During directions unknown is never a halt. Without directions it changes nothing: a rider who had stopped stays at a halt, and one who was moving is not at one before the next position. A position that is off by more than 100 m counts as unknown too, because Android reports a speed of 0 for positions without a speed.
+
+**While the app is hidden** nothing opens, or a page could use up its one opening behind a dark screen. `RiderMotionEffect` tells the view model when the window is gone. During directions the 5 seconds start again when the rider comes back.
 
 A rider who is in the settings on the way from a group page hears nothing and keeps that page. The group page closes when they come back while locked.
 

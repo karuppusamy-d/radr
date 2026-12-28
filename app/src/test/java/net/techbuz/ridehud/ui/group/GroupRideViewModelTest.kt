@@ -606,6 +606,56 @@ class GroupRideViewModelTest {
     }
 
     @Test
+    fun `an ending behind a dark screen is not used up`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        letIn(joel)
+        joel.model.back()
+        joel.halt()
+        joel.model.onHidden()
+        nila.model.endForEveryone()
+        party.later(60_000)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.setOff()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.halt()
+        assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `a halt that began before the screen went dark does not count on`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        letIn(joel)
+        joel.setOff()
+        nila.model.endForEveryone()
+        party.settle()
+        joel.ride(0)
+        joel.model.onHidden()
+        party.later(60_000)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.ride(0)
+        assertEquals("the rider may have just stopped", GroupScreen.NONE, joel.screen)
+        party.later(RiderHalt.MIN_STILL_MS)
+        assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `at home a page opens as soon as the app is back`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.atHome()
+        letIn(joel)
+        joel.model.back()
+        joel.model.onHidden()
+        nila.model.endForEveryone()
+        party.settle()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.atHome()
+        assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
     fun `a refusal and a second ending are news, and come back once more`() = ridesTest {
         nila.createRide()
         val joel = Screens("Joel")

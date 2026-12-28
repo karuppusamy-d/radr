@@ -1,5 +1,13 @@
 package net.techbuz.ridehud.ui.group
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.domain.navigation.LocationFix
@@ -39,6 +47,16 @@ internal data class RiderMotion(
     // False for a passenger, and for a rider who has switched the lock off.
     val canLock: Boolean,
 )
+
+// Reports how the rider moves while the window is visible, and once when it no longer is.
+@Composable
+internal fun RiderMotionEffect(motion: RiderMotion, onMotion: (RiderMotion) -> Unit, onHidden: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val hidden by rememberUpdatedState(onHidden)
+    // Again at each return to the window, also with the same motion.
+    LaunchedEffect(lifecycle, motion) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { onMotion(motion) } }
+    LifecycleStartEffect(Unit) { onStopOrDispose { hidden() } }
+}
 
 // Null when the phone does not know. The directions themselves say 0 then, which is not a halt.
 internal fun riderSpeedKmh(tick: NavTickPayload?, hasDirections: Boolean, fix: LocationFix?, nowEpochMs: Long): Int? {

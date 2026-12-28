@@ -79,6 +79,8 @@ class GroupRideViewModel internal constructor(
     private var halting: Job? = null
     private var isLocked = false
     private var canLock = true
+    private var hasDirections = false
+    private var isVisible = false
 
     // Nothing opens before the app has said how the rider moves, because it could open over the map of a ride that already goes on.
     private val knowsMotion = CompletableDeferred<Unit>()
@@ -181,11 +183,20 @@ class GroupRideViewModel internal constructor(
         val setsOff = motion.isLocked && !isLocked
         isLocked = motion.isLocked
         canLock = motion.canLock
+        hasDirections = motion.hasDirections
+        isVisible = true
         halt.onSpeed(motion.speedKmh, motion.hasDirections, now())
         // A rider in the settings looks at no group page. Coming back from there closes it.
         if (setsOff && _ui.value.screen != GroupScreen.NONE) closeForRiding()
         openAtHalt()
         knowsMotion.complete(Unit)
+    }
+
+    // The screen is off or another app is in front. The last speed says nothing any more, and a page that opens now would be used up unseen.
+    internal fun onHidden() {
+        isVisible = false
+        halting?.cancel()
+        halt.onSpeed(null, hasDirections, now())
     }
 
     // A rider who sets off needs the map back. What they typed or opened stays, and is promised only if it will open by itself.
@@ -198,7 +209,7 @@ class GroupRideViewModel internal constructor(
     private fun openOrWait(line: GroupMessage) {
         val isOpen = _ui.value.isOpen
         when {
-            !isLocked && halt.msLeft(now()) == 0L -> openByItself()
+            isVisible && !isLocked && halt.msLeft(now()) == 0L -> openByItself()
             // A passenger, or a slow rider, already looks at the page.
             isOpen && !isLocked -> Unit
             else -> {
@@ -211,6 +222,7 @@ class GroupRideViewModel internal constructor(
 
     private fun openAtHalt() {
         halting?.cancel()
+        if (!isVisible) return
         halting = viewModelScope.launch {
             delay(halt.msLeft(now()) ?: return@launch)
             if (waits && !isLocked) openByItself()

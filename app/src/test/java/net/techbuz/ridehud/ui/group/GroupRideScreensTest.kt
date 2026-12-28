@@ -25,6 +25,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
@@ -98,6 +102,27 @@ class GroupRideScreensTest {
     private fun press(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
     private fun isShown(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun theMotionIsToldAgainWhenTheWindowIsBack() {
+        val window = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        var motion by mutableStateOf(RiderMotion(0, hasDirections = true, isLocked = false, canLock = true))
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides window) { RiderMotionEffect(motion, { calls += "${it.speedKmh}" }, { calls += "hidden" }) }
+        }
+        fun move(to: Lifecycle.State) = compose.runOnIdle { window.lifecycle.currentState = to }.also { compose.waitForIdle() }
+        move(Lifecycle.State.RESUMED)
+        move(Lifecycle.State.CREATED)
+        motion = motion.copy(speedKmh = 30)
+        compose.waitForIdle()
+        assertEquals("nothing while hidden", listOf("0", "hidden"), calls)
+        move(Lifecycle.State.STARTED)
+        move(Lifecycle.State.CREATED)
+        move(Lifecycle.State.RESUMED)
+        assertEquals("also with the same motion", listOf("0", "hidden", "30", "hidden", "30"), calls)
+    }
 
     @Test
     fun nothingIsShownWithoutTheFeature() {

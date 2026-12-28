@@ -97,6 +97,7 @@ import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
 import net.techbuz.ridehud.ui.group.GroupScreen
 import net.techbuz.ridehud.ui.group.RiderMotion
+import net.techbuz.ridehud.ui.group.RiderMotionEffect
 import net.techbuz.ridehud.ui.group.actions
 import net.techbuz.ridehud.ui.group.cardText
 import net.techbuz.ridehud.ui.group.menuText
@@ -1039,7 +1040,7 @@ fun RideHudApp(
         isLocked = groupLocked,
         canLock = settings.motionLockout && !(if (isNavigating) passengerUnlocked else groupPassenger),
     )
-    LaunchedEffect(groupMotion) { group.onMotion(groupMotion) }
+    RiderMotionEffect(groupMotion, group::onMotion, group::onHidden)
     if (shareChecks != null) {
         val groupRoute = (groupState as? GroupRideState.InRide)?.route as? GroupRouteState.Ready
         GroupRideScreens(

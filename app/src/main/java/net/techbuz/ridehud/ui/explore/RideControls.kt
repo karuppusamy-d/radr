@@ -1,7 +1,7 @@
 package net.techbuz.ridehud.ui.explore
 
-import androidx.annotation.StringRes
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
