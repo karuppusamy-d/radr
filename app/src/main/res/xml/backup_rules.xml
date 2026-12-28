@@ -7,4 +7,5 @@
 -->
 <full-backup-content>
     <exclude domain="file" path="datastore/ridehud_account.preferences_pb"/>
+    <exclude domain="file" path="group-ride"/>
 </full-backup-content>

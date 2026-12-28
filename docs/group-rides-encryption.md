@@ -1,0 +1,130 @@
+# Group rides: keys and encrypted formats
+
+This page gives every byte that phones in a group ride exchange or keep, so that it can be checked, or built again on another platform, without reading Kotlin. It describes pull request 2 of [the plan](group-rides-plan.md#encryption-and-keys). Nothing in the app uses it yet: the screens and the network code come later. [group-rides-server.md](group-rides-server.md) says how the encrypted fields travel.
+
+The code is in [`data/group/`](../app/src/main/java/net/techbuz/ridehud/data/group/), and all cryptography comes from [Google Tink](https://github.com/tink-crypto/tink-java) (`tink-android`, Apache 2.0). [`group-ride-vectors-v1.json`](../app/src/test/resources/group-ride-vectors-v1.json) holds an example of everything below. It was made by a separate implementation of this page with PyNaCl and pyca/cryptography, not by the app.
+
+## Building blocks
+
+| Name here | Algorithm |
+|---|---|
+| `HKDF(secret, use)` | HKDF-SHA256 (RFC 5869). Input key: `secret`, 32 bytes. Salt: the ride ID, 16 bytes. Info: the label of `use`. Output: 32 bytes. |
+| `AEAD(key, ad, content)` | XChaCha20-Poly1305 with a random 24-byte nonce. Output: nonce (24), ciphertext (as long as the content), tag (16). |
+| `HPKE(public key, info, content)` | RFC 9180, base mode, one message: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM. `info` as given, HPKE's own associated data empty. Output: encapsulated key (32), ciphertext, tag (16). |
+
+- Tink runs in raw mode, so no output has its 5-byte prefix.
+- Every secret is 32 random bytes from the system's secure random generator. Nonces and HPKE's one-time keys are made by Tink for each message, and the code offers no way to set them.
+- Numbers are big-endian and unsigned. Text is UTF-8. In links and JSON, bytes are base64url without padding, and a last character whose unused bits are not zero is refused.
+- Anything that does not decrypt, or does not have exactly the form on this page, is a failure without a reason. It never throws.
+
+### Labels
+
+A label is ASCII: `group-ride/v1`, one space, then the name in the tables below. The app's name is not part of any label. A change to any format here needs `v2`, and a new version in the link.
+
+### Associated data
+
+`AEAD` gets this as associated data and `HPKE` gets it as `info`, always built the same way:
+
+| Part | Bytes |
+|---|---|
+| Label of the purpose | varies |
+| Zero byte, which ends the label | 1 |
+| Ride ID | 16 |
+| Key number | 1 |
+| Member number | 1 |
+
+The purpose decides whether the last two are used. If not, they are 0:
+
+| Purpose | Key number | Member number |
+|---|---|---|
+| `preview`, `join request`, `route` | 0 | 0 |
+| `accept box`, `change box` | The key inside the box | The rider who gets the box |
+| `roster`, `invite`, `regroup` | The ride key it is encrypted with | 0 |
+| `checkin` | The ride key it is encrypted with | The rider it belongs to |
+
+A join request cannot name a member number, because the server gives it out afterwards. The key box and the roster bind it to the rider's public key instead.
+
+## Keys
+
+| Key | Where it comes from | Used for |
+|---|---|---|
+| Invite secret | Random, a new one for every link | Only as input for the next two |
+| Invite key | `HKDF(invite secret, "invite key")` | Preview, join requests, outer layer of an accept box |
+| Join token | `HKDF(invite secret, "join token")` | Sent to the server in `X-Ride-Join-Token`. The server keeps the SHA-256 of these 32 bytes. |
+| Rider key pair | Random X25519 key, one per phone and ride | Inner layer of key boxes |
+| Ride key, number 0 to 255 | Random | Only as input for the next two |
+| Box key | `HKDF(ride key, "box key")` | Outer layer of the box with the next ride key |
+| Item key | `HKDF(ride key, "item key")` | Roster, invite, regroup stop, check-ins |
+| Route key | Random, a new one for every uploaded package | The route package |
+
+The name `position key` is reserved for position records, which come with pull request 6. They will use `HKDF(ride key, "position key")`.
+
+## Invite link
+
+`https://<host>/j/1<ride ID, 22 characters>#<invite secret, 43 characters>`
+
+The `1` is the format version. A `2` to `9` in its place means a newer format, and the app says that it needs an update. Anything else is not an invite, including another host, a query, or extra characters. The scheme and host may be in capitals.
+
+## Key boxes
+
+Both kinds hold a 32-byte ride key in two layers and are 120 bytes long.
+
+| | Accept box | Change box |
+|---|---|---|
+| Made when | The leader lets a rider in | The leader removes a rider |
+| Holds | The current ride key | The next ride key, number + 1 |
+| Inner layer, 80 bytes | `HPKE(rider's public key, ad, ride key)` | The same |
+| Outer layer | `AEAD(invite key, ad, inner)` | `AEAD(box key of the previous ride key, ad, inner)` |
+| Purpose in `ad`, both layers | `accept box` | `change box` |
+
+Rules for opening:
+
+1. A phone without a ride key opens its lowest box as an accept box. The invite opens nothing after that, because many people may have the link.
+2. Every further box must be a change box with exactly the next number. Boxes with numbers the phone already has are skipped.
+3. At the first box that is missing or does not open, the phone keeps the keys it has so far and reports the number.
+4. The leader's phone makes a new key but starts to use it only when its own box comes back from the server. If it made two after a lost answer, this shows which one counts.
+
+## Contents
+
+These are the bytes inside `AEAD`. The first byte is the content version, 1. After the last field nothing may follow. A **name** is one byte for its length in UTF-8 bytes, then the text.
+
+| Content | Fields after the version, with sizes in bytes | Encrypted with |
+|---|---|---|
+| Join request | Public key (32), rider's name | Invite key |
+| Preview | Length in metres (4, at most 2,147,483,647), number of regroup stops (1), ride name, leader's name | Invite key |
+| Roster | Route key (32), number of riders (1, not 0), then for each rider: member number (1), public key (32), name. Member numbers go up, and none appears twice. | Item key |
+| Invite | Invite secret (32) | Item key |
+| Regroup stop, check-in | Not defined yet. Up to 984 bytes, which pull request 5 will describe, starting with a content version. | Item key |
+| Route package | Not defined yet. Up to 524,248 bytes, which pull request 3 will describe. | Route key |
+
+Names come from other phones, so both sides check them. A rider's name has 1 to 24 Unicode characters (code points) and a ride's name 1 to 40. Refused are control characters, line and paragraph separators, the controls that change the writing direction (U+202A to U+202E, U+2066 to U+2069), and names with nothing visible in them. Joiners are allowed, because Indian scripts and emoji need them.
+
+The server's 16,384 bytes hold a roster of at least 125 riders. A ride has 20 at a time, so the leader's phone must leave out riders who are gone before the list gets that long.
+
+A phone opens the roster, invite and regroup stop only with its newest key, or the server could bring back the roster from before a removal. Check-ins also open with an older key, because each rider's phone replaces its own one when it is online again.
+
+## What the phone keeps
+
+`GroupRideStore` keeps one ride in the folder `group-ride` of the app's private files:
+
+| File | Content |
+|---|---|
+| `ride.bin` | JSON with the ride ID, role, own number, private key, invite secret, the join request as it was sent, ride keys, roster, regroup stop, check-ins and the server's last state. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
+| `route-<SHA-256 of the file>` | The route package as the server has it, still encrypted with the route key |
+
+- The AES key is in the Android Keystore under `ridehud.group.ride.v1` and never leaves it.
+- `delete()` removes the folder and the Keystore key. Saving another ride replaces the old one with its route.
+- A damaged file, a file from another version and a lost Keystore key all give the same result, `Unreadable`, and leave the files alone. A damaged route costs only the route, which the phone can get again.
+- [`backup_rules.xml`](../app/src/main/res/xml/backup_rules.xml) and [`data_extraction_rules.xml`](../app/src/main/res/xml/data_extraction_rules.xml) keep the folder out of cloud backups and transfers to a new phone.
+- The classes that hold secrets, names or the ride ID do not print them, and no exception leaves the store, because errors of the JSON parser quote their input.
+
+## Known limits
+
+These follow from the approved plan and are listed for the outside review.
+
+- **The invite link is a trust anchor.** Someone who has the link and also controls the server can replace a guest's public key or give a guest a false ride key.
+- **A removed rider who controls the server** can forge the next change box, because they have the previous ride key. A server that works with them could also just hold back the key change.
+- **Old data under the same key.** The server can show an earlier version of an item if the ride key has not changed since. To riders this looks like a delay.
+- **Riders are not told apart by keys.** Any accepted rider has the ride key, so with the server's help they could write another rider's check-in or a roster.
+- **Lengths are visible.** The server sees how long each encrypted field is, and so roughly how long a name is and how many riders the roster has. Pull request 5 should give all check-ins the same length.
+- **No forward secrecy inside a ride.** Whoever gets a phone's private key and the server's boxes can open all ride keys that the phone had. Both are deleted when the ride ends.

@@ -1,0 +1,147 @@
+package net.techbuz.ridehud.data.group
+
+import com.google.crypto.tink.util.Bytes
+import java.nio.BufferUnderflowException
+import java.nio.ByteBuffer
+
+// What is inside the encrypted fields. Another phone wrote it, so decoding checks everything and answers null instead of throwing.
+private const val CONTENT_VERSION: Byte = 1
+private const val PUBLIC_KEY_BYTES = 32
+
+internal const val MAX_RIDER_NAME_CHARS = 24
+internal const val MAX_RIDE_NAME_CHARS = 40
+
+internal data class JoinRequest(val name: String, val publicKey: Bytes) {
+    override fun toString(): String = "JoinRequest"
+
+    fun encode(): ByteArray? {
+        if (publicKey.size() != PUBLIC_KEY_BYTES) return null
+        return content(publicKey.toByteArray(), encodeName(name, MAX_RIDER_NAME_CHARS) ?: return null)
+    }
+
+    companion object {
+        fun decode(bytes: ByteArray): JoinRequest? = readContent(bytes) {
+            val publicKey = Bytes.copyFrom(take(PUBLIC_KEY_BYTES))
+            JoinRequest(readName(MAX_RIDER_NAME_CHARS) ?: return null, publicKey)
+        }
+    }
+}
+
+// What a guest sees before the leader lets them in.
+internal data class RidePreview(val rideName: String, val leaderName: String, val lengthMeters: Int, val regroupStops: Int) {
+    override fun toString(): String = "RidePreview"
+
+    fun encode(): ByteArray? {
+        if (lengthMeters < 0 || regroupStops !in 0..0xFF) return null
+        return content(
+            ByteBuffer.allocate(5).putInt(lengthMeters).put(regroupStops.toByte()).array(),
+            encodeName(rideName, MAX_RIDE_NAME_CHARS) ?: return null,
+            encodeName(leaderName, MAX_RIDER_NAME_CHARS) ?: return null,
+        )
+    }
+
+    companion object {
+        fun decode(bytes: ByteArray): RidePreview? = readContent(bytes) {
+            val lengthMeters = getInt()
+            if (lengthMeters < 0) return null
+            val regroupStops = readByte()
+            RidePreview(
+                rideName = readName(MAX_RIDE_NAME_CHARS) ?: return null,
+                leaderName = readName(MAX_RIDER_NAME_CHARS) ?: return null,
+                lengthMeters = lengthMeters,
+                regroupStops = regroupStops,
+            )
+        }
+    }
+}
+
+internal data class RosterRider(val number: Int, val name: String, val publicKey: Bytes) {
+    override fun toString(): String = "RosterRider($number)"
+}
+
+internal data class Roster(val routeKey: RideSecret, val riders: List<RosterRider>) {
+    override fun toString(): String = "Roster(${riders.size} riders)"
+
+    // Null when a name, key or number is not allowed. Riders go in order of their numbers.
+    fun encode(): ByteArray? {
+        val sorted = riders.sortedBy { it.number }
+        if (sorted.size !in 1..0xFF || routeKey.size != RideSecret.KEY_BYTES) return null
+        if (sorted.zipWithNext().any { (a, b) -> a.number == b.number }) return null
+        val entries = sorted.map { rider ->
+            if (rider.number !in 0..RideServerLimits.MAX_NUMBER || rider.publicKey.size() != PUBLIC_KEY_BYTES) return null
+            val name = encodeName(rider.name, MAX_RIDER_NAME_CHARS) ?: return null
+            byteArrayOf(rider.number.toByte()) + rider.publicKey.toByteArray() + name
+        }
+        return content(routeKey.toByteArray(), byteArrayOf(sorted.size.toByte()), *entries.toTypedArray())
+    }
+
+    companion object {
+        fun decode(bytes: ByteArray): Roster? = readContent(bytes) {
+            val routeKey = RideSecret(take(RideSecret.KEY_BYTES))
+            val count = readByte()
+            if (count == 0) return null
+            var last = -1
+            val riders = List(count) {
+                val number = readByte()
+                if (number <= last) return null
+                last = number
+                val publicKey = Bytes.copyFrom(take(PUBLIC_KEY_BYTES))
+                RosterRider(number, readName(MAX_RIDER_NAME_CHARS) ?: return null, publicKey)
+            }
+            Roster(routeKey, riders)
+        }
+    }
+}
+
+internal object InviteContent {
+    fun encode(secret: RideSecret): ByteArray = content(secret.toByteArray())
+
+    fun decode(bytes: ByteArray): RideSecret? = readContent(bytes) { RideSecret(take(RideSecret.KEY_BYTES)) }
+}
+
+// Counted in Unicode characters, not in Kotlin's 16-bit units, so that every platform counts the same.
+internal fun isValidName(name: String, maxChars: Int): Boolean {
+    if (name.codePointCount(0, name.length) > maxChars) return false
+    var visible = false
+    var i = 0
+    while (i < name.length) {
+        val char = name.codePointAt(i)
+        i += Character.charCount(char)
+        // Direction controls could make one name look like another. Joiners stay, because Indian scripts and emoji need them.
+        if (char in 0x202A..0x202E || char in 0x2066..0x2069) return false
+        when (Character.getType(char).toByte()) {
+            Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> return false
+            Character.FORMAT, Character.SPACE_SEPARATOR -> Unit
+            else -> visible = true
+        }
+    }
+    return visible
+}
+
+private fun content(vararg parts: ByteArray): ByteArray = parts.fold(byteArrayOf(CONTENT_VERSION)) { all, part -> all + part }
+
+private inline fun <T> readContent(bytes: ByteArray, read: ByteBuffer.() -> T): T? = try {
+    val buffer = ByteBuffer.wrap(bytes)
+    if (buffer.get() != CONTENT_VERSION) null else buffer.read().takeUnless { buffer.hasRemaining() }
+} catch (_: BufferUnderflowException) {
+    null
+}
+
+private fun ByteBuffer.readByte(): Int = get().toInt() and 0xFF
+
+private fun ByteBuffer.take(size: Int): ByteArray = ByteArray(size).also { get(it) }
+
+private fun encodeName(name: String, maxChars: Int): ByteArray? {
+    if (!isValidName(name, maxChars)) return null
+    val utf8 = name.toByteArray(Charsets.UTF_8)
+    return byteArrayOf(utf8.size.toByte()) + utf8
+}
+
+private fun ByteBuffer.readName(maxChars: Int): String? {
+    val name = try {
+        take(readByte()).decodeToString(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        return null
+    }
+    return name.takeIf { isValidName(it, maxChars) }
+}
