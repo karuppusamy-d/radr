@@ -24,7 +24,7 @@ class RideVectorsTest {
     private fun part(name: String) = vectors.getValue(name).jsonObject
 
     private val rideId = checkNotNull(RideId.parse(vectors.text("rideId")))
-    private val invite = RideInvite(rideId, RideSecret(vectors.bytes("inviteSecret")))
+    private val invite = checkNotNull(RideInvite.of(rideId, RideSecret(vectors.bytes("inviteSecret"))))
     private val rideKeys = texts("rideKeys").map { RideSecret(checkNotNull(Base64Url.decode(it))) }
     private val rider = checkNotNull(RiderKeyPair.of(RideSecret(vectors.bytes("riderPrivateKey"))))
     private val leader = checkNotNull(RiderKeyPair.of(RideSecret(vectors.bytes("leaderPrivateKey"))))
@@ -74,8 +74,8 @@ class RideVectorsTest {
             val context = checkNotNull(RideContext.of(rideId, purpose, box.number("key"), 3))
             assertArrayEquals(rideKeys[box.number("key")].toByteArray(), RideCrypto.openWith(rider, context, box.bytes("inner")))
         }
-        val opened = RideKeys.open(null, boxes.map { RideKeyBox(it.number("key"), it.bytes("box")) }, invite, rider, member = 3)
-        assertNull(opened.refused)
+        val opened = RideKeys.open(null, boxes.map { RideKeyBox(it.number("key"), it.bytes("box")) }, current = 2, invite, rider, member = 3)
+        assertNull(opened.missing)
         assertEquals(rideKeys, opened.keys?.toList())
     }
 
@@ -85,12 +85,20 @@ class RideVectorsTest {
             val kind = RideItemKind.entries.single { it.wireName == item.text("kind") }
             val key = item.number("key")
             val held = checkNotNull(RideKeys.of(rideId, 0, rideKeys))
-            assertArrayEquals(item.bytes("content"), held.openItem(kind, key, item.bytes("sealed"), item["member"]?.jsonPrimitive?.int))
+            if (kind == RideItemKind.CHECKIN) {
+                val checkIns = RideKeys.CheckIns().receive(held, item.number("member"), key, item.bytes("sealed"))
+                assertEquals(RideSecret(item.bytes("content")), checkIns?.get(item.number("member")))
+                continue
+            }
+            assertArrayEquals(item.bytes("content"), held.openItem(kind, key, item.bytes("sealed")))
             if (kind == RideItemKind.ROSTER) {
                 assertEquals(roster, held.openRoster(key, item.bytes("sealed")))
                 assertArrayEquals(item.bytes("content"), roster.encode())
             }
-            if (kind == RideItemKind.INVITE) assertEquals(invite.secret, held.openInvite(key, item.bytes("sealed"))?.secret)
+            if (kind == RideItemKind.INVITE) {
+                assertEquals(invite.secret, held.openInvite(key, item.bytes("sealed"))?.secret)
+                assertArrayEquals(item.bytes("content"), InviteContent.encode(invite.secret))
+            }
         }
         assertArrayEquals(part("route").bytes("content"), SealedRoute.open(rideId, roster.routeKey, part("route").bytes("sealed")))
     }

@@ -21,19 +21,23 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class GroupRideKeystoreTest {
     @Test
-    fun aRideSurvivesARestartAndIsGoneAfterDelete() = runBlocking {
+    fun aRideSurvivesARestartAndDamageAndDeletionAreFinal() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(File(context.filesDir, GroupRideStore.DIR_NAME), GroupRideStore.RIDE_FILE)
         val id = RideId.random()
         val ride = GroupRide(id, RideRole.LEADER, RiderKeyPair.generate(), RideSecret.randomKey(), keys = RideKeys.create(id))
 
         assertTrue(GroupRideStore(context).save(ride))
-        val stored = (GroupRideStore(context).load() as StoredRide.Loaded).ride
-        assertEquals(ride.id, stored.id)
-        assertEquals(ride.keyPair.secret, stored.keyPair.secret)
-        assertEquals(ride.keys?.toList(), stored.keys?.toList())
+        assertEquals(ride, (GroupRideStore(context).load() as StoredRide.Loaded).ride)
 
         val sealed = file.readBytes()
+        for (damaged in listOf(ByteArray(0), byteArrayOf(1), sealed.copyOf(27), sealed.copyOf(sealed.size - 1), sealed.copyOf().also { it[sealed.size / 2]++ })) {
+            file.writeBytes(damaged)
+            assertEquals("${damaged.size} bytes", StoredRide.Unreadable, GroupRideStore(context).load())
+        }
+        file.writeBytes(sealed)
+        assertEquals(ride, (GroupRideStore(context).load() as StoredRide.Loaded).ride)
+
         assertTrue(GroupRideStore(context).delete())
         assertEquals(StoredRide.None, GroupRideStore(context).load())
 

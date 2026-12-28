@@ -94,29 +94,40 @@ internal data class Roster(val routeKey: RideSecret, val riders: List<RosterRide
 }
 
 internal object InviteContent {
-    fun encode(secret: RideSecret): ByteArray = content(secret.toByteArray())
+    fun encode(secret: RideSecret): ByteArray? = if (secret.size == RideSecret.KEY_BYTES) content(secret.toByteArray()) else null
 
     fun decode(bytes: ByteArray): RideSecret? = readContent(bytes) { RideSecret(take(RideSecret.KEY_BYTES)) }
 }
 
+// Direction controls, and characters that no name needs and nobody sees: they could make one name look like another.
+// Joiners, variation selectors and emoji tags stay, because Indian scripts and emoji need them.
+private val REFUSED_IN_NAMES =
+    setOf(0x00AD, 0x200B, 0x200E, 0x200F, 0x2060, 0xFEFF) + (0x202A..0x202E) + (0x2066..0x2069)
+
+// Letters and a symbol to Unicode, but blank on the screen.
+private val BLANK_IN_NAMES = setOf(0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0)
+
 // Counted in Unicode characters, not in Kotlin's 16-bit units, so that every platform counts the same.
 internal fun isValidName(name: String, maxChars: Int): Boolean {
-    if (name.codePointCount(0, name.length) > maxChars) return false
+    if (name.isEmpty() || name.codePointCount(0, name.length) > maxChars) return false
+    if (isSpace(name.codePointAt(0)) || isSpace(name.codePointBefore(name.length))) return false
     var visible = false
     var i = 0
     while (i < name.length) {
         val char = name.codePointAt(i)
         i += Character.charCount(char)
-        // Direction controls could make one name look like another. Joiners stay, because Indian scripts and emoji need them.
-        if (char in 0x202A..0x202E || char in 0x2066..0x2069) return false
+        if (char in REFUSED_IN_NAMES) return false
         when (Character.getType(char).toByte()) {
             Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> return false
-            Character.FORMAT, Character.SPACE_SEPARATOR -> Unit
-            else -> visible = true
+            // A mark needs a letter to sit on.
+            Character.FORMAT, Character.SPACE_SEPARATOR, Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> Unit
+            else -> if (char !in BLANK_IN_NAMES) visible = true
         }
     }
     return visible
 }
+
+private fun isSpace(char: Int) = Character.getType(char).toByte() == Character.SPACE_SEPARATOR
 
 private fun content(vararg parts: ByteArray): ByteArray = parts.fold(byteArrayOf(CONTENT_VERSION)) { all, part -> all + part }
 

@@ -9,6 +9,10 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
+// [sealed] is the route as the server has it; it opens with the key in the roster. [version] is the server's number for these bytes.
+// They stay together, so a phone that lost the route also forgets the version and gets the route again.
+internal data class HeldRoute(val version: Int, val sealed: RideSecret)
+
 // Everything a phone needs to go on with its group ride after a restart. Items are kept as their content, not encrypted twice.
 internal data class GroupRide(
     val id: RideId,
@@ -16,6 +20,8 @@ internal data class GroupRide(
     val keyPair: RiderKeyPair,
     // A guest's from the link; later the newest one from the invite item, for whoever takes the lead.
     val inviteSecret: RideSecret,
+    // The ride's name for the screens, and what the leader encrypts again for a new link.
+    val preview: RidePreview? = null,
     // Null until the server has answered the request to join.
     val ownNumber: Int? = null,
     // The exact bytes that were sent, because the server takes a fresh encryption for a second phone.
@@ -24,9 +30,8 @@ internal data class GroupRide(
     val keys: RideKeys? = null,
     val roster: Roster? = null,
     val regroup: RideSecret? = null,
-    val checkIns: Map<Int, RideSecret> = emptyMap(),
-    // As the server has it. It opens with the key in the roster.
-    val sealedRoute: RideSecret? = null,
+    val checkIns: RideKeys.CheckIns = RideKeys.CheckIns(),
+    val route: HeldRoute? = null,
     val serverState: RideServerState? = null,
     val members: List<RideServerMember> = emptyList(),
 ) {
@@ -40,14 +45,16 @@ internal class StoredGroupRide(
     val role: RideRole,
     @Serializable(KeyPairText::class) val keyPair: RiderKeyPair,
     @Serializable(SecretText::class) val inviteSecret: RideSecret,
+    @Serializable(PreviewText::class) val preview: RidePreview? = null,
     val ownNumber: Int? = null,
     @Serializable(SecretText::class) val joinRequest: RideSecret? = null,
     val firstKey: Int = 0,
     val keys: List<@Serializable(SecretText::class) RideSecret> = emptyList(),
     @Serializable(RosterText::class) val roster: Roster? = null,
     @Serializable(SecretText::class) val regroup: RideSecret? = null,
-    val checkIns: Map<Int, @Serializable(SecretText::class) RideSecret> = emptyMap(),
+    val checkIns: RideKeys.CheckIns = RideKeys.CheckIns(),
     val routeFile: String? = null,
+    val routeVersion: Int = 0,
     val serverState: RideServerState? = null,
     val members: List<RideServerMember> = emptyList(),
 ) {
@@ -55,8 +62,9 @@ internal class StoredGroupRide(
     fun toRide(sealedRoute: RideSecret?): GroupRide? {
         if (version != VERSION || inviteSecret.size != RideSecret.KEY_BYTES) return null
         val rideKeys = if (keys.isEmpty()) null else RideKeys.of(id, firstKey, keys) ?: return null
+        val route = sealedRoute?.let { HeldRoute(routeVersion, it) }
         return GroupRide(
-            id, role, keyPair, inviteSecret, ownNumber, joinRequest, rideKeys, roster, regroup, checkIns, sealedRoute, serverState, members,
+            id, role, keyPair, inviteSecret, preview, ownNumber, joinRequest, rideKeys, roster, regroup, checkIns, route, serverState, members,
         )
     }
 
@@ -69,6 +77,7 @@ internal class StoredGroupRide(
             role = ride.role,
             keyPair = ride.keyPair,
             inviteSecret = ride.inviteSecret,
+            preview = ride.preview,
             ownNumber = ride.ownNumber,
             joinRequest = ride.joinRequest,
             firstKey = ride.keys?.first ?: 0,
@@ -77,6 +86,7 @@ internal class StoredGroupRide(
             regroup = ride.regroup,
             checkIns = ride.checkIns,
             routeFile = routeFile,
+            routeVersion = ride.route?.version ?: 0,
             serverState = ride.serverState,
             members = ride.members,
         )
@@ -97,6 +107,8 @@ internal abstract class BytesText<T : Any>(name: String, private val toBytes: (T
 internal object SecretText : BytesText<RideSecret>("Secret", RideSecret::toByteArray, ::RideSecret)
 
 internal object RideIdText : BytesText<RideId>("RideId", RideId::toByteArray, RideId::of)
+
+internal object PreviewText : BytesText<RidePreview>("Preview", RidePreview::encode, RidePreview::decode)
 
 internal object RosterText : BytesText<Roster>("Roster", Roster::encode, Roster::decode)
 

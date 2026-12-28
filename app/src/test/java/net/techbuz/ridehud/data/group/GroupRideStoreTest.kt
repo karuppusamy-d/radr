@@ -1,7 +1,12 @@
 package net.techbuz.ridehud.data.group
 
 import android.content.Context
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -19,7 +24,13 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.IOException
+import java.security.InvalidKeyException
+import java.security.KeyStoreException
+import java.security.ProviderException
 import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
+import javax.crypto.IllegalBlockSizeException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -28,15 +39,21 @@ class GroupRideStoreTest {
     // The Android Keystore does not exist on the JVM; this one has the same three behaviours the store relies on.
     private class FakeKeystore : RideStoreCipher {
         var key: RideSecret? = null
+        var failure: Exception? = null
         private val context = RideContext(RideId.random(), RidePurpose.ROUTE)
 
-        override fun encrypt(content: ByteArray): ByteArray =
-            RideCrypto.seal(key ?: RideSecret.randomKey().also { key = it }, context, content)
+        override fun encrypt(content: ByteArray): ByteArray {
+            failure?.let { throw it }
+            return RideCrypto.seal(key ?: RideSecret.randomKey().also { key = it }, context, content)
+        }
 
-        override fun decrypt(sealed: ByteArray): ByteArray =
-            RideCrypto.open(key ?: throw UnrecoverableKeyException(), context, sealed) ?: throw UnrecoverableKeyException()
+        override fun decrypt(sealed: ByteArray): ByteArray {
+            failure?.let { throw it }
+            return RideCrypto.open(key ?: throw UnrecoverableKeyException(), context, sealed) ?: throw AEADBadTagException()
+        }
 
         override fun deleteKey() {
+            failure?.let { throw it }
             key = null
         }
     }
@@ -54,32 +71,28 @@ class GroupRideStoreTest {
     private val invite = RideInvite.create(rideId)
     private val pair = RiderKeyPair.generate()
     private val route = checkNotNull(SealedRoute.seal(rideId, "line".toByteArray()))
-    private val leaderKeys = RideKeys.create(rideId).let { checkNotNull(it.change(emptyList())).keys }
+    private val keys = checkNotNull(RideKeys.of(rideId, 1, listOf(RideSecret.randomKey())))
+    private val checkIn = checkNotNull(keys.sealItem(RideItemKind.CHECKIN, byteArrayOf(3), member = 3))
 
     private val waiting = GroupRide(
-        rideId, RideRole.RIDER, pair, invite.secret,
+        rideId, RideRole.RIDER, pair, invite.secret, RidePreview("Sunday hills", "Nila", 24_310, 1),
         joinRequest = RideSecret(checkNotNull(invite.sealJoinRequest(JoinRequest("Ravi", pair.publicKey)))),
     )
     private val riding = waiting.copy(
         role = RideRole.SWEEP,
         ownNumber = 3,
-        keys = RideKeys.of(rideId, 1, leaderKeys.toList().drop(1)),
+        keys = keys,
         roster = Roster(route.key, listOf(RosterRider(3, "Ravi", pair.publicKey))),
         regroup = RideSecret(byteArrayOf(1, 2)),
-        checkIns = mapOf(3 to RideSecret(byteArrayOf(3))),
-        sealedRoute = RideSecret(route.bytes),
+        checkIns = checkNotNull(RideKeys.CheckIns().receive(keys, 3, 1, checkIn)),
+        route = HeldRoute(2, RideSecret(route.bytes)),
         serverState = RideServerState(RidePhase.RIDING, false, 1, 1, 5, 9, null),
         members = listOf(RideServerMember(3, RideRole.SWEEP, RideMemberState.STARTED, 4)),
     )
 
-    // Two of the types have no equality of their own, because nothing else compares them.
-    private fun assertSame(expected: GroupRide, stored: StoredRide) {
-        val ride = (stored as StoredRide.Loaded).ride
-        assertEquals(expected.keyPair.secret, ride.keyPair.secret)
-        assertEquals(expected.keys?.first, ride.keys?.first)
-        assertEquals(expected.keys?.toList(), ride.keys?.toList())
-        assertEquals(expected, ride.copy(keyPair = expected.keyPair, keys = expected.keys))
-    }
+    private fun assertSame(expected: GroupRide, stored: StoredRide) = assertEquals(expected, (stored as StoredRide.Loaded).ride)
+
+    private val routeFile get() = checkNotNull(dir.listFiles()).single { it.name.startsWith("route-") }
 
     @Test
     fun aRideSurvivesARestart() = runTest {
@@ -89,15 +102,17 @@ class GroupRideStoreTest {
         assertTrue(store().save(riding))
         assertSame(riding, store().load())
         val restored = (store().load() as StoredRide.Loaded).ride
-        val opened = SealedRoute.open(rideId, checkNotNull(restored.roster).routeKey, checkNotNull(restored.sealedRoute).toByteArray())
+        val opened = SealedRoute.open(rideId, checkNotNull(restored.roster).routeKey, checkNotNull(restored.route).sealed.toByteArray())
         assertEquals("line", opened?.decodeToString())
+        assertEquals("Sunday hills", restored.preview?.rideName)
+        assertEquals(2, restored.route?.version)
     }
 
     @Test
     fun nothingIsReadableOnDisk() = runTest {
         store().save(riding)
         val texts = dir.listFiles().orEmpty().map { it.name + it.readText(Charsets.ISO_8859_1) }
-        for (secret in listOf("Ravi", rideId.text, Base64Url.encode(invite.secret.toByteArray()), "joinRequest")) {
+        for (secret in listOf("Ravi", "Sunday", rideId.text, Base64Url.encode(invite.secret.toByteArray()), "joinRequest")) {
             assertTrue(texts.none { it.contains(secret) })
         }
     }
@@ -128,7 +143,7 @@ class GroupRideStoreTest {
         val good = rideFile.readBytes()
         val damaged = listOf(
             ByteArray(0), byteArrayOf(1), good.copyOf(good.size - 1), good.copyOf().also { it[good.size / 2]++ }, ByteArray(1 shl 21),
-            keystore.encrypt("{".toByteArray()), keystore.encrypt("{}".toByteArray()), keystore.encrypt(byteArrayOf(-1)),
+            keystore.encrypt(ByteArray(0)), keystore.encrypt("{".toByteArray()), keystore.encrypt("{}".toByteArray()), keystore.encrypt(byteArrayOf(-1)),
         )
         for (bytes in damaged) {
             rideFile.writeBytes(bytes)
@@ -156,23 +171,134 @@ class GroupRideStoreTest {
     }
 
     @Test
-    fun aDamagedOrMissingRouteCostsOnlyTheRoute() = runTest {
+    fun aFailureThatMayPassIsNotALostRide() = runTest {
         store().save(riding)
-        val file = checkNotNull(dir.listFiles()).single { it.name != GroupRideStore.RIDE_FILE }
-        file.writeBytes(byteArrayOf(1))
-        assertSame(riding.copy(sealedRoute = null), store().load())
-        assertSame(riding.copy(sealedRoute = null), store().load())
-        store().save(riding)
+        val passing = listOf(
+            // What AndroidKeyStore throws when a call to the Keystore fails.
+            UnrecoverableKeyException("Failed to obtain information about key").apply { initCause(KeyStoreException()) },
+            InvalidKeyException("Keystore operation failed"), IllegalBlockSizeException(), KeyStoreException(), ProviderException(), IOException(),
+        )
+        for (failure in passing) {
+            keystore.failure = failure
+            assertEquals(failure.toString(), StoredRide.TryLater, store().load())
+            assertFalse(store().save(waiting))
+        }
+        for (failure in listOf(AEADBadTagException(), KeyPermanentlyInvalidatedException(), UnrecoverableKeyException("Invalidated"))) {
+            keystore.failure = failure
+            assertEquals(failure.toString(), StoredRide.Unreadable, store().load())
+        }
+        keystore.failure = null
         assertSame(riding, store().load())
     }
 
     @Test
-    fun aFailedSaveKeepsWhatWasThere() = runTest {
+    fun aFileThatCannotBeReadIsNotALostRide() = runTest {
+        // Reading a folder fails with an IOException, whoever runs the test.
+        rideFile.mkdirs()
+        assertEquals(StoredRide.TryLater, store().load())
+    }
+
+    @Test
+    fun aRestartDoesNotForgetTheKeyOfACheckIn() = runTest {
+        val change = checkNotNull(keys.change(listOf(RosterRider(3, "Ravi", pair.publicKey))))
+        val opened = RideKeys.open(keys, listOf(RideKeyBox(2, change.boxes.getValue(3))), 2, invite, pair, 3)
+        val newKeys = checkNotNull(opened.keys)
+        val newer = checkNotNull(newKeys.sealItem(RideItemKind.CHECKIN, byteArrayOf(4), member = 3))
+        store().save(riding.copy(keys = newKeys, checkIns = checkNotNull(riding.checkIns.receive(newKeys, 3, 2, newer))))
+        val restored = (store().load() as StoredRide.Loaded).ride
+        assertEquals(RideSecret(byteArrayOf(4)), restored.checkIns[3])
+        assertNull(restored.checkIns.receive(newKeys, 3, 1, checkIn))
+    }
+
+    @Test
+    fun aDamagedOrMissingRouteCostsOnlyTheRoute() = runTest {
         store().save(riding)
-        val temp = File(dir, "${GroupRideStore.RIDE_FILE}.tmp")
-        temp.mkdir()
-        assertFalse(store().save(waiting))
+        val file = routeFile
+        val withoutRoute = riding.copy(route = null)
+        val sameLength = route.bytes.copyOf().also { it[30]++ }
+        for (bytes in listOf(byteArrayOf(1), sameLength, ByteArray(RideServerLimits.ROUTE_BYTES + 1))) {
+            file.writeBytes(bytes)
+            assertSame(withoutRoute, store().load())
+            // The file has the right name, so saving must look inside.
+            assertTrue(store().save(riding))
+            assertSame(riding, store().load())
+        }
+        file.delete()
+        assertSame(withoutRoute, store().load())
+        file.mkdir()
+        assertSame(withoutRoute, store().load())
+    }
+
+    @Test
+    fun onlyARouteFileIsReadAsTheRoute() = runTest {
+        store().save(riding)
+        val json = keystore.decrypt(rideFile.readBytes()).decodeToString()
+        val outside = File(tmp.root, routeFile.name).apply { writeBytes(route.bytes) }
+        for (name in listOf("../${outside.name}", outside.path, GroupRideStore.RIDE_FILE, "", "route-")) {
+            rideFile.writeBytes(keystore.encrypt(json.replace(routeFile.name, name).toByteArray()))
+            assertSame(riding.copy(route = null), store().load())
+        }
+        assertTrue(outside.exists())
+    }
+
+    @Test
+    fun aFailedSaveKeepsWhatWasThereAndLeavesNothingNew() = runTest {
+        store().save(waiting)
+        val old = rideFile.readBytes()
+        // A folder that is not empty cannot be replaced, as if the last step of saving had failed.
+        rideFile.delete()
+        File(rideFile, "x").mkdirs()
+        assertFalse(store().save(riding))
+        assertEquals(listOf(GroupRideStore.RIDE_FILE), dir.list()?.toList())
+        rideFile.deleteRecursively()
+        rideFile.writeBytes(old)
+        assertSame(waiting, store().load())
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheRouteOfTheOldRide() = runTest {
+        store().save(riding)
+        val old = rideFile.readBytes()
+        routeFile.writeBytes(byteArrayOf(1))
+        rideFile.delete()
+        File(rideFile, "x").mkdirs()
+        assertFalse(store().save(riding.copy(ownNumber = 4)))
+        rideFile.deleteRecursively()
+        rideFile.writeBytes(old)
         assertSame(riding, store().load())
+    }
+
+    @Test
+    fun whatACrashLeftBehindIsCleanedUp() = runTest {
+        store().save(riding)
+        // Killed after the new route was written and before the ride file was replaced.
+        File(dir, "route-" + "A".repeat(43)).writeBytes(byteArrayOf(1))
+        File(dir, "${GroupRideStore.RIDE_FILE}.tmp").writeBytes(byteArrayOf(1))
+        assertSame(riding, store().load())
+        store().save(riding)
+        assertEquals(setOf(GroupRideStore.RIDE_FILE, routeFile.name), dir.list()?.toSet())
+    }
+
+    @Test
+    fun deleteRemovesTheFilesEvenWhenTheKeystoreFails() = runTest {
+        store().save(riding)
+        keystore.failure = ProviderException()
+        assertFalse(store().delete())
+        assertFalse(dir.exists())
+        keystore.failure = null
+        assertTrue(store().delete())
+    }
+
+    @Test
+    fun callsAtTheSameTimeDoNotMix() = runBlocking {
+        val store = GroupRideStore(dir, keystore, Dispatchers.IO)
+        val rides = List(4) { riding.copy(ownNumber = it, route = HeldRoute(it, RideSecret(ByteArray(100_000) { _ -> it.toByte() }))) }
+        assertTrue(store.save(rides[0]))
+        val results = List(80) { i ->
+            async(Dispatchers.Default) { if (i % 2 == 0) store.save(rides[i / 2 % 4]) else (store.load() as? StoredRide.Loaded)?.ride in rides }
+        }.awaitAll()
+        assertTrue(results.all { it })
+        assertEquals(2, dir.list()?.size)
     }
 
     @Test

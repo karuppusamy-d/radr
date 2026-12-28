@@ -1,7 +1,7 @@
 package net.techbuz.ridehud.data.group
 
 // The route package has its own key, kept in the roster, so a key change does not mean another upload.
-// Every package gets a new key: the server could otherwise hand out an earlier route as the current one.
+// Every package gets a new key, so a route opens only with the roster that goes with it. An older roster still opens the older route.
 internal class SealedRoute private constructor(val key: RideSecret, val bytes: ByteArray) {
     companion object {
         fun seal(rideId: RideId, routePackage: ByteArray): SealedRoute? {

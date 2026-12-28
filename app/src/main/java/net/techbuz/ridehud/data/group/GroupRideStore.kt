@@ -2,6 +2,7 @@ package net.techbuz.ridehud.data.group
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -26,19 +28,28 @@ internal sealed interface StoredRide {
 
     class Loaded(val ride: GroupRide) : StoredRide
 
-    // Damaged, from another version, or the Keystore key is gone. The files stay until [GroupRideStore.delete] is called.
+    // Lost for good: damaged, from another version, or the Keystore key is gone. The only result that is a reason to call [GroupRideStore.delete].
     data object Unreadable : StoredRide
+
+    // The phone could not read the file or use the Keystore just now. The ride may be fine, so nothing may be deleted or saved over it.
+    data object TryLater : StoredRide
 }
 
 internal interface RideStoreCipher {
     fun encrypt(content: ByteArray): ByteArray
 
+    // Throws an exception for which [meansLost] is true when no later attempt can succeed, and any other one when it might.
     fun decrypt(sealed: ByteArray): ByteArray
 
     fun deleteKey()
 }
 
+// AndroidKeyStore gives out an invalidated key as an UnrecoverableKeyException without a cause, and a failed call to the Keystore as one with a cause.
+internal fun meansLost(e: GeneralSecurityException): Boolean =
+    e is AEADBadTagException || e is KeyPermanentlyInvalidatedException || (e is UnrecoverableKeyException && e.cause == null)
+
 // One group ride at a time, encrypted, and kept out of backups by backup_rules.xml and data_extraction_rules.xml.
+// One instance per app: the lock that keeps two calls from using the same files belongs to the instance.
 internal class GroupRideStore(
     private val dir: File,
     private val cipher: RideStoreCipher,
@@ -51,27 +62,42 @@ internal class GroupRideStore(
 
     suspend fun load(): StoredRide = locked {
         if (!rideFile.exists()) return@locked StoredRide.None
+        val content = try {
+            if (rideFile.length() > MAX_RIDE_FILE_BYTES) return@locked StoredRide.Unreadable
+            cipher.decrypt(rideFile.readBytes())
+        } catch (e: GeneralSecurityException) {
+            return@locked if (meansLost(e)) StoredRide.Unreadable else StoredRide.TryLater
+        } catch (_: IOException) {
+            return@locked StoredRide.TryLater
+        } catch (_: RuntimeException) {
+            return@locked StoredRide.TryLater
+        }
         val ride = attempt {
-            if (rideFile.length() > MAX_RIDE_FILE_BYTES) return@attempt null
-            val json = cipher.decrypt(rideFile.readBytes()).decodeToString()
-            val stored = SidecarJson.json.decodeFromString(StoredGroupRide.serializer(), json)
+            val stored = SidecarJson.json.decodeFromString(StoredGroupRide.serializer(), content.decodeToString())
             stored.toRide(stored.routeFile?.let(::readRoute))
         }
         if (ride == null) StoredRide.Unreadable else StoredRide.Loaded(ride)
     }
 
-    // Replaces whatever was stored. False when nothing was changed, for example because the phone is full.
+    // Replaces whatever was stored, readable or not. False when it did not work, for example because the phone is full; then the old ride is still there.
     suspend fun save(ride: GroupRide): Boolean = locked {
-        attempt {
+        var newRoute: File? = null
+        val kept = attempt {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create ${dir.name}")
-            val routeFile = ride.sealedRoute?.let { route ->
-                val bytes = route.toByteArray()
-                File(dir, routeName(bytes)).also { if (!it.exists()) writeAtomically(it, bytes) }
-            }
+            val route = ride.route?.sealed?.toByteArray()
+            val routeFile = route?.let { File(dir, routeName(it)) }
             val json = SidecarJson.json.encodeToString(StoredGroupRide.serializer(), StoredGroupRide.of(ride, routeFile?.name))
-            writeAtomically(rideFile, cipher.encrypt(json.toByteArray()))
-            dir.listFiles()?.forEach { if (it != rideFile && it != routeFile) it.delete() }
-        } != null
+            val sealed = cipher.encrypt(json.toByteArray())
+            if (route != null && routeFile != null && !holds(routeFile, route)) {
+                // One that was there and damaged may be the old ride's, so a repaired one stays even if this save fails.
+                if (!routeFile.exists()) newRoute = routeFile
+                writeAtomically(routeFile, route)
+            }
+            writeAtomically(rideFile, sealed)
+            setOfNotNull(rideFile, routeFile)
+        }
+        if (kept == null) newRoute?.delete() else dir.listFiles()?.forEach { if (it !in kept) it.delete() }
+        kept != null
     }
 
     // Without its key a file is unreadable, even if the phone's storage still holds the old blocks.
@@ -82,24 +108,31 @@ internal class GroupRideStore(
 
     // The route is already encrypted with the key in the roster, so it is stored as it came. It is large and rarely changes.
     // Its name is its hash: a new route never overwrites the old one before the ride file points to it.
-    private fun readRoute(name: String): RideSecret? {
+    private fun readRoute(name: String): RideSecret? = attempt {
         val file = File(dir, name)
-        if (!file.isFile || file.length() > RideServerLimits.ROUTE_BYTES) return null
-        val bytes = file.readBytes()
-        if (routeName(bytes) == name) return RideSecret(bytes)
-        file.delete()
-        return null
+        if (file.length() > RideServerLimits.ROUTE_BYTES) return@attempt null
+        // This also refuses every name that is not a plain route-<hash>, such as a path to another folder.
+        file.readBytes().takeIf { routeName(it) == name }?.let(::RideSecret)
     }
+
+    private fun holds(file: File, bytes: ByteArray): Boolean =
+        file.length() == bytes.size.toLong() && attempt { file.readBytes() }.contentEquals(bytes)
 
     private fun routeName(bytes: ByteArray) = "route-" + Base64Url.encode(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     private fun writeAtomically(file: File, bytes: ByteArray) {
         val temp = File(dir, "${file.name}.tmp")
-        FileOutputStream(temp).use { out ->
-            out.write(bytes)
-            out.fd.sync()
+        var done = false
+        try {
+            FileOutputStream(temp).use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            done = temp.renameTo(file)
+        } finally {
+            if (!done) temp.delete()
         }
-        if (!temp.renameTo(file)) throw IOException("Cannot replace ${file.name}")
+        if (!done) throw IOException("Cannot replace ${file.name}")
     }
 
     private suspend fun <T> locked(block: () -> T): T = mutex.withLock { withContext(io) { block() } }
@@ -141,6 +174,8 @@ private object KeystoreRideCipher : RideStoreCipher {
     }
 
     override fun decrypt(sealed: ByteArray): ByteArray = Cipher.getInstance(TRANSFORMATION).run {
+        // Nothing that was saved is this short, and the platform would answer with an exception that says nothing about the content.
+        if (sealed.size < IV_SIZE + TAG_BITS / 8) throw AEADBadTagException("Too short")
         val key = existingKey() ?: throw UnrecoverableKeyException("No key")
         init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_SIZE))
         updateAAD(purpose)

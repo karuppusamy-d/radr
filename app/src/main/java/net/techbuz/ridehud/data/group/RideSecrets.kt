@@ -63,6 +63,12 @@ internal class RiderKeyPair private constructor(val hpke: HpkePrivateKey) {
 
     val secret: RideSecret get() = RideSecret(hpke.privateKeyBytes.toByteArray(InsecureSecretKeyAccess.get()))
 
+    override fun equals(other: Any?): Boolean = other is RiderKeyPair && secret == other.secret
+
+    override fun hashCode(): Int = publicKey.hashCode()
+
+    override fun toString(): String = "RiderKeyPair"
+
     companion object {
         // Raw output: Tink's 5-byte prefix would tie the format to one library.
         private val parameters = HpkeParameters.builder()

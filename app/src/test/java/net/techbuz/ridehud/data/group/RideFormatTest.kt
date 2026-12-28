@@ -45,13 +45,20 @@ class RideFormatTest {
     fun namesAreBoundedAndPlain() {
         val wide = String(Character.toChars(0x1F3CD))
         val good = listOf(
-            "Nila", "x".repeat(24), wide.repeat(24), "\u0b95\u0bbf\u0bb0\u0ba3\u0bcd", "\u0915\u094d\u200d\u0937", "Anne-Marie O'Neil",
+            "Nila", "x".repeat(24), wide.repeat(24), "Anne-Marie O'Neil", "7",
+            // Tamil: Kiran, Karthik. Hindi: Priya, and one with each joiner. Arabic: Muhammad with vowel marks. Persian with a non-joiner. Hebrew: Moshe with points.
+            "\u0b95\u0bbf\u0bb0\u0ba3\u0bcd", "\u0b95\u0bbe\u0bb0\u0bcd\u0ba4\u0bcd\u0ba4\u0bbf\u0b95\u0bcd", "\u092a\u094d\u0930\u093f\u092f\u093e",
+            "\u0915\u094d\u200d\u0937", "\u0915\u094d\u200c\u0937", "\u0645\u064f\u062d\u064e\u0645\u0651\u064e\u062f",
+            "\u0639\u0644\u06cc\u200c\u0631\u0636\u0627", "\u05de\u05b9\u05e9\u05c1\u05b6\u05d4", "Jose\u0301", "\u1112\u1161\u11ab",
+            // A family with joiners, a heart with a variation selector, and the flag of Scotland, which is made of tag characters.
+            "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67", "\u2764\ufe0f", "\ud83c\udff4" + listOf(0x67, 0x62, 0x73, 0x63, 0x74, 0x7F).joinToString("") { String(Character.toChars(0xE0000 + it)) },
         )
         for (name in good) {
             assertEquals(name, JoinRequest(name, pair.publicKey).encode()?.let(JoinRequest::decode)?.name)
         }
         val bad = listOf(
-            "", "  ", "\u200b", "x".repeat(25), wide.repeat(25), "a\nb", "a\u0000", "a\u0085", "a\u2028b", "\u202eevil", "\u2066x",
+            "", "  ", "\u200b", "\u200d", "\u0301", "\u0bbf", "\u20dd", "\ufe0f", "\udb40\udd00", "\u3164", "\u2800", "\uffa0", "\u115f\u1160",
+            " Nila", "Nila ", "\u00a0Nila", "Nila\u3000", "Ni\u200bla", "Ni\u00adla", "Ni\u2060la", "Ni\ufeffla", "Ni\u200ela", "Ni\u200fla", "x".repeat(25), wide.repeat(25), "a\nb", "a\u0000", "a\u0085", "a\u2028b", "\u202eevil", "\u2066x",
         )
         for (name in bad) {
             assertNull(JoinRequest(name, pair.publicKey).encode())
@@ -122,6 +129,8 @@ class RideFormatTest {
         val wide = String(Character.toChars(0x1F3CD))
         val preview = checkNotNull(invite.sealPreview(RidePreview(wide.repeat(40), wide.repeat(24), 1, 1)))
         assertTrue(preview.size <= RideServerLimits.PREVIEW_BYTES)
+        // 160 bytes for the ride's name: its length does not fit a signed byte.
+        assertEquals(wide.repeat(40), invite.openPreview(preview)?.rideName)
         val request = checkNotNull(invite.sealJoinRequest(JoinRequest(wide.repeat(24), pair.publicKey)))
         assertTrue(request.size <= RideServerLimits.JOIN_REQUEST_BYTES)
         val keys = RideKeys.create(rideId)
@@ -137,11 +146,34 @@ class RideFormatTest {
         val request = JoinRequest("Nila", pair.publicKey)
         val preview = RidePreview("Hills", "Nila", 1, 1)
         val roster = Roster(invite.secret, listOf(RosterRider(0, "Nila", pair.publicKey)))
-        val ride = GroupRide(rideId, RideRole.LEADER, pair, invite.secret, keys = keys, roster = roster)
+        val checkIn = checkNotNull(keys.sealItem(RideItemKind.CHECKIN, "Nila".toByteArray(), member = 0))
+        val checkIns = checkNotNull(RideKeys.CheckIns().receive(keys, 0, 0, checkIn))
+        val route = checkNotNull(SealedRoute.seal(rideId, "Hills".toByteArray()))
+        val box = RideKeyBox(0, checkNotNull(keys.boxForNewRider(invite, roster.riders[0])))
+        val ride = GroupRide(
+            rideId, RideRole.LEADER, pair, invite.secret, preview,
+            keys = keys, roster = roster, checkIns = checkIns, route = HeldRoute(1, RideSecret(route.bytes)),
+        )
         val printed = listOf(
+            box, checkIns, route, ride.route, checkNotNull(keys.change(roster.riders)), RideKeys.open(null, listOf(box), 0, invite, pair, 0),
+            RideContext(rideId, RidePurpose.ROUTE), invite.joinToken,
             rideId, invite, invite.secret, pair, keys, request, preview, roster, roster.riders, ride, StoredRide.Loaded(ride),
             StoredGroupRide.of(ride, null), RideInvite.parse(invite.link(HOST), HOST),
         ).joinToString()
-        for (word in listOf(id, secret, "Nila", "Hills", Base64Url.encode(pair.secret.toByteArray()))) assertFalse(printed.contains(word))
+        val secrets = listOf(rideId.toByteArray(), invite.secret.toByteArray(), invite.joinToken.toByteArray(), pair.secret.toByteArray(), route.key.toByteArray()) +
+            keys.toList().map { it.toByteArray() }
+        val words = secrets.flatMap { bytes -> listOf(Base64Url.encode(bytes), bytes.joinToString("") { "%02x".format(it) }, bytes.joinToString()) }
+        for (word in words + "Nila" + "Hills") assertFalse(word, printed.contains(word, ignoreCase = true))
+        // The default text of an object ends in its hash, which would be made from the key here.
+        for (secret in listOf(pair, keys, invite.secret)) assertFalse(secret.toString().contains(Integer.toHexString(secret.hashCode())))
+    }
+
+    @Test
+    fun anInviteNeedsASecretOf32Bytes() {
+        for (size in listOf(0, 31, 33)) {
+            assertNull(RideInvite.of(rideId, RideSecret(ByteArray(size))))
+            assertNull(InviteContent.encode(RideSecret(ByteArray(size))))
+        }
+        assertEquals(invite.joinToken, RideInvite.of(rideId, invite.secret)?.joinToken)
     }
 }
