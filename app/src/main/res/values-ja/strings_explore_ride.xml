@@ -243,6 +243,12 @@
     <string name="map_prompt_action_download_region">%1$sをダウンロード</string>
     <string name="map_prompt_action_choose_region">地域を選択</string>
     <string name="map_prompt_waits_for_wifi">モバイル通信中のため、Wi-Fi接続まで待機します。</string>
+    <string name="map_prompt_route_title">ルートの一部にオフラインマップがありません</string>
+    <string name="map_prompt_route_body">出発前に足りない地域をダウンロードしてください。圏外でも地図・案内・検索が使えます。</string>
+    <string name="map_prompt_route_no_room">無料プランの枠では、このルートのすべての地域を保存できません。不足している地域: %1$s</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="other">%1$d件の地域をダウンロード</item>
+    </plurals>
     <string name="map_prompt_limit_title">このエリアのオフラインマップがありません</string>
     <string name="map_prompt_limit_body_two">無料の地域枠（2件）を使い切っています。空きを作るには1件削除してください。ここではオンラインマップを引き続き使えます。</string>
     <string name="map_prompt_limit_body_two_with_pro">無料の地域枠（2件）を使い切っています。1件削除して空きを作るか、RideHud Proで無制限に利用できます。ここではオンラインマップを引き続き使えます。</string>

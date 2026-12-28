@@ -72,15 +72,31 @@ Background transfer components live in `app/src/main/java/net/techbuz/ridehud/da
 
 ## Download Prompt on the Map
 
-When the rider is somewhere no downloaded region covers, Explore offers the map for that place. `MapDownloadPromptPolicy` in `app/src/main/java/net/techbuz/ridehud/data/map/download/MapDownloadPrompt.kt` holds the rules, and `MapDownloadPromptCard` draws the card.
+When the rider is somewhere no downloaded region covers, Explore offers the map for that place. When a planned route has parts without a map, it offers the regions for those. `MapDownloadPromptPolicy` in `app/src/main/java/net/techbuz/ridehud/data/map/download/MapDownloadPrompt.kt` holds the rules, and `MapDownloadPromptCard` draws the card.
 
 - **Offer**: names the region with its download and installed size. Where several regions' boxes contain the rider, the card lists them and the rider picks one.
 - **Not now** hides it for 7 days. **Don't remind me** turns it off for every region. `Settings -> Offline Maps -> Suggest maps for my area` turns it back on and shows the next reminder date.
 - **Guests** are asked to sign in first, because the download server needs an account. The download starts once they have signed in.
 - **Free limit reached**: the card offers to manage maps or compare plans instead of a download that would fail.
 - **In progress**: the same card shows the download, and can be hidden. A paused or failed download is shown only while suggestions are on.
-- **Never shown** without a location fix, while riding or planning a route, while a fresh GPS fix shows 8 km/h or more, with a custom basemap, or in builds with no download server. The `foss` flavor has none, so it never asks. New offers also need signal.
+- **Never shown** without a location fix, while riding, while a fresh GPS fix shows 8 km/h or more, with a custom basemap, or in builds with no download server. The `foss` flavor has none, so it never asks. New offers also need signal.
 - Guests cannot load the server's catalog, so they are offered `BundledRegionCatalog.downloadableRegions`: the bundled regions that the region builder really builds. Keep `PREVIEW_ONLY_IDS` in step with `tools/region-builder/config/regions.json`.
+
+### Offline Maps along a Planned Route
+
+While a planned route is shown, the prompt is about the route and not about where the rider is. The rider's own position counts again once the route is closed. The rules above still apply, except that the route needs no location fix, because it can start somewhere else.
+
+- **Where it shows**: a line in the trip card says that part of the route has no offline map, or which download is running. Tapping it opens the card in place of the trip card. Close, Back or a started download leads back, so **Start** is always within reach.
+- **What it offers**: the fewest regions that cover the gaps, all with one button. Installed regions and regions on their way are left out. A guest signs in once for all of them.
+- **Free limit**: the regions that cover the most of the route come first, as many as the plan has room for, and the card names the ones that are still missing. With no room at all, it names them next to **Manage maps** and **See RideHud Pro**.
+- **Nothing to offer**: parts of the route that no catalog region covers never open a card on their own.
+
+`LineMapGaps` in `app/src/main/java/net/techbuz/ridehud/data/map/LineMapGaps.kt` does the work and needs no Android classes. `LineMapGaps.along(line, isCovered)` finds the stretches without a map (`gaps`), and `regionsToCover(regions, onTheWay)` picks the regions for them. A line can have gaps for which no region exists.
+
+- It checks a point every 2 km, or every tenth of a trip under 20 km. A gap under 5 km is ignored as the edge of a map, unless it is at least half of the trip. A region that would add less than that is left out too.
+- The catalog knows only the box around a region, and the boxes of neighbours overlap. After a download the route is checked again against the real map, so a region that the boxes hid is offered next.
+- A small pack in a big box is skipped where a larger and much denser pack is offered. Puducherry is four towns far apart, and its box spans most of southern India.
+- `routeMapCheck` in `RideHudAppViewModel.kt` runs the check on a background thread, and again after each download. A new route cancels it.
 
 ## Verification
 

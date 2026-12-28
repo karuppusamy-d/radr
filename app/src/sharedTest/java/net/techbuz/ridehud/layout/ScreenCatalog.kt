@@ -294,6 +294,7 @@ internal val SCREENS: List<Screen> = buildList {
     screen("trip: pro, avoiding, replay") {
         Trip(plan.copy(requestedStyle = RideStyle.CURVY, avoid = RouteAvoid(true, true, true), start = SharedPoint(point, "Gate")), pro, RideHudSettings(developerReplayEnabled = true))
     }
+    screen("trip: missing maps") { TripSummary(plan, free, RideHudSettings(), tripActions, mapNote = stringResource(R.string.map_prompt_route_title)) }
     screen("trip: minimized") { TripSummary(plan.copy(avoid = RouteAvoid(true, true, true)), free, RideHudSettings(), tripActions, minimized = true) }
     screen("trip: finding route") { Trip(plan.copy(route = null, isRouting = true, profile = RiderProfile.BICYCLE)) }
     screen("route options") { RouteOptionsSheet(RouteAvoid(), RiderProfile.MOTORCYCLE, {}, {}) }
@@ -310,6 +311,13 @@ internal val SCREENS: List<Screen> = buildList {
     }
     screen("map offer: one") { MapDownloadPromptCard(MapDownloadPrompt.Offer(listOf(region.copy(displayName = "Goa"))), true, promptActions) }
     screen("map offer: many") { MapDownloadPromptCard(MapDownloadPrompt.Offer(BundledRegionCatalog.catalog.regions.take(2)), true, promptActions) }
+    val routeActions = promptActions.copy(onClose = {})
+    screen("map offer: route") { MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(BundledRegionCatalog.catalog.regions.take(2)), true, routeActions) }
+    screen("map offer: route, over the limit") {
+        val regions = BundledRegionCatalog.catalog.regions
+        MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(regions.take(1), leftOut = regions.subList(1, 4)), true, routeActions)
+    }
+    screen("map limit: route") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, routeNeeds = BundledRegionCatalog.catalog.regions.take(3)), true, routeActions) }
     screen("map limit") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2), true, promptActions) }
     for (status in listOf(RegionDownloadStatus.DOWNLOADING, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) screen("map download: $status") { Download(status) }
     screen("map layers") {

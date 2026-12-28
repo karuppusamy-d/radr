@@ -325,7 +325,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">オフ（オフラインマップがない地域でも案内しません）</string>
     <string name="offline_suggest_next_reminder">次回のリマインダー: %1$s</string>
-    <string name="offline_suggest_ask">現在地にオフラインマップがないとき確認する</string>
+    <string name="offline_suggest_ask">現在地またはルート上にオフラインマップがないとき確認する</string>
     <string name="offline_compare_pro_plans">RideHud Proプランを比較</string>
     <string name="offline_section_active_downloads">進行中のダウンロード</string>
     <string name="offline_section_downloaded_regions">ダウンロード済み地域</string>

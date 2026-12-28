@@ -26,6 +26,7 @@ import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.ui.RoutePlanState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,6 +44,9 @@ class TripSummaryTest {
     private var minimized by mutableStateOf(false)
     private val plan = RoutePlanState(destination = GeoPoint(10.3, 76.9), label = "Valparai", stops = listOf(RouteStop(GeoPoint(10.2, 76.9), "Tea")))
 
+    private var mapNote by mutableStateOf<String?>(null)
+    private var opened = 0
+
     private fun show(height: Dp? = null) = compose.setContent {
         Box(Modifier.testTag("card")) {
             TripSummary(
@@ -53,6 +57,8 @@ class TripSummaryTest {
                 modifier = if (height == null) Modifier else Modifier.height(height),
                 minimized = minimized,
                 onMinimize = { minimized = it },
+                mapNote = mapNote,
+                onMapNote = { opened++ },
             )
         }
     }
@@ -87,5 +93,15 @@ class TripSummaryTest {
         assertFalse(minimized)
         compose.onNodeWithTag("card").performTouchInput { swipeDown(durationMillis = 600) }
         assertTrue(minimized)
+    }
+
+    @Test
+    fun theNoteAboutMissingMapsOpensTheirCardAndKeepsStart() {
+        show()
+        compose.onNodeWithText("Maps are missing").assertDoesNotExist()
+        mapNote = "Maps are missing"
+        compose.onNodeWithText("Maps are missing").performClick()
+        assertEquals(1, opened)
+        compose.onNodeWithText("Start").assertIsDisplayed()
     }
 }

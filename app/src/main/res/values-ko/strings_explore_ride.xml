@@ -243,6 +243,12 @@
     <string name="map_prompt_action_download_region">%1$s 다운로드</string>
     <string name="map_prompt_action_choose_region">지역 선택</string>
     <string name="map_prompt_waits_for_wifi">모바일 데이터 연결 중이므로 Wi-Fi 연결 후 다운로드됩니다.</string>
+    <string name="map_prompt_route_title">경로 일부에 오프라인 지도가 없습니다</string>
+    <string name="map_prompt_route_body">출발하기 전에 빠진 지역을 다운로드하세요. 신호가 없어도 지도, 길안내, 검색을 이용할 수 있습니다.</string>
+    <string name="map_prompt_route_no_room">무료 플랜으로는 이 경로의 모든 지역을 저장할 수 없습니다. 아직 없는 지역: %1$s</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="other">지역 %1$d개 다운로드</item>
+    </plurals>
     <string name="map_prompt_limit_title">이 지역의 오프라인 지도가 없습니다</string>
     <string name="map_prompt_limit_body_two">무료 지역 2개를 모두 사용했습니다. 공간을 확보하려면 하나를 삭제하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</string>
     <string name="map_prompt_limit_body_two_with_pro">무료 지역 2개를 모두 사용했습니다. 하나를 삭제하거나 RideHud Pro로 무제한 지역을 이용하세요. 이곳에서는 온라인 지도를 계속 사용할 수 있습니다.</string>

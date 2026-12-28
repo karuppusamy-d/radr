@@ -18,6 +18,7 @@ import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
 import net.techbuz.ridehud.data.map.CoverageLevel
 import net.techbuz.ridehud.data.map.InstalledRegion
+import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.map.OfflineMapCoverage
 import net.techbuz.ridehud.data.map.OfflineRegionStore
@@ -79,10 +80,13 @@ import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import net.techbuz.ridehud.offline.valhalla.RideStyle
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,10 +106,12 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import okhttp3.Call
 import java.io.File
 import java.io.IOException
@@ -132,6 +138,31 @@ data class ViewCoverage(
 // The map draws nothing until it has this list. Drawing before the saved settings are known would send a rider with their own basemap to OpenFreeMap.
 internal fun regionFilesOnceSettingsLoad(installed: Flow<List<InstalledRegion>?>, loadedSpec: Flow<MapRenderSpec?>): Flow<List<File>?> =
     combine(installed, loadedSpec) { list, spec -> if (spec == null) null else list?.map { it.file } }
+
+internal data class RouteMapCheck(val shown: Boolean, val gaps: LineMapGaps? = null)
+
+// Checks the maps along the planned route. A new route or a new download cancels the check that is running.
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun routeMapCheck(
+    route: Flow<List<GeoPoint>?>,
+    installed: Flow<List<InstalledRegion>?>,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    isCovered: (GeoPoint) -> Boolean,
+): Flow<RouteMapCheck> = combine(route.distinctUntilChanged(), installed, ::Pair)
+    .transformLatest { (line, regions) ->
+        // Takes down the answer for the last route at once.
+        emit(RouteMapCheck(shown = line != null))
+        if (line == null || regions == null) return@transformLatest
+        // The block runs inside the collector until it first suspends, and a blocked collector never sees the next route.
+        yield()
+        val check = currentCoroutineContext()
+        val gaps = LineMapGaps.along(line) { point ->
+            check.ensureActive()
+            isCovered(point)
+        }
+        emit(RouteMapCheck(shown = true, gaps))
+    }
+    .flowOn(dispatcher)
 
 data class WatchLinkStatus(
     val checked: Boolean = false,
@@ -260,32 +291,6 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    val mapPrompt: StateFlow<MapDownloadPrompt> = combine(
-        combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
-        combine(settings, settingsLoaded, entitlement, ::Triple),
-        combine(regions, regionDownloads, hiddenDownloadIds, ::Triple),
-    ) { (riderState, net, offered), (prefs, loaded, plan), (installed, downloads, hidden) ->
-        if (!loaded) return@combine MapDownloadPrompt.Hidden
-        val (rider, moving) = riderState
-        MapDownloadPromptPolicy.evaluate(
-            MapPromptInputs(
-                rider = rider.first,
-                riderCovered = rider.second,
-                riderMoving = moving,
-                usesAutomaticMap = prefs.basemap.sourceType == BasemapSourceType.AUTOMATIC,
-                suggestMaps = prefs.suggestMaps,
-                snoozedUntilMs = prefs.mapPromptSnoozedUntilMs,
-                online = net.online,
-                offeredRegions = offered,
-                installedBuildDates = installed.mapNotNull { r -> r.regionId?.let { it to r.buildDate.orEmpty() } }.toMap(),
-                downloads = downloads,
-                hiddenProgressIds = hidden,
-                entitlement = plan,
-                nowMs = System.currentTimeMillis(),
-            ),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapDownloadPrompt.Hidden)
-
     val isFreeRoamActive: StateFlow<Boolean> = NavigationService.isFreeRoam
     val isNavigating: StateFlow<Boolean> = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { running, freeRoam ->
         running && !freeRoam
@@ -325,6 +330,40 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         freshOrigin = ::freshOrigin,
     )
     val plan = planner.plan
+
+    val mapPrompt: StateFlow<MapDownloadPrompt> = combine(
+        combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
+        combine(settings, settingsLoaded, entitlement, ::Triple),
+        combine(regions, regionDownloads, hiddenDownloadIds, ::Triple),
+        routeMapCheck(
+            // A started ride keeps its plan, but nobody chooses a download while riding.
+            route = combine(plan, isNavigating) { planned, navigating -> planned.route?.geometry.takeUnless { navigating } },
+            installed = installedRegions,
+            isCovered = container.mapCoverage::covers,
+        ),
+    ) { (riderState, net, offered), (prefs, loaded, access), (installed, downloads, hidden), route ->
+        if (!loaded) return@combine MapDownloadPrompt.Hidden
+        val (rider, moving) = riderState
+        MapDownloadPromptPolicy.evaluate(
+            MapPromptInputs(
+                rider = rider.first,
+                riderCovered = rider.second,
+                riderMoving = moving,
+                usesAutomaticMap = prefs.basemap.sourceType == BasemapSourceType.AUTOMATIC,
+                suggestMaps = prefs.suggestMaps,
+                snoozedUntilMs = prefs.mapPromptSnoozedUntilMs,
+                online = net.online,
+                offeredRegions = offered,
+                installedBuildDates = installed.mapNotNull { r -> r.regionId?.let { it to r.buildDate.orEmpty() } }.toMap(),
+                downloads = downloads,
+                hiddenProgressIds = hidden,
+                entitlement = access,
+                nowMs = System.currentTimeMillis(),
+                routeShown = route.shown,
+                routeGaps = route.gaps,
+            ),
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MapDownloadPrompt.Hidden)
 
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()

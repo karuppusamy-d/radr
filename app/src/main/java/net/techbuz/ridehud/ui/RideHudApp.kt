@@ -109,6 +109,7 @@ import net.techbuz.ridehud.ui.studio.StudioUpgradeDialog
 import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.ui.upgrade.SupportPromptDialog
 import net.techbuz.ridehud.ui.upgrade.UpgradeDialog
+import net.techbuz.ridehud.ui.i18n.joinWithAnd
 import net.techbuz.ridehud.ui.i18n.planNameRes
 import net.techbuz.ridehud.ui.upgrade.UpgradeUiState
 import net.techbuz.ridehud.ui.upgrade.canEnterStudio
@@ -220,7 +221,7 @@ fun RideHudApp(
     var studioDraft by rememberSaveable(stateSaver = StudioDraft.Saver) { mutableStateOf<StudioDraft?>(null) }
     var showLocationSettingsDialog by rememberSaveable { mutableStateOf(false) }
     // The region a guest asked for; the download starts once they are signed in.
-    var pendingDownloadId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDownloadIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showSignInToDownload by rememberSaveable { mutableStateOf(false) }
     var rideNotificationPrompted by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Pair<NavigationRoute, Boolean>?>(null) }
@@ -422,27 +423,27 @@ fun RideHudApp(
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
 
-    fun downloadRegion(entry: RegionCatalogEntry) {
+    fun downloadRegions(entries: List<RegionCatalogEntry>) {
         if (canDownloadRegions || !app.downloadServerConfigured) {
-            app.downloadRegion(entry)
+            entries.forEach(app::downloadRegion)
         } else {
-            pendingDownloadId = entry.regionId
+            pendingDownloadIds = entries.map { it.regionId }
             showSignInToDownload = true
         }
     }
 
-    LaunchedEffect(canDownloadRegions, pendingDownloadId) {
-        val regionId = pendingDownloadId
-        if (canDownloadRegions && regionId != null) {
-            pendingDownloadId = null
+    LaunchedEffect(canDownloadRegions, pendingDownloadIds) {
+        val regionIds = pendingDownloadIds
+        if (canDownloadRegions && regionIds.isNotEmpty()) {
+            pendingDownloadIds = emptyList()
             showSignInToDownload = false
-            app.downloadRegionById(regionId)
+            regionIds.forEach(app::downloadRegionById)
             openTab(RideHudTab.EXPLORE)
         }
     }
     // Leaving the sign-in screen drops the request, so a later sign-in never starts a forgotten download.
     LaunchedEffect(tab, settingsSub, showSignInToDownload) {
-        if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadId = null
+        if (!showSignInToDownload && settingsSub != SettingsSub.ACCOUNT) pendingDownloadIds = emptyList()
     }
 
     LaunchedEffect(tab) {
@@ -692,7 +693,7 @@ fun RideHudApp(
                             onOpenStudio = { openSettings(SettingsSub.STUDIO) },
                         ),
                         mapPrompt = MapPromptActions(
-                            onDownload = ::downloadRegion,
+                            onDownload = ::downloadRegions,
                             onNotNow = app::snoozeMapPrompt,
                             onNeverAsk = app::stopMapPrompts,
                             onManageMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },
@@ -918,7 +919,7 @@ fun RideHudApp(
                                         onDeleteRegion = app::deleteRegion,
                                         onImportRegion = { pmtilesLauncher.launch(arrayOf("application/octet-stream", "application/vnd.pmtiles", "*/*")) },
                                         onRefreshCatalog = app::refreshCatalog,
-                                        onDownloadRegion = ::downloadRegion,
+                                        onDownloadRegion = { downloadRegions(listOf(it)) },
                                         onPauseDownload = app::pauseRegionDownload,
                                         onResumeDownload = app::resumeRegionDownload,
                                         onOpenPlans = openPlans,
@@ -1031,12 +1032,11 @@ fun RideHudApp(
             },
         )
     }
-    val signInRegionId = pendingDownloadId
-    if (showSignInToDownload && signInRegionId != null) {
+    if (showSignInToDownload && pendingDownloadIds.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { showSignInToDownload = false },
             title = { Text(stringResource(R.string.app_sign_in_download_title)) },
-            text = { DialogText(stringResource(R.string.app_sign_in_download_body, app.regionName(signInRegionId))) },
+            text = { DialogText(stringResource(R.string.app_sign_in_download_body, joinWithAnd(context, pendingDownloadIds.map(app::regionName)))) },
             confirmButton = {
                 Button(onClick = {
                     openSettings(SettingsSub.ACCOUNT)

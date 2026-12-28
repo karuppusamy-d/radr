@@ -31,6 +31,7 @@ import net.techbuz.ridehud.data.gpx.GpxDocument
 import net.techbuz.ridehud.data.gpx.GpxWaypoint
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
+import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.NearbyResult
@@ -398,6 +399,28 @@ class ExploreScreenTest {
             )
         }
         compose.onNodeWithText("Download", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theRouteMapCardOpensFromTheTripAndLeavesStartInReach() {
+        val offer = MapDownloadPrompt.RouteOffer(BundledRegionCatalog.downloadableRegions.take(1))
+        val downloads = mutableListOf<List<RegionCatalogEntry>>()
+        compose.setContent {
+            ExploreScreen(
+                state(null).copy(plan = plan.copy(route = route), mapPrompt = offer),
+                actions().copy(mapPrompt = MapPromptActions(onDownload = { downloads += it })),
+                PaddingValues(),
+            )
+        }
+        compose.onNodeWithText("Start").assertExists()
+        compose.onNodeWithText("Part of your route has no offline map").performClick()
+        compose.onNodeWithText("Start").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Start").assertExists()
+        compose.onNodeWithText("Part of your route has no offline map").performClick()
+        compose.onNodeWithText("Download Tamil Nadu").performClick()
+        compose.onNodeWithText("Start").assertExists()
+        compose.runOnIdle { assertEquals(listOf(offer.entries), downloads) }
     }
 
     @Test

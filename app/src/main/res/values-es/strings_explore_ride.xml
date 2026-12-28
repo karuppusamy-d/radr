@@ -251,6 +251,14 @@
     <string name="map_prompt_action_download_region">Descargar %1$s</string>
     <string name="map_prompt_action_choose_region">Elegir región</string>
     <string name="map_prompt_waits_for_wifi">Estás con datos móviles, así que esperará a Wi-Fi.</string>
+    <string name="map_prompt_route_title">Parte de tu ruta no tiene mapa sin conexión</string>
+    <string name="map_prompt_route_body">Descarga lo que falta antes de salir. Así el mapa, las indicaciones y la búsqueda funcionan sin cobertura.</string>
+    <string name="map_prompt_route_no_room">El plan gratuito no tiene espacio para todas las regiones de esta ruta. Aún falta: %1$s.</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">Descargar %1$d región</item>
+        <item quantity="many">Descargar %1$d regiones</item>
+        <item quantity="other">Descargar %1$d regiones</item>
+    </plurals>
     <string name="map_prompt_limit_title">Sin mapa sin conexión para esta zona</string>
     <string name="map_prompt_limit_body_two">Has usado tus dos regiones gratuitas. Elimina una para hacer espacio. El mapa en línea sigue funcionando aquí.</string>
     <string name="map_prompt_limit_body_two_with_pro">Has usado tus dos regiones gratuitas. Elimina una para hacer espacio o consigue regiones ilimitadas con RideHud Pro. El mapa en línea sigue funcionando aquí.</string>

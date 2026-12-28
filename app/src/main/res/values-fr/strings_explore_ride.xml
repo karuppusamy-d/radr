@@ -251,6 +251,14 @@
     <string name="map_prompt_action_download_region">Télécharger %1$s</string>
     <string name="map_prompt_action_choose_region">Choisir une région</string>
     <string name="map_prompt_waits_for_wifi">Vous êtes en données mobiles ; le téléchargement attend le Wi-Fi.</string>
+    <string name="map_prompt_route_title">Une partie de votre itinéraire n\'a pas de carte hors ligne</string>
+    <string name="map_prompt_route_body">Téléchargez ce qui manque avant de partir. La carte, le guidage et la recherche fonctionneront alors sans réseau.</string>
+    <string name="map_prompt_route_no_room">La version gratuite n\'a pas assez de place pour toutes les régions de cet itinéraire. Il manque encore : %1$s.</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">Télécharger %1$d région</item>
+        <item quantity="many">Télécharger %1$d régions</item>
+        <item quantity="other">Télécharger %1$d régions</item>
+    </plurals>
     <string name="map_prompt_limit_title">Aucune carte hors ligne pour cette zone</string>
     <string name="map_prompt_limit_body_two">Vous avez utilisé vos deux régions gratuites. Supprimez-en une pour libérer de la place. La carte en ligne continue ici.</string>
     <string name="map_prompt_limit_body_two_with_pro">Vous avez utilisé vos deux régions gratuites. Supprimez-en une ou débloquez des régions illimitées avec RideHud Pro. La carte en ligne continue ici.</string>

@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,9 +54,11 @@ import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.i18n.joinWithAnd
 
 data class MapPromptActions(
-    val onDownload: (RegionCatalogEntry) -> Unit = {},
+    val onDownload: (List<RegionCatalogEntry>) -> Unit = {},
     val onNotNow: () -> Unit = {},
     val onNeverAsk: () -> Unit = {},
     val onManageMaps: () -> Unit = {},
@@ -62,6 +66,8 @@ data class MapPromptActions(
     val onCancelDownload: (String) -> Unit = {},
     val onResumeDownload: (String) -> Unit = {},
     val onHideDownload: (String) -> Unit = {},
+    // Leaves a card about the route without an answer, so the trip and its Start button are never locked away.
+    val onClose: (() -> Unit)? = null,
 )
 
 @Composable
@@ -70,7 +76,8 @@ fun MapDownloadPromptCard(prompt: MapDownloadPrompt, waitsForWifi: Boolean, acti
         when (prompt) {
             MapDownloadPrompt.Hidden -> Unit
             is MapDownloadPrompt.Offer -> OfferCard(prompt.entries, waitsForWifi, actions)
-            is MapDownloadPrompt.LimitReached -> LimitCard(prompt.freeRegionQuota, actions)
+            is MapDownloadPrompt.RouteOffer -> RouteOfferCard(prompt, waitsForWifi, actions)
+            is MapDownloadPrompt.LimitReached -> LimitCard(prompt, actions)
             is MapDownloadPrompt.InProgress -> ProgressCard(prompt.progress, actions)
         }
     }
@@ -98,10 +105,37 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
                 }
             }
         }
-        Button(onClick = { picked?.let(actions.onDownload) }, enabled = picked != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Button(onClick = { picked?.let { actions.onDownload(listOf(it)) } }, enabled = picked != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             ButtonLabel(
                 if (picked != null) stringResource(R.string.map_prompt_action_download_region, picked.displayName)
                 else stringResource(R.string.map_prompt_action_choose_region),
+            )
+        }
+        if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
+        ReminderButtons(actions)
+    }
+}
+
+@Composable
+private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Boolean, actions: MapPromptActions) {
+    val context = LocalContext.current
+    BottomCard {
+        CardTitle(stringResource(R.string.map_prompt_route_title), actions.onClose)
+        Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CardBody(stringResource(R.string.map_prompt_route_body))
+            offer.entries.forEach { entry ->
+                Column {
+                    Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    CardBody(sizeLine(context, entry))
+                }
+            }
+            if (offer.leftOut.isNotEmpty()) CardBody(noRoomLine(context, offer.leftOut))
+        }
+        Button(onClick = { actions.onDownload(offer.entries) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            val count = offer.entries.size
+            ButtonLabel(
+                offer.entries.singleOrNull()?.let { stringResource(R.string.map_prompt_action_download_region, it.displayName) }
+                    ?: pluralStringResource(R.plurals.map_prompt_action_download_regions, count, count),
             )
         }
         if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
@@ -137,16 +171,19 @@ private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect:
 }
 
 @Composable
-private fun LimitCard(freeRegionQuota: Int, actions: MapPromptActions) {
+private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptActions) {
+    val context = LocalContext.current
+    val freeRegionQuota = limit.freeRegionQuota
     val hasPlans = actions.onOpenPlans != null
     val body = when {
+        limit.aboutRoute -> noRoomLine(context, limit.routeNeeds)
         freeRegionQuota == 2 && hasPlans -> stringResource(R.string.map_prompt_limit_body_two_with_pro)
         freeRegionQuota == 2 -> stringResource(R.string.map_prompt_limit_body_two)
         hasPlans -> pluralStringResource(R.plurals.map_prompt_limit_body_with_pro, freeRegionQuota, freeRegionQuota)
         else -> pluralStringResource(R.plurals.map_prompt_limit_body, freeRegionQuota, freeRegionQuota)
     }
     BottomCard {
-        CardTitle(stringResource(R.string.map_prompt_limit_title))
+        CardTitle(stringResource(if (limit.aboutRoute) R.string.map_prompt_route_title else R.string.map_prompt_limit_title), actions.onClose)
         CardBody(body)
         FitRow {
             Button(onClick = actions.onManageMaps, contentPadding = FitButtonPadding) {
@@ -168,7 +205,7 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
     val stopped = progress.status == RegionDownloadStatus.PAUSED || progress.status == RegionDownloadStatus.FAILED
     val barModifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
     BottomCard {
-        CardTitle(progressTitle(context, progress))
+        CardTitle(progressTitle(context, progress), actions.onClose)
         CardBody(statusLine(context, progress), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (progress.status == RegionDownloadStatus.VERIFYING || progress.status == RegionDownloadStatus.EXTRACTING) {
             LinearProgressIndicator(modifier = barModifier)
@@ -204,13 +241,25 @@ private fun ReminderButtons(actions: MapPromptActions) {
 }
 
 @Composable
-private fun CardTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+private fun CardTitle(text: String, onClose: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+        if (onClose != null) IconButton(onClick = onClose) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.common_close)) }
+    }
 }
 
 @Composable
 private fun CardBody(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+private fun noRoomLine(context: Context, regions: List<RegionCatalogEntry>): String =
+    context.getString(R.string.map_prompt_route_no_room, joinWithAnd(context, regions.map { it.displayName }))
+
+// The one line in the trip sheet that opens the card.
+internal fun routeMapNote(context: Context, prompt: MapDownloadPrompt): String = when (prompt) {
+    is MapDownloadPrompt.InProgress -> progressTitle(context, prompt.progress)
+    else -> context.getString(R.string.map_prompt_route_title)
 }
 
 private fun sizeLine(context: Context, entry: RegionCatalogEntry): String =

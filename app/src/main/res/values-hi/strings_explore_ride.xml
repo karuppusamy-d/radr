@@ -247,6 +247,13 @@
     <string name="map_prompt_action_download_region">%1$s डाउनलोड करें</string>
     <string name="map_prompt_action_choose_region">क्षेत्र चुनें</string>
     <string name="map_prompt_waits_for_wifi">आप मोबाइल डेटा पर हैं, इसलिए यह Wi-Fi का इंतज़ार करेगा।</string>
+    <string name="map_prompt_route_title">आपके रूट के एक हिस्से का ऑफ़लाइन नक्शा नहीं है</string>
+    <string name="map_prompt_route_body">निकलने से पहले बाकी नक्शे डाउनलोड करें। फिर बिना सिग्नल के भी नक्शा, दिशा-निर्देश और खोज काम करेंगे।</string>
+    <string name="map_prompt_route_no_room">मुफ़्त प्लान में इस रूट के सभी क्षेत्रों के लिए जगह नहीं है। अभी भी चाहिए: %1$s।</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">%1$d क्षेत्र डाउनलोड करें</item>
+        <item quantity="other">%1$d क्षेत्र डाउनलोड करें</item>
+    </plurals>
     <string name="map_prompt_limit_title">इस क्षेत्र के लिए ऑफ़लाइन नक्शा नहीं</string>
     <string name="map_prompt_limit_body_two">आप अपने दोनों मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</string>
     <string name="map_prompt_limit_body_two_with_pro">आप अपने दोनों मुफ़्त क्षेत्र उपयोग कर चुके हैं। जगह बनाने के लिए एक हटाएँ, या RideHud Pro के साथ असीमित क्षेत्र पाएँ। ऑनलाइन नक्शा यहाँ काम करता रहेगा।</string>

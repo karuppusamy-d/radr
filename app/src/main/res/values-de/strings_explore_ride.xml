@@ -247,6 +247,13 @@
     <string name="map_prompt_action_download_region">%1$s herunterladen</string>
     <string name="map_prompt_action_choose_region">Region wählen</string>
     <string name="map_prompt_waits_for_wifi">Du bist im Mobilfunknetz, daher wartet der Download auf Wi-Fi.</string>
+    <string name="map_prompt_route_title">Für einen Teil deiner Route fehlt die Offline-Karte</string>
+    <string name="map_prompt_route_body">Lade die fehlenden Karten vor der Abfahrt herunter. Dann funktionieren Karte, Navigation und Suche auch ohne Signal.</string>
+    <string name="map_prompt_route_no_room">Der Free-Tarif hat nicht genug Platz für alle Regionen dieser Route. Es fehlt noch: %1$s.</string>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">%1$d Region herunterladen</item>
+        <item quantity="other">%1$d Regionen herunterladen</item>
+    </plurals>
     <string name="map_prompt_limit_title">Keine Offline-Karte für dieses Gebiet</string>
     <string name="map_prompt_limit_body_two">Du hast beide kostenlosen Regionen belegt. Lösche eine für Platz. Die Online-Karte funktioniert hier weiter.</string>
     <string name="map_prompt_limit_body_two_with_pro">Du hast beide kostenlosen Regionen belegt. Lösche eine für Platz oder hol dir unbegrenzte Regionen mit RideHud Pro. Die Online-Karte funktioniert hier weiter.</string>
