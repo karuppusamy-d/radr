@@ -39,6 +39,50 @@ class GroupDirectionsTest {
         assertTrue(joel.state is GroupRideState.InRide)
     }
 
+    // The directions start again after a restart and after another trip.
+    @Test
+    fun `what the group already knows is not reported again`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        nila.letIn(party.phone("Joel")).rides.start().isDone()
+        party.settle()
+        val directions = GroupRideDirections(nila.rides, backgroundScope)
+        fun reports() = party.server.received.count { it.command == "POST /me" }
+
+        repeat(2) {
+            directions.onStarted(nila.routeId)
+            party.later(1_000)
+        }
+        assertEquals(1, reports())
+        repeat(2) {
+            directions.onArrived(nila.routeId)
+            party.later(1_000)
+        }
+        directions.onStarted(nila.routeId)
+        party.later(1_000)
+        assertEquals(2, reports())
+        assertEquals(RideMemberState.ARRIVED, nila.stateOf("Nila"))
+    }
+
+    // "Leave group and end directions" during the countdown after arriving.
+    @Test
+    fun `an arrival does not keep a rider who leaves`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        val joel = party.phone("Joel")
+        nila.letIn(joel).rides.start().isDone()
+        party.settle()
+        val directions = GroupRideDirections(joel.rides, backgroundScope)
+        val routeId = joel.routeId
+        directions.onStarted(routeId)
+        party.later(1_000)
+        joel.rides.leave()
+        directions.onArrived(routeId)
+        party.later(1_000)
+        assertEquals(RideEnding.LEFT, joel.ending)
+        assertEquals(RideMemberState.LEFT, nila.stateOf("Joel"))
+    }
+
     @Test
     fun `End ride leaves the group, and the sweep leads after a leader`() = runTest {
         val party = RideParty(this, folder.root)

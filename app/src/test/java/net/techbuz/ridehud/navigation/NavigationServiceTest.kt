@@ -267,6 +267,13 @@ class NavigationServiceTest {
 
     @Test
     fun `End ride at the destination counts as arrived`() {
+        arriveInGroup()
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(listOf("started group-1", "arrived group-1"), app.group.told)
+    }
+
+    private fun arriveInGroup() {
         startRide(route.copy(groupRouteId = "group-1"))
         for (point in route.geometry) {
             app.gps.at(point)
@@ -274,9 +281,25 @@ class NavigationServiceTest {
         }
         app.gps.at(end, speedMps = 0.0)
         await("the arrival") { NavigationService.liveTick.value?.state == SessionState.ARRIVED }
-        tap("End ride")
+    }
+
+    @Test
+    fun `planning something else at the destination counts as arrived too`() {
+        arriveInGroup()
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP).putExtra(NavigationService.EXTRA_STAYS_IN_GROUP, true))
         await("the ride to end") { !NavigationService.isRunning.value }
         assertEquals(listOf("started group-1", "arrived group-1"), app.group.told)
+    }
+
+    @Test
+    fun `a ride after the shared route is not the group's`() {
+        startRide(route.copy(groupRouteId = "group-1"))
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP).putExtra(NavigationService.EXTRA_STAYS_IN_GROUP, true))
+        await("the ride to end") { !NavigationService.isRunning.value }
+        startRide()
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(listOf("started group-1"), app.group.told)
     }
 
     @Test

@@ -175,8 +175,7 @@ class NavigationService : Service() {
                     // A late tap must not delete the saved route of a ride that is about to start.
                     !_isRunning.value -> stopSelf(startId)
                     _isFreeRoam.value -> stopNavigationAndSelf(clearSavedRoute = false)
-                    intent.getBooleanExtra(EXTRA_STAYS_IN_GROUP, false) -> finishActiveNavigation(coordinator)
-                    else -> endRide(coordinator)
+                    else -> endRide(coordinator, leavesGroup = !intent.getBooleanExtra(EXTRA_STAYS_IN_GROUP, false))
                 }
                 return START_NOT_STICKY
             }
@@ -552,10 +551,14 @@ class NavigationService : Service() {
     }
 
     // Arriving and "End ride" on the phone, in the notification or on the watch. Only those two end the rider's part in a group ride.
-    private fun endRide(session: NavigationSessionCoordinator?) {
+    // Whoever has arrived has done so, however the directions end after that.
+    private fun endRide(session: NavigationSessionCoordinator?, leavesGroup: Boolean = true) {
         ride.whileCurrent(session) {
             val directions = applicationContext.appContainer.groupDirections
-            groupRouteId?.let(if (arrival.isRunning) directions::onArrived else directions::onEnded)
+            when {
+                arrival.isRunning -> groupRouteId?.let(directions::onArrived)
+                leavesGroup -> groupRouteId?.let(directions::onEnded)
+            }
             groupRouteId = null
         }
         finishActiveNavigation(session)
@@ -691,6 +694,7 @@ class NavigationService : Service() {
         _nextStop.value = null
         _rideLeft.value = null
         _passengerUnlocked.value = false
+        groupRouteId = null
     }
 
     private fun stopNavigationAndSelf(clearSavedRoute: Boolean) {
