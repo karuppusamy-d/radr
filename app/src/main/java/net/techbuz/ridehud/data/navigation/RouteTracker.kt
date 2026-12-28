@@ -27,6 +27,9 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
     var furthestMeters = 0.0
         private set
 
+    // Nothing beyond this counts. Without a limit the road home can match before the rider has been to the end of the way out.
+    var limitMeters = Double.POSITIVE_INFINITY
+
     private var matchedOnce = false
     private var lastOnRoutePoint: GeoPoint? = null
 
@@ -54,11 +57,11 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
         // Road distance since the last match is rarely over twice the straight-line distance, so matches further ahead pay for the excess.
         val moved = lastOnRoutePoint?.let { ReplayNavigationEngine.haversineMeters(it, point) } ?: 0.0
         val aheadLimit = (if (matchedOnce) furthestMeters else 0.0) + FREE_AHEAD_M + 2.0 * moved
-        val window = if (matchedOnce) project(point, floor, furthestMeters + AHEAD_WINDOW_M, aheadLimit) else null
+        val window = if (matchedOnce) project(point, floor, minOf(furthestMeters + AHEAD_WINDOW_M, limitMeters), aheadLimit) else null
         val chosen = if (window != null && window.offset <= offRouteMeters) {
             window
         } else {
-            val global = project(point, floor, Double.POSITIVE_INFINITY, aheadLimit)
+            val global = project(point, floor, limitMeters, aheadLimit)
             if (window == null || (global != null && global.offset < window.offset)) global else window
         } ?: return Match(alongMeters, Double.POSITIVE_INFINITY, false)
         val onRoute = chosen.offset <= offRouteMeters

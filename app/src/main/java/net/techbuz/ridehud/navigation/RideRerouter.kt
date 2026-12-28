@@ -37,6 +37,8 @@ internal class RideRerouter(
     private val routingContext: CoroutineContext = Dispatchers.Default,
     private val context: Context? = null,
     private val onNoteText: (UiText?) -> Unit = {},
+    // Only for the shared route of a group ride.
+    private val group: GroupWay? = null,
 ) {
     // A skipped stop and a missed turn can ask at the same time, and the second must start from the first one's route.
     private val requests = Mutex()
@@ -59,12 +61,23 @@ internal class RideRerouter(
 
     private suspend fun onProgress(latest: NavigationProgress) {
         val here = latest.riderLocation
+        val now = elapsedMs()
+        if (group != null && here != null && !hasArrived()) {
+            val back = group.backOnLine(latest, route, now)
+            if (back != null) {
+                if (ride(back)) emitNote(null, null)
+                return
+            }
+            if (group.hasNewGoal(route) && lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } != true) {
+                lastAttempt = now
+                if (withContext(routingContext) { group.find(here, latest.course()) }.getOrNull()?.let(::ride) == true) return
+            }
+        }
         if (latest.state != SessionState.OFF_ROUTE || here == null || hasArrived()) {
             offSince = null
             emitNote(null, null)
             return
         }
-        val now = elapsedMs()
         val since = offSince ?: now.also {
             offSince = it
             emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
@@ -72,7 +85,7 @@ internal class RideRerouter(
         if (now - since < REROUTE_AFTER_MS || lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } == true) return
         lastAttempt = now
         emitNote(UiText.of(R.string.nav_notice_rerouting), REROUTING)
-        findRoute(here, latest, remainingStops())
+        (groupWay { it.find(here, latest.course()) } ?: findRoute(here, latest, remainingStops()))
             .onSuccess { if (ride(it)) emitNote(null, null) }
             .onFailure {
                 val reason = it.message
@@ -95,7 +108,7 @@ internal class RideRerouter(
             val latest = progress.value
             val here: GeoPoint = latest.riderLocation
                 ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
-            findRoute(here, latest, stops.drop(1)).fold(
+            (groupWay { it.findWithout(stops.first(), latest, route, here, latest.course()) } ?: findRoute(here, latest, stops.drop(1))).fold(
                 onSuccess = {
                     ride(it)
                     null
@@ -130,16 +143,19 @@ internal class RideRerouter(
         val here = latest.riderLocation
             ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "RideHud needs a GPS fix before it can add a stop.")
         val longer = stops.withStop(stop, here, route.geometry.last())
-        findRoute(here, latest, longer).fold(
-            onSuccess = {
+        (groupWay { it.findWith(stop, here, latest.course()) } ?: findRoute(here, latest, longer)).fold(
+            onSuccess = { found ->
+                val it = found.route
+                // On the way back to the group the regroup stops can be others than before.
+                val at = (if (found.forGroup == null) longer else it.stops).indexOf(stop)
                 val before = latest.remainingDistanceMeters
-                if (ride(it)) {
+                if (ride(found)) {
                     val ctx = localized()
                     if (ctx != null) {
-                        addedStopMessage(ctx, longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile)
+                        addedStopMessage(ctx, at, before, it.totalDistanceMeters, it.riderProfile)
                     } else {
                         @Suppress("DEPRECATION")
-                        addedStopMessage(longer.indexOf(stop), before, it.totalDistanceMeters, it.riderProfile)
+                        addedStopMessage(at, before, it.totalDistanceMeters, it.riderProfile)
                     }
                 } else {
                     resolveText(UiText.of(R.string.nav_notice_ride_ended), "The ride has ended.")
@@ -157,13 +173,23 @@ internal class RideRerouter(
         )
     }
 
-    private suspend fun findRoute(here: GeoPoint, latest: NavigationProgress, stops: List<RouteStop>) =
-        withContext(routingContext) { routing.reroute(route, here, latest.course(), stops) }
+    // [forGroup] is set for a way back to the group.
+    private class Found(val route: NavigationRoute, val forGroup: GroupWay.Way? = null)
 
-    private fun ride(fresh: NavigationRoute): Boolean {
-        if (!replaceRoute(fresh)) return false
-        route = fresh
+    private suspend fun findRoute(here: GeoPoint, latest: NavigationProgress, stops: List<RouteStop>): Result<Found> =
+        withContext(routingContext) { routing.reroute(route, here, latest.course(), stops) }.map { Found(it) }
+
+    // Null outside a group ride, where every new route is an ordinary one.
+    private suspend fun groupWay(find: suspend (GroupWay) -> Result<GroupWay.Way>): Result<Found>? =
+        group?.takeIf { it.isActive }?.let { way -> withContext(routingContext) { find(way) }.map { Found(it.route, it) } }
+
+    private fun ride(way: GroupWay.Way): Boolean = ride(Found(way.route, way))
+
+    private fun ride(found: Found): Boolean {
+        if (!replaceRoute(found.route)) return false
+        route = found.route
         offSince = null
+        found.forGroup?.let { group?.accept(it) }
         return true
     }
 

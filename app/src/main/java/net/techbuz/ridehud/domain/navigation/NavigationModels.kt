@@ -83,6 +83,10 @@ data class NavigationRoute(
     val source: RouteSource = RouteSource.ONLINE,
     // The id of the shared route these directions belong to, also after a reroute. Null outside a group ride.
     val groupRouteId: String? = null,
+    // Of a group's round trip, where the destination is near the start. An arrival is final there, so nobody arrives before riding this far.
+    val noArrivalBeforeMeters: Int? = null,
+    // The place of a regroup stop in [stops]. What comes after it does not count before the rider has been there.
+    val holdsAtStop: Int? = null,
 )
 
 // Turns one route per leg into a single ride that arrives at each stop on the way.

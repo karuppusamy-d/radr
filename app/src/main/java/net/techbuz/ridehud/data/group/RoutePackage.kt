@@ -5,6 +5,7 @@ import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.SidecarJson
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
 import net.techbuz.ridehud.data.navigation.RouteLine
 import net.techbuz.ridehud.data.navigation.RouteTracker
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -46,6 +47,9 @@ private const val ROUNDING_METERS = 0.01
 
 // Only decides between stretches that are equally near, and must be the engine's own value to choose the same one.
 private const val OFF_ROUTE_METERS = 45.0
+
+// The engine's own rule for a route that ends where it starts.
+private const val LOOP_METERS = 50.0
 
 private val PROFILES = listOf(RiderProfile.UNKNOWN, RiderProfile.MOTORCYCLE, RiderProfile.BICYCLE)
 private val TURN_TYPES = listOf(
@@ -194,6 +198,7 @@ internal object RoutePackage {
                 )
             },
             stops = regroupStops.map { it.place },
+            noArrivalBeforeMeters = if (haversineMeters(points.first(), points.last()) <= LOOP_METERS) (line.lengthMeters / 2).roundToInt() else null,
         )
         return SharedRoute(route, meetingPoint, regroupStops, revision, Bytes.copyFrom(hash))
     }

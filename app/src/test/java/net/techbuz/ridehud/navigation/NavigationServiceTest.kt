@@ -118,6 +118,7 @@ class FakeWatch : PhoneSidecarTransport {
 // Answers every request with the same line under a new id, keeping the stops it was asked for.
 class FakeRouting : RoutingProvider {
     val requestedStops = CopyOnWriteArrayList<List<String>>()
+    val requestedEnds = CopyOnWriteArrayList<String>()
 
     @Volatile var fails = false
     @Volatile var pause: CompletableDeferred<Unit>? = null
@@ -132,6 +133,7 @@ class FakeRouting : RoutingProvider {
         stops: List<RouteStop>,
         avoid: RouteAvoid,
     ): Result<NavigationRoute> {
+        requestedEnds += destinationLabel
         requestedStops += stops.map { it.label }
         val id = "new-${requestedStops.size}"
         pause?.await()
@@ -155,7 +157,9 @@ class FakeOnlinePlaces : Geocoder {
 
 class FakeGroupDirections : GroupDirections {
     val told = CopyOnWriteArrayList<String>()
+    @Volatile var plan: GroupPlan? = null
 
+    override fun plan(routeId: String): GroupPlan? = plan?.takeIf { it.shared.route.routeId == routeId }
     override fun onStarted(routeId: String) { told += "started $routeId" }
     override fun onArrived(routeId: String) { told += "arrived $routeId" }
     override fun onEnded(routeId: String) { told += "ended $routeId" }
@@ -256,6 +260,29 @@ class NavigationServiceTest {
         tap("End ride")
         await("the ride to end") { !NavigationService.isRunning.value }
         assertEquals(listOf("started group-1", "ended group-1"), app.group.told)
+    }
+
+    @Test
+    fun `off the shared line the way leads to the regroup stop, and a restart remembers where the rider was`() {
+        val shared = sharedRoute(road(0 to 0, 0 to 3_000), 2_000 to "Cafe")
+        val id = shared.route.routeId
+        app.group.plan = GroupPlan(shared, isRiding = true, stops = shared.regroupStops)
+        startRide(shared.route)
+        app.gps.at(at(0, 0))
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+        app.gps.at(at(400, 60))
+        await("the ride to be off the route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        idleFor(RideRerouter.REROUTE_AFTER_MS + 1_000)
+        app.gps.at(at(410, 60))
+        await("the way back") { NavigationService.activeRoute.value?.stops?.map { it.label } == listOf("Cafe") && NavigationService.activeRoute.value?.isOn(shared) == false }
+        assertEquals(listOf("Cafe"), app.routing.requestedEnds.toList())
+        assertEquals("End", NavigationService.activeRoute.value?.destinationLabel)
+        await("the saved route") { savedRoute?.groupRouteId == id && savedRoute?.routeId != id }
+        assertEquals(200_000, ActiveRouteStore(app).loadGroupWay(id)?.goalCm)
+        assertNull("only for this ride", ActiveRouteStore(app).loadGroupWay("group-9-other"))
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertNull(ActiveRouteStore(app).loadGroupWay(id))
     }
 
     @Test

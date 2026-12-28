@@ -20,6 +20,7 @@ import net.techbuz.ridehud.data.navigation.ActiveRouteStore
 import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.navigation.ReplayLocationProvider
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.ridelog.RideRecorder
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
@@ -622,8 +623,13 @@ class NavigationService : Service() {
         route: NavigationRoute,
         sessionId: String,
     ): RideRerouter {
+        val container = applicationContext.appContainer
+        val group = route.groupRouteId?.let { id ->
+            GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), activeRouteStore::saveGroupWay)
+        }
         return RideRerouter(
-            routing = applicationContext.appContainer.routingProvider,
+            routing = container.routingProvider,
+            group = group,
             progress = engine.progress,
             route = route,
             elapsedMs = SystemClock::elapsedRealtime,

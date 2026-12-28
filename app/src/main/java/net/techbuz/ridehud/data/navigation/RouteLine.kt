@@ -70,6 +70,39 @@ internal class RouteLine(points: List<GeoPoint>) {
         return LineOffset(best, bestAlong)
     }
 
+    // Every piece of the line between two distances that comes within [maxOffMeters], in the order of the line.
+    fun placesNear(place: GeoPoint, maxOffMeters: Double, fromMeters: Double, toMeters: Double): List<LineOffset> {
+        val from = fromMeters.coerceAtLeast(0.0)
+        val to = toMeters.coerceAtMost(lengthMeters)
+        if (line.size < 2 || from > to) return emptyList()
+        val lonScale = METERS_PER_DEGREE * cos(Math.toRadians(place.latitude))
+        val found = mutableListOf<LineOffset>()
+        for (i in along.firstAtLeast(from).coerceAtLeast(1) until line.size) {
+            if (along[i - 1] > to) break
+            val length = along[i] - along[i - 1]
+            if (length == 0.0) continue
+            val ax = (line[i - 1].longitude - place.longitude) * lonScale
+            val ay = (line[i - 1].latitude - place.latitude) * METERS_PER_DEGREE
+            val dx = (line[i].longitude - line[i - 1].longitude) * lonScale
+            val dy = (line[i].latitude - line[i - 1].latitude) * METERS_PER_DEGREE
+            val t = (-(ax * dx + ay * dy) / (dx * dx + dy * dy)).coerceIn(((from - along[i - 1]) / length).coerceIn(0.0, 1.0), ((to - along[i - 1]) / length).coerceIn(0.0, 1.0))
+            val off = hypot(ax + t * dx, ay + t * dy)
+            if (off <= maxOffMeters) found += LineOffset(off, along[i - 1] + t * length)
+        }
+        return found
+    }
+
+    // Measured over a few metres, because the points of a line can be very close together.
+    fun courseAt(alongMeters: Double): Double = ReplayNavigationEngine.bearingDegrees(
+        pointAt((alongMeters - COURSE_REACH_METERS).coerceAtLeast(0.0)), pointAt((alongMeters + COURSE_REACH_METERS).coerceAtMost(lengthMeters)),
+    )
+
+    // The rest of the line. At least a metre of it, because a route needs two ends.
+    fun after(alongMeters: Double): List<GeoPoint> {
+        val from = alongMeters.coerceIn(0.0, (lengthMeters - 1.0).coerceAtLeast(0.0))
+        return listOf(pointAt(from)) + line.filterIndexed { i, _ -> along[i] > from }
+    }
+
     fun pointAt(alongMeters: Double): GeoPoint {
         val i = along.firstAtLeast(alongMeters)
         if (i == line.size) return line.last()
@@ -90,5 +123,6 @@ internal class RouteLine(points: List<GeoPoint>) {
 
     private companion object {
         const val METERS_PER_DEGREE = 111_320.0
+        const val COURSE_REACH_METERS = 10.0
     }
 }

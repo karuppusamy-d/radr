@@ -49,6 +49,9 @@ class ReplayNavigationEngine(
         val stopManeuvers = route.maneuvers.indices.filter { it < route.maneuvers.lastIndex && route.maneuvers[it].maneuverType == ManeuverType.ARRIVE }
         var stopsReached = 0
         var maneuverIndex = 0
+        var metAtMeters: Double? = null
+        var riddenMeters = 0.0
+        var riddenTo: GeoPoint? = null
         var previousPoint: GeoPoint? = null
         var lastHeading: Double? = null
         job = scope.launch {
@@ -73,8 +76,16 @@ class ReplayNavigationEngine(
                     return@collect
                 }
 
+                tracker.limitMeters = route.holdsAtStop?.takeIf { stopsReached <= it }?.let(stopManeuvers::getOrNull)?.let { maneuverAlong[it] + PAST_STOP_M } ?: Double.POSITIVE_INFINITY
                 val match = tracker.locate(fix.point)
                 val isOffRoute = !match.onRoute
+                // The tracker can jump to the end of a round trip, so this counts what was ridden, from where the rider first met the route.
+                if (metAtMeters == null && match.onRoute) metAtMeters = tracker.furthestMeters
+                val step = riddenTo?.let { haversineMeters(it, fix.point) }
+                if (step == null || step >= RIDDEN_STEP_M) {
+                    riddenMeters += step ?: 0.0
+                    riddenTo = fix.point
+                }
                 // Progress is distance along the route line, so a turn counts as done once the rider is past it, however wide the junction.
                 while (maneuverIndex < maneuvers.lastIndex && maneuverAlong[maneuverIndex] <= tracker.alongMeters + PASSED_TOLERANCE_M) {
                     maneuverIndex += 1
@@ -98,9 +109,12 @@ class ReplayNavigationEngine(
                 // Being at the destination counts even when the route still loops past it, as one-way streets and reroutes can make it do.
                 val atDestination = destination != null && stopsReached >= stopManeuvers.size && haversineMeters(fix.point, destination) <= ARRIVAL_RADIUS_M &&
                     (!loopRoute || tracker.furthestMeters >= tracker.totalMeters / 2)
-                val reachedFinal = atDestination || (
-                    maneuverIndex == maneuvers.lastIndex &&
-                        (haversineMeters(fix.point, current.location) <= ARRIVAL_RADIUS_M || (!isOffRoute && toEnd <= ARRIVAL_RADIUS_M))
+                val mayArrive = route.noArrivalBeforeMeters.let { it == null || (metAtMeters ?: 0.0) + riddenMeters >= it }
+                val reachedFinal = mayArrive && (
+                    atDestination || (
+                        maneuverIndex == maneuvers.lastIndex &&
+                            (haversineMeters(fix.point, current.location) <= ARRIVAL_RADIUS_M || (!isOffRoute && toEnd <= ARRIVAL_RADIUS_M))
+                        )
                     )
                 val remaining = if (reachedFinal) 0 else toEnd.roundToInt().coerceAtLeast(distToManeuver)
                 val speedMps = fix.speedMetersPerSecond.coerceAtLeast(0.0)
@@ -153,6 +167,12 @@ class ReplayNavigationEngine(
     companion object {
         private const val PASSED_TOLERANCE_M = 3.0
         private const val ARRIVAL_RADIUS_M = 25.0
+
+        // A rider who comes to a stop from the other side is a little past it.
+        private const val PAST_STOP_M = 50.0
+
+        // Less is the GPS noise of a rider who stands.
+        private const val RIDDEN_STEP_M = 10.0
 
         fun distanceToPolylineMeters(point: GeoPoint, polyline: List<GeoPoint>): Double {
             if (polyline.isEmpty()) return 0.0
