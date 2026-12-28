@@ -122,6 +122,9 @@ jobs:
       - name: Deploy tooling tests
         run: python3 -m unittest discover -s tools/deploy/tests -v
 
+      - name: Invite page tests
+        run: python3 -m unittest discover -s tools/invite-page/tests -v
+
       - name: Validate pending release notes
         run: python3 tools/release/release.py status
 
