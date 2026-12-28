@@ -118,6 +118,7 @@ jobs:
           FREE_MONTHLY_TRIAL_QUOTA: ${{ vars.FREE_MONTHLY_TRIAL_QUOTA }}
           FREE_RATE_LIMIT_PER_MIN: ${{ vars.FREE_RATE_LIMIT_PER_MIN }}
           PRO_RATE_LIMIT_PER_MIN: ${{ vars.PRO_RATE_LIMIT_PER_MIN }}
+          RIDES_ENABLED: ${{ vars.RIDES_ENABLED }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

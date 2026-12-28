@@ -229,6 +229,8 @@ export function createTestEnv(
     REGION_BUCKET: bucket as unknown as R2Bucket,
     ENTITLEMENT_KV: entitlementKv as unknown as KVNamespace,
     SUBJECT_QUOTA: quotas as unknown as Env["SUBJECT_QUOTA"],
+    // Rides are tested in Miniflare. Any use of the binding here is a mistake and throws.
+    RIDE_ROOM: undefined as unknown as Env["RIDE_ROOM"],
     STADIA_MAPS_API_KEY: "test-stadia-secret-key-999",
     STADIA_API_BASE_URL: "https://api.stadiamaps.com",
     ENABLE_STADIA_TRAFFIC: "false",

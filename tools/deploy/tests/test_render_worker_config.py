@@ -56,7 +56,10 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertEqual(cfg["vars"]["R2_BUCKET_NAME"], "ridehud-packs-staging")
         self.assertEqual(cfg["vars"]["R2_PREFIX"], "staging")
         self.assertEqual(cfg["vars"]["ENABLE_STADIA_TRAFFIC"], "false")
-        self.assertEqual(cfg["migrations"], [{"tag": "v1", "new_sqlite_classes": ["SubjectQuota"]}])
+        self.assertEqual(cfg["migrations"], [
+            {"tag": "v1", "new_sqlite_classes": ["SubjectQuota"]},
+            {"tag": "v2", "new_sqlite_classes": ["RideRoom"]},
+        ])
 
     def test_renders_zone_route_config(self) -> None:
         env = _staging_env(
@@ -99,6 +102,23 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertNotEqual(staging["vars"]["R2_BUCKET_NAME"], production["vars"]["R2_BUCKET_NAME"])
         self.assertEqual(staging["vars"]["R2_PREFIX"], "staging")
         self.assertEqual(production["vars"]["R2_PREFIX"], "")
+
+    def test_both_templates_bind_the_same_durable_objects(self) -> None:
+        # The templates are separate files, so a binding missing from one would fail only in that environment.
+        staging, production = rwc.load_template("staging"), rwc.load_template("production")
+        self.assertEqual(staging["durable_objects"], production["durable_objects"])
+        self.assertEqual(staging["migrations"], production["migrations"])
+        classes = [name for migration in staging["migrations"] for name in migration["new_sqlite_classes"]]
+        self.assertEqual(classes, [binding["class_name"] for binding in staging["durable_objects"]["bindings"]])
+
+    def test_group_rides_stay_off_unless_the_environment_turns_them_on(self) -> None:
+        for environment in ("staging", "production"):
+            self.assertEqual(rwc.load_template(environment)["vars"]["RIDES_ENABLED"], "false")
+        for value, expected in (("", "false"), ("true", "true")):
+            cfg, _ = rwc.render_config(environment="staging", env=_staging_env(RIDES_ENABLED=value))
+            self.assertEqual(cfg["vars"]["RIDES_ENABLED"], expected)
+        with self.assertRaisesRegex(rwc.ConfigError, "RIDES_ENABLED must be"):
+            rwc.render_config(environment="staging", env=_staging_env(RIDES_ENABLED="True"))
 
     def test_resource_names_default_to_the_template_and_must_match_it(self) -> None:
         cfg, _ = rwc.render_config(environment="staging", env=_staging_env(WORKER_NAME="", R2_BUCKET_NAME="", R2_PREFIX=""))

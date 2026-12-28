@@ -13,7 +13,7 @@ The staging template `backend/worker/wrangler.staging.json` and the rider identi
 | Cloudflare Worker | `production` (`backend/worker/wrangler.toml`) | `staging` (rendered from `backend/worker/wrangler.staging.json` by `deploy-worker.yml`, or a private copy for a manual deploy, keeping the checked-in template untouched) |
 | R2 bucket and prefix | `ridehud-packs`, empty `R2_PREFIX` | `ridehud-packs-staging`, `R2_PREFIX=staging` (both Worker `R2_PREFIX` and builder `R2_PREFIX=staging`) |
 | KV namespace | Production `ENTITLEMENT_KV` | Dedicated staging `ENTITLEMENT_KV` (never share production KV) |
-| Durable Object | Production `SUBJECT_QUOTA` | Local `SUBJECT_QUOTA` (`SubjectQuota`, `v1` SQLite migration) on the staging Worker |
+| Durable Objects | Production `SUBJECT_QUOTA` and `RIDE_ROOM` | Own `SUBJECT_QUOTA` (`SubjectQuota`, `v1` SQLite migration) and `RIDE_ROOM` (`RideRoom`, `v2`) on the staging Worker |
 | S3 credentials | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `ridehud-packs` | Dedicated bucket-scoped `Object Read & Write` publisher token and separate `Object Read only` Worker token on `ridehud-packs-staging` |
 | Public exposure | `r2.dev` off, no bucket custom domains, `preview_urls = false`, the Worker's own `workers.dev` address or a custom domain | `r2.dev` off, no bucket custom domains, `preview_urls = false`, the Worker's own `workers.dev` address or a restricted HTTPS route |
 

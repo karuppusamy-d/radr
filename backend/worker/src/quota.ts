@@ -11,6 +11,9 @@ const DEFAULT_FREE_RATE_LIMIT_PER_MIN = 12;
 const DEFAULT_PRO_RATE_LIMIT_PER_MIN = 60;
 const DEFAULT_FREE_MONTHLY_TRIAL_QUOTA = 15;
 const DEFAULT_FREE_REGION_QUOTA = 2;
+const RIDE_RATE_LIMIT_PER_MIN = 60;
+const NEW_RIDES_PER_DAY = 10;
+const DAY_MS = 86_400_000;
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -64,6 +67,26 @@ export async function enforceRateLimit(
   const subject = env.SUBJECT_QUOTA.getByName(ctx.subjectHash);
   const next = await subject.reserve("minute", Math.floor(nowMs / 60_000), limit);
   return rateDecision(next, limit, nowMs);
+}
+
+// Reconnecting in weak signal must not use up the requests a rider needs for routes and maps.
+export async function enforceRideRateLimit(ctx: AuthContext, env: Env, nowMs: number): Promise<RateLimitDecision> {
+  const subject = env.SUBJECT_QUOTA.getByName(ctx.subjectHash);
+  const next = await subject.reserve("rideMinute", Math.floor(nowMs / 60_000), RIDE_RATE_LIMIT_PER_MIN);
+  return rateDecision(next, RIDE_RATE_LIMIT_PER_MIN, nowMs);
+}
+
+export async function reserveNewRide(ctx: AuthContext, env: Env, nowMs: number): Promise<{ refund: () => Promise<void> }> {
+  const day = Math.floor(nowMs / DAY_MS);
+  const subject = env.SUBJECT_QUOTA.getByName(ctx.subjectHash);
+  if (await subject.reserve("rideDay", day, NEW_RIDES_PER_DAY) === null) {
+    const retryAfterSeconds = Math.ceil(((day + 1) * DAY_MS - nowMs) / 1000);
+    throw new HttpError(
+      429, "RIDE_QUOTA_EXCEEDED", "Too many new rides today",
+      { limit: NEW_RIDES_PER_DAY, retryAfterSeconds }, { "Retry-After": String(retryAfterSeconds) }
+    );
+  }
+  return { refund: () => subject.refund(day, "rideDay") };
 }
 
 function rateDecision(next: number | null, limit: number, nowMs: number): RateLimitDecision {

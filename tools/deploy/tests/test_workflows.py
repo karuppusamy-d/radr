@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from render_worker_config import ADDRESS_VARS  # noqa: E402
+from render_worker_config import ADDRESS_VARS, OPTIONAL_VARS  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[3] / ".github" / "workflows"
 
@@ -51,9 +51,9 @@ class InfraWorkflowTests(unittest.TestCase):
         self.assertRegex(step[:step.index("\n      - name: ")],
                          r'for attempt in 1 2 3; do\n.*fetch-sources && break\n +\[ "\$attempt" -lt 3 \] \|\| exit 1\n +sleep 60\n')
 
-    def test_deploy_passes_every_address_variable(self) -> None:
+    def test_deploy_passes_every_variable(self) -> None:
         text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
-        for key in ADDRESS_VARS:
+        for key in (*ADDRESS_VARS, *OPTIONAL_VARS):
             with self.subTest(variable=key):
                 self.assertIn(f"          {key}: ${{{{ vars.{key} }}}}\n", text)
 

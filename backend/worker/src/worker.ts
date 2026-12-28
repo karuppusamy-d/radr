@@ -4,9 +4,10 @@ import {
   GooglePlayBillingVerifier,
 } from "./billing.js";
 import { handleGetCatalog, handleGetManifest, handlePostDownloadUrls } from "./handlers/regions.js";
+import { handleRide, matchRideRoute } from "./handlers/rides.js";
 import { handleGetPlace, handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
 import { createConsoleLogger } from "./privacy.js";
-import { enforceRateLimit } from "./quota.js";
+import { enforceRateLimit, enforceRideRateLimit } from "./quota.js";
 import {
   HttpError,
   type AuthContext,
@@ -44,11 +45,20 @@ function classifyRoutePattern(pathname: string): string {
   return "/unknown";
 }
 
+// Only creating a ride needs the subscription. Without the receipt, a Play outage cannot stop a ride that is under way.
+function withoutReceipt(request: Request): Request {
+  const headers = new Headers(request.headers);
+  for (const name of ["X-Play-Purchase-Token", "X-Play-Product-Id", "X-Play-Purchase-Type"]) headers.delete(name);
+  return new Request(request.url, { headers });
+}
+
 function withSecurityHeaders(
   response: Response,
   requestId: string,
   extraHeaders?: Record<string, string>
 ): Response {
+  // A copy of an upgrade response would lose its WebSocket.
+  if (response.status === 101) return response;
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
@@ -80,7 +90,8 @@ export function createWorkerHandler(
       const requestId = crypto.randomUUID();
       const url = new URL(request.url);
       const pathname = url.pathname;
-      const routePattern = classifyRoutePattern(pathname);
+      const ride = env.RIDES_ENABLED === "true" ? matchRideRoute(pathname) : null;
+      const routePattern = ride?.pattern ?? classifyRoutePattern(pathname);
       let authCtx: AuthContext | undefined;
 
       try {
@@ -123,8 +134,12 @@ export function createWorkerHandler(
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
 
+        if (ride && !ride.methods.includes(request.method)) {
+          throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
+        }
+
         authCtx = await authenticateAndResolveEntitlement(
-          request,
+          ride && routePattern !== "/v1/rides" ? withoutReceipt(request) : request,
           env,
           deps.attestationVerifier,
           deps.playBillingVerifier,
@@ -132,10 +147,14 @@ export function createWorkerHandler(
           routePattern === "/v1/entitlement"
         );
 
-        const rateLimit = await enforceRateLimit(authCtx, env, startMs);
+        const rateLimit = ride
+          ? await enforceRideRateLimit(authCtx, env, startMs)
+          : await enforceRateLimit(authCtx, env, startMs);
 
         let response: Response;
-        if (routePattern === "/v1/entitlement") {
+        if (ride) {
+          response = await handleRide(request, ride, authCtx, env, startMs);
+        } else if (routePattern === "/v1/entitlement") {
           response = Response.json({
             subjectHash: authCtx.subjectHash,
             tier: authCtx.tier,

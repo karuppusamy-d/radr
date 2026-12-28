@@ -12,7 +12,8 @@
     "R2_QUARTERLY_CATALOG_KEY": "catalog/v1/quarterly.json",
     "R2_PRESIGN_TTL_SECONDS": "900",
     "FREE_REGION_QUOTA": "2",
-    "ANDROID_PACKAGE_NAME": "net.techbuz.ridehud"
+    "ANDROID_PACKAGE_NAME": "net.techbuz.ridehud",
+    "RIDES_ENABLED": "false"
   },
   "r2_buckets": [
     { "binding": "REGION_BUCKET", "bucket_name": "ridehud-packs-staging" }
@@ -21,7 +22,13 @@
     { "binding": "ENTITLEMENT_KV", "id": "REPLACE_WITH_STAGING_KV_ID" }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "SUBJECT_QUOTA", "class_name": "SubjectQuota" }]
+    "bindings": [
+      { "name": "SUBJECT_QUOTA", "class_name": "SubjectQuota" },
+      { "name": "RIDE_ROOM", "class_name": "RideRoom" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SubjectQuota"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SubjectQuota"] },
+    { "tag": "v2", "new_sqlite_classes": ["RideRoom"] }
+  ]
 }
