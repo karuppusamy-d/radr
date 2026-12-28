@@ -275,6 +275,16 @@ class GroupWayTest {
         assertTrue(routes.drop(1).none { it.isOn(shared) })
     }
 
+    // From one leg to the other it is 130 m along the line, but only 20 m across.
+    @Test
+    fun crossingBothLegsOfAHairpinIsNotComingBack() = rideTest(road(0 to 0, 0 to 5_000, 20 to 5_000, 20 to 0), 8_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000, -500 to 2_000, -500 to 4_900, -200 to 4_900)
+        // No new route begins the count again on the way.
+        hasSignal = false
+        ride(-200 to 4_900, 5 to 4_945, 240 to 4_900, speed = 4.0)
+        assertTrue(routes.drop(1).none { it.isOn(shared) })
+    }
+
     // Too short for the 100 m. The way back already leads through the stop and on along the line.
     @Test
     fun aReturnJustBeforeTheStopGoesThroughTheStop() = rideTest(straight, 5_000 to "Cafe") {
