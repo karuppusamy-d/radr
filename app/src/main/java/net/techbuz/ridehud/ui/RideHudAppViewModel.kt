@@ -779,7 +779,7 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         }
         closeSheets()
         val trip = template.request(entitlement.value, settings.value.riderProfile) { SharedPoint(it).title() }
-        planner.planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid, ownPositions = trip.ownPositions)
+        planner.planTemplate(trip)
         when {
             trip.hasUnknownOption -> notify(ctx.getString(R.string.template_option_unknown))
             trip.unavailableStyle != null -> notify(ctx.getString(R.string.template_style_unavailable, ctx.getString(trip.unavailableStyle.labelRes()), ctx.getString(trip.style.labelRes())))

@@ -10,6 +10,7 @@ import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.allowedFor
 import net.techbuz.ridehud.data.navigation.requiresPro
 import net.techbuz.ridehud.data.share.SharedPoint
+import net.techbuz.ridehud.data.trips.TemplateRequest
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.LocationFix
 import net.techbuz.ridehud.domain.navigation.MAX_STOPS
@@ -133,6 +134,8 @@ internal class RoutePreviewPlanner(
 
     // The plan before the last stop change. Putting it back needs no new request.
     private var undoPlan: RoutePlanState? = null
+
+    // Kept after [clear] too, because the same place can come back as the destination of the next trip.
     private var ownPositions = emptySet<GeoPoint>()
     private val changes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private val changesText = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
@@ -176,8 +179,12 @@ internal class RoutePreviewPlanner(
     fun replanIfUnavailable(route: NavigationRoute, clearRecovery: () -> Unit): Boolean {
         if (route.rideStyle.allowedFor(route.riderProfile, entitlement.value) == route.rideStyle) return false
         clearRecovery()
-        val start = current.value.takeIf { it.route == route }?.start
-        route.geometry.lastOrNull()?.let { planRoute(it, route.destinationLabel, route.riderProfile, start = start, stops = route.stops, avoid = route.avoid) }
+        val preview = current.value.takeIf { it.route == route }
+        route.geometry.lastOrNull()?.let { end ->
+            // A route from before a restart does not say whether it ends where the rider was, so it counts as if it does.
+            val unknown = if (preview == null) setOf(end) else emptySet()
+            planRoute(preview?.destination ?: end, route.destinationLabel, route.riderProfile, start = preview?.start, stops = route.stops, avoid = route.avoid, ownPositions = unknown)
+        }
         return true
     }
 
@@ -317,6 +324,10 @@ internal class RoutePreviewPlanner(
         planRoute(destination, preview.label, preview.profile, preview.requestedStyle, preview.start, preview.stops, preview.avoid, onResult)
     }
 
+    // The only way to plan a template, so that the places it marks as positions cannot be left out.
+    fun planTemplate(trip: TemplateRequest) =
+        planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid, ownPositions = trip.ownPositions)
+
     fun planRoute(
         point: GeoPoint,
         label: String?,
@@ -402,7 +413,6 @@ internal class RoutePreviewPlanner(
     fun clear() {
         job?.cancel()
         undoPlan = null
-        ownPositions = emptySet()
         current.value = RoutePlanState()
     }
 }

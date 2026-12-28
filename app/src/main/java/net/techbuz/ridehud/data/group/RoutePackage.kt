@@ -24,7 +24,7 @@ import java.util.zip.Inflater
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-// Every byte is in docs/group-rides-encryption.md. A change of the format, or of an order or limit below, needs a new version.
+// Every byte is in docs/group-rides-route.md. A change of the format, or of an order or limit below, needs a new version.
 private const val PACKAGE_VERSION: Byte = 1
 private const val MICRO = 1e6
 private const val POINT_BYTES = 8
@@ -32,11 +32,18 @@ private const val HASH_BYTES = 32
 private const val CM_PER_METER = 100.0
 private const val MAX_REVISION = 0xFFFF
 private const val MAX_TURNS = 2_000
+
+// About 1,800 km of hill roads. With more, a phone would need longer to open the package and to start the ride.
+private const val MAX_POINTS = 50_000
 private const val MAX_TEXT_CHARS = 60
 private const val MAX_LENGTH_METERS = 10_000_000.0
 
-// About 260,000 points, so a tiny package cannot fill the memory of the phone that opens it.
+// A tiny package must not fill the memory of the phone that opens it.
 private const val MAX_CONTENT_BYTES = 2 * 1024 * 1024
+private const val MAX_PACKED_BYTES = RideServerLimits.ROUTE_BYTES - RideCrypto.AEAD_OVERHEAD
+
+// How far a distance may be off because it is in whole centimetres, or because another phone calculates a little differently.
+private const val ROUNDING_METERS = 0.01
 
 // Only decides between stretches that are equally near, and must be the engine's own value to choose the same one.
 private const val OFF_ROUTE_METERS = 45.0
@@ -95,14 +102,15 @@ internal object RoutePackage {
         val arrivals = route.maneuvers.count { it.maneuverType == ManeuverType.ARRIVE }
         val arrivesLast = route.maneuvers.lastOrNull()?.maneuverType == ManeuverType.ARRIVE
         if (revision !in 0..MAX_REVISION || !arrivesLast || arrivals != labels.size || route.stops.size > MAX_STOPS) return PackedRoute.Invalid
-        if (route.geometry.size < 2 || !route.geometry.all { it.isOnTheMap() }) return PackedRoute.Invalid
-        if (route.maneuvers.size > MAX_TURNS || route.geometry.size > MAX_CONTENT_BYTES / POINT_BYTES) return PackedRoute.TooLong
+        if (route.geometry.size < 2 || !route.geometry.all { it.isOnTheMap() } || !route.maneuvers.all { it.location.isOnTheMap() }) return PackedRoute.Invalid
+        if (route.maneuvers.size > MAX_TURNS || route.geometry.size > MAX_POINTS) return PackedRoute.TooLong
 
         val lineBytes = encodeLine(route.geometry)
         val line = checkNotNull(decodeLine(ByteBuffer.wrap(lineBytes), route.geometry.size))
         val length = RouteLine(line).lengthMeters
-        if (length == 0.0) return PackedRoute.Invalid
-        if (length > MAX_LENGTH_METERS) return PackedRoute.TooLong
+        // Written so that NaN fails too.
+        if (!(length > 0.0)) return PackedRoute.Invalid
+        if (!(length <= MAX_LENGTH_METERS)) return PackedRoute.TooLong
 
         val content = ByteArrayOutputStream()
         val nextLabel = labels.iterator()
@@ -114,10 +122,11 @@ internal object RoutePackage {
             write(lineBytes)
             writeText(plan.meetingPoint.label)
             writeShort(route.maneuvers.size)
-            // Rounding up must not put the arrival beyond the end.
-            val end = (length * CM_PER_METER).toLong()
+            // Rounding must not put the arrival beyond the end, and the product can be rounded up as well.
+            val end = (length * CM_PER_METER).toLong().let { if (it / CM_PER_METER > length) it - 1 else it }
             // The engine finds the turns of the original on its line in this way, so the shared route has them in the same places.
-            val along = RouteTracker(line, OFF_ROUTE_METERS).maneuverPositions(route.maneuvers)
+            // Rounded like the line, or a turn at the end of a very short leg could be nearer to the next one.
+            val along = RouteTracker(line, OFF_ROUTE_METERS).maneuverPositions(route.maneuvers.map { it.copy(location = it.location.rounded()) })
             route.maneuvers.forEachIndexed { i, turn ->
                 writeByte(TURN_TYPES.indexOf(turn.maneuverType))
                 writeByte(TURN_MODIFIERS.indexOf(turn.maneuverModifier))
@@ -125,19 +134,18 @@ internal object RoutePackage {
                 writeText(if (turn.maneuverType == ManeuverType.ARRIVE) nextLabel.next() else turn.roadName)
             }
         }
-        if (content.size() > MAX_CONTENT_BYTES) return PackedRoute.TooLong
         val packed = ByteArrayOutputStream().apply {
             write(PACKAGE_VERSION.toInt())
             DeflaterOutputStream(this).use(content::writeTo)
         }.toByteArray()
-        if (packed.size + RideCrypto.AEAD_OVERHEAD > RideServerLimits.ROUTE_BYTES) return PackedRoute.TooLong
+        if (packed.size > MAX_PACKED_BYTES) return PackedRoute.TooLong
         val opened = decode(packed) as? OpenedRoute.Opened ?: return PackedRoute.Invalid
         return PackedRoute.Ready(packed, opened.shared)
     }
 
     // Another phone wrote this, so every value is checked and nothing is thrown.
     fun decode(bytes: ByteArray): OpenedRoute {
-        if (bytes.isEmpty() || bytes.size > RideServerLimits.ROUTE_BYTES) return OpenedRoute.Damaged
+        if (bytes.isEmpty() || bytes.size > MAX_PACKED_BYTES) return OpenedRoute.Damaged
         val version = bytes[0].toInt() and 0xFF
         if (version > PACKAGE_VERSION) return OpenedRoute.NewerVersion
         if (version < PACKAGE_VERSION) return OpenedRoute.Damaged
@@ -154,12 +162,12 @@ internal object RoutePackage {
         val profile = PROFILES.getOrNull(content.readByte()) ?: return null
         val hash = content.take(HASH_BYTES)
         val count = content.getInt()
-        if (count < 2 || count > content.remaining() / POINT_BYTES) return null
+        if (count !in 2..MAX_POINTS) return null
         val lineBytes = content.take(count * POINT_BYTES)
         if (!hash.contentEquals(sha256(lineBytes))) return null
         val points = decodeLine(ByteBuffer.wrap(lineBytes), count) ?: return null
         val line = RouteLine(points)
-        if (line.lengthMeters <= 0.0 || line.lengthMeters > MAX_LENGTH_METERS) return null
+        if (!(line.lengthMeters > 0.0 && line.lengthMeters <= MAX_LENGTH_METERS)) return null
         val meetingPoint = RouteStop(points.first(), content.readText() ?: return null)
         val turns = readTurns(content, line) ?: return null
         if (content.hasRemaining()) return null
@@ -200,13 +208,15 @@ internal object RoutePackage {
             val modifier = TURN_MODIFIERS.getOrNull(content.readByte()) ?: return null
             val centimeters = content.getInt().toLong() and 0xFFFFFFFFL
             val meters = centimeters / CM_PER_METER
-            if (centimeters < last || meters > line.lengthMeters) return null
+            if (centimeters < last || !(meters <= line.lengthMeters + ROUNDING_METERS)) return null
             last = centimeters
-            Turn(type, modifier, meters, line.pointAt(meters), content.readText() ?: return null)
+            Turn(type, modifier, minOf(meters, line.lengthMeters), line.pointNear(meters, ROUNDING_METERS), content.readText() ?: return null)
         }
     }
 
     private fun GeoPoint.isOnTheMap() = latitude in -90.0..90.0 && longitude in -180.0..180.0
+
+    private fun GeoPoint.rounded() = GeoPoint((latitude * MICRO).roundToInt() / MICRO, (longitude * MICRO).roundToInt() / MICRO)
 
     // The first point from 0, every other one from the point before it. Small numbers pack well.
     private fun encodeLine(points: List<GeoPoint>): ByteArray {
@@ -243,8 +253,9 @@ internal object RoutePackage {
                 val read = inflater.inflate(chunk)
                 // Cut off, or asking for a dictionary.
                 if (read == 0 && !inflater.finished()) return null
+                // Before writing, which could double the memory it takes.
+                if (content.size() + read > MAX_CONTENT_BYTES) return null
                 content.write(chunk, 0, read)
-                if (content.size() > MAX_CONTENT_BYTES) return null
             }
             return content.toByteArray().takeIf { inflater.remaining == 0 }
         } catch (_: DataFormatException) {

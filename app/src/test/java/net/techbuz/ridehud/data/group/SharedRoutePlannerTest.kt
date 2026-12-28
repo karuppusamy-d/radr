@@ -6,6 +6,8 @@ import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.RideHudTier
+import net.techbuz.ridehud.data.map.catalog.RegionBbox
+import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.navigation.FallbackRoutingProvider
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -16,7 +18,15 @@ import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.offline.valhalla.RideStyle
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SharedRoutePlannerTest {
     // Draws straight lines between the places, or fails.
     private class Router(private val source: RouteSource, private val works: Boolean = true) : RoutingProvider {
@@ -140,6 +151,16 @@ class SharedRoutePlannerTest {
     }
 
     @Test
+    fun aTripToTheLeadersPositionSaysSoBeforeItAsksForAMeetingPoint() = runBlocking {
+        val here = RouteStop(home, "Starting point")
+        for (attempt in listOf(trip.copy(start = null, stops = emptyList(), destination = here), trip.copy(start = null, stops = listOf(here)))) {
+            assertNull(attempt.defaultMeetingPoint)
+            assertEquals(SharedRoutePlan.UsesOwnPosition, planner().plan(attempt))
+        }
+        assertEquals(0, native.asked.size)
+    }
+
+    @Test
     fun missingMapsInTheMiddleAreNamed() = runBlocking {
         val gapped = planner { it.latitude !in 13.6..13.8 }.plan(trip) as SharedRoutePlan.MissingMaps
         assertFalse(gapped.isEstimate)
@@ -155,6 +176,75 @@ class SharedRoutePlannerTest {
         assertTrue((nowhere.plan(trip) as SharedRoutePlan.MissingMaps).isEstimate)
         val covered = SharedRoutePlanner(FallbackRoutingProvider(forbidden, broken, broken) { access }) { true }
         assertEquals("no tiles", (covered.plan(trip) as SharedRoutePlan.NoRoute).error.message)
+    }
+
+    @Test
+    fun aPlaceWithoutAMapIsNamedWhenThereIsNoRoute() = runBlocking {
+        val broken = Router(RouteSource.PHONE, works = false)
+        for (place in listOf(hotel, cafe, fuel, hills)) {
+            // Only about 1 km around the place, far less than what counts as a gap on the way.
+            val isCovered = { point: GeoPoint -> ReplayNavigationEngine.haversineMeters(point, place.point) > 1_000 }
+            val plan = SharedRoutePlanner(FallbackRoutingProvider(forbidden, broken, broken) { access }, isCovered = isCovered).plan(trip)
+            assertTrue("$place", plan is SharedRoutePlan.MissingMaps && plan.isEstimate)
+            val gaps = (plan as SharedRoutePlan.MissingMaps).gaps
+            assertEquals(listOf(place.point), gaps.gaps.single().samples)
+            val before = listOf(hotel, cafe, fuel, hills).takeWhile { it != place } + place
+            assertEquals(before.zipWithNext { a, b -> ReplayNavigationEngine.haversineMeters(a.point, b.point) }.sum(), gaps.gaps.single().fromMeters, 0.01)
+            val box = RegionBbox(place.point.longitude - 0.05, place.point.latitude - 0.05, place.point.longitude + 0.05, place.point.latitude + 0.05)
+            val region = RegionCatalogEntry("around", "around", "IN", box, buildDate = "2026-12-20", osmTimestamp = "2026-12-20", downloadBytes = 1)
+            assertEquals(listOf(region), gaps.regionsFor(listOf(region)).needed)
+            // With a route, the same hole is only the edge of a map.
+            assertTrue(planner(isCovered = isCovered).plan(trip) is SharedRoutePlan.Planned)
+        }
+    }
+
+    @Test
+    fun aCancelledPlanStopsWhereItIs() = runTest {
+        val waiting = object : RoutingProvider {
+            var isAsked = false
+
+            override suspend fun computeRoute(
+                origin: GeoPoint,
+                destination: GeoPoint,
+                destinationLabel: String,
+                profile: RiderProfile,
+                originHeadingDegrees: Double?,
+                rideStyle: RideStyle,
+                stops: List<RouteStop>,
+                avoid: RouteAvoid,
+            ): Result<NavigationRoute> {
+                isAsked = true
+                awaitCancellation()
+            }
+        }
+        var checks = 0
+        val routing = launch { planner(native = waiting) { ++checks > 0 }.plan(trip) }
+        runCurrent()
+        assertTrue(waiting.isAsked)
+        routing.cancelAndJoin()
+        assertEquals(0, checks)
+        assertEquals("the next router must not start", 0, basic.asked.size)
+
+        var ended: SharedRoutePlan? = null
+        lateinit var checking: Job
+        checking = launch(start = CoroutineStart.LAZY) {
+            ended = planner {
+                checks++
+                checking.cancel()
+                true
+            }.plan(trip)
+        }
+        checking.join()
+        assertEquals(1, checks)
+        assertNull(ended)
+    }
+
+    @Test
+    fun mapFilesAreNotReadOnTheThreadThatAsks() = runBlocking {
+        val threads = HashSet<Thread>()
+        planner { threads.add(Thread.currentThread()) || true }.plan(trip)
+        assertFalse(Thread.currentThread() in threads)
+        assertTrue(threads.isNotEmpty())
     }
 
     @Test

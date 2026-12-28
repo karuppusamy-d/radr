@@ -10,6 +10,7 @@ import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.samePlace
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -57,16 +58,18 @@ internal class SharedRoutePlanner(
     private val routing = routing.onPhoneOnly()
 
     suspend fun plan(trip: SharedTrip, meetingPoint: RouteStop? = trip.defaultMeetingPoint): SharedRoutePlan {
-        if (meetingPoint == null) return SharedRoutePlan.NeedsMeetingPoint
         // Riders are already there when the ride starts.
-        val stops = if (trip.stops.firstOrNull()?.let { samePlace(it.point, it.label, meetingPoint.point, meetingPoint.label) } == true) trip.stops.drop(1) else trip.stops
-        val places = (listOf(meetingPoint) + stops + trip.destination).map { it.point }
+        val isAtFirstStop = meetingPoint != null && trip.stops.firstOrNull()?.let { samePlace(it.point, it.label, meetingPoint.point, meetingPoint.label) } == true
+        val stops = if (isAtFirstStop) trip.stops.drop(1) else trip.stops
+        val places = (listOfNotNull(meetingPoint) + stops + trip.destination).map { it.point }
+        // Comes first, because a meeting point would not help such a trip.
         if (places.any { it in trip.ownPositions }) return SharedRoutePlan.UsesOwnPosition
+        if (meetingPoint == null) return SharedRoutePlan.NeedsMeetingPoint
         val planned = routing.computeRoute(
             meetingPoint.point, trip.destination.point, trip.destination.label, trip.profile, rideStyle = trip.style, stops = stops, avoid = trip.avoid,
         )
         val route = planned.getOrNull()
-        val gaps = gapsAlong(route?.geometry ?: places)
+        val gaps = if (route != null) gapsAlong(route.geometry) else gapsAlong(places).takeIf { it.gaps.isNotEmpty() } ?: gapsAt(places)
         return when {
             gaps.gaps.isNotEmpty() -> SharedRoutePlan.MissingMaps(gaps, isEstimate = route == null)
             route != null -> SharedRoutePlan.Planned(route, meetingPoint)
@@ -74,10 +77,13 @@ internal class SharedRoutePlanner(
         }
     }
 
-    private suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps = withContext(io) {
-        LineMapGaps.along(line) { point ->
-            ensureActive()
-            isCovered(point)
-        }
+    private suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps = withContext(io) { LineMapGaps.along(line) { isCoveredNow(it) } }
+
+    // A router fails on a place without a map even when the hole is too small to matter on the way.
+    private suspend fun gapsAt(places: List<GeoPoint>): LineMapGaps = withContext(io) { LineMapGaps.atPlaces(places) { isCoveredNow(it) } }
+
+    private fun CoroutineScope.isCoveredNow(point: GeoPoint): Boolean {
+        ensureActive()
+        return isCovered(point)
     }
 }

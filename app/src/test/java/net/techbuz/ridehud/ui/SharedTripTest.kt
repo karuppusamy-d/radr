@@ -111,9 +111,68 @@ class SharedTripTest {
         assertEquals(SharedRoutePlan.NeedsMeetingPoint, sharedPlan(planner))
         planner.editTrip(listOf(RouteStop(home, "Starting point"), cafe))
         runCurrent()
-        assertEquals(SharedRoutePlan.NeedsMeetingPoint, sharedPlan(planner))
+        assertEquals("now it is a stop", SharedRoutePlan.UsesOwnPosition, sharedPlan(planner))
+    }
+
+    @Test
+    fun aPositionStaysKnownAfterTheTripIsClosed() = runTest {
+        var here = home
+        val planner = RoutePreviewPlanner(backgroundScope, straight, access) { here }
+        planner.planRoute(hills, "Hills", RiderProfile.MOTORCYCLE)
+        runCurrent()
+        planner.reverse("Starting point")
+        runCurrent()
+        // Back, and then Directions to the place that was on the screen.
+        val end = checkNotNull(planner.plan.value.destination)
         planner.clear()
-        assertEquals(emptySet<GeoPoint>(), planner.plan.value.ownPositions)
+        assertNull(planner.plan.value.toSharedTrip())
+        // The next fix is never quite the same.
+        here = GeoPoint(home.latitude + 0.00001, home.longitude)
+        planner.planRoute(end, "Starting point", RiderProfile.MOTORCYCLE, stops = listOf(cafe))
+        runCurrent()
+        assertEquals(SharedRoutePlan.UsesOwnPosition, sharedPlan(planner))
+
+        // Also as a stop of another trip.
+        planner.planRoute(hills, "Hills", RiderProfile.MOTORCYCLE, start = hotel, stops = listOf(RouteStop(home, "Home")))
+        runCurrent()
+        assertEquals(SharedRoutePlan.UsesOwnPosition, sharedPlan(planner))
+    }
+
+    @Test
+    fun aTripPlannedAgainForAnotherStyleKeepsItsPositions() = runTest {
+        val offRoad = GeoPoint(13.0125, 80.2346)
+        // Like the native router, which begins and ends on the road next to a place.
+        val snapping = object : RoutingProvider {
+            override suspend fun computeRoute(
+                origin: GeoPoint,
+                destination: GeoPoint,
+                destinationLabel: String,
+                profile: RiderProfile,
+                originHeadingDegrees: Double?,
+                rideStyle: RideStyle,
+                stops: List<RouteStop>,
+                avoid: RouteAvoid,
+            ) = straight.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, rideStyle, stops, avoid)
+                .map { it.copy(rideStyle = rideStyle, geometry = it.geometry.map { point -> if (point == home) offRoad else point }) }
+        }
+        val planner = RoutePreviewPlanner(backgroundScope, snapping, access) { home }
+        planner.planRoute(hills, "Hills", RiderProfile.MOTORCYCLE, RideStyle.SCENIC)
+        runCurrent()
+        planner.reverse("Starting point")
+        runCurrent()
+        val route = checkNotNull(planner.plan.value.route)
+        access.value = access.value.copy(tier = RideHudTier.FREE)
+        assertTrue(planner.replanIfUnavailable(route) {})
+        runCurrent()
+        assertEquals("the place itself, not the road next to it", home, planner.plan.value.destination)
+        assertEquals(SharedRoutePlan.UsesOwnPosition, sharedPlan(planner))
+
+        // After a restart only the route is left, and nothing says what its end was.
+        val restarted = RoutePreviewPlanner(backgroundScope, snapping, access) { cafe.point }
+        assertTrue(restarted.replanIfUnavailable(route) {})
+        runCurrent()
+        assertEquals(offRoad, restarted.plan.value.destination)
+        assertEquals(SharedRoutePlan.UsesOwnPosition, sharedPlan(restarted))
     }
 
     @Test
@@ -126,7 +185,7 @@ class SharedTripTest {
         // Opened again later, by an app that knows nothing of the first trip.
         val trip = template.request(access.value, RiderProfile.MOTORCYCLE) { "" }
         val planner = planner()
-        planner.planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid, ownPositions = trip.ownPositions)
+        planner.planTemplate(trip)
         runCurrent()
         assertEquals("the template itself still starts there", home, planner.plan.value.start?.point)
         assertEquals(SharedRoutePlan.NeedsMeetingPoint, sharedPlan(planner))

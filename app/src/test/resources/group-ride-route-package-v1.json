@@ -1,5 +1,5 @@
 {
-  "about": "Test vector for the route package in docs/group-rides-encryption.md, made with Python's struct, hashlib and zlib. Bytes are base64url without padding, points are millionths of a degree.",
+  "about": "Test vector for the route package in docs/group-rides-route.md, made with Python's struct, hashlib and zlib. Bytes are base64url without padding, points are millionths of a degree.",
   "revision": 258,
   "profile": "MOTORCYCLE",
   "lineHash": "Cp_h-y8SdbXVLF6kBxMm93DocmylZOwhbXQiioJsJHM",
@@ -22,13 +22,13 @@
     {
       "type": "TURN_RIGHT",
       "modifier": "RIGHT",
-      "alongCentimeters": 26686,
+      "alongCentimeters": 26687,
       "text": ""
     },
     {
       "type": "ARRIVE",
       "modifier": "NONE",
-      "alongCentimeters": 46686,
+      "alongCentimeters": 48350,
       "text": "\u0b9f\u0bc0 \u0b95\u0b9f\u0bc8"
     },
     {
@@ -50,6 +50,6 @@
       "text": "Marina Beach"
     }
   ],
-  "content": "AQIBCp_h-y8SdbXVLF6kBxMm93DocmylZOwhbXQiioJsJHMAAAAFAMc_0ATIlDAAAAlgAAAAAAAAAAAAAA-gAAAOiwAAAAEAAAAA___ojglIaWxsIENhZmUABgECAAAAAApBbm5hIFNhbGFpBQQAAGg-AAIBAAC2XhDgrp_gr4Ag4K6V4K6f4K-IBAMAARF-CkJlYWNoIFJvYWQNBgABszQFTkggNDgCAQACsScMTWFyaW5hIEJlYWNo",
-  "package": "AXjaY2Ri5Jr_8Le-UOnWqzpxS9iF1b4XvCjKWZryRjG3RKmrKUelmIGBgZXhuP0FlhNTDBgYOBMY4IB_AQMDXzeQwQji_f__oo_TIzMnR8E5MS2VgY2RCSTK5ZiXl6gQnJiTmMnKwsCQYcfABFS9LU7gwbr5D9Y3KDxYNxXM6mBhZmAUrONySk1MzlAIyk9M4WVjYNxswurnoWBiAdTDtFGdxzexKBNoGlgNAAtTNeM"
+  "content": "AQIBCp_h-y8SdbXVLF6kBxMm93DocmylZOwhbXQiioJsJHMAAAAFAMc_0ATIlDAAAAlgAAAAAAAAAAAAAA-gAAAOiwAAAAEAAAAA___ojglIaWxsIENhZmUABgECAAAAAApBbm5hIFNhbGFpBQQAAGg_AAIBAAC83hDgrp_gr4Ag4K6V4K6f4K-IBAMAARF-CkJlYWNoIFJvYWQNBgABszQFTkggNDgCAQACsScMTWFyaW5hIEJlYWNo",
+  "package": "AXjaY2Ri5Jr_8Le-UOnWqzpxS9iF1b4XvCjKWZryRjG3RKmrKUelmIGBgZXhuP0FlhNTDBgYOBMY4IB_AQMDXzeQwQji_f__oo_TIzMnR8E5MS2VgY2RCSTK5ZiXl6gQnJiTmMnKwsCQYc_ABFS9557Ag3XzH6xvUHiwbiqY1cHCzMAoWMfllJqYnKEQlJ-YwsvGwLjZhNXPQ8HEAqiHaaM6j29iUSbQNLAaAC4uNmo"
 }
