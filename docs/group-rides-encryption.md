@@ -103,9 +103,9 @@ These are the bytes inside `AEAD`. The first byte is the content version, 1. Aft
 Names come from other phones, so both sides check them. A rider's name has 1 to 24 Unicode characters (code points) and a ride's name 1 to 40. A name is refused if it has any of these:
 
 - a control character, a line or paragraph separator, or half of a surrogate pair
-- a control for the writing direction: U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069
-- an invisible character that no name needs: U+00AD, U+200B, U+2060, U+FEFF
-- a space of any kind at the start or end
+- a control for the writing direction: U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069
+- an invisible character that no name needs: U+00AD, U+034F, U+180E, U+200B, U+2060 to U+2064, U+206A to U+206F, U+FEFF
+- a space of any kind, or one of the blank letters below, at the start or end
 - nothing visible. Spaces, format characters, combining marks and the blank letters U+115F, U+1160, U+2800, U+3164 and U+FFA0 do not count as visible.
 
 The joiners U+200C and U+200D, variation selectors and emoji tag characters are allowed inside a name, because many scripts and emoji need them. So **two names can still look alike**, also with similar letters of two alphabets. The member number tells riders apart, not the name.
@@ -125,9 +125,9 @@ A phone opens the roster, invite and regroup stop only with its newest key, or t
 
 - The AES key is in the Android Keystore under `ridehud.group.ride.v1` and never leaves it.
 - `load()` has four results: no ride, the ride, `Unreadable` and `TryLater`.
-  - `Unreadable` means that the ride is lost: the Keystore key is missing or invalidated, the tag is wrong, or the content does not parse, for example because another version wrote it. **Only this is a reason to delete.**
-  - `TryLater` is everything else, such as a Keystore that is busy or a file that cannot be read just now. The ride may be fine.
-- Loading never changes or deletes a file. `save()` replaces the files whatever state they are in, also with another ride. If it fails, the old ride is still there and nothing new is left behind.
+  - `Unreadable` means that the ride is lost: the Keystore key is missing or invalidated, the tag is wrong, or the content does not parse, for example because another version wrote it. **Only this is a reason for the app to delete, and only after a second `load()` says the same**, because Android 11 and older may also report a missing key while the Keystore is not answering.
+  - `TryLater` is everything else, such as a Keystore that is busy or a file that cannot be read just now. The ride may be fine. If it stays like this, the rider can choose to give the ride up, and the app then calls `delete()`.
+- Loading never changes or deletes a file. `save()` replaces the files whatever state they are in, also with another ride. If it fails, the old ride is still there and nothing new is left behind. With a Keystore key that no longer works it fails until `delete()` has removed the key.
 - `delete()` removes the folder and the Keystore key.
 - A route file that is damaged, missing or cannot be read costs only the route. The phone then also forgets the version, so it gets the route again.
 - The app uses one instance of the store, because its lock belongs to the instance.

@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -225,7 +226,10 @@ class GroupRideStoreTest {
         }
         file.delete()
         assertSame(withoutRoute, store().load())
-        file.mkdir()
+        store().save(riding)
+        file.setReadable(false)
+        // Root can read every file.
+        assumeFalse(file.canRead())
         assertSame(withoutRoute, store().load())
     }
 

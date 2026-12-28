@@ -58,7 +58,8 @@ class RideFormatTest {
         }
         val bad = listOf(
             "", "  ", "\u200b", "\u200d", "\u0301", "\u0bbf", "\u20dd", "\ufe0f", "\udb40\udd00", "\u3164", "\u2800", "\uffa0", "\u115f\u1160",
-            " Nila", "Nila ", "\u00a0Nila", "Nila\u3000", "Ni\u200bla", "Ni\u00adla", "Ni\u2060la", "Ni\ufeffla", "Ni\u200ela", "Ni\u200fla", "x".repeat(25), wide.repeat(25), "a\nb", "a\u0000", "a\u0085", "a\u2028b", "\u202eevil", "\u2066x",
+            " Nila", "Nila ", "\u00a0Nila", "Nila\u3000", "Ni\u200bla", "Ni\u00adla", "Ni\u2060la", "Ni\ufeffla", "Ni\u200ela", "Ni\u200fla", "Ni\u061cla", "Ni\u034fla", "Ni\u180ela", "Ni\u2061la", "Ni\u206fla", "Nila\u3164", "\u2800Nila", "Nila\uffa0",
+            "x".repeat(25), wide.repeat(25), "a\nb", "a\u0000", "a\u0085", "a\u2028b", "\u202eevil", "\u2066x",
         )
         for (name in bad) {
             assertNull(JoinRequest(name, pair.publicKey).encode())

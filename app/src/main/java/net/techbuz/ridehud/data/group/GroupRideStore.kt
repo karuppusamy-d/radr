@@ -28,10 +28,10 @@ internal sealed interface StoredRide {
 
     class Loaded(val ride: GroupRide) : StoredRide
 
-    // Lost for good: damaged, from another version, or the Keystore key is gone. The only result that is a reason to call [GroupRideStore.delete].
+    // Damaged, from another version, or the Keystore key is gone. Load once more before deleting: Android 11 and older may also call a key gone while the Keystore is not answering.
     data object Unreadable : StoredRide
 
-    // The phone could not read the file or use the Keystore just now. The ride may be fine, so nothing may be deleted or saved over it.
+    // The phone could not read the file or use the Keystore just now. The ride may be fine, so only a rider who wants another ride may delete it.
     data object TryLater : StoredRide
 }
 
@@ -80,6 +80,7 @@ internal class GroupRideStore(
     }
 
     // Replaces whatever was stored, readable or not. False when it did not work, for example because the phone is full; then the old ride is still there.
+    // A Keystore key that no longer works also makes it fail, until [delete] has removed the key.
     suspend fun save(ride: GroupRide): Boolean = locked {
         var newRoute: File? = null
         val kept = attempt {

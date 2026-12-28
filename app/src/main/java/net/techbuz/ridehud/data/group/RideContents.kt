@@ -102,7 +102,7 @@ internal object InviteContent {
 // Direction controls, and characters that no name needs and nobody sees: they could make one name look like another.
 // Joiners, variation selectors and emoji tags stay, because Indian scripts and emoji need them.
 private val REFUSED_IN_NAMES =
-    setOf(0x00AD, 0x200B, 0x200E, 0x200F, 0x2060, 0xFEFF) + (0x202A..0x202E) + (0x2066..0x2069)
+    setOf(0x00AD, 0x034F, 0x061C, 0x180E, 0x200B, 0x200E, 0x200F, 0xFEFF) + (0x202A..0x202E) + (0x2060..0x2064) + (0x2066..0x206F)
 
 // Letters and a symbol to Unicode, but blank on the screen.
 private val BLANK_IN_NAMES = setOf(0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0)
@@ -110,7 +110,7 @@ private val BLANK_IN_NAMES = setOf(0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0)
 // Counted in Unicode characters, not in Kotlin's 16-bit units, so that every platform counts the same.
 internal fun isValidName(name: String, maxChars: Int): Boolean {
     if (name.isEmpty() || name.codePointCount(0, name.length) > maxChars) return false
-    if (isSpace(name.codePointAt(0)) || isSpace(name.codePointBefore(name.length))) return false
+    if (isBlank(name.codePointAt(0)) || isBlank(name.codePointBefore(name.length))) return false
     var visible = false
     var i = 0
     while (i < name.length) {
@@ -127,7 +127,7 @@ internal fun isValidName(name: String, maxChars: Int): Boolean {
     return visible
 }
 
-private fun isSpace(char: Int) = Character.getType(char).toByte() == Character.SPACE_SEPARATOR
+private fun isBlank(char: Int) = char in BLANK_IN_NAMES || Character.getType(char).toByte() == Character.SPACE_SEPARATOR
 
 private fun content(vararg parts: ByteArray): ByteArray = parts.fold(byteArrayOf(CONTENT_VERSION)) { all, part -> all + part }
 

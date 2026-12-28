@@ -301,7 +301,7 @@ Android normally ends an app when a permission is taken away in Settings, so a l
 | Someone with the link of an ended ride | As above, and can create a new ride under its ID, which the old link then opens | Anything of the ended ride, which is deleted | Accepted: they could as well send a link of their own |
 | Removed rider | What they saw before. Within Bluetooth range, also phones that have not yet received the new key. | Everything else | Key change, account blocked for this ride |
 | RideHud's server | Which accounts share a ride, when each one starts and arrives, IP addresses, record timing | Names, route, positions, ride name | End-to-end encryption, deletion at the end, no ride IDs in logs |
-| Server run by an attacker | As above; can also drop or delay messages, and refuse a key change | Contents | A phone shows ages, so silence looks like silence |
+| Server run by an attacker | As above; can also drop or delay messages, refuse a key change, and show an older roster, invite, regroup stop or check-in under the same ride key | Contents | A phone shows ages, so silence looks like silence |
 | Stranger near the road | That phones of some group are near | Who or where they are going | Encrypted records, changing tag, rotating Bluetooth address |
 | A dishonest accepted rider | Everything the group sees, and could fake another member's position over Bluetooth | | Accepted risk among people who invited each other; remove them. Signatures would add 64 bytes to each record. |
 | An abusive partner or parent | A live position, if the victim is made to join | | No hidden mode, permanent notice, ends by itself after 12 hours, no history, 18+, never marketed for watching someone |
