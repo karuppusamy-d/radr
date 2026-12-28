@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -65,6 +67,22 @@ class InfraWorkflowTests(unittest.TestCase):
         text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
         self.assertIn("check_live_target.py", text)
         self.assertLess(text.index("check_live_target.py"), text.index("args=(deploy "))
+
+    def test_production_invite_page_is_deployed_only_from_main(self) -> None:
+        text = (WORKFLOWS / "deploy-invite-page.yml").read_text(encoding="utf-8")
+        self.assertIn("if: inputs.environment == 'production' && github.ref != 'refs/heads/main'\n", text)
+        self.assertRegex(text, r"dry_run:\n.*\n +type: boolean\n +default: true\n")
+
+    def test_invite_page_certificates_are_checked(self) -> None:
+        text = (WORKFLOWS / "deploy-invite-page.yml").read_text(encoding="utf-8")
+        step = text[text.index("- name: Check the certificate fingerprints"):text.index("- name: Checkout")]
+        script = textwrap.dedent(step[step.index("run: |\n") + 7:])
+        cert, other = "AB:" * 31 + "01", "CD:" * 31 + "02"
+        for value, accepted in (("", True), (cert, True), (f"{cert},{other}", True), (f"{cert}, {other}", False),
+                                (cert.lower(), False), ("AB:CD", False), (f"{cert};id", False)):
+            with self.subTest(value=value):
+                result = subprocess.run(["bash", "-e", "-c", script], env={"APP_CERT_SHA256": value}, capture_output=True)
+                self.assertEqual(result.returncode == 0, accepted)
 
 
 if __name__ == "__main__":

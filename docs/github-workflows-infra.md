@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-24. This guide documents the GitHub Actions workflows that build region packs, seed isolated staging region packs and deploy the Cloudflare Worker.
 
-All three use GitHub Environments (`staging` and `production`) for credential isolation, pin third-party actions by full commit SHA, and refuse cross-environment resource mixing.
+All of them use GitHub Environments (`staging` and `production`) for credential isolation, pin third-party actions by full commit SHA, and refuse cross-environment resource mixing.
 
 ## Workflows Overview
 
@@ -11,6 +11,7 @@ All three use GitHub Environments (`staging` and `production`) for credential is
 | Build region packs | [`.github/workflows/build-region-packs.yml`](../.github/workflows/build-region-packs.yml) | `staging` | Builds every enabled region (or a chosen list) on free runners on the 5th of each month, and publishes to `ridehud-packs-staging` under prefix `staging`. See [Monthly region builds](#monthly-region-builds). |
 | Seed staging packs | [`.github/workflows/seed-staging-packs.yml`](../.github/workflows/seed-staging-packs.yml) | `staging` | Copies selected verified packs (for example `in-tamil-nadu,in-puducherry`) from `ridehud-packs` into `ridehud-packs-staging` under prefix `staging`, replacing the listed regions, re-verifying SHA-256 digests and publishing a staging `catalog.json` via [`tools/region-builder/ridehud_region_builder/promote.py`](../tools/region-builder/ridehud_region_builder/promote.py). |
 | Deploy backend worker | [`.github/workflows/deploy-worker.yml`](../.github/workflows/deploy-worker.yml) | `staging`, `production` | Runs Worker typecheck and unit tests in an unprivileged job, renders an ephemeral Wrangler JSON config from the environment's checked-in template via [`tools/deploy/render_worker_config.py`](../tools/deploy/render_worker_config.py), atomically deploys code and runtime secrets via `wrangler deploy --secrets-file`, and checks `GET /health` (200) and unauthenticated `GET /v1/regions/catalog` (401). |
+| Deploy invite page | [`.github/workflows/deploy-invite-page.yml`](../.github/workflows/deploy-invite-page.yml) | `staging`, `production` | Publishes the page behind group ride invites as a Worker of its own. Both environments deploy the same page; see [its runbook](group-rides-invite-page.md#deploy). |
 
 The renderer starts from [`wrangler.staging.json`](../backend/worker/wrangler.staging.json) for `staging` and [`wrangler.toml`](../backend/worker/wrangler.toml) for `production`. The template owns the Worker name, bucket, prefix, Durable Objects and migrations. The renderer adds only the KV ID, the route and optional variable overrides, then forces `preview_urls` off. `workers_dev` stays off too, unless the environment sets `WORKERS_DEV_SUBDOMAIN`. This replaces the private config copy described in [region download staging](region-staging.md) when deploying from GitHub, and the checked-in templates stay untouched.
 
@@ -150,6 +151,7 @@ Set exactly one of `WORKER_CUSTOM_DOMAIN`, `WORKER_ROUTE_PATTERN` or `WORKERS_DE
 | `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` (or approved staging app ID) | `net.techbuz.ridehud` | `deploy-worker.yml` (optional override) |
 | `ENABLE_STADIA_TRAFFIC` | `false` | `false` | `deploy-worker.yml` (optional; keep `false` unless paid traffic tier is approved) |
 | `RIDES_ENABLED` | `false` | `false` | `deploy-worker.yml` (optional; `true` turns on [group rides](group-rides-server.md)) |
+| `APP_CERT_SHA256` | Debug certificate fingerprint, for test builds | Play app signing fingerprint | `deploy-invite-page.yml` (optional; see [Digital Asset Links](group-rides-invite-page.md#digital-asset-links)) |
 
 ### Environment Secrets
 
