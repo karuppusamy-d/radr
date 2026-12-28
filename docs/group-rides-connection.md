@@ -1,8 +1,8 @@
 # Group rides: the phone's connection
 
-This page is for whoever builds the screens of a group ride. It says what the phone does by itself, what a screen can call and observe, and what each failure means. It covers the first half of pull request 4 of [the plan](group-rides-plan.md#pull-requests-in-order). No screen uses it yet. [group-rides-server.md](group-rides-server.md) is the contract with the server, [group-rides-encryption.md](group-rides-encryption.md) describes the keys and what is stored, and [group-rides-route.md](group-rides-route.md) the shared route.
+This page is for whoever changes the screens of a group ride. It says what the phone does by itself, what a screen can call and observe, and what each failure means. It covers the first half of pull request 4 of [the plan](group-rides-plan.md#pull-requests-in-order). The screens are described in [group-rides-screens.md](group-rides-screens.md). [group-rides-server.md](group-rides-server.md) is the contract with the server, [group-rides-encryption.md](group-rides-encryption.md) describes the keys and what is stored, and [group-rides-route.md](group-rides-route.md) the shared route.
 
-Everything goes through one object, `AppContainer.groupRides`, a [`GroupRideRepository`](../app/src/main/java/net/techbuz/ridehud/data/group/GroupRideRepository.kt). It owns the one ride a phone can be in, stores every change, talks to the server and publishes one `StateFlow`.
+Everything goes through one object, `AppContainer.groupRides`, a [`GroupRideRepository`](../app/src/main/java/net/techbuz/ridehud/data/group/GroupRideRepository.kt). It owns the one ride a phone can be in, stores every change, talks to the server and publishes one `StateFlow`, and `isSignedIn` beside it for a screen that sent the rider to sign in.
 
 ## The switches
 
@@ -70,7 +70,7 @@ All of them can be called from any thread, and everything that changes something
 |---|---|
 | `preview(link)` | Opens an invite and answers an `Invitation` with the preview, the free places and whether the ride has started. Changes nothing. |
 | `join(invitation, name, leaveOtherPhone)` | Asks the leader. After `OnOtherPhone`, ask the rider, and then call it again with `leaveOtherPhone = true`: this gives up the place of the other phone. While the request is not confirmed, the same call sends it again with the name of the first time; afterwards the answer is `InThisRide`. |
-| `plan(trip, meetingPoint)` | Plans the shared route on this phone and sends nothing. Answers `Ready`, `TooLong` or `NotPlanned` with [the planner's answer](group-rides-route.md#planning). Show the route and its meeting point before going on. |
+| `plan(trip, meetingPoint)` | Plans the shared route on this phone and sends nothing. Answers `Ready` (its ride says with `usesBasicRouter` when the basic planner found the route), `TooLong` or `NotPlanned` with [the planner's answer](group-rides-route.md#planning). Show the route and its meeting point before going on. |
 | `create(planned, rideName, name)` | Creates the ride and uploads the route. Without an answer the state is already `InRide` with `isCreated = false`, the phone goes on trying, `retry()` tries at once and `leave()` gives up. A second `create` is `InAnotherRide`. |
 | `accept(number)`, `decline(number)` | For a guest |
 | `remove(number)` | Also for a rider who has left but could still read the ride. Changes the ride key. |

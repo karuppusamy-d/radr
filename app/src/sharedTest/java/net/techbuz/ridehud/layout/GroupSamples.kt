@@ -1,0 +1,125 @@
+package net.techbuz.ridehud.layout
+
+import com.google.crypto.tink.util.Bytes
+import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.data.group.GroupGuest
+import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.GroupRider
+import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.Invitation
+import net.techbuz.ridehud.data.group.PlannedRide
+import net.techbuz.ridehud.data.group.RideEnding
+import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RideId
+import net.techbuz.ridehud.data.group.RideInvite
+import net.techbuz.ridehud.data.group.RideLink
+import net.techbuz.ridehud.data.group.RideMemberState
+import net.techbuz.ridehud.data.group.RidePhase
+import net.techbuz.ridehud.data.group.RidePlan
+import net.techbuz.ridehud.data.group.RidePreview
+import net.techbuz.ridehud.data.group.RideRole
+import net.techbuz.ridehud.data.group.SharedRoute
+import net.techbuz.ridehud.data.group.SharedRoutePlan
+import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.map.LineMapGaps
+import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.offline.valhalla.RideStyle
+import net.techbuz.ridehud.ui.group.CreateDraft
+import net.techbuz.ridehud.ui.group.GroupPhone
+import net.techbuz.ridehud.ui.group.GroupUi
+import net.techbuz.ridehud.ui.group.JoinDraft
+import net.techbuz.ridehud.ui.group.JoinStep
+
+// Group rides as the screens see them, without a server.
+internal object GroupSamples {
+    const val NOW = 1_798_000_000_000
+
+    private val line = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+    val gate = RouteStop(line.geometry.first(), "Town Gate")
+    private val cafe = RouteStop(line.geometry[1], "Hill Cafe")
+    val lake = RouteStop(line.geometry.last(), "Lake View")
+    val shared = SharedRoute(
+        line.copy(routeId = "group-1-ab", destinationLabel = lake.label, stops = listOf(cafe), totalDistanceMeters = 24_300), gate, emptyList(), 1, Bytes.copyFrom(ByteArray(32)),
+    )
+    val trip = SharedTrip(lake, gate, listOf(cafe), RiderProfile.MOTORCYCLE, RideStyle.BALANCED, RouteAvoid(), emptySet())
+    val gaps = LineMapGaps.along(line.geometry) { false }
+    val regions = BundledRegionCatalog.catalog.regions
+
+    val asha = GroupRider(0, "Asha", RideRole.LEADER, RideMemberState.JOINED, isSelf = true)
+    val kiran = GroupRider(1, "Kiran", RideRole.SWEEP, RideMemberState.STARTED, isSelf = false)
+    val joel = GroupRider(2, "Joel", RideRole.RIDER, RideMemberState.ARRIVED, isSelf = false)
+    val gone = GroupRider(3, "Ravi", RideRole.RIDER, RideMemberState.LEFT, isSelf = false)
+    val removed = GroupRider(4, null, RideRole.RIDER, RideMemberState.REMOVED, isSelf = false)
+
+    val invite = RideInvite.create(RideId.random())
+    val link = invite.link(RideInvite.HOST)
+    val leading = GroupRideState.InRide(
+        rideName = "Sunday hills", isCreated = true, phase = RidePhase.LOBBY, riders = listOf(asha, kiran, joel, gone, removed),
+        guests = listOf(GroupGuest(5, "Meera"), GroupGuest(6, null)), inviteLink = link, route = GroupRouteState.Ready(shared),
+        takeOverAtMs = null, endsAtMs = null, isSending = false, isKeyMissing = false, link = RideLink.ONLINE,
+    )
+    val riding = leading.copy(phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, guests = emptyList())
+    val joined = leading.copy(riders = listOf(asha.copy(isSelf = false), kiran, joel.copy(state = RideMemberState.JOINED, isSelf = true)), guests = emptyList(), inviteLink = null)
+    val leaderAway = joined.copy(phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, takeOverAtMs = NOW - 1_000)
+
+    val preview = RidePreview("Sunday hills", "Asha", 24_300, 0)
+    val asked = GroupRideState.Asked(preview, isSent = true, RideLink.ONLINE)
+    val ready = RidePlan.Ready(PlannedRide(shared, ByteArray(0)))
+    val create = CreateDraft(trip, "Sunday hills", "Asha", gate, ready, isAdult = true)
+    val join = JoinDraft(link, "Joel", JoinStep.Ready(Invitation(invite, preview, RidePhase.LOBBY, freePlaces = 17)), isAdult = true)
+    val phone = GroupPhone(position = line.geometry[1], regions = regions, sellsPlans = true, now = { NOW })
+
+    val none = GroupUi(GroupRideState.None(), isOpen = true, isSignedIn = true, mayLead = true)
+
+    private fun planned(plan: SharedRoutePlan) = none.copy(create = create.copy(plan = RidePlan.NotPlanned(plan), isAdult = false))
+
+    private fun cannotJoin(why: RideFailure) = none.copy(join = join.copy(step = JoinStep.Failed(why)))
+
+    // Every page, and every part that only some states show.
+    val screens: Map<String, Pair<GroupUi, GroupPhone>> = buildMap {
+        fun page(name: String, ui: GroupUi, on: GroupPhone = phone) = put(name, ui to on)
+        fun ride(name: String, ride: GroupRideState, on: GroupPhone = phone) = page(name, none.copy(ride = ride), on)
+        page("create", none.copy(create = create))
+        page("create: planning", none.copy(create = create.copy(plan = null)))
+        page("create: basic router, refused", none.copy(create = create.copy(plan = RidePlan.Ready(PlannedRide(shared, ByteArray(0), usesBasicRouter = true)), failure = RideFailure.NoSignal)))
+        page("create: too long", none.copy(create = create.copy(plan = RidePlan.TooLong, isCreating = true)))
+        page("create: no meeting point", planned(SharedRoutePlan.NeedsMeetingPoint).let { it.copy(create = it.create?.copy(meetingPoint = null)) })
+        page("create: own position", planned(SharedRoutePlan.UsesOwnPosition))
+        page("create: missing maps", planned(SharedRoutePlan.MissingMaps(gaps, isEstimate = false)))
+        page("create: maps loading", planned(SharedRoutePlan.MissingMaps(gaps, isEstimate = true)), phone.copy(loadingRegions = regions.mapTo(HashSet()) { it.regionId }))
+        page("create: no route", planned(SharedRoutePlan.NoRoute(IllegalStateException())))
+        page("create: meeting point", none.copy(create = create.copy(isPicking = true, saved = listOf(lake))))
+        page("create: searching", none.copy(create = create.copy(isPicking = true, query = "Tea")))
+        page("create: nothing found", none.copy(create = create.copy(isPicking = true, query = "Tea", found = emptyList())))
+        page("needs the subscription", none.copy(create = create, mayLead = false))
+        page("sign in", none.copy(create = create, isSignedIn = false))
+        page("invite", none.copy(ride = leading, showsInvite = true))
+        page("join", none.copy(join = join))
+        page("join: riding, other phone", none.copy(join = join.copy(step = JoinStep.Ready(Invitation(invite, preview, RidePhase.RIDING, 1)), failure = RideFailure.OnOtherPhone(null))))
+        page("join: opening", none.copy(join = join.copy(step = JoinStep.Loading)))
+        page("join: asking", none.copy(join = join.copy(isAsking = true)))
+        for (why in listOf(RideFailure.SignInAgain, RideFailure.Gone, RideFailure.RideFull, RideFailure.InAnotherRide, RideFailure.NoSignal, RideFailure.InviteNeedsUpdate)) page("join: $why", cannotJoin(why))
+        ride("waiting", asked)
+        ride("waiting: not sent", asked.copy(isSent = false, link = RideLink.WAITING))
+        ride("lobby: leader", leading)
+        ride("lobby: leader, not created", leading.copy(isCreated = false, inviteLink = null, link = RideLink.OTHER_PHONE, guests = emptyList(), route = GroupRouteState.None))
+        ride("lobby: rider", joined)
+        ride("riding: leader", riding.copy(isSending = true, link = RideLink.SIGN_IN_AGAIN, refusal = RideFailure.NotStored(RideFailure.NoSignal)))
+        ride("riding: rider, leader away", leaderAway.copy(link = RideLink.SWITCHED_OFF, isKeyMissing = true))
+        ride("riding: rider, leader away for a moment", leaderAway.copy(takeOverAtMs = NOW + 600_000, route = GroupRouteState.Loading))
+        ride("riding: leader away, moving", leaderAway.copy(route = GroupRouteState.NeedsUpdate), phone.copy(isMoving = true))
+        ride("riding: route damaged", riding.copy(route = GroupRouteState.Damaged))
+        page("riding: maps missing", none.copy(ride = leaderAway.copy(takeOverAtMs = null), routeGaps = gaps))
+        page("leave: leader on the way", none.copy(ride = riding, isOpen = false, asksToLeave = true), phone.copy(directionsRouteId = "group-1-ab"))
+        page("leave: leader without a sweep, moving", none.copy(ride = riding.copy(riders = listOf(asha, joel)), isOpen = false, asksToLeave = true), phone.copy(isMoving = true))
+        page("leave: leader alone", none.copy(ride = riding.copy(riders = listOf(asha)), isOpen = false, asksToLeave = true))
+        page("leave: rider", none.copy(ride = joined, isOpen = false, asksToLeave = true))
+        page("leave: request", none.copy(ride = asked, isOpen = false, asksToLeave = true))
+        page("locked", none.copy(ride = riding), phone.copy(isLocked = true, isMoving = true))
+        page("storage busy", none.copy(ride = GroupRideState.StorageBusy))
+        for (ending in RideEnding.entries) ride("ended: $ending", GroupRideState.None(ending, RideFailure.SubscriptionRequired.takeIf { ending == RideEnding.REFUSED }))
+    }
+}

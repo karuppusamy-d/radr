@@ -50,6 +50,7 @@ import net.techbuz.ridehud.ui.components.SyncBadge
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.explore.DestinationBadge
 import net.techbuz.ridehud.ui.explore.LetterBadge
+import net.techbuz.ridehud.ui.explore.SheetButton
 import net.techbuz.ridehud.ui.explore.StartBadge
 import net.techbuz.ridehud.ui.explore.SwitchRow
 import net.techbuz.ridehud.ui.explore.avoidSummary
@@ -63,6 +64,8 @@ data class TemplateActions(
     val onDuplicate: (id: String) -> Unit = {},
     val onDelete: (id: String) -> Unit = {},
     val onOpenPlans: (() -> Unit)? = null,
+    // Null while there are no group rides.
+    val onRideTogether: ((TripTemplate) -> Unit)? = null,
 )
 
 // The place a saved start would be: a chosen one, or where the rider was when the route was planned.
@@ -161,6 +164,9 @@ internal fun TripTemplatePage(
         }
         Button(onClick = { actions.onPlan(template) }, enabled = !locked, modifier = Modifier.fillMaxWidth()) {
             ButtonLabel(stringResource(R.string.template_plan), RideHudIcons.Directions)
+        }
+        if (actions.onRideTogether != null) {
+            SheetButton(stringResource(R.string.group_ride_together), RideHudIcons.User, { actions.onRideTogether(template) }, Modifier.fillMaxWidth(), primary = false, enabled = !locked)
         }
         Text(lockedOr(locked, stringResource(R.string.template_plan_note)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FitRow {

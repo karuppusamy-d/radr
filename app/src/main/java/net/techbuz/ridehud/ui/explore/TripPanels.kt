@@ -160,6 +160,8 @@ internal data class TripActions(
     val onSaveTemplate: () -> Unit = {},
     // The free templates are used up and this build sells Pro.
     val templateNeedsPro: Boolean = false,
+    // Null while there are no group rides.
+    val onRideTogether: (() -> Unit)? = null,
 )
 
 @Composable
@@ -318,6 +320,9 @@ private fun TripButtons(plan: RoutePlanState, entitlement: EntitlementState, act
     ) {
         SheetButton(stringResource(R.string.place_action_start), RideHudIcons.Navigation, { actions.onStart(true) }, enabled = plan.canStart(entitlement))
         SheetButton(stringResource(R.string.place_action_add_stop), RideHudIcons.Plus, actions.onAddStop, primary = false, enabled = plan.canAddStop)
+    }
+    if (actions.onRideTogether != null) {
+        SheetButton(stringResource(R.string.group_ride_together), RideHudIcons.User, actions.onRideTogether, Modifier.fillMaxWidth(), primary = false, enabled = plan.destination != null && !plan.isAddingStop)
     }
     FitRow {
         TextButton(onClick = actions.onReverse, enabled = plan.canReverse) { ButtonLabel(stringResource(R.string.trip_reverse), RideHudIcons.Swap) }

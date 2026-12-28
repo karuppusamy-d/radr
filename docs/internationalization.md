@@ -44,6 +44,7 @@ Phone base strings are split by domain under `app/src/main/res/values/` and mirr
 - `strings_explore_ride.xml` - Explore, Ride controls, Battery Saver, Locked ride, and Saved screens
 - `strings_settings_studio.xml` - Settings, Account, Offline Maps, Custom Basemaps, Theme Studio, Edit Colors, preview sample labels, and Upgrade dialog
 - `strings_trips.xml` - trip templates, reversing a trip, the monthly recap, the ride journal, packing lists, and the support popup they share
+- `strings_group.xml` - group rides, hidden behind a build switch
 
 Watch strings live in `wear/src/main/res/values{,-de,-fr,-es,-it,-nl,-ja,-ko,-ta,-hi}/strings.xml`.
 
@@ -84,7 +85,7 @@ Never translate `RideHud`, `RideHud Pro`, `PRO`, `Google`, `Google Play`, `Wear 
 To add another language (for example Portuguese `pt`, additional Indic scripts, or RTL locales such as Arabic `ar`):
 
 1. Add the BCP-47 tag to `localeFilters` in `app/build.gradle.kts` and `wear/build.gradle.kts`, and add entries to `AppLanguage` (`AppLocales.kt`) and `WatchLocales.SUPPORTED_TAGS` (`WatchLocales.kt`).
-2. Add matching `values-<lang>/` copies of all 5 `:app` XML files and `:wear`'s `strings.xml`, omitting `translatable="false"` entries and matching CLDR plural quantities.
+2. Add matching `values-<lang>/` copies of all `:app` `strings*.xml` files and `:wear`'s `strings.xml`, omitting `translatable="false"` entries and matching CLDR plural quantities.
 3. Add trip-share patterns, dropped-pin sentinels, placeholder names (`TripShare.kt`, `TripStops.kt`, `SharedLocationParser.kt`), and offline category keywords (`SearchText.kt`).
 4. For additional complex scripts, bundle SIL OFL TrueType fonts under `app/src/main/assets/fonts/` and add `font-faces` entries with matching `unicode-range` blocks in `OfflineMapStyleBuilder.kt`.
 5. For RTL locales, test full layout mirroring (`RideHudIcons` already restricts `autoMirror = true` to directional UI icons and keeps turn arrows unmirrored).

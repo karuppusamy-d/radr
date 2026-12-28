@@ -72,6 +72,8 @@ import net.techbuz.ridehud.ui.WatchLinkStatus
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.explore.ActiveNavSheet
 import net.techbuz.ridehud.ui.explore.FreeRoamChip
+import net.techbuz.ridehud.ui.explore.GroupOnMap
+import net.techbuz.ridehud.ui.explore.GroupRideCard
 import net.techbuz.ridehud.ui.explore.InlineSearchOverlay
 import net.techbuz.ridehud.ui.explore.LeaveRideSheet
 import net.techbuz.ridehud.ui.explore.MapDownloadPromptCard
@@ -102,6 +104,8 @@ import net.techbuz.ridehud.ui.explore.TripCard
 import net.techbuz.ridehud.ui.explore.TripDraft
 import net.techbuz.ridehud.ui.explore.TripSummary
 import net.techbuz.ridehud.ui.explore.WhereAmISheet
+import net.techbuz.ridehud.ui.group.GroupActions
+import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.ride.BatterySaverPromptDialog
 import net.techbuz.ridehud.ui.ride.BatterySaverRideOverlay
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -442,6 +446,13 @@ internal val SCREENS: List<Screen> = buildList {
         val options = listOf(UpgradeOption(RideHudTier.PRO_LIFETIME, "$29.99", null) {}, UpgradeOption(RideHudTier.PRO_SUBSCRIPTION, "$19.99", "P1Y") {})
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})
     }
+
+    for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions()) }
+    for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
+    screen("group: trip card") { TripSummary(plan, free, RideHudSettings(), tripActions.copy(onRideTogether = {})) }
+    screen("group: template") { TripTemplatePage(templates.first(), pro, true, false, PaddingValues(), templateActions.copy(onRideTogether = {}), {}) }
+    for (locked in listOf(false, true)) screen("group: ride menu locked=$locked") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, locked, rideMenu.copy(onRiders = {}, onLeaveGroup = {})) }
+    screen("group: leave ride") { LeaveRideSheet(null, {}, {}, {}, leavesGroup = true) }
 
     for (step in listOf(IncomingStep.ASK_ABOUT_RIDE, IncomingStep.ASK_BEFORE_PLANNING, IncomingStep.EXPLAIN_SHORT_LINK)) screen("shared place: $step") {
         val shared = if (step == IncomingStep.EXPLAIN_SHORT_LINK) SharedLocation.ShortLink else SharedLocation.Place(SharedPoint(point, "Beach"))

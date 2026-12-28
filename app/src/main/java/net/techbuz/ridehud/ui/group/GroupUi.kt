@@ -1,0 +1,120 @@
+package net.techbuz.ridehud.ui.group
+
+import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.Invitation
+import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RidePlan
+import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.map.LineMapGaps
+import net.techbuz.ridehud.data.share.OutgoingShare
+import net.techbuz.ridehud.data.share.SharedPoint
+import net.techbuz.ridehud.data.trips.TemplateRequest
+import net.techbuz.ridehud.domain.navigation.RouteStop
+
+internal enum class GroupScreen { NONE, JOIN, CREATE, NEEDS_PLAN, SIGN_IN, WAITING, RIDE, INVITE, ENDED, STORAGE_BUSY }
+
+// Everything the group pages show. It holds names, places and the link, so no class here prints them.
+internal data class GroupUi(
+    val ride: GroupRideState = GroupRideState.NotAvailable,
+    val isOpen: Boolean = false,
+    val showsInvite: Boolean = false,
+    val create: CreateDraft? = null,
+    val join: JoinDraft? = null,
+    // The rider is on the account page and comes back here.
+    val isSigningIn: Boolean = false,
+    val isSignedIn: Boolean = false,
+    val mayLead: Boolean = false,
+    // A command waits for its answer.
+    val isBusy: Boolean = false,
+    // Why the last command did not work.
+    val failure: RideFailure? = null,
+    val asksToLeave: Boolean = false,
+    // Where the shared route has no map on this phone.
+    val routeGaps: LineMapGaps? = null,
+) {
+    val isAvailable: Boolean get() = ride != GroupRideState.NotAvailable
+
+    val screen: GroupScreen
+        get() = when {
+            !isOpen || isSigningIn || !isAvailable -> GroupScreen.NONE
+            join != null && !(join.isAsking && ride is GroupRideState.Asked) -> GroupScreen.JOIN
+            ride is GroupRideState.InRide -> if (showsInvite && ride.inviteLink != null) GroupScreen.INVITE else GroupScreen.RIDE
+            ride is GroupRideState.Asked -> GroupScreen.WAITING
+            ride == GroupRideState.StorageBusy -> GroupScreen.STORAGE_BUSY
+            create != null -> when {
+                !mayLead -> GroupScreen.NEEDS_PLAN
+                !isSignedIn -> GroupScreen.SIGN_IN
+                else -> GroupScreen.CREATE
+            }
+            ride is GroupRideState.None && ride.ending != null -> GroupScreen.ENDED
+            else -> GroupScreen.NONE
+        }
+
+    override fun toString(): String = "GroupUi($screen)"
+}
+
+internal data class CreateDraft(
+    val trip: SharedTrip,
+    val rideName: String,
+    val riderName: String = "",
+    val meetingPoint: RouteStop?,
+    // Null while the phone is planning.
+    val plan: RidePlan? = null,
+    val isAdult: Boolean = false,
+    val isCreating: Boolean = false,
+    val failure: RideFailure? = null,
+    val isPicking: Boolean = false,
+    val saved: List<RouteStop> = emptyList(),
+    val query: String = "",
+    // Null before anything was searched, and while a search runs.
+    val found: List<RouteStop>? = null,
+) {
+    val canCreate: Boolean get() = plan is RidePlan.Ready && isAdult && !isCreating && rideName.isNotBlank() && riderName.isNotBlank()
+
+    override fun toString(): String = "CreateDraft"
+}
+
+internal data class JoinDraft(
+    val link: String,
+    val riderName: String = "",
+    val step: JoinStep = JoinStep.Loading,
+    val isAdult: Boolean = false,
+    val isAsking: Boolean = false,
+    val failure: RideFailure? = null,
+) {
+    val canAsk: Boolean get() = step is JoinStep.Ready && isAdult && !isAsking && riderName.isNotBlank()
+
+    override fun toString(): String = "JoinDraft"
+}
+
+internal sealed interface JoinStep {
+    data object Loading : JoinStep
+
+    class Ready(val invitation: Invitation) : JoinStep
+
+    class Failed(val why: RideFailure) : JoinStep
+}
+
+// Places of the trip itself where a group could meet. A place that is only where the leader was is never one.
+internal val SharedTrip.meetingPoints: List<RouteStop>
+    get() = (listOfNotNull(start) + stops).filter { it.point !in ownPositions }.distinct()
+
+internal val GroupRideState.InRide.sharedRouteId: String? get() = (route as? GroupRouteState.Ready)?.shared?.route?.routeId
+
+// The ordinary link to a trip, without the places that are only where the leader was. Null when that is where the trip ends.
+internal fun SharedTrip.toOutgoingShare(): OutgoingShare.Trip? {
+    fun RouteStop.shared() = SharedPoint(point, label.ifBlank { null })
+    if (destination.point in ownPositions) return null
+    return OutgoingShare.Trip(destination.shared(), stops.filter { it.point !in ownPositions }.map { it.shared() }, profile)
+}
+
+internal fun TemplateRequest.toSharedTrip(): SharedTrip = SharedTrip(
+    destination = RouteStop(destination.point, destination.label.orEmpty()),
+    start = start?.let { RouteStop(it.point, it.label.orEmpty()) },
+    stops = stops,
+    profile = profile,
+    style = style,
+    avoid = avoid,
+    ownPositions = ownPositions,
+)
