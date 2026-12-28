@@ -43,6 +43,9 @@ class FallbackRoutingProvider(
     private val pmtiles: RoutingProvider,
     private val entitlement: () -> EntitlementState,
 ) : RoutingProvider {
+    // The same choice of routers and ride styles, for a route that will be shared: hosted routes may not be passed on.
+    fun onPhoneOnly(): RoutingProvider = FallbackRoutingProvider(online = null, native, pmtiles, entitlement)
+
     override suspend fun computeRoute(
         origin: GeoPoint,
         destination: GeoPoint,

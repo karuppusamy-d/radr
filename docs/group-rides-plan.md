@@ -1,6 +1,6 @@
 # Group rides: plan
 
-Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); and the keys, encrypted formats and storage on the phone (pull request 2), not used by any screen yet, described in [group-rides-encryption.md](group-rides-encryption.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
+Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); the keys, encrypted formats and storage on the phone (pull request 2), not used by any screen yet, described in [group-rides-encryption.md](group-rides-encryption.md); and planning and packing the shared route (pull request 3), also without a screen, described in [group-rides-route.md](group-rides-route.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
 
 A small group that already knows each other rides the same route. Each rider sees who is together, who has dropped back and whose position is old. Riders share their live position with the group only, only during the ride, and only after they tap Start riding.
 

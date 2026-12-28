@@ -4,11 +4,13 @@ import android.content.Context
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
+import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.navigation.FREE_ONLINE_STOPS
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.allowedFor
 import net.techbuz.ridehud.data.navigation.requiresPro
 import net.techbuz.ridehud.data.share.SharedPoint
+import net.techbuz.ridehud.data.trips.TemplateRequest
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.LocationFix
 import net.techbuz.ridehud.domain.navigation.MAX_STOPS
@@ -54,6 +56,8 @@ data class RoutePlanState(
     val origin: GeoPoint? = null,
     // The new stop is not in the list yet, so any other change to the trip would drop it.
     val isAddingStop: Boolean = false,
+    // Places of this trip that are only where the rider was. Reversing makes one the destination, and doing it twice the [start].
+    val ownPositions: Set<GeoPoint> = emptySet(),
 ) {
     val isFull: Boolean get() = stops.size >= MAX_STOPS
     val canAddStop: Boolean get() = destination != null && !isFull && !isAddingStop
@@ -68,6 +72,19 @@ data class RoutePlanState(
 
     fun canStart(access: EntitlementState): Boolean =
         route != null && requestedStyle.allowedFor(profile, access) == requestedStyle
+}
+
+// Null without a destination.
+internal fun RoutePlanState.toSharedTrip(): SharedTrip? = destination?.let { end ->
+    SharedTrip(
+        destination = RouteStop(end, label.orEmpty()),
+        start = start?.let { RouteStop(it.point, it.title()) },
+        stops = stops,
+        profile = profile,
+        style = requestedStyle,
+        avoid = avoid,
+        ownPositions = ownPositions,
+    )
 }
 
 internal fun addedStopMessage(context: Context, index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
@@ -117,6 +134,9 @@ internal class RoutePreviewPlanner(
 
     // The plan before the last stop change. Putting it back needs no new request.
     private var undoPlan: RoutePlanState? = null
+
+    // Kept after [clear] too, because the same place can come back as the destination of the next trip.
+    private var ownPositions = emptySet<GeoPoint>()
     private val changes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private val changesText = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
 
@@ -159,8 +179,12 @@ internal class RoutePreviewPlanner(
     fun replanIfUnavailable(route: NavigationRoute, clearRecovery: () -> Unit): Boolean {
         if (route.rideStyle.allowedFor(route.riderProfile, entitlement.value) == route.rideStyle) return false
         clearRecovery()
-        val start = current.value.takeIf { it.route == route }?.start
-        route.geometry.lastOrNull()?.let { planRoute(it, route.destinationLabel, route.riderProfile, start = start, stops = route.stops, avoid = route.avoid) }
+        val preview = current.value.takeIf { it.route == route }
+        route.geometry.lastOrNull()?.let { end ->
+            // A route from before a restart does not say whether it ends where the rider was, so it counts as if it does.
+            val unknown = if (preview == null) setOf(end) else emptySet()
+            planRoute(preview?.destination ?: end, route.destinationLabel, route.riderProfile, start = preview?.start, stops = route.stops, avoid = route.avoid, ownPositions = unknown)
+        }
         return true
     }
 
@@ -300,6 +324,10 @@ internal class RoutePreviewPlanner(
         planRoute(destination, preview.label, preview.profile, preview.requestedStyle, preview.start, preview.stops, preview.avoid, onResult)
     }
 
+    // The only way to plan a template, so that the places it marks as positions cannot be left out.
+    fun planTemplate(trip: TemplateRequest) =
+        planRoute(trip.destination.point, trip.destination.label, trip.profile, trip.style, trip.start, trip.stops, trip.avoid, ownPositions = trip.ownPositions)
+
     fun planRoute(
         point: GeoPoint,
         label: String?,
@@ -311,12 +339,15 @@ internal class RoutePreviewPlanner(
         onResult: (Result<NavigationRoute>) -> Unit = {},
         // A route in a file usually begins with the place its rider sets off from.
         skipFirstStopIfNear: Boolean = false,
+        // For a trip from outside the planner that has some.
+        ownPositions: Set<GeoPoint> = emptySet(),
     ) {
         job?.cancel()
         undoPlan = null
+        this.ownPositions += ownPositions
         val title = label ?: coordinates(point)
         val requested = style.allowedFor(profile, entitlement.value)
-        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops, avoid = avoid)
+        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops, avoid = avoid, ownPositions = this.ownPositions)
         current.value = preview
         job = scope.launch {
             val origin = start?.point ?: freshOrigin()
@@ -333,8 +364,9 @@ internal class RoutePreviewPlanner(
                 )
                 return@launch
             }
+            if (start == null) this@RoutePreviewPlanner.ownPositions += origin
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
-            val planned = (if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview).copy(origin = origin)
+            val planned = (if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview).copy(origin = origin, ownPositions = this@RoutePreviewPlanner.ownPositions)
             val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops, avoid = avoid)
             ensureActive()
             current.value = result.fold(

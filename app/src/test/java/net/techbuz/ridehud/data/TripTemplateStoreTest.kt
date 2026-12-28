@@ -63,6 +63,27 @@ class TripTemplateStoreTest {
     }
 
     @Test
+    fun aPlaceThatWasOnlyThePositionStaysMarked() = runTest {
+        val store = store()
+        store.add(coast.copy(start = TemplatePlace(13.0, 80.2, "Home", wasPosition = true)))
+        store.duplicate("t0")
+        val reloaded = store().also { it.load() }.templates.value.templates
+        assertEquals(listOf(true, true), reloaded.map { it.start!!.wasPosition })
+        for (template in reloaded) assertEquals(setOf(GeoPoint(13.0, 80.2)), template.request(access(), RiderProfile.MOTORCYCLE) { "" }.ownPositions)
+    }
+
+    @Test
+    fun aFileFromBeforePositionsWereMarkedStillOpens() = runTest {
+        store().add(coast)
+        val old = file.readText().replace(Regex(",\\s*\"wasPosition\"\\s*:\\s*\\w+"), "")
+        assertFalse("wasPosition" in old)
+        file.writeText(old)
+        val template = store().also { it.load() }.templates.value.templates.single()
+        assertEquals("Home" to false, template.start!!.let { it.label to it.wasPosition })
+        assertEquals(emptySet<GeoPoint>(), template.request(access(), RiderProfile.MOTORCYCLE) { "" }.ownPositions)
+    }
+
+    @Test
     fun aCopyGetsItsOwnNameAndNumber() = runTest {
         val store = store()
         store.add(coast)

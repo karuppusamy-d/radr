@@ -50,6 +50,18 @@ data class RouteAvoid(val highways: Boolean = false, val tolls: Boolean = false,
     val any: Boolean get() = highways || tolls || ferries
 }
 
+// Which router planned a route. The order counts: joined legs are only as good as the first of theirs in this list.
+enum class RouteSource {
+    ONLINE,
+
+    // Read from the map tiles, which know few turn restrictions.
+    PHONE_BASIC,
+    PHONE,
+    ;
+
+    val isOnPhone: Boolean get() = this != ONLINE
+}
+
 data class NavigationRoute(
     val routeId: String,
     val destinationLabel: String,
@@ -67,6 +79,8 @@ data class NavigationRoute(
     val avoid: RouteAvoid = RouteAvoid(),
     // The basic offline router reads the map tiles, which do not say where tolls are.
     val tollsUnchecked: Boolean = false,
+    // Routes from the hosted router may not be shared, so a route that nobody marked counts as one.
+    val source: RouteSource = RouteSource.ONLINE,
 )
 
 // Turns one route per leg into a single ride that arrives at each stop on the way.
@@ -91,7 +105,7 @@ internal fun joinLegs(legs: List<NavigationRoute>, stops: List<RouteStop>): Navi
         }
         ridden += leg.totalDistanceMeters
     }
-    return legs.last().copy(totalDistanceMeters = ridden, geometry = geometry, maneuvers = maneuvers, stops = stops)
+    return legs.last().copy(totalDistanceMeters = ridden, geometry = geometry, maneuvers = maneuvers, stops = stops, source = legs.minOf { it.source })
 }
 
 data class NavigationProgress(

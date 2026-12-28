@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -201,8 +202,8 @@ class ReplayNavigationEngine(
             val dLon = Math.toRadians(b.longitude - a.longitude)
             val lat1 = Math.toRadians(a.latitude)
             val lat2 = Math.toRadians(b.latitude)
-            val h = sin(dLat / 2) * sin(dLat / 2) +
-                cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
+            // Rounding can take this above 1 on opposite sides of the earth, and the root below would then be NaN.
+            val h = min(1.0, sin(dLat / 2) * sin(dLat / 2) + cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2))
             return 2.0 * r * atan2(sqrt(h), sqrt(1.0 - h))
         }
 

@@ -3,6 +3,7 @@ package net.techbuz.ridehud.data.map.routing
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteManeuver
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
@@ -360,6 +361,7 @@ internal class OfflineRouter(private val graph: RoadGraph, restrictions: List<Tu
             totalDistanceMeters = total.roundToInt(),
             geometry = geometry,
             maneuvers = maneuvers,
+            source = RouteSource.PHONE_BASIC,
         )
     }
 

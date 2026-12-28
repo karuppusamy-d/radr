@@ -1,6 +1,7 @@
 package net.techbuz.ridehud.data.map
 
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.RouteLine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import kotlin.math.ceil
@@ -77,6 +78,16 @@ class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMe
 
         // A city pack is dense too, but not much bigger than the thinly mapped state around it.
         private const val SCATTERED_BYTES_RATIO = 3
+
+        // Each uncovered point of [places] is a gap of its own, however small the hole in the map is. The distances are along straight lines between them.
+        fun atPlaces(places: List<GeoPoint>, isCovered: (GeoPoint) -> Boolean): LineMapGaps {
+            var along = 0.0
+            val gaps = places.mapIndexedNotNull { i, place ->
+                if (i > 0) along += ReplayNavigationEngine.haversineMeters(places[i - 1], place)
+                if (isCovered(place)) null else MapGap(along, along, listOf(place))
+            }
+            return LineMapGaps(gaps, STEP_M, shortestMeters = 0.0)
+        }
 
         // Blocking when [isCovered] reads map files. It is called once per sample, so it can also throw to cancel.
         fun along(line: List<GeoPoint>, isCovered: (GeoPoint) -> Boolean): LineMapGaps {

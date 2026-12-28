@@ -1,13 +1,19 @@
 package net.techbuz.ridehud.data.map.routing
 
+import net.techbuz.ridehud.data.group.PackedRoute
+import net.techbuz.ridehud.data.group.RoutePackage
+import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.map.MvtTestLayer
 import net.techbuz.ridehud.data.map.PmtilesTestWriter
 import net.techbuz.ridehud.data.map.WebMercator
 import net.techbuz.ridehud.data.map.mvtTile
 import net.techbuz.ridehud.data.map.pmtiles.TileCoord
 import net.techbuz.ridehud.data.map.search.PmtilesPlaceSearch
+import net.techbuz.ridehud.data.navigation.RouteTracker
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
@@ -96,6 +102,21 @@ class PmtilesRoutingProviderTest {
     }
 
     @Test
+    fun aRouteFromTheTilesKeepsItsTurnsAsAGroupRoute() = runBlocking {
+        val file = archive()
+        val start = RouteStop(point(west, 500, 2048), "Gate")
+        val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
+        val route = PmtilesRoutingProvider(regionFiles = { listOf(file) }).use {
+            it.computeRoute(start.point, point(west, 1500, 2048), "Goal", RiderProfile.MOTORCYCLE, stops = listOf(stop)).getOrThrow()
+        }
+        val shared = (RoutePackage.encode(SharedRoutePlan.Planned(route, start)) as PackedRoute.Ready).shared
+        fun places(from: NavigationRoute) = RouteTracker(from.geometry, 45.0).maneuverPositions(from.maneuvers)
+        assertEquals(route.maneuvers.map { listOf(it.maneuverType, it.maneuverModifier, it.roadName) }, shared.route.maneuvers.map { listOf(it.maneuverType, it.maneuverModifier, it.roadName) })
+        places(route).zip(places(shared.route)).forEach { (planned, packed) -> assertEquals(planned, packed, 0.5) }
+        assertEquals("Tea Stall", shared.regroupStops.single().place.label)
+    }
+
+    @Test
     fun aStopSplitsTheTripIntoLegs() = runBlocking {
         val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
         val file = archive()
@@ -107,6 +128,7 @@ class PmtilesRoutingProviderTest {
         // The lock screen hides the last place only, so a stop's name must not stand in for a road without one.
         assertEquals(1, route.maneuvers.count { it.roadName == "Tea Stall" })
         assertEquals(listOf(stop), route.stops)
+        assertEquals(RouteSource.PHONE_BASIC, route.source)
         // Out to the stop and back past the crossing: (3596 + 2000 + 1548) + (1548 + 2000 + 2596) tile units.
         val expected = (7144 + 6144) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
         assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)

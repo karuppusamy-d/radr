@@ -61,6 +61,12 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - **Monthly requests**: an online request that loses may still use one of a free rider's monthly requests, because the server may have handled it already.
 - **Access**: the plan is checked again when each Valhalla answer arrives, so a paid route that arrives after a downgrade is not used ([pro plans and ride styles](pro-plans-and-ride-styles.md#routing-and-access)).
 
+### Where a route was planned
+
+`NavigationRoute.source` names the router: `PHONE` for the installed Valhalla tiles, `PHONE_BASIC` for the map tiles, or `ONLINE`. Every router sets it. Routes from the hosted router may not be shared, so whatever is unclear counts as online: a route that nobody marked, a route saved by an older version, and a trip in which any leg came from online. A trip with a basic leg counts as basic. The value is saved with the active route.
+
+[Group rides](group-rides-route.md) use `FallbackRoutingProvider.onPhoneOnly()`, which chooses in the same way but has no online router.
+
 ## Route search
 
 - **Snapping**: start and destination snap to up to 6 candidate roads within 25 m of the nearest one (600 m at most). Each candidate adds 0.5 s per metre of snap distance, so a slightly farther but better road can win.

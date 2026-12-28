@@ -22,12 +22,18 @@ import java.io.File
 import java.util.UUID
 
 @Serializable
-data class TemplatePlace(val lat: Double, val lon: Double, val label: String? = null) {
+data class TemplatePlace(
+    val lat: Double,
+    val lon: Double,
+    val label: String? = null,
+    // Where the rider was when they planned the trip, and not a place they picked. Often their home.
+    val wasPosition: Boolean = false,
+) {
     val point: GeoPoint get() = GeoPoint(lat, lon)
     internal val isValid: Boolean get() = lat in -90.0..90.0 && lon in -180.0..180.0
 
     companion object {
-        fun of(point: GeoPoint, label: String?) = TemplatePlace(point.latitude, point.longitude, label)
+        fun of(point: GeoPoint, label: String?, wasPosition: Boolean = false) = TemplatePlace(point.latitude, point.longitude, label, wasPosition)
     }
 }
 
@@ -63,6 +69,7 @@ data class TemplateRequest(
     // The saved style when the current plan does not include it.
     val unavailableStyle: RideStyle? = null,
     val hasUnknownOption: Boolean = false,
+    val ownPositions: Set<GeoPoint> = emptySet(),
 )
 
 internal fun TripTemplate.request(access: EntitlementState, fallbackProfile: RiderProfile, coordinates: (GeoPoint) -> String): TemplateRequest {
@@ -78,6 +85,7 @@ internal fun TripTemplate.request(access: EntitlementState, fallbackProfile: Rid
         avoid = avoid,
         unavailableStyle = wanted.takeIf { it != allowed },
         hasUnknownOption = riderProfile == null || rideStyle == null,
+        ownPositions = (listOfNotNull(start) + stops + destination).filter { it.wasPosition }.mapTo(HashSet()) { it.point },
     )
 }
 

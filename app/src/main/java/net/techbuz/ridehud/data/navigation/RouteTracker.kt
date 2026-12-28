@@ -15,6 +15,9 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
     private class Projection(val along: Double, val offset: Double)
 
     private val cumulative = DoubleArray(geometry.size)
+
+    // Of each segment. Equirectangular projection is accurate to well under a metre at road-segment scale.
+    private val metersPerDegreeLon = DoubleArray(geometry.size)
     val totalMeters: Double
 
     var alongMeters = 0.0
@@ -30,6 +33,7 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
     init {
         for (i in 1 until geometry.size) {
             cumulative[i] = cumulative[i - 1] + ReplayNavigationEngine.haversineMeters(geometry[i - 1], geometry[i])
+            metersPerDegreeLon[i - 1] = M_PER_DEG * cos(Math.toRadians((geometry[i - 1].latitude + geometry[i].latitude) * 0.5))
         }
         totalMeters = cumulative.lastOrNull() ?: 0.0
     }
@@ -74,12 +78,13 @@ internal class RouteTracker(private val geometry: List<GeoPoint>, private val of
         var best: Projection? = null
         var bestInside = false
         var bestScore = Double.POSITIVE_INFINITY
-        for (i in 0 until geometry.lastIndex) {
-            if (cumulative[i + 1] < minAlong || cumulative[i] > maxAlong) continue
+        for (i in (cumulative.firstAtLeast(minAlong) - 1).coerceAtLeast(0) until geometry.lastIndex) {
+            if (cumulative[i] > maxAlong) break
+            // From here on every match would have to be better by a margin that is no longer left.
+            if (best != null && bestInside && bestScore <= OVERLAP_MARGIN_M && cumulative[i] - best.along > SAME_PLACE_M) break
             val a = geometry[i]
             val b = geometry[i + 1]
-            // Equirectangular projection is accurate to well under a metre at road-segment scale.
-            val mPerDegLon = M_PER_DEG * cos(Math.toRadians((a.latitude + b.latitude) * 0.5))
+            val mPerDegLon = metersPerDegreeLon[i]
             val bx = (b.longitude - a.longitude) * mPerDegLon
             val by = (b.latitude - a.latitude) * M_PER_DEG
             val px = (point.longitude - a.longitude) * mPerDegLon

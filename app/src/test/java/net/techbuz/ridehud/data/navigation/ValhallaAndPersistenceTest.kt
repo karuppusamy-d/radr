@@ -3,7 +3,9 @@ package net.techbuz.ridehud.data.navigation
 import net.techbuz.ridehud.data.settings.defaultUnitSystemForLocale
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.domain.navigation.joinLegs
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
@@ -148,6 +150,36 @@ class ValhallaAndPersistenceTest {
         assertEquals(RideStyle.SCENIC, store.load()!!.toNavigationRoute().rideStyle)
         file.writeText(file.readText().replace(",\"rideStyle\":\"SCENIC\"", ""))
         assertEquals(RideStyle.BALANCED, store.load()!!.toNavigationRoute().rideStyle)
+    }
+
+    @Test
+    fun aSavedRouteKeepsWhereItWasPlannedAndAnOldOneCountsAsOnline() {
+        val file = File(tempFolder.root, "active_route.json")
+        val store = ActiveRouteStore(file)
+        val route = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        assertEquals("nobody said where this one is from", RouteSource.ONLINE, route.source)
+        for (source in RouteSource.entries) {
+            store.save(PersistedActiveRoute.from("ride", 1, route.copy(source = source)))
+            assertEquals(source, store.load()!!.toNavigationRoute().source)
+        }
+        val saved = file.readText()
+        for (other in listOf("", ",\"source\":\"SATELLITE\"")) {
+            file.writeText(saved.replace(",\"source\":\"PHONE\"", other))
+            assertTrue(file.readText() != saved)
+            assertEquals(RouteSource.ONLINE, store.load()!!.toNavigationRoute().source)
+        }
+    }
+
+    @Test
+    fun aTripIsFromThePhoneOnlyWhenEveryLegIs() {
+        val leg = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        val stop = RouteStop(leg.geometry.last(), "Tea Stall")
+        fun joined(vararg sources: RouteSource) = joinLegs(sources.map { leg.copy(source = it) }, List(sources.size - 1) { stop }).source
+        assertEquals(RouteSource.PHONE, joined(RouteSource.PHONE, RouteSource.PHONE))
+        assertEquals(RouteSource.PHONE_BASIC, joined(RouteSource.PHONE, RouteSource.PHONE_BASIC, RouteSource.PHONE))
+        assertEquals(RouteSource.ONLINE, joined(RouteSource.ONLINE, RouteSource.PHONE, RouteSource.PHONE))
+        assertEquals(RouteSource.ONLINE, joined(RouteSource.PHONE, RouteSource.PHONE_BASIC, RouteSource.ONLINE))
+        assertEquals(RouteSource.PHONE, joined(RouteSource.PHONE))
     }
 
     @Test

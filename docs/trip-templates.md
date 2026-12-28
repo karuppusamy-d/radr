@@ -4,7 +4,7 @@ A rider can save a planned trip under a name and plan it again later. A template
 
 ## Using the app
 
-- **Save**: a planned trip in Explore has "Save as template" beside "Reverse the trip". The dialog asks for a name and, when the app knows where the trip starts, whether to always start there. When that switch is off, the trip starts wherever the rider is when they open it. The switch is on by default only for a trip that already has its own start, such as a shared one.
+- **Save**: a planned trip in Explore has "Save as template" beside "Reverse the trip". The dialog asks for a name and, when the app knows where the trip starts, whether to always start there. When that switch is off, the trip starts wherever the rider is when they open it. The switch is on by default only for a trip that already has its own start, such as a shared one. A place that is only where the rider was is marked in the file (`wasPosition`), so that [a group ride](group-rides-route.md#meeting-point) does not offer it as the meeting point.
 - **Open**: Saved > Trips lists the templates. Tapping one shows its places and options, with "Plan this trip", Rename, Duplicate and Delete.
 - **Planning again**: the route is planned as new with the current maps and plan, so it can differ from last time. Like any new plan, it counts as one online request where the plan has a limit.
 - **Nothing changes silently**: a template whose ride style is not in the current plan is planned as Balanced, and a message names both styles. Its page marks such a style with "(Pro)" before it is opened. A vehicle or style this version does not know gets its own message.

@@ -1,8 +1,20 @@
 package net.techbuz.ridehud.data.navigation
 
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+
+// Where the first value of at least [value] is in a sorted array, or the size when there is none.
+internal fun DoubleArray.firstAtLeast(value: Double): Int {
+    var from = 0
+    var to = size
+    while (from < to) {
+        val middle = (from + to) ushr 1
+        if (this[middle] >= value) to = middle else from = middle + 1
+    }
+    return from
+}
 
 // How far a place is from the route, and how far along the route the closest point is.
 data class LineOffset(val offMeters: Double, val alongMeters: Double)
@@ -59,14 +71,21 @@ internal class RouteLine(points: List<GeoPoint>) {
     }
 
     fun pointAt(alongMeters: Double): GeoPoint {
-        val i = along.indexOfFirst { it >= alongMeters }
-        if (i < 0) return line.last()
+        val i = along.firstAtLeast(alongMeters)
+        if (i == line.size) return line.last()
         if (i == 0) return line.first()
         val part = (alongMeters - along[i - 1]) / (along[i] - along[i - 1])
         return GeoPoint(
             line[i - 1].latitude + (line[i].latitude - line[i - 1].latitude) * part,
             line[i - 1].longitude + (line[i].longitude - line[i - 1].longitude) * part,
         )
+    }
+
+    // The nearest point of the line itself when one is within [snapMeters]. A distance that was rounded would otherwise land just past it.
+    fun pointNear(alongMeters: Double, snapMeters: Double): GeoPoint {
+        val next = along.firstAtLeast(alongMeters)
+        val nearest = (next - 1..next).filter { it in line.indices }.minBy { abs(along[it] - alongMeters) }
+        return if (abs(along[nearest] - alongMeters) <= snapMeters) line[nearest] else pointAt(alongMeters)
     }
 
     private companion object {

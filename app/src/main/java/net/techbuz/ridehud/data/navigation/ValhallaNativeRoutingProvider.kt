@@ -6,6 +6,7 @@ import net.techbuz.ridehud.data.navigation.ValhallaRouteCodec.toValhallaUnits
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.i18n.AppLocales
@@ -70,7 +71,7 @@ class ValhallaNativeRoutingProvider(
                 routeId = routeIdFactory(),
                 stops = stops,
             )
-            Result.success(route.copy(rideStyle = style, avoid = avoid))
+            Result.success(route.copy(rideStyle = style, avoid = avoid, source = RouteSource.PHONE))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

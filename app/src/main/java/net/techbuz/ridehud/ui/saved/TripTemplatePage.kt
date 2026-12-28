@@ -72,9 +72,9 @@ internal fun RoutePlanState.toTemplate(name: String, fixedStart: SharedPoint?): 
     TripTemplate(
         id = "",
         name = name,
-        destination = TemplatePlace.of(end, label),
-        start = fixedStart?.let { TemplatePlace.of(it.point, it.label) },
-        stops = stops.map { TemplatePlace.of(it.point, it.label) },
+        destination = TemplatePlace.of(end, label, end in ownPositions),
+        start = fixedStart?.let { TemplatePlace.of(it.point, it.label, it.point in ownPositions) },
+        stops = stops.map { TemplatePlace.of(it.point, it.label, it.point in ownPositions) },
         profile = profile.name,
         // The style the rider chose, even when this route had to fall back to another one.
         style = requestedStyle.name,

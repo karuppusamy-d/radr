@@ -1,6 +1,7 @@
 package net.techbuz.ridehud.data.navigation
 
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.BicycleCostingOptions
@@ -112,7 +113,7 @@ class ValhallaNativeRoutingProviderTest {
         val origin = GeoPoint(13.0580, 80.2540)
         val destination = GeoPoint(13.0604, 80.2580)
 
-        assertTrue(provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE).isSuccess)
+        assertEquals(RouteSource.PHONE, provider.computeRoute(origin, destination, "Marina Beach", RiderProfile.MOTORCYCLE).getOrThrow().source)
         assertEquals(listOf("first.tar", "second.tar"), opened)
 
         sources = emptyList()
@@ -293,7 +294,7 @@ class ValhallaNativeRoutingProviderTest {
             destinationLabel = "Marina Beach",
             profile = RiderProfile.MOTORCYCLE,
             routeId = routeId,
-        )
+        ).copy(source = RouteSource.PHONE)
         val actual = provider.computeRoute(
             origin = GeoPoint(13.0580, 80.2540),
             destination = GeoPoint(13.0604, 80.2580),

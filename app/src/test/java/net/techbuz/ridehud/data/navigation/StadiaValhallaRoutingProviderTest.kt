@@ -9,6 +9,7 @@ import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.offline.valhalla.RideStyle
@@ -129,6 +130,19 @@ class StadiaValhallaRoutingProviderTest {
             assertTrue(provider.plan().exceptionOrNull()?.message.orEmpty().contains("503"))
         }
         assertFalse(events.cancelledOn.isCompleted)
+    }
+
+    @Test
+    fun aHostedRouteSaysThatItIsFromOnline() {
+        val answer = """{"trip":{"summary":{"length":0.5,"time":60},"legs":[{"shape":"????","maneuvers":[{"type":4,"begin_shape_index":1}]}]}}""".toByteArray()
+        withServer({ exchange ->
+            exchange.requestBody.close()
+            exchange.sendResponseHeaders(200, answer.size.toLong())
+            exchange.responseBody.write(answer)
+            exchange.close()
+        }) { proxy ->
+            assertEquals(RouteSource.ONLINE, StadiaValhallaRoutingProvider("", proxyConfig = proxy).plan().getOrThrow().source)
+        }
     }
 
     @Test
