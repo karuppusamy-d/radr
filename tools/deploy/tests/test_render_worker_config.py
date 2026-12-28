@@ -120,6 +120,41 @@ class RenderWorkerConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(rwc.ConfigError, "RIDES_ENABLED must be"):
             rwc.render_config(environment="staging", env=_staging_env(RIDES_ENABLED="True"))
 
+    def test_testers_reach_the_staging_worker_only_as_hashes(self) -> None:
+        env = _staging_env(FIREBASE_PROJECT_ID="project", TESTER_ACCOUNTS=" RiderA,\nRiderB, RiderA ,")
+        cfg, _ = rwc.render_config(environment="staging", env=env)
+        hashes = cfg["vars"]["TESTER_SUBJECT_HASHES"].split(",")
+        self.assertEqual(len(hashes), 2)
+        # The same rider and hash as in backend/worker/test/billing.integration.test.ts.
+        self.assertIn("b692542bba8480e0114ab80f837c408b0d6b3e3e6a386c757245a895e290591a", hashes)
+        self.assertNotIn("Rider", json.dumps([cfg, rwc.build_secrets_payload(env)]))
+
+    def test_an_empty_tester_list_removes_everyone(self) -> None:
+        for value in ("", " , "):
+            cfg, _ = rwc.render_config(environment="staging", env=_staging_env(TESTER_ACCOUNTS=value))
+            self.assertNotIn("TESTER_SUBJECT_HASHES", cfg["vars"])
+        for environment in ("staging", "production"):
+            self.assertNotIn("TESTER_SUBJECT_HASHES", rwc.load_template(environment)["vars"])
+
+    def test_tester_list_refuses_emails_without_repeating_them(self) -> None:
+        with self.assertRaises(rwc.ConfigError) as caught:
+            rwc.render_config(environment="staging", env=_staging_env(TESTER_ACCOUNTS="RiderA,rider@example.com"))
+        self.assertIn("not email addresses", str(caught.exception))
+        self.assertNotIn("rider@example.com", str(caught.exception))
+
+    def test_testers_need_the_project_id_and_not_its_number(self) -> None:
+        # Without synced secrets nothing else checks it, and wrong hashes would match nobody without a word.
+        with self.assertRaisesRegex(rwc.ConfigError, "not its number"):
+            rwc.render_config(environment="staging", env=_staging_env(TESTER_ACCOUNTS="RiderA", FIREBASE_PROJECT_ID="123456789012"))
+
+    def test_production_refuses_testers(self) -> None:
+        env = _staging_env(
+            WORKER_NAME="production", R2_BUCKET_NAME="ridehud-packs", R2_PREFIX="",
+            WORKER_CUSTOM_DOMAIN="api.example.com", TESTER_ACCOUNTS="RiderA",
+        )
+        with self.assertRaisesRegex(rwc.ConfigError, "only allowed in staging"):
+            rwc.render_config(environment="production", env=env, git_ref="refs/heads/main")
+
     def test_resource_names_default_to_the_template_and_must_match_it(self) -> None:
         cfg, _ = rwc.render_config(environment="staging", env=_staging_env(WORKER_NAME="", R2_BUCKET_NAME="", R2_PREFIX=""))
         self.assertEqual(cfg["name"], "staging")
@@ -241,7 +276,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
             sec_out = tmp_path / "secrets.json"
             gh_out = tmp_path / "github_output.txt"
 
-            env = _staging_env()
+            env = _staging_env(TESTER_ACCOUNTS="RiderA,RiderB")
             old_env = dict(rwc.os.environ)
             rwc.os.environ.clear()
             rwc.os.environ.update(env)
@@ -259,8 +294,9 @@ class RenderWorkerConfigTests(unittest.TestCase):
                 rwc.os.environ.update(old_env)
 
             self.assertEqual(rc, 0)
-            for secret in ("ro-key-id", "ro-secret-val", "stadia-test-key", SAMPLE_ACCT):
+            for secret in ("ro-key-id", "ro-secret-val", "stadia-test-key", SAMPLE_ACCT, "RiderA"):
                 self.assertNotIn(secret, stdout.getvalue() + cfg_out.read_text(encoding="utf-8"))
+            self.assertEqual(json.loads(stdout.getvalue())["testers"], 2)
             self.assertEqual(stat.S_IMODE(sec_out.stat().st_mode), 0o600)
             self.assertEqual(json.loads(cfg_out.read_text(encoding="utf-8"))["name"], "staging")
             self.assertEqual(json.loads(sec_out.read_text(encoding="utf-8"))["STADIA_MAPS_API_KEY"], "stadia-test-key")

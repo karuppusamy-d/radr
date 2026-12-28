@@ -130,6 +130,7 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}
           PLAY_PRO_SUBSCRIPTION_IDS: ${{ secrets.PLAY_PRO_SUBSCRIPTION_IDS }}
           PLAY_PRO_LIFETIME_IDS: ${{ secrets.PLAY_PRO_LIFETIME_IDS }}
+          TESTER_ACCOUNTS: ${{ secrets.TESTER_ACCOUNTS }}
         run: |
           args=(
             --environment "$TARGET_ENV"

@@ -43,6 +43,7 @@ export interface Env {
   FREE_MONTHLY_TRIAL_QUOTA?: string;
   FREE_RATE_LIMIT_PER_MIN?: string;
   PRO_RATE_LIMIT_PER_MIN?: string;
+  TESTER_SUBJECT_HASHES?: string;
 }
 
 export interface AttestationResult {

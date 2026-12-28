@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { sha256Hex } from "../src/crypto.js";
 import { matchRideRoute } from "../src/handlers/rides.js";
 import type { Env } from "../src/types.js";
 import { createWorkerHandler } from "../src/worker.js";
@@ -66,6 +67,25 @@ describe("creating a ride", () => {
     for (const receipt of [undefined, "lifetime"]) {
       const answer = await server.phone("guest", receipt).post("/v1/rides", { ...ride.createBody(), id: sealed(16) });
       expect(code(answer)).toEqual([403, "SUBSCRIPTION_REQUIRED"]);
+    }
+  });
+
+  it("lets a listed tester lead without a receipt", async () => {
+    const { env } = createTestEnv(() => 0, {
+      RIDES_ENABLED: "true",
+      TESTER_SUBJECT_HASHES: await sha256Hex("tester"),
+      RIDE_ROOM: { getByName: () => ({ findCreated: () => ({ value: null }), create: async () => ({ value: { created: true, ride: {} } }) }) } as unknown as Env["RIDE_ROOM"],
+    });
+    const attestationVerifier = { verify: async (request: Request) => ({
+      valid: true, riderVerified: true, provider: "firebase_app_check" as const, subjectId: request.headers.get("test-subject")!,
+    }) };
+    const worker = createWorkerHandler({ now: () => 0, attestationVerifier, logger: new MemoryLogger() });
+    for (const [subject, status] of [["tester", 201], ["other", 403]] as const) {
+      const response = await worker.fetch(new Request("https://proxy.ridehud.test/v1/rides", {
+        method: "POST", headers: { "test-subject": subject },
+        body: JSON.stringify({ id: sealed(16), joinTokenHash: sealed(32), preview: sealed() }),
+      }), env);
+      expect(response.status).toBe(status);
     }
   });
 
