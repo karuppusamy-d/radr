@@ -11,12 +11,11 @@ import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.offline.valhalla.RideStyle
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,6 +24,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 
 // Hosted Stadia Maps Valhalla routing adapter supporting local debug keys and the release backend proxy.
 class StadiaValhallaRoutingProvider(
@@ -35,13 +36,15 @@ class StadiaValhallaRoutingProvider(
     private val languageProvider: () -> String = { "en" },
     private val unitSystemProvider: () -> UnitSystem = { UnitSystem.METRIC },
     private val context: Context? = null,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    pingIntervalMs: Long = PING_INTERVAL_MS,
 ) : RoutingProvider {
 
-    private val httpClient = if (apiKey.isBlank() && proxyConfig?.isConfigured == true) {
-        httpClient.newBuilder().followRedirects(false).build()
-    } else {
-        httpClient
-    }
+    // A cancelled call leaves its HTTP/2 connection in the pool, so without pings a dead one would serve every later request.
+    internal val httpClient = httpClient.newBuilder()
+        .pingInterval(pingIntervalMs, TimeUnit.MILLISECONDS)
+        .apply { if (apiKey.isBlank() && proxyConfig?.isConfigured == true) followRedirects(false) }
+        .build()
 
     override suspend fun computeRoute(
         origin: GeoPoint,
@@ -52,7 +55,7 @@ class StadiaValhallaRoutingProvider(
         rideStyle: RideStyle,
         stops: List<RouteStop>,
         avoid: RouteAvoid,
-    ): Result<NavigationRoute> = withContext(Dispatchers.IO) {
+    ): Result<NavigationRoute> = withContext(dispatcher) {
         val useDirectDebugKey = apiKey.isNotBlank()
         val activeProxy = proxyConfig?.takeIf { it.isConfigured }
         val localized = context?.let(AppLocales::localizedContext)
@@ -62,6 +65,7 @@ class StadiaValhallaRoutingProvider(
             )
         }
 
+        // This also catches a cancellation, but withContext throws it again for a cancelled caller.
         runCatching {
             val requestBody = ValhallaRouteCodec.buildRequestJson(
                 origin = origin,
@@ -99,29 +103,25 @@ class StadiaValhallaRoutingProvider(
                     stops = stops,
                 ).copy(rideStyle = rideStyle.forProfile(profile), avoid = avoid)
             }
-        }.onFailure {
-            // A cancelled caller must see the cancellation, not a failed route.
-            ensureActive()
         }
     }
 
     // execute() blocks its thread and does not notice a cancelled coroutine.
-    private suspend fun <T> Call.executeCancellable(read: suspend (Response) -> T): T = coroutineScope {
-        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                awaitCancellation()
-            } finally {
-                this@executeCancellable.cancel()
-            }
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun <T> Call.executeCancellable(read: suspend (Response) -> T): T {
+        val hook = currentCoroutineContext().job.invokeOnCompletion(onCancelling = true) {
+            // Cancelling closes a socket, which does not belong on the caller's thread, often the main one.
+            dispatcher.dispatch(EmptyCoroutineContext) { cancel() }
         }
-        try {
+        return try {
             execute().use { read(it) }
         } finally {
-            canceller.cancel()
+            hook.dispose()
         }
     }
 
     companion object {
+        private const val PING_INTERVAL_MS = 10_000L
         private const val DEFAULT_ENDPOINT = "https://api.stadiamaps.com/route/v1"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }

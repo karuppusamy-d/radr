@@ -57,6 +57,8 @@ class FallbackRoutingProvider(
         val style = rideStyle.allowedFor(profile, access)
         // Lifetime only covers local presets. Standard routes retain the existing hosted trial and quota checks.
         val needsSubscription = style.requiresPro || stops.size > FREE_ONLINE_STOPS
+        // The race has its own job, so it would still start for a caller that is already cancelled.
+        currentCoroutineContext().ensureActive()
         // Not children of the caller: native code can be slow to stop, and would hold back an answer that is already here.
         val race = CoroutineScope(currentCoroutineContext() + SupervisorJob())
         try {
@@ -69,8 +71,8 @@ class FallbackRoutingProvider(
                 // Unnamed, null would pick the overload that takes a parent job and never completes.
                 CompletableDeferred(value = null)
             }
-            // The limit is on the wait, because a token refresh inside the request cannot be cancelled.
-            val remote = race.async { withTimeoutOrNull(ONLINE_LIMIT_MS) { request.await() } }
+            // The limit is on the wait, because a token refresh inside the request does not stop when it is cancelled.
+            val remote = race.async { withTimeoutOrNull(ONLINE_LIMIT_MS) { request.await() }.also { request.cancel() } }
             val remoteBeforePmtiles = race.async { withTimeoutOrNull(PMTILES_AFTER_MS) { remote.await() } }
             withTimeoutOrNull(NATIVE_AFTER_MS) { remote.await() }?.let { return Result.success(it) }
 
@@ -81,7 +83,7 @@ class FallbackRoutingProvider(
                     native.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, localStyle, stops, avoid)
                         .takeIf { localStyle.allowedFor(profile, entitlement()) == localStyle }
                 } catch (_: CancellationException) {
-                    // An interrupt meant for an abandoned route can hit this one, which must then count as failed.
+                    // The native router also reports this when it is closed while opening, which is a failed route and not a cancelled rider.
                     ensureActive()
                     null
                 }

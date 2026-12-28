@@ -57,6 +57,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | 60 s | The phone gives up on the online request. If nothing else worked, the rider sees the PMTiles error, as after any other failure |
 
 - **The losers stop**: as soon as a route is chosen or the caller cancels, the other routers are cancelled. For the online request this closes the HTTP call. Valhalla is interrupted, which also frees its engine for the next request, and the answer never waits for it to stop.
+- **Dead connections**: a cancelled request leaves its connection open for the next one. The routing client therefore pings it every 10 s and closes it when no answer comes, so requests do not keep going into a connection that died without closing.
 - **Monthly requests**: an online request that loses may still use one of a free rider's monthly requests, because the server may have handled it already.
 - **Access**: the plan is checked again when each Valhalla answer arrives, so a paid route that arrives after a downgrade is not used ([pro plans and ride styles](pro-plans-and-ride-styles.md#routing-and-access)).
 

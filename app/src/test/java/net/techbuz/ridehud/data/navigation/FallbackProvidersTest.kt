@@ -15,9 +15,14 @@ import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -32,7 +37,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FallbackProvidersTest {
 
     private class FixedRouting(var result: Result<NavigationRoute>, val duringRequest: () -> Unit = {}) : RoutingProvider {
@@ -68,7 +75,8 @@ class FallbackProvidersTest {
         private val keepsComputing: Boolean = false,
     ) : RoutingProvider {
         var startedAt: Long? = null
-        var cancelled = false
+        var cancelledAt: Long? = null
+        val cancelled get() = cancelledAt != null
 
         override suspend fun computeRoute(
             origin: GeoPoint,
@@ -84,7 +92,7 @@ class FallbackProvidersTest {
             try {
                 if (keepsComputing) withContext(NonCancellable) { delay(takesMs) } else delay(takesMs)
             } catch (e: CancellationException) {
-                cancelled = true
+                cancelledAt = scope.currentTime
                 throw e
             }
             return result.map { it.copy(rideStyle = rideStyle) }
@@ -230,12 +238,12 @@ class FallbackProvidersTest {
     @Test
     fun pmtilesStartsAsSoonAsBothOthersHaveFailed() = runTest {
         val onlineLast = finds("pmtiles", 1)
-        FallbackRoutingProvider(fails(6_000), fails(100), onlineLast) { free }.plan().getOrThrow()
+        assertTrue(FallbackRoutingProvider(fails(6_000), fails(100), onlineLast) { free }.plan().isSuccess)
         assertEquals(6_000L, onlineLast.startedAt)
 
         val before = currentTime
         val nativeLast = finds("pmtiles", 1)
-        FallbackRoutingProvider(finds("online", 50_000), fails(12_000), nativeLast) { free }.plan().getOrThrow()
+        assertTrue(FallbackRoutingProvider(finds("online", 50_000), fails(12_000), nativeLast) { free }.plan().isSuccess)
         assertEquals(before + 15_000, nativeLast.startedAt)
     }
 
@@ -264,6 +272,44 @@ class FallbackProvidersTest {
     }
 
     @Test
+    fun onlineRequestIsCancelledAtItsLimitWhileALocalRouterStillRuns() = runTest {
+        val remote = finds("online", 3_600_000)
+        val route = FallbackRoutingProvider(remote, finds("native", 90_000), fails(1)) { free }.plan().getOrThrow()
+        assertEquals("native", route.routeId)
+        assertEquals(FallbackRoutingProvider.ONLINE_LIMIT_MS, remote.cancelledAt)
+    }
+
+    @Test
+    fun callerThatIsAlreadyCancelledStartsNothing() = runTest {
+        val remote = finds("online", 1)
+        // Starts new coroutines at once, as another thread could, so only a check up front can prevent the request.
+        val inline = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+        }
+        launch(inline) {
+            currentCoroutineContext().cancel()
+            FallbackRoutingProvider(remote, fails(1), fails(1)) { free }.plan()
+        }.join()
+        assertNull(remote.startedAt)
+    }
+
+    @Test
+    fun callerCancelledDuringANativeInterruptGetsNoOtherRoute() = runTest {
+        val pmtiles = finds("pmtiles", 1)
+        var result: Result<NavigationRoute>? = null
+        launch {
+            val caller = currentCoroutineContext()
+            val native = FixedRouting(Result.success(offline)) {
+                caller.cancel()
+                throw CancellationException("interrupted")
+            }
+            result = FallbackRoutingProvider(null, native, pmtiles) { free }.plan()
+        }.join()
+        assertNull(result)
+        assertNull(pmtiles.startedAt)
+    }
+
+    @Test
     fun cancelledCallerStopsEveryRouter() = runTest {
         val remote = finds("online", 30_000)
         val native = finds("native", 30_000)
@@ -283,7 +329,7 @@ class FallbackProvidersTest {
     }
 
     @Test
-    fun interruptMeantForAnAbandonedRouteOnlyFailsTheNativeRouter() = runTest {
+    fun cancellationInsideTheNativeRouterOnlyFailsThatRouter() = runTest {
         val native = FixedRouting(Result.success(offline)) { throw CancellationException("interrupted") }
         val route = FallbackRoutingProvider(null, native, finds("pmtiles", 1)) { free }.plan().getOrThrow()
         assertEquals("pmtiles", route.routeId)
@@ -305,6 +351,19 @@ class FallbackProvidersTest {
         access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
         val noTiles = FallbackRoutingProvider(finds("online", 30_000), fails(1), finds("pmtiles", 1)) { access }
         assertEquals(RideStyle.SCENIC, noTiles.plan(RideStyle.SCENIC).getOrThrow().fallbackFrom)
+    }
+
+    @Test
+    fun changeToLifetimeDropsTheLateOnlineRouteAndKeepsTheNativeOne() = runTest {
+        var access = free.copy(tier = RideHudTier.PRO_SUBSCRIPTION)
+        launch {
+            delay(4_000)
+            access = free.copy(tier = RideHudTier.PRO_LIFETIME)
+        }
+        val route = FallbackRoutingProvider(finds("online", 5_000), finds("native", 4_000), finds("pmtiles", 1)) { access }.plan(RideStyle.SCENIC).getOrThrow()
+        assertEquals("native", route.routeId)
+        assertEquals(RideStyle.SCENIC, route.rideStyle)
+        assertEquals(7_000, currentTime)
     }
 
     @Test
