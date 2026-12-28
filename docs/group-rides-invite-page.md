@@ -16,11 +16,21 @@ A small Worker of its own, [`invite-page.ts`](../backend/worker/src/invite-page.
 [`deploy-invite-page.yml`](../.github/workflows/deploy-invite-page.yml) is started by hand. The first deploy also creates the DNS record and the certificate of the address in [`wrangler.invite.json`](../backend/worker/wrangler.invite.json).
 
 ```bash
+# For tests before the first release
 gh workflow run deploy-invite-page.yml                      # dry run
 gh workflow run deploy-invite-page.yml -f dry_run=false     # live
+
+# From the first release on, only this one
+gh workflow run deploy-invite-page.yml --ref main -f environment=production -f dry_run=false
 ```
 
-There is one page and one address, so the last deploy counts, whichever GitHub Environment it used. `staging` can deploy from any branch, for testing before the first release. `production` deploys only from `main`; use it from the first release on. Each uses its own `CLOUDFLARE_API_TOKEN`, which needs **Workers Routes: Edit** on the zone, and its own `APP_CERT_SHA256`. After a deploy the workflow compares the live page with the file and fails if Cloudflare has added anything to it.
+There is one page and one address, so the last deploy counts, whichever GitHub Environment it used. `staging` can deploy from any branch. `production` deploys only from `main`. After the first release a deploy from `staging` would replace the Play fingerprint, and newly installed apps would no longer open the links. Each environment uses its own `CLOUDFLARE_API_TOKEN`, with the permissions of the [deploy token](github-workflows-infra.md#3-create-the-cloudflare-tokens) including **Workers Routes: Edit** on the zone, and its own `APP_CERT_SHA256`.
+
+After a deploy the workflow waits up to 8 minutes until the live page and fingerprints equal the ones it deployed, and fails if Cloudflare has added anything. A new address can take longer. Check it again later with:
+
+```bash
+APP_CERT_SHA256="AB:CD:..." python3 tools/invite-page/check_live_page.py
+```
 
 ## The page
 
@@ -37,7 +47,7 @@ The Worker sends these headers with it. The policy is in the page as well, but `
 | `Strict-Transport-Security` | `max-age=31536000` |
 | `Cache-Control` | `public, max-age=3600, no-transform` |
 
-Keep everything in Cloudflare that adds something to a page, such as Web Analytics, off for this address. Keep request logs off too: the path contains the ride ID, and a log would join it with an IP address. Workers Logs are off in the configuration, and Bot Fight Mode must stay off for the zone, because it can add a script.
+Keep everything in Cloudflare that adds something to a page, such as Web Analytics, off for this address. Keep request logs off too: the path contains the ride ID, and a log would join it with an IP address. Workers Logs are off in the configuration, and Bot Fight Mode must stay off for the zone, because it can add a script. Turn off [Network Error Logging](https://developers.cloudflare.com/network-error-logging/) for the zone as well: after a failed request it lets a browser report the address, with the ride ID, to Cloudflare. The check above warns while it is on.
 
 ## Digital Asset Links
 
@@ -50,10 +60,10 @@ Android opens the links in the app without asking only when `assetlinks.json` na
    gh variable set APP_CERT_SHA256 -e production --body "AB:CD:..."
    ```
 
-3. Deploy the page.
+3. Deploy the page from `production`, with the last command under [Deploy](#deploy).
 4. Install a Play build that has the switch on and look at the result with `adb shell pm get-app-links net.techbuz.ridehud`. The domain should be `verified`. A phone that already had the app asks again after `adb shell pm verify-app-links --re-verify net.techbuz.ridehud`.
 
-To test with a debug build, set the fingerprint of the debug certificate in `staging` (`keytool -list -v -keystore ~/.android/debug.keystore -storepass android`). Never put it in `production`: whoever has that keystore could then sign an app that opens the invites.
+To test with a debug build, set the fingerprint of the debug certificate in `staging` and deploy from there (`keytool -list -v -keystore ~/.android/debug.keystore -storepass android`). Never put it in `production`: whoever has that keystore could then sign an app that opens the invites.
 
 The host is written once in the app, in `RideInvite.HOST`. `app/build.gradle.kts` reads it from there for the manifest entry in `app/src/groupRides/AndroidManifest.xml`. The entry is left out while the switch is off, because on Android 11 and older one domain that fails the check also stops the app's other links from opening directly.
 

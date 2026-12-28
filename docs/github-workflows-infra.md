@@ -151,7 +151,7 @@ Set exactly one of `WORKER_CUSTOM_DOMAIN`, `WORKER_ROUTE_PATTERN` or `WORKERS_DE
 | `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` (or approved staging app ID) | `net.techbuz.ridehud` | `deploy-worker.yml` (optional override) |
 | `ENABLE_STADIA_TRAFFIC` | `false` | `false` | `deploy-worker.yml` (optional; keep `false` unless paid traffic tier is approved) |
 | `RIDES_ENABLED` | `false` | `false` | `deploy-worker.yml` (optional; `true` turns on [group rides](group-rides-server.md)) |
-| `APP_CERT_SHA256` | Debug certificate fingerprint, for test builds | Play app signing fingerprint | `deploy-invite-page.yml` (optional; see [Digital Asset Links](group-rides-invite-page.md#digital-asset-links)) |
+| `APP_CERT_SHA256` | Debug certificate fingerprint, for test builds | Play app signing fingerprint | `deploy-invite-page.yml` (required in `production`; see [Digital Asset Links](group-rides-invite-page.md#digital-asset-links)) |
 
 ### Environment Secrets
 

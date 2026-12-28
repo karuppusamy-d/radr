@@ -44,9 +44,14 @@ jobs:
           exit 1
 
       - name: Check the certificate fingerprints
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           cert='([0-9A-F]{2}:){31}[0-9A-F]{2}'
-          if [ -z "$APP_CERT_SHA256" ]; then
+          if [ -z "$APP_CERT_SHA256" ] && [ "$TARGET_ENV" = "production" ]; then
+            echo "::error::Set APP_CERT_SHA256 in production, or installed apps stop opening the links."
+            exit 1
+          elif [ -z "$APP_CERT_SHA256" ]; then
             echo "::warning::APP_CERT_SHA256 is not set, so Android will not open the links in the app by itself."
           elif ! [[ "$APP_CERT_SHA256" =~ ^$cert(,$cert)*$ ]]; then
             echo "::error::APP_CERT_SHA256 must be SHA-256 fingerprints like AB:CD:..., in capitals and separated by commas without spaces."
@@ -96,19 +101,6 @@ jobs:
       - name: Check the live page
         if: inputs.dry_run != true
         run: |
-          host="$(node -p 'require("./backend/worker/wrangler.invite.json").routes[0].pattern')"
-          # A new custom domain can take a few minutes to get its DNS record and certificate.
-          for attempt in {1..30}; do
-            if curl -fsS --max-time 15 -o "$RUNNER_TEMP/page.html" "https://${host}/j/1check"; then
-              break
-            fi
-            echo "Attempt ${attempt}: the page does not answer yet; retrying..."
-            sleep 10
-          done
-          # Cloudflare must not add anything to the page.
-          cmp "$RUNNER_TEMP/page.html" web/invite/index.html
-          if [ -n "$APP_CERT_SHA256" ]; then
-            curl -fsS --max-time 15 -o "$RUNNER_TEMP/assetlinks.json" "https://${host}/.well-known/assetlinks.json"
-            node -e 'const [file, certs] = process.argv.slice(1); const got = JSON.parse(require("fs").readFileSync(file))[0].target.sha256_cert_fingerprints.join(","); if (got !== certs) throw new Error(`assetlinks.json has ${got}`);' "$RUNNER_TEMP/assetlinks.json" "$APP_CERT_SHA256"
-          fi
-          echo "The page is live at https://${host}/j/"
+          # Asking for a new address before its DNS record exists can make the resolver remember that it is missing.
+          sleep 30
+          python3 tools/invite-page/check_live_page.py --wait 480

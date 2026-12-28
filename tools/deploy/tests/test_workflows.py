@@ -70,7 +70,8 @@ class InfraWorkflowTests(unittest.TestCase):
 
     def test_production_invite_page_is_deployed_only_from_main(self) -> None:
         text = (WORKFLOWS / "deploy-invite-page.yml").read_text(encoding="utf-8")
-        self.assertIn("if: inputs.environment == 'production' && github.ref != 'refs/heads/main'\n", text)
+        guard = text[text.index("if: inputs.environment == 'production' && github.ref != 'refs/heads/main'\n"):]
+        self.assertIn("          exit 1\n", guard[:guard.index("- name:")])
         self.assertRegex(text, r"dry_run:\n.*\n +type: boolean\n +default: true\n")
 
     def test_invite_page_certificates_are_checked(self) -> None:
@@ -78,11 +79,22 @@ class InfraWorkflowTests(unittest.TestCase):
         step = text[text.index("- name: Check the certificate fingerprints"):text.index("- name: Checkout")]
         script = textwrap.dedent(step[step.index("run: |\n") + 7:])
         cert, other = "AB:" * 31 + "01", "CD:" * 31 + "02"
-        for value, accepted in (("", True), (cert, True), (f"{cert},{other}", True), (f"{cert}, {other}", False),
-                                (cert.lower(), False), ("AB:CD", False), (f"{cert};id", False)):
-            with self.subTest(value=value):
-                result = subprocess.run(["bash", "-e", "-c", script], env={"APP_CERT_SHA256": value}, capture_output=True)
+        for value, environment, accepted in (
+            ("", "staging", True), ("", "production", False), (cert, "production", True), (f"{cert},{other}", "staging", True),
+            (f"{cert}, {other}", "staging", False), (cert.lower(), "staging", False), ("AB:CD", "staging", False), (f"{cert};id", "staging", False),
+        ):
+            with self.subTest(value=value, environment=environment):
+                env = {"APP_CERT_SHA256": value, "TARGET_ENV": environment}
+                result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True)
                 self.assertEqual(result.returncode == 0, accepted)
+
+    def test_invite_page_deploy_keeps_the_token_from_other_steps_and_checks_the_result(self) -> None:
+        text = (WORKFLOWS / "deploy-invite-page.yml").read_text(encoding="utf-8")
+        steps = {step.split("\n", 1)[0]: step for step in re.split(r"\n      - name: ", text)}
+        self.assertEqual([name for name, step in steps.items() if "secrets." in step], ["Deploy with Wrangler"])
+        self.assertEqual(list(steps)[-2:], ["Deploy with Wrangler", "Check the live page"])
+        self.assertIn("if: inputs.dry_run != true\n", steps["Check the live page"])
+        self.assertIn("python3 tools/invite-page/check_live_page.py --wait ", steps["Check the live page"])
 
 
 if __name__ == "__main__":
