@@ -142,6 +142,11 @@ class RenderWorkerConfigTests(unittest.TestCase):
         self.assertIn("not email addresses", str(caught.exception))
         self.assertNotIn("rider@example.com", str(caught.exception))
 
+    def test_testers_need_the_project_id_and_not_its_number(self) -> None:
+        # Without synced secrets nothing else checks it, and wrong hashes would match nobody without a word.
+        with self.assertRaisesRegex(rwc.ConfigError, "not its number"):
+            rwc.render_config(environment="staging", env=_staging_env(TESTER_ACCOUNTS="RiderA", FIREBASE_PROJECT_ID="123456789012"))
+
     def test_production_refuses_testers(self) -> None:
         env = _staging_env(
             WORKER_NAME="production", R2_BUCKET_NAME="ridehud-packs", R2_PREFIX="",

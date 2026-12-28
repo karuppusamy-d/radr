@@ -103,6 +103,13 @@ def _check_hostname(environment: str, host: str) -> None:
         raise ConfigError(f"production hostname {host!r} must not contain 'staging'")
 
 
+def _project_id(env: dict[str, str]) -> str:
+    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
+    if not FIREBASE_PROJECT_ID_RE.fullmatch(project_id):
+        raise ConfigError("FIREBASE_PROJECT_ID must be the project ID, not its number or display name")
+    return project_id
+
+
 def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
     accounts = {item for item in re.split(r"[\s,]+", _env_val(env, "TESTER_ACCOUNTS")) if item}
     if not accounts:
@@ -112,7 +119,7 @@ def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
     # The value is a secret, so the message must not repeat it.
     if not all(FIREBASE_UID_RE.fullmatch(account) for account in accounts):
         raise ConfigError("TESTER_ACCOUNTS must list Firebase user UIDs separated by commas, not email addresses")
-    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
+    project_id = _project_id(env)
     # Must equal the Worker's subjectHash (attestation.ts and billing.ts).
     return sorted(hashlib.sha256(f"firebase:{project_id}:{account}".encode()).hexdigest() for account in accounts)
 
@@ -174,10 +181,7 @@ def build_secrets_payload(env: dict[str, str]) -> dict[str, str]:
     }
 
     # Every protected request needs a rider ID token for this project, whichever app attestation is used.
-    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
-    if not FIREBASE_PROJECT_ID_RE.fullmatch(project_id):
-        raise ConfigError("FIREBASE_PROJECT_ID must be the project ID, not its number or display name")
-    payload["FIREBASE_PROJECT_ID"] = project_id
+    payload["FIREBASE_PROJECT_ID"] = _project_id(env)
 
     fb_number = _env_val(env, "FIREBASE_PROJECT_NUMBER")
     fb_app_id = _env_val(env, "FIREBASE_APP_ID")
