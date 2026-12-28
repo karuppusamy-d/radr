@@ -9,21 +9,28 @@ import kotlin.math.ceil
 data class MapGap(val fromMeters: Double, val toMeters: Double, val samples: List<GeoPoint>)
 
 // [needed] regions are the only likely ones for some stretch. For the rest of the gaps only the rider knows which of the [possible] ones the line runs through.
-data class RegionsForGaps(val needed: List<RegionCatalogEntry>, val possible: List<RegionCatalogEntry>)
+// [mustChoose] is false when a region on its way may already be the right one for each of those stretches.
+data class RegionsForGaps(val needed: List<RegionCatalogEntry>, val possible: List<RegionCatalogEntry>, val mustChoose: Boolean)
 
 // Which parts of a line have no offline map, and which regions would cover them.
 class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMeters: Double, private val shortestMeters: Double) {
     private val samples = gaps.flatMap { it.samples }
 
     // Pass only regions without a map on the phone, and name the ones already downloading in [onTheWay].
-    fun regionsFor(regions: List<RegionCatalogEntry>, onTheWay: Set<String> = emptySet()): RegionsForGaps {
+    // The [settling] ones are known to be right for this line, so they also answer the stretches where the boxes leave a choice.
+    fun regionsFor(regions: List<RegionCatalogEntry>, onTheWay: Set<String> = emptySet(), settling: Set<String> = emptySet()): RegionsForGaps {
         val choices = choicesAlong(regions)
         val likely = choices.flatten().flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         val needed = likely.filter { region -> choices.stretches { it.singleOrNull() == region }.isNotEmpty() }
-        val covered = onTheWay + needed.map { it.regionId }
+        val settled = settling + needed.map { it.regionId }
         // The boxes of neighbours overlap, so they cannot tell which region this stretch is in.
-        val unclear = choices.stretches { here -> here.isNotEmpty() && here.none { it.regionId in covered } }.flatten().flatten().toSet()
-        return RegionsForGaps(needed.filter { it.regionId !in onTheWay }, likely.filter { it in unclear })
+        fun isUnclear(here: List<RegionCatalogEntry>) = here.isNotEmpty() && here.none { it.regionId in settled }
+        val unclear = choices.stretches(::isUnclear).flatten().flatten().toSet()
+        return RegionsForGaps(
+            needed = needed.filter { it.regionId !in onTheWay },
+            possible = likely.filter { it in unclear && it.regionId !in onTheWay },
+            mustChoose = choices.stretches { here -> isUnclear(here) && here.none { it.regionId in onTheWay } }.isNotEmpty(),
+        )
     }
 
     // The regions that may really cover a part of the gaps, and not only with an empty corner of their box.

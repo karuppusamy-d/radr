@@ -322,6 +322,7 @@ internal val SCREENS: List<Screen> = buildList {
         MapDownloadPromptCard(MapDownloadPrompt.RouteOffer(regions.take(1), regions.subList(1, 3), room), true, routeActions)
     }
     screen("map limit: route, unclear") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true), true, routeActions) }
+    screen("map limit: route, download may be enough") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeedsMore = false), true, routeActions) }
     screen("map limit: route") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeeds = BundledRegionCatalog.catalog.regions.take(3)), true, routeActions) }
     screen("map limit") { MapDownloadPromptCard(MapDownloadPrompt.LimitReached(2), true, promptActions) }
     for (status in listOf(RegionDownloadStatus.DOWNLOADING, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)) screen("map download: $status") { Download(status) }

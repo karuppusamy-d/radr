@@ -64,6 +64,15 @@ See `docs/offline-routing-and-search.md`.
 - [ ] Keep a refreshed sign-in token when the native route wins while it is being fetched. The answer is dropped today and the next request asks again (`FirebaseProxySession`, `FirebaseAuthRestClient.refresh`).
 - [ ] Do not lose an interrupt that arrives before the native call has started (`ridehud_valhalla_jni.cpp`). The abandoned route then runs to its end and the next offline route waits for it.
 
+### Offline maps along the route
+
+- [ ] Test the view model wiring of `mapPrompt` and `downloadRegions`: the order in which starting, running and finished downloads are read, the picks of the shown route, and the one coroutine for several regions. Only the functions they call are tested (`app/src/main/java/net/techbuz/ridehud/ui/RideHudAppViewModel.kt`).
+- [ ] Stop counting the space of a region that is unpacking twice. `outstandingBytes` still includes what is already written, so another download can be refused although it fits (`app/src/main/java/net/techbuz/ridehud/data/map/OfflineRegionStore.kt`, used in `data/map/download/RegionDownloadManager.kt`).
+- [ ] Put real region outlines in the catalog instead of boxes. The boxes of neighbours overlap, so the rider often has to tick the right region (`app/src/main/java/net/techbuz/ridehud/data/map/catalog/RegionCatalogClient.kt`, `data/map/LineMapGaps.kt`).
+- [ ] Leave scattered packs such as Puducherry out of the prompt for the rider's own position, which still lists them by their box (`app/src/main/java/net/techbuz/ridehud/data/map/download/MapDownloadPrompt.kt`).
+- [ ] Run the new route map card cases on a device; so far they are only compiled (`app/src/androidTest/java/net/techbuz/ridehud/ui/explore/ExploreScreenTest.kt`).
+- [ ] Have a native speaker check the new `map_prompt_route_*` texts (`app/src/main/res/values-*/strings_explore_ride.xml`).
+
 ### Trip templates and rider tools
 
 - [ ] Check the Nearby buttons for water, bike repair and motorcycle workshops with a downloaded region pack; an imported `.pmtiles` file has no place list (`data/navigation/NearbyPlaces.kt`).

@@ -205,8 +205,8 @@ private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptA
     val freeRegionQuota = limit.freeRegionQuota
     val hasPlans = actions.onOpenPlans != null
     val body = when {
-        limit.aboutRoute && limit.routeNeeds.isEmpty() -> stringResource(R.string.map_prompt_route_needs_more)
-        limit.aboutRoute -> noRoomLine(context, limit.routeNeeds)
+        limit.routeNeedsMore && limit.routeNeeds.isEmpty() -> stringResource(R.string.map_prompt_route_needs_more)
+        limit.routeNeedsMore -> noRoomLine(context, limit.routeNeeds)
         freeRegionQuota == 2 && hasPlans -> stringResource(R.string.map_prompt_limit_body_two_with_pro)
         freeRegionQuota == 2 -> stringResource(R.string.map_prompt_limit_body_two)
         hasPlans -> pluralStringResource(R.plurals.map_prompt_limit_body_with_pro, freeRegionQuota, freeRegionQuota)

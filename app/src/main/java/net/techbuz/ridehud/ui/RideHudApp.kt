@@ -420,16 +420,16 @@ fun RideHudApp(
 
     fun importGpx() = gpxLauncher.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream"))
 
-    val regionSignIn = rememberRegionSignIn(signedIn = canDownloadRegions, onSignInScreen = settingsSub == SettingsSub.ACCOUNT) { regionIds ->
-        app.downloadRegionsById(regionIds)
+    val regionSignIn = rememberRegionSignIn(signedIn = canDownloadRegions, onSignInScreen = settingsSub == SettingsSub.ACCOUNT) { regionIds, routeId ->
+        app.downloadRegionsById(regionIds, routeId)
         openTab(RideHudTab.EXPLORE)
     }
 
-    fun downloadRegions(entries: List<RegionCatalogEntry>) {
+    fun downloadRegions(entries: List<RegionCatalogEntry>, routeId: String? = null) {
         if (canDownloadRegions || !app.downloadServerConfigured) {
-            app.downloadRegions(entries)
+            app.downloadRegions(entries, routeId)
         } else {
-            regionSignIn.ask(entries.map { it.regionId })
+            regionSignIn.ask(entries.map { it.regionId }, routeId)
         }
     }
 
@@ -681,7 +681,7 @@ fun RideHudApp(
                             onOpenStudio = { openSettings(SettingsSub.STUDIO) },
                         ),
                         mapPrompt = MapPromptActions(
-                            onDownload = ::downloadRegions,
+                            onDownload = { downloadRegions(it, routeId = mapPrompt.routeId) },
                             onNotNow = app::snoozeMapPrompt,
                             onNeverAsk = app::stopMapPrompts,
                             onManageMaps = { openSettings(SettingsSub.OFFLINE_MAPS) },

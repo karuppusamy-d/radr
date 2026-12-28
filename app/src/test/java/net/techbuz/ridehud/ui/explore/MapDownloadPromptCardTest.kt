@@ -129,6 +129,14 @@ class MapDownloadPromptCardTest {
     }
 
     @Test
+    fun aFullPlanSaysOnlyThatItIsFullWhenADownloadMayBeEnough() {
+        show(MapDownloadPrompt.LimitReached(2, aboutRoute = true, routeNeedsMore = false))
+        compose.onNodeWithText("Part of your route has no offline map").assertIsDisplayed()
+        compose.onNodeWithText("both of your free regions", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This route needs more regions", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun aLongListOfMissingRegionsScrollsAndKeepsTheButtonsOnTheScreen() {
         compose.setContent {
             Box(Modifier.height(320.dp)) {

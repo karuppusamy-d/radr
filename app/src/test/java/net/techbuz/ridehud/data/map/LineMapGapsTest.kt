@@ -29,8 +29,8 @@ class LineMapGapsTest {
     private fun nothingOn(line: List<GeoPoint>) = LineMapGaps.along(line) { false }
 
     // The needed regions and the possible ones.
-    private fun LineMapGaps.ids(vararg regions: RegionCatalogEntry, onTheWay: Set<String> = emptySet()) =
-        regionsFor(regions.toList(), onTheWay).let { (needed, possible) -> needed.map { it.regionId } to possible.map { it.regionId } }
+    private fun LineMapGaps.ids(vararg regions: RegionCatalogEntry, onTheWay: Set<String> = emptySet(), settling: Set<String> = emptySet()) =
+        regionsFor(regions.toList(), onTheWay, settling).let { (needed, possible) -> needed.map { it.regionId } to possible.map { it.regionId } }
 
     private val nothing = emptyList<String>()
 
@@ -145,8 +145,29 @@ class LineMapGapsTest {
         val east = region("east", 1.9, 4.0)
         assertEquals(listOf("east") to nothing, gaps.ids(west, east, onTheWay = setOf("west")))
         assertEquals(nothing to nothing, gaps.ids(west, east, onTheWay = setOf("west", "east")))
-        // A download settles a stretch where the boxes leave a choice, because the rider made it.
-        assertEquals(nothing to nothing, gaps.ids(region("a", 0.0, 4.0), region("b", 0.0, 4.0), onTheWay = setOf("a")))
+    }
+
+    @Test
+    fun aRegionOnItsWayAnswersAnUnclearStretchOnlyWhenItWasPickedForIt() {
+        val gaps = nothingOn(line(0.0, 4.0))
+        val a = region("a", 0.0, 4.0)
+        val b = region("b", 0.0, 4.0)
+        assertEquals(nothing to listOf("b"), gaps.ids(a, b, onTheWay = setOf("a")))
+        assertEquals(nothing to nothing, gaps.ids(a, b, onTheWay = setOf("a"), settling = setOf("a")))
+        assertEquals(nothing to nothing, gaps.ids(a, b, onTheWay = setOf("a", "b")))
+        // It is certain for the west, so it is not in doubt where the boxes overlap either.
+        assertEquals(nothing to nothing, gaps.ids(a, region("b", 2.0, 5.0), onTheWay = setOf("a")))
+    }
+
+    @Test
+    fun aPossibleRegionIsOnlyCertainToBeMissingWhereNothingIsOnItsWay() {
+        val gaps = nothingOn(line(0.0, 4.0))
+        val (a, b, c) = listOf(region("a", 0.0, 2.0), region("b", 0.0, 2.0), region("c", 2.0, 4.0))
+        val d = region("d", 2.0, 4.0)
+        assertTrue(gaps.regionsFor(listOf(a, b)).mustChoose)
+        assertFalse(gaps.regionsFor(listOf(a, b), onTheWay = setOf("a")).mustChoose)
+        assertTrue(gaps.regionsFor(listOf(a, b, c, d), onTheWay = setOf("a")).mustChoose)
+        assertFalse(gaps.regionsFor(listOf(a, c)).mustChoose)
     }
 
     @Test

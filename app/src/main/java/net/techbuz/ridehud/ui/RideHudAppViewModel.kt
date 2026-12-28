@@ -175,15 +175,36 @@ internal fun routeMapCheck(
 data class MapPromptAnswer(val prompt: MapDownloadPrompt = MapDownloadPrompt.Hidden, val routeId: String? = null)
 
 // One after another, so the most useful region gets the last free slot. Leaves out a region that a newer request took over.
-internal suspend fun startInOrder(entries: List<RegionCatalogEntry>, start: suspend (RegionCatalogEntry) -> Result<Unit>): List<Pair<RegionCatalogEntry, Result<Unit>>> =
-    entries.mapNotNull { entry ->
+// [starting] holds an id once per request, so a request that ends does not hide that another one is still waiting.
+internal suspend fun startInOrder(
+    entries: List<RegionCatalogEntry>,
+    starting: MutableStateFlow<List<String>>,
+    start: suspend (RegionCatalogEntry) -> Result<Unit>,
+): List<Pair<RegionCatalogEntry, Result<Unit>>> {
+    starting.update { ids -> ids + entries.map { it.regionId } }
+    return entries.mapNotNull { entry ->
         try {
             entry to start(entry)
         } catch (_: CancellationException) {
             currentCoroutineContext().ensureActive()
             null
+        } finally {
+            starting.update { it - entry.regionId }
         }
     }
+}
+
+// Which regions the rider chose on the card of which route. A new route asks again.
+internal class RouteRegionPicks {
+    private val _byRoute = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    val byRoute: StateFlow<Map<String, Set<String>>> = _byRoute.asStateFlow()
+
+    fun add(routeId: String, regionIds: List<String>) = _byRoute.update { it + (routeId to it[routeId].orEmpty() + regionIds) }
+
+    fun drop(regionId: String) = _byRoute.update { picks -> picks.mapValues { it.value - regionId } }
+
+    fun on(routeId: String?): Set<String> = _byRoute.value[routeId].orEmpty()
+}
 
 internal fun startedMessage(context: Context, results: List<Pair<RegionCatalogEntry, Result<Unit>>>, wifiOnly: Boolean): String {
     val queued = results.filter { it.second.isSuccess }.map { it.first.displayName }
@@ -304,7 +325,9 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     private val hiddenDownloadIds = MutableStateFlow<Set<String>>(emptySet())
 
     // Asked for, but not in the list of downloads until the server has answered.
-    private val startingIds = MutableStateFlow<Set<String>>(emptySet())
+    private val startingIds = MutableStateFlow<List<String>>(emptyList())
+
+    private val routePicks = RouteRegionPicks()
 
     // Coverage only changes over kilometres, so GPS jitter must not reread tiles every second.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -381,14 +404,14 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     val mapPrompt: StateFlow<MapPromptAnswer> = combine(
         combine(combine(riderCoverage, riderMoving, ::Pair), network, offeredRegions, ::Triple),
         combine(settings, settingsLoaded, entitlement, ::Triple),
-        combine(regions, regionDownloads, combine(hiddenDownloadIds, startingIds, ::Pair), ::Triple),
+        combine(regions, regionDownloads, combine(hiddenDownloadIds, startingIds, routePicks.byRoute, ::Triple), ::Triple),
         routeMaps,
-    ) { (riderState, net, offered), (prefs, loaded, access), (installed, _, hiddenAndStarting), route ->
+    ) { (riderState, net, offered), (prefs, loaded, access), (installed, _, choices), route ->
         if (!loaded) return@combine MapPromptAnswer()
         val (rider, moving) = riderState
         val (point, covered, coveredBy) = rider
         // Read in the order a region moves through these three, so none slips between them.
-        val starting = startingIds.value
+        val starting = startingIds.value.toSet()
         val downloads = regionDownloads.value
         val finished = downloadManager.finishedIds.value
         val prompt = MapDownloadPromptPolicy.evaluate(
@@ -404,13 +427,15 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
                 offeredRegions = offered,
                 installedBuildDates = installed.mapNotNull { r -> r.regionId?.let { it to r.buildDate.orEmpty() } }.toMap(),
                 downloads = downloads,
-                hiddenProgressIds = hiddenAndStarting.first,
+                hiddenProgressIds = choices.first,
                 entitlement = access,
                 nowMs = System.currentTimeMillis(),
                 routeShown = route.routeId != null,
                 routeGaps = route.gaps,
                 routeCheckedIds = route.checkedIds,
-                comingIds = starting + finished,
+                startingIds = starting,
+                finishedIds = finished,
+                routePickedIds = routePicks.on(route.routeId),
             ),
         )
         MapPromptAnswer(prompt, route.routeId)
@@ -1206,23 +1231,19 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
         (_regionCatalog.value.regions + BundledRegionCatalog.catalog.regions).firstOrNull { it.regionId == regionId }?.displayName ?: regionId
 
     // Used right after sign-in, when the catalog on screen can still be the bundled one.
-    fun downloadRegionsById(regionIds: List<String>) {
+    fun downloadRegionsById(regionIds: List<String>, routeId: String?) {
         val known = _regionCatalog.value.regions + BundledRegionCatalog.catalog.regions
-        downloadRegions(regionIds.mapNotNull { id -> known.firstOrNull { it.regionId == id } })
+        downloadRegions(regionIds.mapNotNull { id -> known.firstOrNull { it.regionId == id } }, routeId)
     }
 
-    fun downloadRegions(entries: List<RegionCatalogEntry>) {
-        val ids = entries.map { it.regionId }.toSet()
-        hiddenDownloadIds.update { it - ids }
-        startingIds.update { it + ids }
+    // [routeId] is the planned route on whose card the rider chose them, or null anywhere else.
+    fun downloadRegions(entries: List<RegionCatalogEntry>, routeId: String?) {
+        val ids = entries.map { it.regionId }
+        hiddenDownloadIds.update { it - ids.toSet() }
+        // Before the start, so the route is not asked about once more in between.
+        if (routeId != null) routePicks.add(routeId, ids)
         viewModelScope.launch {
-            val results = startInOrder(entries) { entry ->
-                try {
-                    downloadManager.enqueueCatalogEntry(entry)
-                } finally {
-                    startingIds.update { it - entry.regionId }
-                }
-            }
+            val results = startInOrder(entries, startingIds, downloadManager::enqueueCatalogEntry)
             if (results.isNotEmpty()) notify(startedMessage(localized(), results, wifiOnlyDownloads.value))
         }
     }
@@ -1246,6 +1267,7 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun cancelRegionDownload(regionId: String) {
+        routePicks.drop(regionId)
         downloadManager.cancelDownload(regionId)
     }
 
@@ -1270,7 +1292,7 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     fun deleteRegion(fileName: String) {
         val packId = OfflineRegionStore.extractPackRegionId(fileName)
         if (packId != null) {
-            downloadManager.cancelDownload(packId)
+            cancelRegionDownload(packId)
         }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { regionStore.deleteRegion(fileName) }

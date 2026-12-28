@@ -22,13 +22,13 @@ class RegionSignInTest {
 
     private var signedIn by mutableStateOf(false)
     private var onSignInScreen by mutableStateOf(false)
-    private val started = mutableListOf<List<String>>()
+    private val started = mutableListOf<Pair<List<String>, String?>>()
     private lateinit var signIn: RegionSignIn
     private val asked = listOf("in-karnataka", "in-goa")
 
     private fun open(): StateRestorationTester = StateRestorationTester(compose).also { phone ->
-        phone.setContent { signIn = rememberRegionSignIn(signedIn, onSignInScreen) { started += it } }
-        compose.runOnIdle { signIn.ask(asked) }
+        phone.setContent { signIn = rememberRegionSignIn(signedIn, onSignInScreen) { ids, routeId -> started += ids to routeId } }
+        compose.runOnIdle { signIn.ask(asked, "north") }
         compose.runOnIdle { assertTrue(signIn.isAsking) }
     }
 
@@ -43,9 +43,9 @@ class RegionSignInTest {
         goToSignIn()
         phone.emulateSavedInstanceStateRestore()
         compose.runOnIdle { assertEquals(asked, signIn.regionIds) }
-        assertEquals(emptyList<List<String>>(), started)
+        assertEquals(emptyList<Pair<List<String>, String?>>(), started)
         compose.runOnIdle { signedIn = true }
-        compose.runOnIdle { assertEquals(listOf(asked), started) }
+        compose.runOnIdle { assertEquals(listOf(asked to "north"), started) }
         compose.runOnIdle { assertFalse(signIn.isAsking) }
     }
 
@@ -56,7 +56,7 @@ class RegionSignInTest {
         compose.runOnIdle { onSignInScreen = false }
         compose.runOnIdle { assertEquals(emptyList<String>(), signIn.regionIds) }
         compose.runOnIdle { signedIn = true }
-        compose.runOnIdle { assertEquals(emptyList<List<String>>(), started) }
+        compose.runOnIdle { assertEquals(emptyList<Pair<List<String>, String?>>(), started) }
     }
 
     @Test
