@@ -73,6 +73,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 import java.util.Locale
@@ -291,15 +292,19 @@ class NavigationServiceTest {
         assertEquals(listOf("started group-1", "arrived group-1"), app.group.told)
     }
 
+    // No End ride here, so only the end of the service itself forgets the route.
     @Test
-    fun `a ride after the shared route is not the group's`() {
+    fun `directions that stop by themselves forget the shared route`() {
         startRide(route.copy(groupRouteId = "group-1"))
-        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP).putExtra(NavigationService.EXTRA_STAYS_IN_GROUP, true))
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+        fun groupRouteId() = ReflectionHelpers.getField<String?>(controller.get(), "groupRouteId")
+        assertEquals("group-1", groupRouteId())
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        app.gps.at(route.geometry[1])
         await("the ride to end") { !NavigationService.isRunning.value }
-        startRide()
-        tap("End ride")
-        await("the ride to end") { !NavigationService.isRunning.value }
-        assertEquals(listOf("started group-1"), app.group.told)
+        assertNull(groupRouteId())
+        assertEquals("the rider can start again", listOf("started group-1"), app.group.told)
     }
 
     @Test
