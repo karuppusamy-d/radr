@@ -65,6 +65,9 @@ class GroupWayTest {
         // How much longer the phone plans a way than the straight line that the rider takes.
         var detour = 0
 
+        // How far the phone sends the rider to another road first, because it prefers that one.
+        var eastward = 0
+
         // How long a request takes, whether or not it finds a way.
         var routingSeconds = 0
         private var running = 0
@@ -93,7 +96,8 @@ class GroupWayTest {
                 }
                 if (!hasSignal) return Result.failure(IOException("no map here"))
                 val places = stops + RouteStop(destination, destinationLabel)
-                val points = listOf(origin) + (if (detour > 0) listOf(GeoPoint(origin.latitude - detour / 2 / 111_194.93, origin.longitude)) else emptyList()) + places.map { it.point }
+                val points = listOf(origin) + (if (detour > 0) listOf(GeoPoint(origin.latitude - detour / 2 / 111_194.93, origin.longitude)) else emptyList()) +
+                    (if (eastward > 0) listOf(RouteLine(listOf(origin, GeoPoint(origin.latitude, origin.longitude + 0.1))).pointAt(eastward.toDouble())) else emptyList()) + places.map { it.point }
                 val turns = places.mapIndexed { i, place -> RouteManeuver("r-$i", ManeuverType.ARRIVE, ManeuverModifier.NONE, place.label, place.point, RouteLine(points.take(points.size - places.size + i + 1)).lengthMeters.toInt()) }
                 return Result.success(NavigationRoute("r${requests.size}", destinationLabel, profile, RouteLine(points).lengthMeters.toInt(), points, turns, stops = stops))
             }
@@ -288,6 +292,34 @@ class GroupWayTest {
         assertTrue(isOnSharedRoute())
     }
 
+    // A slow rider needs longer for the 100 m than the phone for its next way, which leads to another road each time.
+    @Test
+    fun aSlowRiderComesBackWhateverThePhoneFinds() {
+        for (speed in listOf(3.0, 5.0, 7.0, 9.0, 15.0)) for (away in listOf(0, 500)) for (seconds in listOf(0, 3, 11)) rideTest(straight, 5_000 to "Cafe") {
+            eastward = away
+            routingSeconds = seconds
+            ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 3_000, 0 to 3_000)
+            assertTrue(!isOnSharedRoute())
+            ride(0 to 3_000, 0 to 3_080, speed = speed)
+            assertTrue("$speed m/s, not yet", !isOnSharedRoute())
+            ride(0 to 3_080, 0 to 3_220, speed = speed)
+            assertTrue("$speed m/s, $away m east, $seconds s", isOnSharedRoute())
+            val count = routes.size
+            ride(0 to 3_220, 0 to 4_500, speed = speed)
+            assertEquals("and it stays", count, routes.size)
+        }
+    }
+
+    @Test
+    fun crossingTheLineWhileThePhoneFindsOtherWaysIsNotComingBack() {
+        for (degrees in listOf(84, 45)) for (speed in listOf(4.0, 15.0)) for (stops in listOf(0, 15, 120)) for (seconds in listOf(0, 11)) rideTest(straight, 5_000 to "Cafe") {
+            eastward = 500
+            routingSeconds = seconds
+            cross(degrees, speed, stops)
+            assertTrue("$degrees degrees, $speed m/s, $stops s, request $seconds s", routes.drop(1).none { it.isOn(shared) })
+        }
+    }
+
     @Test
     fun aRoadBesideTheLineIsNotTheLine() = rideTest(straight, 5_000 to "Cafe") {
         // Beside it for 2 km, and near it only for a moment.
@@ -344,16 +376,16 @@ class GroupWayTest {
         }
     }
 
+    // Who rides along the line all the time is still there when the added stop is behind them.
     @Test
-    fun aNewRouteStartsTheTenSecondsAgain() = rideTest(straight, 5_000 to "Cafe") {
+    fun aStopBesideTheLineDoesNotStartTheTenSecondsAgain() = rideTest(straight, 5_000 to "Cafe") {
         ride(0 to 0, 0 to 2_000)
-        // The pump is beside the line, and the rider is there at once.
-        rerouter.addStop(RouteStop(at(0, 2_040), "Pump"))
-        ride(0 to 2_000, 0 to 2_045)
-        assertEquals("the pump is behind the rider", listOf("Cafe"), progress.remainingStops.map { it.label })
-        assertTrue("on the line for 3 seconds since the new route", !isOnSharedRoute())
-        ride(0 to 2_045, 0 to 2_300)
+        rerouter.addStop(RouteStop(at(0, 2_100), "Pump"))
+        ride(0 to 2_000, 0 to 2_060)
+        assertTrue("the pump comes first", !isOnSharedRoute())
+        ride(0 to 2_060, 0 to 2_130)
         assertTrue(isOnSharedRoute())
+        assertEquals(listOf("Cafe"), route.stops.map { it.label })
     }
 
     // The engine runs on another thread, so a last fix on the old route can come after the change.
@@ -368,6 +400,25 @@ class GroupWayTest {
         }
         assertEquals(0, ride("r0", 1_000).size)
         assertTrue(ride("r1", 1_300).isNotEmpty())
+    }
+
+    // The engine works on another thread, so its last word on the old route can come after the change.
+    @Test
+    fun aProgressWithoutAPlaceOnTheRouteDoesNotEndTheCount() {
+        val shared = sharedRoute(straight, 5_000 to "Cafe")
+        val away = shared.route.copy(routeId = "r2")
+        fun backAt(odd: NavigationProgress): Int? {
+            val way = GroupWay(StraightRouter, { GroupPlan(shared, isRiding = true, stops = shared.regroupStops) }, away, SavedGroupWay(shared.route.routeId, 1_000.0)) {}
+            return (1..30).firstOrNull {
+                val now = NavigationProgress(state = SessionState.NAVIGATING, riderLocation = at(0, 1_000 + 15 * it), routeId = "r2", remainingStops = shared.route.stops)
+                way.backOnLine(if (it == 8) now.copy(state = odd.state, riderLocation = now.riderLocation.takeIf { odd.riderLocation != null }, routeId = odd.routeId) else now, away, it * 1_000L) != null
+            }
+        }
+        val here = at(0, 0)
+        val normal = checkNotNull(backAt(NavigationProgress(state = SessionState.NAVIGATING, riderLocation = here, routeId = "r2")))
+        assertEquals("the old route", normal, backAt(NavigationProgress(state = SessionState.OFF_ROUTE, riderLocation = here, routeId = "r1")))
+        assertEquals("no position yet", normal, backAt(NavigationProgress(state = SessionState.IDLE)))
+        assertTrue("a bad fix ends it, also on the old route", checkNotNull(backAt(NavigationProgress(state = SessionState.GPS_UNAVAILABLE, riderLocation = here, routeId = "r1"))) > normal)
     }
 
     @Test
@@ -842,10 +893,9 @@ class GroupWayTest {
             hasSignal = isFound
             routingSeconds = seconds
             ride(500 to 2_000, 500 to 3_000, 0 to 3_000)
-            // A way that was found can be ridden before the rider is back, and then the time starts again.
             ride(0 to 3_000, 0 to 3_600)
             assertTrue("$seconds s, found: $isFound", isOnSharedRoute())
-            assertTrue(cutAt() in 3_100.0..3_590.0)
+            assertTrue("back at ${cutAt()}", cutAt() in 3_100.0..3_200.0)
             val count = routes.size
             assertTrue(isFound || count == way + 1)
             // The answer is late, and the rider has the shared route by now.

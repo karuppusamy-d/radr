@@ -46,7 +46,7 @@ A rider on the shared line rides the shared route like any other, and a regroup 
 
 After 10 seconds and 100 m on the shared line the directions return to the shared route, cut at the distance reached. What is behind the rider is gone, so the tracker cannot match an earlier leg. "On the line" means at most 30 m from it and riding the way the line goes, all the time. Someone who crosses it, waits on it at a red light, or rides it in the other direction is not back. Nobody is brought back beyond the active stop, except by skipping it.
 
-- **It begins again** after more than 5 seconds without a fix, after a fix that is too inaccurate, and with every new route, so one look at the line is never enough.
+- **It begins again** after more than 5 seconds without a fix and after a fix that is too inaccurate, so one look at the line is never enough. A new route changes nothing about where the rider is, so it does not begin again with one. A slow rider would otherwise never get there while the phone keeps finding another road.
 - **Less than 100 m of the line before the stop or the destination** ends on the way back itself. It leads through the stop and on along the line, and the 100 m are ridden behind the stop. At the destination the rider arrives.
 - **A road beside the line** counts as the line when it is within 30 m for 100 m, because GPS cannot tell them apart. The turns stay the same there, and where the roads part the way is planned again.
 

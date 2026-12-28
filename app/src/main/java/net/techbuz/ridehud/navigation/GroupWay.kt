@@ -71,9 +71,9 @@ internal class GroupWay(
     fun backOnLine(latest: NavigationProgress, route: NavigationRoute, nowMs: Long): Way? {
         val plan = plan() ?: return null
         val here = latest.riderLocation
-        // Right after a change the progress is still the one of the old route, and says nothing about the new one.
+        // Right after a change the progress can still be the one of the old route, which says nothing about the new one. Only a bad fix ends the count.
         if (here == null || latest.state !in RIDING || latest.routeId != route.routeId) {
-            onLine = null
+            if (here != null && latest.state !in RIDING) onLine = null
             return null
         }
         val isAway = !route.isOn(plan.shared)
@@ -165,7 +165,6 @@ internal class GroupWay(
         added = way.added
         stopsBehind = 0
         hasReachedGoal = false
-        onLine = null
         plan()?.let(::store)
     }
 
