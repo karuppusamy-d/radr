@@ -80,7 +80,7 @@ All of them can be called from any thread, and everything that changes something
 | `makeNewLink()` | The old link stops working and waiting requests are cancelled |
 | `start()` | Starts the ride for the group and marks nobody, also not the leader |
 | `reportStarted()`, `reportArrived()` | For this rider alone. They answer nothing and never fail: the phone stores them and sends them when it can. When the last rider has arrived, the ride ends. |
-| `setRegroupStop(stop)`, `clearRegroupStop(stop)` | For the leader of a started ride. Stored first and sent when there is a signal, so `Done` means that the phone has stored it; `regroup.isChangeWaiting` says whether it is sent. A newer change replaces one that still waits. Clearing does nothing when the group no longer waits at `stop`. |
+| `setRegroupStop(stop)`, `clearRegroupStop(stop)` | For the leader of a started ride. Stored first and sent when there is a signal, so `Done` means that the phone has stored it; `regroup.isChangeWaiting` says whether it is sent. A newer change replaces one that still waits. A stop that is not on the line, or right at its start, answers `Failed` and nothing is stored. Clearing does nothing when the group no longer waits at `stop`. |
 | `checkIn(stop)` | "I am here", for every rider and stored in the same way. Does nothing when the group no longer waits at `stop`. |
 | `leave()` | Leaves the ride or cancels a request, at once and without a signal |
 | `endForEveryone()` | For the leader. Needs a connection. |

@@ -81,15 +81,21 @@ internal fun GroupRide.regroupOn(shared: SharedRoute, states: Map<Int, RideMembe
     )
 }
 
+// Everyone meets at the start and ends at the destination, so neither is a place to regroup.
+internal fun SharedRoute.canRegroupAt(stop: RegroupStop): Boolean = stop.alongCm in 1 until (line.lengthMeters * CM_PER_METER).roundToInt()
+
+// A dishonest server and rider can use up the numbers, and then the highest one counts again.
+internal fun numberAfter(number: Int): Int = if (number == Int.MAX_VALUE) number else number + 1
+
 // The leader's next word on where to wait. A higher number than any this phone has seen makes the other phones take it.
 private fun GroupRide.nextRegroup(shared: SharedRoute, doneCm: Int, stop: RegroupPlace?): RegroupContent {
     val number = maxOf(regroupContent?.number ?: 0, regroup?.let { RegroupContent.decode(it.toByteArray()) }?.number ?: 0)
-    return RegroupContent(if (number == Int.MAX_VALUE) number else number + 1, shared.revision, doneCm, stop)
+    return RegroupContent(numberAfter(number), shared.revision, doneCm, stop)
 }
 
-// Stops of the trip before [stop] are skipped, because the group waits at this one next.
+// Stops of the trip before [stop] are skipped, because the group waits at this one next. Null when it is not on the line.
 internal fun GroupRide.settingRegroup(shared: SharedRoute, stop: RegroupStop): RegroupContent? {
-    if (stop.alongCm <= 0 || stop.alongMeters > shared.line.lengthMeters) return null
+    if (stop.alongCm <= 0 || stop.alongMeters > shared.line.lengthMeters + ROUNDING_METERS) return null
     val place = RegroupPlace(stop.alongCm, cleanName(stop.place.label, MAX_PLACE_NAME_CHARS).orEmpty())
     return nextRegroup(shared, shared.regroupStops.map { it.alongCm }.filter { it < stop.alongCm }.maxOrNull() ?: 0, place)
 }

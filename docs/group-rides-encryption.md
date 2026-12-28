@@ -121,7 +121,7 @@ The leader's phone gives every change of the regroup stop a number one higher th
 
 - **This protects** a phone that has already seen the newer content: the server cannot take it back to an older one.
 - **It does not protect** a phone that never got the newer content, such as one that has just joined or was offline. The server can hold a change back, and then that phone shows the older stop. A new leader whose phone missed the last change gives a number that the others already have or have passed, and they may ignore that change until the leader makes another one.
-- **It does not protect against riders.** Whoever has the ride key and the server's help can write any number, also the highest one. The highest number can be used again, so that a leader can still change the stop afterwards.
+- **It does not protect against riders.** Whoever has the ride key and the server's help can write any number, also the highest one. The highest number can be used again, so that a leader can still change the stop and a rider can still check in afterwards.
 
 A content that does not open, has an unknown version or breaks a rule above changes nothing on a phone that holds a good one.
 

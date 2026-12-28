@@ -315,11 +315,12 @@ internal class GroupRideRepository(
     }
 
     // Where the group waits next. Stops of the trip before it are skipped. Both are stored and sent as soon as there is a signal, and a newer change replaces one that still waits.
-    suspend fun setRegroupStop(stop: RegroupStop): RideResult<Unit> = changeRegroup { ride, shared, _ -> ride.settingRegroup(shared, stop) }
+    suspend fun setRegroupStop(stop: RegroupStop): RideResult<Unit> =
+        changeRegroup(RideFailure.Failed(mayRepeat = false)) { ride, shared, _ -> ride.settingRegroup(shared, stop) }
 
     // The group goes on to the next stop of the trip, if there is one. Does nothing when it no longer waits at [stop].
     suspend fun clearRegroupStop(stop: RegroupStop): RideResult<Unit> =
-        changeRegroup { ride, shared, now -> if (now.active?.alongCm == stop.alongCm) ride.finishingRegroup(shared, stop) else null }
+        changeRegroup(null) { ride, shared, now -> if (now.active?.alongCm == stop.alongCm) ride.finishingRegroup(shared, stop) else null }
 
     // Starts the ride for the group. Every rider, the leader too, then reports [reportStarted] on their own.
     suspend fun start(): RideResult<Unit> = asLeader("state", """{"state":"riding"}""")
@@ -347,7 +348,7 @@ internal class GroupRideRepository(
     suspend fun checkIn(stop: RegroupStop): RideResult<Unit> = regrouping { live, shared, now ->
         val ride = live.ride
         if (now.active?.alongCm != stop.alongCm || ride.ownNumber in now.checkedIn) return@regrouping null
-        val number = (ride.ownNumber?.let(ride::checkInOf)?.number ?: 0) + 1
+        val number = numberAfter(ride.ownNumber?.let(ride::checkInOf)?.number ?: 0)
         val content = CheckInContent(number, shared.revision, stop.alongCm, ride.clock.serverNowMs(time) ?: time.wallMs).encode()
         val changed = content?.let { ride.withOwnCheckIn(RideSecret(it)) } ?: return@regrouping RideFailure.Failed(mayRepeat = false)
         put(live, changed)
@@ -696,9 +697,11 @@ internal class GroupRideRepository(
         return why?.let { RideResult.Failed(it) } ?: done
     }
 
-    private suspend fun changeRegroup(change: (GroupRide, SharedRoute, GroupRegroup) -> RegroupContent?): RideResult<Unit> = regrouping { live, shared, now ->
+    // [unchanged] is the answer when there is nothing to store.
+    private suspend fun changeRegroup(unchanged: RideFailure?, change: (GroupRide, SharedRoute, GroupRegroup) -> RegroupContent?): RideResult<Unit> = regrouping { live, shared, now ->
         if (live.ride.role != RideRole.LEADER) return@regrouping RideFailure.NotLeader
-        change(live.ride, shared, now)?.let { putRegroup(live, it) }
+        val content = change(live.ride, shared, now) ?: return@regrouping unchanged
+        putRegroup(live, content)
     }
 
     // A rider who comes later has not checked in at a stop that is done, and would make the group wait there again.

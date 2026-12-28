@@ -128,15 +128,26 @@ class RegroupTest {
     fun onlyTheLeaderSetsAStopAndOnlyOnTheLine() = riding {
         assertEquals(RideFailure.NotLeader, ravi.rides.setRegroupStop(ravi.stopAt(5.0, "Lookout")).why)
         assertEquals(RideFailure.NotLeader, ravi.rides.clearRegroupStop(ravi.regroup.active!!).why)
-        nila.set(RegroupStop(CAFE, 1_000_000.0))
-        nila.set(RegroupStop(CAFE, 0.0))
+        for (meters in listOf(1_000_000.0, 0.0)) {
+            assertEquals("nothing is stored, so nobody hears that it was", RideFailure.Failed(mayRepeat = false), nila.rides.setRegroupStop(RegroupStop(CAFE, meters)).why)
+        }
+        party.later(1_000)
         assertTrue(room.items.none { it.kind == "regroup" })
+        assertEquals("Hill Cafe", nila.waitsAt)
         val cafe = nila.regroup.active!!
         nila.clear()
         nila.rides.clearRegroupStop(cafe).isDone()
         assertEquals("a late second tap does not clear the next one", "Ridge Pump", nila.waitsAt)
         ravi.rides.checkIn(cafe).isDone()
         assertNull("nor is anybody checked in where nobody waits", ravi.stored()!!.checkInOf(1))
+    }
+
+    // Whole centimetres can end just past the line, and the other phones take such a stop.
+    @Test
+    fun aStopThatIsReadAtTheVeryEndCanBeSetAgain() = riding {
+        val end = nila.shared.line.lengthMeters
+        nila.set(RegroupStop(RouteStop(nila.shared.line.pointAt(end), "Last"), end + 0.004))
+        assertEquals("Last", ravi.regroup.stops.last().place.label)
     }
 
     // Without a signal, and with lost answers
@@ -251,7 +262,65 @@ class RegroupTest {
         assertEquals("a server that hides it changes nothing", setOf(1), nila.regroup.checkedIn.keys)
     }
 
+    // A handover needs the server, so without a signal the stop stays with the leader and is sent by them.
+    @Test
+    fun aHandoverWithAStopThatIsNotSent() = riding {
+        nila.loseSignal()
+        nila.rides.setRegroupStop(nila.stopAt(5.0, "Lookout")).isDone()
+        assertTrue(nila.rides.handOver(1) is RideResult.Failed)
+        nila.findSignal()
+        party.later(2_000)
+        assertAllWaitAt("Lookout")
+
+        // The server is there, but does not take the stop.
+        party.server.refuseWith = { request -> FakeRideServer.Refused(500, "INTERNAL_ERROR").takeIf { request.command == "PUT /items/regroup" } }
+        nila.rides.setRegroupStop(nila.stopAt(6.0, "Bridge")).isDone()
+        party.settle()
+        assertEquals("Bridge", nila.waitsAt)
+        assertTrue("first the stop, or the next leader could not know of it", nila.rides.handOver(1) is RideResult.Failed)
+        party.server.refuseWith = null
+        party.later(MINUTE)
+        assertAllWaitAt("Bridge")
+        nila.rides.handOver(1).isDone()
+        party.settle()
+        ravi.set(ravi.stopAt(7.0, "Ford"))
+        assertAllWaitAt("Ford")
+        assertEquals("counted on by the next leader", 3, meera.stored()!!.regroupContent!!.number)
+    }
+
     // Other phones and the server are not trusted
+
+    // Two leaders can come to the same number, for example when one never saw the stop of the other.
+    @Test
+    fun theSameNumberTwiceLeadsToOneAnswer() = riding {
+        val keys = nila.stored()!!.keys!!
+        fun put(name: String, km: Int) {
+            val content = RegroupContent(5, nila.shared.revision, 0, RegroupPlace(km * 100_000, name)).encode()!!
+            room.putItem("Nila", "regroup", json("key" to 0, "data" to Base64Url.encode(keys.sealItem(RideItemKind.REGROUP, content)!!)))
+            party.settle()
+        }
+        ravi.loseSignal()
+        put("Lookout", 5)
+        put("Bridge", 7)
+        ravi.findSignal()
+        meera.restart()
+        party.later(2_000)
+        assertAllWaitAt("Bridge")
+        put("Lookout", 5)
+        assertAllWaitAt("Lookout")
+    }
+
+    @Test
+    fun theHighestNumberIsNotTheEndOfCheckingIn() = riding {
+        val keys = nila.stored()!!.keys!!
+        val content = CheckInContent(Int.MAX_VALUE, 7, 500_000, party.serverNowMs).encode()!!
+        room.putItem("Ravi", "checkin", json("key" to 0, "data" to Base64Url.encode(keys.sealItem(RideItemKind.CHECKIN, content, 1)!!)))
+        party.settle()
+        assertEquals(emptyMap<Int, Long?>(), ravi.regroup.checkedIn)
+        ravi.checkIn()
+        assertAllWaitAt("Hill Cafe")
+        for (phone in all) assertEquals(phone.name, setOf(1), phone.regroup.checkedIn.keys)
+    }
 
     @Test
     fun aServerCannotBringBackAnOlderStopOrCheckIn() = riding {
