@@ -14,6 +14,11 @@ See `docs/group-rides-plan.md` and `docs/design/group-rides-prototype.html`.
 - [x] Start the phone's own router when the online route has not answered after 3 seconds (`data/navigation/FallbackProviders.kt`, `StadiaValhallaRoutingProvider.kt`).
 - [x] Check offline maps along the whole route, not only at the rider's position (`data/map/download/MapDownloadPrompt.kt`).
 - [ ] Ask Stadia in writing whether a route from its service may be shared with other riders in a group.
+- [ ] Run `GroupRideKeystoreTest` on an old phone, best with Android 7 (API 25) and Android 11. It passes on an Android 37.1 emulator. The rule that tells a busy Keystore from a lost key was read only in the Android 17 source (`app/src/main/java/net/techbuz/ridehud/data/group/GroupRideStore.kt`).
+- [ ] Have the encryption reviewed from outside before live positions are released, with the open question about a counter inside shared items (`docs/group-rides-encryption.md`, "Known limits").
+- [ ] When the screens are built (pull request 4): clean typed names before sealing, load twice before deleting an unreadable ride, neither save nor delete on `TryLater`, keep the exact bytes of an accept or remove until the server has answered, leave riders who are gone out of the roster, and add Tink to the in-app attribution.
+- [ ] When check-ins are built (pull request 5): keep the stored `CheckIns` when `hello` arrives, and give all check-ins the same length.
+- [ ] When position records are built (pull request 6): keep derived keys and ciphers instead of making them for every record (`app/src/main/java/net/techbuz/ridehud/data/group/RideCrypto.kt`).
 
 ### Ride notifications, lock screen and shared places
 See `docs/ride-notifications-and-shared-places.md`.
@@ -81,7 +86,7 @@ See `docs/offline-routing-and-search.md`.
 - [ ] Stop counting the space of a region that is unpacking twice. `outstandingBytes` still includes what is already written, so another download can be refused although it fits (`app/src/main/java/net/techbuz/ridehud/data/map/OfflineRegionStore.kt`, used in `data/map/download/RegionDownloadManager.kt`).
 - [ ] Put real region outlines in the catalog instead of boxes. The boxes of neighbours overlap, so the rider often has to tick the right region (`app/src/main/java/net/techbuz/ridehud/data/map/catalog/RegionCatalogClient.kt`, `data/map/LineMapGaps.kt`).
 - [ ] Leave scattered packs such as Puducherry out of the prompt for the rider's own position, which still lists them by their box (`app/src/main/java/net/techbuz/ridehud/data/map/download/MapDownloadPrompt.kt`).
-- [ ] Run the new route map card cases on a device; so far they are only compiled (`app/src/androidTest/java/net/techbuz/ridehud/ui/explore/ExploreScreenTest.kt`).
+- [x] Run the new route map card cases on an emulator (Android 37.1) (`app/src/androidTest/java/net/techbuz/ridehud/ui/explore/ExploreScreenTest.kt`).
 - [ ] Have a native speaker check the new `map_prompt_route_*` texts (`app/src/main/res/values-*/strings_explore_ride.xml`).
 
 ### Trip templates and rider tools

@@ -1,6 +1,6 @@
 # Group rides: plan
 
-Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
+Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); and the keys, encrypted formats and storage on the phone (pull request 2), not used by any screen yet, described in [group-rides-encryption.md](group-rides-encryption.md). Screens: [design/group-rides-prototype.html](design/group-rides-prototype.html).
 
 A small group that already knows each other rides the same route. Each rider sees who is together, who has dropped back and whose position is old. Riders share their live position with the group only, only during the ride, and only after they tap Start riding.
 
@@ -301,7 +301,7 @@ Android normally ends an app when a permission is taken away in Settings, so a l
 | Someone with the link of an ended ride | As above, and can create a new ride under its ID, which the old link then opens | Anything of the ended ride, which is deleted | Accepted: they could as well send a link of their own |
 | Removed rider | What they saw before. Within Bluetooth range, also phones that have not yet received the new key. | Everything else | Key change, account blocked for this ride |
 | RideHud's server | Which accounts share a ride, when each one starts and arrives, IP addresses, record timing | Names, route, positions, ride name | End-to-end encryption, deletion at the end, no ride IDs in logs |
-| Server run by an attacker | As above; can also drop or delay messages, and refuse a key change | Contents | A phone shows ages, so silence looks like silence |
+| Server run by an attacker | As above; can also drop or delay messages, refuse a key change, and show an older roster, invite, regroup stop or check-in under the same ride key | Contents | A phone shows ages, so silence looks like silence |
 | Stranger near the road | That phones of some group are near | Who or where they are going | Encrypted records, changing tag, rotating Bluetooth address |
 | A dishonest accepted rider | Everything the group sees, and could fake another member's position over Bluetooth | | Accepted risk among people who invited each other; remove them. Signatures would add 64 bytes to each record. |
 | An abusive partner or parent | A live position, if the victim is made to join | | No hidden mode, permanent notice, ends by itself after 12 hours, no history, 18+, never marketed for watching someone |
