@@ -83,6 +83,7 @@ data class PersistedActiveRoute(
     val groupRouteId: String? = null,
     val noArrivalBeforeMeters: Int? = null,
     val holdsAtStops: List<Int> = emptyList(),
+    val leftLineAtMeters: Double? = null,
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -110,6 +111,7 @@ data class PersistedActiveRoute(
         groupRouteId = groupRouteId,
         noArrivalBeforeMeters = noArrivalBeforeMeters,
         holdsAtStops = holdsAtStops,
+        leftLineAtMeters = leftLineAtMeters,
     )
 
     companion object {
@@ -149,6 +151,7 @@ data class PersistedActiveRoute(
             groupRouteId = route.groupRouteId,
             noArrivalBeforeMeters = route.noArrivalBeforeMeters,
             holdsAtStops = route.holdsAtStops,
+            leftLineAtMeters = route.leftLineAtMeters,
         )
     }
 }

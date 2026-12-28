@@ -122,9 +122,11 @@ internal class GroupWay(
         val before = order.take(behindAdded)
         val join = order.getOrNull(behindAdded)
         val to = join?.at ?: destination
+        val leftLineAt = progress?.alongMeters ?: saved.alongMeters
         return withContext(routingContext) {
             routing.computeRoute(here, to.point, to.label, shared.route.riderProfile, course, stops = before.map { it.at }).map { leg ->
-                Way(if (join == null) leg.through(before) else leg.through(before).joinedTo(shared, join, passed), goals.firstOrNull()?.cm, passed, added)
+                val way = if (join == null) leg.through(before) else leg.through(before).joinedTo(shared, join, passed)
+                Way(way.copy(leftLineAtMeters = leftLineAt), goals.firstOrNull()?.cm, passed, added)
             }
         }
     }
@@ -280,9 +282,9 @@ internal fun NavigationRoute.resumedAt(saved: SavedGroupWay?): NavigationRoute {
 }
 
 // Where a rider is on the shared line, as far as the phone can tell. A way back comes to it at [joinCm] and ends like the shared route.
-internal data class LinePlace(private val alongMeters: Double, private val isOnLine: Boolean, private val joinCm: Int? = null) {
-    // Null on a way back, where it would be a distance to the end and not a place.
-    val onLineMeters: Double? get() = alongMeters.takeIf { isOnLine }
+internal data class LinePlace(private val alongMeters: Double, private val isOnLine: Boolean, private val joinCm: Int? = null, private val leftAtMeters: Double? = null) {
+    // How far along the line the rider has been. On a way back that is where they left it or, if the phone never saw them on it, where they come to it.
+    val reachedMeters: Double? get() = if (isOnLine) alongMeters else leftAtMeters ?: joinCm?.let { it / 100.0 }
 
     // Below 0 behind the rider. Before the join the way can lead anywhere, for example to a stop that the rider has added.
     fun metersTo(stop: RegroupStop): Int? = if (isOnLine || (joinCm != null && stop.alongCm >= joinCm)) (stop.alongMeters - alongMeters).roundToInt() else null
@@ -293,8 +295,8 @@ internal fun SharedRoute.placeOf(route: NavigationRoute, leftMeters: Int?): Line
     val along = line.lengthMeters - (leftMeters ?: return null)
     return when {
         route.isOn(this) -> LinePlace(along, isOnLine = true)
-        route.routeId.endsWith(backTo(this)) -> LinePlace(along, isOnLine = false, joinCm = route.routeId.removeSuffix(backTo(this)).substringAfterLast('@').toIntOrNull())
-        else -> null
+        route.routeId.endsWith(backTo(this)) -> LinePlace(along, isOnLine = false, joinCm = route.routeId.removeSuffix(backTo(this)).substringAfterLast('@').toIntOrNull(), route.leftLineAtMeters)
+        else -> route.leftLineAtMeters?.let { LinePlace(along, isOnLine = false, leftAtMeters = it) }
     }
 }
 

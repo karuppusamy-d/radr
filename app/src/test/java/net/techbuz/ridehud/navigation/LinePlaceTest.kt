@@ -1,7 +1,9 @@
 package net.techbuz.ridehud.navigation
 
 import kotlinx.coroutines.test.runTest
+import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.StraightRouter
+import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import org.junit.Assert.assertEquals
@@ -36,7 +38,7 @@ class LinePlaceTest {
         val leg = found.totalDistanceMeters - (length - 3_000)
         assertEquals(leg.toDouble(), checkNotNull(place.metersTo(cafe)).toDouble(), 1.0)
         assertEquals(leg + 4_000.0, checkNotNull(place.metersTo(mill)).toDouble(), 1.0)
-        assertNull("not on the line, so no place on it either", place.onLineMeters)
+        assertEquals("where the rider left the line", 1_000.0, checkNotNull(place.reachedMeters), 0.0)
 
         val skipped = way.find(at(2_000, 3_000), null, passed = setOf(300_000)).getOrThrow().route
         val after = checkNotNull(shared.placeOf(skipped, skipped.totalDistanceMeters))
@@ -53,6 +55,21 @@ class LinePlaceTest {
         val place = checkNotNull(shared.placeOf(found, found.totalDistanceMeters))
         assertNull("the detour to the pump would count too", place.metersTo(cafe))
         assertEquals(found.totalDistanceMeters - 3_000.0, checkNotNull(place.metersTo(mill)).toDouble(), 2.0)
+    }
+
+    // For what a leader can still choose, also when the way leads straight to the destination.
+    @Test
+    fun `what the rider has passed is known on every way back`() = runTest {
+        suspend fun reached(stops: List<RegroupStop>, saved: Double?): Double? {
+            val way = GroupWay(StraightRouter, { GroupPlan(shared, isRiding = true, stops = stops) }, shared.route, SavedGroupWay(shared.route.routeId, saved)) {}
+            val found = way.find(at(2_000, 5_000), null).getOrThrow().route
+            val kept = PersistedActiveRoute.from("s", 1, found).toNavigationRoute()
+            return shared.placeOf(kept, found.totalDistanceMeters)?.reachedMeters
+        }
+        assertEquals(4_000.0, checkNotNull(reached(listOf(mill), 4_000.0)), 0.0)
+        assertEquals(8_000.0, checkNotNull(reached(emptyList(), 8_000.0)), 0.0)
+        assertEquals("never seen on the line, so from where the way comes to it", 7_000.0, checkNotNull(reached(listOf(mill), null)), 1.0)
+        assertNull("nothing is known", reached(emptyList(), null))
     }
 
     @Test

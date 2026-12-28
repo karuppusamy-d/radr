@@ -128,7 +128,7 @@ internal fun RegroupScreen(ride: GroupRideState.InRide, ui: GroupUi, phone: Grou
     if (draft.isPicking) return PickOnMap(shared, ui, draft, phone, actions, contentPadding, routeMap)
     val active = regroup.active
     val stops = (listOfNotNull(active) + regroup.stops + shared.regroupStops + draft.places.orEmpty()).distinctBy { it.alongCm }
-        .filter { stop -> stop == active || (shared.canRegroupAt(stop) && (phone.line?.metersTo(stop) ?: 0) >= -AT_STOP_METERS) }.sortedBy { it.alongMeters }
+        .filter { stop -> stop == active || (shared.canRegroupAt(stop) && stop.alongMeters >= (phone.line?.reachedMeters ?: 0.0) - AT_STOP_METERS) }.sortedBy { it.alongMeters }
     SavedPage(title, actions.onBack, contentPadding) {
         ui.failure?.let { GroupNote(it.text(LocalContext.current), RideHudIcons.Alert, isWarning = true) }
         SurfaceGroup {
@@ -179,7 +179,7 @@ private fun PickOnMap(shared: SharedRoute, ui: GroupUi, draft: RegroupDraft, pho
                 title = { Text(stringResource(R.string.group_regroup_pick), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
             )
-            routeMap(shared, MapPick(draft.chosen?.place?.point) { point, name -> actions.onMapTap(point, name, phone.line?.onLineMeters) }, Modifier.fillMaxWidth().weight(1f))
+            routeMap(shared, MapPick(draft.chosen?.place?.point) { point, name -> actions.onMapTap(point, name, phone.line?.reachedMeters) }, Modifier.fillMaxWidth().weight(1f))
             Column(
                 Modifier.fillMaxWidth().heightIn(max = half).verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = contentPadding.calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -690,6 +690,14 @@ class GroupWayTest {
         }
     }
 
+    // What the leader can still choose, as the pages ask it.
+    @Test
+    fun aWayBackKnowsWhereTheRiderLeftTheLine() = rideTest(straight, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 4_000, 300 to 4_000)
+        assertTrue(!isOnSharedRoute())
+        assertMeters(4_000, checkNotNull(shared.placeOf(route, progress.remainingDistanceMeters)?.reachedMeters))
+    }
+
     // Skipping, adding, and no route
 
     @Test

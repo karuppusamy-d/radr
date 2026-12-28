@@ -256,7 +256,7 @@ class ValhallaAndPersistenceTest {
         )
         val route = checkNotNull(ActiveRouteStore(file).load()).toNavigationRoute()
         assertEquals("group-1", route.groupRouteId)
-        assertEquals(listOf(null, emptyList<Int>(), null), listOf(route.noArrivalBeforeMeters, route.holdsAtStops, route.resumesAtMeters))
+        assertEquals(listOf(null, emptyList<Int>(), null, null), listOf(route.noArrivalBeforeMeters, route.holdsAtStops, route.leftLineAtMeters, route.resumesAtMeters))
         assertEquals("and it has no way of a group beside it", route, route.resumedAt(ActiveRouteStore(file).loadGroupWay("group-1")))
     }
 

@@ -194,6 +194,23 @@ class GroupRideScreensTest {
         assertTrue("without a place on the line everything is offered", isShown("270 m from the start of the route"))
     }
 
+    // Beside the line the distance to a stop is unknown, but not that the leader has passed it.
+    @Test
+    fun aLeaderOnAWayBackIsNotOfferedWhatTheyHavePassed() {
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        val between = (GroupSamples.cafeStop.alongMeters + GroupSamples.fuel.alongMeters) / 2
+        val wayBack = LinePlace(0.0, isOnLine = false, leftAtMeters = between)
+        show(page.copy(ride = GroupSamples.riding.copy(regroup = GroupRegroup(emptyList(), null))), on.copy(line = wayBack))
+        assertFalse(isShown("Hill Cafe"))
+        assertTrue(isShown("Fuel station, Ridge Road"))
+        phone = on.copy(line = LinePlace(0.0, isOnLine = false))
+        assertTrue("nothing is known", isShown("Hill Cafe"))
+        phone = on.copy(line = wayBack)
+        ui = GroupSamples.none.copy(ride = GroupSamples.riding.copy(regroup = GroupSamples.regroup))
+        press("Regroup stop")
+        assertEquals("nor is it looked for", listOf("regroup from $between"), calls)
+    }
+
     // The group can still wait where this rider has been.
     @Test
     fun aStopBehindTheRiderHasNoDistance() {
@@ -261,6 +278,8 @@ class GroupRideScreensTest {
         compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, taps, routeMap = { _, given, _ -> pick = given }) } }
         assertTrue(isShown("Tap a place on the route."))
         compose.runOnIdle { checkNotNull(pick).onTap(GroupSamples.fuel.place.point, "Ridge Road") }
+        phone = phone.copy(line = LinePlace(0.0, isOnLine = false, leftAtMeters = 200.0))
+        compose.runOnIdle { checkNotNull(pick).onTap(GroupSamples.fuel.place.point, "Ridge Road") }
         ui = GroupSamples.screens.getValue("regroup: not on the route").first
         assertTrue(isShown("That place is not on the route."))
         ui = GroupSamples.screens.getValue("regroup: not ahead").first
@@ -270,7 +289,7 @@ class GroupRideScreensTest {
         ui = GroupSamples.screens.getValue("regroup: on the map").first
         press("Set Fuel station, Ridge Road")
         assertEquals(GroupSamples.fuel.place.point, pick?.chosen)
-        assertEquals(listOf("tap Ridge Road from 100.0", "set"), calls)
+        assertEquals(listOf("tap Ridge Road from 100.0", "tap Ridge Road from 200.0", "set"), calls)
     }
 
     @Test

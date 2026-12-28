@@ -236,7 +236,7 @@ private fun MainButtons(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPh
     FitRow(mainActionLast = true) {
         SheetButton(stringResource(R.string.group_invite), RideHudIcons.Plus, actions.onInvite, primary = false, enabled = ride.inviteLink != null)
         if (ride.phase == RidePhase.LOBBY) SheetButton(stringResource(R.string.group_start_ride), null, onAskToStart, enabled = !ride.isSending)
-        if (ride.regroup != null) SheetButton(stringResource(R.string.group_regroup_stop), RideHudIcons.Flag, { actions.onOpenRegroup(phone.line?.onLineMeters) }, primary = false)
+        if (ride.regroup != null) SheetButton(stringResource(R.string.group_regroup_stop), RideHudIcons.Flag, { actions.onOpenRegroup(phone.line?.reachedMeters) }, primary = false)
     }
 }
 
