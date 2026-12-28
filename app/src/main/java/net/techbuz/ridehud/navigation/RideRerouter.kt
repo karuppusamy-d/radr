@@ -133,7 +133,7 @@ internal class RideRerouter(
                 ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
             // Without a request where the rider is on the shared line, also when they have come back to it during one.
             val found = onLineWithout(stops.first()) ?: (groupWay { it.findWithout(stops.first(), latest, here, latest.course()) } ?: findRoute(here, latest, stops.drop(1))).let { onLineWithout(stops.first()) ?: it }
-            found.fold(
+            (if (isForLeftGroup(found)) findRoute(progress.value.riderLocation ?: here, progress.value, remainingStops() - stops.first()) else found).fold(
                 onSuccess = {
                     ride(it)
                     null
@@ -164,11 +164,18 @@ internal class RideRerouter(
         if (stops.size >= MAX_STOPS) {
             return resolveText(UiText.plural(R.plurals.nav_notice_max_stops, MAX_STOPS, MAX_STOPS), "A trip can have up to $MAX_STOPS stops.")
         }
-        val latest = progress.value
-        val here = latest.riderLocation
-            ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "RideHud needs a GPS fix before it can add a stop.")
-        val longer = stops.withStop(stop, here, route.geometry.last())
-        (groupWay { it.findWith(stop, here, latest.course()) } ?: findRoute(here, latest, longer)).fold(
+        var latest: NavigationProgress
+        var longer: List<RouteStop>
+        var answer: Result<Found>
+        do {
+            latest = progress.value
+            val here = latest.riderLocation
+                ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_add_stop), "RideHud needs a GPS fix before it can add a stop.")
+            longer = remainingStops().withStop(stop, here, route.geometry.last())
+            answer = groupWay { it.findWith(stop, here, latest.course()) } ?: findRoute(here, latest, longer)
+            // A way that leads back to a stop the rider has reached meanwhile is not ridden. From here the next one leads on.
+        } while (answer.getOrNull()?.forGroup?.let { group?.isStillWanted(it, stop) } == false)
+        answer.fold(
             onSuccess = { found ->
                 val it = found.route
                 // On the way back to the group the regroup stops can be others than before.
@@ -209,6 +216,8 @@ internal class RideRerouter(
         group?.takeIf { it.isActive }?.let { way -> find(way).map { Found(it.route, it) } }
 
     private fun onLineWithout(stop: RouteStop): Result<Found>? = group?.onLineWithout(stop, progress.value, route, elapsedMs())?.let { Result.success(Found(it.route, it)) }
+
+    private fun isForLeftGroup(found: Result<Found>): Boolean = found.getOrNull()?.forGroup != null && group?.isActive == false
 
     private fun ride(way: GroupWay.Way): Boolean = ride(Found(way.route, way))
 

@@ -991,18 +991,60 @@ class GroupWayTest {
     }
 
     @Test
-    fun aStopReachedDuringARequestStaysReached() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
-        ride(0 to 0, 0 to 4_700, 500 to 4_700)
-        routingSeconds = 60
-        val answer = ask { addStop(RouteStop(at(500, 7_000), "Pump")) }
-        ride(500 to 4_700, 0 to 5_000, 200 to 5_200)
-        assertTrue(!answer.isCompleted)
-        assertEquals(setOf(500_000) to 1, saved.passed to saved.stopsBehind)
-        wait(60)
-        fix(at(200, 5_200))
-        answer.await()
-        assertEquals(listOf("Cafe", "Pump", "Lake"), route.stops.map { it.label })
+    fun aStopReachedDuringASkipStaysReached() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 4_000, 500 to 4_000)
+        rerouter.addStop(RouteStop(at(700, 4_500), "Pump"))
+        assertEquals(listOf("Pump", "Cafe", "Lake"), route.stops.map { it.label })
+        stand(500, 4_000, 1)
+        routingSeconds = 120
+        val answer = ask { skipStop() }
+        ride(500 to 4_000, 500 to 5_000, 0 to 5_000, -100 to 5_000)
         assertEquals(setOf(500_000), saved.passed)
+        assertTrue(!answer.isCompleted)
+        routingSeconds = 0
+        ride(-100 to 5_000, -500 to 5_000)
+        assertTrue(answer.isCompleted)
+        assertNull(answer.await())
+        assertEquals(setOf(500_000), saved.passed)
+        assertEquals(listOf("Lake"), route.stops.map { it.label })
+    }
+
+    // The answer was asked for before, and would lead back there.
+    @Test
+    fun anAddedStopDoesNotLeadBackToWhatWasReachedMeanwhile() {
+        for (onTheLine in listOf(false, true)) for (alsoAdded in listOf(false, true)) rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+            ride(0 to 0, 0 to 4_500)
+            if (!onTheLine) ride(0 to 4_500, 500 to 4_500)
+            if (alsoAdded) rerouter.addStop(RouteStop(at(0, 4_900), "Water"))
+            routingSeconds = 60
+            val answer = ask { addStop(RouteStop(at(500, 7_000), "Pump")) }
+            ride(if (onTheLine) 0 to 4_500 else 500 to 4_500, 0 to 4_900, 0 to 5_100)
+            val count = routes.size
+            assertEquals("the cafe is behind", listOf("Lake"), progress.remainingStops.map { it.label })
+            ride(0 to 5_100, 0 to 6_600)
+            assertTrue(answer.await().orEmpty().startsWith("Added as stop"))
+            assertEquals("Pump", route.stops.first().label)
+            assertTrue("on the line $onTheLine", routes.drop(count).none { way -> way.stops.any { it.label == "Cafe" || it.label == "Water" } })
+            assertTrue(500_000 in saved.passed || saved.alongMeters?.let { it > 5_000 } == true)
+            assertEquals(1, mostAtOnce)
+            routingSeconds = 0
+            ride(0 to 6_600, 500 to 7_000, 0 to 7_100, 0 to 7_300)
+            assertEquals("and after it the shared route", listOf("Lake"), route.stops.map { it.label }.also { assertTrue(isOnSharedRoute()) })
+        }
+    }
+
+    @Test
+    fun anAddedStopIsNotAddedWithoutAWayThatLeadsOn() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 4_700)
+        routingSeconds = 20
+        val answer = ask { addStop(RouteStop(at(500, 7_000), "Pump")) }
+        ride(0 to 4_700, 0 to 4_850)
+        hasSignal = true
+        ride(0 to 4_850, 0 to 5_045)
+        hasSignal = false
+        ride(0 to 5_045, 0 to 5_600)
+        assertTrue(answer.await().orEmpty().startsWith("Could not add Pump"))
+        assertTrue(isOnSharedRoute())
     }
 
     // The app can be stopped before the first fix on the new way.
@@ -1088,5 +1130,35 @@ class GroupWayTest {
         ride(0 to 2_000, 300 to 2_000, 300 to 3_000, 0 to 3_000, 0 to 3_400)
         assertEquals("End" to listOf("Cafe"), requests.first().let { it.to to it.stops })
         assertTrue("and stays on its own route", routes.drop(1).none { it.isOn(shared) })
+    }
+
+    // The request has begun in the group, and its answer leads back to it.
+    @Test
+    fun aLateWayBackIsNotRiddenByWhoHasLeftTheGroup() = rideTest(straight, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000)
+        routingSeconds = 20
+        ride(0 to 2_000, 150 to 2_000)
+        assertEquals("Cafe", requests.single().to)
+        isInGroup = false
+        routingSeconds = 0
+        ride(150 to 2_000, 1_000 to 2_000)
+        assertEquals("End" to listOf("Cafe"), requests[1].let { it.to to it.stops })
+        assertEquals("only an ordinary one", "r2", routes[1].routeId)
+        assertTrue(routes.drop(1).none { it.leftLineAtMeters != null })
+    }
+
+    @Test
+    fun aSkipOrAnAddedStopIsAnsweredWithAnOrdinaryRouteAfterLeaving() {
+        for (isSkip in listOf(false, true)) rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+            ride(0 to 0, 0 to 2_000, 500 to 2_000)
+            routingSeconds = 20
+            val answer = ask { if (isSkip) skipStop() else addStop(RouteStop(at(600, 3_000), "Pump")) }
+            val count = routes.size
+            isInGroup = false
+            ride(500 to 2_000, 500 to 2_700)
+            assertTrue(answer.await()?.startsWith("Added as stop") ?: isSkip)
+            assertEquals(if (isSkip) listOf("Lake") else listOf("Pump", "Cafe", "Lake"), route.stops.map { it.label })
+            assertTrue(routes.drop(count).none { it.leftLineAtMeters != null })
+        }
     }
 }
