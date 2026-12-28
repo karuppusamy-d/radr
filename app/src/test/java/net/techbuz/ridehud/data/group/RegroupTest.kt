@@ -227,6 +227,22 @@ class RegroupTest {
         assertNull(nila.inRide.refusal)
     }
 
+    // The rider did nothing wrong and has nothing to repeat, so the page must not say that something was not done.
+    @Test
+    fun aCheckInUnderAnOldKeyGoesOutAgainWithoutAWord() = riding {
+        nila.radio.isLate = true
+        nila.rides.remove(1).isDone()
+        nila.rides.checkIn(nila.regroup.active!!).isDone()
+        party.later(60_000)
+        assertNull(nila.inRide.refusal)
+        nila.radio.isLate = false
+        nila.radio.sockets.last().arrive()
+        party.later(60_000)
+        assertEquals(1, item("checkin", member = 0).key)
+        assertFalse(nila.regroup.isCheckInWaiting)
+        assertNull(nila.inRide.refusal)
+    }
+
     @Test
     fun aHelloKeepsTheCheckInsThatThePhoneHas() = riding {
         ravi.checkIn()
