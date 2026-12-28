@@ -14,7 +14,7 @@ This page describes how the leader's phone plans the route of a group ride and t
 | `MissingMaps` | Parts of the way have no offline map. The gaps are a `LineMapGaps`, which also finds the regions to offer. When no route was found at all, they are measured along straight lines between the places, and `isEstimate` is true. |
 | `NoRoute` | The maps are there, but no router found a way. |
 
-As everywhere in the app, a gap counts from about 5 km. When no route was found, a place of the trip itself that has no map is reported however small the hole around it is, because the routers fail on it.
+As everywhere in the app, a gap counts from about 5 km. When no route was found, a place of the trip itself that has no map is reported however small the hole around it is, because the routers fail on it. If the straight line also has a gap that counts, only that gap is reported first, and the place shows up once the map for the gap is there.
 
 ### Meeting point
 
