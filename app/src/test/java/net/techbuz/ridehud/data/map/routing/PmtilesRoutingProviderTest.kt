@@ -8,6 +8,7 @@ import net.techbuz.ridehud.data.map.pmtiles.TileCoord
 import net.techbuz.ridehud.data.map.search.PmtilesPlaceSearch
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
@@ -107,6 +108,7 @@ class PmtilesRoutingProviderTest {
         // The lock screen hides the last place only, so a stop's name must not stand in for a road without one.
         assertEquals(1, route.maneuvers.count { it.roadName == "Tea Stall" })
         assertEquals(listOf(stop), route.stops)
+        assertEquals(RouteSource.PHONE_BASIC, route.source)
         // Out to the stop and back past the crossing: (3596 + 2000 + 1548) + (1548 + 2000 + 2596) tile units.
         val expected = (7144 + 6144) * WorldUnits.metersPerUnit(WorldUnits.y(13.0))
         assertEquals(expected, route.totalDistanceMeters.toDouble(), expected * 0.01)

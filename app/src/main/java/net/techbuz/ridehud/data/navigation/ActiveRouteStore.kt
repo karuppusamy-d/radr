@@ -5,6 +5,7 @@ import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteManeuver
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
@@ -56,6 +57,7 @@ data class PersistedActiveRoute(
     val avoidHighways: Boolean = false,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
+    val source: String = RouteSource.ONLINE.name,
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -79,6 +81,7 @@ data class PersistedActiveRoute(
         },
         stops = stops.map { RouteStop(GeoPoint(it.location.lat, it.location.lon), it.label) },
         avoid = RouteAvoid(avoidHighways, avoidTolls, avoidFerries),
+        source = RouteSource.entries.find { it.name == source } ?: RouteSource.ONLINE,
     )
 
     companion object {
@@ -114,6 +117,7 @@ data class PersistedActiveRoute(
             avoidHighways = route.avoid.highways,
             avoidTolls = route.avoid.tolls,
             avoidFerries = route.avoid.ferries,
+            source = route.source.name,
         )
     }
 }

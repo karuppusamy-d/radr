@@ -5,6 +5,7 @@ import net.techbuz.ridehud.R
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.i18n.AppLocales
@@ -101,7 +102,7 @@ class StadiaValhallaRoutingProvider(
                     destinationLabel = destinationLabel,
                     profile = profile,
                     stops = stops,
-                ).copy(rideStyle = rideStyle.forProfile(profile), avoid = avoid)
+                ).copy(rideStyle = rideStyle.forProfile(profile), avoid = avoid, source = RouteSource.ONLINE)
             }
         }
     }
