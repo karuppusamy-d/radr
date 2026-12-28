@@ -1,6 +1,6 @@
 # Offline Routing, Search and Rerouting
 
-Implemented on 2026-12-19. RideHud now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
+Implemented on 2026-12-19. RideHud now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not, the request fails or the answer is slow ([Choosing a router](#choosing-a-router)). Place search works the other way round: installed maps first, online when the rider asks.
 
 This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview" route that ignored the road network, and the hard-coded Chennai origin used when no GPS fix was available.
 
@@ -13,7 +13,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 | `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
 | `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
 | `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/net/techbuz/ridehud/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
-| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
+| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/FallbackProviders.kt) | Routing goes online first and brings in the offline routers when the answer fails or is slow; place search stays offline until the rider asks for online results |
 | `RouteTracker` | [RouteTracker.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
 | Rerouting | [RideRerouter.kt](../app/src/main/java/net/techbuz/ridehud/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
@@ -43,6 +43,23 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.
 - **Junctions**: the tiles are simplified, so roads that meet often have no shared vertex. The builder adds a node where two lines properly cross, snaps vertices within 1.5 units of another line and dangling ends within 8 units (nearest only), and merges points within 1 unit. Bridges and tunnels only join other roads at their own ends, so a flyover does not become a junction with the road below.
 - **Graph**: junction-to-junction edges with length, class, name and oneway, kept in flat arrays with a compressed adjacency list. Built graphs are cached and reused while the next trip falls inside the same tiles.
+
+## Choosing a router
+
+`FallbackRoutingProvider` decides which router answers a new plan, a reroute, or a stop added or skipped during a ride. All times count from the start of the online request, including the wait for a sign-in token.
+
+| When | What happens |
+|---|---|
+| 0 s | The online request starts alone. If it fails, or online access does not apply, the installed Valhalla tiles are tried at once |
+| 3 s without an answer | Valhalla starts on the phone while the online request keeps running, and the first route found is used |
+| Valhalla has failed, and the online request has failed or run for 10 s | The basic PMTiles router starts. Its route is used unless the online one arrives first |
+| PMTiles has failed too | The phone keeps waiting for the online answer, so a rider without an offline map still gets a late route |
+| 60 s | The phone gives up on the online request. If nothing else worked, the rider sees the PMTiles error, as after any other failure |
+
+- **The losers stop**: as soon as a route is chosen or the caller cancels, the other routers are cancelled. For the online request this closes the HTTP call. Valhalla is interrupted, which also frees its engine for the next request, and the answer never waits for it to stop.
+- **Dead connections**: a cancelled request leaves its connection open for the next one. The routing client therefore pings it every 10 s and closes it when no answer comes, so requests do not keep going into a connection that died without closing.
+- **Monthly requests**: an online request that loses may still use one of a free rider's monthly requests, because the server may have handled it already.
+- **Access**: the plan is checked again when each Valhalla answer arrives, so a paid route that arrives after a downgrade is not used ([pro plans and ride styles](pro-plans-and-ride-styles.md#routing-and-access)).
 
 ## Route search
 

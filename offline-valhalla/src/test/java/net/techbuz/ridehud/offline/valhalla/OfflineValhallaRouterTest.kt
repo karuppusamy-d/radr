@@ -1,10 +1,12 @@
 package net.techbuz.ridehud.offline.valhalla
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -256,6 +258,45 @@ class OfflineValhallaRouterTest {
             assertTrue(call.isCancelled)
         }
         assertEquals(1, engine.interrupts.get())
+    }
+
+    @Test
+    fun interruptOfAFinishedCallNeverReachesTheNextOne() = runBlocking {
+        val firstRunning = CountDownLatch(1)
+        val interrupting = CountDownLatch(1)
+        val secondRunning = CountDownLatch(1)
+        val hitSecond = CompletableDeferred<Boolean>()
+        val engine = object : ValhallaEngine {
+            override fun route(requestJson: String): String {
+                if (firstRunning.count == 0L) {
+                    secondRunning.countDown()
+                } else {
+                    firstRunning.countDown()
+                    check(interrupting.await(10, TimeUnit.SECONDS)) { "never interrupted" }
+                }
+                return "{}"
+            }
+
+            override fun status(requestJson: String): String = "{}"
+
+            // Slow on purpose: the first call ends while its interrupt is still on the way.
+            override fun interrupt() {
+                interrupting.countDown()
+                hitSecond.complete(secondRunning.await(300, TimeUnit.MILLISECONDS))
+            }
+
+            override fun close() = Unit
+        }
+        val tar = tiles()
+        val router = router({ ValhallaTileSource.extract(tar) }) { engine }
+        val first = launch(Dispatchers.Default) { router.route(request) }
+        assertTrue(firstRunning.await(10, TimeUnit.SECONDS))
+        val second = async(Dispatchers.Default) { router.route(request) }
+        launch(Dispatchers.Default) { first.cancel() }
+        withTimeout(10_000) {
+            assertFalse(hitSecond.await())
+            second.await().assertSuccess()
+        }
     }
 
     @Test

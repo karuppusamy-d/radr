@@ -12,6 +12,17 @@ import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 internal val RideStyle.requiresPro: Boolean
@@ -46,20 +57,63 @@ class FallbackRoutingProvider(
         val style = rideStyle.allowedFor(profile, access)
         // Lifetime only covers local presets. Standard routes retain the existing hosted trial and quota checks.
         val needsSubscription = style.requiresPro || stops.size > FREE_ONLINE_STOPS
-        if (online != null && (!needsSubscription || access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
-            val remote = online.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, style, stops, avoid)
-            if (remote.isSuccess && (!needsSubscription || entitlement().hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
-                return remote
+        // The race has its own job, so it would still start for a caller that is already cancelled.
+        currentCoroutineContext().ensureActive()
+        // Not children of the caller: native code can be slow to stop, and would hold back an answer that is already here.
+        val race = CoroutineScope(currentCoroutineContext() + SupervisorJob())
+        try {
+            val request = if (online != null && (!needsSubscription || access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))) {
+                race.async {
+                    online.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, style, stops, avoid).getOrNull()
+                        ?.takeIf { !needsSubscription || entitlement().hasAccess(ProFeature.ONLINE_STADIA_ROUTING) }
+                }
+            } else {
+                // Unnamed, null would pick the overload that takes a parent job and never completes.
+                CompletableDeferred(value = null)
             }
+            // The limit is on the wait, because a token refresh inside the request does not stop when it is cancelled.
+            val remote = race.async { withTimeoutOrNull(ONLINE_LIMIT_MS) { request.await() }.also { request.cancel() } }
+            val remoteBeforePmtiles = race.async { withTimeoutOrNull(PMTILES_AFTER_MS) { remote.await() } }
+            withTimeoutOrNull(NATIVE_AFTER_MS) { remote.await() }?.let { return Result.success(it) }
+
+            // Verification can change while either Valhalla request is suspended.
+            val localStyle = style.allowedFor(profile, entitlement())
+            val local = race.async {
+                try {
+                    native.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, localStyle, stops, avoid)
+                        .takeIf { localStyle.allowedFor(profile, entitlement()) == localStyle }
+                } catch (_: CancellationException) {
+                    // The native router also reports this when it is closed while opening, which is a failed route and not a cancelled rider.
+                    ensureActive()
+                    null
+                }
+            }
+            firstRoute(remote, local)?.let { return Result.success(it) }
+            remoteBeforePmtiles.await()?.let { return Result.success(it) }
+
+            val basic = race.async {
+                pmtiles.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, stops = stops, avoid = avoid).map { route ->
+                    val retry = localStyle.allowedFor(profile, entitlement()).takeUnless { it == RideStyle.BALANCED }
+                    route.copy(fallbackFrom = retry)
+                }
+            }
+            val route = firstRoute(remote, basic) ?: remote.await()
+            return if (route != null) Result.success(route) else basic.await()
+        } finally {
+            race.cancel()
         }
-        // Verification can change while either Valhalla request is suspended.
-        val localStyle = style.allowedFor(profile, entitlement())
-        val local = native.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, localStyle, stops, avoid)
-        if (local.isSuccess && localStyle.allowedFor(profile, entitlement()) == localStyle) return local
-        return pmtiles.computeRoute(origin, destination, destinationLabel, profile, originHeadingDegrees, stops = stops, avoid = avoid).map { route ->
-            val retry = localStyle.allowedFor(profile, entitlement()).takeUnless { it == RideStyle.BALANCED }
-            route.copy(fallbackFrom = retry)
-        }
+    }
+
+    // Null as soon as [local] has failed, even when [remote] is still running.
+    private suspend fun firstRoute(remote: Deferred<NavigationRoute?>, local: Deferred<Result<NavigationRoute>?>): NavigationRoute? = select {
+        remote.onAwait { it ?: local.await()?.getOrNull() }
+        local.onAwait { it?.getOrNull() }
+    }
+
+    internal companion object {
+        const val NATIVE_AFTER_MS = 3_000L
+        const val PMTILES_AFTER_MS = 10_000L
+        const val ONLINE_LIMIT_MS = 60_000L
     }
 }
 
