@@ -120,4 +120,13 @@ class RouteWithStopsTest {
         assertEquals(SessionState.OFF_ROUTE, seen.last().state)
         assertEquals(listOf(cafe), seen.last().remainingStops)
     }
+
+    // Somebody who starts late along the way has less to ride than the route says.
+    @Test
+    fun whereTheRiderMetTheRouteCountsForAnArrival() {
+        val route = leg(home, north(2.0), "Home").copy(noArrivalBeforeMeters = 1_100)
+        fun rideFrom(start: Double) = ride(route, *(0..10).map { north(start + (2.0 - start) * it / 10) }.toTypedArray()).last().state
+        assertEquals(SessionState.ARRIVED, rideFrom(1.4))
+        assertEquals(SessionState.NAVIGATING, ride(route.copy(noArrivalBeforeMeters = 3_000), home, north(1.0), north(2.0)).last().state)
+    }
 }

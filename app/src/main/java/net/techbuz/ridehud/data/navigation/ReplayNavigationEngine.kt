@@ -39,9 +39,12 @@ class ReplayNavigationEngine(
 
     private var job: Job? = null
 
+    // Set for a group ride, which knows how far the rider has been on the shared line whatever route they were on.
+    @Volatile var hasRiddenHalf: () -> Boolean = { false }
+
     override fun startNavigation(route: NavigationRoute) {
         job?.cancel()
-        val tracker = RouteTracker(route.geometry, offRouteThresholdMeters)
+        val tracker = RouteTracker(route.geometry, offRouteThresholdMeters, route.resumesAtMeters)
         val maneuverAlong = tracker.maneuverPositions(route.maneuvers)
         val destination = route.geometry.lastOrNull() ?: route.maneuvers.lastOrNull()?.location
         val loopRoute = destination == null || route.geometry.isEmpty() ||
@@ -109,7 +112,7 @@ class ReplayNavigationEngine(
                 // Being at the destination counts even when the route still loops past it, as one-way streets and reroutes can make it do.
                 val atDestination = destination != null && stopsReached >= stopManeuvers.size && haversineMeters(fix.point, destination) <= ARRIVAL_RADIUS_M &&
                     (!loopRoute || tracker.furthestMeters >= tracker.totalMeters / 2)
-                val mayArrive = route.noArrivalBeforeMeters.let { it == null || (metAtMeters ?: 0.0) + riddenMeters >= it }
+                val mayArrive = route.noArrivalBeforeMeters.let { it == null || (metAtMeters ?: 0.0) + riddenMeters >= it || hasRiddenHalf() }
                 val reachedFinal = mayArrive && (
                     atDestination || (
                         maneuverIndex == maneuvers.lastIndex &&

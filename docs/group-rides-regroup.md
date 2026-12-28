@@ -34,16 +34,20 @@ A rider on the shared line rides the shared route like any other, and a regroup 
 | It is riding | To the active regroup stop, then along the shared line |
 | The rider has passed that stop (50 m before it counts), checked in there or skipped it | To the next stop that is not done |
 | No stop is left | To the destination |
-| No stop is left on a round trip, and less than half of it is ridden | To the middle of the line, which is not announced, then along the line. The destination would be home. |
+| No stop is left in the second half of a round trip, and less than half of it is ridden | To the middle of the line, which is not announced, then along the line. The destination would be home. A stop that the rider adds does not change that. |
 
 - **Only the way to the stop is planned.** From there on the route is the rest of the shared line, so the phone needs a map or a signal only for the way back. It uses the vehicle of the shared route, the balanced style and no roads to avoid, because the package has neither.
 - **The road after the stop does not count before the rider has been at the stop** (`holdsAtStop`). On an out-and-back road the way home would otherwise match at once and lead past the place where everyone waits.
-- **When the active stop changes** while a rider is on the way back, the route is planned again. Behind the stop they are on the shared line, and nothing changes any more.
+- **When the active stop changes** while a rider is on the way back, the route is planned again, once the GPS says where they are. Behind the stop they are on the shared line, and nothing changes any more. Without a map or a signal there is no new route, so the directions still go to the old stop, also when the leader has cleared it, and nothing says so. The line under the turn card already names the right one. The phone tries again every 12 seconds.
 - **No route:** the directions stay as they are, the phone says why there is no new one and tries again after 12 seconds. Coming back to the line works without one.
 
 ### Back on the shared line
 
-After 10 seconds on the shared line the directions return to the shared route, cut at the distance reached. What is behind the rider is gone, so the tracker cannot match an earlier leg. "On the line" means at most 30 m from it and riding the way the line goes. Someone who crosses it, or rides it in the other direction, is not back. Nobody is brought back beyond the active stop, except by skipping it.
+After 10 seconds and 100 m on the shared line the directions return to the shared route, cut at the distance reached. What is behind the rider is gone, so the tracker cannot match an earlier leg. "On the line" means at most 30 m from it and riding the way the line goes, all the time. Someone who crosses it, waits on it at a red light, or rides it in the other direction is not back. Nobody is brought back beyond the active stop, except by skipping it.
+
+- **It begins again** after more than 5 seconds without a fix, after a fix that is too inaccurate, and with every new route, so one look at the line is never enough.
+- **Less than 100 m of the line before the stop or the destination** ends on the way back itself. It leads through the stop and on along the line, and the 100 m are ridden behind the stop. At the destination the rider arrives.
+- **A road beside the line** counts as the line when it is within 30 m for 100 m, because GPS cannot tell them apart. The turns stay the same there, and where the roads part the way is planned again.
 
 [`GroupProgress`](../app/src/main/java/net/techbuz/ridehud/domain/group/GroupProgress.kt) knows how far along the line the rider is. It follows [the rules of the plan](group-rides-plan.md#gaps-and-order): it looks near the last distance, and where the way out and the way back are one road, the direction decides.
 
@@ -51,8 +55,9 @@ After 10 seconds on the shared line the directions return to the shared route, c
 
 - **Skip stop** on the line needs no new route: the arrival goes, the line stays. Away from it, the way leads to the next stop. A skipped stop does not come back when the shared route does.
 - **A stop the rider adds** is visited in the order that lengthens the way least. The shared route comes back only after it, or when the rider skips it.
-- **Arriving and End ride** mean the same as before, because every route of a group ride carries `groupRouteId`. On a round trip nobody arrives before they have ridden half of it, since arriving is final for the group.
-- **After a restart** the saved route goes on, also a way back. `active_route.json.group` beside it has the distance along the line (written every 500 m), where the way back leads, the skipped stops and the added ones. It is deleted with the saved route.
+- **Arriving and End ride** mean the same as before, because every route of a group ride carries `groupRouteId`. On a round trip nobody arrives before they have ridden half of it, since arriving is final for the group. Whoever has been on the second half of the shared line once may arrive, whatever way they take home and however long it was planned.
+- **After a restart** the saved route goes on, also a way back. `active_route.json.group` beside it has the distance along the line (written every 500 m), whether half of a round trip is ridden, where the way back leads, the skipped stops and the added ones. It is deleted with the saved route.
+- **Where a restarted ride goes on** along the shared route is the place near the rider that is closest to the stored distance (`resumesAtMeters`), so the way home is not taken for the way out. Without that file, or with one that cannot be read, the direction decides after a short piece of road. Only someone who starts again less than 150 m from the start of a round trip then counts as setting off, and has to tap End ride at home.
 
 A known limit: a rider who turns for home on the shared line before the end of an out-and-back road is still on the line, and the ordinary tracker leads them home. Only when they leave the line does the way lead to the stop.
 

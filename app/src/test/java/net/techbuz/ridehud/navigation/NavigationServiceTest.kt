@@ -11,6 +11,7 @@ import net.techbuz.ridehud.RideHudApplication
 import net.techbuz.ridehud.data.navigation.ActiveRouteStore
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.di.AppContainer
@@ -74,10 +75,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 class FakeGps : LocationProvider {
     // Without dropping the older one, a new position is lost while a slow listener has not read the last.
@@ -283,6 +286,27 @@ class NavigationServiceTest {
         tap("End ride")
         await("the ride to end") { !NavigationService.isRunning.value }
         assertNull(ActiveRouteStore(app).loadGroupWay(id))
+    }
+
+    // What the store and the tracker do with it is tested apart; this is that the service joins them.
+    @Test
+    fun `a group ride goes on where the rider was before the restart`() {
+        val shared = sharedRoute(road(0 to 0, 0 to 2_000, 0 to 0), 1_500 to "Cafe")
+        val id = shared.route.routeId
+        app.group.plan = GroupPlan(shared, isRiding = true, stops = shared.regroupStops)
+        fun left() = NavigationService.liveTick.value?.remainingDistanceMeters
+        for ((file, expected) in listOf(SavedGroupWay(id, 2_800.0, hasRiddenHalf = true) to 1_000, null to 3_000)) {
+            file?.let(ActiveRouteStore(app)::saveGroupWay) ?: File(app.filesDir, "active_route.json.group").writeText("{")
+            startRide(shared.route)
+            app.gps.at(at(0, 1_000))
+            await("the first fix") { NavigationService.liveTick.value?.latitude?.let { abs(it - at(0, 1_000).latitude) < 1e-5 } == true }
+            assertEquals(expected.toDouble(), checkNotNull(left()).toDouble(), 30.0)
+            app.gps.at(at(0, 0))
+            // The half before the restart counts.
+            if (file != null) await("the arrival") { NavigationService.liveTick.value?.state == SessionState.ARRIVED }
+            tap("End ride")
+            await("the ride to end") { !NavigationService.isRunning.value }
+        }
     }
 
     @Test

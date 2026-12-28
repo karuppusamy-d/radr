@@ -40,41 +40,63 @@ internal class GroupWay(
         val cm = (alongMeters * 100).roundToInt()
     }
 
+    // On the way to the next goals. Without a [goal] it is a stop that the rider has added. Two of them can be the same place, for example on the way out and back.
+    private class Place(val at: RouteStop, val goal: Goal?) {
+        val isSilent get() = goal != null && goal.stop == null
+    }
+
+    // Riding along the line without a break since [sinceMs] and [fromMeters].
+    private class OnLine(val sinceMs: Long, val fromMeters: Double, val lastMs: Long, val lastMeters: Double, val lastPoint: GeoPoint) {
+        val isBack get() = lastMs - sinceMs >= BACK_AFTER_MS && lastMeters - fromMeters >= BACK_AFTER_METERS
+    }
+
     private var added = saved.added.map { it.toRouteStop() }.filter { it in route.stops }
     private var passed = saved.passed
     private var goalCm = saved.goalCm
     private var hasReachedGoal = false
     private var progress: GroupProgress? = null
-    private var backSinceMs: Long? = null
+    private var onLine: OnLine? = null
 
     val isActive: Boolean get() = plan() != null
 
-    // Call with every progress. The shared route from where the rider is, once they have been back on it for 10 seconds.
+    @Volatile var hasRiddenHalf = saved.hasRiddenHalf
+        private set
+
+    // Call with every progress. The shared route from where the rider is, once they have been back on it for 10 seconds and 100 m.
     fun backOnLine(latest: NavigationProgress, route: NavigationRoute, nowMs: Long): Way? {
         val plan = plan() ?: return null
         val here = latest.riderLocation
-        if (here == null || latest.state !in RIDING) return null
-        val isAway = !route.isOn(plan.shared)
-        if (latest.routeId == route.routeId) {
-            added = added.filter { it in latest.remainingStops }
-            if (isAway && !hasReachedGoal) noteGoal(plan, latest, route)
+        // Right after a change the progress is still the one of the old route, and says nothing about the new one.
+        if (here == null || latest.state !in RIDING || latest.routeId != route.routeId) {
+            onLine = null
+            return null
         }
+        val isAway = !route.isOn(plan.shared)
+        added = added.filter { it in latest.remainingStops }
+        if (isAway && !hasReachedGoal) noteGoal(plan, latest, route, here)
         // The road back can be the same one, and must not take the rider past the place where everyone waits.
         val goal = if (isAway || latest.isOffRoute) goals(plan).firstOrNull { it.stop != null }?.takeUnless { hasReachedGoal && it.cm == goalCm } else null
         val match = progressOn(plan).locate(here, goal?.let { it.alongMeters + PASSED_METERS } ?: Double.MAX_VALUE)
+        val now = match?.takeIf { it.isForward && it.offMeters <= BACK_ON_LINE_METERS }?.let { onLineAt(it.alongMeters, here, nowMs) }
+        onLine = now
+        if (now?.isBack == true && now.lastMeters >= plan.middle) hasRiddenHalf = true
         store(plan)
-        if (match == null || !match.isForward || match.offMeters > BACK_ON_LINE_METERS) {
-            backSinceMs = null
-            return null
+        if (now?.isBack != true || added.isNotEmpty() || !(isAway || latest.isOffRoute)) return null
+        return Way(plan.shared.from(now.lastMeters, passed), null, passed, added)
+    }
+
+    // After a gap, or a jump to another part of the line, it begins again.
+    private fun onLineAt(alongMeters: Double, here: GeoPoint, nowMs: Long): OnLine {
+        val before = onLine?.takeIf {
+            nowMs - it.lastMs <= MAX_GAP_MS && abs(alongMeters - it.lastMeters) <= 2 * haversineMeters(it.lastPoint, here) + JUMP_METERS
         }
-        val since = backSinceMs ?: nowMs.also { backSinceMs = it }
-        if (added.isNotEmpty() || !(isAway || latest.isOffRoute) || nowMs - since < BACK_AFTER_MS) return null
-        return Way(plan.shared.from(match.alongMeters, passed), null, passed, added)
+        return OnLine(before?.sinceMs ?: nowMs, before?.fromMeters ?: alongMeters, nowMs, alongMeters, here)
     }
 
     // The leader has set, cleared or finished a stop while this rider was on the way back to one.
-    fun hasNewGoal(route: NavigationRoute): Boolean {
+    fun hasNewGoal(latest: NavigationProgress, route: NavigationRoute): Boolean {
         val plan = plan() ?: return false
+        if (latest.state !in RIDING) return false
         // Behind the goal the way back is the shared line itself, and there a new stop changes nothing.
         if (route.isOn(plan.shared) || hasReachedGoal || goalCm?.let { it != START_CM && isPast(it / 100.0) } == true) return false
         return goals(plan).firstOrNull()?.cm != goalCm
@@ -86,29 +108,29 @@ internal class GroupWay(
         val shared = plan.shared
         val destination = RouteStop(shared.route.geometry.last(), shared.route.destinationLabel)
         val goals = goals(plan, passed)
-        val places = goals.associateBy { it.stop ?: RouteStop(shared.line.pointAt(it.alongMeters), "") }
-        val order = added.fold(places.keys.toList()) { stops, stop -> stops.withStop(stop, here, destination.point) }
-        val behindAdded = order.indexOfLast { it in added } + 1
-        val before = order.take(behindAdded).filter { it in added || places[it]?.stop != null }
-        val target = order.getOrNull(behindAdded)
-        val join = target?.let(places::get)
-        return routing.computeRoute(here, (target ?: destination).point, (target ?: destination).label, shared.route.riderProfile, course, stops = before).map { leg ->
-            val held = before.indexOfFirst { places[it]?.stop != null }.takeIf { it >= 0 }
-            Way(if (join == null) leg.copy(holdsAtStop = held) else leg.joinedTo(shared, join, before, passed), goals.firstOrNull()?.cm, passed, added)
+        val order = added.fold(goals.map { Place(it.stop ?: RouteStop(shared.line.pointAt(it.alongMeters), ""), it) }) { places, stop ->
+            val i = places.map { it.at }.withStop(stop, here, destination.point).indexOf(stop)
+            places.take(i) + Place(stop, null) + places.drop(i)
+        }
+        val behindAdded = order.indexOfLast { it.goal == null } + 1
+        val before = order.take(behindAdded)
+        val join = order.getOrNull(behindAdded)
+        val to = join?.at ?: destination
+        return routing.computeRoute(here, to.point, to.label, shared.route.riderProfile, course, stops = before.map { it.at }).map { leg ->
+            Way(if (join == null) leg.through(before) else leg.through(before).joinedTo(shared, join, passed), goals.firstOrNull()?.cm, passed, added)
         }
     }
 
     // For a rider who does not want to go to [stop]. On the line no new route is needed, only the arrival there goes.
-    suspend fun findWithout(stop: RouteStop, latest: NavigationProgress, route: NavigationRoute, here: GeoPoint, course: Double?): Result<Way> {
+    suspend fun findWithout(stop: RouteStop, latest: NavigationProgress, route: NavigationRoute, here: GeoPoint, course: Double?, nowMs: Long): Result<Way> {
         val plan = plan() ?: return Result.failure(IllegalStateException())
         val stillAdded = added - stop
-        val nowPassed = if (stop in added) passed else passed + listOfNotNull(cmOf(stop, plan))
-        val left = latest.remainingDistanceMeters
+        val nowPassed = if (stop in added) passed else passed + listOfNotNull(cmOf(stop, plan, latest))
         val along = when {
             stillAdded.isNotEmpty() -> null
-            route.isOn(plan.shared) && !latest.isOffRoute && left != null -> plan.shared.line.lengthMeters - left
-            backSinceMs != null -> progress?.alongMeters
-            else -> null
+            route.isOn(plan.shared) && latest.routeId != route.routeId -> plan.shared.line.lengthMeters - route.totalDistanceMeters
+            route.isOn(plan.shared) && !latest.isOffRoute -> latest.remainingDistanceMeters?.let { plan.shared.line.lengthMeters - it }
+            else -> onLine?.takeIf { it.isBack && nowMs - it.lastMs <= MAX_GAP_MS }?.lastMeters
         } ?: return find(here, course, stillAdded, nowPassed)
         return Result.success(Way(plan.shared.from(along, nowPassed), null, nowPassed, stillAdded))
     }
@@ -120,6 +142,7 @@ internal class GroupWay(
         passed = way.passed
         added = way.added
         hasReachedGoal = false
+        onLine = null
         plan()?.let(::store)
     }
 
@@ -128,41 +151,57 @@ internal class GroupWay(
     private fun isPast(alongMeters: Double): Boolean = (progress?.alongMeters ?: saved.alongMeters)?.let { it >= alongMeters - PASSED_METERS } ?: false
 
     // Whoever has been to a stop is not led there again. Before the start the group still waits at the meeting point.
-    private fun noteGoal(plan: GroupPlan, latest: NavigationProgress, route: NavigationRoute) {
+    private fun noteGoal(plan: GroupPlan, latest: NavigationProgress, route: NavigationRoute, here: GeoPoint) {
         val cm = goalCm ?: return
         val stop = if (cm == START_CM) plan.shared.meetingPoint else plan.allStops.firstOrNull { it.alongCm == cm }?.place
-        if (stop == null || stop !in route.stops || stop in latest.remainingStops) return
+        // The goal is the first of the stops at that place. The middle of a round trip is none, so there only the distance tells.
+        val isThere = if (stop == null) haversineMeters(here, plan.shared.line.pointAt(cm / 100.0)) <= PASSED_METERS else stop in route.stops.dropLast(latest.remainingStops.size)
+        if (!isThere) return
         hasReachedGoal = true
-        if (cm != START_CM) passed = passed + cm
+        if (stop != null && cm != START_CM) passed = passed + cm
+        if (cm / 100.0 >= plan.middle - ROUNDING_METERS) hasRiddenHalf = true
     }
 
     // Where this rider has to go before the destination, in the order of the ride.
     private fun goals(plan: GroupPlan, passed: Set<Int> = this.passed): List<Goal> {
         val shared = plan.shared
-        if (!plan.isRiding && START_CM !in passed) {
-            return listOf(Goal(0.0, shared.meetingPoint)) + shared.regroupStops.filter { it.alongCm !in passed }.map { Goal(it.alongMeters, it.place) }
-        }
-        val stops = (if (plan.isRiding) plan.stops else shared.regroupStops).filter { it.alongCm !in passed && !isPast(it.alongMeters) }
-        // The destination of a round trip is near the start, so without a stop on the way the rider would be sent home.
-        val middle = shared.line.lengthMeters / 2
-        if (stops.isEmpty() && shared.isRoundTrip && !isPast(middle)) return listOf(Goal(middle, null))
-        return stops.map { Goal(it.alongMeters, it.place) }
+        val waits = !plan.isRiding && START_CM !in passed
+        val stops = (if (plan.isRiding) plan.stops else shared.regroupStops).filter { it.alongCm !in passed && (waits || !isPast(it.alongMeters)) }
+        // The destination of a round trip is near the start, so without a stop in its second half the rider could be sent home.
+        val needsMiddle = shared.isRoundTrip && !hasRiddenHalf && stops.none { it.alongMeters >= plan.middle - PASSED_METERS }
+        return listOfNotNull(Goal(0.0, shared.meetingPoint).takeIf { waits }) + stops.map { Goal(it.alongMeters, it.place) } + listOfNotNull(Goal(plan.middle, null).takeIf { needsMiddle })
     }
 
-    private val GroupPlan.allStops get() = stops + shared.regroupStops
+    private val GroupPlan.middle get() = shared.line.lengthMeters / 2
 
-    private fun cmOf(stop: RouteStop, plan: GroupPlan): Int? =
-        if (stop == plan.shared.meetingPoint && goalCm == START_CM) START_CM else plan.allStops.firstOrNull { it.place == stop && it.alongCm !in passed }?.alongCm
+    private val GroupPlan.allStops get() = (stops + shared.regroupStops).distinctBy { it.alongCm }.sortedBy { it.alongCm }
 
-    private fun NavigationRoute.joinedTo(shared: SharedRoute, join: Goal, before: List<RouteStop>, passed: Set<Int>): NavigationRoute {
-        val rest = shared.from(join.alongMeters, passed + join.cm)
-        val whole = joinLegs(listOf(this, rest), listOf(join.stop ?: RouteStop(rest.geometry.first(), "")))
-        val silent = if (join.stop == null) maneuvers.indexOfLast { it.maneuverType == ManeuverType.ARRIVE } else -1
+    // The same place can come again, and what is left of the route tells which time it is.
+    private fun cmOf(stop: RouteStop, plan: GroupPlan, latest: NavigationProgress): Int? =
+        if (stop == plan.shared.meetingPoint && goalCm == START_CM) START_CM else plan.allStops.filter { it.place == stop && it.alongCm !in passed }.takeLast(latest.remainingStops.count { it == stop }).firstOrNull()?.alongCm
+
+    // The router arrives at every place, and nothing is announced in the middle of a round trip.
+    private fun NavigationRoute.through(places: List<Place>): NavigationRoute {
+        val middle = places.indexOfFirst { it.isSilent }.takeIf { it >= 0 }?.let { nth -> maneuvers.indices.filter { maneuvers[it].maneuverType == ManeuverType.ARRIVE }.getOrNull(nth) }
+        val heard = places.filter { !it.isSilent }
+        return copy(
+            maneuvers = maneuvers.filterIndexed { i, _ -> i != middle },
+            stops = heard.map { it.at },
+            holdsAtStop = heard.indexOfFirst { it.goal != null }.takeIf { it >= 0 },
+            noArrivalBeforeMeters = middle?.let { maneuvers[it].distanceFromStartMeters },
+        )
+    }
+
+    private fun NavigationRoute.joinedTo(shared: SharedRoute, join: Place, passed: Set<Int>): NavigationRoute {
+        val goal = checkNotNull(join.goal)
+        val rest = shared.from(goal.alongMeters, passed + goal.cm)
+        val whole = joinLegs(listOf(this, rest), listOf(join.at))
+        val silent = if (join.isSilent) maneuvers.indexOfLast { it.maneuverType == ManeuverType.ARRIVE } else -1
         return whole.copy(
-            routeId = routeId + backTo(shared),
+            routeId = "$routeId@${goal.cm}${backTo(shared)}",
             maneuvers = whole.maneuvers.filterIndexed { i, _ -> i != silent },
-            stops = before + listOfNotNull(join.stop) + rest.stops,
-            holdsAtStop = join.stop?.let { before.size },
+            stops = stops + listOfNotNull(goal.stop) + rest.stops,
+            holdsAtStop = if (join.isSilent) holdsAtStop else stops.size,
             noArrivalBeforeMeters = shared.route.noArrivalBeforeMeters?.let { totalDistanceMeters + (rest.noArrivalBeforeMeters ?: 0) },
         )
     }
@@ -170,7 +209,7 @@ internal class GroupWay(
     // Not with every fix: a restarted app finds the place again from some hundred metres away.
     private fun store(plan: GroupPlan) {
         val along = progress?.alongMeters ?: saved.alongMeters
-        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from))
+        val now = SavedGroupWay(plan.shared.route.routeId, along, goalCm, passed, added.map(PersistedStop::from), hasRiddenHalf)
         val hasMoved = along != null && saved.alongMeters.let { it == null || abs(along - it) >= SAVE_EVERY_METERS }
         if (!hasMoved && now.copy(alongMeters = saved.alongMeters) == saved) return
         saved = now
@@ -179,6 +218,16 @@ internal class GroupWay(
 
     companion object {
         const val BACK_AFTER_MS = 10_000L
+
+        // Somebody who crosses the line, or waits on it at a red light, does not ride along it.
+        private const val BACK_AFTER_METERS = 100.0
+
+        // A fix comes every second. After more than this nobody knows where the rider has been.
+        private const val MAX_GAP_MS = 5_000L
+        private const val JUMP_METERS = 20.0
+
+        // A place is kept in whole centimetres.
+        private const val ROUNDING_METERS = 0.01
 
         // Nearer than what counts as leaving it, so that a road beside the line does not swap the directions back and forth.
         private const val BACK_ON_LINE_METERS = 30.0
@@ -200,21 +249,32 @@ private val SharedRoute.isRoundTrip get() = haversineMeters(route.geometry.first
 // The parts that [from] cuts have their own ids, or the engine's progress on the old one would count for the new one.
 internal fun NavigationRoute.isOn(shared: SharedRoute): Boolean = routeId == shared.route.routeId || routeId.startsWith("${shared.route.routeId}+")
 
-// Where a rider is on the shared line, as far as the phone can tell. [joins] are the stops on a way back to it, which ends like the shared route.
-internal data class LinePlace(private val alongMeters: Double, private val isOnLine: Boolean, private val joins: Set<Int> = emptySet()) {
+// A saved shared route, or its rest, goes on from the stored distance. Any other route begins where the rider is.
+internal fun NavigationRoute.resumedAt(saved: SavedGroupWay?): NavigationRoute {
+    val along = saved?.alongMeters ?: return this
+    val cutMeters = when {
+        routeId == saved.groupRouteId -> 0.0
+        routeId.startsWith("${saved.groupRouteId}+") -> routeId.removePrefix("${saved.groupRouteId}+").substringBefore('-').toIntOrNull()?.let { it / 100.0 } ?: return this
+        else -> return this
+    }
+    return copy(resumesAtMeters = (along - cutMeters).coerceAtLeast(0.0))
+}
+
+// Where a rider is on the shared line, as far as the phone can tell. A way back comes to it at [joinCm] and ends like the shared route.
+internal data class LinePlace(private val alongMeters: Double, private val isOnLine: Boolean, private val joinCm: Int? = null) {
     // Null on a way back, where it would be a distance to the end and not a place.
     val onLineMeters: Double? get() = alongMeters.takeIf { isOnLine }
 
-    // Below 0 behind the rider.
-    fun metersTo(stop: RegroupStop): Int? = if (isOnLine || stop.alongCm in joins) (stop.alongMeters - alongMeters).roundToInt() else null
+    // Below 0 behind the rider. Before the join the way can lead anywhere, for example to a stop that the rider has added.
+    fun metersTo(stop: RegroupStop): Int? = if (isOnLine || (joinCm != null && stop.alongCm >= joinCm)) (stop.alongMeters - alongMeters).roundToInt() else null
 }
 
-// From the directions. [route] has only the stops that are still ahead.
-internal fun SharedRoute.placeOf(route: NavigationRoute, leftMeters: Int?, stops: List<RegroupStop>): LinePlace? {
+// From the directions.
+internal fun SharedRoute.placeOf(route: NavigationRoute, leftMeters: Int?): LinePlace? {
     val along = line.lengthMeters - (leftMeters ?: return null)
     return when {
         route.isOn(this) -> LinePlace(along, isOnLine = true)
-        route.routeId.endsWith(backTo(this)) -> LinePlace(along, isOnLine = false, joins = stops.filter { it.place in route.stops }.mapTo(HashSet()) { it.alongCm })
+        route.routeId.endsWith(backTo(this)) -> LinePlace(along, isOnLine = false, joinCm = route.routeId.removeSuffix(backTo(this)).substringAfterLast('@').toIntOrNull())
         else -> null
     }
 }

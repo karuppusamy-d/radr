@@ -26,12 +26,16 @@ internal fun road(vararg points: Pair<Int, Int>): List<GeoPoint> = points.map { 
 internal fun List<GeoPoint>.fixes(step: Double = 15.0): List<GeoPoint> =
     RouteLine(this).let { line -> (0..(line.lengthMeters / step).toInt()).map { line.pointAt(it * step) } }
 
-internal fun List<GeoPoint>.between(fromMeters: Int, toMeters: Int): List<GeoPoint> =
-    RouteLine(this).let { line -> listOf(line.pointAt(fromMeters.toDouble())) + line.after(fromMeters.toDouble()).drop(1).filter { line.offsetOf(it).alongMeters < toMeters } + line.pointAt(toMeters.toDouble()) }
+// Counted along the line, because the way out and the way back can have the same corners.
+internal fun List<GeoPoint>.between(fromMeters: Int, toMeters: Int): List<GeoPoint> {
+    val line = RouteLine(this)
+    val corners = indices.filter { RouteLine(take(it + 1)).lengthMeters.let { along -> along > fromMeters && along < toMeters } }
+    return listOf(line.pointAt(fromMeters.toDouble())) + corners.map(::get) + line.pointAt(toMeters.toDouble())
+}
 
 internal fun sharedRoute(points: List<GeoPoint>, vararg stops: Pair<Int, String>): SharedRoute {
     val line = RouteLine(points)
-    val regroup = stops.map { (meters, name) -> RegroupStop(RouteStop(line.pointAt(meters.toDouble()), name), meters.toDouble()) }
+    val regroup = stops.map { (meters, name) -> RegroupStop(RouteStop(line.pointNear(meters.toDouble(), 1.0), name), meters.toDouble()) }
     val corners = (1 until points.lastIndex).map { i ->
         Triple(RouteLine(points.take(i + 1)).lengthMeters, ManeuverType.TURN_LEFT, "Corner $i")
     }

@@ -3,6 +3,7 @@ package net.techbuz.ridehud.navigation
 import kotlinx.coroutines.test.runTest
 import net.techbuz.ridehud.data.group.StraightRouter
 import net.techbuz.ridehud.data.navigation.SavedGroupWay
+import net.techbuz.ridehud.domain.navigation.RouteStop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -18,29 +19,40 @@ class LinePlaceTest {
 
     @Test
     fun `on the shared route the distance is along the line`() {
-        val place = checkNotNull(shared.placeOf(shared.route, length - 2_000, shared.regroupStops))
+        val place = checkNotNull(shared.placeOf(shared.route, length - 2_000))
         assertEquals(1_000, place.metersTo(cafe))
         assertEquals(5_000, place.metersTo(mill))
-        val later = checkNotNull(shared.placeOf(shared.from(2_000.0), length - 4_000, shared.regroupStops))
+        val later = checkNotNull(shared.placeOf(shared.from(2_000.0), length - 4_000))
         assertEquals("behind the rider", -1_000, later.metersTo(cafe))
         assertEquals(3_000, later.metersTo(mill))
-        assertNull(shared.placeOf(shared.route, null, shared.regroupStops))
+        assertNull(shared.placeOf(shared.route, null))
     }
 
     @Test
     fun `on a way back it is the way really ridden, and unknown for a skipped stop`() = runTest {
         val way = GroupWay(StraightRouter, { GroupPlan(shared, isRiding = true, stops = shared.regroupStops) }, shared.route, SavedGroupWay(shared.route.routeId, 1_000.0)) {}
         val found = way.find(at(2_000, 3_000), null).getOrThrow().route
-        val place = checkNotNull(shared.placeOf(found, found.totalDistanceMeters, shared.regroupStops))
+        val place = checkNotNull(shared.placeOf(found, found.totalDistanceMeters))
         val leg = found.totalDistanceMeters - (length - 3_000)
         assertEquals(leg.toDouble(), checkNotNull(place.metersTo(cafe)).toDouble(), 1.0)
         assertEquals(leg + 4_000.0, checkNotNull(place.metersTo(mill)).toDouble(), 1.0)
         assertNull("not on the line, so no place on it either", place.onLineMeters)
 
         val skipped = way.find(at(2_000, 3_000), null, passed = setOf(300_000)).getOrThrow().route
-        val after = checkNotNull(shared.placeOf(skipped, skipped.totalDistanceMeters, shared.regroupStops))
+        val after = checkNotNull(shared.placeOf(skipped, skipped.totalDistanceMeters))
         assertNull(after.metersTo(cafe))
         assertNotNull(after.metersTo(mill))
+    }
+
+    // The line is right only from where the way comes to it. Before that the rider goes to the pump first.
+    @Test
+    fun `a stop before an added one has no distance`() = runTest {
+        val way = GroupWay(StraightRouter, { GroupPlan(shared, isRiding = true, stops = shared.regroupStops) }, shared.route, SavedGroupWay(shared.route.routeId, 1_000.0)) {}
+        val found = way.findWith(RouteStop(at(700, 5_000), "Pump"), at(0, 1_000), null).getOrThrow().route
+        assertEquals(listOf("Cafe", "Pump", "Mill"), found.stops.map { it.label })
+        val place = checkNotNull(shared.placeOf(found, found.totalDistanceMeters))
+        assertNull("the detour to the pump would count too", place.metersTo(cafe))
+        assertEquals(found.totalDistanceMeters - 3_000.0, checkNotNull(place.metersTo(mill)).toDouble(), 2.0)
     }
 
     @Test

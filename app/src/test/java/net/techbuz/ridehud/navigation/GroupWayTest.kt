@@ -13,6 +13,7 @@ import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.SharedRoute
+import net.techbuz.ridehud.data.group.StraightRouter
 import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.RouteLine
@@ -20,6 +21,7 @@ import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.LocationFix
 import net.techbuz.ridehud.domain.navigation.LocationProvider
+import net.techbuz.ridehud.domain.navigation.NavigationProgress
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteManeuver
@@ -27,12 +29,15 @@ import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.math.roundToInt
+import kotlin.math.tan
 
 // Made-up GPS through the real engine, tracker and rerouter.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,14 +49,21 @@ class GroupWayTest {
     private val outAndBack = road(0 to 0, 0 to 5_000, 0 to 0)
     private val block = road(0 to 0, 0 to 4_000, 4_000 to 4_000, 4_000 to 0, 0 to 0)
 
+    // 16 km, of which the first 2 km are also the last ones.
+    private val lollipop = road(0 to 0, 0 to 2_000, 3_000 to 2_000, 3_000 to 5_000, 0 to 5_000, 0 to 0)
+
     private inner class Rider(private val scope: TestScope, val shared: SharedRoute, start: NavigationRoute = shared.route, var saved: SavedGroupWay = SavedGroupWay(shared.route.routeId)) : LocationProvider {
         var stops = shared.regroupStops
         var isRiding = true
         var isInGroup = true
         var hasSignal = true
+
+        // How much longer the phone plans a way than the straight line that the rider takes.
+        var detour = 0
         val requests = mutableListOf<Request>()
         val routes = mutableListOf(start)
         val notes = mutableListOf<String?>()
+        var steps = 0
         private var clock = 100_000L
         private val gps = MutableSharedFlow<LocationFix>()
         private val engine = ReplayNavigationEngine(this, scope.backgroundScope)
@@ -65,8 +77,8 @@ class GroupWayTest {
                 requests += Request(origin, destinationLabel, stops.map { it.label }, profile, rideStyle, avoid)
                 if (!hasSignal) return Result.failure(IOException("no map here"))
                 val places = stops + RouteStop(destination, destinationLabel)
-                val points = listOf(origin) + places.map { it.point }
-                val turns = places.mapIndexed { i, place -> RouteManeuver("r-$i", ManeuverType.ARRIVE, ManeuverModifier.NONE, place.label, place.point, RouteLine(points.take(i + 2)).lengthMeters.toInt()) }
+                val points = listOf(origin) + (if (detour > 0) listOf(GeoPoint(origin.latitude - detour / 2 / 111_194.93, origin.longitude)) else emptyList()) + places.map { it.point }
+                val turns = places.mapIndexed { i, place -> RouteManeuver("r-$i", ManeuverType.ARRIVE, ManeuverModifier.NONE, place.label, place.point, RouteLine(points.take(points.size - places.size + i + 1)).lengthMeters.toInt()) }
                 return Result.success(NavigationRoute("r${requests.size}", destinationLabel, profile, RouteLine(points).lengthMeters.toInt(), points, turns, stops = stops))
             }
         }
@@ -78,7 +90,7 @@ class GroupWayTest {
                 true
             },
             routingContext = EmptyCoroutineContext,
-            group = GroupWay(router, { if (isInGroup) GroupPlan(shared, isRiding, stops) else null }, start, saved) { saved = it },
+            group = GroupWay(router, { if (isInGroup) GroupPlan(shared, isRiding, stops) else null }, start, saved) { saved = it }.also { engine.hasRiddenHalf = it::hasRiddenHalf },
         )
 
         init {
@@ -90,19 +102,29 @@ class GroupWayTest {
         override suspend fun lastKnownLocation(): LocationFix? = null
         override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = gps
 
-        // One fix a second, at 54 km/h.
-        suspend fun ride(vararg points: Pair<Int, Int>) = ride(road(*points))
+        // One fix a second, at 54 km/h unless [speed] says otherwise.
+        suspend fun ride(vararg points: Pair<Int, Int>, speed: Double = 15.0) = ride(road(*points), speed)
 
-        suspend fun ride(points: List<GeoPoint>) {
-            for ((from, to) in points.fixes().zipWithNext()) {
-                clock += 1_000
-                gps.emit(LocationFix(to, 5.0, 15.0, ReplayNavigationEngine.bearingDegrees(from, to), clock))
-                scope.runCurrent()
-            }
+        suspend fun ride(points: List<GeoPoint>, speed: Double = 15.0) {
+            for ((from, to) in points.fixes(speed).zipWithNext()) fix(to, speed, ReplayNavigationEngine.bearingDegrees(from, to))
+        }
+
+        suspend fun fix(at: GeoPoint, speed: Double = 0.0, course: Double? = null, accuracy: Double = 5.0) {
+            clock += 1_000
+            gps.emit(LocationFix(at, accuracy, speed, course, clock))
+            scope.runCurrent()
+        }
+
+        // At a red light, with a little GPS noise.
+        suspend fun stand(east: Int, north: Int, seconds: Int) = repeat(seconds) { fix(at(east + it % 3, north - it % 2)) }
+
+        // A tunnel, where the phone gets nothing at all.
+        fun wait(seconds: Int) {
+            clock += seconds * 1_000
         }
 
         // The app is stopped and started with what it has stored.
-        fun restarted() = Rider(scope, shared, PersistedActiveRoute.from("s", 1, route).toNavigationRoute(), saved).also {
+        fun restarted() = Rider(scope, shared, PersistedActiveRoute.from("s", 1, route).toNavigationRoute().resumedAt(saved), saved).also {
             it.stops = stops
             it.isRiding = isRiding
         }
@@ -215,10 +237,136 @@ class GroupWayTest {
         assertEquals(setOf("Cafe"), requests.map { it.to }.toSet())
     }
 
-    @Test
-    fun crossingTheLineIsNotComingBack() = rideTest(straight, 5_000 to "Cafe") {
-        ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 3_000, -500 to 3_000)
+    // Away from the line and over it once more, on a road at [degrees] to it. [stops] at the crossing for some seconds.
+    private suspend fun Rider.cross(degrees: Int, speed: Double, stops: Int = 0) {
+        ride(0 to 0, 0 to 2_000, 1_000 to 2_000)
         assertTrue(!isOnSharedRoute())
+        val north = (400 / tan(Math.toRadians(degrees.toDouble()))).roundToInt()
+        ride(1_000 to 2_000, 400 to 3_000 - north)
+        ride(400 to 3_000 - north, 0 to 3_000, speed = speed)
+        stand(0, 3_000, stops)
+        ride(0 to 3_000, -400 to 3_000 + north, speed = speed)
+    }
+
+    @Test
+    fun crossingTheLineIsNotComingBack() {
+        for (degrees in listOf(90, 84, 60, 45)) for (speed in listOf(4.0, 15.0)) for (seconds in listOf(0, 15, 120)) {
+            rideTest(straight, 5_000 to "Cafe") {
+                cross(degrees, speed, seconds)
+                assertTrue("$degrees degrees, $speed m/s, $seconds s", routes.drop(1).none { it.isOn(shared) })
+            }
+        }
+    }
+
+    // At 108 km/h the 100 m are over in 4 seconds.
+    @Test
+    fun aFastRiderAlsoNeedsTheTenSeconds() = rideTest(straight, 8_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 3_000, 0 to 3_000)
+        ride(0 to 3_000, 0 to 3_210, speed = 30.0)
+        assertTrue(!isOnSharedRoute())
+        ride(0 to 3_210, 0 to 3_600, speed = 30.0)
+        assertTrue(isOnSharedRoute())
+    }
+
+    @Test
+    fun aRoadBesideTheLineIsNotTheLine() = rideTest(straight, 5_000 to "Cafe") {
+        // Beside it for 2 km, and near it only for a moment.
+        ride(0 to 0, 0 to 2_000, 300 to 2_000, 38 to 2_300, 38 to 3_000, 20 to 3_030, 20 to 3_080, 38 to 3_110, 38 to 4_000, speed = 5.0)
+        assertTrue(routes.drop(1).none { it.isOn(shared) })
+    }
+
+    // Too short for the 100 m. The way back already leads through the stop and on along the line.
+    @Test
+    fun aReturnJustBeforeTheStopGoesThroughTheStop() = rideTest(straight, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 4_940, 0 to 4_940, 0 to 5_000)
+        assertTrue(!isOnSharedRoute())
+        assertEquals("the cafe is reached", emptyList<RouteStop>(), progress.remainingStops)
+        ride(0 to 5_000, 0 to 5_100)
+        assertTrue(isOnSharedRoute())
+    }
+
+    // The same just before the destination: the directions that are there arrive.
+    @Test
+    fun aReturnJustBeforeTheEndArrives() {
+        for (signal in listOf(true, false)) rideTest(straight, 5_000 to "Cafe") {
+            ride(0 to 0, 0 to 9_000)
+            hasSignal = signal
+            ride(0 to 9_000, 300 to 9_000, 300 to 9_940, 0 to 9_940, 0 to 10_000)
+            assertEquals("signal $signal", SessionState.ARRIVED, progress.state)
+        }
+    }
+
+    // An old look at the line must not make a single fix count as being back.
+    @Test
+    fun aGapStartsTheTenSecondsAgain() {
+        val gaps: Map<String, suspend Rider.() -> Unit> = mapOf(
+            "a tunnel" to { wait(20) },
+            "a few bad fixes" to { repeat(3) { fix(at(0, 3_140 + it), accuracy = 80.0) } },
+        )
+        for ((name, gap) in gaps) rideTest(straight, 5_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 3_000, 0 to 3_000, 0 to 3_120)
+            assertTrue(!isOnSharedRoute())
+            gap()
+            ride(0 to 3_290, 0 to 3_350)
+            assertTrue("$name: one look at the line is not enough", !isOnSharedRoute())
+            ride(0 to 3_350, 0 to 3_600)
+            assertTrue(name, isOnSharedRoute())
+        }
+    }
+
+    @Test
+    fun aNewRouteStartsTheTenSecondsAgain() = rideTest(straight, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 2_000)
+        // The pump is beside the line, and the rider is there at once.
+        rerouter.addStop(RouteStop(at(0, 2_040), "Pump"))
+        ride(0 to 2_000, 0 to 2_045)
+        assertEquals("the pump is behind the rider", listOf("Cafe"), progress.remainingStops.map { it.label })
+        assertTrue("on the line for 3 seconds since the new route", !isOnSharedRoute())
+        ride(0 to 2_045, 0 to 2_300)
+        assertTrue(isOnSharedRoute())
+    }
+
+    // The engine runs on another thread, so a last fix on the old route can come after the change.
+    @Test
+    fun progressOnTheOldRouteDoesNotCount() {
+        val shared = sharedRoute(straight, 5_000 to "Cafe")
+        val away = shared.route.copy(routeId = "r1")
+        val way = GroupWay(StraightRouter, { GroupPlan(shared, isRiding = true, stops = shared.regroupStops) }, away, SavedGroupWay(shared.route.routeId, 1_000.0)) {}
+        fun ride(routeId: String, from: Int) = (1..20).mapNotNull {
+            val now = NavigationProgress(state = SessionState.NAVIGATING, riderLocation = at(0, from + 15 * it), routeId = routeId, remainingStops = shared.route.stops)
+            way.backOnLine(now, away, (from + it) * 1_000L)
+        }
+        assertEquals(0, ride("r0", 1_000).size)
+        assertTrue(ride("r1", 1_300).isNotEmpty())
+    }
+
+    @Test
+    fun skippingAStopTakesNoOldPlace() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000, 500 to 3_000, 0 to 3_000, 0 to 3_075)
+        assertTrue(!isOnSharedRoute())
+        repeat(3) { fix(at(200, 4_000), accuracy = 80.0) }
+        val before = requests.size
+        assertNull(rerouter.skipStop())
+        assertEquals("from where the rider is now, and not along the line", before + 1, requests.size)
+        assertTrue(!isOnSharedRoute())
+    }
+
+    // Right after a change the progress still counts the metres of the old route.
+    @Test
+    fun aStopSkippedRightAfterAChangeIsCutFromTheNewRoute() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 2_000, 500 to 2_000)
+        // The way back stays the first one, and the rider comes to the line elsewhere.
+        hasSignal = false
+        ride(500 to 2_000, 500 to 3_000, 0 to 3_000)
+        while (!isOnSharedRoute()) {
+            val north = 3_000 + 15 * (++steps)
+            fix(at(0, north), 15.0, 0.0)
+        }
+        assertTrue("the progress is still the one of the old way", progress.isOffRoute)
+        val cut = cutAt()
+        assertNull(rerouter.skipStop())
+        assertEquals(cut.toDouble(), cutAt().toDouble(), 2.0)
+        assertEquals(listOf("Lake"), route.stops.map { it.label })
     }
 
     @Test
@@ -246,6 +394,93 @@ class GroupWayTest {
         assertTrue(isOnSharedRoute())
         ride(4_000 to 3_000, 4_000 to 1_000, 3_700 to 1_000)
         assertEquals("End", requests.last().to)
+        ride(3_700 to 1_000, 3_700 to 0, 0 to 0)
+        assertEquals(SessionState.ARRIVED, progress.state)
+    }
+
+    @Test
+    fun anAddedStopDoesNotDropTheMiddleOfARoundTrip() = rideTest(block) {
+        ride(0 to 0, 0 to 1_000)
+        // Beside the way home, so the loop comes first.
+        rerouter.addStop(RouteStop(at(2_000, -200), "Pump"))
+        assertEquals("End" to listOf("", "Pump"), requests.single().let { it.to to it.stops })
+        assertEquals("the middle is no stop", listOf("Pump"), route.stops.map { it.label })
+        assertEquals(listOf("Pump", "End"), route.maneuvers.filter { it.maneuverType == ManeuverType.ARRIVE }.map { it.roadName })
+        assertTrue("through the middle", RouteLine(route.geometry).offsetOf(at(4_000, 4_000)).offMeters < 1)
+        // The pump is not enough for an arrival.
+        ride(0 to 1_000, 200 to 1_000, 200 to -200, 2_000 to -200, 0 to 0)
+        assertNotEquals(SessionState.ARRIVED, progress.state)
+    }
+
+    @Test
+    fun anAddedStopBeforeTheMiddleOfARoundTripKeepsTheLoop() = rideTest(block, 1_500 to "Cafe") {
+        ride(0 to 0, 0 to 1_000)
+        rerouter.addStop(RouteStop(at(300, 3_000), "Pump"))
+        assertEquals("" to listOf("Cafe", "Pump"), requests.single().let { it.to to it.stops })
+        assertEquals(listOf("Cafe", "Pump"), route.stops.map { it.label })
+        assertEquals("nothing after the cafe counts before it", 0, route.holdsAtStop)
+        assertEquals("on along the line", shared.route.geometry.takeLast(2), route.geometry.takeLast(2))
+        assertEquals("nothing changes while nothing happens", 1, requests.size)
+        ride(route.geometry.between(0, 600))
+        assertEquals(1, requests.size)
+    }
+
+    // The way back can turn out shorter than it was planned, and then its metres never add up.
+    @Test
+    fun whoeverHasRiddenHalfOfARoundTripArrivesAfterAShortCut() {
+        for (restarts in listOf(false, true)) rideTest(block, 15_900 to "Cafe") {
+            ride(block.between(0, 14_000))
+            detour = 6_000
+            ride(2_000 to 0, 2_000 to -300)
+            assertEquals("Cafe", requests.last().to)
+            with(if (restarts) restarted() else this) {
+                detour = 6_000
+                ride(2_000 to -300, 100 to -300, 100 to 0, 0 to 0)
+                assertTrue("too short a piece of the line to be back on it", !isOnSharedRoute())
+                assertEquals("restarts $restarts", SessionState.ARRIVED, progress.state)
+            }
+        }
+    }
+
+    @Test
+    fun crossingTheWayHomeIsNotHalfOfTheRide() = rideTest(outAndBack) {
+        ride(0 to 0, 0 to 4_000, 500 to 4_000, 500 to 1_300, -300 to 700, -300 to 0, 0 to 0)
+        assertFalse(saved.hasRiddenHalf)
+        assertNotEquals(SessionState.ARRIVED, progress.state)
+    }
+
+    // Off the line on both sides of the middle, as the way to an added stop can be.
+    @Test
+    fun whoeverHasBeenInTheMiddleIsNotLedThereAgain() = rideTest(block) {
+        ride(0 to 0, 0 to 3_000, 300 to 3_000, 3_700 to 3_700, 4_000 to 4_000, 4_300 to 3_700, 4_600 to 3_700)
+        assertEquals("End", requests.last().to)
+        assertTrue(saved.hasRiddenHalf)
+    }
+
+    @Test
+    fun aPlaceVisitedTwiceIsTwoStops() = rideTest(road(0 to 0, 0 to 3_000, 0 to 5_000, 0 to 3_000, 0 to 0), 3_000 to "Cafe", 7_000 to "Cafe") {
+        assertEquals("the same place", shared.regroupStops[0].place, shared.regroupStops[1].place)
+        ride(0 to 0, 0 to 1_000, 300 to 1_000)
+        assertEquals(listOf("Cafe", "Cafe"), route.stops.map { it.label })
+        assertEquals("the first visit, with the end of the road behind it", 9_000.0, route.totalDistanceMeters.toDouble(), 400.0)
+        ride(300 to 1_000, 300 to 3_000, 0 to 3_000)
+        assertEquals("one visit is over", 1, progress.remainingStops.size)
+        ride(0 to 3_000, 300 to 3_000, 300 to 3_300)
+        assertEquals("and the next one is on the way home", listOf("Cafe"), route.stops.map { it.label })
+        ride(300 to 3_300, 0 to 3_300, 0 to 5_000, 0 to 4_000)
+        assertTrue(isOnSharedRoute())
+        assertNull(rerouter.skipStop())
+        assertEquals("the second visit is skipped", emptyList<RouteStop>(), route.stops)
+        assertEquals(setOf(300_000, 700_000), saved.passed)
+    }
+
+    // On the line nothing is noted at a stop, so only the rest of the route tells which visit is skipped.
+    @Test
+    fun theSecondVisitIsSkippedAfterRidingThroughTheFirst() = rideTest(road(0 to 0, 0 to 3_000, 0 to 5_000, 0 to 3_000, 0 to 0), 3_000 to "Cafe", 7_000 to "Cafe") {
+        ride(0 to 0, 0 to 5_000, 0 to 4_000)
+        assertNull(rerouter.skipStop())
+        assertEquals(emptyList<RouteStop>(), route.stops)
+        assertEquals(setOf(700_000), saved.passed)
     }
 
     @Test
@@ -309,9 +544,97 @@ class GroupWayTest {
     @Test
     fun aRestartOnTheWayHomeKnowsTheLeg() = rideTest(outAndBack, 5_000 to "Cafe") {
         ride(outAndBack.between(0, 7_000))
+        assertEquals("that is the shared route itself", shared.route.routeId, route.routeId)
         with(restarted()) {
             ride(0 to 3_000, 0 to 2_500, 300 to 2_500)
             assertEquals("End", requests.last().to)
+        }
+    }
+
+    @Test
+    fun aRestartOnTheWayHomeArrives() {
+        for (line in listOf(outAndBack, lollipop)) for (left in listOf(3_000, 2_000, 1_000, 500, 100)) for (speed in listOf(4.0, 25.0)) {
+            val length = RouteLine(line).lengthMeters.roundToInt()
+            rideTest(line, 4_900 to "Cafe") {
+                ride(line.between(0, length - left))
+                with(restarted()) {
+                    val home = line.between(length - left, length)
+                    val name = "$left m before the end of $length at $speed m/s"
+                    fix(home.first())
+                    assertEquals("$name, from the first fix on", left.toDouble(), checkNotNull(progress.remainingDistanceMeters).toDouble(), 25.0)
+                    assertEquals(name, emptyList<RouteStop>(), progress.remainingStops)
+                    ride(home, speed)
+                    fix(home.last())
+                    assertEquals(name, SessionState.ARRIVED, progress.state)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aRestartOnAPartOfTheSharedRouteArrives() = rideTest(outAndBack, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 1_000, 300 to 1_000, 300 to 1_500, 0 to 1_500, 0 to 5_000, 0 to 1_000)
+        assertTrue(cutAt() > 1_500)
+        with(restarted()) {
+            fix(at(0, 1_000))
+            assertEquals(1_000.0, checkNotNull(progress.remainingDistanceMeters).toDouble(), 25.0)
+            ride(0 to 1_000, 0 to 0)
+            assertEquals(SessionState.ARRIVED, progress.state)
+        }
+    }
+
+    // The stored distance counts from the start of the ride, and the saved part begins behind it.
+    @Test
+    fun aRestartOnAPartOfTheSharedRouteKnowsTheWayOut() = rideTest(outAndBack, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 1_000, 300 to 1_000, 300 to 1_500, 0 to 1_500, 0 to 4_000)
+        with(restarted()) {
+            fix(at(0, 4_000))
+            assertEquals(6_000.0, checkNotNull(progress.remainingDistanceMeters).toDouble(), 25.0)
+            assertEquals(listOf("Cafe"), progress.remainingStops.map { it.label })
+        }
+    }
+
+    // The stored place is up to 500 m old, in both directions.
+    @Test
+    fun aRestartNeverSkipsAStopThatIsStillAhead() {
+        for (north in listOf(2_600, 2_900)) rideTest(outAndBack, 3_000 to "Cafe") {
+            ride(0 to 0, 0 to 2_950, 0 to north)
+            with(restarted()) {
+                fix(at(0, north))
+                assertEquals("$north", listOf("Cafe"), progress.remainingStops.map { it.label })
+                assertEquals(10_000.0 - north, checkNotNull(progress.remainingDistanceMeters).toDouble(), 25.0)
+            }
+        }
+    }
+
+    // Home for something forgotten while the app was stopped. The destination is there, but the ride has only begun.
+    @Test
+    fun aRestartAtHomeBeforeTheMiddleIsNoArrival() = rideTest(outAndBack, 5_000 to "Cafe") {
+        ride(0 to 0, 0 to 4_000)
+        with(restarted()) {
+            repeat(5) { fix(at(0, 0)) }
+            assertEquals(SessionState.NAVIGATING, progress.state)
+            assertEquals(listOf("Cafe"), progress.remainingStops.map { it.label })
+        }
+    }
+
+    // Without what was stored only the direction tells the way home from the way out.
+    @Test
+    fun aRestartWithoutTheStoredDistanceStillArrives() = rideTest(outAndBack, 5_000 to "Cafe") {
+        ride(outAndBack.between(0, 9_000))
+        saved = SavedGroupWay(shared.route.routeId)
+        with(restarted()) {
+            ride(0 to 1_000, 0 to 0)
+            assertEquals(SessionState.ARRIVED, progress.state)
+        }
+    }
+
+    @Test
+    fun aRestartAfterTheMiddleIsNotLedBackToIt() = rideTest(block) {
+        ride(block.between(0, 9_000))
+        with(restarted()) {
+            ride(4_000 to 3_000, 4_300 to 3_000)
+            assertEquals("End", requests.first().to)
         }
     }
 
@@ -379,7 +702,7 @@ class GroupWayTest {
         assertEquals("and nothing is asked again", 1, requests.size)
         assertNull(rerouter.skipStop())
         assertEquals(listOf("Pump"), route.stops.map { it.label })
-        ride(0 to 2_800, 0 to 2_900)
+        ride(0 to 2_800, 0 to 3_000)
         assertNull(rerouter.skipStop())
         assertTrue("without it the shared route is back", isOnSharedRoute())
     }
@@ -396,6 +719,30 @@ class GroupWayTest {
         ride(600 to 2_000, 600 to 1_000, 0 to 1_000, 0 to 1_300)
         assertMeters(1_160, cutAt())
         assertEquals(SessionState.NAVIGATING, progress.state)
+        assertNull(notes.last())
+    }
+
+    @Test
+    fun aNewStopIsPlannedOnlyFromAPlaceThatCanBeTrusted() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 2_000, 300 to 2_000)
+        val before = requests.size
+        stops = stops.drop(1)
+        repeat(20) { fix(at(900 + 15 * it, 2_000), accuracy = 80.0) }
+        assertEquals("nobody knows where the rider is", before, requests.size)
+        fix(at(300, 2_100))
+        assertEquals("Lake", requests.last().to)
+        assertEquals(before + 1, requests.size)
+    }
+
+    @Test
+    fun theNoteAboutBeingOffTheRouteEndsWithTheWayToTheNewStop() = rideTest(straight, 5_000 to "Cafe", 8_000 to "Lake") {
+        ride(0 to 0, 0 to 2_000, 300 to 2_000)
+        hasSignal = false
+        ride(300 to 2_000, 900 to 2_000)
+        assertEquals("no new route yet: no map here", notes.last())
+        hasSignal = true
+        stops = stops.drop(1)
+        while (requests.last().to != "Lake") fix(at(900, 2_000 + ++steps))
         assertNull(notes.last())
     }
 

@@ -68,9 +68,12 @@ internal class RideRerouter(
                 if (ride(back)) emitNote(null, null)
                 return
             }
-            if (group.hasNewGoal(route) && lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } != true) {
+            if (group.hasNewGoal(latest, route) && lastAttempt?.let { now - it < REROUTE_COOLDOWN_MS } != true) {
                 lastAttempt = now
-                if (withContext(routingContext) { group.find(here, latest.course()) }.getOrNull()?.let(::ride) == true) return
+                if (withContext(routingContext) { group.find(here, latest.course()) }.getOrNull()?.let(::ride) == true) {
+                    emitNote(null, null)
+                    return
+                }
             }
         }
         if (latest.state != SessionState.OFF_ROUTE || here == null || hasArrived()) {
@@ -108,7 +111,7 @@ internal class RideRerouter(
             val latest = progress.value
             val here: GeoPoint = latest.riderLocation
                 ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
-            (groupWay { it.findWithout(stops.first(), latest, route, here, latest.course()) } ?: findRoute(here, latest, stops.drop(1))).fold(
+            (groupWay { it.findWithout(stops.first(), latest, route, here, latest.course(), elapsedMs()) } ?: findRoute(here, latest, stops.drop(1))).fold(
                 onSuccess = {
                     ride(it)
                     null

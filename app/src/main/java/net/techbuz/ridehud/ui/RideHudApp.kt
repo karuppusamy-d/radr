@@ -607,7 +607,7 @@ fun RideHudApp(
         when {
             groupShared == null -> null
             // Other directions, such as those to the meeting point, say nothing about the line.
-            isNavigating -> if (groupDirectionsId == null || route == null) null else groupShared.placeOf(route, rideLeft.on(route).meters, groupRide.regroup?.stops.orEmpty() + groupShared.regroupStops)
+            isNavigating -> if (groupDirectionsId == null || route == null) null else groupShared.placeOf(route, rideLeft.on(route).meters)
             else -> currentFix?.let { groupShared.placeOf(it.point) }
         }
     }

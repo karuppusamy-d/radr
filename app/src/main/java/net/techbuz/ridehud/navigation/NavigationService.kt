@@ -279,7 +279,7 @@ class NavigationService : Service() {
                     return START_NOT_STICKY
                 }
 
-                val route = activeRouteStore.load()?.toNavigationRoute()
+                val route = activeRouteStore.load()?.toNavigationRoute()?.let { saved -> saved.resumedAt(saved.groupRouteId?.takeIf { useLiveGps }?.let(activeRouteStore::loadGroupWay)) }
                     ?: ReplayNavigationEngine.sampleRoute(profile)
 
                 voiceMuted = false
@@ -627,6 +627,7 @@ class NavigationService : Service() {
         val group = route.groupRouteId?.let { id ->
             GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), activeRouteStore::saveGroupWay)
         }
+        if (group != null) engine.hasRiddenHalf = group::hasRiddenHalf
         return RideRerouter(
             routing = container.routingProvider,
             group = group,

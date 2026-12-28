@@ -10,6 +10,7 @@ import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.UnitSystem
+import net.techbuz.ridehud.navigation.resumedAt
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -196,6 +198,51 @@ class ValhallaAndPersistenceTest {
 
         store.clear()
         assertNull(store.load())
+    }
+
+    @Test
+    fun theWayOfAGroupRideIsReplacedOnlyByAWholeOne() {
+        val store = ActiveRouteStore(File(tempFolder.root, "active_route.json"))
+        val part = File(tempFolder.root, "active_route.json.group.part")
+        val way = SavedGroupWay("group-1", alongMeters = 1_000.0, passed = setOf(7), hasRiddenHalf = true)
+        store.saveGroupWay(way)
+        assertEquals(way, store.loadGroupWay("group-1"))
+        assertFalse(part.exists())
+        // As if the app had been stopped while it was writing.
+        assertTrue(part.mkdir())
+        store.saveGroupWay(way.copy(alongMeters = 2_000.0))
+        assertEquals("the old one is still whole", way, store.loadGroupWay("group-1"))
+        part.delete()
+        part.writeText("{\"groupRo")
+        store.clear()
+        assertEquals("nothing is left", emptyList<String>(), tempFolder.root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun anOddFileOfAGroupRideIsNoFile() {
+        val store = ActiveRouteStore(File(tempFolder.root, "active_route.json"))
+        val file = File(tempFolder.root, "active_route.json.group")
+        for (text in listOf("", "{\"groupRouteId\":\"group-1\",\"along", "[]")) {
+            file.writeText(text)
+            assertNull(text, store.loadGroupWay("group-1"))
+        }
+        file.writeText("{\"groupRouteId\":\"group-1\"}")
+        assertEquals(SavedGroupWay("group-1"), store.loadGroupWay("group-1"))
+    }
+
+    // As it was written before there were regroup stops.
+    @Test
+    fun aRouteSavedBeforeRegroupStopsLoads() {
+        val file = File(tempFolder.root, "active_route.json")
+        file.writeText(
+            """{"sessionId":"s","routeRevision":3,"routeId":"group-1","destinationLabel":"End","riderProfile":"BICYCLE","totalDistanceMeters":100,
+            "geometry":[{"lat":13.0,"lon":80.0},{"lat":13.001,"lon":80.0}],"maneuvers":[{"maneuverId":"m","maneuverType":"ARRIVE","maneuverModifier":"NONE","roadName":"End","location":{"lat":13.001,"lon":80.0},"distanceFromStartMeters":100}],
+            "savedAtEpochMs":1,"rideStyle":"BALANCED","fallbackFrom":null,"useLiveGps":true,"stops":[],"avoidHighways":false,"avoidTolls":false,"avoidFerries":false,"source":"PHONE","groupRouteId":"group-1"}""",
+        )
+        val route = checkNotNull(ActiveRouteStore(file).load()).toNavigationRoute()
+        assertEquals("group-1", route.groupRouteId)
+        assertEquals(listOf(null, null, null), listOf(route.noArrivalBeforeMeters, route.holdsAtStop, route.resumesAtMeters))
+        assertEquals("and it has no way of a group beside it", route, route.resumedAt(ActiveRouteStore(file).loadGroupWay("group-1")))
     }
 
     @Test

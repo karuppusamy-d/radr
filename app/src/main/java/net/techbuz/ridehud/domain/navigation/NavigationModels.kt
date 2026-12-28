@@ -87,6 +87,8 @@ data class NavigationRoute(
     val noArrivalBeforeMeters: Int? = null,
     // The place of a regroup stop in [stops]. What comes after it does not count before the rider has been there.
     val holdsAtStop: Int? = null,
+    // About how far along this route a ride goes on after a restart. Never saved with the route.
+    val resumesAtMeters: Double? = null,
 )
 
 // Turns one route per leg into a single ride that arrives at each stop on the way.

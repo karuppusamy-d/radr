@@ -54,6 +54,8 @@ data class SavedGroupWay(
     // Stops that the rider skipped or has been to, as centimetres along the line.
     val passed: Set<Int> = emptySet(),
     val added: List<PersistedStop> = emptyList(),
+    // Half of a round trip, which is enough to arrive at its end. It stays true for a rider who turns around.
+    val hasRiddenHalf: Boolean = false,
 )
 
 @Serializable
@@ -166,10 +168,15 @@ class ActiveRouteStore(
     @Synchronized
     fun save(snapshot: PersistedActiveRoute) {
         snapshotFile.parentFile?.mkdirs()
-        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
-        partFile.writeText(json.encodeToString(snapshot))
-        if (snapshotFile.exists()) snapshotFile.delete()
-        partFile.renameTo(snapshotFile)
+        write(snapshotFile, json.encodeToString(snapshot))
+    }
+
+    private fun partOf(file: File) = File(file.parentFile, "${file.name}.part")
+
+    private fun write(file: File, text: String) {
+        partOf(file).writeText(text)
+        if (file.exists()) file.delete()
+        partOf(file).renameTo(file)
     }
 
     @Synchronized
@@ -180,7 +187,7 @@ class ActiveRouteStore(
 
     @Synchronized
     fun saveGroupWay(way: SavedGroupWay) {
-        runCatching { groupFile.writeText(json.encodeToString(way)) }
+        runCatching { write(groupFile, json.encodeToString(way)) }
     }
 
     @Synchronized
@@ -197,9 +204,9 @@ class ActiveRouteStore(
 
     @Synchronized
     fun clear() {
-        if (snapshotFile.exists()) snapshotFile.delete()
-        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
-        if (partFile.exists()) partFile.delete()
-        groupFile.delete()
+        for (file in listOf(snapshotFile, groupFile)) {
+            file.delete()
+            partOf(file).delete()
+        }
     }
 }
