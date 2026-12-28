@@ -75,13 +75,19 @@ class OfflineValhallaRouter(
     @OptIn(InternalCoroutinesApi::class)
     private suspend fun <T> interruptible(engine: ValhallaEngine, block: () -> T): T {
         val job = currentCoroutineContext().job
+        // dispose() does not wait for a hook that is already running, and a late interrupt would stop the next call.
+        val hookLock = Any()
+        var active = true
         val hook = job.invokeOnCompletion(onCancelling = true) { cause ->
-            if (cause is CancellationException) engine.interrupt()
+            synchronized(hookLock) {
+                if (active && cause is CancellationException) engine.interrupt()
+            }
         }
         return try {
             currentCoroutineContext().ensureActive()
             block()
         } finally {
+            synchronized(hookLock) { active = false }
             hook.dispose()
         }
     }
