@@ -222,7 +222,7 @@ For a rider in the ride:
 - `keys` has this member's own boxes, oldest first. A rider who joined later has only those from their first key on. The creator has no box for key 0, which their phone made.
 - `routeVersion` is 0 until there is a route. A higher number than the stored one means: get the route.
 - `items` leaves out check-ins from before this member's first key, which they could not open. Such a rider sees a check-in once its owner sends it again.
-- `leaderAwaySinceMs` is `null` while the leader counts as connected. Offer to take over 15 minutes after it, once the ride has started. **`null` can be out of date:** the room has no timers, so a leader who just goes silent causes no event until some request makes the room notice; then every connected rider gets `state`. So let a stopped rider try to take over at any time during the ride, and if it is too early, show the time from the 409 `LEADER_PRESENT`.
+- `leaderAwaySinceMs` is `null` while the leader counts as connected. Offer to take over 15 minutes after it, once the ride has started. **`null` can be out of date:** the room has no timers, so a leader who just goes silent causes no event until some request makes the room notice; then every connected rider gets `state`. So let a stopped rider try to take over at any time during the ride, and if it is too early, show the time from the 409 `LEADER_PRESENT`. If that is `null` too, the server heard from the leader less than 15 minutes ago, so say that the leader is still connected.
 
 ### Other events
 
