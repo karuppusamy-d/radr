@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">El grupo esperaría aquí.</string>
     <string name="group_regroup_twice">La ruta pasa por aquí más de una vez. Elige cuál.</string>
     <string name="group_regroup_off_route">Ese lugar no está en la ruta. Toca más cerca de ella.</string>
+    <string name="group_regroup_not_ahead">Un punto de reagrupamiento debe estar más adelante, entre el inicio y el final de la ruta.</string>
     <string name="group_regroup_note">Quienes llevan indicaciones lo ven debajo del próximo giro. Los puntos de reagrupamiento anteriores ya no cuentan.</string>
     <string name="group_regroup_set">Fijar %1$s</string>
     <string name="group_regroup_clear">Quitar el punto de reagrupamiento</string>

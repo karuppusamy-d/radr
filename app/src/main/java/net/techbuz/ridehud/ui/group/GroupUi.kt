@@ -7,6 +7,7 @@ import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.group.alongCm
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.share.OutgoingShare
 import net.techbuz.ridehud.data.share.SharedPoint
@@ -25,7 +26,8 @@ internal data class GroupUi(
     val showsInvite: Boolean = false,
     // While the leader chooses where the group waits.
     val regroup: RegroupDraft? = null,
-    val showsCheckIn: Boolean = false,
+    // The regroup stop that the check-in page was opened for, in centimetres along the line. It never becomes the page of another one.
+    val checkInAtCm: Int? = null,
     val create: CreateDraft? = null,
     val join: JoinDraft? = null,
     val away: GroupErrand? = null,
@@ -51,7 +53,7 @@ internal data class GroupUi(
             ride is GroupRideState.InRide -> when {
                 showsInvite && ride.inviteLink != null -> GroupScreen.INVITE
                 regroup != null && ride.isLeader && ride.regroup != null -> GroupScreen.REGROUP
-                showsCheckIn && ride.regroup?.active != null -> GroupScreen.CHECK_IN
+                checkInAtCm != null && checkInAtCm == ride.regroup?.active?.alongCm -> GroupScreen.CHECK_IN
                 else -> GroupScreen.RIDE
             }
             ride is GroupRideState.Asked -> GroupScreen.WAITING
@@ -73,8 +75,10 @@ internal data class RegroupDraft(
     // Places beside the line from the maps on this phone. Null while it looks for them.
     val places: List<RegroupStop>? = null,
     val isPicking: Boolean = false,
-    // What the last tap on the map hit. Null before one, and empty when it was not on the route.
+    // What the last tap on the map hit. Null before one, and empty when no regroup stop can be there.
     val picked: List<RegroupStop>? = null,
+    // It was on the route, but behind the leader or at one of the ends.
+    val isNotAhead: Boolean = false,
 ) {
     override fun toString(): String = "RegroupDraft"
 }

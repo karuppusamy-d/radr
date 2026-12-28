@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">Hier würde die Gruppe warten.</string>
     <string name="group_regroup_twice">Die Route führt hier mehrmals vorbei. Wähle, welches Mal du meinst.</string>
     <string name="group_regroup_off_route">Dieser Ort liegt nicht auf der Route. Tippe näher an die Route.</string>
+    <string name="group_regroup_not_ahead">Ein Sammelstopp muss vor dir liegen, zwischen Start und Ende der Route.</string>
     <string name="group_regroup_note">Wer mit Wegführung fährt, sieht ihn unter dem nächsten Abbiegehinweis. Sammelstopps davor zählen nicht mehr.</string>
     <string name="group_regroup_set">%1$s setzen</string>
     <string name="group_regroup_clear">Sammelstopp aufheben</string>

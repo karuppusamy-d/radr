@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">Il gruppo aspetterebbe qui.</string>
     <string name="group_regroup_twice">Il percorso passa di qui più di una volta. Scegli quale.</string>
     <string name="group_regroup_off_route">Quel luogo non è sul percorso. Tocca più vicino al tracciato.</string>
+    <string name="group_regroup_not_ahead">Un punto di raggruppamento deve essere davanti a te, tra l\'inizio e la fine del percorso.</string>
     <string name="group_regroup_note">Chi usa le indicazioni lo vede sotto la prossima svolta. I punti di raggruppamento precedenti non contano più.</string>
     <string name="group_regroup_set">Fissa %1$s</string>
     <string name="group_regroup_clear">Annulla il punto di raggruppamento</string>

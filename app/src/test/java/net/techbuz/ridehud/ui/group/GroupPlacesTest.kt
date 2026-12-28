@@ -39,6 +39,24 @@ class GroupPlacesTest {
         assertEquals("on the line, ahead, and in the order of the ride", listOf("toilets 8000" to 8_000, "fuel 12000" to 12_000), found.map { it.place.label to it.alongMeters.roundToInt() })
     }
 
+    // A stop there would not be stored.
+    @Test
+    fun `places at the start and at the end of the line are not offered`() {
+        val shared = sharedRoute(road(0 to 0, 0 to 30_000))
+        fun found(from: Double, vararg north: Int) = runBlocking {
+            val all = north.map { n ->
+                PlaceSearchResult(
+                    id = n.toLong(), name = "fuel $n", nameEn = null, category = "fuel", kind = "fuel", location = at(50, n).let { LatLon(it.latitude, it.longitude) },
+                    context = null, isGenericName = false, importance = 0.0, distanceMeters = 100.0, score = 0.0,
+                )
+            }
+            shared.stopsFrom(NearbyPlaces(nearest = { _, category, _, _ -> Result.success(all.filter { it.category == category }) }), from).map { it.place.label }
+        }
+        assertEquals(listOf("fuel 500"), found(0.0, -20, 0, 500))
+        assertEquals(listOf("fuel 29900"), found(29_000.0, 29_900, 30_000, 30_040))
+        assertEquals(emptyList<String>(), found(shared.line.lengthMeters, 30_000, 30_040))
+    }
+
     // One wrong tap there would send it to the whole group.
     @Test
     fun `home is not offered as a meeting point`() {

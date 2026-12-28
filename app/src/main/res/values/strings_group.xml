@@ -244,6 +244,7 @@
     <string name="group_regroup_tapped">The group would wait here.</string>
     <string name="group_regroup_twice">The route passes here more than once. Choose which time.</string>
     <string name="group_regroup_off_route">That place is not on the route. Tap closer to it.</string>
+    <string name="group_regroup_not_ahead">A regroup stop must be ahead of you, between the start and the end of the route.</string>
     <string name="group_regroup_note">Riders with directions see it under the next turn. Regroup stops before it no longer count.</string>
     <string name="group_regroup_set">Set %1$s</string>
     <string name="group_regroup_clear">Clear the regroup stop</string>

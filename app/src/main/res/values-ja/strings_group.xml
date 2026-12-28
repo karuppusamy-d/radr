@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">グループはここで待ちます。</string>
     <string name="group_regroup_twice">ルートはここを複数回通ります。どの回か選んでください。</string>
     <string name="group_regroup_off_route">その場所はルート上にありません。ルートの近くをタップしてください。</string>
+    <string name="group_regroup_not_ahead">合流地点は、現在地より先で、ルートの出発地と終点の間にある必要があります。</string>
     <string name="group_regroup_note">案内中のライダーには、次の曲がり角の下に表示されます。これより手前の合流地点は無効になります。</string>
     <string name="group_regroup_set">%1$sを設定</string>
     <string name="group_regroup_clear">合流地点を取り消す</string>

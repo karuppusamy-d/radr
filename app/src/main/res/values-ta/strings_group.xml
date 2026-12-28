@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">குழு இங்கே காத்திருக்கும்.</string>
     <string name="group_regroup_twice">வழித்தடம் இந்த இடத்தை ஒன்றுக்கு மேற்பட்ட முறை கடக்கிறது. எந்த முறை என்று தேர்வுசெய்யுங்கள்.</string>
     <string name="group_regroup_off_route">அந்த இடம் வழித்தடத்தில் இல்லை. வழித்தடத்திற்கு அருகில் தட்டுங்கள்.</string>
+    <string name="group_regroup_not_ahead">மீண்டும் கூடும் இடம் உங்களுக்கு முன்னால், வழித்தடத்தின் தொடக்கத்திற்கும் முடிவுக்கும் இடையில் இருக்க வேண்டும்.</string>
     <string name="group_regroup_note">வழிகாட்டுதலுடன் செல்லும் ரைடர்கள் இதை அடுத்த திருப்பத்தின் கீழே காண்பார்கள். இதற்கு முந்தைய கூடும் இடங்கள் இனி கணக்கில் இல்லை.</string>
     <string name="group_regroup_set">%1$s: அமை</string>
     <string name="group_regroup_clear">மீண்டும் கூடும் இடத்தை நீக்கு</string>

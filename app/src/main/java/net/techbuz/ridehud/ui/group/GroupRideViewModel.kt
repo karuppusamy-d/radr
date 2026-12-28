@@ -46,6 +46,8 @@ import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.cleanName
 import net.techbuz.ridehud.data.group.regroupStopAt
+import net.techbuz.ridehud.data.group.canRegroupAt
+import net.techbuz.ridehud.data.group.alongCm
 import net.techbuz.ridehud.data.group.regroupStopsNear
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.navigation.NearbyPlace
@@ -135,7 +137,7 @@ class GroupRideViewModel internal constructor(
                         showsInvite = it.showsInvite || created != null,
                         // Neither comes back by itself for another leader or another stop.
                         regroup = it.regroup?.takeIf { ride.isLeader && ride.regroup != null },
-                        showsCheckIn = it.showsCheckIn && ride.regroup?.active != null,
+                        checkInAtCm = it.checkInAtCm?.takeIf { cm -> cm == ride.regroup?.active?.alongCm },
                         // The question was whether to cancel the request.
                         asksToLeave = it.asksToLeave && before.ride !is GroupRideState.Asked,
                     )
@@ -151,7 +153,7 @@ class GroupRideViewModel internal constructor(
     private fun onEnding(ending: RideEnding, refusal: RideFailure?) {
         val now = _ui.value
         val isRefused = ending == RideEnding.REFUSED && (now.create?.isCreating == true || now.join?.isAsking == true)
-        _ui.update { it.copy(showsInvite = false, regroup = null, showsCheckIn = false, asksToLeave = false, failure = null) }
+        _ui.update { it.copy(showsInvite = false, regroup = null, checkInAtCm = null, asksToLeave = false, failure = null) }
         when {
             // Back to what the rider typed, which says why.
             isRefused -> {
@@ -272,7 +274,7 @@ class GroupRideViewModel internal constructor(
     // Opening and closing
 
     fun open() {
-        _ui.update { it.copy(away = null, showsInvite = false, regroup = null, showsCheckIn = false, failure = null) }
+        _ui.update { it.copy(away = null, showsInvite = false, regroup = null, checkInAtCm = null, failure = null) }
         openPage()
     }
 
@@ -282,7 +284,7 @@ class GroupRideViewModel internal constructor(
         when (now.screen) {
             GroupScreen.INVITE -> _ui.update { it.copy(showsInvite = false) }
             GroupScreen.REGROUP -> if (now.regroup?.isPicking == true) pickRegroup(false) else closeRegroup()
-            GroupScreen.CHECK_IN -> showCheckIn(false)
+            GroupScreen.CHECK_IN -> _ui.update { it.copy(checkInAtCm = null, failure = null) }
             GroupScreen.ENDED -> {
                 _ui.update { it.copy(isOpen = it.create != null) }
                 dismissEnding()
@@ -535,12 +537,13 @@ class GroupRideViewModel internal constructor(
 
     internal fun chooseRegroup(stop: RegroupStop) = changeRegroup { it.copy(chosen = stop) }
 
-    fun pickRegroup(isPicking: Boolean) = changeRegroup { it.copy(isPicking = isPicking, chosen = null, picked = null) }
+    fun pickRegroup(isPicking: Boolean) = changeRegroup { it.copy(isPicking = isPicking, chosen = null, picked = null, isNotAhead = false) }
 
-    fun tapRegroup(point: GeoPoint, name: String?) {
+    fun tapRegroup(point: GeoPoint, name: String?, fromMeters: Double?) {
         val shared = ((_ui.value.ride as? GroupRideState.InRide)?.route as? GroupRouteState.Ready)?.shared ?: return
         val near = shared.regroupStopsNear(point, name)
-        changeRegroup { it.copy(picked = near, chosen = near.singleOrNull()) }
+        val ahead = near.filter { shared.canRegroupAt(it) && it.alongMeters >= (fromMeters ?: 0.0) - AT_STOP_METERS }
+        changeRegroup { it.copy(picked = ahead, chosen = ahead.singleOrNull(), isNotAhead = near.isNotEmpty() && ahead.isEmpty()) }
     }
 
     fun setRegroup() {
@@ -550,7 +553,7 @@ class GroupRideViewModel internal constructor(
 
     internal fun clearRegroup(stop: RegroupStop) = keep({ rides.clearRegroupStop(stop) }, ::closeRegroup)
 
-    fun showCheckIn(shows: Boolean) = _ui.update { it.copy(showsCheckIn = shows, failure = null) }
+    internal fun showCheckIn(stop: RegroupStop) = _ui.update { it.copy(checkInAtCm = stop.alongCm, failure = null) }
 
     internal fun checkIn(stop: RegroupStop) = keep({ rides.checkIn(stop) })
 
@@ -712,11 +715,12 @@ private const val MAX_REGROUP_PLACES = 8
 
 // The first ones after [fromMeters], because a search along the whole line would fill up with places behind the leader.
 internal suspend fun SharedRoute.stopsFrom(places: NearbyPlaces, fromMeters: Double): List<RegroupStop> = withContext(Dispatchers.Default) {
-    val from = fromMeters.coerceIn(0.0, line.lengthMeters)
+    // The rest of a line is never shorter than a metre.
+    val from = fromMeters.coerceIn(0.0, (line.lengthMeters - 1).coerceAtLeast(0.0))
     val ahead = line.after(from)
     REGROUP_PLACES.flatMap { places.findAlong(it, ahead).getOrDefault(emptyList()) }
         .mapNotNull { found -> found.offset?.takeIf { it.offMeters <= MAX_OFF_LINE_METERS }?.let { regroupStopAt(from + it.alongMeters, found.place.title) } }
-        .sortedBy { it.alongMeters }.take(MAX_REGROUP_PLACES)
+        .filter(::canRegroupAt).sortedBy { it.alongMeters }.take(MAX_REGROUP_PLACES)
 }
 
 // Whole characters, so that an emoji at the end is not cut in half.

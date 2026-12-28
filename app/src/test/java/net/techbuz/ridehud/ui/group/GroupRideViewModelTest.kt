@@ -1188,18 +1188,74 @@ class GroupRideViewModelTest {
         setOffWith(Screens("Joel"))
         nila.model.openRegroup(null)
         nila.model.pickRegroup(true)
-        nila.model.tapRegroup(GeoPoint(13.05, 80.01), "Far Road")
+        nila.model.tapRegroup(GeoPoint(13.05, 80.01), "Far Road", null)
         assertEquals(emptyList<Any>(), nila.ui.regroup?.picked)
         assertNull(nila.ui.regroup?.chosen)
-        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), "Ridge Road")
+        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), "Ridge Road", null)
         assertEquals("Ridge Road", nila.ui.regroup?.chosen?.place?.label)
         nila.model.back()
         assertEquals("back to the list, and nothing stays chosen", GroupScreen.REGROUP to null, nila.screen to nila.ui.regroup?.chosen)
         nila.model.pickRegroup(true)
-        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), null)
+        nila.model.tapRegroup(GeoPoint(13.05, 80.0005), null, null)
         nila.model.setRegroup()
         assertEquals(GroupScreen.RIDE, nila.screen)
         assertEquals("", nila.waitsAt)
+    }
+
+    @Test
+    fun `a place behind the leader or at an end of the route is not taken`() = ridesTest {
+        setOffWith(Screens("Joel"))
+        nila.model.openRegroup(null)
+        nila.model.pickRegroup(true)
+        fun tap(latitude: Double, from: Double?) = nila.model.tapRegroup(GeoPoint(latitude, 80.0), null, from).let { checkNotNull(nila.ui.regroup) }
+        for ((latitude, from) in listOf(13.0 to null, 12.9995 to null, 13.2 to null, 13.05 to 6_000.0)) {
+            val draft = tap(latitude, from)
+            assertEquals("$latitude", emptyList<Any>() to true, draft.picked to draft.isNotAhead)
+            assertNull(draft.chosen)
+        }
+        assertEquals("beside the leader", 1, tap(13.05, 5_580.0).picked?.size)
+        assertFalse(checkNotNull(nila.ui.regroup).isNotAhead)
+
+        // Should one come through all the same, the page stays and says that it did not work.
+        nila.model.chooseRegroup(RegroupStop(RouteStop(GeoPoint(13.0, 80.0), "Town Gate"), 0.0))
+        nila.model.setRegroup()
+        party.settle()
+        assertEquals(GroupScreen.REGROUP, nila.screen)
+        assertEquals(RideFailure.Failed(mayRepeat = false), nila.ui.failure)
+    }
+
+    @Test
+    fun `the check-in page never becomes the page of the next stop`() = ridesTest {
+        val joel = Screens("Joel")
+        setOffWith(joel)
+        suspend fun set(from: Double) {
+            nila.model.openRegroup(from)
+            nila.model.chooseRegroup(checkNotNull(nila.ui.regroup?.places).single())
+            nila.model.setRegroup()
+            party.later(1_000)
+        }
+        set(1_000.0)
+        val fuel = checkNotNull(joel.phone.inRide.regroup?.active)
+        for (screens in listOf(nila, joel)) screens.model.showCheckIn(fuel)
+        for (screens in listOf(joel, nila)) {
+            screens.model.checkIn(fuel)
+            party.later(1_000)
+        }
+        for (screens in listOf(nila, joel)) {
+            assertEquals("Hill Cafe", screens.waitsAt)
+            assertEquals("the group page says that everyone has checked in", GroupScreen.RIDE to "Fuel", screens.screen to screens.phone.inRide.regroup?.everyoneAt?.place?.label)
+        }
+        // A tap that comes too late is still about the stop that the rider saw.
+        joel.model.checkIn(fuel)
+        party.later(1_000)
+        assertEquals(emptySet<Int>(), joel.phone.inRide.regroup?.checkedIn?.keys)
+
+        joel.model.showCheckIn(checkNotNull(joel.phone.inRide.regroup?.active))
+        set(3_000.0)
+        assertEquals("another stop comes first now", "Fuel" to GroupScreen.RIDE, joel.waitsAt to joel.screen)
+        nila.model.clearRegroup(checkNotNull(nila.phone.inRide.regroup?.active))
+        party.later(1_000)
+        assertEquals("and the page does not come back with its stop", "Hill Cafe" to GroupScreen.RIDE, joel.waitsAt to joel.screen)
     }
 
     @Test
@@ -1225,7 +1281,7 @@ class GroupRideViewModelTest {
     fun `the check-in page ends with the stop and does not come back for another one`() = ridesTest {
         val joel = Screens("Joel")
         setOffWith(joel)
-        joel.model.showCheckIn(true)
+        joel.model.showCheckIn(checkNotNull(joel.phone.inRide.regroup?.active))
         assertEquals(GroupScreen.CHECK_IN, joel.screen)
         for (screens in listOf(joel, nila)) {
             screens.model.checkIn(checkNotNull(screens.phone.inRide.regroup?.active))
@@ -1257,7 +1313,7 @@ class GroupRideViewModelTest {
     fun `the lock closes the pages of a stop, and no halt opens them`() = ridesTest {
         val joel = Screens("Joel")
         setOffWith(joel)
-        for (open in listOf({ nila.model.openRegroup(null) }, { nila.model.showCheckIn(true) })) {
+        for (open in listOf({ nila.model.openRegroup(null) }, { nila.model.showCheckIn(checkNotNull(nila.phone.inRide.regroup?.active)) })) {
             open()
             nila.setOff()
             assertEquals(GroupScreen.NONE, nila.screen)

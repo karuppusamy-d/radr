@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">समूह यहाँ रुककर इंतज़ार करेगा।</string>
     <string name="group_regroup_twice">रूट यहाँ से एक से ज़्यादा बार गुज़रता है। चुनें कि कौन सी बार।</string>
     <string name="group_regroup_off_route">यह जगह रूट पर नहीं है। रूट के और पास टैप करें।</string>
+    <string name="group_regroup_not_ahead">इकट्ठा होने की जगह आपके आगे, रूट की शुरुआत और अंत के बीच होनी चाहिए।</string>
     <string name="group_regroup_note">दिशा-निर्देश लेकर चल रहे राइडर इसे अगले मोड़ के नीचे देखते हैं। इससे पहले की इकट्ठा होने की जगहें अब नहीं गिनी जातीं।</string>
     <string name="group_regroup_set">%1$s तय करें</string>
     <string name="group_regroup_clear">इकट्ठा होने की जगह हटाएँ</string>

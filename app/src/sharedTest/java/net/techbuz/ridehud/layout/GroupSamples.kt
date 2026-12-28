@@ -23,6 +23,7 @@ import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.group.alongCm
 import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
@@ -52,6 +53,7 @@ internal object GroupSamples {
         line.copy(routeId = "group-1-ab", destinationLabel = lake.label, stops = listOf(cafe), totalDistanceMeters = 24_300), gate, listOf(cafeStop), 1, Bytes.copyFrom(ByteArray(32)),
     )
     val fuel = shared.regroupStopAt(cafeStop.alongMeters + 300, "Fuel station, Ridge Road")
+    private val pump = shared.regroupStopAt(100.0, "Fuel station, Old Mill Road")
     val trip = SharedTrip(lake, gate, listOf(cafe), RiderProfile.MOTORCYCLE, RideStyle.BALANCED, RouteAvoid(), emptySet())
     val gaps = LineMapGaps.along(line.geometry) { false }
     val regions = BundledRegionCatalog.catalog.regions
@@ -137,17 +139,18 @@ internal object GroupSamples {
         ride("riding: leader away, moving", leaderAway.copy(route = GroupRouteState.NeedsUpdate), phone.copy(isMoving = true))
         ride("riding: route damaged", riding.copy(route = GroupRouteState.Damaged))
         page("riding: maps missing", none.copy(ride = leaderAway.copy(takeOverAtMs = null), routeGaps = gaps))
-        ride("riding: regroup stop", riding.copy(regroup = regroup.copy(everyoneAt = fuel)), phone.copy(line = LinePlace(-1_000.0, isOnLine = true), position = line.geometry[0]))
-        ride("riding: at the regroup stop", waiting.copy(regroup = regroup.copy(isChangeWaiting = true), link = RideLink.WAITING))
+        ride("riding: regroup stop", riding.copy(regroup = regroup.copy(everyoneAt = pump, checkedIn = mapOf(1 to NOW - 60_000), isChangeWaiting = true), link = RideLink.WAITING), phone.copy(line = LinePlace(-1_000.0, isOnLine = true), position = line.geometry[0]))
+        ride("riding: at the regroup stop", waiting.copy(regroup = regroup))
         page("regroup", setting.copy(regroup = setting.regroup?.copy(chosen = fuel)), phone.copy(line = LinePlace(-2_400.0, isOnLine = true)))
         page("regroup: place not known", setting.copy(regroup = RegroupDraft(), failure = RideFailure.StorageFailed))
         page("regroup: moving", setting, phone.copy(isMoving = true))
         page("regroup: map", setting.copy(regroup = RegroupDraft(isPicking = true)))
         page("regroup: not on the route", setting.copy(regroup = RegroupDraft(isPicking = true, picked = emptyList())))
+        page("regroup: not ahead", setting.copy(regroup = RegroupDraft(isPicking = true, picked = emptyList(), isNotAhead = true)))
         page("regroup: on the map", setting.copy(regroup = RegroupDraft(isPicking = true, picked = listOf(fuel), chosen = fuel)))
         page("regroup: twice", setting.copy(regroup = RegroupDraft(isPicking = true, picked = listOf(fuel, cafeStop), chosen = fuel)))
-        page("check-in", none.copy(ride = waiting, showsCheckIn = true), phone.copy(line = LinePlace(cafeStop.alongMeters, isOnLine = true)))
-        page("check-in: not sent", none.copy(ride = waiting.copy(regroup = regroup.copy(checkedIn = mapOf(0 to NOW - 240_000, 2 to NOW), isCheckInWaiting = true), link = RideLink.WAITING), showsCheckIn = true))
+        page("check-in", none.copy(ride = waiting, checkInAtCm = cafeStop.alongCm), phone.copy(line = LinePlace(cafeStop.alongMeters, isOnLine = true)))
+        page("check-in: not sent", none.copy(ride = waiting.copy(regroup = regroup.copy(checkedIn = mapOf(0 to NOW - 240_000, 2 to NOW), isCheckInWaiting = true), link = RideLink.WAITING), checkInAtCm = cafeStop.alongCm))
         page("leave: leader on the way", none.copy(ride = riding, isOpen = false, asksToLeave = true), phone.copy(directionsRouteId = "group-1-ab"))
         page("leave: leader, sending", none.copy(ride = riding, isOpen = false, asksToLeave = true, isBusy = true))
         page("leave: leader without a sweep, moving", none.copy(ride = riding.copy(riders = listOf(asha, joel)), isOpen = false, asksToLeave = true), phone.copy(isMoving = true))

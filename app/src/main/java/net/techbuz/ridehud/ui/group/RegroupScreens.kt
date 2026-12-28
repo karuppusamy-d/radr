@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.alongCm
+import net.techbuz.ridehud.data.group.canRegroupAt
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -66,7 +68,6 @@ private const val AT_STOP_RADIUS_METERS = 500
 @Composable
 internal fun RegroupPart(ride: GroupRideState.InRide, phone: GroupPhone, actions: GroupActions) {
     val regroup = ride.regroup ?: return
-    val context = LocalContext.current
     regroup.everyoneAt?.let { Text(stringResource(R.string.group_checkin_everyone, placeName(it.place)), style = MaterialTheme.typography.bodyLarge) }
     val stop = regroup.active ?: return
     val open = stringResource(R.string.group_cd_checkins)
@@ -76,16 +77,16 @@ internal fun RegroupPart(ride: GroupRideState.InRide, phone: GroupPhone, actions
             subtitle = listOfNotNull(
                 phone.line?.metersTo(stop)?.let { ahead(it, phone) },
                 checkedInText(ride, regroup),
-                stringResource(R.string.group_regroup_later).takeIf { regroup.isChangeWaiting && ride.link != RideLink.ONLINE },
+                stringResource(R.string.group_regroup_later).takeIf { (regroup.isChangeWaiting || regroup.isCheckInWaiting) && ride.link != RideLink.ONLINE },
             ).joinToString("\n"),
             leadingIcon = RideHudIcons.Flag,
             modifier = Modifier.semantics {
                 onClick(open) {
-                    actions.onShowCheckIn(true)
+                    actions.onShowCheckIn(stop)
                     true
                 }
             },
-            onClick = { actions.onShowCheckIn(true) },
+            onClick = { actions.onShowCheckIn(stop) },
         )
     }
     if (distanceTo(stop, phone)?.let { it <= AT_STOP_RADIUS_METERS } == true) CheckInButton(ride, regroup, stop, phone, actions)
@@ -99,14 +100,20 @@ private fun checkedInText(ride: GroupRideState.InRide, regroup: GroupRegroup): S
     return stringResource(R.string.group_checkin_count, RideHudFormat.formatInt(regroup.checkedIn.size, locale), RideHudFormat.formatInt(ride.onTheWay.size, locale))
 }
 
+// Null for a stop that is behind the rider, because its distance helps nobody.
 @Composable
-private fun ahead(meters: Int, phone: GroupPhone): String =
-    if (meters < AT_STOP_METERS) stringResource(R.string.group_regroup_here) else stringResource(R.string.group_regroup_ahead, RideHudFormat.distance(LocalContext.current, meters, phone.units))
+private fun ahead(meters: Int, phone: GroupPhone): String? = when {
+    meters < -AT_STOP_METERS -> null
+    meters < AT_STOP_METERS -> stringResource(R.string.group_regroup_here)
+    else -> stringResource(R.string.group_regroup_ahead, RideHudFormat.distance(LocalContext.current, meters, phone.units))
+}
 
 // Without directions the phone may not know where on the line the leader is, and then the start says more than nothing.
 @Composable
-private fun whereOnRoute(stop: RegroupStop, phone: GroupPhone): String = phone.line?.metersTo(stop)?.let { ahead(it, phone) }
-    ?: stringResource(R.string.group_regroup_from_start, RideHudFormat.distance(LocalContext.current, stop.alongMeters.roundToInt(), phone.units))
+private fun whereOnRoute(stop: RegroupStop, phone: GroupPhone): String? {
+    val meters = phone.line?.metersTo(stop) ?: return stringResource(R.string.group_regroup_from_start, RideHudFormat.distance(LocalContext.current, stop.alongMeters.roundToInt(), phone.units))
+    return ahead(meters, phone)
+}
 
 private fun distanceTo(stop: RegroupStop, phone: GroupPhone): Int? = phone.position?.let { ReplayNavigationEngine.haversineMeters(it, stop.place.point).roundToInt() }
 
@@ -121,13 +128,15 @@ internal fun RegroupScreen(ride: GroupRideState.InRide, ui: GroupUi, phone: Grou
     if (draft.isPicking) return PickOnMap(shared, ui, draft, phone, actions, contentPadding, routeMap)
     val active = regroup.active
     val stops = (listOfNotNull(active) + regroup.stops + shared.regroupStops + draft.places.orEmpty()).distinctBy { it.alongCm }
-        .filter { stop -> stop == active || (phone.line?.metersTo(stop) ?: 0) >= -AT_STOP_METERS }.sortedBy { it.alongMeters }
+        .filter { stop -> stop == active || (shared.canRegroupAt(stop) && (phone.line?.metersTo(stop) ?: 0) >= -AT_STOP_METERS) }.sortedBy { it.alongMeters }
     SavedPage(title, actions.onBack, contentPadding) {
         ui.failure?.let { GroupNote(it.text(LocalContext.current), RideHudIcons.Alert, isWarning = true) }
         SurfaceGroup {
-            for (stop in stops) {
-                StopRow(stop, isActive = stop.alongCm == active?.alongCm, isChosen = stop.alongCm == draft.chosen?.alongCm, phone, actions)
-                GroupDivider()
+            Column(Modifier.selectableGroup()) {
+                for (stop in stops) {
+                    StopRow(stop, isActive = stop.alongCm == active?.alongCm, isChosen = stop.alongCm == draft.chosen?.alongCm, phone, actions)
+                    GroupDivider()
+                }
             }
             if (draft.places == null) {
                 GroupProgress(stringResource(R.string.group_meeting_point_searching))
@@ -170,7 +179,7 @@ private fun PickOnMap(shared: SharedRoute, ui: GroupUi, draft: RegroupDraft, pho
                 title = { Text(stringResource(R.string.group_regroup_pick), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
             )
-            routeMap(shared, MapPick(draft.chosen?.place?.point, actions.onMapTap), Modifier.fillMaxWidth().weight(1f))
+            routeMap(shared, MapPick(draft.chosen?.place?.point) { point, name -> actions.onMapTap(point, name, phone.line?.onLineMeters) }, Modifier.fillMaxWidth().weight(1f))
             Column(
                 Modifier.fillMaxWidth().heightIn(max = half).verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = contentPadding.calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -181,6 +190,7 @@ private fun PickOnMap(shared: SharedRoute, ui: GroupUi, draft: RegroupDraft, pho
                     stringResource(
                         when {
                             draft.picked == null -> R.string.group_regroup_tap
+                            draft.isNotAhead -> R.string.group_regroup_not_ahead
                             draft.picked.isEmpty() -> R.string.group_regroup_off_route
                             draft.picked.size == 1 -> R.string.group_regroup_tapped
                             else -> R.string.group_regroup_twice
@@ -191,9 +201,11 @@ private fun PickOnMap(shared: SharedRoute, ui: GroupUi, draft: RegroupDraft, pho
                 )
                 if (!draft.picked.isNullOrEmpty()) {
                     SurfaceGroup {
-                        draft.picked.forEachIndexed { i, stop ->
-                            if (i > 0) GroupDivider()
-                            StopRow(stop, isActive = false, isChosen = stop.alongCm == draft.chosen?.alongCm, phone, actions)
+                        Column(Modifier.selectableGroup()) {
+                            draft.picked.forEachIndexed { i, stop ->
+                                if (i > 0) GroupDivider()
+                                StopRow(stop, isActive = false, isChosen = stop.alongCm == draft.chosen?.alongCm, phone, actions)
+                            }
                         }
                     }
                 }
@@ -214,7 +226,7 @@ internal fun CheckInScreen(ride: GroupRideState.InRide, ui: GroupUi, phone: Grou
         ConnectionNote(ride.link, actions)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(checkedInText(ride, regroup), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            phone.line?.metersTo(stop)?.let { Text(ahead(it, phone), style = MaterialTheme.typography.bodyLarge) }
+            phone.line?.metersTo(stop)?.let { ahead(it, phone) }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         }
         CheckInButton(ride, regroup, stop, phone, actions)
         SurfaceGroup {

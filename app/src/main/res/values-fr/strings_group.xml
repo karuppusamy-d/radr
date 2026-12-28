@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">Le groupe attendrait ici.</string>
     <string name="group_regroup_twice">L\'itinéraire passe ici plusieurs fois. Choisissez quel passage.</string>
     <string name="group_regroup_off_route">Ce lieu n\'est pas sur l\'itinéraire. Touchez plus près du tracé.</string>
+    <string name="group_regroup_not_ahead">Un point de regroupement doit être devant vous, entre le début et la fin de l\'itinéraire.</string>
     <string name="group_regroup_note">Les participants guidés le voient sous le prochain virage. Les points de regroupement situés avant ne comptent plus.</string>
     <string name="group_regroup_set">Fixer %1$s</string>
     <string name="group_regroup_clear">Annuler le point de regroupement</string>

@@ -242,6 +242,7 @@
     <string name="group_regroup_tapped">De groep zou hier wachten.</string>
     <string name="group_regroup_twice">De route komt hier vaker langs. Kies welke keer.</string>
     <string name="group_regroup_off_route">Die plaats ligt niet op de route. Tik dichter bij de route.</string>
+    <string name="group_regroup_not_ahead">Een hergroepeerstop moet voor je liggen, tussen het begin en het einde van de route.</string>
     <string name="group_regroup_note">Rijders met navigatie zien hem onder de volgende afslag. Hergroepeerstops ervoor tellen niet meer.</string>
     <string name="group_regroup_set">%1$s instellen</string>
     <string name="group_regroup_clear">Hergroepeerstop wissen</string>

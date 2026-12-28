@@ -72,7 +72,7 @@ While the directions follow the shared route, one line stands under the turn car
 | It is less than 50 m away, up to 50 m behind the rider, or the phone does not know the distance | "Regroup at Hill Cafe" |
 | No stop is left | "Group ride, 6 riders" |
 
-A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop. The line names no rider and never tells anyone that they are behind.
+A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop, or goes to a stop the rider has added before it is back on the line. The line names no rider and never tells anyone that they are behind.
 
 The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. The dim view, the locked view, the notification and the watch show nothing of it.
 
@@ -80,11 +80,11 @@ The turn card comes first and is measured without the line, so nothing about the
 
 [`RegroupScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/RegroupScreens.kt) has the parts, and the rules for [pages while moving](group-rides-screens.md#while-moving) hold for them: the lock closes them, nobody sees a list or a name while it is on, and they do not open again at the next halt. No page opens by itself for a regroup stop or a check-in.
 
-- **The group page** shows the active stop, how far it is and how many have checked in, and leads to the check-in page. The leader also has the button Regroup stop, once the ride has started.
-- **Regroup stop**, for a leader who has stopped, offers the stops of the trip, up to 8 fuel stations, toilets and water points within 100 m of the line from the maps on this phone, and Pick on the map. Only what is ahead of the leader is offered, with its distance. When the phone does not know where on the line the leader is, it says how far each place is from the start. A tap on the map counts within 100 m of the line. Where the line passes twice, the leader chooses which time.
-- **The check-in page** lists who has checked in, with the time, and who is "not checked in yet". Riders who have arrived are left out, because nobody waits for them. The button "I am here" is there for everyone who has not checked in, and also on the group page within 500 m of the stop. Further away the phone asks once more, but it never refuses: its position can be old, and a rider without one can check in too.
+- **The group page** shows the active stop, how far it is ahead and how many have checked in, and leads to the check-in page. The leader also has the button Regroup stop, once the ride has started.
+- **Regroup stop**, for a leader who has stopped, offers the stops of the trip, up to 8 fuel stations, toilets and water points within 100 m of the line from the maps on this phone, and Pick on the map. Only what is ahead of the leader is offered, with its distance, and neither the start nor the end of the route. When the phone does not know where on the line the leader is, it says how far each place is from the start. A tap on the map counts within 100 m of the line. Where the line passes twice, the leader chooses which time.
+- **The check-in page** belongs to the stop it was opened for. When the group no longer waits there it closes to the group page, which says so when everyone has checked in, and a tap never checks in at the next stop. It lists who has checked in, with the time, and who is "not checked in yet". Riders who have arrived are left out, because nobody waits for them. The button "I am here" is there for everyone who has not checked in, and also on the group page within 500 m of the stop. Further away the phone asks once more, but it never refuses: its position can be old, and a rider without one can check in too.
 
-A stop or a check-in without a signal counts at once on the phone that made it, and says "Will be sent later".
+A stop that is behind the rider has no distance on these pages. A stop or a check-in without a signal counts at once on the phone that made it, and says "Will be sent later".
 
 **Decided differently from the prototype.** It says "4 of 6 are here", "Here since 09:51" and "Not here yet". The app says "have checked in", "Checked in at 09:51" and "Not checked in yet", because the phone knows only who has tapped the button and not who is there.
 
