@@ -24,6 +24,9 @@ enum class ProFeature {
     THEME_STUDIO,
     TRIP_TEMPLATES,
     CLOUD_SYNC,
+
+    // Joining is free. The server checks this when a ride is created.
+    GROUP_RIDE_LEADING,
 }
 
 data class EntitlementState(
@@ -51,6 +54,7 @@ data class EntitlementState(
             ProFeature.ONLINE_STADIA_ROUTING,
             ProFeature.ONLINE_STADIA_SEARCH,
             ProFeature.CLOUD_SYNC,
+            ProFeature.GROUP_RIDE_LEADING,
             -> false
         }
 

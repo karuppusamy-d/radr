@@ -1,0 +1,207 @@
+package net.techbuz.ridehud.data.group
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import net.techbuz.ridehud.core.protocol.ManeuverModifier
+import net.techbuz.ridehud.core.protocol.ManeuverType
+import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.data.account.InvalidSessionException
+import net.techbuz.ridehud.data.entitlement.DistributionChannel
+import net.techbuz.ridehud.data.entitlement.EntitlementState
+import net.techbuz.ridehud.data.entitlement.RideHudTier
+import net.techbuz.ridehud.data.map.online.NetworkState
+import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
+import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
+import net.techbuz.ridehud.data.navigation.FallbackRoutingProvider
+import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.NavigationRoute
+import net.techbuz.ridehud.domain.navigation.RouteAvoid
+import net.techbuz.ridehud.domain.navigation.RouteManeuver
+import net.techbuz.ridehud.domain.navigation.RouteSource
+import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.domain.navigation.RoutingProvider
+import net.techbuz.ridehud.offline.valhalla.RideStyle
+import java.io.File
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
+import kotlin.random.Random
+
+internal val TOWN = RouteStop(GeoPoint(13.0, 80.0), "Town Gate")
+internal val CAFE = RouteStop(GeoPoint(13.1, 80.0), "Hill Cafe")
+internal val LAKE = RouteStop(GeoPoint(13.2, 80.0), "Lake View")
+internal val HILLS = SharedTrip(LAKE, TOWN, listOf(CAFE), RiderProfile.MOTORCYCLE, RideStyle.BALANCED, RouteAvoid(), emptySet())
+
+// Straight lines, as if the phone had planned them.
+internal object StraightRouter : RoutingProvider {
+    override suspend fun computeRoute(
+        origin: GeoPoint,
+        destination: GeoPoint,
+        destinationLabel: String,
+        profile: RiderProfile,
+        originHeadingDegrees: Double?,
+        rideStyle: RideStyle,
+        stops: List<RouteStop>,
+        avoid: RouteAvoid,
+    ): Result<NavigationRoute> {
+        val places = stops + RouteStop(destination, destinationLabel)
+        val turns = places.mapIndexed { i, place -> RouteManeuver("a$i", ManeuverType.ARRIVE, ManeuverModifier.NONE, place.label, place.point, 0) }
+        return Result.success(NavigationRoute("r", destinationLabel, profile, 22_000, listOf(origin) + places.map { it.point }, turns, stops = stops, source = RouteSource.PHONE))
+    }
+}
+
+// One server and some phones under the clock of a test.
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class RideParty(private val test: TestScope, private val folder: File) {
+    val serverNowMs get() = 1_798_000_000_000 + test.currentTime
+    val server = FakeRideServer { serverNowMs }
+
+    fun phone(name: String, account: String = name) = TestPhone(name, account)
+
+    fun settle() = test.runCurrent()
+
+    fun later(ms: Long) {
+        test.advanceTimeBy(ms)
+        settle()
+    }
+
+    // A phone with its own storage, clock and signal. [rides] is the app; a restart replaces it and keeps the rest.
+    inner class TestPhone(val name: String, account: String) {
+        val radio = FakeRadio(server)
+        val keystore = MemoryKeystore()
+        val dir = File(folder, "$name-${GroupRideStore.DIR_NAME}")
+        val accounts = MutableStateFlow<RideAccount?>(RideAccount(account, hasSession = true))
+        val isActive = MutableStateFlow(true)
+        val network = MutableStateFlow(NetworkState(online = true))
+        val clock = TestTime()
+        var isSubscriber = true
+        var beforeHeaders: suspend () -> Unit = {}
+        private val dispatcher = StandardTestDispatcher(test.testScheduler)
+        private lateinit var app: CoroutineScope
+        lateinit var rides: GroupRideRepository
+            private set
+
+        init {
+            start()
+        }
+
+        private fun headers(receipt: String?) = BackendProxyAuthProvider {
+            beforeHeaders()
+            val account = accounts.value?.takeIf { it.hasSession } ?: throw InvalidSessionException()
+            BackendProxyAuthHeaders(bearerToken = account.subject, playPurchaseToken = receipt)
+        }
+
+        fun store() = GroupRideStore(dir, keystore, dispatcher)
+
+        fun start() {
+            app = CoroutineScope(dispatcher + Job(test.backgroundScope.coroutineContext.job))
+            val access = EntitlementState(RideHudTier.PRO_SUBSCRIPTION, DistributionChannel.PLAY, billingAvailable = true)
+            rides = GroupRideRepository(
+                server = RideServerClient("https://proxy.test", headers(null), headers("receipt"), radio.calls, radio) { network.value.online },
+                store = store(),
+                planner = SharedRoutePlanner(FallbackRoutingProvider(null, StraightRouter, StraightRouter) { access }, dispatcher) { true },
+                accounts = accounts, isActive = isActive, network = network, mayLead = { isSubscriber },
+                scope = app, time = clock, random = Random(1), background = dispatcher,
+            )
+            settle()
+        }
+
+        fun kill() {
+            app.cancel()
+            radio.sockets.toList().forEach { it.broken() }
+            settle()
+        }
+
+        fun restart() {
+            kill()
+            start()
+        }
+
+        fun loseSignal() {
+            radio.hasSignal = false
+            network.value = NetworkState(online = false)
+            settle()
+        }
+
+        fun findSignal() {
+            radio.hasSignal = true
+            network.value = NetworkState(online = true)
+            settle()
+        }
+
+        fun signIn(other: String?) {
+            accounts.value = other?.let { RideAccount(it, hasSession = true) }
+            settle()
+        }
+
+        val state get() = rides.state.also { settle() }.value
+        val inRide get() = state as GroupRideState.InRide
+        val ending get() = (state as GroupRideState.None).ending
+        val socket get() = radio.sockets.single()
+
+        suspend fun stored(): GroupRide? = (store().load() as? StoredRide.Loaded)?.ride
+
+        suspend fun lead(): String {
+            rides.create((rides.plan(HILLS) as RidePlan.Ready).ride, "Sunday hills", name).isDone()
+            settle()
+            return checkNotNull(inRide.inviteLink)
+        }
+
+        suspend fun ask(link: String) {
+            rides.join((rides.preview(link) as RideResult.Done).value, name).isDone()
+            settle()
+        }
+
+        suspend fun letIn(vararg guests: TestPhone): TestPhone {
+            for (guest in guests) {
+                guest.ask(checkNotNull(inRide.inviteLink))
+                rides.accept(inRide.guests.single { it.name == guest.name }.number).isDone()
+                settle()
+            }
+            return this
+        }
+
+        fun number(name: String) = inRide.riders.single { it.name == name }.number
+
+        // For what the wall clock and a restart of the phone do to the time.
+        inner class TestTime : RideTime {
+            var wallOffsetMs = 0L
+            var bootedAtMs = -1_000_000L
+            override var boot = 1
+            override val wallMs get() = serverNowMs + wallOffsetMs
+            override val elapsedMs get() = test.currentTime - bootedAtMs
+        }
+    }
+}
+
+internal fun RideResult<*>.isDone() = check(this is RideResult.Done) { "Failed: ${(this as RideResult.Failed).why}" }
+
+internal val RideResult<*>.why get() = (this as RideResult.Failed).why
+
+internal class MemoryKeystore : RideStoreCipher {
+    private var key: RideSecret? = null
+    var failure: Exception? = null
+    private val context = RideContext(RideId.random(), RidePurpose.ROUTE)
+
+    override fun encrypt(content: ByteArray): ByteArray {
+        failure?.let { throw it }
+        return RideCrypto.seal(key ?: RideSecret.randomKey().also { key = it }, context, content)
+    }
+
+    override fun decrypt(sealed: ByteArray): ByteArray {
+        failure?.let { throw it }
+        return RideCrypto.open(key ?: throw UnrecoverableKeyException(), context, sealed) ?: throw ProviderException()
+    }
+
+    override fun deleteKey() {
+        key = null
+    }
+}

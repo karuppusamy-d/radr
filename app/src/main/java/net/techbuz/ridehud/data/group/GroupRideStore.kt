@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import net.techbuz.ridehud.core.protocol.SidecarJson
 import java.io.File
 import java.io.FileOutputStream
@@ -59,6 +60,7 @@ internal class GroupRideStore(
 
     private val mutex = Mutex()
     private val rideFile = File(dir, RIDE_FILE)
+    private val errandsFile = File(dir, ERRANDS_FILE)
 
     suspend fun load(): StoredRide = locked {
         if (!rideFile.exists()) return@locked StoredRide.None
@@ -95,7 +97,7 @@ internal class GroupRideStore(
                 writeAtomically(routeFile, route)
             }
             writeAtomically(rideFile, sealed)
-            setOfNotNull(rideFile, routeFile)
+            setOfNotNull(rideFile, routeFile, errandsFile)
         }
         if (kept == null) newRoute?.delete() else dir.listFiles()?.forEach { if (it !in kept) it.delete() }
         kept != null
@@ -104,7 +106,27 @@ internal class GroupRideStore(
     // Without its key a file is unreadable, even if the phone's storage still holds the old blocks.
     suspend fun delete(): Boolean = locked {
         val keyDeleted = attempt { cipher.deleteKey() } != null
-        dir.deleteRecursively() && keyDeleted
+        val filesDeleted = dir.listFiles().orEmpty().filter { it != errandsFile }.map { it.deleteRecursively() }.all { it }
+        // Fails while there are errands, which belong to rides that are already gone.
+        dir.delete()
+        filesDeleted && keyDeleted
+    }
+
+    suspend fun loadErrands(): List<RideErrand> = locked {
+        attempt { if (errandsFile.exists()) SidecarJson.json.decodeFromString(errandsFormat, errandsFile.readText()) else null }.orEmpty()
+    }
+
+    suspend fun saveErrands(errands: List<RideErrand>): Boolean = locked {
+        attempt {
+            if (errands.isEmpty()) {
+                if (errandsFile.exists() && !errandsFile.delete()) throw IOException("Cannot delete ${errandsFile.name}")
+                // Only when nothing else is in it.
+                dir.delete()
+            } else {
+                if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create ${dir.name}")
+                writeAtomically(errandsFile, SidecarJson.json.encodeToString(errandsFormat, errands).toByteArray())
+            }
+        } != null
     }
 
     // The route is already encrypted with the key in the roster, so it is stored as it came. It is large and rarely changes.
@@ -152,6 +174,8 @@ internal class GroupRideStore(
     companion object {
         const val DIR_NAME = "group-ride"
         const val RIDE_FILE = "ride.bin"
+        const val ERRANDS_FILE = "errands.json"
+        private val errandsFormat = ListSerializer(RideErrand.serializer())
         private const val MAX_RIDE_FILE_BYTES = 1L shl 20
     }
 }

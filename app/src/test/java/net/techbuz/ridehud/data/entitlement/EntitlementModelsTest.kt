@@ -58,6 +58,7 @@ class EntitlementModelsTest {
         assertFalse(state.hasAccess(ProFeature.ONLINE_STADIA_ROUTING))
         assertFalse(state.hasAccess(ProFeature.ONLINE_STADIA_SEARCH))
         assertFalse(state.hasAccess(ProFeature.CLOUD_SYNC))
+        assertFalse(state.hasAccess(ProFeature.GROUP_RIDE_LEADING))
     }
 
     @Test

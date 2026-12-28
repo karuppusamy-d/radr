@@ -152,13 +152,18 @@ class RideFormatTest {
         val route = checkNotNull(SealedRoute.seal(rideId, "Hills".toByteArray()))
         val box = RideKeyBox(0, checkNotNull(keys.boxForNewRider(invite, roster.riders[0])))
         val ride = GroupRide(
-            rideId, RideRole.LEADER, pair, invite.secret, preview,
+            rideId, "firebase:demo:rider", RideClock(1, 1, 1, 1), RideRole.LEADER, pair, invite.secret, preview,
             keys = keys, roster = roster, checkIns = checkIns, route = HeldRoute(1, RideSecret(route.bytes)),
+            outbox = listOf(RideCommand.newLink(invite, preview.encode()!!), RideCommand.accept(1, 0, box.box, roster, route.bytes)),
         )
+        val live = LiveRide(ride, listOf(WaitingGuest(1, request)))
         val printed = listOf(
             box, checkIns, route, ride.route, checkNotNull(keys.change(roster.riders)), RideKeys.open(null, listOf(box), 0, invite, pair, 0),
             RideContext(rideId, RidePurpose.ROUTE), invite.joinToken,
             rideId, invite, invite.secret, pair, keys, request, preview, roster, roster.riders, ride, StoredRide.Loaded(ride),
+            ride.outbox, live, live.guests, live.toState(RideLink.ONLINE, GroupRouteState.None), (live.toState(RideLink.ONLINE, GroupRouteState.None) as GroupRideState.InRide).riders,
+            RideErrand(RideErrand.Kind.LEAVE, rideId, ride.account, ride.clock), Invitation(invite, preview, RidePhase.LOBBY, 1), RideAccount(ride.account, true),
+            GroupRideState.Asked(preview, true, RideLink.ONLINE), GroupGuest(1, "Nila"),
             StoredGroupRide.of(ride, null), RideInvite.parse(invite.link(HOST), HOST),
         ).joinToString()
         val secrets = listOf(rideId.toByteArray(), invite.secret.toByteArray(), invite.joinToken.toByteArray(), pair.secret.toByteArray(), route.key.toByteArray()) +

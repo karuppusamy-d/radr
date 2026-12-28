@@ -1,6 +1,6 @@
 # Group rides: the shared route
 
-This page describes how the leader's phone plans the route of a group ride and the exact bytes in which it sends it. It covers pull request 3 of [the plan](group-rides-plan.md#the-shared-route). Nothing in the app uses it yet: the screens and the network code come later. [group-rides-encryption.md](group-rides-encryption.md) says how the package is encrypted, and [group-rides-server.md](group-rides-server.md) how it travels.
+This page describes how the leader's phone plans the route of a group ride and the exact bytes in which it sends it. It covers pull request 3 of [the plan](group-rides-plan.md#the-shared-route). `GroupRideRepository` sends and receives it ([group-rides-connection.md](group-rides-connection.md)); the screens come later. [group-rides-encryption.md](group-rides-encryption.md) says how the package is encrypted, and [group-rides-server.md](group-rides-server.md) how it travels.
 
 ## Planning
 

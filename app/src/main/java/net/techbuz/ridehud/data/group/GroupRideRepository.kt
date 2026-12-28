@@ -1,0 +1,863 @@
+package net.techbuz.ridehud.data.group
+
+import com.google.crypto.tink.util.Bytes
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import net.techbuz.ridehud.data.map.LineMapGaps
+import net.techbuz.ridehud.data.map.online.NetworkState
+import net.techbuz.ridehud.domain.navigation.RouteStop
+import kotlin.random.Random
+
+// [hasSession] is false when the account is still known but has to sign in again before anything online works.
+internal data class RideAccount(val subject: String, val hasSession: Boolean) {
+    override fun toString(): String = "RideAccount($hasSession)"
+}
+
+// An invite that opened. What it shows is all a guest may know before the leader lets them in.
+internal class Invitation(val invite: RideInvite, val preview: RidePreview, val phase: RidePhase, val freePlaces: Int) {
+    override fun toString(): String = "Invitation"
+}
+
+// The route as the group will get it, for the leader to look at before anything is sent.
+internal class PlannedRide(val shared: SharedRoute, val packed: ByteArray) {
+    override fun toString(): String = "PlannedRide"
+}
+
+internal sealed interface RidePlan {
+    class Ready(val ride: PlannedRide) : RidePlan
+
+    // Every other answer of [SharedRoutePlanner].
+    class NotPlanned(val plan: SharedRoutePlan) : RidePlan
+
+    data object TooLong : RidePlan
+}
+
+// The one group ride of this phone: it stores every change, talks to the server and tells the screens. docs/group-rides-connection.md describes it from outside.
+// One instance per app, because the server takes the commands of a phone only one after the other.
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class GroupRideRepository(
+    // Null where group rides do not exist, and then nothing here starts.
+    private val server: RideServerClient?,
+    private val store: GroupRideStore,
+    private val planner: SharedRoutePlanner,
+    // Null without a signed-in account. Emits nothing while that is not known.
+    accounts: Flow<RideAccount?>,
+    // Whether the app is visible or directions are running.
+    private val isActive: Flow<Boolean>,
+    network: Flow<NetworkState>,
+    private val mayLead: () -> Boolean,
+    private val scope: CoroutineScope,
+    private val time: RideTime,
+    private val random: Random = Random.Default,
+    private val background: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private enum class Storage { LOADING, BUSY, READY }
+
+    private data class Model(
+        val storage: Storage = Storage.LOADING,
+        val live: LiveRide? = null,
+        val route: GroupRouteState = GroupRouteState.None,
+        val ending: RideEnding? = null,
+        val refusal: RideFailure? = null,
+        val link: RideLink = RideLink.IDLE,
+        val errands: List<RideErrand> = emptyList(),
+        val isAccountKnown: Boolean = false,
+        val account: RideAccount? = null,
+        // A new number means a new connection.
+        val connection: Int = 0,
+    ) {
+        val isSignedIn: Boolean get() = account?.hasSession == true
+        val hasOwnErrands: Boolean get() = errands.any { it.account == account?.subject }
+    }
+
+    private data class ConnectionKey(val place: Bytes?, val number: Int, val linkWithout: RideLink)
+
+    private val network: StateFlow<NetworkState> =
+        if (server == null) MutableStateFlow(NetworkState()) else network.stateIn(scope, SharingStarted.Eagerly, NetworkState())
+    private val model = MutableStateFlow(Model())
+    private val _state = MutableStateFlow(if (server == null) GroupRideState.NotAvailable else GroupRideState.Loading)
+    val state: StateFlow<GroupRideState> = _state.asStateFlow()
+
+    // Guards [model] and the store. Never held while waiting for the server, so leaving works at any time.
+    private val storing = Mutex()
+
+    // Held for a whole command: the server cannot know that an old one overtook a newer one.
+    private val sending = Mutex()
+
+    // The server's limit counts for the whole account, so after a 429 nothing is sent before this.
+    @Volatile
+    private var quietUntilMs = 0L
+
+    init {
+        if (server != null) {
+            scope.launch(background) { load() }
+            scope.launch(background) { accounts.collect(::use) }
+            val connection = RideConnection(server, this.network)
+            launchFor(::connectionKey) { key ->
+                if (key.place == null) setLink(key.linkWithout) else stayConnected(connection, key.place)
+            }
+            launchFor({ model, _ -> model.live?.ride?.takeIf { model.isSignedIn && it.outbox.isNotEmpty() }?.place }) { place ->
+                // The function that put a command there has just tried it.
+                pause(1, null)
+                repeating { sending.withLock { flush(place) }?.takeIf { it.isOpen } }
+            }
+            launchFor({ model, _ -> model.isSignedIn && model.hasOwnErrands }) { hasErrands ->
+                if (hasErrands) repeating { sending.withLock { sendErrands() } }
+            }
+            launchFor({ model, isActive -> model.live?.ride?.takeIf { isActive && model.isSignedIn && it.needsRoute }?.let { it.place to it.serverState?.routeVersion } }) { (place, _) ->
+                repeating { fetchRoute(place) }
+            }
+            launchFor({ model, isActive -> model.live?.ride?.takeIf { isActive }?.place }) { watchClock(it) }
+        }
+    }
+
+    // Joining
+
+    suspend fun preview(link: String): RideResult<Invitation> {
+        val invite = when (val parsed = RideInvite.parse(link, RideInvite.HOST)) {
+            InviteLink.Invalid -> return RideResult.Failed(RideFailure.NotAnInvite)
+            InviteLink.NewerVersion -> return RideResult.Failed(RideFailure.InviteNeedsUpdate)
+            is InviteLink.Valid -> parsed.invite
+        }
+        whyNotReady()?.let { return RideResult.Failed(it) }
+        if (model.value.live?.ride?.id == invite.rideId) return RideResult.Failed(RideFailure.InThisRide)
+        return withContext(background) {
+            when (val answer = ask { it.preview(invite) }) {
+                is RideResult.Failed -> answer
+                is RideResult.Done -> {
+                    val preview = Base64Url.decode(answer.value.preview)?.let(invite::openPreview)
+                    // The token was right, so the rest of the link is damaged or the server answers nonsense.
+                    if (preview == null) RideResult.Failed(RideFailure.NotAnInvite) else RideResult.Done(Invitation(invite, preview, answer.value.state, answer.value.freePlaces))
+                }
+            }
+        }
+    }
+
+    // With [leaveOtherPhone] the account first gives up the place that [RideFailure.OnOtherPhone] told about.
+    suspend fun join(invitation: Invitation, name: String, leaveOtherPhone: Boolean = false): RideResult<Unit> = starting { account ->
+        val ownName = cleanName(name, MAX_RIDER_NAME_CHARS) ?: return@starting RideFailure.NameNotAllowed
+        val invite = invitation.invite
+        // Sent later, it would take the rider out of the ride again.
+        if (model.value.errands.any { it.rideId == invite.rideId && it.account == account }) sendErrands()?.let { return@starting it }
+        if (leaveOtherPhone) (ask { it.post(invite.rideId, LEAVE) } as? RideResult.Failed)?.let { return@starting it.why }
+        val pair = RiderKeyPair.generate()
+        val request = invite.sealJoinRequest(JoinRequest(ownName, pair.publicKey)) ?: return@starting RideFailure.NameNotAllowed
+        begin(
+            GroupRide(
+                invite.rideId, account, RideClock.at(null, time), RideRole.RIDER, pair, invite.secret, invitation.preview,
+                joinRequest = RideSecret(request), outbox = listOf(RideCommand.join(request)),
+            ),
+        )
+    }
+
+    // Leading
+
+    // Nothing is sent. The leader looks at the route and its meeting point first.
+    suspend fun plan(trip: SharedTrip, meetingPoint: RouteStop? = trip.defaultMeetingPoint): RidePlan = withContext(background) {
+        when (val plan = planner.plan(trip, meetingPoint)) {
+            is SharedRoutePlan.Planned -> when (val packed = RoutePackage.encode(plan)) {
+                is PackedRoute.Ready -> RidePlan.Ready(PlannedRide(packed.shared, packed.bytes))
+                PackedRoute.TooLong -> RidePlan.TooLong
+                PackedRoute.PlannedOnline, PackedRoute.Invalid -> RidePlan.NotPlanned(SharedRoutePlan.NoRoute(IllegalStateException("This route cannot be shared")))
+            }
+            else -> RidePlan.NotPlanned(plan)
+        }
+    }
+
+    suspend fun create(planned: PlannedRide, rideName: String, name: String): RideResult<Unit> = starting { account ->
+        if (!mayLead()) return@starting RideFailure.SubscriptionRequired
+        val ownName = cleanName(name, MAX_RIDER_NAME_CHARS)
+        val title = cleanName(rideName, MAX_RIDE_NAME_CHARS)
+        if (ownName == null || title == null) return@starting RideFailure.NameNotAllowed
+        val id = RideId.random()
+        val invite = RideInvite.create(id)
+        val pair = RiderKeyPair.generate()
+        val keys = RideKeys.create(id)
+        val preview = RidePreview(title, ownName, planned.shared.route.totalDistanceMeters, planned.shared.regroupStops.size)
+        val route = SealedRoute.seal(id, planned.packed) ?: return@starting RideFailure.Failed(mayRepeat = false)
+        val roster = Roster(route.key, listOf(RosterRider(0, ownName, pair.publicKey)))
+        val sealedPreview = invite.sealPreview(preview)
+        val sealedRoster = keys.sealRoster(roster)
+        val sealedInvite = keys.sealInvite(invite)
+        if (sealedPreview == null || sealedRoster == null || sealedInvite == null) return@starting RideFailure.Failed(mayRepeat = false)
+        begin(
+            GroupRide(
+                id, account, RideClock.at(null, time), RideRole.LEADER, pair, invite.secret, preview,
+                keys = keys, roster = roster, route = HeldRoute(0, RideSecret(route.bytes)),
+                // The roster goes before the route, whose key is in it.
+                outbox = listOf(
+                    RideCommand.create(invite, sealedPreview), RideCommand.roster(keys.newest, sealedRoster),
+                    RideCommand.invite(keys.newest, sealedInvite), RideCommand.route,
+                ),
+            ),
+        )
+    }
+
+    suspend fun accept(number: Int): RideResult<Unit> = commanding { place ->
+        waiting(place) { it.kind == RideCommand.Kind.ACCEPT && it.member == number }?.let { return@commanding flush(place, it) }
+        whyNotLeading(place)?.let { return@commanding it }
+        val live = liveAt(place) ?: return@commanding RideFailure.NoRide
+        val ride = live.ride
+        val guest = live.guests.firstOrNull { it.number == number } ?: return@commanding RideFailure.WrongMemberState(ride.members.firstOrNull { it.number == number }?.state)
+        val request = guest.request ?: return@commanding RideFailure.UnreadableRequest
+        val keys = checkNotNull(ride.keys)
+        val rider = RosterRider(number, request.name, request.publicKey)
+        val roster = ride.rosterOf(ride.present) { it + rider } ?: return@commanding RideFailure.KeyMissing
+        val box = ride.invite?.let { keys.boxForNewRider(it, rider) } ?: return@commanding RideFailure.UnreadableRequest
+        val sealed = keys.sealRoster(roster) ?: return@commanding RideFailure.Failed(mayRepeat = false)
+        submit(place, RideCommand.accept(number, keys.newest, box, roster, sealed))
+    }
+
+    suspend fun decline(number: Int): RideResult<Unit> = asLeader("members/$number", """{"action":"decline"}""")
+
+    // Changes the ride key, so the rider can read nothing any more. Also for a rider who has left.
+    suspend fun remove(number: Int): RideResult<Unit> = commanding { place ->
+        waiting(place) { it.kind == RideCommand.Kind.REMOVE && it.member == number }?.let { return@commanding flush(place, it) }
+        whyNotLeading(place)?.let { return@commanding it }
+        val ride = rideAt(place) ?: return@commanding RideFailure.NoRide
+        val target = ride.members.firstOrNull { it.number == number }
+        if (target?.role == RideRole.LEADER) return@commanding RideFailure.HandOverFirst
+        if (target == null || !(target.state.isInRide || target.state == RideMemberState.LEFT)) return@commanding RideFailure.WrongMemberState(target?.state)
+        val staying = ride.present - number
+        val roster = ride.rosterOf(staying)
+        // Without a rider's public key there is no box for them, and the server takes no change that leaves somebody out.
+        if (roster == null || roster.riders.size != staying.size) return@commanding RideFailure.KeyMissing
+        val change = checkNotNull(ride.keys).change(roster.riders)
+        val items = mapOf(
+            RideItemKind.ROSTER to change?.sealRoster(roster),
+            RideItemKind.INVITE to ride.invite?.let { change?.sealInvite(it) },
+            RideItemKind.REGROUP to ride.regroup?.let { change?.sealRegroup(it.toByteArray()) },
+        )
+        if (change == null || items[RideItemKind.ROSTER] == null || items[RideItemKind.INVITE] == null) return@commanding RideFailure.Failed(mayRepeat = false)
+        submit(place, RideCommand.remove(number, change, roster, items.mapNotNull { (kind, sealed) -> sealed?.let { kind to it } }.toMap()))
+    }
+
+    suspend fun setSweep(number: Int, isSweep: Boolean): RideResult<Unit> =
+        asLeader("members/$number", """{"action":"role","role":"${if (isSweep) "sweep" else "rider"}"}""")
+
+    suspend fun handOver(number: Int): RideResult<Unit> = asLeader("members/$number", LEAD)
+
+    // The caller checks that the rider has stopped; the server cannot see that.
+    suspend fun takeOver(): RideResult<Unit> = commanding { place ->
+        whyStuck(place)?.let { return@commanding it }
+        whyNoKey(place)?.let { return@commanding it }
+        val why = post(place, "members/${rideAt(place)?.ownNumber}", LEAD)
+        if (why is RideFailure.LeaderPresent) RideFailure.LeaderPresent(rideAt(place)?.takeOverAtMs(why.takeOverAtMs)) else why
+    }
+
+    // The old link stops working, and guests who are still waiting need the new one.
+    suspend fun makeNewLink(): RideResult<Unit> = commanding { place ->
+        waiting(place) { it.kind == RideCommand.Kind.NEW_LINK }?.let { return@commanding flush(place, it) }
+        whyNotLeading(place)?.let { return@commanding it }
+        val ride = rideAt(place) ?: return@commanding RideFailure.NoRide
+        val keys = checkNotNull(ride.keys)
+        val invite = RideInvite.create(ride.id)
+        val ownName = ride.roster?.riders?.firstOrNull { it.number == ride.ownNumber }?.name
+        val preview = if (ownName == null) ride.preview else ride.preview?.copy(leaderName = ownName)
+        val sealedPreview = preview?.let(invite::sealPreview)
+        val sealedInvite = keys.sealInvite(invite)
+        if (sealedPreview == null || sealedInvite == null) return@commanding RideFailure.Failed(mayRepeat = false)
+        submit(place, RideCommand.newLink(invite, sealedPreview), RideCommand.invite(keys.newest, sealedInvite))
+    }
+
+    // Starts the ride for the group. Every rider, the leader too, then reports [reportStarted] on their own.
+    suspend fun start(): RideResult<Unit> = asLeader("state", """{"state":"riding"}""")
+
+    // Needs a connection. Nothing else has to be sent first, because it ends with the ride.
+    suspend fun endForEveryone(): RideResult<Unit> = commanding { place ->
+        if (rideAt(place)?.role != RideRole.LEADER) return@commanding RideFailure.NotLeader
+        val why = post(place, "state", """{"state":"ended"}""")
+        if (why == null || why == RideFailure.Gone) {
+            finish(place, RideEnding.ENDED)
+            null
+        } else {
+            why
+        }
+    }
+
+    // Every rider
+
+    // These two are stored and sent as soon as there is a signal, also after a restart.
+    suspend fun reportStarted() = report(RideMemberState.STARTED)
+
+    suspend fun reportArrived() = report(RideMemberState.ARRIVED)
+
+    // Leaves the ride or cancels a request, at once and also without a signal. The server hears of it when it can.
+    suspend fun leave() {
+        if (server == null) return
+        awaitLoaded()
+        locked { model.value.live?.let { forget(it, RideEnding.LEFT, tellServer = true) } }
+    }
+
+    // Before the session is gone, because afterwards nobody can tell the server. Never keeps the rider waiting for long.
+    suspend fun leaveBeforeSignOut() {
+        if (server == null) return
+        locked { model.value.live?.let { forget(it, RideEnding.SIGNED_OUT, tellServer = true) } }
+        withTimeoutOrNull(SIGN_OUT_WAIT_MS) { sending.withLock { sendErrands() } }
+    }
+
+    // Sends now what waits for a signal, such as a ride that could not be created. The phone also does it by itself.
+    suspend fun retry(): RideResult<Unit> = commanding { place -> flush(place)?.takeIf { it.isOpen } }
+
+    // After [RideLink.OTHER_PHONE], when the rider wants to go on here.
+    suspend fun connectAgain() = locked { publish(model.value.copy(connection = model.value.connection + 1)) }
+
+    suspend fun dismissEnding() = locked { publish(model.value.copy(ending = null, refusal = null)) }
+
+    // Only for [GroupRideState.StorageBusy]. The other riders see this phone in the ride until it ends, because its ID is lost too.
+    suspend fun giveUpStoredRide() = locked {
+        if (model.value.storage == Storage.BUSY) {
+            store.delete()
+            publish(model.value.copy(storage = Storage.READY))
+        }
+    }
+
+    // Storage
+
+    private val GroupRide.place: Bytes get() = keyPair.publicKey
+
+    private fun liveAt(place: Bytes): LiveRide? = model.value.live?.takeIf { it.ride.place == place }
+
+    private fun rideAt(place: Bytes): GroupRide? = liveAt(place)?.ride
+
+    private suspend fun <T> locked(block: suspend () -> T): T = storing.withLock { withContext(NonCancellable) { block() } }
+
+    private fun publish(new: Model) {
+        model.value = new
+        if (server == null) return
+        _state.value = when {
+            new.storage == Storage.LOADING -> GroupRideState.Loading
+            new.storage == Storage.BUSY -> GroupRideState.StorageBusy
+            new.live == null -> GroupRideState.None(new.ending, new.refusal)
+            else -> new.live.toState(new.link, new.route)
+        }
+    }
+
+    private suspend fun awaitLoaded() = model.first { it.storage != Storage.LOADING }
+
+    private suspend fun load() {
+        val errands = store.loadErrands().filter { it.since.ageMs(time) < MAX_RIDE_MS }
+        locked { publish(model.value.copy(errands = errands)) }
+        var failures = 0
+        while (true) {
+            var stored = store.load()
+            if (stored == StoredRide.Unreadable) {
+                // Android 11 and older may also say this while the Keystore is not answering.
+                delay(SECOND_LOOK_MS)
+                stored = store.load()
+            }
+            val isLoaded = locked {
+                // The rider may have given up the ride in the meantime.
+                if (model.value.storage != Storage.READY) takeStored(stored)
+                model.value.storage == Storage.READY
+            }
+            if (isLoaded) return
+            pause(++failures, null)
+        }
+    }
+
+    private suspend fun takeStored(stored: StoredRide) {
+        when (stored) {
+            StoredRide.TryLater -> publish(model.value.copy(storage = Storage.BUSY))
+            StoredRide.None -> publish(model.value.copy(storage = Storage.READY))
+            StoredRide.Unreadable -> {
+                store.delete()
+                publish(model.value.copy(storage = Storage.READY, ending = RideEnding.LOST))
+            }
+            is StoredRide.Loaded -> {
+                val ride = stored.ride
+                // The app was stopped between noting this and deleting the ride.
+                if (model.value.errands.any { it.kind == RideErrand.Kind.LEAVE && it.rideId == ride.id && it.account == ride.account }) {
+                    store.delete()
+                    publish(model.value.copy(storage = Storage.READY))
+                } else {
+                    val live = LiveRide(ride)
+                    publish(model.value.copy(storage = Storage.READY, live = live, route = ride.openRoute()))
+                    if (ride.leftMs(time) <= 0) forget(live, RideEnding.EXPIRED) else checkAccount()
+                }
+            }
+        }
+    }
+
+    private suspend fun use(account: RideAccount?) = locked {
+        publish(model.value.copy(isAccountKnown = true, account = account))
+        checkAccount()
+    }
+
+    private suspend fun checkAccount() {
+        val now = model.value
+        val live = now.live ?: return
+        if (now.isAccountKnown && now.account?.subject != live.ride.account) forget(live, RideEnding.SIGNED_OUT, tellServer = true)
+    }
+
+    // The memory keeps the change even when the phone could not store it, because the server will not tell it again.
+    private suspend fun change(place: Bytes, block: (LiveRide) -> LiveRide?): Boolean = locked {
+        val old = liveAt(place) ?: return@locked false
+        val new = block(old) ?: return@locked false
+        if (new.ride != old.ride) store.save(new.ride)
+        show(old.ride, new)
+        true
+    }
+
+    private fun show(old: GroupRide?, new: LiveRide) {
+        val held = new.ride.route
+        // Opening a route takes time, so only when something about it has changed.
+        val isSameRoute = held != null && held.sealed === old?.route?.sealed && new.ride.roster?.routeKey == old.roster?.routeKey
+        publish(model.value.copy(live = new, route = if (isSameRoute) model.value.route else new.ride.openRoute()))
+    }
+
+    private suspend fun finish(place: Bytes, ending: RideEnding, refusal: RideFailure? = null, tellServer: Boolean = false) {
+        locked { liveAt(place)?.let { forget(it, ending, refusal, tellServer) } }
+    }
+
+    // Deletes keys, names and route. Only [ending] stays, and only in memory.
+    private suspend fun forget(live: LiveRide, ending: RideEnding, refusal: RideFailure? = null, tellServer: Boolean = false) {
+        val ride = live.ride
+        var errands = model.value.errands
+        if (tellServer) {
+            val hasArrived = ride.outbox.any { it.kind == RideCommand.Kind.OWN_STATE && it.state == RideMemberState.ARRIVED }
+            val kinds = if (hasArrived) listOf(RideErrand.Kind.ARRIVED, RideErrand.Kind.LEAVE) else listOf(RideErrand.Kind.LEAVE)
+            errands = errands + kinds.map { RideErrand(it, ride.id, ride.account, RideClock.at(null, time)) }
+            // Before the ride is deleted, so that a stop of the app in between forgets neither.
+            store.saveErrands(errands)
+        }
+        store.delete()
+        publish(model.value.copy(live = null, route = GroupRouteState.None, ending = ending, refusal = refusal, link = RideLink.IDLE, errands = errands))
+    }
+
+    // Commands
+
+    private suspend fun <T> ask(request: suspend (RideServerClient) -> RideResult<T>): RideResult<T> {
+        val restMs = quietUntilMs - time.elapsedMs
+        if (restMs > 0) return RideResult.Failed(RideFailure.TooManyRequests(restMs))
+        val answer = request(server ?: return RideResult.Failed(RideFailure.NotAvailable))
+        if (answer is RideResult.Failed) respect(answer.why)
+        return answer
+    }
+
+    private fun respect(why: RideFailure) {
+        if (why is RideFailure.TooManyRequests) quietUntilMs = time.elapsedMs + why.waitMs
+    }
+
+    private suspend fun whyNotReady(): RideFailure? {
+        if (server == null) return RideFailure.NotAvailable
+        awaitLoaded()
+        val now = withTimeoutOrNull(ACCOUNT_WAIT_MS) { model.first { it.isAccountKnown } } ?: return RideFailure.NotVerified
+        return when {
+            now.storage == Storage.BUSY -> RideFailure.StorageBusy
+            !now.isSignedIn -> RideFailure.SignInAgain
+            else -> null
+        }
+    }
+
+    // In the scope of the app: a command that was sent has to be finished, also when its screen is closed.
+    private suspend fun owned(work: suspend () -> RideFailure?): RideResult<Unit> =
+        scope.async(background) { sending.withLock { work() } }.await()?.let { RideResult.Failed(it) } ?: done
+
+    private suspend fun starting(work: suspend (account: String) -> RideFailure?): RideResult<Unit> {
+        whyNotReady()?.let { return RideResult.Failed(it) }
+        return owned {
+            val now = model.value
+            when {
+                now.live != null -> RideFailure.InAnotherRide
+                now.account == null -> RideFailure.SignInAgain
+                else -> work(now.account.subject)
+            }
+        }
+    }
+
+    // Stored before anything is sent, so that every repeat has the same bytes.
+    private suspend fun begin(ride: GroupRide): RideFailure? {
+        val isStored = locked {
+            // The rider may have signed out while the ride was made.
+            val isOwn = model.value.account?.subject == ride.account
+            (isOwn && store.save(ride)).also {
+                if (it) {
+                    publish(model.value.copy(ending = null, refusal = null))
+                    show(null, LiveRide(ride))
+                }
+            }
+        }
+        return if (isStored) flushFrom(ride.place, ride.outbox.first()) else RideFailure.StorageFailed
+    }
+
+    private suspend fun commanding(work: suspend (place: Bytes) -> RideFailure?): RideResult<Unit> {
+        if (server == null) return RideResult.Failed(RideFailure.NotAvailable)
+        awaitLoaded()
+        return owned {
+            val now = model.value
+            when {
+                now.storage == Storage.BUSY -> RideFailure.StorageBusy
+                now.live == null -> RideFailure.NoRide
+                else -> work(now.live.ride.place)
+            }
+        }
+    }
+
+    private fun waiting(place: Bytes, isWanted: (RideCommand) -> Boolean): RideCommand? = rideAt(place)?.outbox?.firstOrNull(isWanted)
+
+    // A command that the server refused is dropped, and does not hold up the ones after it.
+    private suspend fun whyStuck(place: Bytes): RideFailure? {
+        flush(place)?.takeIf { it.isOpen }?.let { return it }
+        return if (rideAt(place) == null) RideFailure.Gone else null
+    }
+
+    private suspend fun whyNotLeading(place: Bytes): RideFailure? {
+        whyStuck(place)?.let { return it }
+        if (rideAt(place)?.role != RideRole.LEADER) return RideFailure.NotLeader
+        return whyNoKey(place)
+    }
+
+    // After a removal this phone's own key comes back over the live connection, usually within a moment.
+    private suspend fun whyNoKey(place: Bytes): RideFailure? {
+        withTimeoutOrNull(KEY_WAIT_MS) { model.first { rideAt(place)?.canRead != false } }
+        return if (rideAt(place)?.canRead == true) null else RideFailure.KeyMissing
+    }
+
+    private suspend fun asLeader(path: String, body: String): RideResult<Unit> = commanding { place ->
+        whyStuck(place) ?: if (rideAt(place)?.role != RideRole.LEADER) RideFailure.NotLeader else post(place, path, body)
+    }
+
+    // For commands without encrypted parts. The rider repeats them, and the bytes are the same anyway.
+    private suspend fun post(place: Bytes, path: String, body: String): RideFailure? {
+        val ride = rideAt(place) ?: return RideFailure.NoRide
+        val why = (ask { it.post(ride.id, path, body) } as? RideResult.Failed)?.why ?: return null
+        endingFor(why, ride)?.let { finish(place, it) }
+        return why
+    }
+
+    private suspend fun report(state: RideMemberState) {
+        if (server == null) return
+        awaitLoaded()
+        locked {
+            val live = model.value.live ?: return@locked
+            val command = RideCommand.ownState(state)
+            if (command in live.ride.outbox) return@locked
+            val ride = live.ride.copy(outbox = live.ride.outbox + command)
+            store.save(ride)
+            show(live.ride, live.copy(ride = ride))
+        }
+    }
+
+    private suspend fun submit(place: Bytes, vararg commands: RideCommand): RideFailure? {
+        val isStored = locked {
+            val live = liveAt(place) ?: return@locked false
+            val ride = live.ride.copy(outbox = live.ride.outbox + commands)
+            store.save(ride).also { if (it) show(live.ride, live.copy(ride = ride)) }
+        }
+        return if (isStored) flushFrom(place, commands.first()) else RideFailure.StorageFailed
+    }
+
+    // What the rider asked for has worked when the first command has. The others only follow from it, and are sent later if need be.
+    private suspend fun flushFrom(place: Bytes, first: RideCommand): RideFailure? {
+        flush(place, first)?.let { return it }
+        flush(place)
+        return null
+    }
+
+    // Sends what is stored, in order, up to and including [last]. Answers why [last] or anything before it could not be sent.
+    // Someone has to hold [sending].
+    private suspend fun flush(place: Bytes, last: RideCommand? = null): RideFailure? {
+        while (true) {
+            val ride = rideAt(place) ?: return RideFailure.Gone
+            if (ride.leftMs(time) <= 0) {
+                finish(place, RideEnding.EXPIRED)
+                return RideFailure.Gone
+            }
+            val command = ride.outbox.firstOrNull() ?: return null
+            val why = when (val answer = ask { it.send(ride, command) }) {
+                is RideResult.Done -> confirm(place, command, answer)
+                is RideResult.Failed -> refuse(place, ride, command, answer.why)
+            }
+            if (command == last || why?.isOpen == true) return why
+        }
+    }
+
+    private suspend fun confirm(place: Bytes, command: RideCommand, answer: RideResult<ByteArray>): RideFailure? {
+        val created = if (command.kind == RideCommand.Kind.CREATE) answer.parse(RideCreatedAnswer.serializer()) else null
+        val joined = if (command.kind == RideCommand.Kind.JOIN) answer.parse(RideJoinedAnswer.serializer()) else null
+        ((created ?: joined) as? RideResult.Failed)?.let { return it.why }
+        change(place) { live ->
+            val sent = live.copy(ride = live.ride.copy(outbox = live.ride.outbox - command))
+            when {
+                created is RideResult.Done -> sent.copy(ride = sent.ride.copy(ownNumber = created.value.number, serverState = created.value.ride))
+                joined is RideResult.Done -> sent.copy(ride = sent.ride.copy(ownNumber = joined.value.number))
+                else -> sent.afterSending(command)
+            }
+        }
+        return null
+    }
+
+    private suspend fun refuse(place: Bytes, ride: GroupRide, command: RideCommand, why: RideFailure): RideFailure? {
+        if (why.isOpen) {
+            // A new ride or request would otherwise appear by itself on the day the server turns group rides on.
+            if (why != RideFailure.SwitchedOff || !command.isFirst) return why
+        }
+        val ending = endingFor(why, ride)
+        when {
+            ending != null -> finish(place, ending)
+            // The first try may have worked and only its answer was lost. A refused request, in contrast, has left nothing behind.
+            command.isFirst -> finish(place, RideEnding.REFUSED, why, tellServer = command.kind == RideCommand.Kind.CREATE)
+            else -> {
+                val again = if (why == RideFailure.OutOfDate) ride.sealAgain(command) else null
+                change(place) { live -> live.copy(ride = live.ride.copy(outbox = listOfNotNull(again) + (live.ride.outbox - command))) }
+                if (again != null) return null
+                if (why == RideFailure.OutOfDate) connectAgain()
+            }
+        }
+        // These two can end the ride, and then their repeat finds nothing. That is success.
+        val mayEndRide = command.kind == RideCommand.Kind.REMOVE || command.kind == RideCommand.Kind.OWN_STATE
+        return why.takeUnless { it == RideFailure.Gone && mayEndRide }
+    }
+
+    private fun endingFor(why: RideFailure, ride: GroupRide): RideEnding? = when (why) {
+        RideFailure.Gone -> when {
+            ride.leftMs(time) <= 0 -> RideEnding.EXPIRED
+            ride.isAsking -> RideEnding.INVITE_GONE
+            else -> RideEnding.ENDED
+        }
+        RideFailure.Removed -> RideEnding.REMOVED
+        RideFailure.Declined -> RideEnding.DECLINED
+        else -> null
+    }
+
+    // Someone has to hold [sending].
+    private suspend fun sendErrands(): RideFailure? {
+        while (true) {
+            val now = model.value
+            val errand = now.errands.firstOrNull { it.account == now.account?.subject } ?: return null
+            if (errand.since.ageMs(time) < MAX_RIDE_MS) {
+                val answer = when (errand.kind) {
+                    RideErrand.Kind.LEAVE -> ask { it.post(errand.rideId, LEAVE) }
+                    RideErrand.Kind.ARRIVED -> RideCommand.ownState(RideMemberState.ARRIVED).let { command -> ask { it.post(errand.rideId, command.path, command.body.orEmpty()) } }
+                }
+                // Any other refusal means that there is nothing left to tell.
+                if (answer is RideResult.Failed && answer.why.isOpen) return answer.why
+            }
+            locked {
+                val rest = model.value.errands - errand
+                store.saveErrands(rest)
+                publish(model.value.copy(errands = rest))
+            }
+        }
+    }
+
+    private val GroupRide.needsRoute: Boolean
+        get() = canRead && roster != null && serverState != null && serverState.routeVersion > (route?.version ?: 0) && outbox.none { it.kind == RideCommand.Kind.ROUTE }
+
+    private suspend fun fetchRoute(place: Bytes): RideFailure? {
+        val ride = rideAt(place) ?: return null
+        val held = when (val answer = ask { it.route(ride.id) }) {
+            is RideResult.Failed -> return answer.why.takeIf { it.isOpen }
+            is RideResult.Done -> answer.value
+        }
+        // Stored even when it does not open: then the state says so, and the phone does not ask for the same bytes again and again.
+        change(place) { live -> live.copy(ride = live.ride.copy(route = held)) }
+        return if (held.version < (ride.serverState?.routeVersion ?: 0)) RideFailure.Failed(mayRepeat = true) else null
+    }
+
+    // The live connection
+
+    private fun connectionKey(model: Model, isActive: Boolean): ConnectionKey {
+        val ride = model.live?.ride
+        val link = when {
+            !isActive || ride == null -> RideLink.IDLE
+            !model.isSignedIn -> RideLink.SIGN_IN_AGAIN
+            // The server does not know this phone yet.
+            ride.ownNumber == null -> RideLink.WAITING
+            else -> return ConnectionKey(ride.place, model.connection, RideLink.CONNECTING)
+        }
+        return ConnectionKey(null, model.connection, link)
+    }
+
+    private suspend fun setLink(link: RideLink) = locked { if (model.value.live != null) publish(model.value.copy(link = link)) }
+
+    private suspend fun stayConnected(connection: RideConnection, place: Bytes) {
+        var failures = 0
+        while (true) {
+            val ride = rideAt(place) ?: return
+            // Opening the connection counts as a request too.
+            delay(quietUntilMs - time.elapsedMs)
+            setLink(RideLink.CONNECTING)
+            var onlineSinceMs: Long? = null
+            val end = connection.run(ride.id) { event ->
+                val isFine = take(place, event)
+                if (isFine && event is RideEvent.Hello) {
+                    onlineSinceMs = onlineSinceMs ?: time.elapsedMs
+                    setLink(RideLink.ONLINE)
+                }
+                isFine
+            }
+            val why = when (end) {
+                is ConnectionEnd.Refused -> end.why
+                is ConnectionEnd.Closed -> when (end.code) {
+                    CLOSE_LEFT -> return finish(place, RideEnding.OTHER_PHONE)
+                    CLOSE_REPLACED -> return setLink(RideLink.OTHER_PHONE)
+                    CLOSE_REMOVED -> RideFailure.Removed
+                    CLOSE_ENDED -> RideFailure.Gone
+                    CLOSE_DECLINED -> RideFailure.Declined
+                    else -> null
+                }
+                ConnectionEnd.Lost -> null
+            }
+            why?.let { endingFor(it, rideAt(place) ?: return) }?.let { return finish(place, it) }
+            setLink(
+                when (why) {
+                    RideFailure.SignInAgain -> RideLink.SIGN_IN_AGAIN
+                    RideFailure.SwitchedOff -> RideLink.SWITCHED_OFF
+                    else -> RideLink.WAITING
+                },
+            )
+            why?.let(::respect)
+            val wasStable = onlineSinceMs?.let { time.elapsedMs - it >= STABLE_MS } == true
+            failures = if (wasStable) 1 else failures + 1
+            pause(failures, why)
+        }
+    }
+
+    private suspend fun take(place: Bytes, event: RideEvent): Boolean {
+        if (event is RideEvent.Hello && event.you.number != rideAt(place)?.ownNumber) {
+            // The account has left and joined again on another phone, so the place this phone knows is gone.
+            finish(place, RideEnding.OTHER_PHONE)
+            return true
+        }
+        return change(place) { live ->
+            when (event) {
+                is RideEvent.Hello -> live.after(event, time)
+                is RideEvent.MemberChanged -> live.after(event)
+                is RideEvent.KeyChanged -> live.after(event)
+                is RideEvent.ItemChanged -> live.after(event)
+                is RideEvent.RouteChanged -> live.after(event)
+                is RideEvent.StateChanged -> live.after(event)
+            }
+        }
+    }
+
+    private suspend fun watchClock(place: Bytes) {
+        while (true) {
+            val leftMs = rideAt(place)?.leftMs(time) ?: return
+            if (leftMs <= 0) return finish(place, RideEnding.EXPIRED)
+            // A delay does not count the time the phone sleeps, so it looks again every minute.
+            delay(leftMs.coerceAtMost(CLOCK_CHECK_MS))
+        }
+    }
+
+    // Trying again
+
+    private fun <K : Any> launchFor(key: (Model, Boolean) -> K?, work: suspend (K) -> Unit) {
+        scope.launch(background) {
+            combine(model, isActive) { model, isActive -> key(model, isActive) }.distinctUntilChanged().collectLatest { if (it != null) work(it) }
+        }
+    }
+
+    private suspend fun repeating(work: suspend () -> RideFailure?) {
+        var failures = 0
+        while (true) pause(++failures, work() ?: return, wakesOnline = true)
+    }
+
+    private suspend fun pause(failures: Int, why: RideFailure?, wakesOnline: Boolean = false) {
+        when (why) {
+            is RideFailure.TooManyRequests -> delay(why.waitMs)
+            RideFailure.SwitchedOff -> delay(SWITCHED_OFF_WAIT_MS)
+            else -> {
+                val waitMs = minOf(MAX_WAIT_MS, FIRST_WAIT_MS shl (failures - 1).coerceAtMost(6))
+                val randomMs = (waitMs * (1 - random.nextDouble() / 4)).toLong()
+                if (!wakesOnline) return network.waitForNetwork(randomMs)
+                val isOnline = model.map { it.link == RideLink.ONLINE }.distinctUntilChanged().drop(1).filter { it }
+                withTimeoutOrNull(randomMs) { merge(network.drop(1).filter { it.online }, isOnline).first() }
+            }
+        }
+    }
+
+    companion object {
+        private const val LEAVE = "leave"
+        private const val LEAD = """{"action":"role","role":"leader"}"""
+
+        private const val CLOSE_LEFT = 1000
+        private const val CLOSE_REMOVED = 4001
+        private const val CLOSE_ENDED = 4002
+        private const val CLOSE_REPLACED = 4003
+        private const val CLOSE_DECLINED = 4004
+
+        private const val FIRST_WAIT_MS = 1_000L
+        private const val MAX_WAIT_MS = 60_000L
+        private const val SWITCHED_OFF_WAIT_MS = 10 * 60_000L
+
+        // A connection that breaks sooner does not start the waiting times again.
+        private const val STABLE_MS = 10_000L
+        private const val SECOND_LOOK_MS = 1_000L
+        private const val KEY_WAIT_MS = 5_000L
+        private const val ACCOUNT_WAIT_MS = 5_000L
+        private const val SIGN_OUT_WAIT_MS = 3_000L
+        private const val CLOCK_CHECK_MS = 60_000L
+    }
+}
+
+private val RideCommand.isFirst get() = kind == RideCommand.Kind.CREATE || kind == RideCommand.Kind.JOIN
+
+private val GroupRide.present: Set<Int> get() = members.filter { it.state.isInRide }.mapTo(HashSet()) { it.number }
+
+// Riders who are gone stay out, or the list would grow until the server refuses it.
+private fun GroupRide.rosterOf(numbers: Set<Int>, change: (List<RosterRider>) -> List<RosterRider> = { it }): Roster? =
+    roster?.let { old -> Roster(old.routeKey, change(old.riders.filter { it.number in numbers })) }
+
+// The server had a newer key when an item came, so nothing was stored. Null when this phone has no newer key either.
+private fun GroupRide.sealAgain(command: RideCommand): RideCommand? {
+    val keys = keys?.takeIf { it.newest != command.key } ?: return null
+    return when (command.kind) {
+        RideCommand.Kind.ROSTER -> roster?.let(keys::sealRoster)?.let { RideCommand.roster(keys.newest, it) }
+        RideCommand.Kind.INVITE -> invite?.let(keys::sealInvite)?.let { RideCommand.invite(keys.newest, it) }
+        else -> null
+    }
+}
+
+// The answer may overtake the events that say the same, and the next command must already build on it.
+private fun LiveRide.afterSending(command: RideCommand): LiveRide {
+    fun GroupRide.withState(number: Int?, state: RideMemberState) = copy(members = members.map { if (it.number == number) it.copy(state = state) else it })
+    return when (command.kind) {
+        RideCommand.Kind.ACCEPT -> {
+            // A rider who is already in the list may even have left again.
+            val isNew = command.member != null && ride.members.none { it.number == command.member }
+            val members = if (isNew) ride.members + RideServerMember(checkNotNull(command.member), RideRole.RIDER, RideMemberState.JOINED) else ride.members
+            LiveRide(ride.copy(roster = command.roster ?: ride.roster, members = members.sortedBy { it.number }), guests.filter { it.number != command.member })
+        }
+        RideCommand.Kind.REMOVE -> {
+            val state = ride.serverState?.let { it.copy(key = maxOf(it.key, command.key ?: 0)) }
+            copy(ride = ride.copy(roster = command.roster ?: ride.roster, serverState = state).withState(command.member, RideMemberState.REMOVED))
+        }
+        RideCommand.Kind.NEW_LINK -> copy(ride = ride.copy(inviteSecret = command.inviteSecret ?: ride.inviteSecret))
+        RideCommand.Kind.ROUTE -> {
+            val version = maxOf(1, ride.serverState?.routeVersion ?: 0)
+            copy(ride = ride.copy(route = ride.route?.copy(version = version), serverState = ride.serverState?.copy(routeVersion = version)))
+        }
+        RideCommand.Kind.OWN_STATE -> {
+            val hasArrived = ride.members.any { it.number == ride.ownNumber && it.state == RideMemberState.ARRIVED }
+            if (hasArrived || command.state == null) this else copy(ride = ride.withState(ride.ownNumber, command.state))
+        }
+        else -> this
+    }
+}

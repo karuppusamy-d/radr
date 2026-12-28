@@ -7,7 +7,6 @@ import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.SidecarJson
 import net.techbuz.ridehud.data.navigation.RouteLine
 import net.techbuz.ridehud.data.navigation.RouteTracker
-import net.techbuz.ridehud.data.storage.cleanLine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.MAX_STOPS
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
@@ -274,17 +273,7 @@ internal object RoutePackage {
     }
 
     // Place names come from maps, files and links. One odd character in them must not stop the ride from being shared.
-    private fun shareable(text: String): String {
-        val clean = StringBuilder()
-        text.codePoints().forEach { char ->
-            // A letter in front, because [isValidName] also refuses a name with nothing to see in it.
-            val alone = String(Character.toChars(char))
-            clean.append(if (isValidName("x$alone", 2)) alone else " ")
-        }
-        val line = clean.toString().cleanLine(Int.MAX_VALUE)
-        val end = if (line.codePointCount(0, line.length) > MAX_TEXT_CHARS) line.offsetByCodePoints(0, MAX_TEXT_CHARS) else line.length
-        return line.substring(0, end).trim().takeIf { isValidName(it, MAX_TEXT_CHARS) }.orEmpty()
-    }
+    private fun shareable(text: String): String = cleanName(text, MAX_TEXT_CHARS).orEmpty()
 
     // Null when it is not allowed. Empty is, because many roads have no name.
     private fun ByteBuffer.readText(): String? {

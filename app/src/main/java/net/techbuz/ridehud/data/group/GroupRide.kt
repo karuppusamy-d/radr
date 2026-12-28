@@ -9,13 +9,16 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-// [sealed] is the route as the server has it; it opens with the key in the roster. [version] is the server's number for these bytes.
+// [sealed] is the route as the server has it; it opens with the key in the roster. [version] is the server's number for these bytes, and 0 until the leader's phone has uploaded them.
 // They stay together, so a phone that lost the route also forgets the version and gets the route again.
 internal data class HeldRoute(val version: Int, val sealed: RideSecret)
 
 // Everything a phone needs to go on with its group ride after a restart. Items are kept as their content, not encrypted twice.
 internal data class GroupRide(
     val id: RideId,
+    // Whose place in the ride this is. No other account may go on with it.
+    val account: String,
+    val clock: RideClock,
     val role: RideRole,
     val keyPair: RiderKeyPair,
     // A guest's from the link; later the newest one from the invite item, for whoever takes the lead.
@@ -34,6 +37,8 @@ internal data class GroupRide(
     val route: HeldRoute? = null,
     val serverState: RideServerState? = null,
     val members: List<RideServerMember> = emptyList(),
+    // In the order in which they have to be sent.
+    val outbox: List<RideCommand> = emptyList(),
 ) {
     override fun toString(): String = "GroupRide($role)"
 }
@@ -42,6 +47,8 @@ internal data class GroupRide(
 internal class StoredGroupRide(
     val version: Int,
     @Serializable(RideIdText::class) val id: RideId,
+    val account: String,
+    val clock: RideClock,
     val role: RideRole,
     @Serializable(KeyPairText::class) val keyPair: RiderKeyPair,
     @Serializable(SecretText::class) val inviteSecret: RideSecret,
@@ -57,6 +64,7 @@ internal class StoredGroupRide(
     val routeVersion: Int = 0,
     val serverState: RideServerState? = null,
     val members: List<RideServerMember> = emptyList(),
+    val outbox: List<RideCommand> = emptyList(),
 ) {
     // Null when the parts do not fit together, which means another version wrote them.
     fun toRide(sealedRoute: RideSecret?): GroupRide? {
@@ -64,7 +72,8 @@ internal class StoredGroupRide(
         val rideKeys = if (keys.isEmpty()) null else RideKeys.of(id, firstKey, keys) ?: return null
         val route = sealedRoute?.let { HeldRoute(routeVersion, it) }
         return GroupRide(
-            id, role, keyPair, inviteSecret, preview, ownNumber, joinRequest, rideKeys, roster, regroup, checkIns, route, serverState, members,
+            id, account, clock, role, keyPair, inviteSecret, preview, ownNumber, joinRequest, rideKeys, roster, regroup, checkIns, route, serverState,
+            members, outbox,
         )
     }
 
@@ -74,6 +83,8 @@ internal class StoredGroupRide(
         fun of(ride: GroupRide, routeFile: String?) = StoredGroupRide(
             version = VERSION,
             id = ride.id,
+            account = ride.account,
+            clock = ride.clock,
             role = ride.role,
             keyPair = ride.keyPair,
             inviteSecret = ride.inviteSecret,
@@ -89,6 +100,7 @@ internal class StoredGroupRide(
             routeVersion = ride.route?.version ?: 0,
             serverState = ride.serverState,
             members = ride.members,
+            outbox = ride.outbox,
         )
     }
 }

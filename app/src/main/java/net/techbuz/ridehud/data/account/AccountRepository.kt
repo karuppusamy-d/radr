@@ -212,6 +212,8 @@ class LocalFirstAccountRepository(
     private val firebaseAuth: FirebaseAuthClient = FirebaseAuthRestClient(apiKey = ""),
     private val proxySession: FirebaseProxySession? = null,
     private val context: Context? = null,
+    // Whatever needs the session once more, such as leaving a group ride. It has to end by itself soon.
+    private val beforeSignOut: suspend () -> Unit = {},
 ) : AccountRepository {
     constructor(
         context: Context,
@@ -496,6 +498,7 @@ class LocalFirstAccountRepository(
     }
 
     override suspend fun continueAsGuest() {
+        beforeSignOut()
         _pendingVerification.value = null
         dataStore.edit { prefs ->
             prefs[KEY_SIGNED_IN] = false
@@ -513,6 +516,7 @@ class LocalFirstAccountRepository(
     }
 
     override suspend fun signOut() {
+        beforeSignOut()
         _pendingVerification.value = null
         dataStore.edit { prefs ->
             prefs.remove(KEY_SIGNED_IN)

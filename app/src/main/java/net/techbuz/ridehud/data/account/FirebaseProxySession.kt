@@ -9,13 +9,16 @@ import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.datastore.preferences.core.edit
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.account.LocalFirstAccountRepository.Companion.verifiedFirebaseUid
+import net.techbuz.ridehud.data.group.RideAccount
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import net.techbuz.ridehud.i18n.AppLocales
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -45,6 +48,11 @@ class FirebaseProxySession internal constructor(
     internal val subjects = store.data.map { prefs ->
         prefs.verifiedFirebaseUid()?.takeIf { prefs[ENCRYPTED_TOKEN] != null }?.let(::subject)
     }.catch { if (it is IOException) emit(null) else throw it }
+
+    // Unlike [subjects] this keeps an account whose session has ended, and an unreadable store is no answer instead of "signed out".
+    internal val rideAccounts = store.data.map { prefs ->
+        prefs.verifiedFirebaseUid()?.let { RideAccount(subject(it), hasSession = prefs[ENCRYPTED_TOKEN] != null) }
+    }.retryWhen { e, _ -> (e is IOException).also { if (it) delay(READ_AGAIN_MS) } }
 
     internal fun clear(prefs: MutablePreferences) {
         login = Any()
@@ -137,6 +145,7 @@ class FirebaseProxySession internal constructor(
     }
 
     internal companion object {
+        private const val READ_AGAIN_MS = 1_000L
         val ENCRYPTED_TOKEN = byteArrayPreferencesKey("proxy_refresh_v1")
     }
 }

@@ -120,15 +120,16 @@ A phone opens the roster, invite and regroup stop only with its newest key, or t
 
 | File | Content |
 |---|---|
-| `ride.bin` | JSON with the ride ID, role, own number, private key, invite secret, preview, the join request as it was sent, ride keys, roster, regroup stop, each rider's check-in with its key number, the name and server version of the route file, and the server's last state. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
+| `ride.bin` | JSON with the ride ID, the account it belongs to, the server's time when the phone last heard it, role, own number, private key, invite secret, preview, the join request as it was sent, ride keys, roster, regroup stop, each rider's check-in with its key number, the name and server version of the route file, the server's last state, and the commands the server has not answered yet with their exact bytes. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
 | `route-<SHA-256 of the file>` | The route package as the server has it, still encrypted with the route key |
+| `errands.json` | What the server still has to hear about rides that this phone has already forgotten: "left" or "arrived", each with the ride ID and the account. Not encrypted: without the account's sign-in it is worth nothing, and a broken Keystore must not keep a rider in a ride. |
 
 - The AES key is in the Android Keystore under `ridehud.group.ride.v1` and never leaves it.
 - `load()` has four results: no ride, the ride, `Unreadable` and `TryLater`.
   - `Unreadable` means that the ride is lost: the Keystore key is missing or invalidated, the tag is wrong, or the content does not parse, for example because another version wrote it. **Only this is a reason for the app to delete, and only after a second `load()` says the same**, because Android 11 and older may also report a missing key while the Keystore is not answering.
   - `TryLater` is everything else, such as a Keystore that is busy or a file that cannot be read just now. The ride may be fine. If it stays like this, the rider can choose to give the ride up, and the app then calls `delete()`.
 - Loading never changes or deletes a file. `save()` replaces the files whatever state they are in, also with another ride. If it fails, the old ride is still there and nothing new is left behind. With a Keystore key that no longer works it fails until `delete()` has removed the key.
-- `delete()` removes the folder and the Keystore key.
+- `delete()` removes the ride, its route and the Keystore key. `errands.json` stays until the server has answered or the ride is too old to exist.
 - A route file that is damaged, missing or cannot be read costs only the route. The phone then also forgets the version, so it gets the route again.
 - The app uses one instance of the store, because its lock belongs to the instance.
 - [`backup_rules.xml`](../app/src/main/res/xml/backup_rules.xml) and [`data_extraction_rules.xml`](../app/src/main/res/xml/data_extraction_rules.xml) keep the folder out of cloud backups and transfers to a new phone.

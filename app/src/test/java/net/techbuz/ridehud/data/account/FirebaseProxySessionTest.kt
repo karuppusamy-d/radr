@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import net.techbuz.ridehud.data.group.RideAccount
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -332,6 +333,31 @@ class FirebaseProxySessionTest {
         account.continueAsGuest()
         assertNull(session.subjects.first())
         assertTrue(runCatching { session.provider().getHeaders() }.isFailure)
+    }
+
+    @Test
+    fun aGroupRideIsLeftWhileTheSessionStillWorks() = runTest {
+        createStore()
+        for (signOut in listOf<suspend (AccountRepository) -> Unit>({ it.signOut() }, { it.continueAsGuest() })) {
+            val session = session()
+            val seen = mutableListOf<String?>()
+            val account = LocalFirstAccountRepository(store, firebaseAuth = auth, proxySession = session, beforeSignOut = { seen += session.provider().getHeaders().bearerToken })
+            account.signInWithGoogleIdToken("google")
+            signOut(account)
+            assertEquals(listOf("new-${exchanges.size}"), seen)
+            assertNull(session.rideAccounts.first())
+        }
+    }
+
+    @Test
+    fun anEndedSessionIsNotAnotherAccountForAGroupRide() = runTest {
+        createStore()
+        val session = session()
+        account(session).signInWithGoogleIdToken("google")
+        assertEquals(RideAccount("firebase:demo:rider-A", hasSession = true), session.rideAccounts.first())
+        status = 400
+        assertTrue(runCatching { session.provider().getHeaders() }.exceptionOrNull() is InvalidSessionException)
+        assertEquals(RideAccount("firebase:demo:rider-A", hasSession = false), session.rideAccounts.first())
     }
 
     @Test

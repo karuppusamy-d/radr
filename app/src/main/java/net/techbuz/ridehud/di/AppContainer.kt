@@ -2,6 +2,8 @@ package net.techbuz.ridehud.di
 
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import net.techbuz.ridehud.BuildConfig
 import net.techbuz.ridehud.data.trips.TripTemplateStore
 import net.techbuz.ridehud.R
@@ -12,6 +14,12 @@ import net.techbuz.ridehud.data.account.accountDataStore
 import net.techbuz.ridehud.data.account.createProxySession
 import net.techbuz.ridehud.data.entitlement.EntitlementRepository
 import net.techbuz.ridehud.data.entitlement.EntitlementRepositoryFactory
+import net.techbuz.ridehud.data.entitlement.ProFeature
+import net.techbuz.ridehud.data.group.GroupRideRepository
+import net.techbuz.ridehud.data.group.GroupRideStore
+import net.techbuz.ridehud.data.group.PhoneTime
+import net.techbuz.ridehud.data.group.RideServerClient
+import net.techbuz.ridehud.data.group.SharedRoutePlanner
 import net.techbuz.ridehud.data.map.InstalledRegion
 import net.techbuz.ridehud.data.map.InstalledRegions
 import net.techbuz.ridehud.data.map.OfflineMapCoverage
@@ -65,6 +73,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -137,6 +146,7 @@ class AppContainer(
         firebaseAuth = firebaseAuth,
         proxySession = proxySession,
         context = appContext,
+        beforeSignOut = ::leaveGroupRide,
     )
     val proxySubject: StateFlow<String?> = (proxySession?.subjects ?: flowOf(null))
         .stateIn(appScope, SharingStarted.Eagerly, null)
@@ -199,7 +209,7 @@ class AppContainer(
     )
 
     private val stadiaKey = BuildConfig.STADIA_MAPS_API_KEY
-    val routingProvider: RoutingProvider = routing ?: FallbackRoutingProvider(
+    private val fallbackRouting = FallbackRoutingProvider(
         online = when {
             stadiaKey.isNotBlank() -> StadiaValhallaRoutingProvider(
                 apiKey = stadiaKey,
@@ -228,6 +238,7 @@ class AppContainer(
         pmtiles = pmtilesRouting,
         entitlement = { entitlements.state.value },
     )
+    val routingProvider: RoutingProvider = routing ?: fallbackRouting
     private val offlineGeocoder: Geocoder = ChainedOfflineGeocoder(
         primary = SqliteGeocoder(
             searchPlaces = installedPlaces::search,
@@ -261,6 +272,30 @@ class AppContainer(
         offline = offlineGeocoder,
         bundled = StadiaPeliasGeocoder(apiKey = "", languageProvider = currentLanguageCode, context = appContext),
     )
+
+    private val isRiding = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { isRunning, isFreeRoam -> isRunning && !isFreeRoam }
+
+    // Without the proxy session, as in the FOSS build, or with the build switch off it answers that group rides are not available.
+    internal val groupRides = GroupRideRepository(
+        server = proxySession?.takeIf { BuildConfig.GROUP_RIDES_ENABLED }?.let {
+            RideServerClient.create(
+                baseUrl = proxyUrl.toString().trimEnd('/'),
+                auth = it.provider(),
+                leaderAuth = it.provider(entitlements::purchaseHeaders),
+                isOnline = connectivity::isOnline,
+            )
+        },
+        store = GroupRideStore(appContext),
+        planner = SharedRoutePlanner(fallbackRouting, isCovered = mapCoverage::covers),
+        accounts = proxySession?.rideAccounts ?: flowOf(null),
+        isActive = combine(ProcessLifecycleOwner.get().lifecycle.currentStateFlow, isRiding) { app, isRiding -> isRiding || app.isAtLeast(Lifecycle.State.STARTED) },
+        network = connectivity.state,
+        mayLead = { entitlements.state.value.hasAccess(ProFeature.GROUP_RIDE_LEADING) },
+        scope = appScope,
+        time = PhoneTime(appContext),
+    )
+
+    private suspend fun leaveGroupRide() = groupRides.leaveBeforeSignOut()
 
     // Closes cached Valhalla, SQLite and tile readers so added, replaced or deleted regions load cleanly.
     suspend fun reloadInstalledRegions(): List<InstalledRegion> = withContext(Dispatchers.IO) {

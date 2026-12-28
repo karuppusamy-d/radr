@@ -33,6 +33,12 @@ val firebaseAuthDomain: String = (
         ?: "ridehud-app.firebaseapp.com"
     ).trim().ifEmpty { "ridehud-app.firebaseapp.com" }
 
+// The screens hide group rides while this is off. It does not switch the server, see docs/group-rides-server.md.
+val groupRidesEnabled: Boolean = (
+    providers.gradleProperty("RIDEHUD_GROUP_RIDES_ENABLED").orNull
+        ?: localProps.getProperty("RIDEHUD_GROUP_RIDES_ENABLED", "")
+    ).trim() == "true"
+
 fun playProductIds(property: String): String {
     val raw = providers.gradleProperty(property).orNull ?: localProps.getProperty(property, "")
     val ids = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -61,6 +67,7 @@ android {
         buildConfigField("String", "FIREBASE_WEB_API_KEY", "\"${firebaseWebApiKey.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_GOOGLE_WEB_CLIENT_ID", "\"${firebaseGoogleWebClientId.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_AUTH_DOMAIN", "\"${firebaseAuthDomain.replace("\"", "\\\"")}\"")
+        buildConfigField("boolean", "GROUP_RIDES_ENABLED", "$groupRidesEnabled")
         manifestPlaceholders["firebaseAuthHost"] = firebaseAuthDomain
         ndk {
             // Strip unused JNA legacy ABIs (armeabi, mips, mips64) that do not apply to minSdk 25+.
@@ -136,13 +143,13 @@ apply(from = rootProject.file("gradle/robolectric.gradle.kts"))
 
 dependencies {
     add("playImplementation", libs.play.billing)
-    add("playImplementation", libs.androidx.lifecycle.process)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":core:protocol"))
     implementation(project(":core:hud"))
     implementation(project(":offline-valhalla"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
@@ -172,6 +179,7 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.zstd.jni)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
