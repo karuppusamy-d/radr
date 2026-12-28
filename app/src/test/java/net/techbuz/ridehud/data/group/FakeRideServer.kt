@@ -92,7 +92,10 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             "invite" -> room.replaceInvite(account, request.json())
             "me" -> room.report(account, request.json().text("state"))
             "leave" -> room.leave(account)
-            "items" -> room.putItem(account, path[1], request.json())
+            "items" -> {
+                if (request.method != "PUT") throw Refused(405, "METHOD_NOT_ALLOWED")
+                room.putItem(account, path[1], request.json())
+            }
             "route" -> {
                 if (request.method == "GET") {
                     room.rider(account)

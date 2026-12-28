@@ -70,6 +70,9 @@ internal data class SharedRoute(
     val revision: Int,
     val lineHash: Bytes,
 ) {
+    // Measuring a long line takes time, so it is done once.
+    val line: RouteLine by lazy { RouteLine(route.geometry) }
+
     override fun toString(): String = "SharedRoute(revision $revision)"
 }
 

@@ -11,6 +11,7 @@ private const val PUBLIC_KEY_BYTES = 32
 
 internal const val MAX_RIDER_NAME_CHARS = 24
 internal const val MAX_RIDE_NAME_CHARS = 40
+internal const val MAX_PLACE_NAME_CHARS = 60
 
 internal data class JoinRequest(val name: String, val publicKey: Bytes) {
     override fun toString(): String = "JoinRequest"
@@ -100,6 +101,55 @@ internal object InviteContent {
     fun decode(bytes: ByteArray): RideSecret? = readContent(bytes) { RideSecret(take(RideSecret.KEY_BYTES)) }
 }
 
+// A place on the shared line. Only a distance along it, so it cannot be anywhere else.
+internal data class RegroupPlace(val alongCm: Int, val name: String) {
+    override fun toString(): String = "RegroupPlace"
+}
+
+// Where the group waits. Regroup stops up to [doneCm] are done, and [stop] is one that the leader has set.
+// [number] rises with every change, so a phone never goes back to an older one it is sent again.
+internal data class RegroupContent(val number: Int, val revision: Int, val doneCm: Int, val stop: RegroupPlace?) {
+    override fun toString(): String = "RegroupContent($number)"
+
+    fun encode(): ByteArray? {
+        if (!isPossible) return null
+        val head = ByteBuffer.allocate(10).putInt(number).putShort(revision.toShort()).putInt(doneCm).array()
+        if (stop == null) return content(head, byteArrayOf(0))
+        return content(head, byteArrayOf(1), ByteBuffer.allocate(4).putInt(stop.alongCm).array(), encodeText(stop.name) ?: return null)
+    }
+
+    private val isPossible get() = number > 0 && revision in 0..0xFFFF && doneCm >= 0 && (stop == null || stop.alongCm > doneCm)
+
+    companion object {
+        fun decode(bytes: ByteArray): RegroupContent? = readContent(bytes) {
+            val number = getInt()
+            val revision = readShort()
+            val doneCm = getInt()
+            val stop = when (readByte()) {
+                0 -> null
+                1 -> RegroupPlace(getInt(), readText() ?: return null)
+                else -> return null
+            }
+            RegroupContent(number, revision, doneCm, stop)
+        }?.takeIf { it.isPossible }
+    }
+}
+
+// "I am here" at the regroup stop [alongCm]. Always as long as any other, so the size says nothing. [atMs] is the server's time.
+internal data class CheckInContent(val number: Int, val revision: Int, val alongCm: Int, val atMs: Long) {
+    override fun toString(): String = "CheckInContent($number)"
+
+    fun encode(): ByteArray? =
+        if (isPossible) content(ByteBuffer.allocate(18).putInt(number).putShort(revision.toShort()).putInt(alongCm).putLong(atMs).array()) else null
+
+    private val isPossible get() = number > 0 && revision in 0..0xFFFF && alongCm > 0
+
+    companion object {
+        fun decode(bytes: ByteArray): CheckInContent? =
+            readContent(bytes) { CheckInContent(getInt(), readShort(), getInt(), getLong()) }?.takeIf { it.isPossible }
+    }
+}
+
 // Direction controls, and characters that no name needs and nobody sees: they could make one name look like another.
 // Joiners, variation selectors and emoji tags stay, because Indian scripts and emoji need them.
 private val REFUSED_IN_NAMES =
@@ -154,19 +204,25 @@ private inline fun <T> readContent(bytes: ByteArray, read: ByteBuffer.() -> T): 
 
 private fun ByteBuffer.readByte(): Int = get().toInt() and 0xFF
 
+private fun ByteBuffer.readShort(): Int = getShort().toInt() and 0xFFFF
+
 private fun ByteBuffer.take(size: Int): ByteArray = ByteArray(size).also { get(it) }
 
-private fun encodeName(name: String, maxChars: Int): ByteArray? {
-    if (!isValidName(name, maxChars)) return null
-    val utf8 = name.toByteArray(Charsets.UTF_8)
-    return byteArrayOf(utf8.size.toByte()) + utf8
-}
+private fun encodeName(name: String, maxChars: Int): ByteArray? = if (isValidName(name, maxChars)) encodeUtf8(name) else null
 
-private fun ByteBuffer.readName(maxChars: Int): String? {
-    val name = try {
-        take(readByte()).decodeToString(throwOnInvalidSequence = true)
-    } catch (_: CharacterCodingException) {
-        return null
-    }
-    return name.takeIf { isValidName(it, maxChars) }
+// Like a name, but it may be empty: a place on the map often has none.
+private fun encodeText(text: String): ByteArray? = if (isPlaceName(text)) encodeUtf8(text) else null
+
+private fun encodeUtf8(text: String): ByteArray = text.toByteArray(Charsets.UTF_8).let { byteArrayOf(it.size.toByte()) + it }
+
+private fun ByteBuffer.readName(maxChars: Int): String? = readUtf8()?.takeIf { isValidName(it, maxChars) }
+
+private fun ByteBuffer.readText(): String? = readUtf8()?.takeIf(::isPlaceName)
+
+private fun isPlaceName(text: String) = text.isEmpty() || isValidName(text, MAX_PLACE_NAME_CHARS)
+
+private fun ByteBuffer.readUtf8(): String? = try {
+    take(readByte()).decodeToString(throwOnInvalidSequence = true)
+} catch (_: CharacterCodingException) {
+    null
 }

@@ -22,8 +22,12 @@ internal data class RideCommand(
     @Serializable(RosterText::class) val roster: Roster? = null,
     @Serializable(SecretText::class) val inviteSecret: RideSecret? = null,
     val state: RideMemberState? = null,
+    @Serializable(SecretText::class) val content: RideSecret? = null,
 ) {
-    enum class Kind { CREATE, JOIN, ACCEPT, REMOVE, NEW_LINK, ROSTER, INVITE, ROUTE, OWN_STATE }
+    // Reports of this rider. Nothing else depends on them, and they may have to wait.
+    val isReport: Boolean get() = kind == Kind.OWN_STATE || kind == Kind.CHECK_IN
+
+    enum class Kind { CREATE, JOIN, ACCEPT, REMOVE, NEW_LINK, ROSTER, INVITE, ROUTE, REGROUP, OWN_STATE, CHECK_IN }
 
     override fun toString(): String = "RideCommand($kind)"
 
@@ -80,6 +84,11 @@ internal data class RideCommand(
         fun roster(key: Int, sealed: ByteArray) = RideCommand(Kind.ROSTER, "items/${RideItemKind.ROSTER.wireName}", item(key, sealed), key = key)
 
         fun invite(key: Int, sealed: ByteArray) = RideCommand(Kind.INVITE, "items/${RideItemKind.INVITE.wireName}", item(key, sealed), key = key)
+
+        fun regroup(key: Int, sealed: ByteArray, content: RideSecret) =
+            RideCommand(Kind.REGROUP, "items/${RideItemKind.REGROUP.wireName}", item(key, sealed), key = key, content = content)
+
+        fun checkIn(key: Int, sealed: ByteArray) = RideCommand(Kind.CHECK_IN, "items/${RideItemKind.CHECKIN.wireName}", item(key, sealed), key = key)
 
         val route = RideCommand(Kind.ROUTE, "route")
 

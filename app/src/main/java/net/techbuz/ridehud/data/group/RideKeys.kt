@@ -90,7 +90,7 @@ internal class RideKeys private constructor(val rideId: RideId, val first: Int, 
         return RideContext.of(rideId, purpose, key, member ?: 0)
     }
 
-    // The newest check-in of every rider, with the key it came under. Starts empty once per ride and then only grows by [receive].
+    // The newest check-in of every rider, with the key it came under. Starts empty once per ride and then only grows.
     @Serializable
     class CheckIns private constructor(private val byMember: Map<Int, CheckIn>) {
         constructor() : this(emptyMap())
@@ -100,7 +100,12 @@ internal class RideKeys private constructor(val rideId: RideId, val first: Int, 
 
         operator fun get(member: Int): RideSecret? = byMember[member]?.content
 
-        // The only way to open a check-in. Null when it does not open, or when this rider has already sent one under a newer key.
+        fun keyOf(member: Int): Int? = byMember[member]?.key
+
+        // This phone's own, which counts here before the server has it.
+        fun withOwn(member: Int, key: Int, content: RideSecret) = CheckIns(byMember + (member to CheckIn(key, content)))
+
+        // The only way to open the check-in of another phone. Null when it does not open, or when this rider has already sent one under a newer key.
         // Otherwise the server could bring back an old one, or a removed rider could write one with the key they still have.
         fun receive(keys: RideKeys, member: Int, key: Int, sealed: ByteArray): CheckIns? {
             val held = byMember[member]

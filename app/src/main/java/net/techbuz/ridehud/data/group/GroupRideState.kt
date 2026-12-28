@@ -42,6 +42,8 @@ internal sealed interface GroupRideState {
         val link: RideLink,
         // Why the server did not take something that was sent without anybody waiting for the answer. Until [GroupRideRepository.dismissEnding] or the next command.
         val refusal: RideFailure? = null,
+        // Null while the group is not riding, or this phone cannot read the route.
+        val regroup: GroupRegroup? = null,
     ) : GroupRideState {
         val self: GroupRider? get() = riders.firstOrNull { it.isSelf }
         val isLeader: Boolean get() = self?.role == RideRole.LEADER
@@ -135,14 +137,15 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState, refusal: R
     val ownNumber = ride.ownNumber ?: 0
     val members = ride.members.ifEmpty { listOf(RideServerMember(ownNumber, ride.role, RideMemberState.JOINED)) }
     val isLeader = ride.role == RideRole.LEADER
+    val riders = members.map {
+        val isSelf = it.number == ownNumber
+        GroupRider(it.number, names[it.number], it.role, if (isSelf) ownState(it.state) else it.state, isSelf)
+    }
     return GroupRideState.InRide(
         rideName = ride.preview?.rideName.orEmpty(),
         isCreated = isCreated,
         phase = phase,
-        riders = members.map {
-            val isSelf = it.number == ownNumber
-            GroupRider(it.number, names[it.number], it.role, if (isSelf) ownState(it.state) else it.state, isSelf)
-        },
+        riders = riders,
         guests = guests.map { GroupGuest(it.number, it.request?.name) },
         inviteLink = if (isLeader && isCreated) ride.invite?.link(RideInvite.HOST) else null,
         route = route,
@@ -152,6 +155,7 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState, refusal: R
         isKeyMissing = server != null && !ride.canRead,
         link = link,
         refusal = refusal,
+        regroup = (route as? GroupRouteState.Ready)?.let { ready -> ride.regroupOn(ready.shared, riders.associate { it.number to it.state }) },
     )
 }
 

@@ -246,6 +246,7 @@ internal class GroupRideRepository(
 
     suspend fun accept(number: Int): RideResult<Unit> = commanding(RideCommand.Kind.ACCEPT, number) { place ->
         whyNotLeading(place)?.let { return@commanding it }
+        if (recordRegroup(place)) whyNotLeading(place)?.let { return@commanding it }
         val live = liveAt(place) ?: return@commanding RideFailure.NoRide
         val ride = live.ride
         val guest = live.guests.firstOrNull { it.number == number } ?: return@commanding RideFailure.WrongMemberState(ride.members.firstOrNull { it.number == number }?.state)
@@ -313,6 +314,13 @@ internal class GroupRideRepository(
         submit(place, RideCommand.newLink(invite, sealedPreview), RideCommand.invite(keys.newest, sealedInvite))
     }
 
+    // Where the group waits next. Stops of the trip before it are skipped. Both are stored and sent as soon as there is a signal, and a newer change replaces one that still waits.
+    suspend fun setRegroupStop(stop: RegroupStop): RideResult<Unit> = changeRegroup { ride, shared, _ -> ride.settingRegroup(shared, stop) }
+
+    // The group goes on to the next stop of the trip, if there is one. Does nothing when it no longer waits at [stop].
+    suspend fun clearRegroupStop(stop: RegroupStop): RideResult<Unit> =
+        changeRegroup { ride, shared, now -> if (now.active?.alongCm == stop.alongCm) ride.finishingRegroup(shared, stop) else null }
+
     // Starts the ride for the group. Every rider, the leader too, then reports [reportStarted] on their own.
     suspend fun start(): RideResult<Unit> = asLeader("state", """{"state":"riding"}""")
 
@@ -334,6 +342,16 @@ internal class GroupRideRepository(
     suspend fun reportStarted() = report(RideMemberState.STARTED)
 
     suspend fun reportArrived() = report(RideMemberState.ARRIVED)
+
+    // "I am here" at the stop where the group waits, stored and sent like the reports. Does nothing when it no longer waits there.
+    suspend fun checkIn(stop: RegroupStop): RideResult<Unit> = regrouping { live, shared, now ->
+        val ride = live.ride
+        if (now.active?.alongCm != stop.alongCm || ride.ownNumber in now.checkedIn) return@regrouping null
+        val number = (ride.ownNumber?.let(ride::checkInOf)?.number ?: 0) + 1
+        val content = CheckInContent(number, shared.revision, stop.alongCm, ride.clock.serverNowMs(time) ?: time.wallMs).encode()
+        val changed = content?.let { ride.withOwnCheckIn(RideSecret(it)) } ?: return@regrouping RideFailure.Failed(mayRepeat = false)
+        put(live, changed)
+    }
 
     // Leaves the ride or cancels a request, at once and also without a signal. The server hears of it when it can.
     suspend fun leave() {
@@ -607,7 +625,7 @@ internal class GroupRideRepository(
 
     // For the commands that are stored. Their bytes build on the ones before, so they cannot wait in line behind them.
     private suspend fun whyNotLeading(place: Bytes): RideFailure? {
-        val before = rideAt(place)?.outbox?.lastOrNull { it.kind != RideCommand.Kind.OWN_STATE }
+        val before = rideAt(place)?.outbox?.lastOrNull { !it.isReport }
         val why = before?.let { flush(place, it) }
         if (why?.isOpen == true) return RideFailure.NotStored(why)
         // The caller asked for something else, so the answer cannot say it.
@@ -622,6 +640,10 @@ internal class GroupRideRepository(
         withTimeoutOrNull(KEY_WAIT_MS) { model.first { rideAt(place)?.canRead != false } }
         return if (rideAt(place)?.canRead == true) null else RideFailure.KeyMissing
     }
+
+    // The server may refuse an old key before the live connection has brought the new one.
+    private suspend fun awaitNewKey(place: Bytes, command: RideCommand): Boolean =
+        withTimeoutOrNull(KEY_WAIT_MS) { model.first { rideAt(place)?.keys?.newest != command.key } } != null
 
     private suspend fun asLeader(path: String, body: String): RideResult<Unit> = commanding { place ->
         whyStuck(place) ?: if (rideAt(place)?.role != RideRole.LEADER) RideFailure.NotLeader else post(place, path, body)
@@ -650,11 +672,63 @@ internal class GroupRideRepository(
         }
     }
 
+    // Never waits for the server, because at a stop there is often no signal.
+    private suspend fun regrouping(work: suspend (LiveRide, SharedRoute, GroupRegroup) -> RideFailure?): RideResult<Unit> {
+        if (server == null) return RideResult.Failed(RideFailure.NotAvailable)
+        val why = inApp {
+            awaitLoaded()
+            locked {
+                val live = model.value.live
+                val shared = (model.value.route as? GroupRouteState.Ready)?.shared
+                val now = (_state.value as? GroupRideState.InRide)?.regroup
+                when {
+                    model.value.storage == Storage.BUSY -> RideFailure.StorageBusy
+                    live == null -> RideFailure.NoRide
+                    live.ride.serverState?.state != RidePhase.RIDING -> RideFailure.NotStarted
+                    shared == null || now == null -> RideFailure.KeyMissing
+                    else -> {
+                        publish(model.value.copy(refusal = null))
+                        work(live, shared, now)
+                    }
+                }
+            }
+        }
+        return why?.let { RideResult.Failed(it) } ?: done
+    }
+
+    private suspend fun changeRegroup(change: (GroupRide, SharedRoute, GroupRegroup) -> RegroupContent?): RideResult<Unit> = regrouping { live, shared, now ->
+        if (live.ride.role != RideRole.LEADER) return@regrouping RideFailure.NotLeader
+        change(live.ride, shared, now)?.let { putRegroup(live, it) }
+    }
+
+    // A rider who comes later has not checked in at a stop that is done, and would make the group wait there again.
+    private suspend fun recordRegroup(place: Bytes): Boolean = locked {
+        val live = liveAt(place) ?: return@locked false
+        val shared = (model.value.route as? GroupRouteState.Ready)?.shared ?: return@locked false
+        val done = (_state.value as? GroupRideState.InRide)?.regroup?.everyoneAt ?: return@locked false
+        putRegroup(live, live.ride.finishingRegroup(shared, done)) == null
+    }
+
+    // Someone has to hold [storing] for these two.
+    private suspend fun putRegroup(live: LiveRide, content: RegroupContent): RideFailure? {
+        val keys = live.ride.keys ?: return RideFailure.KeyMissing
+        val bytes = content.encode() ?: return RideFailure.Failed(mayRepeat = false)
+        val sealed = keys.sealItem(RideItemKind.REGROUP, bytes) ?: return RideFailure.Failed(mayRepeat = false)
+        val (reports, others) = live.ride.outbox.filter { it.kind != RideCommand.Kind.REGROUP }.partition { it.isReport }
+        return put(live, live.ride.copy(outbox = others + RideCommand.regroup(keys.newest, sealed, RideSecret(bytes)) + reports))
+    }
+
+    private suspend fun put(live: LiveRide, ride: GroupRide): RideFailure? {
+        if (!store.save(ride)) return RideFailure.StorageFailed
+        show(live.ride, live.copy(ride = ride))
+        return null
+    }
+
     private suspend fun submit(place: Bytes, vararg commands: RideCommand): RideFailure? {
         val isStored = locked {
             val live = liveAt(place) ?: return@locked false
             // A report of this rider does not depend on them and may have to wait.
-            val (reports, others) = live.ride.outbox.partition { it.kind == RideCommand.Kind.OWN_STATE }
+            val (reports, others) = live.ride.outbox.partition { it.isReport }
             val ride = live.ride.copy(outbox = others + commands + reports)
             store.save(ride).also { if (it) show(live.ride, live.copy(ride = ride)) }
         }
@@ -686,7 +760,8 @@ internal class GroupRideRepository(
                 is RideResult.Failed -> refuse(place, ride, command, answer.why, isFirstTry)
             }
             if (command.kind != RideCommand.Kind.OWN_STATE && (why == null || !command.waitsAfter(why))) {
-                if (why != null && command != last) {
+                // A check-in under an old key goes out again by itself when the new one is there.
+                if (why != null && command != last && !(command.kind == RideCommand.Kind.CHECK_IN && why == RideFailure.OutOfDate)) {
                     refused = refused ?: why
                     showRefusal(place, why)
                 }
@@ -721,9 +796,11 @@ internal class GroupRideRepository(
             // An earlier try may have worked and only its answer was lost. A server that refuses a request has none from before, but one that is switched off has not looked.
             command.isFirst -> finish(place, RideEnding.REFUSED, why, tellServer = !isFirstTry && (command.kind == RideCommand.Kind.CREATE || why == RideFailure.SwitchedOff))
             else -> {
-                val again = if (why == RideFailure.OutOfDate) ride.sealAgain(command) else null
+                // With the new key a check-in is already there again, and so may be a newer regroup stop.
+                val hasNewKey = why == RideFailure.OutOfDate && (command.kind == RideCommand.Kind.REGROUP || command.kind == RideCommand.Kind.CHECK_IN) && awaitNewKey(place, command)
+                val again = if (why == RideFailure.OutOfDate) (rideAt(place) ?: ride).sealAgain(command) else null
                 change(place) { live -> live.copy(ride = live.ride.copy(outbox = listOfNotNull(again) + (live.ride.outbox - command))) }
-                if (again != null) return null
+                if (again != null || hasNewKey) return null
                 if (why == RideFailure.OutOfDate) reconnect()
             }
         }
@@ -851,7 +928,7 @@ internal class GroupRideRepository(
             return true
         }
         return change(place) { live ->
-            when (event) {
+            val changed = when (event) {
                 is RideEvent.Hello -> live.after(event, time)
                 is RideEvent.MemberChanged -> live.after(event)
                 is RideEvent.KeyChanged -> live.after(event)
@@ -859,6 +936,7 @@ internal class GroupRideRepository(
                 is RideEvent.RouteChanged -> live.after(event)
                 is RideEvent.StateChanged -> live.after(event)
             }
+            changed?.copy(ride = changed.ride.withCheckInUnderNewestKey())
         }
     }
 
@@ -952,6 +1030,9 @@ private fun GroupRide.sealAgain(command: RideCommand): RideCommand? {
     return when (command.kind) {
         RideCommand.Kind.ROSTER -> roster?.let(keys::sealRoster)?.let { RideCommand.roster(keys.newest, it) }
         RideCommand.Kind.INVITE -> invite?.let(keys::sealInvite)?.let { RideCommand.invite(keys.newest, it) }
+        // Only when no newer change has taken its place.
+        RideCommand.Kind.REGROUP -> command.content?.takeIf { command in outbox }
+            ?.let { content -> keys.sealItem(RideItemKind.REGROUP, content.toByteArray())?.let { RideCommand.regroup(keys.newest, it, content) } }
         else -> null
     }
 }
@@ -981,6 +1062,11 @@ private fun LiveRide.afterSending(command: RideCommand): LiveRide {
         RideCommand.Kind.ROUTE -> {
             val version = maxOf(1, ride.serverState?.routeVersion ?: 0)
             copy(ride = ride.copy(route = ride.route?.copy(version = version), serverState = ride.serverState?.copy(routeVersion = version)))
+        }
+        // The event with it may come first, and somebody else may lead by then.
+        RideCommand.Kind.REGROUP -> {
+            val numbers = listOf(ride.regroup, command.content).map { it?.let { content -> RegroupContent.decode(content.toByteArray()) }?.number ?: 0 }
+            if (numbers[1] > numbers[0]) copy(ride = ride.copy(regroup = command.content)) else this
         }
         RideCommand.Kind.OWN_STATE -> {
             val hasArrived = ride.members.any { it.number == ride.ownNumber && it.state == RideMemberState.ARRIVED }

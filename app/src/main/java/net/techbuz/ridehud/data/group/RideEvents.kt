@@ -185,14 +185,21 @@ internal data class LiveRide(val ride: GroupRide, val guests: List<WaitingGuest>
             ride = when (kind) {
                 RideItemKind.ROSTER.wireName -> ride.copy(roster = sealed?.let { keys.openRoster(key, it) }?.takeIf(::namesThisPhone) ?: ride.roster)
                 RideItemKind.INVITE.wireName -> ride.copy(inviteSecret = sealed?.let { keys.openInvite(key, it) }?.secret?.takeUnless { isReplacingLink } ?: ride.inviteSecret)
-                // Empty when nobody can read it. A leader must send it again with every new key, or could not remove anyone.
                 RideItemKind.REGROUP.wireName -> {
                     if (key != keys.newest) return this
-                    ride.copy(regroup = sealed?.let { keys.openItem(RideItemKind.REGROUP, key, it) }?.let(::RideSecret) ?: ride.regroup ?: RideSecret(ByteArray(0)))
+                    val content = sealed?.let { keys.openItem(RideItemKind.REGROUP, key, it) }
+                    val held = ride.regroup?.let { RegroupContent.decode(it.toByteArray()) }
+                    // The same number twice comes from two leaders, and then all phones follow the order of the server.
+                    if (held != null && (content?.let(RegroupContent::decode)?.number ?: 0) < held.number) return this
+                    // Empty when nobody can read it. A leader must send it again with every new key, or could not remove anyone.
+                    ride.copy(regroup = content?.let(::RideSecret) ?: ride.regroup ?: RideSecret(ByteArray(0)))
                 }
                 RideItemKind.CHECKIN.wireName -> {
                     if (sealed == null || member !in NUMBERS) return this
-                    ride.copy(checkIns = ride.checkIns.receive(keys, checkNotNull(member), key, sealed) ?: return this)
+                    val received = ride.copy(checkIns = ride.checkIns.receive(keys, checkNotNull(member), key, sealed) ?: return this)
+                    // Under one key the server could still bring back an older one.
+                    if ((received.checkInOf(member)?.number ?: return this) < (ride.checkInOf(member)?.number ?: 0)) return this
+                    received
                 }
                 else -> return this
             },
