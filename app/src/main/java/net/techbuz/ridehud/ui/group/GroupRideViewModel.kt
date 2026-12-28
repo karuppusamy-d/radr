@@ -81,6 +81,10 @@ class GroupRideViewModel internal constructor(
     private var canLock = true
     private var hasDirections = false
     private var isVisible = false
+    private var wasHidden = false
+
+    // Set at each return to the app. The motion it reports first can be the one from before.
+    private var trustsHaltAtMs = 0L
 
     // Nothing opens before the app has said how the rider moves, because it could open over the map of a ride that already goes on.
     private val knowsMotion = CompletableDeferred<Unit>()
@@ -184,6 +188,8 @@ class GroupRideViewModel internal constructor(
         isLocked = motion.isLocked
         canLock = motion.canLock
         hasDirections = motion.hasDirections
+        if (wasHidden) trustsHaltAtMs = now() + RiderHalt.MIN_STILL_MS
+        wasHidden = false
         isVisible = true
         halt.onSpeed(motion.speedKmh, motion.hasDirections, now())
         // A rider in the settings looks at no group page. Coming back from there closes it.
@@ -195,6 +201,7 @@ class GroupRideViewModel internal constructor(
     // The screen is off or another app is in front. The last speed says nothing any more, and a page that opens now would be used up unseen.
     internal fun onHidden() {
         isVisible = false
+        wasHidden = true
         halting?.cancel()
         halt.onSpeed(null, hasDirections, now())
     }
@@ -209,7 +216,7 @@ class GroupRideViewModel internal constructor(
     private fun openOrWait(line: GroupMessage) {
         val isOpen = _ui.value.isOpen
         when {
-            isVisible && !isLocked && halt.msLeft(now()) == 0L -> openByItself()
+            isVisible && !isLocked && msToOpening() == 0L -> openByItself()
             // A passenger, or a slow rider, already looks at the page.
             isOpen && !isLocked -> Unit
             else -> {
@@ -220,11 +227,14 @@ class GroupRideViewModel internal constructor(
         }
     }
 
+    // For a page that opens by itself. An invite that the rider taps needs only the halt.
+    private fun msToOpening(): Long? = halt.msLeft(now())?.let { maxOf(it, trustsHaltAtMs - now()) }
+
     private fun openAtHalt() {
         halting?.cancel()
         if (!isVisible) return
         halting = viewModelScope.launch {
-            delay(halt.msLeft(now()) ?: return@launch)
+            delay(msToOpening() ?: return@launch)
             if (waits && !isLocked) openByItself()
         }
     }

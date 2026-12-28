@@ -91,7 +91,7 @@ Nothing of the group covers the map of a rider who sets off, and nothing opens b
 
 **Without a position.** After 30 seconds without one, such as in a tunnel, the directions report a speed of 0 and the state `GPS_UNAVAILABLE`, and the last position of the phone is too old to count. `riderSpeedKmh` therefore reads it as unknown. During directions unknown is never a halt. Without directions it changes nothing: a rider who had stopped stays at a halt, and one who was moving is not at one before the next position. A position that is off by more than 100 m counts as unknown too, because Android reports a speed of 0 for positions without a speed.
 
-**While the app is hidden** nothing opens, or a page could use up its one opening behind a dark screen. `RiderMotionEffect` tells the view model when the window is gone. During directions the 5 seconds start again when the rider comes back.
+**While the app is hidden** nothing opens, or a page could use up its one opening behind a dark screen. `RiderMotionEffect` tells the view model when the window is gone. When the rider comes back, 5 seconds pass before anything opens by itself, because the first speed the app has then can be the old one. During directions they need a halt too. An invite that the rider has just tapped does not wait for them at home. A page that the rider opened and closed at home counts as waiting, so it opens once more after a visit to another app.
 
 A rider who is in the settings on the way from a group page hears nothing and keeps that page. The group page closes when they come back while locked.
 

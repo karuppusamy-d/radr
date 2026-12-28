@@ -107,8 +107,8 @@ class GroupRideViewModelTest {
                 party.settle()
             }
 
-            fun ride(speedKmh: Int?, hasLock: Boolean = true) {
-                model.onMotion(RiderMotion(speedKmh, hasDirections = true, isLocked = hasLock && (speedKmh ?: 0) >= 8, canLock = hasLock))
+            fun ride(speedKmh: Int?, hasLock: Boolean = true, hasDirections: Boolean = true) {
+                model.onMotion(RiderMotion(speedKmh, hasDirections, isLocked = hasLock && (speedKmh ?: 0) >= 8, canLock = hasLock))
                 party.settle()
             }
 
@@ -641,7 +641,7 @@ class GroupRideViewModelTest {
     }
 
     @Test
-    fun `at home a page opens as soon as the app is back`() = ridesTest {
+    fun `at home a page opens 5 seconds after the app is back`() = ridesTest {
         nila.createRide()
         val joel = Screens("Joel")
         joel.atHome()
@@ -652,7 +652,41 @@ class GroupRideViewModelTest {
         party.settle()
         assertEquals(GroupScreen.NONE, joel.screen)
         joel.atHome()
+        assertEquals(GroupScreen.NONE, joel.screen)
+        party.later(RiderHalt.MIN_STILL_MS)
         assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `an ending is not used up by a rider who rode off with a dark screen`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.atHome()
+        letIn(joel)
+        joel.model.back()
+        joel.model.onHidden()
+        nila.model.endForEveryone()
+        party.settle()
+        // The first word after the return is still the old one.
+        joel.atHome()
+        party.later(2_000)
+        joel.ride(30, hasDirections = false)
+        party.later(60_000)
+        assertEquals(GroupScreen.NONE, joel.screen)
+        joel.ride(0, hasDirections = false)
+        party.later(RiderHalt.MIN_STILL_MS)
+        assertEquals(GroupScreen.ENDED, joel.screen)
+    }
+
+    @Test
+    fun `an invite tapped in another app opens at once`() = ridesTest {
+        nila.createRide()
+        val joel = Screens("Joel")
+        joel.atHome()
+        joel.model.onHidden()
+        joel.atHome()
+        joel.open(checkNotNull(nila.phone.inRide.inviteLink))
+        assertEquals(GroupScreen.JOIN, joel.screen)
     }
 
     @Test
