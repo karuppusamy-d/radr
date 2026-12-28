@@ -1,4 +1,8 @@
+import type { RideRoom } from "./ride-room.js";
 import type { SubjectQuota } from "./subject-quota.js";
+
+// Member and key numbers of a ride are one byte in the position record.
+export const MAX_RIDE_NUMBER = 255;
 
 export type RideHudTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
 export type UpdateCadence = "quarterly" | "monthly";
@@ -8,6 +12,8 @@ export interface Env {
   REGION_BUCKET: R2Bucket;
   ENTITLEMENT_KV: KVNamespace;
   SUBJECT_QUOTA: DurableObjectNamespace<SubjectQuota>;
+  RIDE_ROOM: DurableObjectNamespace<RideRoom>;
+  RIDES_ENABLED?: string;
 
   STADIA_MAPS_API_KEY: string;
   STADIA_API_BASE_URL?: string;

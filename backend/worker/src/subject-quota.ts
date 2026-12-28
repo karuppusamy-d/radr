@@ -3,6 +3,7 @@ import type { RegionClaims } from "./quota.js";
 import type { CatalogRegion } from "./types.js";
 
 type Counter = { window: number; used: number };
+type CounterKey = "minute" | "month" | "billing" | "rideMinute" | "rideDay";
 
 // Each subject has one object. Synchronous storage keeps each check and write in one turn.
 export class SubjectQuota extends DurableObject {
@@ -14,7 +15,7 @@ export class SubjectQuota extends DurableObject {
     return this.reserve("billing", window, limit);
   }
 
-  reserve(key: "minute" | "month" | "billing", window: number, limit: number): number | null {
+  reserve(key: CounterKey, window: number, limit: number): number | null {
     const kv = this.ctx.storage.kv;
     const counter = kv.get<Counter>(key);
     if (counter && counter.window > window) return null;
@@ -24,11 +25,11 @@ export class SubjectQuota extends DurableObject {
     return used + 1;
   }
 
-  refund(month: number): void {
+  refund(window: number, key: "month" | "rideDay" = "month"): void {
     const kv = this.ctx.storage.kv;
-    const counter = kv.get<Counter>("month");
-    if (counter?.window === month && counter.used > 0) {
-      kv.put("month", { window: month, used: counter.used - 1 });
+    const counter = kv.get<Counter>(key);
+    if (counter?.window === window && counter.used > 0) {
+      kv.put(key, { window, used: counter.used - 1 });
     }
   }
 

@@ -47,8 +47,15 @@ it("keeps the staging signer and binding on the same isolated bucket", () => {
   expect(prefix).toBe("staging");
   expect(config.r2_buckets).toEqual([{ binding: "REGION_BUCKET", bucket_name: bucketName }]);
   expect(config.kv_namespaces).toEqual([{ binding: "ENTITLEMENT_KV", id: "REPLACE_WITH_STAGING_KV_ID" }]);
-  expect(config.durable_objects.bindings).toEqual([{ name: "SUBJECT_QUOTA", class_name: "SubjectQuota" }]);
-  expect(config.migrations).toEqual([{ tag: "v1", new_sqlite_classes: ["SubjectQuota"] }]);
+  expect(config.durable_objects.bindings).toEqual([
+    { name: "SUBJECT_QUOTA", class_name: "SubjectQuota" },
+    { name: "RIDE_ROOM", class_name: "RideRoom" },
+  ]);
+  expect(config.migrations).toEqual([
+    { tag: "v1", new_sqlite_classes: ["SubjectQuota"] },
+    { tag: "v2", new_sqlite_classes: ["RideRoom"] },
+  ]);
+  expect(config.vars.RIDES_ENABLED).toBe("false");
   expect(config.vars.ENABLE_STADIA_TRAFFIC).toBe("false");
   expect(config.vars.R2_CATALOG_KEY).toBe("catalog/v1/catalog.json");
   expect(config.vars.R2_QUARTERLY_CATALOG_KEY).toBe("catalog/v1/quarterly.json");

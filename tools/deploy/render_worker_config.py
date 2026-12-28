@@ -33,6 +33,7 @@ OPTIONAL_VARS = (
     "FREE_MONTHLY_TRIAL_QUOTA",
     "FREE_RATE_LIMIT_PER_MIN",
     "PRO_RATE_LIMIT_PER_MIN",
+    "RIDES_ENABLED",
 )
 
 
@@ -127,8 +128,9 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
         value = _env_val(env, key)
         if value:
             template_vars[key] = value
-    if template_vars["ENABLE_STADIA_TRAFFIC"] not in ("true", "false"):
-        raise ConfigError("ENABLE_STADIA_TRAFFIC must be 'true' or 'false'")
+    for key in ("ENABLE_STADIA_TRAFFIC", "RIDES_ENABLED"):
+        if template_vars[key] not in ("true", "false"):
+            raise ConfigError(f"{key} must be 'true' or 'false'")
 
     # Wrangler resolves main relative to the config file, which is rendered outside the repository.
     config["main"] = str(WORKER_DIR / config["main"])

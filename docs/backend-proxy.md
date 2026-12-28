@@ -45,13 +45,14 @@ npm run dev
 
 ### Cloudflare Resource Bindings (`backend/worker/wrangler.toml`)
 
-Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md). Create a separate Object Read only S3 token scoped to `ridehud-packs`. Keep the builder credentials separate. Create the entitlement namespace with `npx wrangler kv namespace create ENTITLEMENT_KV`, replace the placeholder ID in `wrangler.toml`, and retain the v1 SQLite Durable Object migration for the initial deployment.
+Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md). Create a separate Object Read only S3 token scoped to `ridehud-packs`. Keep the builder credentials separate. Create the entitlement namespace with `npx wrangler kv namespace create ENTITLEMENT_KV`, replace the placeholder ID in `wrangler.toml`, and keep every Durable Object migration (`v1`, `v2`) in the file, in order.
 
 | Binding | Type | Purpose |
 |---|---|---|
 | `REGION_BUCKET` | R2 Bucket | Private `ridehud-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
 | `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:v2:<subjectHash>:<receiptDigest>`), separate Firebase Auth and App Check JWKS, and Google OAuth2 service account tokens. |
-| `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds and per-minute counters. |
+| `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds, per-minute counters and new group rides per day. |
+| `RIDE_ROOM` | SQLite Durable Object | One `RideRoom` per group ride, deleted when the ride ends. See [group rides server interface](group-rides-server.md). |
 
 The Worker [checks Firebase ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) against Google's Secure Token signing keys. It checks the project issuer and audience, UID, issuance, authentication and expiry times, verified email and sign-in provider (password or Google, single tenant). It [verifies App Check](https://firebase.google.com/docs/app-check/custom-resource-backend) against a separate key set, project number and exact Android app ID. Raw Play Integrity verification remains available alongside a Firebase ID token. A package name, app ID, nonce or client-supplied user ID alone cannot establish a rider.
 
@@ -74,6 +75,7 @@ After both checks succeed, `ProductionAttestationVerifier` returns `riderVerifie
 | `FREE_RATE_LIMIT_PER_MIN` | `"12"` | Per-minute rate limit for `FREE` subjects. |
 | `PRO_RATE_LIMIT_PER_MIN` | `"60"` | Per-minute rate limit for Pro subjects. |
 | `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` | Android package name verified against Play Integrity and Play Billing APIs. |
+| `RIDES_ENABLED` | `"false"` | Turns on [group rides](group-rides-server.md). Only the exact value `true` does; otherwise their paths answer like unknown ones. |
 
 ### Production Secrets (`wrangler secret put`)
 
@@ -226,6 +228,10 @@ Looks up the coordinates of one autocomplete result through `/geocoding/v2/place
 
 - `id` (required): one `gid` from `/v1/search`. Commas are rejected, because Stadia bills every ID in a list.
 - `lang` (optional): as for `/v1/search`.
+
+### Group rides
+
+The paths under `/v1/rides` are off by default and have their own page: [group rides server interface](group-rides-server.md).
 
 ## Android Client Proxy Seam
 

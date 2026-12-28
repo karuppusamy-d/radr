@@ -18,6 +18,7 @@ FREE_MONTHLY_TRIAL_QUOTA = "15"
 FREE_RATE_LIMIT_PER_MIN = "12"
 PRO_RATE_LIMIT_PER_MIN = "60"
 ANDROID_PACKAGE_NAME = "net.techbuz.ridehud"
+RIDES_ENABLED = "false"
 
 # Private Cloudflare R2 bucket storing catalog.json and regional packs.
 [[r2_buckets]]
@@ -33,6 +34,14 @@ id = "REPLACE_WITH_ENTITLEMENT_KV_ID"
 name = "SUBJECT_QUOTA"
 class_name = "SubjectQuota"
 
+[[durable_objects.bindings]]
+name = "RIDE_ROOM"
+class_name = "RideRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SubjectQuota"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RideRoom"]
