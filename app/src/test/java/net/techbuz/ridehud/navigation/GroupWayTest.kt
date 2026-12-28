@@ -154,9 +154,12 @@ class GroupWayTest {
         ride(0 to 2_000, 300 to 2_000)
         assertEquals(setOf("Lookout"), requests.map { it.to }.toSet())
         assertEquals(listOf("Lookout", "Cafe"), route.stops.map { it.label })
-        // It changes while the rider is on the way there.
+        // It changes while the rider follows the way there, which no rerouting would do.
+        val way = route.geometry
+        ride(way.between(0, 300))
+        assertEquals(SessionState.NAVIGATING, progress.state)
         stops = stops.drop(1)
-        ride(300 to 2_000, 300 to 2_300)
+        ride(way.between(300, 400))
         assertEquals(setOf("Lookout", "Cafe"), requests.map { it.to }.toSet())
         assertEquals(listOf("Cafe"), route.stops.map { it.label })
     }
@@ -224,6 +227,12 @@ class GroupWayTest {
         assertMeters(1_660, cutAt())
         // Back home for something forgotten: the destination is there, but the ride has only begun.
         ride(0 to 1_800, 0 to 0)
+        assertNotEquals(SessionState.ARRIVED, progress.state)
+    }
+
+    @Test
+    fun whoeverComesHomeOnTheLastRoadHasNotArrived() = rideTest(block) {
+        ride(0 to 0, 0 to 400, 400 to 400, 400 to 0, 0 to 0)
         assertNotEquals(SessionState.ARRIVED, progress.state)
     }
 
@@ -303,6 +312,16 @@ class GroupWayTest {
         with(restarted()) {
             ride(0 to 3_000, 0 to 2_500, 300 to 2_500)
             assertEquals("End", requests.last().to)
+        }
+    }
+
+    // The same road in the same direction, so only the stored distance tells the laps apart.
+    @Test
+    fun aRestartInTheSecondLapKnowsTheLap() = rideTest(block + block.drop(1), 3_000 to "Cafe", 26_000 to "Lake") {
+        ride(block + at(0, 1_500))
+        with(restarted()) {
+            ride(0 to 1_500, 0 to 1_700, 300 to 1_700)
+            assertEquals(setOf("Lake"), requests.map { it.to }.toSet())
         }
     }
 
