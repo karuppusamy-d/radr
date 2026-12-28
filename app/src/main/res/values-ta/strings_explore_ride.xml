@@ -247,6 +247,19 @@
     <string name="map_prompt_action_download_region">%1$s பதிவிறக்கு</string>
     <string name="map_prompt_action_choose_region">பகுதியைத் தேர்ந்தெடு</string>
     <string name="map_prompt_waits_for_wifi">நீங்கள் மொபைல் டேட்டாவில் உள்ளதால் Wi-Fi க்காகக் காத்திருக்கும்.</string>
+    <string name="map_prompt_route_title">உங்கள் வழித்தடத்தின் ஒரு பகுதிக்கு ஆஃப்லைன் வரைபடம் இல்லை</string>
+    <string name="map_prompt_route_body">புறப்படும் முன் விடுபட்ட வரைபடங்களைப் பதிவிறக்கவும். சிக்னல் இல்லாமலும் வரைபடம், வழிகாட்டுதல் மற்றும் தேடல் இயங்கும்.</string>
+    <string name="map_prompt_route_no_room">இந்த வழித்தடத்தின் எல்லாப் பகுதிகளுக்கும் இலவசத் திட்டத்தில் இடமில்லை. இன்னும் தேவை: %1$s.</string>
+    <string name="map_prompt_route_choose">உங்கள் வழித்தடம் செல்லும் எல்லாப் பகுதிகளையும் தேர்ந்தெடுக்கவும். சிக்னல் இல்லாமலும் வரைபடம், வழிகாட்டுதல் மற்றும் தேடல் இயங்கும்.</string>
+    <string name="map_prompt_route_needs_more">இந்த வழித்தடத்திற்கு இலவசத் திட்டத்தில் உள்ள இடத்தை விட அதிகப் பகுதிகள் தேவை.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">இலவசத் திட்டத்தில் இன்னும் %1$d பகுதிக்கு இடம் உள்ளது.</item>
+        <item quantity="other">இலவசத் திட்டத்தில் இன்னும் %1$d பகுதிகளுக்கு இடம் உள்ளது.</item>
+    </plurals>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">%1$d பகுதியைப் பதிவிறக்கு</item>
+        <item quantity="other">%1$d பகுதிகளைப் பதிவிறக்கு</item>
+    </plurals>
     <string name="map_prompt_limit_title">இந்தப் பகுதிக்கு ஆஃப்லைன் வரைபடம் இல்லை</string>
     <string name="map_prompt_limit_body_two">உங்கள் இரண்டு இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</string>
     <string name="map_prompt_limit_body_two_with_pro">உங்கள் இரண்டு இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும் அல்லது RideHud Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</string>

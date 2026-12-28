@@ -326,7 +326,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Uit. We vragen niets als je geen offline kaart hebt</string>
     <string name="offline_suggest_next_reminder">Volgende herinnering: %1$s</string>
-    <string name="offline_suggest_ask">Vragen wanneer je geen offline kaart hebt waar je bent</string>
+    <string name="offline_suggest_ask">Vragen wanneer je geen offline kaart hebt waar je bent of op je route</string>
     <string name="offline_compare_pro_plans">RideHud Pro-abonnementen vergelijken</string>
     <string name="offline_section_active_downloads">Actieve downloads</string>
     <string name="offline_section_downloaded_regions">Gedownloade regio\'s</string>

@@ -327,7 +327,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">No. Non te lo chiederemo quando manca una mappa offline</string>
     <string name="offline_suggest_next_reminder">Prossimo promemoria: %1$s</string>
-    <string name="offline_suggest_ask">Chiedi quando manca una mappa offline dove ti trovi</string>
+    <string name="offline_suggest_ask">Chiedi quando manca una mappa offline dove ti trovi o lungo il percorso</string>
     <string name="offline_compare_pro_plans">Confronta i piani RideHud Pro</string>
     <string name="offline_section_active_downloads">Download attivi</string>
     <string name="offline_section_downloaded_regions">Regioni scaricate</string>

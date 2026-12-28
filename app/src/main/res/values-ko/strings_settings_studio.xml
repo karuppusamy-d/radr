@@ -325,7 +325,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">꺼짐. 오프라인 지도가 없어도 안내하지 않습니다</string>
     <string name="offline_suggest_next_reminder">다음 알림: %1$s</string>
-    <string name="offline_suggest_ask">현재 위치의 오프라인 지도가 없을 때 안내</string>
+    <string name="offline_suggest_ask">현재 위치나 경로에 오프라인 지도가 없을 때 안내</string>
     <string name="offline_compare_pro_plans">RideHud Pro 플랜 비교</string>
     <string name="offline_section_active_downloads">진행 중인 다운로드</string>
     <string name="offline_section_downloaded_regions">다운로드된 지역</string>

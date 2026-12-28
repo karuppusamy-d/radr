@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +43,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -52,9 +58,11 @@ import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.FitButtonPadding
 import net.techbuz.ridehud.ui.components.FitRow
+import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.i18n.joinWithAnd
 
 data class MapPromptActions(
-    val onDownload: (RegionCatalogEntry) -> Unit = {},
+    val onDownload: (List<RegionCatalogEntry>) -> Unit = {},
     val onNotNow: () -> Unit = {},
     val onNeverAsk: () -> Unit = {},
     val onManageMaps: () -> Unit = {},
@@ -62,6 +70,8 @@ data class MapPromptActions(
     val onCancelDownload: (String) -> Unit = {},
     val onResumeDownload: (String) -> Unit = {},
     val onHideDownload: (String) -> Unit = {},
+    // Leaves a card about the route without an answer, so the trip and its Start button are never locked away.
+    val onClose: (() -> Unit)? = null,
 )
 
 @Composable
@@ -70,7 +80,8 @@ fun MapDownloadPromptCard(prompt: MapDownloadPrompt, waitsForWifi: Boolean, acti
         when (prompt) {
             MapDownloadPrompt.Hidden -> Unit
             is MapDownloadPrompt.Offer -> OfferCard(prompt.entries, waitsForWifi, actions)
-            is MapDownloadPrompt.LimitReached -> LimitCard(prompt.freeRegionQuota, actions)
+            is MapDownloadPrompt.RouteOffer -> RouteOfferCard(prompt, waitsForWifi, actions)
+            is MapDownloadPrompt.LimitReached -> LimitCard(prompt, actions)
             is MapDownloadPrompt.InProgress -> ProgressCard(prompt.progress, actions)
         }
     }
@@ -87,8 +98,7 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
             if (single != null) stringResource(R.string.map_prompt_offer_title_single, single.displayName)
             else stringResource(R.string.map_prompt_offer_title_multiple),
         )
-        // Large text or many matches must not push the buttons off the screen.
-        Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ScrollingBody {
             CardBody(stringResource(R.string.map_prompt_offer_body))
             if (single != null) {
                 CardBody(sizeLine(context, single))
@@ -98,7 +108,7 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
                 }
             }
         }
-        Button(onClick = { picked?.let(actions.onDownload) }, enabled = picked != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Button(onClick = { picked?.let { actions.onDownload(listOf(it)) } }, enabled = picked != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             ButtonLabel(
                 if (picked != null) stringResource(R.string.map_prompt_action_download_region, picked.displayName)
                 else stringResource(R.string.map_prompt_action_choose_region),
@@ -110,24 +120,95 @@ private fun OfferCard(entries: List<RegionCatalogEntry>, waitsForWifi: Boolean, 
 }
 
 @Composable
-private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect: () -> Unit) {
+private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Boolean, actions: MapPromptActions) {
+    val context = LocalContext.current
+    val rows = offer.needed + offer.possible
+    val choosing = offer.possible.isNotEmpty()
+    // Null until the rider changes something. A download that starts meanwhile takes room, but only the ticks that no longer fit go.
+    var changed by rememberSaveable(rows.map { it.regionId }) { mutableStateOf<List<String>?>(null) }
+    val ticked = (changed ?: offer.needed.map { it.regionId }).take(offer.room)
+    val picked = rows.filter { it.regionId in ticked }
+    BottomCard {
+        CardTitle(stringResource(R.string.map_prompt_route_title), actions.onClose)
+        ScrollingBody {
+            CardBody(stringResource(if (choosing) R.string.map_prompt_route_choose else R.string.map_prompt_route_body))
+            // The right region may be one of these, and without the hint the rider would pick a wrong one.
+            offer.loading.forEach { LoadingLine(it, actions.onResumeDownload) }
+            if (choosing) {
+                if (offer.needsMore) CardBody(stringResource(R.string.map_prompt_route_needs_more))
+                if (offer.room < rows.size) CardBody(pluralStringResource(R.plurals.map_prompt_route_room, offer.room, offer.room))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rows.forEach { entry ->
+                        val selected = entry in picked
+                        RegionChoice(entry, selected, many = true, enabled = selected || picked.size < offer.room, onSelect = {
+                            changed = if (selected) ticked - entry.regionId else ticked + entry.regionId
+                        })
+                    }
+                }
+            } else {
+                picked.forEach { entry ->
+                    Column {
+                        Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        CardBody(sizeLine(context, entry))
+                    }
+                }
+                if (offer.needsMore) CardBody(noRoomLine(context, rows - picked.toSet()))
+            }
+        }
+        Button(onClick = { actions.onDownload(picked) }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            ButtonLabel(
+                when (picked.size) {
+                    0 -> stringResource(R.string.map_prompt_action_choose_region)
+                    1 -> stringResource(R.string.map_prompt_action_download_region, picked.single().displayName)
+                    else -> pluralStringResource(R.plurals.map_prompt_action_download_regions, picked.size, picked.size)
+                },
+            )
+        }
+        if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
+        ReminderButtons(actions)
+    }
+}
+
+@Composable
+private fun LoadingLine(progress: RegionDownloadProgress, onResume: (String) -> Unit) {
+    val context = LocalContext.current
+    val title = progressTitle(context, progress)
+    val resume = stringResource(R.string.explore_action_resume)
+    // The button moves below the text where both do not fit.
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            CardBody(statusLine(context, progress))
+        }
+        if (progress.waitsForRider) {
+            // Several lines can have this button, so a screen reader hears which region it is for.
+            TextButton(onClick = { onResume(progress.regionId) }, modifier = Modifier.semantics { contentDescription = "$resume, $title" }) { ButtonLabel(resume) }
+        }
+    }
+}
+
+@Composable
+private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect: () -> Unit, many: Boolean = false, enabled: Boolean = true) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-        contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
+        contentColor = (if (selected) scheme.onSecondaryContainer else scheme.onSurface).let { if (enabled) it else it.copy(alpha = 0.6f) },
         border = if (selected) BorderStroke(1.dp, scheme.primary) else null,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .then(
+                    if (many) Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })
+                    else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RadioButton(selected = selected, onClick = null)
+            if (many) Checkbox(checked = selected, onCheckedChange = null, enabled = enabled) else RadioButton(selected = selected, onClick = null)
             Column {
                 Text(entry.displayName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(sizeLine(context, entry), style = MaterialTheme.typography.bodySmall)
@@ -136,18 +217,27 @@ private fun RegionChoice(entry: RegionCatalogEntry, selected: Boolean, onSelect:
     }
 }
 
+// Large text or many regions must not push the buttons off the screen.
 @Composable
-private fun LimitCard(freeRegionQuota: Int, actions: MapPromptActions) {
+private fun ColumnScope.ScrollingBody(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+
+@Composable
+private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptActions) {
+    val context = LocalContext.current
+    val freeRegionQuota = limit.freeRegionQuota
     val hasPlans = actions.onOpenPlans != null
     val body = when {
+        limit.routeNeedsMore && limit.routeNeeds.isEmpty() -> stringResource(R.string.map_prompt_route_needs_more)
+        limit.routeNeedsMore -> noRoomLine(context, limit.routeNeeds)
         freeRegionQuota == 2 && hasPlans -> stringResource(R.string.map_prompt_limit_body_two_with_pro)
         freeRegionQuota == 2 -> stringResource(R.string.map_prompt_limit_body_two)
         hasPlans -> pluralStringResource(R.plurals.map_prompt_limit_body_with_pro, freeRegionQuota, freeRegionQuota)
         else -> pluralStringResource(R.plurals.map_prompt_limit_body, freeRegionQuota, freeRegionQuota)
     }
     BottomCard {
-        CardTitle(stringResource(R.string.map_prompt_limit_title))
-        CardBody(body)
+        CardTitle(stringResource(if (limit.aboutRoute) R.string.map_prompt_route_title else R.string.map_prompt_limit_title), actions.onClose)
+        ScrollingBody { CardBody(body) }
         FitRow {
             Button(onClick = actions.onManageMaps, contentPadding = FitButtonPadding) {
                 ButtonLabel(stringResource(R.string.map_prompt_action_manage_maps))
@@ -165,10 +255,9 @@ private fun LimitCard(freeRegionQuota: Int, actions: MapPromptActions) {
 @Composable
 private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptActions) {
     val context = LocalContext.current
-    val stopped = progress.status == RegionDownloadStatus.PAUSED || progress.status == RegionDownloadStatus.FAILED
     val barModifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
     BottomCard {
-        CardTitle(progressTitle(context, progress))
+        CardTitle(progressTitle(context, progress), actions.onClose)
         CardBody(statusLine(context, progress), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (progress.status == RegionDownloadStatus.VERIFYING || progress.status == RegionDownloadStatus.EXTRACTING) {
             LinearProgressIndicator(modifier = barModifier)
@@ -182,7 +271,7 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
             FilledTonalButton(onClick = { actions.onHideDownload(progress.regionId) }) {
                 ButtonLabel(stringResource(R.string.map_prompt_action_hide))
             }
-            if (stopped) {
+            if (progress.waitsForRider) {
                 Button(onClick = { actions.onResumeDownload(progress.regionId) }) {
                     ButtonLabel(stringResource(R.string.explore_action_resume))
                 }
@@ -204,13 +293,27 @@ private fun ReminderButtons(actions: MapPromptActions) {
 }
 
 @Composable
-private fun CardTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+private fun CardTitle(text: String, onClose: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
+        if (onClose != null) IconButton(onClick = onClose) { Icon(RideHudIcons.Close, contentDescription = stringResource(R.string.common_close)) }
+    }
 }
 
 @Composable
 private fun CardBody(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+private val RegionDownloadProgress.waitsForRider: Boolean get() = status == RegionDownloadStatus.PAUSED || status == RegionDownloadStatus.FAILED
+
+private fun noRoomLine(context: Context, regions: List<RegionCatalogEntry>): String =
+    context.getString(R.string.map_prompt_route_no_room, joinWithAnd(context, regions.map { it.displayName }))
+
+// The one line in the trip sheet that opens the card.
+internal fun routeMapNote(context: Context, prompt: MapDownloadPrompt): String = when (prompt) {
+    is MapDownloadPrompt.InProgress -> progressTitle(context, prompt.progress)
+    else -> context.getString(R.string.map_prompt_route_title)
 }
 
 private fun sizeLine(context: Context, entry: RegionCatalogEntry): String =

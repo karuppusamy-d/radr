@@ -251,6 +251,21 @@
     <string name="map_prompt_action_download_region">Scarica %1$s</string>
     <string name="map_prompt_action_choose_region">Scegli regione</string>
     <string name="map_prompt_waits_for_wifi">Sei su rete mobile, quindi il download attende il Wi-Fi.</string>
+    <string name="map_prompt_route_title">Parte del percorso non ha una mappa offline</string>
+    <string name="map_prompt_route_body">Scarica ciò che manca prima di partire. Così mappa, indicazioni e ricerca funzionano anche senza segnale.</string>
+    <string name="map_prompt_route_no_room">Il piano gratuito non ha spazio per tutte le regioni di questo percorso. Manca ancora: %1$s.</string>
+    <string name="map_prompt_route_choose">Seleziona tutte le regioni attraversate dal percorso. Così mappa, indicazioni e ricerca funzionano anche senza segnale.</string>
+    <string name="map_prompt_route_needs_more">Questo percorso richiede più regioni di quante ne permetta il piano gratuito.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">Il piano gratuito ha ancora spazio per %1$d regione.</item>
+        <item quantity="many">Il piano gratuito ha ancora spazio per %1$d regioni.</item>
+        <item quantity="other">Il piano gratuito ha ancora spazio per %1$d regioni.</item>
+    </plurals>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">Scarica %1$d regione</item>
+        <item quantity="many">Scarica %1$d regioni</item>
+        <item quantity="other">Scarica %1$d regioni</item>
+    </plurals>
     <string name="map_prompt_limit_title">Nessuna mappa offline per questa zona</string>
     <string name="map_prompt_limit_body_two">Hai usato entrambe le tue regioni gratuite. Eliminane una per fare spazio. La mappa online continua a funzionare qui.</string>
     <string name="map_prompt_limit_body_two_with_pro">Hai usato entrambe le tue regioni gratuite. Eliminane una per fare spazio o ottieni regioni illimitate con RideHud Pro. La mappa online continua a funzionare qui.</string>

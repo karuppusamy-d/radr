@@ -334,7 +334,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Off. We won\'t ask when you have no offline map</string>
     <string name="offline_suggest_next_reminder">Next reminder %1$s</string>
-    <string name="offline_suggest_ask">Ask when you have no offline map where you are</string>
+    <string name="offline_suggest_ask">Ask when you have no offline map where you are or on your route</string>
     <string name="offline_compare_pro_plans">Compare RideHud Pro plans</string>
     <string name="offline_section_active_downloads">Active Downloads</string>
     <string name="offline_section_downloaded_regions">Downloaded Regions</string>

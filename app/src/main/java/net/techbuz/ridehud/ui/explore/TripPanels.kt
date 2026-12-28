@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -172,6 +173,9 @@ internal fun TripSummary(
     // Leaves only the time and distance, so the map has room to pick stops on.
     minimized: Boolean = false,
     onMinimize: (Boolean) -> Unit = {},
+    // Says what the route's offline maps need, and opens the card about it.
+    mapNote: String? = null,
+    onMapNote: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val swipe = rememberCardSwipe { down -> onMinimize(down) }
@@ -231,6 +235,7 @@ internal fun TripSummary(
             AddStopHint(plan)
             return@BottomCard
         }
+        if (mapNote != null) MapNote(mapNote, onMapNote)
         if (plan.route?.tollsUnchecked == true) {
             Text(stringResource(R.string.trip_tolls_unchecked), style = MaterialTheme.typography.bodySmall)
         }
@@ -248,6 +253,16 @@ internal fun TripSummary(
             }
         }
         if (plan.stops.isEmpty() || plan.isFull) AddStopHint(plan)
+    }
+}
+
+@Composable
+private fun MapNote(text: String, onOpen: () -> Unit) {
+    Surface(onClick = onOpen, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Icon(RideHudIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

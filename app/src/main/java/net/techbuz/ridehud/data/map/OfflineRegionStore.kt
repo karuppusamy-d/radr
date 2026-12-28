@@ -227,6 +227,9 @@ class OfflineRegionStore(
         return remainingDownload + extractedArchivesBytes + storageHeadroomBytes
     }
 
+    // What a download that is under way will still use.
+    fun outstandingBytes(manifest: RegionPackManifest): Long = estimateRequiredBytes(manifest, stagedBytesFor(manifest)) - storageHeadroomBytes
+
     fun checkStorageBudget(
         manifest: RegionPackManifest,
         availableBytes: Long,

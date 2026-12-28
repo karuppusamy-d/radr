@@ -327,7 +327,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Désactivé. Nous ne demanderons rien sans carte hors ligne</string>
     <string name="offline_suggest_next_reminder">Prochain rappel le %1$s</string>
-    <string name="offline_suggest_ask">Proposer quand vous n\'avez pas de carte pour votre zone</string>
+    <string name="offline_suggest_ask">Proposer quand vous n\'avez pas de carte pour votre zone ou votre itinéraire</string>
     <string name="offline_compare_pro_plans">Comparer les offres RideHud Pro</string>
     <string name="offline_section_active_downloads">Téléchargements en cours</string>
     <string name="offline_section_downloaded_regions">Régions téléchargées</string>

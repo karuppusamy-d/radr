@@ -169,6 +169,8 @@ data class ExploreUiState(
     val viewCoverage: ViewCoverage? = null,
     val network: NetworkState = NetworkState(online = true),
     val mapPrompt: MapDownloadPrompt = MapDownloadPrompt.Hidden,
+    // The planned route the prompt was made for.
+    val mapPromptRouteId: String? = null,
     val mapHttpClient: Call.Factory? = null,
     val plan: RoutePlanState,
     val place: SelectedPlace? = null,
@@ -304,6 +306,8 @@ fun ExploreScreen(
     var showRideMenu by rememberSaveable { mutableStateOf(false) }
     // Kept while stops are added, because a rider who picks one often picks another.
     var tripMinimized by rememberSaveable { mutableStateOf(false) }
+    // The route whose map card is open.
+    var routeMapsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var showWhereAmI by rememberSaveable { mutableStateOf(false) }
     var saving by rememberSaveable(stateSaver = SavingSaver) { mutableStateOf<RouteStop?>(null) }
     var sharing by rememberSaveable(stateSaver = SharingSaver) { mutableStateOf<OutgoingShare?>(null) }
@@ -337,7 +341,12 @@ fun ExploreScreen(
     // A moving rider should be watching the road, not choosing a download, even in free roam when controls stay unlocked.
     val movingForPrompt = RiderSafetyPolicy.isMoving(idleFix, System.currentTimeMillis()) ||
         RiderSafetyPolicy.isTextEntryLockedOut(tick?.speedKmh ?: 0)
-    val showMapPrompt = !navigating && !planning && place == null && nearby == null && !showSearch && !movingForPrompt && state.mapPrompt != MapDownloadPrompt.Hidden
+    val showMapPrompt = !navigating && !planning && place == null && nearby == null && !showSearch && !movingForPrompt &&
+        state.mapPrompt != MapDownloadPrompt.Hidden && !state.mapPrompt.aboutRoute
+    val routePrompt = state.routePrompt.takeUnless { movingForPrompt }
+    val showRouteMaps = routePrompt != null && routeMapsFor == plan.route?.routeId
+    // The next route's card waits to be opened, like the first one.
+    LaunchedEffect(showRouteMaps) { if (!showRouteMaps) routeMapsFor = null }
     val routeGeometry = if (navigating) state.rideRoute?.geometry.orEmpty() else plan.route?.geometry.orEmpty()
     val stops = if (navigating) state.rideRoute?.stops.orEmpty() else plan.stops
     val destination = if (navigating) {
@@ -425,6 +434,7 @@ fun ExploreScreen(
         showLeaveRide = false
         showRideMenu = false
         showWhereAmI = false
+        routeMapsFor = null
         saving = null
         sharing = null
         draft = null
@@ -522,6 +532,7 @@ fun ExploreScreen(
     val arrived = tick?.state == SessionState.ARRIVED
     BackHandler(enabled = state.onExploreTab && navigating && !batterySaver && !arrived) { showLeaveRide = true }
     BackHandler(enabled = state.onExploreTab && planning) { actions.trip.onLeave() }
+    BackHandler(enabled = state.onExploreTab && showRouteMaps) { routeMapsFor = null }
     BackHandler(enabled = state.onExploreTab && nearby != null) { actions.place.onCloseNearby() }
     BackHandler(enabled = state.onExploreTab && place != null) {
         actions.place.onClose()
@@ -875,6 +886,22 @@ fun ExploreScreen(
                             ),
                         )
                         editing -> Unit
+                        routePrompt != null && showRouteMaps -> MapDownloadPromptCard(
+                            prompt = routePrompt,
+                            waitsForWifi = state.settings.wifiOnlyDownloads && !state.network.unmetered,
+                            actions = actions.mapPrompt.copy(
+                                // Back to the trip, so Start stays within reach while the maps load.
+                                onDownload = {
+                                    routeMapsFor = null
+                                    actions.mapPrompt.onDownload(it)
+                                },
+                                onHideDownload = {
+                                    routeMapsFor = null
+                                    actions.mapPrompt.onHideDownload(it)
+                                },
+                                onClose = { routeMapsFor = null },
+                            ),
+                        )
                         planning -> TripSummary(
                             plan = plan,
                             entitlement = state.entitlement,
@@ -884,6 +911,8 @@ fun ExploreScreen(
                             startFirst = sidePanel,
                             minimized = tripMinimized,
                             onMinimize = { tripMinimized = it },
+                            mapNote = routePrompt?.let { routeMapNote(context, it) },
+                            onMapNote = { routeMapsFor = plan.route?.routeId },
                             actions = TripActions(
                                 onClose = actions.trip.onClear,
                                 onProfile = actions.trip.onProfile,
@@ -1023,6 +1052,10 @@ internal fun FreeRoamChip() {
         label = { Text(stringResource(R.string.explore_watch_free_roam)) },
     )
 }
+
+// After Undo the plan can be a step ahead of the prompt, which still speaks about the other route.
+internal val ExploreUiState.routePrompt: MapDownloadPrompt?
+    get() = mapPrompt.takeIf { it.aboutRoute && !isNavigating && plan.route != null && plan.route.routeId == mapPromptRouteId }
 
 // Says why part of the map is blank, so a rider without signal does not take it for a fault.
 internal fun offlineGapNote(context: Context, settings: RideHudSettings, online: Boolean, coverage: ViewCoverage?): String? = when {

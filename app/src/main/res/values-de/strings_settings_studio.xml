@@ -326,7 +326,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Aus. Wir fragen nicht nach, wenn keine Offline-Karte vorhanden ist</string>
     <string name="offline_suggest_next_reminder">Nächste Erinnerung %1$s</string>
-    <string name="offline_suggest_ask">Fragen, wenn an deinem Standort keine Offline-Karte vorhanden ist</string>
+    <string name="offline_suggest_ask">Fragen, wenn an deinem Standort oder auf deiner Route keine Offline-Karte vorhanden ist</string>
     <string name="offline_compare_pro_plans">RideHud Pro-Tarife vergleichen</string>
     <string name="offline_section_active_downloads">Aktive Downloads</string>
     <string name="offline_section_downloaded_regions">Heruntergeladene Regionen</string>

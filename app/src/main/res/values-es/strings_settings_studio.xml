@@ -327,7 +327,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Desactivado. No preguntaremos cuando no tengas mapa sin conexión</string>
     <string name="offline_suggest_next_reminder">Próximo recordatorio: %1$s</string>
-    <string name="offline_suggest_ask">Preguntar cuando no tengas un mapa sin conexión donde estás</string>
+    <string name="offline_suggest_ask">Preguntar cuando no tengas un mapa sin conexión donde estás o en tu ruta</string>
     <string name="offline_compare_pro_plans">Comparar planes RideHud Pro</string>
     <string name="offline_section_active_downloads">Descargas activas</string>
     <string name="offline_section_downloaded_regions">Regiones descargadas</string>

@@ -326,7 +326,7 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">முடக்கம். ஆஃப்லைன் வரைபடம் இல்லாதபோது கேட்க மாட்டோம்</string>
     <string name="offline_suggest_next_reminder">அடுத்த நினைவூட்டல் %1$s</string>
-    <string name="offline_suggest_ask">நீங்கள் இருக்கும் இடத்திற்கு ஆஃப்லைன் வரைபடம் இல்லாதபோது கேள்</string>
+    <string name="offline_suggest_ask">நீங்கள் இருக்கும் இடத்திற்கு அல்லது உங்கள் வழித்தடத்திற்கு ஆஃப்லைன் வரைபடம் இல்லாதபோது கேள்</string>
     <string name="offline_compare_pro_plans">RideHud Pro திட்டங்களை ஒப்பிடு</string>
     <string name="offline_section_active_downloads">நடக்கும் பதிவிறக்கங்கள்</string>
     <string name="offline_section_downloaded_regions">பதிவிறக்கிய பகுதிகள்</string>
