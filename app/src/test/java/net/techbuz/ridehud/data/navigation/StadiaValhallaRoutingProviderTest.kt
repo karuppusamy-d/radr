@@ -31,6 +31,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,7 +52,7 @@ class StadiaValhallaRoutingProviderTest {
     private class HttpEvents : EventListener() {
         val requestSent = CompletableDeferred<Unit>()
         val readingBody = CompletableDeferred<Unit>()
-        val cancelled = CompletableDeferred<Unit>()
+        val cancelledOn = CompletableDeferred<Thread>()
 
         override fun requestBodyEnd(call: Call, byteCount: Long) {
             requestSent.complete(Unit)
@@ -62,7 +63,7 @@ class StadiaValhallaRoutingProviderTest {
         }
 
         override fun canceled(call: Call) {
-            cancelled.complete(Unit)
+            cancelledOn.complete(Thread.currentThread())
         }
     }
 
@@ -95,7 +96,7 @@ class StadiaValhallaRoutingProviderTest {
                 withTimeout(5_000) {
                     waitUntil(events)
                     request.cancel()
-                    events.cancelled.await()
+                    assertNotSame(Thread.currentThread(), events.cancelledOn.await())
                     request.join()
                 }
                 assertNull(result)
@@ -127,7 +128,7 @@ class StadiaValhallaRoutingProviderTest {
             val provider = StadiaValhallaRoutingProvider("", httpClient = OkHttpClient.Builder().eventListener(events).build(), proxyConfig = proxy)
             assertTrue(provider.plan().exceptionOrNull()?.message.orEmpty().contains("503"))
         }
-        assertFalse(events.cancelled.isCompleted)
+        assertFalse(events.cancelledOn.isCompleted)
     }
 
     @Test

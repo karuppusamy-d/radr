@@ -58,6 +58,12 @@ See `docs/internationalization.md`.
 - [ ] Refuse redirects of OpenFreeMap tile requests to another host. The tile list's address is checked, but `mapHttpClient` follows redirects, so OpenFreeMap could pass tile positions on. It sends none today, and custom map sources may need theirs (`OpenFreeMapTiles.kt`, `AppContainer.kt`).
 - [ ] Show those highways with no signal too: add trunk roads at zoom 5 in `tools/region-builder/ridehud_region_builder/maptiles.py`, then rebuild and publish every pack.
 
+### Routes on a weak signal
+See `docs/offline-routing-and-search.md`.
+- [ ] Test on a real phone with a weak signal, also without downloaded maps: a ping answer that takes more than 10 s would cut off a slow online route (`data/navigation/StadiaValhallaRoutingProvider.kt`). Measure what the pings on an idle connection cost in battery.
+- [ ] Keep a refreshed sign-in token when the native route wins while it is being fetched. The answer is dropped today and the next request asks again (`FirebaseProxySession`, `FirebaseAuthRestClient.refresh`).
+- [ ] Do not lose an interrupt that arrives before the native call has started (`ridehud_valhalla_jni.cpp`). The abandoned route then runs to its end and the next offline route waits for it.
+
 ### Trip templates and rider tools
 
 - [ ] Check the Nearby buttons for water, bike repair and motorcycle workshops with a downloaded region pack; an imported `.pmtiles` file has no place list (`data/navigation/NearbyPlaces.kt`).
