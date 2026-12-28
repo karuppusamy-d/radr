@@ -160,6 +160,7 @@ dependencies {
     implementation(libs.maplibre.android.sdk)
     implementation(libs.ferrostar.core)
     implementation(libs.okhttp)
+    implementation(libs.tink.android)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
