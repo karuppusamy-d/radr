@@ -42,6 +42,10 @@ jobs:
       - name: Unit tests and lint
         run: ./gradlew --console=plain --stacktrace testDebugUnitTest :app:testFossDebugUnitTest :app:testPlayDebugUnitTest :core:protocol:test lint
 
+      # The default build does not claim the invite link of a group ride, so this is the only check of the one that does.
+      - name: Invite link with group rides on
+        run: ./gradlew --console=plain --stacktrace -PRIDEHUD_GROUP_RIDES_ENABLED=true :app:testPlayDebugUnitTest --tests '*GroupInviteActivityTest'
+
       # Package APKs after lint so large native APK zipping does not compete with lint UAST memory in the same daemon turn.
       - name: Debug builds
         run: ./gradlew --console=plain --stacktrace :app:assembleFossDebug :wear:assembleDebug
