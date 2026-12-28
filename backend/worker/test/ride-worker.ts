@@ -25,8 +25,33 @@ export class RideRoom extends ProductionRideRoom {
     };
   }
 
-  runAlarm() {
-    return this.alarm();
+  // The runtime takes the alarm away before it calls the handler.
+  async runAlarm() {
+    await this.ctx.storage.deleteAlarm();
+    await this.alarm();
+  }
+
+  private headers: string[][] = [];
+
+  override fetch(request: Request) {
+    this.headers = [...request.headers];
+    return super.fetch(request);
+  }
+
+  lastHeaders() {
+    return this.headers;
+  }
+
+  // Lets the first of the two deletions through and fails the second, as if the room had crashed in between.
+  crashBetweenDeletions() {
+    const { storage } = this.ctx;
+    let calls = 0;
+    for (const name of ["deleteAlarm", "deleteAll"] as const) {
+      const original = storage[name].bind(storage) as () => Promise<void>;
+      Object.defineProperty(storage, name, {
+        value: async () => { if (calls++) throw new Error("crashed"); await original(); },
+      });
+    }
   }
 }
 
@@ -57,6 +82,8 @@ export default {
     if (command === "logs") return Response.json(logs);
     if (command === "inspect") return Response.json(await env.RIDE_ROOM.getByName(value!).inspect());
     if (command === "alarm") await env.RIDE_ROOM.getByName(value!).runAlarm();
+    if (command === "headers") return Response.json(await env.RIDE_ROOM.getByName(value!).lastHeaders());
+    if (command === "crash") await env.RIDE_ROOM.getByName(value!).crashBetweenDeletions();
     return Response.json(null);
   },
 };

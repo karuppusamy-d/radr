@@ -65,7 +65,7 @@ A ride is `LOBBY`, then `RIDING`, then gone.
 | Late rider | Can ask during the ride. The request waits until the leader stops, and the screen says so. |
 | Leave | Any rider, at any speed, also from the notification in one tap. Sending stops on the phone first, and the server is told next, even if that takes until the signal returns. Directions continue. |
 | Remove | Leader only. The group key changes. The account cannot rejoin this ride. |
-| New leader | The leader hands over in the app. If the leader leaves from the notification or watch, the server picks the sweep, or else the rider who has been in longest. If the server has had no connection from the leader for 15 minutes, the sweep may take over while stopped, or any stopped rider if the sweep is not connected either. The current invite secret is a shared item, so a new leader can show the invite and accept riders. |
+| New leader | The leader hands over in the app. If the leader leaves from the notification or watch, the server picks the sweep, or else the rider who has been in longest. If the server has had no connection from the leader for 15 minutes during the ride (not in the lobby), the sweep may take over while stopped, or any stopped rider if the sweep is not connected either. The current invite secret is a shared item, so a new leader can show the invite and accept riders. |
 | End for everyone | Leader only, inside the app, when stopped. A rider who is moving sees one line about it; the full screen is for stopped riders. "End ride" in the notification or on the watch ends only that rider's own directions and leaves the group; for a leader it hands over as above. |
 | Arrive | `ArrivalCountdown` ends the directions 30 s after arriving, and sharing ends with them. The phone reports "arrived" to the server, and from phase 2 its last record says so too. The rider stays in the list as arrived, and a leader who arrives first keeps the role. |
 | Expire | Lobby after 7 days. Ride 12 hours after its start, or once every member has arrived or left. A group without signal is never expired early. |
@@ -298,6 +298,7 @@ Android normally ends an app when a permission is taken away in Settings, so a l
 |---|---|---|---|
 | Riders in the ride | Name, position, speed, route while it runs | Anything before Start riding or after leaving | Consent screen, notification, one-tap leave. A rider can always take screenshots. |
 | Someone with a forwarded link | Ride name, leader's name, length | Places, riders, positions | Leader accepts each rider, link can be replaced |
+| Someone with the link of an ended ride | As above, and can create a new ride under its ID, which the old link then opens | Anything of the ended ride, which is deleted | Accepted: they could as well send a link of their own |
 | Removed rider | What they saw before. Within Bluetooth range, also phones that have not yet received the new key. | Everything else | Key change, account blocked for this ride |
 | RideHud's server | Which accounts share a ride, when each one starts and arrives, IP addresses, record timing | Names, route, positions, ride name | End-to-end encryption, deletion at the end, no ride IDs in logs |
 | Server run by an attacker | As above; can also drop or delay messages, and refuse a key change | Contents | A phone shows ages, so silence looks like silence |

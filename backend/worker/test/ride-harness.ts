@@ -103,6 +103,8 @@ export class Server {
   inspect = (ride: Ride): Promise<{ keys: string[]; tables: string[]; alarm: number | null; sockets: number }> =>
     this.control(`inspect/${ride.id}`);
   alarm = (ride: Ride) => this.control(`alarm/${ride.id}`);
+  headers = (ride: Ride): Promise<string[][]> => this.control(`headers/${ride.id}`);
+  crashBetweenDeletions = (ride: Ride) => this.control(`crash/${ride.id}`);
   evict = (ride: Ride, webSockets: "hibernate" | "close" = "hibernate") =>
     evict(this.mf, ride, webSockets);
 
@@ -122,7 +124,7 @@ export class Server {
 export class Phone {
   constructor(private readonly mf: Miniflare, readonly account: string, readonly receipt?: string) {}
 
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
+  headers(extra: Record<string, string> = {}): Record<string, string> {
     return {
       Authorization: `Bearer ${this.account}`, "X-Firebase-AppCheck": "app",
       ...(this.receipt ? { "X-Play-Purchase-Token": this.receipt } : {}), ...extra,

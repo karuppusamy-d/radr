@@ -1,4 +1,6 @@
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import { connect } from "node:net";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { matchRideRoute } from "../src/handlers/rides.js";
 import type { Env } from "../src/types.js";
@@ -77,6 +79,18 @@ describe("creating a ride", () => {
     expect(code(await other.post("/v1/rides", ride.createBody()))).toEqual([409, "RIDE_EXISTS"]);
   });
 
+  it("answers no repeat for a creator who left or was removed", async () => {
+    for (const removed of [false, true]) {
+      const ride = await server.ride();
+      const rider = await ride.add();
+      if (removed) {
+        await ride.member(rider.number, { action: "role", role: "leader" });
+        expect(code(await ride.member(0, ride.removeBody([rider.number]), rider.phone))).toEqual(ok);
+      } else await ride.leave(ride.leader);
+      expect(code(await ride.leader.post("/v1/rides", ride.createBody()))).toEqual([409, "RIDE_EXISTS"]);
+    }
+  });
+
   it("allows 10 new rides a day and counts neither repeats nor refusals", async () => {
     const leader = server.phone("busy", "subscription");
     const body = (id = sealed(16)) => ({ id, joinTokenHash: sealed(32), preview: sealed() });
@@ -95,11 +109,13 @@ describe("creating a ride", () => {
   });
 
   it.each([
-    [{ value: { created: false, ride: {} } }, 200], [{ refused: { code: "RIDE_EXISTS" } }, 409],
-  ])("gives back the daily count when another request made the ride in between: %j", async (create, status) => {
+    ["another request made the ride in between", async () => ({ value: { created: false, ride: {} } }), 200],
+    ["another account made the ride in between", async () => ({ refused: { code: "RIDE_EXISTS" } }), 409],
+    ["the room fails", async () => { throw new Error("room failed"); }, 500],
+  ])("gives back the daily count when %s", async (_, create, status) => {
     const { env } = createTestEnv(() => 0, {
       RIDES_ENABLED: "true",
-      RIDE_ROOM: { getByName: () => ({ findCreated: () => ({ value: null }), create: () => create }) } as unknown as Env["RIDE_ROOM"],
+      RIDE_ROOM: { getByName: () => ({ findCreated: () => ({ value: null }), create }) } as unknown as Env["RIDE_ROOM"],
     });
     const attestationVerifier = new StubAttestationVerifier();
     attestationVerifier.allowToken("app", "rider");
@@ -129,11 +145,14 @@ describe("creating a ride", () => {
   it("keeps its own request counters, so reconnecting costs no route or map requests", async () => {
     const ride = await server.ride();
     const guest = server.phone();
+    // All requests have to fall into one minute.
+    await server.clock(MINUTE - Date.now() % MINUTE);
     const statuses: number[] = [];
-    for (let i = 0; i < 61; i++) statuses.push((await guest.get(`${ride.path}/preview`, ride.invited())).status);
-    expect(statuses.slice(0, 50)).toEqual(Array(50).fill(200));
-    // A minute may turn during the loop, so the 61st is refused only if it fell into the same one.
-    expect([200, 429]).toContain(statuses[60]);
+    for (let i = 0; i < 60; i++) statuses.push((await guest.get(`${ride.path}/preview`, ride.invited())).status);
+    expect(statuses).toEqual(Array(60).fill(200));
+    const refused = await guest.get(`${ride.path}/preview`, ride.invited());
+    expect(code(refused)).toEqual([429, "RATE_LIMIT_EXCEEDED"]);
+    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
     const others = [];
     for (let i = 0; i < 3; i++) others.push((await guest.get("/v1/regions/catalog")).status);
     expect(others).not.toContain(429);
@@ -208,6 +227,7 @@ describe("joining", () => {
     const guest = await ride.ask();
     expect((await ride.join(guest.phone, guest.request)).body).toEqual({ number: 1, state: "pending" });
     expect(refusal(await ride.join(guest.phone))).toMatchObject({ code: "ALREADY_IN_RIDE", details: { number: 1, state: "pending" } });
+    expect(code(await ride.join(guest.phone, sealed(), sealed(32)))).toEqual(gone);
     await ride.member(1, ride.acceptBody());
     const oldToken = ride.token;
     await ride.setInvite();
@@ -217,6 +237,17 @@ describe("joining", () => {
     expect(code(await ride.leave(guest.phone))).toEqual(ok);
     expect(code(await ride.leave(guest.phone))).toEqual(ok);
     expect((await ride.join(guest.phone)).body).toEqual({ number: 2, state: "pending" });
+  });
+
+  it("keeps the box and the roster of the first accept", async () => {
+    const ride = await server.ride();
+    const guest = await ride.ask();
+    const first = ride.acceptBody();
+    expect(code(await ride.member(1, first))).toEqual(ok);
+    expect(code(await ride.member(1, ride.acceptBody()))).toEqual(ok);
+    expect(await ride.hello(guest.phone)).toMatchObject({
+      keys: [{ key: 0, box: first.box }], items: [{ kind: "roster", key: 0, data: first.items.roster }],
+    });
   });
 
   it("takes 20 riders and 20 waiting requests", async () => {
@@ -288,7 +319,9 @@ describe("replacing the invite", () => {
     expect((await server.phone().get(`${ride.path}/preview`, ride.invited())).body.preview).toBe(body.preview);
 
     const next = await ride.ask();
-    expect(code(await ride.leader.post(`${ride.path}/invite`, body))).toEqual(ok);
+    const newPreview = { ...body, preview: sealed() };
+    expect(code(await ride.leader.post(`${ride.path}/invite`, newPreview))).toEqual(ok);
+    expect((await server.phone().get(`${ride.path}/preview`, ride.invited())).body.preview).toBe(newPreview.preview);
     const members = (await ride.hello(ride.leader)).members;
     expect(members.map((m: any) => [m.number, m.state])).toEqual([[0, "joined"], [rider.number, "joined"], [next.number, "pending"]]);
   });
@@ -333,6 +366,10 @@ describe("roles", () => {
     expect(await roles()).toEqual(["leader", "rider", "rider"]);
     expect(code(await role(0, "sweep"))).toEqual([409, "HAND_OVER_FIRST"]);
     expect(code(await role(9, "sweep"))).toEqual([409, "WRONG_MEMBER_STATE"]);
+    const waiting = await ride.ask();
+    expect(refusal(await role(waiting.number, "rider"))).toMatchObject({ code: "WRONG_MEMBER_STATE", details: { state: "pending" } });
+    await ride.leave(waiting.phone);
+    expect(refusal(await role(waiting.number, "rider"))).toMatchObject({ code: "WRONG_MEMBER_STATE", details: { state: "left" } });
     expect(code(await role(1, "boss"))).toEqual([400, "INVALID_REQUEST"]);
   });
 
@@ -365,7 +402,15 @@ describe("removing a rider", () => {
     expect(refusal(await ride.member(a.number, ride.removeBody([0])))).toMatchObject({
       code: "KEY_CHANGE_INCOMPLETE", details: { members: [b.number], items: ["invite"] },
     });
+    expect(refusal(await ride.member(a.number, ride.removeBody([0, b.number])))).toMatchObject({
+      code: "KEY_CHANGE_INCOMPLETE", details: { members: [], items: ["invite"] },
+    });
     const body = ride.removeBody([0, b.number], { roster: sealed(), invite: sealed() });
+    // The leader's own box is needed too, and boxes for anybody else are ignored.
+    expect(refusal(await ride.member(a.number, { ...body, boxes: body.boxes.slice(1) }))).toMatchObject({
+      code: "KEY_CHANGE_INCOMPLETE", details: { members: [0], items: [] },
+    });
+    body.boxes.push({ member: a.number, box: sealed() }, { member: 200, box: sealed() });
     expect(refusal(await ride.member(a.number, { ...body, key: 2 }))).toMatchObject({ code: "KEY_MISMATCH", details: { key: 0 } });
     expect(code(await ride.member(a.number, body))).toEqual(ok);
     expect(code(await ride.member(a.number, ride.removeBody([0, b.number])))).toEqual(ok);
@@ -381,6 +426,7 @@ describe("removing a rider", () => {
       await a.phone.get(`${ride.path}/live`, { Upgrade: "websocket" }), await a.phone.get(`${ride.path}/route`),
       await ride.join(a.phone), await a.phone.get(`${ride.path}/preview`, ride.invited()),
     ]) expect(code(answer)).toEqual([403, "RIDE_REMOVED"]);
+    expect((await server.inspect(ride)).keys).toEqual(["boxes:0", "boxes:2", "ride"]);
     // A new link does not lift this block.
     await ride.setInvite();
     await ride.leader.post(`${ride.path}/invite`, { joinTokenHash: ride.tokenHash, preview: ride.preview });
@@ -407,6 +453,23 @@ describe("removing a rider", () => {
     }
   });
 
+  it("leaves out the check-ins that a late rider has no key for", async () => {
+    const ride = await server.ride();
+    const [a, b] = [await ride.add(), await ride.add()];
+    await a.phone.put(`${ride.path}/items/checkin`, { key: 0, data: "aaaa" });
+    await ride.member(b.number, ride.removeBody([0, a.number]));
+    ride.key = 1;
+    const late = await ride.ask();
+    const live = await late.phone.live(ride);
+    await ride.member(late.number, ride.acceptBody());
+    await live.next("hello");
+    const items = async (hello: any) => (await hello).items.map((i: any) => [i.kind, i.key]).sort();
+    expect(await items(live.next("hello"))).toEqual([["roster", 1]]);
+    for (const phone of [ride.leader, a.phone]) expect(await items(ride.hello(phone))).toEqual([["checkin", 0], ["roster", 1]]);
+    await a.phone.put(`${ride.path}/items/checkin`, { key: 1, data: "bbbb" });
+    expect(await items(ride.hello(late.phone))).toEqual([["checkin", 1], ["roster", 1]]);
+  });
+
   it("works for all 255 member numbers of a ride, and no more", async () => {
     const ride = await server.ride();
     for (let n = 1; n <= 255; n++) {
@@ -422,6 +485,9 @@ describe("removing a rider", () => {
 
   it("can follow after the rider left, but not under an old number", async () => {
     const ride = await server.ride();
+    const cancelled = await ride.ask();
+    await ride.leave(cancelled.phone);
+    expect(refusal(await ride.member(cancelled.number, ride.removeBody([0])))).toMatchObject({ code: "WRONG_MEMBER_STATE", details: { state: "left" } });
     const [a, b] = [await ride.add(), await ride.add()];
     await ride.leave(a.phone);
     await ride.leave(b.phone);
@@ -431,8 +497,16 @@ describe("removing a rider", () => {
     expect(code(await ride.member(a.number, ride.removeBody([0])))).toEqual(ok);
     expect(code(await ride.join(a.phone))).toEqual([403, "RIDE_REMOVED"]);
     ride.key = 1;
-    await ride.add(b.phone);
-    expect(code(await ride.member(b.number, ride.removeBody([0, 4])))).toEqual([409, "WRONG_MEMBER_STATE"]);
+    const again = await ride.ask(b.phone);
+    expect(code(await ride.member(b.number, ride.removeBody([0])))).toEqual([409, "WRONG_MEMBER_STATE"]);
+    await ride.member(again.number, ride.acceptBody());
+    expect(code(await ride.member(b.number, ride.removeBody([0, again.number])))).toEqual([409, "WRONG_MEMBER_STATE"]);
+    // Declining the new request frees the old number.
+    const c = await ride.add();
+    await ride.leave(c.phone);
+    const waiting = await ride.ask(c.phone);
+    await ride.member(waiting.number, { action: "decline" });
+    expect(code(await ride.member(c.number, ride.removeBody([0, again.number])))).toEqual(ok);
     expect(code(await ride.member(0, ride.removeBody([])))).toEqual([409, "HAND_OVER_FIRST"]);
   });
 });
@@ -476,9 +550,56 @@ describe("a new leader", () => {
     }
   });
 
+  it("leaves the ride directly when everybody else has arrived", async () => {
+    const ride = await server.ride();
+    const rider = await ride.add();
+    await ride.start();
+    await ride.me(rider.phone, "arrived");
+    const live = await rider.phone.live(ride);
+    await live.next("hello");
+    expect(code(await ride.leave(ride.leader))).toEqual(ok);
+    expect(await live.closing()).toEqual({ code: 4002, reason: "ended" });
+    expect(live.events).toEqual([]);
+    expect(await server.inspect(ride)).toEqual({ ...NOWHERE, sockets: 0 });
+  });
+
+  it("cannot take over in the lobby, and the time away there does not count after the start", async () => {
+    for (const silent of [false, true]) {
+      await server.clock(-HOUR);
+      const ride = await server.ride();
+      const rider = await ride.add();
+      const take = () => ride.member(rider.number, { action: "role", role: "leader" }, rider.phone);
+      if (silent) await ride.leader.live(ride).then((live) => live.next("hello"));
+      await server.clock(0);
+      expect(code(await take())).toEqual([409, "RIDE_NOT_STARTED"]);
+      await ride.start();
+      const { startedAtMs } = (await ride.hello(rider.phone)).ride;
+      expect(refusal(await take())).toMatchObject({ code: "LEADER_PRESENT", details: { leaderAwaySinceMs: silent ? null : startedAtMs } });
+      await server.clock(14 * MINUTE);
+      expect(code(await take())).toEqual([409, "LEADER_PRESENT"]);
+      await server.clock(15 * MINUTE + 1000);
+      expect((await ride.hello(rider.phone)).ride.leaderAwaySinceMs).toBe(startedAtMs);
+      expect(code(await take())).toEqual(ok);
+    }
+  });
+
+  it("gets 15 minutes of their own after a hand-over", async () => {
+    const ride = await server.ride();
+    const [next, rider] = [await ride.add(), await ride.add()];
+    await ride.start();
+    await server.clock(10 * MINUTE);
+    await ride.member(next.number, { action: "role", role: "leader" });
+    const take = () => ride.member(rider.number, { action: "role", role: "leader" }, rider.phone);
+    await server.clock(16 * MINUTE);
+    expect(code(await take())).toEqual([409, "LEADER_PRESENT"]);
+    await server.clock(25 * MINUTE + 1000);
+    expect(code(await take())).toEqual(ok);
+  });
+
   it("may take over after 15 minutes without a connection, the sweep first", async () => {
     const ride = await server.ride();
     const [sweep, rider] = [await ride.add(), await ride.add()];
+    await ride.start();
     await ride.member(sweep.number, { action: "role", role: "sweep" });
     const lead = { action: "role", role: "leader" };
     const take = (guest: typeof rider) => ride.member(guest.number, lead, guest.phone);
@@ -508,9 +629,13 @@ describe("a new leader", () => {
     for (const ping of [false, true]) {
       await server.clock(-20 * MINUTE);
       const ride = await server.ride();
-      const rider = await ride.add();
+      const [rider, sweep] = [await ride.add(), await ride.add()];
+      await ride.member(sweep.number, { action: "role", role: "sweep" });
+      await ride.start();
       const leader = await ride.leader.live(ride);
       await leader.next("hello");
+      // The sweep's dead socket must not stand in the way either.
+      await sweep.phone.live(ride);
       await server.clock(0);
       if (ping) await leader.drain();
       const answer = await ride.member(rider.number, { action: "role", role: "leader" }, rider.phone);
@@ -518,9 +643,50 @@ describe("a new leader", () => {
     }
   });
 
+  it("does not have to wait again when the leader's dead socket finally closes", async () => {
+    await server.clock(-20 * MINUTE);
+    const ride = await server.ride();
+    const rider = await ride.add();
+    await ride.start();
+    const [live, leader] = [await rider.phone.live(ride), await ride.leader.live(ride)];
+    const { serverTimeMs } = await leader.next("hello");
+    await live.drain();
+    await server.clock(0);
+    leader.ws.close(1000);
+    const awaySince = (await live.next("state")).ride.leaderAwaySinceMs;
+    expect(Math.abs(awaySince - serverTimeMs)).toBeLessThan(1000);
+    expect(await live.drain()).toEqual([]);
+    expect(code(await ride.member(rider.number, { action: "role", role: "leader" }, rider.phone))).toEqual(ok);
+  });
+
+  it("is offered to the connected riders as soon as any request makes the room notice", async () => {
+    const requests: Array<(ride: Ride, sweep: Phone) => Promise<unknown>> = [
+      (ride, sweep) => ride.hello(sweep), (ride) => ride.leader.post("/v1/rides", ride.createBody()),
+      (ride, sweep) => ride.me(sweep, "started"),
+    ];
+    for (const request of requests) {
+      await server.clock(-20 * MINUTE);
+      const ride = await server.ride();
+      const [rider, other] = [await ride.add(), await ride.add()];
+      await ride.start();
+      const [live, leader] = [await rider.phone.live(ride), await ride.leader.live(ride)];
+      await leader.next("hello");
+      await live.drain();
+      await server.clock(0);
+      await request(ride, other.phone);
+      const states = (await live.drain()).filter((e) => e.type === "state");
+      expect(states.map((e) => e.ride.leaderAwaySinceMs)).toEqual([expect.any(Number)]);
+      // The leader's phone is back.
+      await leader.drain();
+      await ride.hello(other.phone);
+      expect((await live.next("state")).ride.leaderAwaySinceMs).toBeNull();
+    }
+  });
+
   it("does not become possible at once when a restart drops the leader's socket", async () => {
     const ride = await server.ride();
     const rider = await ride.add();
+    await ride.start();
     await ride.leader.live(ride).then((live) => live.next("hello"));
     await server.evict(ride, "close");
     await server.clock(HOUR);
@@ -553,8 +719,9 @@ describe("riding", () => {
     expect(await live.drain()).toEqual([]);
     expect(code(await ride.me(rider.phone, "left"))).toEqual([400, "INVALID_REQUEST"]);
     // An arrived leader keeps the role.
-    await ride.me(ride.leader, "started");
-    expect((await ride.hello(ride.leader)).you.role).toBe("leader");
+    await ride.add();
+    await ride.me(ride.leader, "arrived");
+    expect((await ride.hello(ride.leader)).you).toMatchObject({ role: "leader", state: "arrived" });
   });
 
   it("stores the route up to its limit, tells the riders, and locks it at the start", async () => {
@@ -589,6 +756,14 @@ describe("riding", () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(route)).toBe(true);
   });
 
+  it("takes a first route after the start", async () => {
+    const ride = await server.ride();
+    await ride.start();
+    expect((await ride.leader.raw("PUT", `${ride.path}/route`, "one")).status).toBe(204);
+    expect(await (await ride.leader.raw("GET", `${ride.path}/route`)).text()).toBe("one");
+    expect(code(await ride.leader.call("PUT", `${ride.path}/route`, "two"))).toEqual([409, "ROUTE_LOCKED"]);
+  });
+
   it("bounds every sealed field", async () => {
     const ride = await server.ride();
     const tooLarge = [413, "PAYLOAD_TOO_LARGE"];
@@ -606,7 +781,9 @@ describe("riding", () => {
     expect(code(await ride.leader.put(`${ride.path}/items/other`, { key: 0, data: "aa" }))).toEqual([400, "INVALID_REQUEST"]);
     expect(code(await ride.leader.put(`${ride.path}/items/regroup`, { key: 256, data: "aa" }))).toEqual([400, "INVALID_REQUEST"]);
     expect(code(await ride.leader.put(`${ride.path}/items/regroup`, { key: 0, data: sealed(64 * 1024) }))).toEqual(tooLarge);
-    expect(code(await ride.member(1000, { action: "decline" }))).toEqual([400, "INVALID_REQUEST"]);
+    const decline = (number: string) => ride.leader.post(`${ride.path}/members/${number}`, { action: "decline" });
+    for (const number of ["256", "999", "1000", "01", "00", "-1", "1.0"]) expect(code(await decline(number))).toEqual([400, "INVALID_REQUEST"]);
+    for (const number of ["0", "10", "255"]) expect(code(await decline(number))).toEqual([409, "WRONG_MEMBER_STATE"]);
     expect(code(await ride.leader.get(`${ride.path}/state`))).toEqual([405, "METHOD_NOT_ALLOWED"]);
   });
 
@@ -642,6 +819,37 @@ describe("the live connection", () => {
     live.ws.send(message);
     expect((await live.closing()).code).toBe(1003);
     expect(await leader.drain()).toEqual([]);
+  });
+
+  it("counts as lost when the runtime reports an error", async () => {
+    const ride = await server.ride();
+    const rider = await ride.add();
+    const live = await rider.phone.live(ride);
+    const { hostname, port } = await mf.ready;
+    const broken = connect(Number(port), hostname);
+
+    broken.write([
+      `GET ${ride.path}/live HTTP/1.1`, "Host: proxy.ridehud.test", "Connection: Upgrade", "Upgrade: websocket", "Sec-WebSocket-Version: 13",
+      `Sec-WebSocket-Key: ${Buffer.alloc(16).toString("base64")}`, ...Object.entries(ride.leader.headers()).map(([name, value]) => `${name}: ${value}`), "", "",
+    ].join("\r\n"));
+    await once(broken, "data");
+    expect((await live.next("state")).ride.leaderAwaySinceMs).toBeNull();
+    // Not a valid frame, which workerd reports as an error and not as a close.
+    broken.write(Buffer.alloc(200, 0xff));
+    expect((await live.next("state")).ride.leaderAwaySinceMs).toEqual(expect.any(Number));
+    broken.destroy();
+  });
+
+  it("passes only the account hash on to the room", async () => {
+    const ride = await server.ride();
+    const answer = await ride.leader.raw("GET", `${ride.path}/live`, undefined, {
+      Upgrade: "websocket", "X-Subject-Hash": "somebody", "X-Ride-Join-Token": ride.token,
+    });
+    expect(answer.status).toBe(101);
+    answer.webSocket!.accept();
+    const headers = await server.headers(ride);
+    expect(headers.map(([name]) => name).sort()).toEqual(["upgrade", "x-subject-hash"]);
+    expect(headers.flat()).not.toContain("somebody");
   });
 
   it("closes when the rider leaves", async () => {
@@ -719,7 +927,10 @@ describe("the end of a ride", () => {
       await live.next("hello");
       await server.clock(limit - MINUTE);
       await server.alarm(ride);
-      expect((await server.inspect(ride)).keys).toContain("ride");
+      const { keys, alarm } = await server.inspect(ride);
+      expect(keys).toContain("ride");
+      // An alarm that ran early has to come back.
+      expect(alarm).toBeGreaterThan(Date.now() + limit - MINUTE);
       await server.clock(limit + 1000);
       // Even before the alarm the ride is over.
       expect(code(await rider.get(`${ride.path}/route`))).toEqual(gone);
@@ -728,6 +939,30 @@ describe("the end of a ride", () => {
       expect(await server.inspect(ride)).toEqual({ ...NOWHERE, sockets: 0 });
       await server.clock(0);
     }
+  });
+
+  it("makes room for a new ride with the same ID even before the alarm", async () => {
+    for (const same of [true, false]) {
+      const { ride, rider } = await full();
+      await server.clock(7 * DAY + 1000);
+      const creator = same ? ride.leader : server.phone("other", "subscription");
+      expect((await creator.post("/v1/rides", ride.createBody())).status).toBe(201);
+      expect((await server.inspect(ride)).keys).toEqual(["ride"]);
+      expect(code(await ride.leave(rider))).toEqual(gone);
+      await server.clock(0);
+    }
+  });
+
+  it("keeps the alarm until the data is gone, so a crash in between leaves no ride forever", async () => {
+    const { ride } = await full();
+    await server.crashBetweenDeletions(ride);
+    expect((await ride.end()).status).toBe(500);
+    const { keys, alarm } = await server.inspect(ride);
+    expect(keys).toEqual([]);
+    expect(alarm).toEqual(expect.any(Number));
+    await server.evict(ride);
+    await server.alarm(ride);
+    expect(await server.inspect(ride)).toEqual({ ...NOWHERE, sockets: 0 });
   });
 
   it("is brought by the alarm itself", async () => {

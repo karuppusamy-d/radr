@@ -16,7 +16,7 @@ const MAX_ITEM_BYTES = { roster: 16 * 1024, invite: 1024, regroup: 1024, checkin
 // 16 bytes in base64url. The last character holds two bits, so each ID has exactly one spelling.
 const RIDE_ID_PATTERN = /^[A-Za-z0-9_-]{21}[AQgw]$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const MEMBER_PATTERN = /^\d{1,3}$/;
+const MEMBER_PATTERN = /^(0|[1-9]\d{0,2})$/;
 
 export interface RideRoute {
   pattern: string;
@@ -180,11 +180,15 @@ async function createRide(request: Request, ctx: AuthContext, env: Env, nowMs: n
   const existing = unwrap(await room.findCreated(ctx.subjectHash));
   if (existing) return Response.json({ number: 0, ride: existing });
   const { refund } = await reserveNewRide(ctx, env, nowMs);
-  const answer = await room.create(ctx.subjectHash, hash, preview);
-  // Two copies of the same request can both get this far, and only one of them made a ride.
-  if (!("value" in answer) || !answer.value.created) await refund();
-  const { created, ride } = unwrap(answer);
-  return Response.json({ number: 0, ride }, { status: created ? 201 : 200 });
+  let created = false;
+  try {
+    const answer = unwrap(await room.create(ctx.subjectHash, hash, preview));
+    created = answer.created;
+    return Response.json({ number: 0, ride: answer.ride }, { status: created ? 201 : 200 });
+  } finally {
+    // The room can fail, and of two copies of the same request only one makes the ride.
+    if (!created) await refund();
+  }
 }
 
 export async function handleRide(
@@ -210,7 +214,8 @@ export async function handleRide(
     }
     case "/v1/rides/:id/members/:n": {
       if (!MEMBER_PATTERN.test(route.target!)) throw invalid("Unknown member number");
-      unwrap(await room.act(subject, Number(route.target), memberAction(await readBody())));
+      const number = byteNumber(Number(route.target), "Member number");
+      unwrap(await room.act(subject, number, memberAction(await readBody())));
       break;
     }
     case "/v1/rides/:id/state":

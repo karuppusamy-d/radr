@@ -11,7 +11,7 @@ Group rides are off. They are on only when the variable `RIDES_ENABLED` is exact
 - **Sign-in:** the same `Authorization` and attestation headers as [every other request](backend-proxy.md#request-headers). The account behind them is the member; a phone never names another account. For the WebSocket they are checked when it opens.
 - **Purchase headers** are read only by `POST /v1/rides`. All other ride requests ignore them, so guests need none, and a Play outage or an ended subscription cannot stop a running ride. The logs therefore show those requests with the tier `FREE`.
 - **Join token:** `preview` and `join` also need the header `X-Ride-Join-Token`. It never goes into the address.
-- **Bodies** are JSON objects of at most 64 KiB, except the route. Unknown fields are ignored.
+- **Bodies** are JSON objects of at most 64 KiB, except the route. Unknown fields are ignored, but an unknown kind inside `items` is refused with 400.
 - **Bytes** in JSON and headers are base64url without padding. The server checks only the alphabet and the size of encrypted fields and gives back exactly the text it received.
 - **Times** are whole milliseconds since 1970 by the server's clock, in fields ending in `Ms`.
 - **Rate limit:** 60 ride requests per account and minute, opening the WebSocket included, counted apart from routes, search and maps. Beyond it: 429 `RATE_LIMIT_EXCEEDED` with `Retry-After`.
@@ -23,7 +23,7 @@ Group rides are off. They are on only when the variable `RIDES_ENABLED` is exact
 |---|---|
 | Ride ID | 16 random bytes, 22 characters. The last character is one of `A`, `Q`, `g`, `w`, as every correct encoder produces. |
 | Join token | 32 bytes, 43 characters. The server stores the SHA-256 of these 32 bytes, not of the text. |
-| Member number | 0 to 255. The creator is 0, and each request to join takes the next one. Never used twice in a ride. |
+| Member number | 0 to 255. The creator is 0, and each request to join takes the next one. Never used twice in a ride. In a path it has no leading zeros. |
 | Key number | 0 to 255. A new ride has key 0, and each removal adds 1. |
 | Riders in a ride | 20 with the leader |
 | Requests waiting at a time | 20. They take no places. |
@@ -128,18 +128,19 @@ What happens depends on `action`. All of them are for the leader, except taking 
 - `boxes` needs one box for everyone who stays in the ride, **the leader included**. Boxes for others are ignored.
 - `items` needs each of `roster`, `invite` and `regroup` that the ride has, encrypted with the new key.
 - If something is missing, nothing changes: 409 `KEY_CHANGE_INCOMPLETE` with `details: { members: [2], items: ["regroup"] }`.
-- A rider who `left` can be removed too, which changes the key they still have. If that account has come back, use its new number.
+- A rider who `left` can be removed too, which changes the key they still have. If that account has come back, use its new number. If it is only waiting again, decline the new request first and then remove the old number; until then both numbers answer 409 `WRONG_MEMBER_STATE`.
 - The leader's phone takes the new key from its own box, which it gets back in the `key` event and in `hello`. If the app made a second key after a lost answer, this shows which one counts.
 
 **Set a role:** `{ "action": "role", "role": "sweep" }` or `"rider"`. A new sweep replaces the old one.
 
 **Hand over:** `{ "action": "role", "role": "leader" }`. The old leader stays as a rider.
 
-**Take over:** the same body, sent by a rider with their own number. It works when the server has had no connection from the leader for 15 minutes. While a sweep is connected, only the sweep can do it. The server cannot see whether the rider has stopped; the phone checks that. The rule is the same in the lobby and during the ride.
+**Take over:** the same body, sent by a rider with their own number. It works only during the ride, when the server has had no connection from the leader for 15 minutes. While a sweep is connected, only the sweep can do it. The server cannot see whether the rider has stopped; the phone checks that. In the lobby it is refused with 409 `RIDE_NOT_STARTED`, and time the leader was away there does not count after the start. Handing over works in the lobby too.
 
 | Error | Meaning |
 |---|---|
-| 409 `LEADER_PRESENT`, `details: { leaderAwaySinceMs }` | Too early. `null` means connected; otherwise add 15 minutes. |
+| 409 `RIDE_NOT_STARTED` | Taking over in the lobby |
+| 409 `LEADER_PRESENT`, `details: { leaderAwaySinceMs }` | Too early. `null` means connected, or silent for less than 15 minutes; otherwise add 15 minutes. |
 | 409 `SWEEP_PRESENT` | The sweep is connected and goes first |
 | 409 `HAND_OVER_FIRST` | The leader cannot be removed or get another role before handing over |
 | 409 `WRONG_MEMBER_STATE`, `details: { state }` | The action does not fit the member's state, for example accepting a cancelled request. `null` for an unknown number. |
@@ -183,7 +184,7 @@ No body. Leaves the ride or cancels a request. If the leader leaves, the sweep b
 
 `GET /v1/rides/:id/live` with a WebSocket upgrade, for riders in the ride and for waiting guests. Without `Upgrade: websocket` it answers 426 `UPGRADE_REQUIRED`. Errors before the upgrade are ordinary HTTP answers, for example 404 when the ride is gone and 403 `RIDE_REMOVED`, so a phone that was offline learns it there.
 
-**The phone sends** the text `ping` at least every 5 minutes, and gets the text `pong`. This is how the server knows that a leader is still there: a socket can look open long after a phone lost its signal, and WebSocket pings are not visible to the server code. A leader who has sent nothing for 15 minutes counts as not connected. Any other message, text or binary, closes the connection with 1003. Position records will be the binary messages.
+**The phone sends** the text `ping` at least every 5 minutes, and gets the text `pong`. This is how the server knows that a leader is still there: a socket can look open long after a phone lost its signal, and WebSocket pings are not visible to the server code. A leader who has sent nothing for 15 minutes counts as not connected, and the time runs from the last sign of life, also when the dead connection closes later. A connection that closes earlier counts until it closes. Any other message, text or binary, closes the connection with 1003. Position records will be the binary messages.
 
 **The server sends** JSON texts with a `type`. Ignore unknown types and unknown fields.
 
@@ -220,7 +221,8 @@ For a rider in the ride:
 - `joinedAtMs` gives the order in which riders inherit the lead when there is no sweep.
 - `keys` has this member's own boxes, oldest first. A rider who joined later has only those from their first key on. The creator has no box for key 0, which their phone made.
 - `routeVersion` is 0 until there is a route. A higher number than the stored one means: get the route.
-- `leaderAwaySinceMs` is `null` while the leader is connected. Offer to take over 15 minutes after it.
+- `items` leaves out check-ins from before this member's first key, which they could not open. Such a rider sees a check-in once its owner sends it again.
+- `leaderAwaySinceMs` is `null` while the leader counts as connected. Offer to take over 15 minutes after it, once the ride has started. **`null` can be out of date:** the room has no timers, so a leader who just goes silent causes no event until some request makes the room notice; then every connected rider gets `state`. So let a stopped rider try to take over at any time during the ride, and if it is too early, show the time from the 409 `LEADER_PRESENT`.
 
 ### Other events
 
@@ -230,9 +232,11 @@ For a rider in the ride:
 | `{ "type": "key", "key": 1, "box": "..." }` | The key changed; the box is this member's own. The new `items` follow. Send your own check-in again with the new key. |
 | `{ "type": "item", "kind": "regroup", "key": 1, "data": "..." }` | An item is new or changed, with `member` for a check-in. The sender gets it too. |
 | `{ "type": "route", "version": 2 }` | The leader uploaded another route |
-| `{ "type": "state", "ride": { ... } }` | The ride started, or the leader connected, disconnected or changed. `ride` has the form shown above. |
+| `{ "type": "state", "ride": { ... } }` | The ride started, or the leader connected, disconnected or changed, or the room noticed that the leader has gone silent or is back. `ride` has the form shown above. |
 
 ### Close codes
+
+A close code counts only for the phone's current connection. When a phone reconnects before the server has noticed that its old connection is dead, the old one gets 4003, although no other phone is involved. Ignore whatever arrives on a connection that the phone has already replaced.
 
 | Code | Meaning | The phone |
 |---|---|---|

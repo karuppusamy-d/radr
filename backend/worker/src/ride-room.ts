@@ -261,9 +261,9 @@ export class RideRoom extends DurableObject<Env> {
           this.announce(ride, target);
           return null;
         case "role":
-          if (target.role === action.role) return null;
           if (target.role === "leader") refuse("HAND_OVER_FIRST");
           if (!isActive(target)) return wrongState();
+          if (target.role === action.role) return null;
           this.setRole(ride, target, action.role);
           return null;
         case "remove":
@@ -343,6 +343,7 @@ export class RideRoom extends DurableObject<Env> {
       this.takeOut(ride, place, "left");
       this.save(ride);
       this.drop(place.number, CLOSE_LEFT, "left");
+      if (await this.endIfDone(ride)) return null;
       this.announce(ride, place);
       if (wasLeader) {
         const riders = activeOf(ride);
@@ -350,7 +351,6 @@ export class RideRoom extends DurableObject<Env> {
         const next = riders.find((m) => m.role === "sweep") ?? longest;
         if (next) this.promote(ride, next);
       }
-      await this.endIfDone(ride);
       return null;
     });
   }
@@ -451,8 +451,15 @@ export class RideRoom extends DurableObject<Env> {
 
   // Reads never create anything, so asking for a ride that does not exist leaves nothing behind.
   private load(): Ride {
+    return this.current() ?? refuse("RIDE_NOT_FOUND");
+  }
+
+  private current(): Ride | null {
     const ride = this.stored();
-    if (!ride || ride.expiresAt <= Date.now()) refuse("RIDE_NOT_FOUND");
+    if (!ride || ride.expiresAt <= Date.now()) return null;
+    // Silence brings no event, so each request is a chance to tell the riders whether the leader is there.
+    const before = ride.leaderAwaySince;
+    if (this.leaderAwaySince(ride) !== before) this.broadcastState(ride);
     return ride;
   }
 
@@ -469,8 +476,8 @@ export class RideRoom extends DurableObject<Env> {
   }
 
   private createdBy(subject: string): RideView | null {
-    const ride = this.stored();
-    if (!ride || ride.expiresAt <= Date.now()) return null;
+    const ride = this.current();
+    if (!ride) return null;
     const creator = ride.members[0]!;
     if (creator.subject !== subject || !isActive(creator)) refuse("RIDE_EXISTS");
     return this.rideView(ride);
@@ -525,6 +532,7 @@ export class RideRoom extends DurableObject<Env> {
   }
 
   private checkTakeover(ride: Ride, caller: Member): void {
+    if (ride.state !== "riding") refuse("RIDE_NOT_STARTED");
     const now = Date.now();
     const since = this.leaderAwaySince(ride);
     if (since === null || now - since < TAKEOVER_MS) {
@@ -557,16 +565,18 @@ export class RideRoom extends DurableObject<Env> {
     this.announce(ride, member);
   }
 
-  private async endIfDone(ride: Ride): Promise<void> {
+  private async endIfDone(ride: Ride): Promise<boolean> {
     // With nobody left this is true as well.
-    if (activeOf(ride).every((m) => m.state === "arrived")) await this.end();
+    const done = activeOf(ride).every((m) => m.state === "arrived");
+    if (done) await this.end();
+    return done;
   }
 
   private async end(): Promise<void> {
     for (const ws of this.sockets()) this.closeSocket(ws, CLOSE_ENDED, "ended");
-    // At this compatibility date deleteAll keeps the alarm.
-    await this.ctx.storage.deleteAlarm();
+    // At this compatibility date deleteAll keeps the alarm. It goes last, so that after a crash in between it still comes.
     await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
   }
 
   private sockets(number?: number): WebSocket[] {
@@ -589,9 +599,12 @@ export class RideRoom extends DurableObject<Env> {
   private disconnected(ws: WebSocket): void {
     const attachment = ws.deserializeAttachment() as Attachment | null;
     if (!attachment) return;
-    ws.serializeAttachment(null);
     const ride = this.stored();
-    if (ride && leaderOf(ride).number === attachment.number) this.broadcastState(ride);
+    const wasLeader = ride && leaderOf(ride).number === attachment.number;
+    // Read while the socket still counts, so that the end of a long silence does not start the time again.
+    if (wasLeader) this.leaderAwaySince(ride);
+    ws.serializeAttachment(null);
+    if (wasLeader) this.broadcastState(ride);
   }
 
   // When the member's open connection last showed a sign of life, or null without one.
@@ -608,7 +621,9 @@ export class RideRoom extends DurableObject<Env> {
   private leaderAwaySince(ride: Ride): number | null {
     const now = Date.now();
     const heard = this.heardAt(leaderOf(ride).number);
-    const since = heard === null ? ride.leaderAwaySince ?? now : now - heard >= TAKEOVER_MS ? heard : null;
+    // Nobody can take over in the lobby, so time away there does not count after the start.
+    const last = Math.max(heard ?? ride.leaderAwaySince ?? now, ride.startedAt ?? 0);
+    const since = heard !== null && now - last < TAKEOVER_MS ? null : last;
     if (since !== ride.leaderAwaySince) {
       ride.leaderAwaySince = since;
       this.save(ride);
@@ -627,14 +642,17 @@ export class RideRoom extends DurableObject<Env> {
     const { number, role, state } = member;
     const hello = { type: "hello", serverTimeMs: Date.now(), you: { number, role, state } };
     if (isPending(member)) return this.send(number, hello);
+    const keys = this.boxes(number);
+    // The creator made key 0, so there is no box for it.
+    const firstKey = number === 0 ? 0 : keys[0]!.key;
     this.send(number, {
       ...hello,
       ride: this.rideView(ride),
       members: ride.members
         .filter((m) => m.joinedAt !== null || (role === "leader" && isPending(m)))
         .map(memberView),
-      keys: this.boxes(number),
-      items: ride.items,
+      keys,
+      items: ride.items.filter((i) => i.key >= firstKey),
     });
   }
 
