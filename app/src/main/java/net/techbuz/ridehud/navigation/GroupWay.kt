@@ -133,8 +133,9 @@ internal class GroupWay(
         }
     }
 
-    // While the phone was looking for [way], the rider can have been at a stop or left the group, and the leader can have changed the goal. [adding] is the stop it was asked for.
-    fun isStillWanted(way: Way, adding: RouteStop? = null): Boolean = plan()?.let { goals(it).firstOrNull()?.cm == way.goalCm && way.added == added + listOfNotNull(adding) } ?: false
+    // While the phone was looking for [way], the rider can have been at a stop or left the group, and the leader can have changed the goal. It was asked for because of [adding] or [skipping], if there is one.
+    fun isStillWanted(way: Way, adding: RouteStop? = null, skipping: RouteStop? = null): Boolean =
+        plan()?.let { goals(it, passed + way.passed).firstOrNull()?.cm == way.goalCm && way.added == (skipping?.let { added - it } ?: (added + listOfNotNull(adding))) } ?: false
 
     // For a rider who does not want to go to [stop].
     suspend fun findWithout(stop: RouteStop, latest: NavigationProgress, here: GeoPoint, course: Double?): Result<Way> {

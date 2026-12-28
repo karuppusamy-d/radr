@@ -128,12 +128,9 @@ internal class RideRerouter(
         return requests.withLock {
             val stops = remainingStops()
             if (stops.isEmpty() || stops.first() != shown || hasArrived()) return null
-            val latest = progress.value
-            val here: GeoPoint = latest.riderLocation
+            val found = findWithout(stops.first())
                 ?: return resolveText(UiText.of(R.string.nav_notice_need_gps_skip_stop), "RideHud needs a GPS fix before it can skip a stop.")
-            // Without a request where the rider is on the shared line, also when they have come back to it during one.
-            val found = onLineWithout(stops.first()) ?: (groupWay { it.findWithout(stops.first(), latest, here, latest.course()) } ?: findRoute(here, latest, stops.drop(1))).let { onLineWithout(stops.first()) ?: it }
-            (if (isForLeftGroup(found)) findRoute(progress.value.riderLocation ?: here, progress.value, remainingStops() - stops.first()) else found).fold(
+            found.fold(
                 onSuccess = {
                     ride(it)
                     null
@@ -148,6 +145,20 @@ internal class RideRerouter(
                     resolveText(text, "Could not skip ${stops.first().label}. ${reason ?: "No route found."}")
                 },
             )
+        }
+    }
+
+    // Null without a position.
+    private suspend fun findWithout(stop: RouteStop): Result<Found>? {
+        while (true) {
+            val latest = progress.value
+            val here = latest.riderLocation ?: return null
+            // Without a request where the rider is on the shared line, also when they have come back to it during one.
+            onLineWithout(stop)?.let { return it }
+            val found = groupWay { it.findWithout(stop, latest, here, latest.course()) } ?: return findRoute(here, latest, remainingStops() - stop)
+            onLineWithout(stop)?.let { return it }
+            // As for an added stop: a way that leads back to what the rider has reached meanwhile is not ridden.
+            if (hasArrived() || found.getOrNull()?.forGroup?.let { group?.isStillWanted(it, skipping = stop) } != false) return found
         }
     }
 
@@ -174,7 +185,7 @@ internal class RideRerouter(
             longer = remainingStops().withStop(stop, here, route.geometry.last())
             answer = groupWay { it.findWith(stop, here, latest.course()) } ?: findRoute(here, latest, longer)
             // A way that leads back to a stop the rider has reached meanwhile is not ridden. From here the next one leads on.
-        } while (answer.getOrNull()?.forGroup?.let { group?.isStillWanted(it, stop) } == false)
+        } while (!hasArrived() && answer.getOrNull()?.forGroup?.let { group?.isStillWanted(it, adding = stop) } == false)
         answer.fold(
             onSuccess = { found ->
                 val it = found.route
@@ -189,6 +200,8 @@ internal class RideRerouter(
                         @Suppress("DEPRECATION")
                         addedStopMessage(at, before, it.totalDistanceMeters, it.riderProfile)
                     }
+                } else if (hasArrived()) {
+                    resolveText(UiText.of(R.string.nav_notice_already_arrived), "This ride has already arrived.")
                 } else {
                     resolveText(UiText.of(R.string.nav_notice_ride_ended), "The ride has ended.")
                 }
@@ -217,12 +230,11 @@ internal class RideRerouter(
 
     private fun onLineWithout(stop: RouteStop): Result<Found>? = group?.onLineWithout(stop, progress.value, route, elapsedMs())?.let { Result.success(Found(it.route, it)) }
 
-    private fun isForLeftGroup(found: Result<Found>): Boolean = found.getOrNull()?.forGroup != null && group?.isActive == false
-
     private fun ride(way: GroupWay.Way): Boolean = ride(Found(way.route, way))
 
     private fun ride(found: Found): Boolean {
-        if (!replaceRoute(found.route)) return false
+        // The rider can have arrived while the phone was looking, and a new route would start the ride again.
+        if (hasArrived() || !replaceRoute(found.route)) return false
         route = found.route
         offSince = null
         found.forGroup?.let { group?.accept(it) }

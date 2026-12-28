@@ -998,11 +998,13 @@ class GroupWayTest {
         stand(500, 4_000, 1)
         routingSeconds = 120
         val answer = ask { skipStop() }
+        val count = routes.size
         ride(500 to 4_000, 500 to 5_000, 0 to 5_000, -100 to 5_000)
         assertEquals(setOf(500_000), saved.passed)
         assertTrue(!answer.isCompleted)
         routingSeconds = 0
         ride(-100 to 5_000, -500 to 5_000)
+        assertTrue("never back to the cafe", routes.drop(count).none { way -> way.stops.any { it.label == "Cafe" } })
         assertTrue(answer.isCompleted)
         assertNull(answer.await())
         assertEquals(setOf(500_000), saved.passed)
@@ -1045,6 +1047,23 @@ class GroupWayTest {
         ride(0 to 5_045, 0 to 5_600)
         assertTrue(answer.await().orEmpty().startsWith("Could not add Pump"))
         assertTrue(isOnSharedRoute())
+    }
+
+    @Test
+    fun anAnswerAfterTheArrivalDoesNotStartTheRideAgain() {
+        for (inGroup in listOf(true, false)) rideTest(straight) {
+            isInGroup = inGroup
+            ride(0 to 0, 0 to 9_800)
+            routingSeconds = 30
+            val answer = ask { addStop(RouteStop(at(500, 9_000), "Pump")) }
+            val count = routes.size
+            ride(0 to 9_800, 0 to 10_000)
+            assertEquals(SessionState.ARRIVED, progress.state)
+            stand(0, 10_000, 40)
+            assertEquals("This ride has already arrived.", answer.await())
+            assertEquals(count, routes.size)
+            assertEquals(SessionState.ARRIVED, progress.state)
+        }
     }
 
     // The app can be stopped before the first fix on the new way.
