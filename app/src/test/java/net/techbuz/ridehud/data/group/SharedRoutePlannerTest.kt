@@ -131,6 +131,27 @@ class SharedRoutePlannerTest {
     }
 
     @Test
+    fun meetingAtAStopLeavesOutTheWayToIt() = runBlocking {
+        val lake = RouteStop(GeoPoint(13.7, 79.7), "Lake")
+        val longer = trip.copy(stops = listOf(cafe, fuel, lake))
+        val plan = planner().plan(longer, fuel) as SharedRoutePlan.Planned
+        assertEquals(listOf(fuel, lake, hills).map { it.point }, native.asked.last())
+        assertEquals(listOf(lake), plan.route.stops)
+        planner().plan(longer, lake)
+        assertEquals(listOf(lake, hills).map { it.point }, native.asked.last())
+
+        // What comes before it is not shared, so it may be the leader's position.
+        val here = RouteStop(home, "Starting point")
+        assertTrue(planner().plan(longer.copy(stops = listOf(here, fuel, lake)), fuel) is SharedRoutePlan.Planned)
+    }
+
+    @Test
+    fun aRoundTripKeepsTheStopsBeforeItComesBackToItsStart() = runBlocking {
+        planner().plan(trip.copy(stops = listOf(cafe, hotel, fuel)))
+        assertEquals(listOf(hotel, cafe, hotel, fuel, hills).map { it.point }, native.asked.last())
+    }
+
+    @Test
     fun withoutAStartOrAStopTheLeaderHasToPick() = runBlocking {
         val direct = trip.copy(start = null, stops = emptyList())
         assertNull(direct.defaultMeetingPoint)
