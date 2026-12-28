@@ -10,7 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -35,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -70,9 +74,11 @@ import net.techbuz.ridehud.domain.navigation.RiderSafetyPolicy
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.i18n.AppLocales
+import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.ui.LibraryViewModel.Companion.toSummary
 import net.techbuz.ridehud.ui.components.DialogText
 import net.techbuz.ridehud.ui.components.RideHudIcons
+import net.techbuz.ridehud.ui.explore.AttributionPill
 import net.techbuz.ridehud.ui.explore.ExploreActions
 import net.techbuz.ridehud.ui.explore.ExploreScreen
 import net.techbuz.ridehud.ui.explore.ExploreUiState
@@ -85,6 +91,7 @@ import net.techbuz.ridehud.ui.explore.RideCommands
 import net.techbuz.ridehud.ui.explore.ShareActions
 import net.techbuz.ridehud.ui.explore.SharedRequest
 import net.techbuz.ridehud.ui.explore.TripCommands
+import net.techbuz.ridehud.ui.group.GroupErrand
 import net.techbuz.ridehud.ui.group.GroupPhone
 import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
@@ -653,7 +660,7 @@ fun RideHudApp(
                         batterySaverHudAccentHex = studio.activeTokens.hudAccent,
                         blockingUiOpen = blockingUiOpen,
                         onExploreTab = tab == RideHudTab.EXPLORE,
-                        group = groupState.cardText?.let {
+                        group = groupUi.cardText?.let {
                             GroupOnMap(it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null)
                         },
                     ),
@@ -1011,20 +1018,27 @@ fun RideHudApp(
         }
     }
 
-    // Closing the account page without signing in brings the group's page back too.
-    LaunchedEffect(groupUi.isSigningIn, tab, settingsSub) {
-        if (groupUi.isSigningIn && (tab != RideHudTab.SETTINGS || settingsSub != SettingsSub.ACCOUNT)) group.stopSigningIn()
+    // Leaving the account or the maps brings the group's page back. A download can ask the rider to sign in on the way.
+    LaunchedEffect(groupUi.away, tab, settingsSub) {
+        val isThere = tab == RideHudTab.SETTINGS && when (groupUi.away) {
+            GroupErrand.ACCOUNT -> settingsSub == SettingsSub.ACCOUNT
+            else -> settingsSub == SettingsSub.OFFLINE_MAPS || settingsSub == SettingsSub.ACCOUNT
+        }
+        if (groupUi.away != null && !isThere) group.comeBack()
     }
     // Only for the time the page is open, because outside directions nothing else remembers it.
-    var groupPassenger by remember(coversApp) { mutableStateOf(false) }
+    var groupPassenger by remember(groupUi.isOpen) { mutableStateOf(false) }
+    val groupLocked = if (isNavigating) motionLocked else riderMoving && settings.motionLockout && !groupPassenger
+    val groupMoving = riderMoving || actuallyMoving
+    LaunchedEffect(groupLocked, groupMoving) { group.onMotion(groupMoving, groupLocked) }
     if (shareChecks != null) {
         val groupRoute = (groupState as? GroupRideState.InRide)?.route as? GroupRouteState.Ready
         GroupRideScreens(
             ui = groupUi,
             phone = GroupPhone(
                 units = settings.unitSystem,
-                isLocked = if (isNavigating) motionLocked else riderMoving && settings.motionLockout && !groupPassenger,
-                isMoving = riderMoving || actuallyMoving,
+                isLocked = groupLocked,
+                isMoving = groupMoving,
                 position = currentFix?.point,
                 directionsRouteId = groupDirectionsId,
                 regions = regionCatalog.regions.filter { entry -> regions.none { it.regionId == entry.regionId } },
@@ -1034,17 +1048,17 @@ fun RideHudApp(
             actions = group.actions().copy(
                 onDownloadMap = { downloadRegions(listOf(it)) },
                 onManageMaps = {
-                    group.close()
                     openSettings(SettingsSub.OFFLINE_MAPS)
+                    group.goAway(GroupErrand.MAPS)
                 },
                 onOpenPlans = { openPlans?.invoke() },
                 onShareTrip = {
                     val trip = groupUi.create?.trip?.toOutgoingShare()
-                    if (trip == null || !shareText(context, trip)) app.notify(resources.getString(R.string.app_no_share_app))
+                    if (trip != null && !shareText(context, trip)) app.notify(resources.getString(R.string.app_no_share_app))
                 },
                 onSignIn = {
                     openSettings(SettingsSub.ACCOUNT)
-                    group.signIn()
+                    group.goAway(GroupErrand.ACCOUNT)
                 },
                 onSendLink = { link -> if (!shareText(context, resources.getString(R.string.group_card_title), link)) app.notify(resources.getString(R.string.app_no_share_app)) },
                 onCopyLink = { copyText(it, isSecret = true) },
@@ -1063,11 +1077,33 @@ fun RideHudApp(
                     app.planRouteTo(it.point, it.label.ifBlank { null }, startNow = true)
                 },
                 onLeaveAndEndRide = {
-                    group.askToLeave(false)
-                    app.endRide()
+                    // Told by the rider, not by the directions: those may have arrived or stopped by themselves.
+                    group.leave()
+                    app.stopRide()
                 },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
             ),
+            routeMap = { shared, modifier ->
+                Box(modifier) {
+                    MapLibreHudView(
+                        regionFiles = regionFiles,
+                        spec = mapSpec,
+                        routeGeometry = shared.route.geometry,
+                        destinationPin = shared.route.geometry.last(),
+                        savedPins = emptyList(),
+                        stopPins = shared.route.stops.map { it.point },
+                        selectedPin = shared.meetingPoint.point,
+                        rider = null,
+                        followRider = false,
+                        cameraPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
+                        onMapLongClick = {},
+                        httpClient = app.mapHttpClient,
+                        overOtherMap = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) { AttributionPill(settings.basemap.attributionLabel(emptyList())) }
+                }
+            },
             snackbar = { SnackbarHost(snackbar) },
         )
     }

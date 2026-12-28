@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.ProFeature
 import net.techbuz.ridehud.data.group.GroupRideRepository
 import net.techbuz.ridehud.data.group.GroupRideState
@@ -44,8 +45,6 @@ import net.techbuz.ridehud.data.pins.PinRole
 import net.techbuz.ridehud.di.AppContainer
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
-import net.techbuz.ridehud.i18n.UiText
-import net.techbuz.ridehud.navigation.NavigationService
 
 // The screens of a group ride. Nothing here is saved by Android: names, places and the invite link live only in memory, so a killed app asks for the link again.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,8 +52,6 @@ class GroupRideViewModel internal constructor(
     private val rides: GroupRideRepository,
     private val invites: MutableStateFlow<String?>,
     mayLead: Flow<Boolean>,
-    // Whether directions are running, on whatever route.
-    isRiding: Flow<Boolean>,
     // A new value whenever the maps on this phone have changed.
     installedMaps: Flow<Any?>,
     private val accountName: suspend () -> String?,
@@ -63,8 +60,8 @@ class GroupRideViewModel internal constructor(
     private val _ui = MutableStateFlow(GroupUi(ride = rides.state.value))
     internal val ui: StateFlow<GroupUi> = _ui.asStateFlow()
 
-    private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
-    val messages: SharedFlow<UiText> = _messages.asSharedFlow()
+    private val _messages = MutableSharedFlow<GroupMessage>(extraBufferCapacity = 4)
+    internal val messages: SharedFlow<GroupMessage> = _messages.asSharedFlow()
 
     // The trip that has become a ride. Its plan has done its job, but the map can show another one.
     private val _created = MutableSharedFlow<SharedTrip>(extraBufferCapacity = 1)
@@ -74,10 +71,16 @@ class GroupRideViewModel internal constructor(
     private var previewing: Job? = null
     private var searching: Job? = null
 
+    private var isMoving = false
+    private var isLocked = false
+
+    // A page that waits for the next halt.
+    private var waits = false
+
     init {
         viewModelScope.launch { mayLead.collect { may -> _ui.update { it.copy(mayLead = may) } } }
         viewModelScope.launch { rides.isSignedIn.collect(::onSignedIn) }
-        viewModelScope.launch { combine(rides.state, isRiding, ::Pair).collect { (ride, isRiding) -> show(ride, isRiding) } }
+        viewModelScope.launch { rides.state.collect(::show) }
         viewModelScope.launch { invites.filterNotNull().collect(::openInvite) }
         viewModelScope.launch {
             installedMaps.collect { if (((_ui.value.create?.plan as? RidePlan.NotPlanned)?.plan) is SharedRoutePlan.MissingMaps) plan() }
@@ -89,61 +92,106 @@ class GroupRideViewModel internal constructor(
         }
     }
 
-    private fun show(ride: GroupRideState, isRiding: Boolean) {
+    private fun show(ride: GroupRideState) {
         val before = _ui.value
         _ui.update { it.copy(ride = ride) }
         when (ride) {
-            is GroupRideState.Asked -> if (ride.isSent) _ui.update { it.copy(join = it.join?.takeUnless(JoinDraft::isAsking)) }
+            is GroupRideState.Asked -> _ui.update { it.copy(create = null, join = if (ride.isSent) it.join?.takeUnless(JoinDraft::isAsking) else it.join) }
             is GroupRideState.InRide -> {
-                _ui.update { it.copy(join = it.join?.takeUnless(JoinDraft::isAsking)) }
-                if (ride.isCreated && before.create?.isCreating == true) {
-                    _ui.update { it.copy(create = null, showsInvite = true) }
-                    _created.tryEmit(before.create.trip)
+                val created = before.create?.takeIf { ride.isCreated && it.isCreating }
+                _ui.update {
+                    it.copy(
+                        join = it.join?.takeUnless(JoinDraft::isAsking),
+                        create = it.create?.takeIf { draft -> draft.isCreating && created == null },
+                        showsInvite = it.showsInvite || created != null,
+                        // The question was whether to cancel the request.
+                        asksToLeave = it.asksToLeave && before.ride !is GroupRideState.Asked,
+                    )
                 }
+                created?.let { _created.tryEmit(it.trip) }
+                if (ride.refusal != null && ride.refusal != (before.ride as? GroupRideState.InRide)?.refusal && !showsFailures) say(R.string.group_command_failed, ride.refusal)
             }
-            is GroupRideState.None -> ride.ending?.let { onEnding(it, ride.refusal, isRiding) } ?: run { told = null }
+            is GroupRideState.None -> ride.ending?.let { onEnding(it, ride.refusal) }
             else -> Unit
         }
     }
 
-    // The ending the rider has already heard of. Riding, it is only one line, and the page about it waits until the directions have ended.
-    private var told: RideEnding? = null
-
-    private fun onEnding(ending: RideEnding, refusal: RideFailure?, isRiding: Boolean) {
+    private fun onEnding(ending: RideEnding, refusal: RideFailure?) {
         val now = _ui.value
+        val isRefused = ending == RideEnding.REFUSED && (now.create?.isCreating == true || now.join?.isAsking == true)
         _ui.update { it.copy(showsInvite = false, asksToLeave = false, failure = null) }
-        if (ending == RideEnding.REFUSED && (now.create?.isCreating == true || now.join?.isAsking == true)) {
-            // Back to what the rider typed, which says why.
-            _ui.update {
-                it.copy(
-                    create = it.create?.copy(isCreating = false, failure = refusal ?: it.create.failure),
-                    join = it.join?.copy(isAsking = false, failure = refusal ?: it.join.failure),
-                )
-            }
-            dismissEnding()
-            return
-        }
-        // An invite that has just been opened is about another ride.
-        _ui.update { it.copy(create = it.create?.takeUnless(CreateDraft::isCreating), join = it.join?.takeUnless(JoinDraft::isAsking)) }
-        if ((isRiding || ending == RideEnding.LEFT) && told != ending) _messages.tryEmit(UiText.of(ending.sentence))
-        told = ending
         when {
+            // Back to what the rider typed, which says why.
+            isRefused -> {
+                _ui.update { it.copy(create = it.create?.refused(refusal), join = it.join?.refused(refusal)) }
+                dismissEnding()
+                openOrWait(refusal?.let { GroupMessage(R.string.group_command_failed, it) } ?: GroupMessage(ending.sentence))
+            }
             // The rider did this themselves, so there is nothing to explain.
             ending == RideEnding.LEFT -> {
-                if (_ui.value.join == null) _ui.update { it.copy(isOpen = false) }
+                say(ending.sentence)
+                if (now.join == null) _ui.update { it.copy(isOpen = false) }
                 dismissEnding()
             }
-            !isRiding -> _ui.update { it.copy(isOpen = true) }
+            else -> {
+                // An invite that has just been opened is about another ride.
+                _ui.update { it.copy(create = it.create?.takeUnless(CreateDraft::isCreating), join = it.join?.takeUnless(JoinDraft::isAsking)) }
+                openOrWait(GroupMessage(ending.sentence))
+            }
         }
     }
+
+    private fun CreateDraft.refused(why: RideFailure?): CreateDraft = if (isCreating) copy(isCreating = false, failure = why ?: failure) else this
+
+    private fun JoinDraft.refused(why: RideFailure?): JoinDraft =
+        if (isAsking) copy(isAsking = false, failure = why ?: failure, step = if (why?.endsInvite == true) JoinStep.Failed(why) else step) else this
 
     private fun dismissEnding() {
         viewModelScope.launch { rides.dismissEnding() }
     }
 
+    private fun say(text: Int, why: RideFailure? = null) {
+        _messages.tryEmit(GroupMessage(text, why))
+    }
+
+    // While moving
+
+    // [isMoving] at 8 km/h or more. [isLocked] is the same without a passenger, and only if the rider wants the lock.
+    fun onMotion(isMoving: Boolean, isLocked: Boolean) {
+        val setsOff = isLocked && !this.isLocked
+        this.isMoving = isMoving
+        this.isLocked = isLocked
+        when {
+            setsOff && _ui.value.isOpen -> closeForRiding()
+            waits && !isMoving && !isLocked -> openPage()
+        }
+    }
+
+    // A rider who sets off needs the map back. What they typed or opened stays for the next halt.
+    private fun closeForRiding() {
+        close()
+        if (waits && _ui.value.page != GroupScreen.ENDED) say(R.string.group_locked_body)
+    }
+
+    // Nothing opens by itself over the map of a rider who is moving: one line now, and the page at the next halt.
+    private fun openOrWait(line: GroupMessage) {
+        val isOpen = _ui.value.isOpen
+        if (isMoving && (!isOpen || isLocked)) _messages.tryEmit(line)
+        if (!isMoving) openPage() else if (!isOpen) waits = true
+    }
+
+    private fun openPage() {
+        waits = false
+        _ui.update { it.copy(isOpen = it.page != GroupScreen.NONE) }
+        if (_ui.value.join?.step == JoinStep.Loading && previewing?.isActive != true) lookAtInvite()
+    }
+
     // Opening and closing
 
-    fun open() = _ui.update { it.copy(isOpen = true, showsInvite = false, failure = null) }
+    fun open() {
+        _ui.update { it.copy(away = null, showsInvite = false, failure = null) }
+        openPage()
+    }
 
     // One step back, and out of the last page.
     fun back() {
@@ -151,20 +199,27 @@ class GroupRideViewModel internal constructor(
         when (now.screen) {
             GroupScreen.INVITE -> _ui.update { it.copy(showsInvite = false) }
             GroupScreen.ENDED -> {
-                _ui.update { it.copy(isOpen = false) }
+                _ui.update { it.copy(isOpen = it.create != null) }
                 dismissEnding()
             }
-            GroupScreen.CREATE -> if (now.create?.isPicking == true) pickMeetingPoint(false) else closeDrafts()
+            GroupScreen.CREATE -> when {
+                now.create?.isPicking == true -> pickMeetingPoint(false)
+                now.create?.showsRoute == true -> showRoute(false)
+                else -> closeDrafts()
+            }
             GroupScreen.JOIN, GroupScreen.NEEDS_PLAN, GroupScreen.SIGN_IN -> closeDrafts()
             else -> _ui.update { it.copy(isOpen = false) }
         }
     }
 
     private fun closeDrafts() {
+        // What was already sent goes on, and its answer may need the draft.
+        if (_ui.value.run { create?.isCreating == true || join?.isAsking == true }) return _ui.update { it.copy(isOpen = false) }
         planning?.cancel()
         previewing?.cancel()
         searching?.cancel()
-        _ui.update { it.copy(isOpen = false, create = null, join = null) }
+        _ui.update { it.copy(create = null, join = null) }
+        _ui.update { it.copy(isOpen = it.page == GroupScreen.ENDED) }
     }
 
     // From an invite to another ride, which goes.
@@ -173,30 +228,42 @@ class GroupRideViewModel internal constructor(
         _ui.update { it.copy(join = null, isOpen = true, showsInvite = false, failure = null) }
     }
 
-    fun close() = _ui.update { it.copy(isOpen = false) }
+    // Out of the group pages in one step. Nothing is thrown away: a form, an invite and an ending come back at the next halt.
+    fun close() {
+        waits = _ui.value.page in setOf(GroupScreen.JOIN, GroupScreen.CREATE, GroupScreen.NEEDS_PLAN, GroupScreen.SIGN_IN, GroupScreen.ENDED)
+        _ui.update { it.copy(isOpen = false) }
+    }
 
     fun showInvite() = _ui.update { it.copy(showsInvite = true, failure = null) }
 
-    fun signIn() = _ui.update { it.copy(isSigningIn = true) }
+    internal fun goAway(errand: GroupErrand) = _ui.update { it.copy(away = errand) }
 
-    // The rider has left the account page, signed in or not.
-    fun stopSigningIn() = _ui.update { it.copy(isSigningIn = false) }
+    // The rider has left the account or the maps, done or not.
+    fun comeBack() {
+        _ui.update { it.copy(away = null) }
+        if (isLocked && _ui.value.isOpen) closeForRiding()
+    }
 
     private fun onSignedIn(isSignedIn: Boolean) {
-        _ui.update { it.copy(isSignedIn = isSignedIn, isSigningIn = it.isSigningIn && !isSignedIn) }
-        if (isSignedIn && (_ui.value.join?.step as? JoinStep.Failed)?.why == RideFailure.SignInAgain) lookAtInvite()
+        _ui.update { it.copy(isSignedIn = isSignedIn) }
+        if (!isSignedIn) return
+        changeCreate { if (it.failure == RideFailure.SignInAgain) it.copy(failure = null) else it }
+        changeJoin { if (it.failure == RideFailure.SignInAgain) it.copy(failure = null) else it }
+        if (_ui.value.away == GroupErrand.ACCOUNT) comeBack()
+        if ((_ui.value.join?.step as? JoinStep.Failed)?.why == RideFailure.SignInAgain) lookAtInvite()
     }
 
     // Creating
 
     internal fun rideTogether(trip: SharedTrip, name: String?) {
         val ride = _ui.value.ride
+        waits = false
         if (ride is GroupRideState.InRide || ride is GroupRideState.Asked) {
-            _ui.update { it.copy(isOpen = true, showsInvite = false, failure = RideFailure.InAnotherRide) }
+            _ui.update { it.copy(isOpen = true, away = null, showsInvite = false, failure = RideFailure.InAnotherRide) }
             return
         }
         _ui.update {
-            it.copy(isOpen = true, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint))
+            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint))
         }
         plan()
         viewModelScope.launch {
@@ -223,7 +290,7 @@ class GroupRideViewModel internal constructor(
     private fun plan() {
         planning?.cancel()
         val draft = _ui.value.create ?: return
-        changeCreate { it.copy(plan = null, failure = null) }
+        changeCreate { it.copy(plan = null, failure = null, showsRoute = false) }
         planning = viewModelScope.launch {
             val plan = rides.plan(draft.trip, draft.meetingPoint)
             ensureActive()
@@ -232,6 +299,8 @@ class GroupRideViewModel internal constructor(
     }
 
     fun planAgain() = plan()
+
+    fun showRoute(shows: Boolean) = changeCreate { it.copy(showsRoute = shows) }
 
     fun pickMeetingPoint(isPicking: Boolean) {
         searching?.cancel()
@@ -271,7 +340,10 @@ class GroupRideViewModel internal constructor(
         viewModelScope.launch {
             val result = rides.create(ready.ride, draft.rideName, draft.riderName)
             // Once the ride is stored, its own state says how it goes on.
-            if (result is RideResult.Failed && rides.state.value is GroupRideState.None) changeCreate { it.copy(isCreating = false, failure = result.why) }
+            if (result is RideResult.Failed && rides.state.value is GroupRideState.None && _ui.value.create?.isCreating == true) {
+                changeCreate { it.refused(result.why) }
+                if (!_ui.value.isOpen) openOrWait(GroupMessage(R.string.group_command_failed, result.why))
+            }
         }
     }
 
@@ -282,8 +354,11 @@ class GroupRideViewModel internal constructor(
         // The first look at the storage is still under way when a link has started the app.
         if (rides.state.first { it != GroupRideState.Loading } == GroupRideState.NotAvailable) return
         val own = ownName()
-        _ui.update { it.copy(isOpen = true, isSigningIn = false, showsInvite = false, join = JoinDraft(link, own)) }
-        lookAtInvite()
+        previewing?.cancel()
+        _ui.update { it.copy(away = null, showsInvite = false, join = JoinDraft(link, own)) }
+        if (!isLocked) return openPage()
+        close()
+        say(R.string.group_invite_waits)
     }
 
     fun lookAtInvite() {
@@ -295,7 +370,7 @@ class GroupRideViewModel internal constructor(
             ensureActive()
             val ride = rides.state.value
             when {
-                answer is RideResult.Failed && answer.why == RideFailure.InThisRide -> _ui.update { it.copy(join = null, isOpen = true) }
+                answer is RideResult.Failed && answer.why == RideFailure.InThisRide -> _ui.update { it.copy(join = null) }
                 answer is RideResult.Failed -> changeJoin { it.copy(step = JoinStep.Failed(answer.why)) }
                 ride is GroupRideState.InRide || ride is GroupRideState.Asked -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.InAnotherRide)) }
                 answer is RideResult.Done && answer.value.freePlaces <= 0 -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.RideFull)) }
@@ -313,18 +388,26 @@ class GroupRideViewModel internal constructor(
         viewModelScope.launch {
             val why = (rides.join(invitation, draft.riderName, leaveOtherPhone) as? RideResult.Failed)?.why ?: return@launch
             if (rides.state.value !is GroupRideState.None) return@launch
-            changeJoin { it.copy(isAsking = false, failure = why, step = if (why.endsInvite) JoinStep.Failed(why) else it.step) }
+            // Another invite may have been opened since.
+            if (_ui.value.join?.run { isAsking && this.link == draft.link } != true) return@launch
+            changeJoin { it.refused(why) }
+            if (!_ui.value.isOpen) openOrWait(GroupMessage(R.string.group_command_failed, why))
         }
     }
 
     // In the ride
 
+    // Whether the page that the rider sees has room for the reason of a command that failed.
+    private val showsFailures: Boolean get() = !isLocked && _ui.value.screen in setOf(GroupScreen.RIDE, GroupScreen.INVITE, GroupScreen.WAITING)
+
     private fun command(run: suspend () -> RideResult<Unit>) {
-        if (_ui.value.isBusy) return
+        // The buttons are off by then, but a question can still be open.
+        if (_ui.value.isBusy) return say(R.string.group_command_busy)
         _ui.update { it.copy(isBusy = true, failure = null) }
         viewModelScope.launch {
-            val why = (run() as? RideResult.Failed)?.why
-            _ui.update { it.copy(isBusy = false, failure = why.takeIf { rides.state.value !is GroupRideState.None }) }
+            val why = (run() as? RideResult.Failed)?.why?.takeIf { rides.state.value !is GroupRideState.None }
+            _ui.update { it.copy(isBusy = false, failure = why.takeIf { showsFailures }) }
+            if (why != null && !showsFailures) say(R.string.group_command_failed, why)
         }
     }
 
@@ -382,7 +465,6 @@ class GroupRideViewModel internal constructor(
                     rides = container.groupRides,
                     invites = container.incomingInvite,
                     mayLead = container.entitlements.state.map { it.hasAccess(ProFeature.GROUP_RIDE_LEADING) },
-                    isRiding = combine(NavigationService.isRunning, NavigationService.isFreeRoam) { isRunning, isFreeRoam -> isRunning && !isFreeRoam }.distinctUntilChanged(),
                     installedMaps = container.installedRegions.regions,
                     accountName = { container.account.state.first().displayName },
                     places = AppPlaces(container),
@@ -394,6 +476,7 @@ class GroupRideViewModel internal constructor(
 
 internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onBack = ::back,
+    onClose = ::close,
     onRideName = ::setRideName,
     onRiderName = ::setRiderName,
     onAdult = ::setAdult,
@@ -401,6 +484,7 @@ internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onSearch = ::searchMeetingPoint,
     onMeetingPoint = ::setMeetingPoint,
     onPlanAgain = ::planAgain,
+    onShowRoute = ::showRoute,
     onCreate = ::create,
     onLookAgain = ::lookAtInvite,
     onAskToJoin = ::askToJoin,

@@ -84,7 +84,7 @@
     <string name="group_lobby_leader">The ride has not started. Let riders in, then start it for everyone.</string>
     <string name="group_lobby_rider">The ride has not started. The leader starts it for everyone.</string>
     <string name="group_riding">The ride has started.</string>
-    <string name="group_riding_until">The ride has started. It ends by itself at %1$s at the latest.</string>
+    <string name="group_riding_until">The ride has started. It ends by itself no later than %1$s.</string>
     <string name="group_requests">Wants to join</string>
     <string name="group_requests_warning">RideHud does not check names. Let in only riders you expect.</string>
     <string name="group_request_unreadable">A request that cannot be read</string>
@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Something you did before still has to be sent first, so this was not done. Do it again later.</string>
     <string name="attribution_label_tink">Encryption</string>
     <string name="attribution_label_zxing">QR codes</string>
+    <string name="group_see_route">See the route</string>
+    <string name="group_invite_waits">Group invite received. It opens when you stop.</string>
+    <string name="group_card_invite">An invite is waiting</string>
+    <string name="group_card_form">Not created yet</string>
+    <string name="group_command_failed">Not done. %1$s</string>
+    <string name="group_command_busy">Not done, because something else is still being sent. Try again in a moment.</string>
+    <string name="group_leave_or_end">Leave or end the ride</string>
     <string name="attribution_value_tink" translatable="false">Tink 1.24.0 (Apache-2.0)</string>
     <string name="attribution_value_zxing" translatable="false">ZXing 3.6.0 (Apache-2.0)</string>
     <plurals name="group_fail_too_many_requests">

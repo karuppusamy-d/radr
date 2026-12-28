@@ -39,28 +39,28 @@ import net.techbuz.ridehud.ui.saved.SavedPage
 
 // Every page of the group ride, over whatever the app shows. Nothing is drawn while no page is open.
 @Composable
-internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, snackbar: @Composable () -> Unit = {}) {
+internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, routeMap: RouteMap = { _, _ -> }, snackbar: @Composable () -> Unit = {}) {
     val screen = ui.screen
     if (screen != GroupScreen.NONE) {
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Box {
-                if (phone.isLocked) LockedPage(ui, actions) else OpenPage(screen, ui, phone, actions)
+                if (phone.isLocked) LockedPage(ui, actions) else OpenPage(screen, ui, phone, actions, routeMap)
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { snackbar() }
             }
         }
     }
-    if (ui.asksToLeave && (ui.ride is GroupRideState.InRide || ui.ride is GroupRideState.Asked)) LeaveGroupSheet(ui.ride, phone, actions)
+    if (ui.asksToLeave && (ui.ride is GroupRideState.InRide || ui.ride is GroupRideState.Asked)) LeaveGroupSheet(ui.ride, ui.isBusy, phone, actions)
 }
 
 @Composable
-private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, actions: GroupActions) {
+private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, actions: GroupActions, routeMap: RouteMap) {
     val padding = WindowInsets.navigationBars.asPaddingValues()
     val ride = ui.ride
     when (screen) {
         GroupScreen.NONE -> Unit
         GroupScreen.JOIN -> ui.join?.let { JoinRideScreen(it, phone, actions, padding) }
-        GroupScreen.CREATE -> ui.create?.let { CreateRideScreen(it, phone, actions, padding) }
-        GroupScreen.NEEDS_PLAN -> NeedsPlanScreen(phone, actions, padding)
+        GroupScreen.CREATE -> ui.create?.let { CreateRideScreen(it, phone, actions, padding, routeMap) }
+        GroupScreen.NEEDS_PLAN -> NeedsPlanScreen(ui.create?.trip?.toOutgoingShare() != null, phone, actions, padding)
         GroupScreen.SIGN_IN -> MessagePage(
             stringResource(R.string.group_ride_together), stringResource(R.string.group_sign_in_title), stringResource(R.string.group_sign_in_body), actions, padding,
             button = stringResource(R.string.group_sign_in), onButton = actions.onSignIn,
@@ -97,12 +97,12 @@ private fun MessagePage(
 }
 
 @Composable
-private fun NeedsPlanScreen(phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues) {
+private fun NeedsPlanScreen(canShareTrip: Boolean, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues) {
     SavedPage(stringResource(R.string.group_ride_together), actions.onBack, contentPadding) {
         Text(stringResource(R.string.group_plan_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.group_plan_body), style = MaterialTheme.typography.bodyLarge)
         if (phone.sellsPlans) SheetButton(stringResource(R.string.group_plan_see), RideHudIcons.Star, actions.onOpenPlans, Modifier.fillMaxWidth())
-        SheetButton(stringResource(R.string.group_plan_share_link), RideHudIcons.Share, actions.onShareTrip, Modifier.fillMaxWidth(), primary = false)
+        if (canShareTrip) SheetButton(stringResource(R.string.group_plan_share_link), RideHudIcons.Share, actions.onShareTrip, Modifier.fillMaxWidth(), primary = false)
         SheetButton(stringResource(R.string.map_prompt_action_not_now), null, actions.onBack, Modifier.fillMaxWidth(), primary = false)
     }
 }
@@ -116,10 +116,10 @@ private fun EndedScreen(ending: RideEnding, ride: GroupRideState.None, actions: 
     )
 }
 
-// Large targets and no name, list or field. Leaving stays possible.
+// For a rider who opens a group page while moving. Large targets and no name, list or field. Leaving stays possible.
 @Composable
 private fun LockedPage(ui: GroupUi, actions: GroupActions) {
-    BackHandler(onBack = actions.onBack)
+    BackHandler(onBack = actions.onClose)
     Column(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -133,7 +133,7 @@ private fun LockedPage(ui: GroupUi, actions: GroupActions) {
         )
         Text(stringResource(R.string.group_locked_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         val tall = Modifier.fillMaxWidth().heightIn(min = 60.dp)
-        SheetButton(stringResource(R.string.common_close), null, actions.onBack, tall)
+        SheetButton(stringResource(R.string.common_close), null, actions.onClose, tall)
         SheetButton(stringResource(R.string.ride_action_passenger), null, actions.onPassenger, tall, primary = false)
         val leave = when (ui.ride) {
             is GroupRideState.InRide -> R.string.group_leave

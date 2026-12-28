@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Eine frühere Aktion muss erst noch gesendet werden, deshalb wurde das nicht ausgeführt. Mach es später noch einmal.</string>
     <string name="attribution_label_tink">Verschlüsselung</string>
     <string name="attribution_label_zxing">QR-Codes</string>
+    <string name="group_see_route">Route ansehen</string>
+    <string name="group_invite_waits">Gruppeneinladung empfangen. Sie öffnet sich, wenn du anhältst.</string>
+    <string name="group_card_invite">Eine Einladung wartet</string>
+    <string name="group_card_form">Noch nicht erstellt</string>
+    <string name="group_command_failed">Nicht ausgeführt. %1$s</string>
+    <string name="group_command_busy">Nicht ausgeführt, weil noch etwas anderes gesendet wird. Versuche es gleich noch einmal.</string>
+    <string name="group_leave_or_end">Verlassen oder Fahrt beenden</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Zu viele Versuche. Warte %1$d Minute.</item>
         <item quantity="other">Zu viele Versuche. Warte %1$d Minuten.</item>

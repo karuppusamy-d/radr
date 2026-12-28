@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.ui.group
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,13 +33,18 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.UnitSystem
+import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.isDroppedPinLabel
@@ -48,6 +57,7 @@ import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.explore.SheetButton
 import net.techbuz.ridehud.ui.theme.LocalRideHudColors
+import kotlin.math.roundToInt
 
 // What the phone knows besides the ride itself.
 internal data class GroupPhone(
@@ -68,6 +78,7 @@ internal data class GroupPhone(
 
 internal data class GroupActions(
     val onBack: () -> Unit = {},
+    val onClose: () -> Unit = {},
     val onRideName: (String) -> Unit = {},
     val onRiderName: (String) -> Unit = {},
     val onAdult: (Boolean) -> Unit = {},
@@ -75,6 +86,7 @@ internal data class GroupActions(
     val onSearch: (String) -> Unit = {},
     val onMeetingPoint: (RouteStop) -> Unit = {},
     val onPlanAgain: () -> Unit = {},
+    val onShowRoute: (Boolean) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onDownloadMap: (RegionCatalogEntry) -> Unit = {},
     val onManageMaps: () -> Unit = {},
@@ -109,22 +121,41 @@ internal data class GroupActions(
 )
 
 @Composable
-internal fun GroupNote(text: String, icon: ImageVector = RideHudIcons.Info, isWarning: Boolean = false, action: String? = null, onAction: () -> Unit = {}) {
+internal fun GroupNote(text: String, icon: ImageVector = RideHudIcons.Info, isWarning: Boolean = false, isFixed: Boolean = false, action: String? = null, onAction: () -> Unit = {}) {
     val colors = LocalRideHudColors.current
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (isWarning) colors.warnContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (isWarning) colors.onWarnContainer else MaterialTheme.colorScheme.onSurface,
-        // Read out when it appears, because it often answers a button that was just pressed.
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        // Read out when it appears, because it often answers a button that was just pressed. A fixed part of the page is not news.
+        modifier = Modifier.fillMaxWidth().then(if (isFixed) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }
-            if (action != null) SheetButton(action, null, onAction, Modifier.fillMaxWidth(), primary = false)
+            if (action != null) {
+                // In the colour of the text, because a filled button all but disappears on these grounds in light mode.
+                OutlinedButton(
+                    onClick = onAction,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                    border = BorderStroke(1.5.dp, LocalContentColor.current),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) { Text(action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+            }
         }
+    }
+}
+
+// Why the server did not take a form, with what the rider can do about it.
+@Composable
+internal fun RefusedNote(why: RideFailure, phone: GroupPhone, actions: GroupActions) {
+    val text = why.text(LocalContext.current)
+    when {
+        why == RideFailure.SignInAgain -> GroupNote(text, RideHudIcons.Alert, isWarning = true, action = stringResource(R.string.group_sign_in), onAction = actions.onSignIn)
+        why == RideFailure.SubscriptionRequired && phone.sellsPlans -> GroupNote(text, RideHudIcons.Alert, isWarning = true, action = stringResource(R.string.group_plan_see), onAction = actions.onOpenPlans)
+        else -> GroupNote(text, RideHudIcons.Alert, isWarning = true)
     }
 }
 
@@ -164,7 +195,7 @@ internal fun Consent(isLeader: Boolean, isAdult: Boolean, onAdult: (Boolean) -> 
         GroupDivider()
         RideHudListItem(title = stringResource(R.string.group_consent_server), subtitle = stringResource(R.string.group_consent_server_body), leadingIcon = RideHudIcons.Lock)
     }
-    GroupNote(stringResource(R.string.group_not_a_safety_service), RideHudIcons.Alert, isWarning = true)
+    GroupNote(stringResource(R.string.group_not_a_safety_service), RideHudIcons.Alert, isWarning = true, isFixed = true)
     SurfaceGroup {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -219,6 +250,13 @@ internal fun Confirm(title: String, body: String, confirm: String, dismiss: Stri
 @Composable
 internal fun placeName(place: RouteStop): String =
     if (place.label.isBlank() || isDroppedPinLabel(place.label)) stringResource(R.string.explore_dropped_pin) else place.label
+
+// Tells the rider whether it is the place they mean, also when it has no useful name.
+@Composable
+internal fun distanceFromRider(place: RouteStop, phone: GroupPhone): String? = phone.position?.let {
+    val meters = ReplayNavigationEngine.haversineMeters(it, place.point).roundToInt()
+    stringResource(R.string.group_distance_from_you, RideHudFormat.distance(LocalContext.current, meters, phone.units))
+}
 
 @Composable
 internal fun lengthAndStops(meters: Int, stops: List<String>, units: UnitSystem): String {

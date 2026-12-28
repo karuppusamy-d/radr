@@ -1,21 +1,32 @@
 package net.techbuz.ridehud.ui.group
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RidePlan
+import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.stopLetter
@@ -34,12 +45,16 @@ import net.techbuz.ridehud.ui.saved.SavedPage
 import kotlin.math.roundToInt
 
 @Composable
-internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues) {
+internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues, routeMap: RouteMap) {
     if (draft.isPicking) {
         MeetingPointPage(draft, actions, contentPadding)
         return
     }
-    val context = LocalContext.current
+    val planned = (draft.plan as? RidePlan.Ready)?.ride?.shared
+    if (draft.showsRoute && planned != null) {
+        RoutePage(planned, phone, actions, contentPadding, routeMap)
+        return
+    }
     SavedPage(stringResource(R.string.group_ride_together), actions.onBack, contentPadding) {
         NameField(stringResource(R.string.group_ride_name), draft.rideName, actions.onRideName, !draft.isCreating)
         NameField(stringResource(R.string.group_your_name), draft.riderName, actions.onRiderName, !draft.isCreating, last = true)
@@ -51,7 +66,7 @@ internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: Gr
             is RidePlan.NotPlanned -> WhatIsMissing(plan.plan, draft.meetingPoint, phone, actions)
         }
         Consent(isLeader = true, draft.isAdult, actions.onAdult, !draft.isCreating)
-        draft.failure?.let { GroupNote(it.text(context), RideHudIcons.Alert, isWarning = true) }
+        draft.failure?.let { RefusedNote(it, phone, actions) }
         if (draft.isCreating) {
             GroupProgress(stringResource(R.string.group_creating))
         } else {
@@ -66,7 +81,7 @@ private fun PlannedRoute(ride: PlannedRide, phone: GroupPhone, actions: GroupAct
     val context = LocalContext.current
     val route = ride.shared.route
     SurfaceGroup {
-        MeetingPointRow(ride.shared.meetingPoint, actions, enabled)
+        MeetingPointRow(ride.shared.meetingPoint, phone, actions, enabled)
         route.stops.forEachIndexed { i, stop ->
             GroupDivider()
             RideHudListItem(title = placeName(stop), leading = { LetterBadge(stopLetter(i)) })
@@ -76,25 +91,57 @@ private fun PlannedRoute(ride: PlannedRide, phone: GroupPhone, actions: GroupAct
             title = placeName(RouteStop(route.geometry.last(), route.destinationLabel)),
             subtitle = RideHudFormat.distance(context, route.totalDistanceMeters, phone.units),
             leading = { DestinationBadge() },
+            trailing = { TextButton(onClick = { actions.onShowRoute(true) }) { Text(stringResource(R.string.group_see_route)) } },
         )
     }
     if (ride.usesBasicRouter) GroupNote(stringResource(R.string.group_plan_basic_router), RideHudIcons.Alert, isWarning = true)
 }
 
 @Composable
-private fun MeetingPointRow(place: RouteStop, actions: GroupActions, enabled: Boolean = true) {
+private fun MeetingPointRow(place: RouteStop, phone: GroupPhone, actions: GroupActions, enabled: Boolean = true) {
     RideHudListItem(
         title = stringResource(R.string.group_meet_at, placeName(place)),
-        subtitle = stringResource(R.string.group_meet_at_body),
+        subtitle = listOfNotNull(distanceFromRider(place, phone), stringResource(R.string.group_meet_at_body)).joinToString("\n"),
         leading = { StartBadge() },
         trailing = { TextButton(onClick = { actions.onPickMeetingPoint(true) }, enabled = enabled) { Text(stringResource(R.string.group_change)) } },
     )
 }
 
+// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map.
+internal typealias RouteMap = @Composable (SharedRoute, Modifier) -> Unit
+
+// Only to look at, so that the leader knows what the group will get.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RoutePage(shared: SharedRoute, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues, routeMap: RouteMap) {
+    BackHandler(onBack = actions.onBack)
+    val route = shared.route
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.group_shared_route), fontWeight = FontWeight.SemiBold) },
+            navigationIcon = { IconButton(onClick = actions.onBack) { Icon(RideHudIcons.Back, contentDescription = stringResource(R.string.common_back)) } },
+        )
+        routeMap(shared, Modifier.fillMaxWidth().weight(1f))
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = contentPadding.calculateBottomPadding())) {
+            RideHudListItem(
+                title = stringResource(R.string.group_meet_at, placeName(shared.meetingPoint)),
+                subtitle = listOfNotNull(distanceFromRider(shared.meetingPoint, phone), stringResource(R.string.group_meet_at_body)).joinToString("\n"),
+                leadingIcon = RideHudIcons.Pin,
+            )
+            route.stops.forEachIndexed { i, stop -> RideHudListItem(title = placeName(stop), leading = { LetterBadge(stopLetter(i)) }) }
+            RideHudListItem(
+                title = placeName(RouteStop(route.geometry.last(), route.destinationLabel)),
+                subtitle = RideHudFormat.distance(LocalContext.current, route.totalDistanceMeters, phone.units),
+                leading = { DestinationBadge() },
+            )
+        }
+    }
+}
+
 @Composable
 private fun WhatIsMissing(plan: SharedRoutePlan, meetingPoint: RouteStop?, phone: GroupPhone, actions: GroupActions) {
     val context = LocalContext.current
-    if (meetingPoint != null && plan !is SharedRoutePlan.UsesOwnPosition) SurfaceGroup { MeetingPointRow(meetingPoint, actions) }
+    if (meetingPoint != null && plan !is SharedRoutePlan.UsesOwnPosition) SurfaceGroup { MeetingPointRow(meetingPoint, phone, actions) }
     when (plan) {
         SharedRoutePlan.NeedsMeetingPoint -> GroupNote(
             stringResource(R.string.group_plan_needs_meeting_point),

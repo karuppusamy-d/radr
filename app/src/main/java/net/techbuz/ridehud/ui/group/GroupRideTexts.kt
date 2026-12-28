@@ -88,6 +88,14 @@ internal fun RideFailure.text(context: Context): String {
     }
 }
 
+// One line where the rider is, when no group page is there to say it. [why] fills the gap in the text.
+internal data class GroupMessage(@StringRes val text: Int, val why: RideFailure? = null) {
+    fun resolve(context: Context): String {
+        val localized = AppLocales.localizedContext(context)
+        return if (why == null) localized.getString(text) else localized.getString(text, why.text(localized))
+    }
+}
+
 // Null when there is nothing the rider has to know.
 internal val RideLink.note: Int?
     @StringRes get() = when (this) {
@@ -121,6 +129,13 @@ internal val GroupRideState.cardText: Int?
         GroupRideState.StorageBusy -> R.string.group_card_storage
         is GroupRideState.None -> ending?.title
         GroupRideState.Loading, GroupRideState.NotAvailable -> null
+    }
+
+// A form or an invite that waits can be opened from the map too.
+internal val GroupUi.cardText: Int?
+    @StringRes get() = when {
+        join?.isAsking == false -> R.string.group_card_invite
+        else -> ride.cardText ?: R.string.group_card_form.takeIf { create?.isCreating == false }
     }
 
 internal fun GroupRider.shownName(context: Context): String = name ?: context.getString(R.string.group_rider_number, RideHudFormat.formatInt(number + 1, AppLocales.effectiveLocale(context)))

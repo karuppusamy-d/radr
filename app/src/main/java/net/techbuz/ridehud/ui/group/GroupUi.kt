@@ -12,6 +12,9 @@ import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.data.trips.TemplateRequest
 import net.techbuz.ridehud.domain.navigation.RouteStop
 
+// A page of the settings that the rider went to from a group page, and comes back from.
+internal enum class GroupErrand { ACCOUNT, MAPS }
+
 internal enum class GroupScreen { NONE, JOIN, CREATE, NEEDS_PLAN, SIGN_IN, WAITING, RIDE, INVITE, ENDED, STORAGE_BUSY }
 
 // Everything the group pages show. It holds names, places and the link, so no class here prints them.
@@ -21,8 +24,7 @@ internal data class GroupUi(
     val showsInvite: Boolean = false,
     val create: CreateDraft? = null,
     val join: JoinDraft? = null,
-    // The rider is on the account page and comes back here.
-    val isSigningIn: Boolean = false,
+    val away: GroupErrand? = null,
     val isSignedIn: Boolean = false,
     val mayLead: Boolean = false,
     // A command waits for its answer.
@@ -35,19 +37,22 @@ internal data class GroupUi(
 ) {
     val isAvailable: Boolean get() = ride != GroupRideState.NotAvailable
 
-    val screen: GroupScreen
+    val screen: GroupScreen get() = if (isOpen && away == null) page else GroupScreen.NONE
+
+    // The page that is open, or that would be.
+    val page: GroupScreen
         get() = when {
-            !isOpen || isSigningIn || !isAvailable -> GroupScreen.NONE
+            !isAvailable -> GroupScreen.NONE
             join != null && !(join.isAsking && ride is GroupRideState.Asked) -> GroupScreen.JOIN
             ride is GroupRideState.InRide -> if (showsInvite && ride.inviteLink != null) GroupScreen.INVITE else GroupScreen.RIDE
             ride is GroupRideState.Asked -> GroupScreen.WAITING
             ride == GroupRideState.StorageBusy -> GroupScreen.STORAGE_BUSY
+            ride is GroupRideState.None && ride.ending != null -> GroupScreen.ENDED
             create != null -> when {
                 !mayLead -> GroupScreen.NEEDS_PLAN
                 !isSignedIn -> GroupScreen.SIGN_IN
                 else -> GroupScreen.CREATE
             }
-            ride is GroupRideState.None && ride.ending != null -> GroupScreen.ENDED
             else -> GroupScreen.NONE
         }
 
@@ -65,6 +70,8 @@ internal data class CreateDraft(
     val isCreating: Boolean = false,
     val failure: RideFailure? = null,
     val isPicking: Boolean = false,
+    // The planned route on a map, before anybody gets it.
+    val showsRoute: Boolean = false,
     val saved: List<RouteStop> = emptyList(),
     val query: String = "",
     // Null before anything was searched, and while a search runs.

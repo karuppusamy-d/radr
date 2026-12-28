@@ -1181,7 +1181,8 @@ internal fun GroupRideCard(group: GroupOnMap, onOpen: () -> Unit) {
 
 @Composable
 internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: EntitlementState, onDiscard: () -> Unit, onResume: () -> Unit) {
-    val replan = route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
+    // A shared route keeps its style, as in replanIfUnavailable.
+    val replan = route.groupRouteId == null && route.appliedStyle.allowedFor(route.riderProfile, entitlement) != route.appliedStyle
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,

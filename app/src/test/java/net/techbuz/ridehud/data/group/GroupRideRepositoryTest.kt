@@ -1944,14 +1944,18 @@ class GroupRideRepositoryTest {
     @Test
     fun joiningTheSameRideAgainIsTheSameRequest() = rideTest {
         val invitation = (ravi.rides.preview(nila.lead()) as RideResult.Done).value
+        val otherLink = meera.lead()
+        val other = (ravi.rides.preview(otherLink) as RideResult.Done).value
         ravi.radio.losesAnswerTo = { it == "POST /join" }
         assertEquals(RideFailure.NoSignal, ravi.rides.join(invitation, "Ravi").why)
         ravi.radio.losesAnswerTo = { false }
         ravi.rides.join(invitation, "Ravi").isDone()
         assertEquals(1, server.commands("POST /join").map { it.text }.toSet().size)
         assertEquals(RideFailure.InThisRide, ravi.rides.join(invitation, "Ravi").why)
-        val other = (ravi.rides.preview(meera.lead()) as RideResult.Done).value
         assertEquals(RideFailure.InAnotherRide, ravi.rides.join(other, "Ravi").why)
+        val sent = server.received.size
+        assertEquals(RideFailure.InAnotherRide, ravi.rides.preview(otherLink).why)
+        assertEquals("known without asking", sent, server.received.size)
     }
 
     @Test

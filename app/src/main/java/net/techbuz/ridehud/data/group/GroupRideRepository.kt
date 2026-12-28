@@ -159,8 +159,10 @@ internal class GroupRideRepository(
             InviteLink.NewerVersion -> return RideResult.Failed(RideFailure.InviteNeedsUpdate)
             is InviteLink.Valid -> parsed.invite
         }
-        whyNotReady()?.let { return RideResult.Failed(it) }
-        if (model.value.live?.ride?.id == invite.rideId) return RideResult.Failed(RideFailure.InThisRide)
+        val whyNot = whyNotReady()
+        // Said first, because no signal and no sign-in would change it.
+        model.value.live?.let { return RideResult.Failed(if (it.ride.id == invite.rideId) RideFailure.InThisRide else RideFailure.InAnotherRide) }
+        whyNot?.let { return RideResult.Failed(it) }
         return withContext(background) {
             when (val answer = ask { it.preview(invite) }) {
                 is RideResult.Failed -> answer

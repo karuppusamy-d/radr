@@ -66,7 +66,7 @@
     <string name="group_cancel_title">Annuler votre demande ?</string>
     <string name="group_cancel_keep">Continuer à attendre</string>
     <string name="group_cancel_body">Le guide ne la verra plus. Pour redemander, ouvrez à nouveau le lien d\'invitation.</string>
-    <string name="group_invite_title">Inviter des motards</string>
+    <string name="group_invite_title">Inviter des participants</string>
     <string name="group_invite">Inviter</string>
     <string name="group_invite_scan">Scannez avec l\'appareil photo</string>
     <string name="group_invite_cd_qr">QR code avec le lien d\'invitation à cette sortie</string>
@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Une action précédente doit d\'abord être envoyée, celle-ci n\'a donc pas été faite. Refaites-la plus tard.</string>
     <string name="attribution_label_tink">Chiffrement</string>
     <string name="attribution_label_zxing">QR codes</string>
+    <string name="group_see_route">Voir l\'itinéraire</string>
+    <string name="group_invite_waits">Invitation de groupe reçue. Elle s\'ouvrira à l\'arrêt.</string>
+    <string name="group_card_invite">Une invitation vous attend</string>
+    <string name="group_card_form">Pas encore créée</string>
+    <string name="group_command_failed">Non effectué. %1$s</string>
+    <string name="group_command_busy">Non effectué, car un autre envoi est en cours. Réessayez dans un instant.</string>
+    <string name="group_leave_or_end">Quitter ou terminer la sortie</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Trop d\'essais. Attendez %1$d minute.</item>
         <item quantity="many">Trop d\'essais. Attendez %1$d minutes.</item>

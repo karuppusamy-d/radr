@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.GroupRideState
@@ -54,14 +56,16 @@ private fun Invited(draft: JoinDraft, invitation: Invitation, phone: GroupPhone,
     NameField(stringResource(R.string.group_your_name), draft.riderName, actions.onRiderName, !draft.isAsking, last = true)
     Consent(isLeader = false, draft.isAdult, actions.onAdult, !draft.isAsking)
     val isElsewhere = draft.failure is RideFailure.OnOtherPhone
-    draft.failure?.let { why ->
-        GroupNote(
+    when (val why = draft.failure) {
+        null -> Unit
+        is RideFailure.OnOtherPhone -> GroupNote(
             why.text(context),
             RideHudIcons.Alert,
             isWarning = true,
-            action = stringResource(R.string.group_join_here_instead).takeIf { isElsewhere && draft.canAsk },
+            action = stringResource(R.string.group_join_here_instead).takeIf { draft.canAsk },
             onAction = { actions.onAskToJoin(true) },
         )
+        else -> RefusedNote(why, phone, actions)
     }
     if (draft.isAsking) {
         GroupProgress(stringResource(R.string.group_join_asking))
@@ -79,7 +83,7 @@ private fun CannotJoin(why: RideFailure, actions: GroupActions) {
         RideFailure.Gone, RideFailure.NotAnInvite -> R.string.group_end_invite_title
         else -> R.string.group_join_failed_title
     }
-    Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
     // The join screen has just opened, so "sign in again" would be the wrong word for a guest.
     Text(if (why == RideFailure.SignInAgain) stringResource(R.string.group_sign_in_body) else why.text(LocalContext.current), style = MaterialTheme.typography.bodyLarge)
     when {
@@ -105,8 +109,9 @@ internal fun WaitingScreen(ride: GroupRideState.Asked, ui: GroupUi, actions: Gro
             },
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
         )
         Text(stringResource(if (ride.isSent) R.string.group_waiting_body else R.string.group_waiting_not_sent_body), style = MaterialTheme.typography.bodyLarge)
-        SheetButton(stringResource(R.string.group_cancel_request), null, actions.onLeave, Modifier.fillMaxWidth(), primary = false)
+        SheetButton(stringResource(R.string.group_cancel_request), null, { actions.onAskToLeave(true) }, Modifier.fillMaxWidth(), primary = false)
     }
 }

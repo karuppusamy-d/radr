@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Iets wat je eerder deed moet eerst worden verstuurd, dus dit is niet gedaan. Doe het later opnieuw.</string>
     <string name="attribution_label_tink">Versleuteling</string>
     <string name="attribution_label_zxing">QR-codes</string>
+    <string name="group_see_route">Route bekijken</string>
+    <string name="group_invite_waits">Groepsuitnodiging ontvangen. Deze wordt geopend zodra je stopt.</string>
+    <string name="group_card_invite">Er wacht een uitnodiging</string>
+    <string name="group_card_form">Nog niet aangemaakt</string>
+    <string name="group_command_failed">Niet uitgevoerd. %1$s</string>
+    <string name="group_command_busy">Niet uitgevoerd, omdat er nog iets anders wordt verzonden. Probeer het zo opnieuw.</string>
+    <string name="group_leave_or_end">Verlaten of rit beëindigen</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Te veel pogingen. Wacht %1$d minuut.</item>
         <item quantity="other">Te veel pogingen. Wacht %1$d minuten.</item>

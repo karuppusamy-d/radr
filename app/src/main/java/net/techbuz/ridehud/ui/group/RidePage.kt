@@ -4,15 +4,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +36,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.GroupGuest
@@ -40,7 +50,6 @@ import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
-import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -75,6 +84,11 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
     var chosen by remember { mutableStateOf<Int?>(null) }
     var question by remember { mutableStateOf<Question?>(null) }
     val inRide = ride.riders.filter { it.state != RideMemberState.LEFT && it.state != RideMemberState.REMOVED }
+    val rider = ride.riders.firstOrNull { it.number == chosen && ride.isLeader && it.state != RideMemberState.REMOVED }
+    val asked = question?.takeIf { it.fits(ride) }
+    // What no longer fits closes for good, and does not come back when it would fit again.
+    LaunchedEffect(chosen, rider == null) { if (rider == null) chosen = null }
+    LaunchedEffect(question, asked == null) { if (asked == null) question = null }
 
     SavedPage(ride.rideName.ifEmpty { stringResource(R.string.group_ride_together) }, actions.onBack, contentPadding) {
         (ui.failure ?: ride.refusal)?.let { GroupNote(it.text(context), RideHudIcons.Alert, isWarning = true, action = stringResource(R.string.common_ok), onAction = actions.onDismissFailure) }
@@ -108,16 +122,28 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
                 }
             }
         }
-        SheetButton(stringResource(R.string.group_leave), RideHudIcons.LogOut, { actions.onAskToLeave(true) }, Modifier.fillMaxWidth(), primary = false)
+        SheetButton(stringResource(if (ride.canEndForAll) R.string.group_leave_or_end else R.string.group_leave), RideHudIcons.LogOut, { actions.onAskToLeave(true) }, Modifier.fillMaxWidth(), primary = false)
         Text(stringResource(R.string.group_not_a_safety_service), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-    val rider = ride.riders.firstOrNull { it.number == chosen }
-    if (rider != null && ride.isLeader) {
-        RiderSheet(rider, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, onAsk = { question = it }, actions = actions, onDismiss = { chosen = null })
+    if (rider != null) {
+        RiderSheet(rider, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, ui.isBusy, onAsk = { question = it }, actions = actions, onDismiss = { chosen = null })
     }
-    Questions(question, ride, actions) { question = null }
+    Questions(asked, ride, actions) { question = null }
 }
+
+private fun Question.fits(ride: GroupRideState.InRide): Boolean {
+    fun stateOf(number: Int) = ride.riders.firstOrNull { it.number == number }?.state
+    return ride.isLeader && when (this) {
+        Question.StartForAll -> ride.phase == RidePhase.LOBBY
+        is Question.HandOver -> stateOf(number)?.isInRide == true
+        is Question.Remove -> stateOf(number).let { it != null && it != RideMemberState.REMOVED }
+    }
+}
+
+private val GroupRideState.InRide.isAlone: Boolean get() = riders.none { !it.isSelf && it.state.isInRide }
+
+private val GroupRideState.InRide.canEndForAll: Boolean get() = isLeader && isCreated && !isAlone
 
 @Composable
 private fun phaseText(ride: GroupRideState.InRide): String {
@@ -234,13 +260,11 @@ private fun SharedRoutePart(ride: GroupRideState.InRide, ui: GroupUi, phone: Gro
 
 @Composable
 private fun RouteRows(shared: SharedRoute, inLobby: Boolean, phone: GroupPhone, actions: GroupActions) {
-    val context = LocalContext.current
     val route = shared.route
     SurfaceGroup {
-        val distance = phone.position?.let { ReplayNavigationEngine.haversineMeters(it, shared.meetingPoint.point).roundToInt() }
         RideHudListItem(
             title = stringResource(R.string.group_meet_at, placeName(shared.meetingPoint)),
-            subtitle = distance?.takeIf { inLobby }?.let { stringResource(R.string.group_distance_from_you, RideHudFormat.distance(context, it, phone.units)) },
+            subtitle = if (inLobby) distanceFromRider(shared.meetingPoint, phone) else null,
             leading = { StartBadge() },
         )
         if (inLobby) {
@@ -282,7 +306,11 @@ private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
         onClick = onOpen,
         trailing = when (rider.role) {
             RideRole.LEADER -> ({ SyncBadge(stringResource(R.string.group_leader), SyncTone.OK) })
-            RideRole.SWEEP -> ({ SyncBadge(stringResource(R.string.group_sweep), SyncTone.GUEST) })
+            RideRole.SWEEP -> ({
+                SyncBadge(stringResource(R.string.group_sweep), SyncTone.GUEST)
+                // A row draws its own only without anything else at its end.
+                if (onOpen != null) Icon(RideHudIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            })
             RideRole.RIDER -> null
         },
     )
@@ -291,7 +319,7 @@ private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GroupSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(),
@@ -303,33 +331,37 @@ internal fun GroupSheet(title: String, onDismiss: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun RiderSheet(rider: GroupRider, sweep: GroupRider?, onAsk: (Question) -> Unit, actions: GroupActions, onDismiss: () -> Unit) {
-    GroupSheet(rider.shownName(LocalContext.current), onDismiss) { RiderActions(rider, sweep, onAsk, actions, onDismiss) }
+private fun RiderSheet(rider: GroupRider, sweep: GroupRider?, isBusy: Boolean, onAsk: (Question) -> Unit, actions: GroupActions, onDismiss: () -> Unit) {
+    GroupSheet(rider.shownName(LocalContext.current), onDismiss) { RiderActions(rider, sweep, isBusy, onAsk, actions, onDismiss) }
 }
 
 @Composable
-private fun RiderActions(rider: GroupRider, sweep: GroupRider?, onAsk: (Question) -> Unit, actions: GroupActions, onDismiss: () -> Unit) {
+private fun RiderActions(rider: GroupRider, sweep: GroupRider?, isBusy: Boolean, onAsk: (Question) -> Unit, actions: GroupActions, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    fun then(action: () -> Unit): () -> Unit = {
+    // Off while another command runs, because it would not be done.
+    fun then(action: () -> Unit): (() -> Unit)? = {
         onDismiss()
         action()
-    }
+    }.takeUnless { isBusy }
+    val color = MaterialTheme.colorScheme.run { if (isBusy) onSurfaceVariant else onSurface }
+    if (isBusy) GroupProgress(stringResource(R.string.group_sending))
     SurfaceGroup {
         if (rider.state.isInRide) {
             if (rider.role == RideRole.SWEEP) {
-                RideHudListItem(stringResource(R.string.group_unmake_sweep), subtitle = stringResource(R.string.group_unmake_sweep_body), onClick = then { actions.onSweep(rider.number, false) })
+                RideHudListItem(stringResource(R.string.group_unmake_sweep), subtitle = stringResource(R.string.group_unmake_sweep_body), titleColor = color, onClick = then { actions.onSweep(rider.number, false) })
             } else {
                 RideHudListItem(
                     stringResource(R.string.group_make_sweep),
                     subtitle = if (sweep == null) stringResource(R.string.group_make_sweep_body) else stringResource(R.string.group_make_sweep_instead, sweep.shownName(context)),
+                    titleColor = color,
                     onClick = then { actions.onSweep(rider.number, true) },
                 )
             }
             GroupDivider()
-            RideHudListItem(stringResource(R.string.group_make_leader), subtitle = stringResource(R.string.group_make_leader_body), onClick = then { onAsk(Question.HandOver(rider.number)) })
+            RideHudListItem(stringResource(R.string.group_make_leader), subtitle = stringResource(R.string.group_make_leader_body), titleColor = color, onClick = then { onAsk(Question.HandOver(rider.number)) })
             GroupDivider()
         }
-        RideHudListItem(stringResource(R.string.group_remove), titleColor = MaterialTheme.colorScheme.error, onClick = then { onAsk(Question.Remove(rider.number)) })
+        RideHudListItem(stringResource(R.string.group_remove), titleColor = if (isBusy) color else MaterialTheme.colorScheme.error, onClick = then { onAsk(Question.Remove(rider.number)) })
     }
 }
 
@@ -353,23 +385,26 @@ private fun Questions(question: Question?, ride: GroupRideState.InRide, actions:
 
 // Also shown over the map while riding, so it names nobody and asks for nothing but one tap.
 @Composable
-internal fun LeaveGroupSheet(ride: GroupRideState, phone: GroupPhone, actions: GroupActions) {
+internal fun LeaveGroupSheet(ride: GroupRideState, isBusy: Boolean, phone: GroupPhone, actions: GroupActions) {
     GroupSheet(stringResource(if (ride is GroupRideState.Asked) R.string.group_cancel_title else R.string.group_leave_title), { actions.onAskToLeave(false) }) {
-        LeaveChoices(ride, phone, actions)
+        LeaveChoices(ride, isBusy, phone, actions)
     }
 }
 
+// One way is the first choice, and the ways that end something look like it.
 @Composable
-internal fun LeaveChoices(ride: GroupRideState, phone: GroupPhone, actions: GroupActions) {
+private fun LeaveChoices(ride: GroupRideState, isBusy: Boolean, phone: GroupPhone, actions: GroupActions) {
     val inRide = ride as? GroupRideState.InRide
     val isLeader = inRide?.isLeader == true
-    val isAlone = inRide != null && inRide.riders.none { !it.isSelf && it.state.isInRide }
+    val canEndForAll = inRide?.canEndForAll == true
     var endsForAll by remember { mutableStateOf(false) }
+    val mayAsk = canEndForAll && !phone.isMoving
+    LaunchedEffect(mayAsk) { if (!mayAsk) endsForAll = false }
     Text(
         stringResource(
             when {
                 inRide == null -> R.string.group_cancel_body
-                isAlone -> R.string.group_leave_body_alone
+                inRide.isAlone -> R.string.group_leave_body_alone
                 isLeader && inRide.riders.any { it.role == RideRole.SWEEP && it.state.isInRide } -> R.string.group_leave_body_leader_sweep
                 isLeader -> R.string.group_leave_body_leader
                 else -> R.string.group_leave_body
@@ -377,21 +412,33 @@ internal fun LeaveChoices(ride: GroupRideState, phone: GroupPhone, actions: Grou
         ),
         style = MaterialTheme.typography.bodyLarge,
     )
-    val wide = Modifier.fillMaxWidth()
-    val followsGroup = phone.directionsRouteId != null
+    val scheme = MaterialTheme.colorScheme
     when {
-        inRide == null -> SheetButton(stringResource(R.string.group_cancel_request), null, actions.onLeave, wide)
-        followsGroup -> {
-            SheetButton(stringResource(R.string.group_leave_keep_directions), null, actions.onLeave, wide)
-            SheetButton(stringResource(R.string.group_leave_end_ride), null, actions.onLeaveAndEndRide, wide)
+        inRide == null -> TallButton(stringResource(R.string.group_cancel_request), actions.onLeave)
+        phone.directionsRouteId != null -> {
+            TallButton(stringResource(R.string.group_leave_keep_directions), actions.onLeave)
+            TallButton(stringResource(R.string.group_leave_end_ride), actions.onLeaveAndEndRide, ButtonDefaults.buttonColors(scheme.errorContainer, scheme.onErrorContainer))
         }
-        else -> SheetButton(stringResource(R.string.group_leave), null, actions.onLeave, wide)
+        else -> TallButton(stringResource(R.string.group_leave), actions.onLeave)
     }
-    if (isLeader && inRide.isCreated && !isAlone) {
-        SheetButton(stringResource(if (phone.isMoving) R.string.group_end_all_stop else R.string.group_end_all), null, { endsForAll = true }, wide, primary = false, enabled = !phone.isMoving)
+    if (canEndForAll) {
+        if (isBusy) GroupProgress(stringResource(R.string.group_sending))
+        TallButton(
+            stringResource(if (phone.isMoving) R.string.group_end_all_stop else R.string.group_end_all), { endsForAll = true },
+            ButtonDefaults.buttonColors(scheme.error, scheme.onError), enabled = mayAsk && !isBusy,
+        )
     }
-    SheetButton(stringResource(if (inRide == null) R.string.group_cancel_keep else R.string.group_stay), null, { actions.onAskToLeave(false) }, wide, primary = false)
-    if (endsForAll) {
+    TextButton(onClick = { actions.onAskToLeave(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = TALL)) {
+        Text(stringResource(if (inRide == null) R.string.group_cancel_keep else R.string.group_stay), fontSize = 16.sp, textAlign = TextAlign.Center)
+    }
+    if (endsForAll && mayAsk) {
         Confirm(stringResource(R.string.group_end_all_title), stringResource(R.string.group_end_all_body), stringResource(R.string.group_end_all), stringResource(R.string.common_cancel), { endsForAll = false }, actions.onEndForEveryone)
     }
 }
+
+// As in the question about ending the ride, for gloves.
+private val TALL = 60.dp
+
+@Composable
+private fun TallButton(text: String, onClick: () -> Unit, colors: ButtonColors = ButtonDefaults.buttonColors(), enabled: Boolean = true) =
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = TALL), enabled, colors = colors) { Text(text, fontSize = 16.sp, textAlign = TextAlign.Center) }

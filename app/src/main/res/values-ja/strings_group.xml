@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">前の操作の送信がまだ終わっていないため、これは実行されていません。後でもう一度行ってください。</string>
     <string name="attribution_label_tink">暗号化</string>
     <string name="attribution_label_zxing">QRコード</string>
+    <string name="group_see_route">ルートを見る</string>
+    <string name="group_invite_waits">グループの招待を受信しました。停車後に開きます。</string>
+    <string name="group_card_invite">招待が届いています</string>
+    <string name="group_card_form">まだ作成されていません</string>
+    <string name="group_command_failed">実行できませんでした。%1$s</string>
+    <string name="group_command_busy">別の内容を送信中のため、実行できませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="group_leave_or_end">退出またはライドを終了</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">試行回数が多すぎます。%1$d分お待ちください。</item>
     </plurals>

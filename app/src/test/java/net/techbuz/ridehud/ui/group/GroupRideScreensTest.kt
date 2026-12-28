@@ -27,6 +27,8 @@ import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
+import net.techbuz.ridehud.data.group.RideRole
+import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.settings.AppSeed
 import net.techbuz.ridehud.layout.GroupSamples
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
@@ -51,6 +53,10 @@ class GroupRideScreensTest {
     private var ui by mutableStateOf(GroupSamples.none)
     private var phone by mutableStateOf(GroupSamples.phone)
     private val actions = GroupActions(
+        onBack = { calls += "back" },
+        onClose = { calls += "close" },
+        onShowRoute = { calls += "route $it" },
+        onOpenPlans = { calls += "plans" },
         onCreate = { calls += "create" },
         onAskToJoin = { calls += "ask $it" },
         onSignIn = { calls += "sign in" },
@@ -135,7 +141,7 @@ class GroupRideScreensTest {
         show(GroupSamples.asked)
         assertTrue(isShown("Waiting for Asha to let you in"))
         press("Cancel request")
-        assertEquals(listOf("leave"), calls)
+        assertEquals("the same question as everywhere", listOf("leave? true"), calls)
     }
 
     @Test
@@ -275,7 +281,8 @@ class GroupRideScreensTest {
         ui = GroupSamples.none.copy(ride = GroupSamples.leading)
         press("Leave group")
         press("I'm a passenger")
-        assertEquals(listOf("leave? true", "passenger"), calls)
+        press("Close")
+        assertEquals(listOf("leave? true", "passenger", "close"), calls)
     }
 
     @Test
@@ -300,6 +307,114 @@ class GroupRideScreensTest {
         assertTrue(isShown("requests that are waiting are cancelled"))
         compose.onAllNodesWithText("Make a new link")[1].performClick()
         assertEquals(listOf("new link"), calls)
+    }
+
+    @Test
+    fun theLeaderSeesTheRouteAndItsStartBeforeSharingIt() {
+        var drawn: SharedRoute? = null
+        ui = GroupSamples.none.copy(create = GroupSamples.create)
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { shared, _ -> drawn = shared }) } }
+        assertTrue("how far the meeting point is from the rider", isShown("from you in a straight line"))
+        press("See the route")
+        ui = ui.copy(create = GroupSamples.create.copy(showsRoute = true))
+        compose.waitForIdle()
+        assertEquals(GroupSamples.shared, drawn)
+        assertTrue(isShown("Meet at Town Gate"))
+        compose.onNodeWithText("Create ride").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("route true", "back"), calls)
+    }
+
+    @Test
+    fun aRefusedFormOffersWhatHelps() {
+        show(GroupSamples.none.copy(create = GroupSamples.create.copy(failure = RideFailure.SubscriptionRequired)))
+        press("See plans")
+        ui = ui.copy(create = GroupSamples.create.copy(failure = RideFailure.SignInAgain))
+        press("Sign in")
+        ui = GroupSamples.none.copy(join = GroupSamples.join.copy(failure = RideFailure.SignInAgain))
+        press("Sign in")
+        assertEquals(listOf("plans", "sign in", "sign in"), calls)
+    }
+
+    @Test
+    fun aTripThatCannotBeSharedOffersNoLink() {
+        show(GroupSamples.none.copy(create = GroupSamples.create, mayLead = false))
+        compose.onNodeWithText("Share the trip as a link instead").assertExists()
+        ui = ui.copy(create = GroupSamples.create.copy(trip = GroupSamples.trip.copy(ownPositions = setOf(GroupSamples.lake.point))))
+        compose.onNodeWithText("Share the trip as a link instead").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLeadersButtonsAreOffWhileACommandRuns() {
+        show(GroupSamples.leading)
+        press("Joel")
+        ui = ui.copy(isBusy = true)
+        for (row in listOf("Make sweep", "Make leader", "Remove from ride")) compose.onNodeWithText(row).performClick()
+        assertTrue(isShown("Sending"))
+        ui = GroupSamples.none.copy(ride = GroupSamples.riding, isOpen = false, asksToLeave = true, isBusy = true)
+        compose.onNodeWithText("End the ride for everyone").assertIsNotEnabled()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun theQuestionAboutEndingForAllClosesWhenItNoLongerFits() {
+        val asks = GroupSamples.none.copy(ride = GroupSamples.riding, isOpen = false, asksToLeave = true)
+        val still = GroupSamples.phone
+        val noLeader = GroupSamples.riding.copy(riders = listOf(GroupSamples.asha.copy(role = RideRole.RIDER), GroupSamples.kiran.copy(role = RideRole.LEADER)))
+        val alone = GroupSamples.riding.copy(riders = listOf(GroupSamples.asha, GroupSamples.joel.copy(state = RideMemberState.LEFT)))
+        show(asks)
+        for ((later, on) in listOf(asks to still.copy(isMoving = true), asks.copy(ride = noLeader) to still, asks.copy(ride = alone) to still)) {
+            compose.onNodeWithText("End the ride for everyone").performClick()
+            assertTrue(isShown("This cannot be undone"))
+            ui = later
+            phone = on
+            compose.waitForIdle()
+            assertFalse(isShown("This cannot be undone"))
+            ui = asks
+            phone = still
+            compose.waitForIdle()
+            assertFalse("it does not come back by itself", isShown("This cannot be undone"))
+        }
+    }
+
+    @Test
+    fun questionsAboutARiderCloseWhenTheyNoLongerFit() {
+        val lobby = GroupSamples.leading.copy(guests = emptyList())
+        fun joelIs(state: RideMemberState) = lobby.copy(riders = lobby.riders.map { if (it.number == 2) it.copy(state = state, name = it.name.takeIf { state != RideMemberState.REMOVED }) else it })
+        val notLeading = lobby.copy(riders = lobby.riders.map { if (it.isSelf) it.copy(role = RideRole.RIDER) else it })
+        show(lobby)
+        fun closes(question: String, vararg later: GroupRideState.InRide, open: () -> Unit) = later.forEach { ride ->
+            open()
+            assertTrue(question, isShown(question))
+            ui = ui.copy(ride = ride)
+            compose.waitForIdle()
+            assertFalse(question, isShown(question))
+            ui = ui.copy(ride = lobby)
+            compose.waitForIdle()
+            assertFalse("$question comes back", isShown(question))
+        }
+        closes("This is Kiran now", joelIs(RideMemberState.REMOVED), notLeading) { press("Joel") }
+        closes("Make Joel the leader?", joelIs(RideMemberState.LEFT), joelIs(RideMemberState.REMOVED), notLeading) {
+            press("Joel")
+            compose.onNodeWithText("Make leader").performClick()
+        }
+        closes("cannot join this ride again", joelIs(RideMemberState.REMOVED), notLeading) {
+            press("Joel")
+            compose.onNodeWithText("Remove from ride").performClick()
+        }
+        closes("Each rider then starts", lobby.copy(phase = RidePhase.RIDING), notLeading) { press("Start ride") }
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun theLeadersButtonSaysThatItAlsoEndsTheRide() {
+        show(GroupSamples.leading)
+        press("Leave or end the ride")
+        ui = ui.copy(ride = GroupSamples.leading.copy(riders = listOf(GroupSamples.asha)))
+        press("Leave group")
+        ui = ui.copy(ride = GroupSamples.leading, showsInvite = true)
+        press("Open my ride")
+        assertEquals(listOf("leave? true", "leave? true", "back"), calls)
     }
 
     // Android writes saved state to disk, so no name, place or link may get there. Nor may a log line that prints the state.

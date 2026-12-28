@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">आपका पहले किया कुछ भेजा जाना बाक़ी है, इसलिए यह नहीं किया गया। इसे बाद में फिर करें।</string>
     <string name="attribution_label_tink">एन्क्रिप्शन</string>
     <string name="attribution_label_zxing">QR कोड</string>
+    <string name="group_see_route">रूट देखें</string>
+    <string name="group_invite_waits">समूह का न्योता मिला। रुकने पर यह खुल जाएगा।</string>
+    <string name="group_card_invite">एक न्योता इंतज़ार में है</string>
+    <string name="group_card_form">अभी बनी नहीं है</string>
+    <string name="group_command_failed">नहीं हो पाया। %1$s</string>
+    <string name="group_command_busy">यह नहीं हो पाया, क्योंकि अभी कुछ और भेजा जा रहा है। थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="group_leave_or_end">छोड़ें या सवारी समाप्त करें</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
         <item quantity="other">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>

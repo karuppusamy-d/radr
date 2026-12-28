@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Prima deve essere inviata un\'azione precedente, quindi questa non è stata eseguita. Rifalla più tardi.</string>
     <string name="attribution_label_tink">Crittografia</string>
     <string name="attribution_label_zxing">Codici QR</string>
+    <string name="group_see_route">Vedi il percorso</string>
+    <string name="group_invite_waits">Invito di gruppo ricevuto. Si apre quando ti fermi.</string>
+    <string name="group_card_invite">Un invito ti aspetta</string>
+    <string name="group_card_form">Non ancora creato</string>
+    <string name="group_command_failed">Non eseguito. %1$s</string>
+    <string name="group_command_busy">Non eseguito, perché è ancora in corso un altro invio. Riprova tra un momento.</string>
+    <string name="group_leave_or_end">Esci o termina il giro</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Troppi tentativi. Attendi %1$d minuto.</item>
         <item quantity="many">Troppi tentativi. Attendi %1$d minuti.</item>

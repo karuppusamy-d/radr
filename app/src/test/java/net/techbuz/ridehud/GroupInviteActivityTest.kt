@@ -57,6 +57,22 @@ class GroupInviteActivityTest {
         assertNull(shadowOf(activity).nextStartedActivity)
     }
 
+    // The window is open to every app on the phone.
+    @Test
+    fun `only links of the invite address are taken`() {
+        val path = link.substringAfter(RideInvite.HOST)
+        val others = listOf("https://example.org$path", "http://${RideInvite.HOST}$path", "https://${RideInvite.HOST}/other", "https://${RideInvite.HOST}@example.org$path", "mailto:joel", "https:")
+        for (other in others) {
+            val activity = open(view(other))
+            assertTrue(other, activity.isFinishing)
+            assertNull(other, app.container.incomingInvite.value)
+            assertNull(other, shadowOf(activity).nextStartedActivity)
+        }
+        val shouted = link.replace("https://${RideInvite.HOST}", "HTTPS://${RideInvite.HOST.uppercase()}")
+        open(view(shouted))
+        assertEquals(shouted.takeIf { isOn }, app.container.incomingInvite.value)
+    }
+
     @Test
     fun `without the switch there is no group ride at all`() {
         if (!isOn) assertEquals(GroupRideState.NotAvailable, app.container.groupRides.state.value)

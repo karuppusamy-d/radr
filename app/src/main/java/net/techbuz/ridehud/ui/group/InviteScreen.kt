@@ -61,6 +61,7 @@ internal fun InviteScreen(link: String, ui: GroupUi, actions: GroupActions, cont
         } else {
             SheetButton(stringResource(R.string.group_invite_new), RideHudIcons.Refresh, { asksForNewLink = true }, Modifier.fillMaxWidth(), primary = false)
         }
+        SheetButton(stringResource(R.string.group_open_ride), null, actions.onBack, Modifier.fillMaxWidth(), primary = false)
     }
     if (asksForNewLink) {
         Confirm(

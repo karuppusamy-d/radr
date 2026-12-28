@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">Antes tiene que enviarse algo que hiciste, así que esto no se ha hecho. Vuelve a hacerlo más tarde.</string>
     <string name="attribution_label_tink">Cifrado</string>
     <string name="attribution_label_zxing">Códigos QR</string>
+    <string name="group_see_route">Ver la ruta</string>
+    <string name="group_invite_waits">Invitación de grupo recibida. Se abrirá cuando te detengas.</string>
+    <string name="group_card_invite">Hay una invitación esperando</string>
+    <string name="group_card_form">Aún sin crear</string>
+    <string name="group_command_failed">No se ha hecho. %1$s</string>
+    <string name="group_command_busy">No se ha hecho, porque todavía se está enviando otra cosa. Inténtalo de nuevo en un momento.</string>
+    <string name="group_leave_or_end">Salir o terminar el viaje</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Demasiados intentos. Espera %1$d minuto.</item>
         <item quantity="many">Demasiados intentos. Espera %1$d minutos.</item>

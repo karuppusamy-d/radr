@@ -223,6 +223,13 @@
     <string name="group_fail_not_stored">이전 작업을 먼저 보내야 해서 이 작업은 실행되지 않았습니다. 나중에 다시 하세요.</string>
     <string name="attribution_label_tink">암호화</string>
     <string name="attribution_label_zxing">QR 코드</string>
+    <string name="group_see_route">경로 보기</string>
+    <string name="group_invite_waits">그룹 초대를 받았습니다. 정차하면 열립니다.</string>
+    <string name="group_card_invite">초대가 기다리고 있습니다</string>
+    <string name="group_card_form">아직 만들지 않음</string>
+    <string name="group_command_failed">처리되지 않았습니다. %1$s</string>
+    <string name="group_command_busy">다른 내용을 보내는 중이라 처리되지 않았습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="group_leave_or_end">나가기 또는 라이드 종료</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">시도 횟수가 너무 많습니다. %1$d분 기다리세요.</item>
     </plurals>

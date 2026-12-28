@@ -168,6 +168,10 @@ internal fun RideBar(
                 }
                 HorizontalDivider(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    // Never locked: a rider can always get out of the group, and without scrolling.
+                    if (actions.onLeaveGroup != null) {
+                        RideHudListItem(stringResource(R.string.group_leave), subtitle = stringResource(R.string.group_menu_leave_body), leadingIcon = RideHudIcons.LogOut, onClick = after(actions.onLeaveGroup))
+                    }
                     if (actions.onRiders != null) lockableRow(stringResource(R.string.group_menu_riders), stringResource(R.string.group_card_title), RideHudIcons.User, actions.onRiders)
                     if (nextStop != null) RideHudListItem(stringResource(R.string.ride_menu_skip_stop), subtitle = nextStop, leadingIcon = RideHudIcons.Skip, onClick = after(actions.onSkipStop))
                     lockableRow(stringResource(R.string.place_action_add_stop), stringResource(R.string.ride_menu_add_stop_subtitle), RideHudIcons.Plus, actions.onAddStop)
@@ -175,10 +179,6 @@ internal fun RideBar(
                     lockableRow(stringResource(R.string.map_layers_title), stringResource(R.string.ride_menu_layers_subtitle), RideHudIcons.Layers, actions.onLayers)
                     lockableRow(stringResource(R.string.where_am_i_title), stringResource(R.string.where_am_i_menu_subtitle), RideHudIcons.Crosshair, actions.onWhereAmI)
                     RideHudListItem(stringResource(R.string.ride_menu_dim_view), subtitle = stringResource(R.string.ride_menu_dim_subtitle), leadingIcon = RideHudIcons.Moon, onClick = after(actions.onDim))
-                    // Never locked: a rider can always get out of the group.
-                    if (actions.onLeaveGroup != null) {
-                        RideHudListItem(stringResource(R.string.group_leave), subtitle = stringResource(R.string.group_menu_leave_body), leadingIcon = RideHudIcons.LogOut, onClick = after(actions.onLeaveGroup))
-                    }
                     if (passengerUnlocked) {
                         RideHudListItem(stringResource(R.string.ride_menu_lock_again), subtitle = stringResource(R.string.ride_menu_lock_again_subtitle), leadingIcon = RideHudIcons.Lock, onClick = after(actions.onLockAgain))
                     }

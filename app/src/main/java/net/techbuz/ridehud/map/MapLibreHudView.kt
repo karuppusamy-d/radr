@@ -184,6 +184,8 @@ fun MapLibreHudView(
     onTilted: ((is3d: Boolean) -> Unit)? = null,
     httpClient: Call.Factory? = null,
     onViewport: (MapBounds, zoom: Double) -> Unit = { _, _ -> },
+    // Drawn into the window itself, for a map above another one. Slower, so not for riding.
+    overOtherMap: Boolean = false,
 ) {
     val context = LocalContext.current
     val languageCode = AppLocales.preferredLanguageCode(context)
@@ -211,6 +213,7 @@ fun MapLibreHudView(
         val options = MapLibreMapOptions.createFromAttributes(context)
             .logoEnabled(false)
             .attributionEnabled(false)
+            .textureMode(overOtherMap)
             .foregroundLoadColor(backgroundArgb)
             // Use Android system fonts for CJK and Hangul map labels without bundling large glyph packs.
             .localIdeographFontFamilyEnabled(true)
