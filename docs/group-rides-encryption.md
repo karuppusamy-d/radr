@@ -98,7 +98,7 @@ These are the bytes inside `AEAD`. The first byte is the content version, 1. Aft
 | Roster | Route key (32), number of riders (1, not 0), then for each rider: member number (1), public key (32), name. Member numbers go up, and none appears twice. | Item key |
 | Invite | Invite secret (32) | Item key |
 | Regroup stop, check-in | Not defined yet. Up to 984 bytes, which pull request 5 will describe, starting with a content version. | Item key |
-| Route package | Not defined yet. Up to 524,248 bytes, which pull request 3 will describe. | Route key |
+| Route package | Up to 524,248 bytes, in [a format of its own](group-rides-route.md#package). It starts with its own version too. | Route key |
 
 Names come from other phones, so both sides check them. A rider's name has 1 to 24 Unicode characters (code points) and a ride's name 1 to 40. A name is refused if it has any of these:
 

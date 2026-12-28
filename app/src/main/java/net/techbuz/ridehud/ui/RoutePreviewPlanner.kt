@@ -4,6 +4,7 @@ import android.content.Context
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.ProFeature
+import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.navigation.FREE_ONLINE_STOPS
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.allowedFor
@@ -54,6 +55,8 @@ data class RoutePlanState(
     val origin: GeoPoint? = null,
     // The new stop is not in the list yet, so any other change to the trip would drop it.
     val isAddingStop: Boolean = false,
+    // Places of this trip that are only where the rider was. Reversing makes one the destination, and doing it twice the [start].
+    val ownPositions: Set<GeoPoint> = emptySet(),
 ) {
     val isFull: Boolean get() = stops.size >= MAX_STOPS
     val canAddStop: Boolean get() = destination != null && !isFull && !isAddingStop
@@ -68,6 +71,19 @@ data class RoutePlanState(
 
     fun canStart(access: EntitlementState): Boolean =
         route != null && requestedStyle.allowedFor(profile, access) == requestedStyle
+}
+
+// Null without a destination.
+internal fun RoutePlanState.toSharedTrip(): SharedTrip? = destination?.let { end ->
+    SharedTrip(
+        destination = RouteStop(end, label.orEmpty()),
+        start = start?.let { RouteStop(it.point, it.title()) },
+        stops = stops,
+        profile = profile,
+        style = requestedStyle,
+        avoid = avoid,
+        ownPositions = ownPositions,
+    )
 }
 
 internal fun addedStopMessage(context: Context, index: Int, beforeMeters: Int?, afterMeters: Int, profile: RiderProfile): String {
@@ -117,6 +133,7 @@ internal class RoutePreviewPlanner(
 
     // The plan before the last stop change. Putting it back needs no new request.
     private var undoPlan: RoutePlanState? = null
+    private var ownPositions = emptySet<GeoPoint>()
     private val changes = MutableSharedFlow<String>(extraBufferCapacity = 4)
     private val changesText = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
 
@@ -311,12 +328,15 @@ internal class RoutePreviewPlanner(
         onResult: (Result<NavigationRoute>) -> Unit = {},
         // A route in a file usually begins with the place its rider sets off from.
         skipFirstStopIfNear: Boolean = false,
+        // For a trip from outside the planner that has some.
+        ownPositions: Set<GeoPoint> = emptySet(),
     ) {
         job?.cancel()
         undoPlan = null
+        this.ownPositions += ownPositions
         val title = label ?: coordinates(point)
         val requested = style.allowedFor(profile, entitlement.value)
-        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops, avoid = avoid)
+        val preview = RoutePlanState(point, title, profile, requested, isRouting = true, start = start, stops = stops, avoid = avoid, ownPositions = this.ownPositions)
         current.value = preview
         job = scope.launch {
             val origin = start?.point ?: freshOrigin()
@@ -333,8 +353,9 @@ internal class RoutePreviewPlanner(
                 )
                 return@launch
             }
+            if (start == null) this@RoutePreviewPlanner.ownPositions += origin
             val isAtFirstStop = skipFirstStopIfNear && stops.isNotEmpty() && ReplayNavigationEngine.haversineMeters(origin, stops.first().point) <= NEAR_START_METERS
-            val planned = (if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview).copy(origin = origin)
+            val planned = (if (isAtFirstStop) preview.copy(stops = stops.drop(1)) else preview).copy(origin = origin, ownPositions = this@RoutePreviewPlanner.ownPositions)
             val result = routing.computeRoute(origin, point, title, profile, rideStyle = requested, stops = planned.stops, avoid = avoid)
             ensureActive()
             current.value = result.fold(
@@ -381,6 +402,7 @@ internal class RoutePreviewPlanner(
     fun clear() {
         job?.cancel()
         undoPlan = null
+        ownPositions = emptySet()
         current.value = RoutePlanState()
     }
 }

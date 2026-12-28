@@ -1,0 +1,55 @@
+{
+  "about": "Test vector for the route package in docs/group-rides-encryption.md, made with Python's struct, hashlib and zlib. Bytes are base64url without padding, points are millionths of a degree.",
+  "revision": 258,
+  "profile": "MOTORCYCLE",
+  "lineHash": "Cp_h-y8SdbXVLF6kBxMm93DocmylZOwhbXQiioJsJHM",
+  "lengthCentimeters": 176423,
+  "points": [
+    [13058000, 80254000],
+    [13060400, 80254000],
+    [13060400, 80258000],
+    [13064123, 80258001],
+    [13064123, 80251999]
+  ],
+  "meetingPoint": "Hill Cafe",
+  "turns": [
+    {
+      "type": "DEPART",
+      "modifier": "STRAIGHT",
+      "alongCentimeters": 0,
+      "text": "Anna Salai"
+    },
+    {
+      "type": "TURN_RIGHT",
+      "modifier": "RIGHT",
+      "alongCentimeters": 26686,
+      "text": ""
+    },
+    {
+      "type": "ARRIVE",
+      "modifier": "NONE",
+      "alongCentimeters": 46686,
+      "text": "\u0b9f\u0bc0 \u0b95\u0b9f\u0bc8"
+    },
+    {
+      "type": "TURN_LEFT",
+      "modifier": "LEFT",
+      "alongCentimeters": 70014,
+      "text": "Beach Road"
+    },
+    {
+      "type": "ROUNDABOUT",
+      "modifier": "SLIGHT_RIGHT",
+      "alongCentimeters": 111412,
+      "text": "NH 48"
+    },
+    {
+      "type": "ARRIVE",
+      "modifier": "NONE",
+      "alongCentimeters": 176423,
+      "text": "Marina Beach"
+    }
+  ],
+  "content": "AQIBCp_h-y8SdbXVLF6kBxMm93DocmylZOwhbXQiioJsJHMAAAAFAMc_0ATIlDAAAAlgAAAAAAAAAAAAAA-gAAAOiwAAAAEAAAAA___ojglIaWxsIENhZmUABgECAAAAAApBbm5hIFNhbGFpBQQAAGg-AAIBAAC2XhDgrp_gr4Ag4K6V4K6f4K-IBAMAARF-CkJlYWNoIFJvYWQNBgABszQFTkggNDgCAQACsScMTWFyaW5hIEJlYWNo",
+  "package": "AXjaY2Ri5Jr_8Le-UOnWqzpxS9iF1b4XvCjKWZryRjG3RKmrKUelmIGBgZXhuP0FlhNTDBgYOBMY4IB_AQMDXzeQwQji_f__oo_TIzMnR8E5MS2VgY2RCSTK5ZiXl6gQnJiTmMnKwsCQYcfABFS9LU7gwbr5D9Y3KDxYNxXM6mBhZmAUrONySk1MzlAIyk9M4WVjYNxswurnoWBiAdTDtFGdxzexKBNoGlgNAAtTNeM"
+}

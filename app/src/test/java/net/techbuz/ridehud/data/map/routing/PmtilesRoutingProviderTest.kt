@@ -1,12 +1,17 @@
 package net.techbuz.ridehud.data.map.routing
 
+import net.techbuz.ridehud.data.group.PackedRoute
+import net.techbuz.ridehud.data.group.RoutePackage
+import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.map.MvtTestLayer
 import net.techbuz.ridehud.data.map.PmtilesTestWriter
 import net.techbuz.ridehud.data.map.WebMercator
 import net.techbuz.ridehud.data.map.mvtTile
 import net.techbuz.ridehud.data.map.pmtiles.TileCoord
 import net.techbuz.ridehud.data.map.search.PmtilesPlaceSearch
+import net.techbuz.ridehud.data.navigation.RouteTracker
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteSource
 import net.techbuz.ridehud.domain.navigation.RouteStop
@@ -94,6 +99,21 @@ class PmtilesRoutingProviderTest {
             assertTrue(meters(RiderProfile.MOTORCYCLE, avoid) > meters(RiderProfile.MOTORCYCLE, RouteAvoid()))
             assertEquals(meters(RiderProfile.BICYCLE, RouteAvoid()), meters(RiderProfile.BICYCLE, avoid))
         }
+    }
+
+    @Test
+    fun aRouteFromTheTilesKeepsItsTurnsAsAGroupRoute() = runBlocking {
+        val file = archive()
+        val start = RouteStop(point(west, 500, 2048), "Gate")
+        val stop = RouteStop(point(east, 2000, 500), "Tea Stall")
+        val route = PmtilesRoutingProvider(regionFiles = { listOf(file) }).use {
+            it.computeRoute(start.point, point(west, 1500, 2048), "Goal", RiderProfile.MOTORCYCLE, stops = listOf(stop)).getOrThrow()
+        }
+        val shared = (RoutePackage.encode(SharedRoutePlan.Planned(route, start)) as PackedRoute.Ready).shared
+        fun places(from: NavigationRoute) = RouteTracker(from.geometry, 45.0).maneuverPositions(from.maneuvers)
+        assertEquals(route.maneuvers.map { listOf(it.maneuverType, it.maneuverModifier, it.roadName) }, shared.route.maneuvers.map { listOf(it.maneuverType, it.maneuverModifier, it.roadName) })
+        places(route).zip(places(shared.route)).forEach { (planned, packed) -> assertEquals(planned, packed, 0.5) }
+        assertEquals("Tea Stall", shared.regroupStops.single().place.label)
     }
 
     @Test
