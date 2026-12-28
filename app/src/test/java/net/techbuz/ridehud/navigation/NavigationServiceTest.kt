@@ -52,6 +52,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -78,7 +79,8 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 
 class FakeGps : LocationProvider {
-    private val fixes = MutableSharedFlow<LocationFix>(replay = 1)
+    // Without dropping the older one, a new position is lost while a slow listener has not read the last.
+    private val fixes = MutableSharedFlow<LocationFix>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     override suspend fun lastKnownLocation(): LocationFix? = fixes.replayCache.lastOrNull()
     override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = fixes
@@ -379,6 +381,17 @@ class NavigationServiceTest {
 
         await("the stop to be done") { screen.rideRoute.value?.stops?.isEmpty() == true }
         assertEquals(route.geometry, screen.rideRoute.value?.geometry)
+    }
+
+    @Test
+    fun `positions that come faster than the phone reads them end with the last one`() {
+        val cafe = route.maneuvers[0].copy(maneuverType = ManeuverType.ARRIVE)
+        startRide(route.copy(maneuvers = listOf(cafe, route.maneuvers[1]), stops = listOf(RouteStop(cafe.location, "Cafe"))))
+
+        repeat(20) { app.gps.at(start) }
+        app.gps.at(cafe.location)
+
+        await("the last position") { NavigationService.rideLeft.value?.stops?.isEmpty() == true }
     }
 
     @Test
