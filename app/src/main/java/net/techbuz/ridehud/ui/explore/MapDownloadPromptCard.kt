@@ -43,6 +43,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -123,7 +124,9 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
     val context = LocalContext.current
     val rows = offer.needed + offer.possible
     val choosing = offer.possible.isNotEmpty()
-    var ticked by rememberSaveable(rows.map { it.regionId }, offer.room) { mutableStateOf(offer.needed.take(offer.room).map { it.regionId }) }
+    // Null until the rider changes something. A download that starts meanwhile takes room, but only the ticks that no longer fit go.
+    var changed by rememberSaveable(rows.map { it.regionId }) { mutableStateOf<List<String>?>(null) }
+    val ticked = (changed ?: offer.needed.map { it.regionId }).take(offer.room)
     val picked = rows.filter { it.regionId in ticked }
     BottomCard {
         CardTitle(stringResource(R.string.map_prompt_route_title), actions.onClose)
@@ -138,7 +141,7 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
                     rows.forEach { entry ->
                         val selected = entry in picked
                         RegionChoice(entry, selected, many = true, enabled = selected || picked.size < offer.room, onSelect = {
-                            ticked = if (selected) ticked - entry.regionId else ticked + entry.regionId
+                            changed = if (selected) ticked - entry.regionId else ticked + entry.regionId
                         })
                     }
                 }
@@ -168,10 +171,19 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
 
 @Composable
 private fun LoadingLine(progress: RegionDownloadProgress, onResume: (String) -> Unit) {
+    val context = LocalContext.current
+    val title = progressTitle(context, progress)
+    val resume = stringResource(R.string.explore_action_resume)
     // The button moves below the text where both do not fit.
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(progressTitle(LocalContext.current, progress), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        if (progress.waitsForRider) TextButton(onClick = { onResume(progress.regionId) }) { ButtonLabel(stringResource(R.string.explore_action_resume)) }
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            CardBody(statusLine(context, progress))
+        }
+        if (progress.waitsForRider) {
+            // Several lines can have this button, so a screen reader hears which region it is for.
+            TextButton(onClick = { onResume(progress.regionId) }, modifier = Modifier.semantics { contentDescription = "$resume, $title" }) { ButtonLabel(resume) }
+        }
     }
 }
 

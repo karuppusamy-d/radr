@@ -112,7 +112,7 @@ object MapDownloadPromptPolicy {
         }
         // A download for one part of the route must not hide that another part still has no map.
         if (room > 0) {
-            val progress = loading.map { input.downloads[it.regionId] ?: RegionDownloadProgress(it.regionId, it.displayName, RegionDownloadStatus.QUEUED) }
+            val progress = loading.map { input.downloads[it.regionId] ?: RegionDownloadProgress(it.regionId, it.displayName, RegionDownloadStatus.QUEUED, requiresWifi = false) }
             return MapDownloadPrompt.RouteOffer(needed, possible, room, mustChoose, progress)
         }
 

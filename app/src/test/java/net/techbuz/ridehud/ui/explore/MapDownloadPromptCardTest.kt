@@ -2,6 +2,9 @@ package net.techbuz.ridehud.ui.explore
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -104,10 +107,47 @@ class MapDownloadPromptCardTest {
         compose.onAllNodesWithText("Resume")[0].performScrollTo().performClick()
         assertEquals(listOf(regions[2].regionId, regions[1].regionId), resumed)
 
+        // A screen reader hears which region each button is for.
+        compose.onNodeWithContentDescription("Resume, Kerala download is paused").assertExists()
+        compose.onNodeWithContentDescription("Resume, Karnataka did not download").assertExists()
+
         // The rider can still tick another one.
         row(regions[3].displayName).performScrollTo().performClick()
         compose.onNodeWithText("Download ${regions[3].displayName}").performClick()
         assertEquals(listOf(listOf(regions[3])), downloads)
+    }
+
+    @Test
+    fun saysWhatAWaitingOrFailedRegionNeeds() {
+        val (queued, failed) = loading(RegionDownloadStatus.QUEUED, RegionDownloadStatus.FAILED)
+        val loading = listOf(queued.copy(requiresWifi = true), failed.copy(errorMessage = "Not enough storage"))
+        show(MapDownloadPrompt.RouteOffer(emptyList(), possible = regions.subList(3, 5), loading = loading))
+        compose.onNodeWithText("Waiting for Wi-Fi. It starts by itself.").assertExists()
+        compose.onNodeWithText("Not enough storage").assertExists()
+    }
+
+    @Test
+    fun aResumedDownloadThatTakesRoomKeepsTheTicksThatStillFit() {
+        var offer by mutableStateOf(MapDownloadPrompt.RouteOffer(emptyList(), possible = regions.take(3), room = 2))
+        compose.setContent { MapDownloadPromptCard(offer, false, MapPromptActions()) }
+        row("Karnataka").performScrollTo().performClick()
+        offer = offer.copy(room = 1)
+        row("Karnataka").assertIsOn()
+        offer = offer.copy(room = 2)
+        row("Tamil Nadu").performScrollTo().performClick()
+        offer = offer.copy(room = 1)
+        row("Karnataka").assertIsOn()
+        row("Tamil Nadu").assertIsOff()
+        compose.onNodeWithText("Download Karnataka").assertIsEnabled()
+    }
+
+    @Test
+    fun moreRoomTakesMoreOfTheRegionsTheRouteNeeds() {
+        var offer by mutableStateOf(MapDownloadPrompt.RouteOffer(regions.take(3), room = 1))
+        compose.setContent { MapDownloadPromptCard(offer, false, MapPromptActions()) }
+        compose.onNodeWithText("Download Tamil Nadu").assertExists()
+        offer = offer.copy(room = 2)
+        compose.onNodeWithText("Download 2 regions").assertExists()
     }
 
     @Test

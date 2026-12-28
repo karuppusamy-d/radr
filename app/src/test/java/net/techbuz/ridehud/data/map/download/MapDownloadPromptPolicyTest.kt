@@ -261,7 +261,8 @@ class MapDownloadPromptPolicyTest {
             assertEquals(listOf("in-karnataka" to status), loading(changed.copy(hiddenProgressIds = setOf("in-karnataka"))))
         }
         val starting = answer(ride.copy(startingIds = setOf("in-karnataka"))) as MapDownloadPrompt.RouteOffer
-        assertEquals(listOf(RegionDownloadProgress("in-karnataka", "Karnataka", RegionDownloadStatus.QUEUED)), starting.loading)
+        // Nobody knows yet whether it waits for Wi-Fi.
+        assertEquals(listOf(RegionDownloadProgress("in-karnataka", "Karnataka", RegionDownloadStatus.QUEUED, requiresWifi = false)), starting.loading)
     }
 
     @Test
