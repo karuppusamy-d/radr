@@ -171,6 +171,19 @@ class LineMapGapsTest {
     }
 
     @Test
+    fun namesTheRegionsOnTheirWayThatWereLeftOutOfTheChoice() {
+        val gaps = nothingOn(line(0.0, 4.0))
+        val (a, b, c) = listOf(region("a", 0.0, 2.0), region("b", 0.0, 2.0), region("c", 2.0, 4.0))
+        fun loading(onTheWay: Set<String>, settling: Set<String> = emptySet()) = gaps.regionsFor(listOf(a, b, c), onTheWay, settling).loading.map { it.regionId }
+        assertEquals(nothing, loading(emptySet()))
+        assertEquals(listOf("a"), loading(setOf("a")))
+        assertEquals(listOf("a", "b"), loading(setOf("a", "b")))
+        // Nothing is asked about a stretch that is certain or picked.
+        assertEquals(nothing, loading(setOf("c")))
+        assertEquals(nothing, loading(setOf("a"), settling = setOf("a")))
+    }
+
+    @Test
     fun theMostUsefulRegionComesFirst() {
         assertEquals(listOf("long", "short") to nothing, nothingOn(line(0.0, 4.0)).ids(region("short", 0.0, 1.0, megabytes = 30), region("long", 1.0, 4.0)))
     }

@@ -16,11 +16,13 @@ sealed interface MapDownloadPrompt {
     data class Offer(val entries: List<RegionCatalogEntry>) : MapDownloadPrompt
 
     // The route runs through every [needed] region and through some of the [possible] ones, which the rider has to tell. [room] is how many the plan still takes.
+    // [loading] could be the right ones too, but are already on their way, so the card names them instead of offering them.
     data class RouteOffer(
         val needed: List<RegionCatalogEntry>,
         val possible: List<RegionCatalogEntry> = emptyList(),
         val room: Int = needed.size + possible.size,
         val mustChoose: Boolean = possible.isNotEmpty(),
+        val loading: List<RegionDownloadProgress> = emptyList(),
     ) : MapDownloadPrompt {
         override val aboutRoute: Boolean get() = true
 
@@ -99,9 +101,9 @@ object MapDownloadPromptPolicy {
         val unchecked = input.offeredRegions.filter { it.regionId !in input.routeCheckedIds }
         val unfinished = input.unfinished(unchecked)
         val arrived = (input.finishedIds + input.installedBuildDates.keys) - input.routeCheckedIds
-        val loading = input.startingIds + unfinished.map { it.regionId }
+        val onTheWay = input.startingIds + unfinished.map { it.regionId }
         // A download for another reason says nothing about where this route runs.
-        val (needed, possible, mustChoose) = gaps.regionsFor(unchecked, onTheWay = arrived + loading, settling = arrived + (loading intersect input.routePickedIds))
+        val (needed, possible, loading, mustChoose) = gaps.regionsFor(unchecked, onTheWay = arrived + onTheWay, settling = arrived + (onTheWay intersect input.routePickedIds))
         val wanted = if (input.mayAsk) needed + possible else emptyList()
         // Each region taken uses a slot, so the next one is judged as if this one were already downloading.
         val taken = input.newDownloadIds()
@@ -109,7 +111,10 @@ object MapDownloadPromptPolicy {
             (input.gate(entry, taken) !is RegionDownloadGate.QuotaReached).also { if (it) taken += entry.regionId }
         }
         // A download for one part of the route must not hide that another part still has no map.
-        if (room > 0) return MapDownloadPrompt.RouteOffer(needed, possible, room, mustChoose)
+        if (room > 0) {
+            val progress = loading.map { input.downloads[it.regionId] ?: RegionDownloadProgress(it.regionId, it.displayName, RegionDownloadStatus.QUEUED) }
+            return MapDownloadPrompt.RouteOffer(needed, possible, room, mustChoose, progress)
+        }
 
         val onRoute = gaps.likelyRegions(unchecked).mapTo(HashSet()) { it.regionId }
         val progress = unfinished.firstOrNull { it.regionId in onRoute && it.regionId !in input.hiddenProgressIds }

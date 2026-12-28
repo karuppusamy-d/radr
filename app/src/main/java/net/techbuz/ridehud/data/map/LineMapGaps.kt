@@ -9,8 +9,8 @@ import kotlin.math.ceil
 data class MapGap(val fromMeters: Double, val toMeters: Double, val samples: List<GeoPoint>)
 
 // [needed] regions are the only likely ones for some stretch. For the rest of the gaps only the rider knows which of the [possible] ones the line runs through.
-// [mustChoose] is false when a region on its way may already be the right one for each of those stretches.
-data class RegionsForGaps(val needed: List<RegionCatalogEntry>, val possible: List<RegionCatalogEntry>, val mustChoose: Boolean)
+// [loading] are as likely as the [possible] ones, but already on their way. [mustChoose] is false when one of them may be the right one for each of those stretches.
+data class RegionsForGaps(val needed: List<RegionCatalogEntry>, val possible: List<RegionCatalogEntry>, val loading: List<RegionCatalogEntry>, val mustChoose: Boolean)
 
 // Which parts of a line have no offline map, and which regions would cover them.
 class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMeters: Double, private val shortestMeters: Double) {
@@ -26,9 +26,11 @@ class LineMapGaps private constructor(val gaps: List<MapGap>, private val stepMe
         // The boxes of neighbours overlap, so they cannot tell which region this stretch is in.
         fun isUnclear(here: List<RegionCatalogEntry>) = here.isNotEmpty() && here.none { it.regionId in settled }
         val unclear = choices.stretches(::isUnclear).flatten().flatten().toSet()
+        val (loading, possible) = likely.filter { it in unclear }.partition { it.regionId in onTheWay }
         return RegionsForGaps(
             needed = needed.filter { it.regionId !in onTheWay },
-            possible = likely.filter { it in unclear && it.regionId !in onTheWay },
+            possible = possible,
+            loading = loading,
             mustChoose = choices.stretches { here -> isUnclear(here) && here.none { it.regionId in onTheWay } }.isNotEmpty(),
         )
     }

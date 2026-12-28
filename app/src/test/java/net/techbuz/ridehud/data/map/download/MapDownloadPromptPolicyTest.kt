@@ -248,6 +248,30 @@ class MapDownloadPromptPolicyTest {
         assertFalse("in-tamil-nadu" in starting)
     }
 
+    private fun loading(input: MapPromptInputs) = (answer(input) as MapDownloadPrompt.RouteOffer).loading.map { it.regionId to it.status }
+
+    @Test
+    fun aRouteWithANewIdNamesTheRegionThatWasPickedForTheOldOne() {
+        // The pick belongs to the old route, so the list leaves Karnataka out and asks about its neighbours.
+        for (status in unfinished) {
+            val changed = ride.copy(downloads = download("in-karnataka", status))
+            assertFalse("$status", "in-karnataka" in listed(changed))
+            assertEquals(listOf("in-karnataka" to status), loading(changed))
+            // Its progress card was put away, but the choice still needs the hint.
+            assertEquals(listOf("in-karnataka" to status), loading(changed.copy(hiddenProgressIds = setOf("in-karnataka"))))
+        }
+        val starting = answer(ride.copy(startingIds = setOf("in-karnataka"))) as MapDownloadPrompt.RouteOffer
+        assertEquals(listOf(RegionDownloadProgress("in-karnataka", "Karnataka", RegionDownloadStatus.QUEUED)), starting.loading)
+    }
+
+    @Test
+    fun onlyRegionsLeftOutOfAChoiceAreNamed() {
+        val elsewhere = download("in-puducherry", RegionDownloadStatus.PAUSED) + download("de-berlin", RegionDownloadStatus.DOWNLOADING)
+        assertEquals(emptyList<Any>(), loading(ride.copy(downloads = elsewhere, startingIds = setOf("us-delaware"), entitlement = pro)))
+        // Goa is certain for the coast, so no one is asked about it.
+        assertEquals(emptyList<Any>(), loading(coast.copy(downloads = download("in-goa", RegionDownloadStatus.PAUSED))))
+    }
+
     @Test
     fun aRegionThatIsCertainForTheRouteAnswersItsOverlapsAlsoWhileItLoads() {
         val long = planned(without(bengaluru, GeoPoint(15.36, 75.12)))

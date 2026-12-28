@@ -129,6 +129,8 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
         CardTitle(stringResource(R.string.map_prompt_route_title), actions.onClose)
         ScrollingBody {
             CardBody(stringResource(if (choosing) R.string.map_prompt_route_choose else R.string.map_prompt_route_body))
+            // The right region may be one of these, and without the hint the rider would pick a wrong one.
+            offer.loading.forEach { LoadingLine(it, actions.onResumeDownload) }
             if (choosing) {
                 if (offer.needsMore) CardBody(stringResource(R.string.map_prompt_route_needs_more))
                 if (offer.room < rows.size) CardBody(pluralStringResource(R.plurals.map_prompt_route_room, offer.room, offer.room))
@@ -161,6 +163,15 @@ private fun RouteOfferCard(offer: MapDownloadPrompt.RouteOffer, waitsForWifi: Bo
         }
         if (waitsForWifi) CardBody(stringResource(R.string.map_prompt_waits_for_wifi))
         ReminderButtons(actions)
+    }
+}
+
+@Composable
+private fun LoadingLine(progress: RegionDownloadProgress, onResume: (String) -> Unit) {
+    // The button moves below the text where both do not fit.
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(progressTitle(LocalContext.current, progress), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        if (progress.waitsForRider) TextButton(onClick = { onResume(progress.regionId) }) { ButtonLabel(stringResource(R.string.explore_action_resume)) }
     }
 }
 
@@ -232,7 +243,6 @@ private fun LimitCard(limit: MapDownloadPrompt.LimitReached, actions: MapPromptA
 @Composable
 private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptActions) {
     val context = LocalContext.current
-    val stopped = progress.status == RegionDownloadStatus.PAUSED || progress.status == RegionDownloadStatus.FAILED
     val barModifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
     BottomCard {
         CardTitle(progressTitle(context, progress), actions.onClose)
@@ -249,7 +259,7 @@ private fun ProgressCard(progress: RegionDownloadProgress, actions: MapPromptAct
             FilledTonalButton(onClick = { actions.onHideDownload(progress.regionId) }) {
                 ButtonLabel(stringResource(R.string.map_prompt_action_hide))
             }
-            if (stopped) {
+            if (progress.waitsForRider) {
                 Button(onClick = { actions.onResumeDownload(progress.regionId) }) {
                     ButtonLabel(stringResource(R.string.explore_action_resume))
                 }
@@ -282,6 +292,8 @@ private fun CardTitle(text: String, onClose: (() -> Unit)? = null) {
 private fun CardBody(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
+
+private val RegionDownloadProgress.waitsForRider: Boolean get() = status == RegionDownloadStatus.PAUSED || status == RegionDownloadStatus.FAILED
 
 private fun noRoomLine(context: Context, regions: List<RegionCatalogEntry>): String =
     context.getString(R.string.map_prompt_route_no_room, joinWithAnd(context, regions.map { it.displayName }))

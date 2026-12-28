@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
+import net.techbuz.ridehud.data.map.download.RegionDownloadProgress
+import net.techbuz.ridehud.data.map.download.RegionDownloadStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,10 +40,11 @@ class MapDownloadPromptCardTest {
 
     private val regions = BundledRegionCatalog.downloadableRegions
     private val downloads = mutableListOf<List<RegionCatalogEntry>>()
+    private val resumed = mutableListOf<String>()
     private var closed = 0
 
     private fun show(prompt: MapDownloadPrompt) = compose.setContent {
-        MapDownloadPromptCard(prompt, false, MapPromptActions(onDownload = { downloads += it }, onClose = { closed++ }))
+        MapDownloadPromptCard(prompt, false, MapPromptActions(onDownload = { downloads += it }, onResumeDownload = { resumed += it }, onClose = { closed++ }))
     }
 
     @Test
@@ -80,6 +85,29 @@ class MapDownloadPromptCardTest {
         row("Karnataka").assertIsOff().performScrollTo().performClick().assertIsOn()
         compose.onNodeWithText("Download 2 regions").performClick()
         assertEquals(listOf(listOf(regions[0], regions[2])), downloads)
+    }
+
+    private fun loading(vararg statuses: RegionDownloadStatus) =
+        statuses.mapIndexed { i, status -> RegionDownloadProgress(regions[i].regionId, regions[i].displayName, status) }
+
+    @Test
+    fun saysAboveTheChoiceWhichRegionsAreAlreadyLoading() {
+        val loading = loading(RegionDownloadStatus.QUEUED, RegionDownloadStatus.PAUSED, RegionDownloadStatus.FAILED)
+        show(MapDownloadPrompt.RouteOffer(emptyList(), possible = regions.subList(3, 5), loading = loading))
+        val lines = listOf("Downloading Tamil Nadu", "Kerala download is paused", "Karnataka did not download")
+        val firstRow = row(regions[3].displayName).fetchSemanticsNode().positionInRoot.y
+        for (line in lines) assertTrue(line, compose.onNodeWithText(line).fetchSemanticsNode().positionInRoot.y < firstRow)
+
+        // Only the two that wait for the rider can be resumed.
+        compose.onAllNodesWithText("Resume").assertCountEquals(2)
+        compose.onAllNodesWithText("Resume")[1].performScrollTo().performClick()
+        compose.onAllNodesWithText("Resume")[0].performScrollTo().performClick()
+        assertEquals(listOf(regions[2].regionId, regions[1].regionId), resumed)
+
+        // The rider can still tick another one.
+        row(regions[3].displayName).performScrollTo().performClick()
+        compose.onNodeWithText("Download ${regions[3].displayName}").performClick()
+        assertEquals(listOf(listOf(regions[3])), downloads)
     }
 
     @Test
