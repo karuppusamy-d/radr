@@ -1,0 +1,86 @@
+package net.techbuz.ridehud.navigation
+
+import kotlinx.coroutines.test.runTest
+import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.RideEnding
+import net.techbuz.ridehud.data.group.RideMemberState
+import net.techbuz.ridehud.data.group.RideParty
+import net.techbuz.ridehud.data.group.isDone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class GroupDirectionsTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val RideParty.TestPhone.routeId get() = (inRide.route as GroupRouteState.Ready).shared.route.routeId
+
+    private fun RideParty.TestPhone.stateOf(name: String) = inRide.riders.single { it.name == name }.state
+
+    @Test
+    fun `starting and arriving are told to the group`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        val joel = party.phone("Joel")
+        nila.letIn(joel).rides.start().isDone()
+        party.settle()
+        val directions = GroupRideDirections(joel.rides, backgroundScope)
+
+        directions.onStarted(joel.routeId)
+        party.later(1_000)
+        assertEquals(RideMemberState.STARTED, nila.stateOf("Joel"))
+        directions.onArrived(joel.routeId)
+        party.later(1_000)
+        assertEquals(RideMemberState.ARRIVED, nila.stateOf("Joel"))
+        assertTrue(joel.state is GroupRideState.InRide)
+    }
+
+    @Test
+    fun `End ride leaves the group, and the sweep leads after a leader`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        val joel = party.phone("Joel")
+        nila.letIn(joel).rides.start().isDone()
+        party.settle()
+
+        GroupRideDirections(nila.rides, backgroundScope).onEnded(nila.routeId)
+        party.settle()
+        assertEquals(RideEnding.LEFT, nila.ending)
+        assertTrue(joel.inRide.isLeader)
+    }
+
+    @Test
+    fun `directions on another route change nothing`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        val directions = GroupRideDirections(nila.rides, backgroundScope)
+
+        directions.onStarted("group-9-other")
+        directions.onEnded("group-9-other")
+        party.later(1_000)
+        assertEquals(RideMemberState.JOINED, nila.stateOf("Nila"))
+    }
+
+    // After a restart of the app the directions can resume before the ride has been read.
+    @Test
+    fun `a report waits until the ride has been read`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        nila.rides.start().isDone()
+        party.settle()
+        val routeId = nila.routeId
+        nila.kill()
+        nila.disk.isHolding = true
+        nila.start()
+        GroupRideDirections(nila.rides, backgroundScope).onStarted(routeId)
+        party.settle()
+        assertEquals(GroupRideState.Loading, nila.state)
+        nila.disk.release()
+        party.later(1_000)
+        assertEquals(RideMemberState.STARTED, nila.stateOf("Nila"))
+    }
+}

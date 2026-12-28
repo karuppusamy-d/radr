@@ -152,13 +152,22 @@ class FakeOnlinePlaces : Geocoder {
     }
 }
 
+class FakeGroupDirections : GroupDirections {
+    val told = CopyOnWriteArrayList<String>()
+
+    override fun onStarted(routeId: String) { told += "started $routeId" }
+    override fun onArrived(routeId: String) { told += "arrived $routeId" }
+    override fun onEnded(routeId: String) { told += "ended $routeId" }
+}
+
 class TestRideHudApplication : RideHudApplication() {
+    val group = FakeGroupDirections()
     val gps = FakeGps()
     val watch = FakeWatch()
     val routing = FakeRouting()
     val onlinePlaces = FakeOnlinePlaces()
 
-    override fun createContainer() = AppContainer(this, liveLocations = gps, sidecar = watch, routing = routing, onlinePlaces = onlinePlaces)
+    override fun createContainer() = AppContainer(this, liveLocations = gps, sidecar = watch, routing = routing, onlinePlaces = onlinePlaces, groupDirections = group)
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -225,6 +234,65 @@ class NavigationServiceTest {
         assertNull(NavigationService.activeRoute.value)
         assertEquals("Idle", NavigationService.statusSummary.value)
         await("the ride log") { app.container.rideLog.entries.value.any { it.destinationLabel == route.destinationLabel } }
+    }
+
+    @Test
+    fun `only End ride takes a rider out of the group, also after a reroute`() {
+        startRide(route.copy(groupRouteId = "group-1"))
+        app.gps.at(start)
+        await("the ride to begin") { NavigationService.liveTick.value != null }
+        assertEquals(listOf("started group-1"), app.group.told)
+
+        app.gps.at(farAway)
+        await("the ride to be off the route") { NavigationService.liveTick.value?.state == SessionState.OFF_ROUTE }
+        idleFor(RideRerouter.REROUTE_AFTER_MS + 1_000)
+        app.gps.at(GeoPoint(13.0701, 80.2401))
+        await("the new route") { NavigationService.activeRoute.value?.routeId == "new-1" }
+        assertEquals("group-1", NavigationService.activeRoute.value?.groupRouteId)
+        await("the saved route") { savedRoute?.routeId == "new-1" }
+        assertEquals("group-1", savedRoute?.toNavigationRoute()?.groupRouteId)
+
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(listOf("started group-1", "ended group-1"), app.group.told)
+    }
+
+    @Test
+    fun `ending the directions to plan another place keeps the rider in the group`() {
+        startRide(route.copy(groupRouteId = "group-1"))
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP).putExtra(NavigationService.EXTRA_STAYS_IN_GROUP, true))
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(listOf("started group-1"), app.group.told)
+    }
+
+    @Test
+    fun `End ride at the destination counts as arrived`() {
+        startRide(route.copy(groupRouteId = "group-1"))
+        for (point in route.geometry) {
+            app.gps.at(point)
+            await("the rider to move") { NavigationService.liveTick.value?.latitude == point.latitude }
+        }
+        app.gps.at(end, speedMps = 0.0)
+        await("the arrival") { NavigationService.liveTick.value?.state == SessionState.ARRIVED }
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(listOf("started group-1", "arrived group-1"), app.group.told)
+    }
+
+    @Test
+    fun `a guest without Pro keeps the style of the shared route`() {
+        val screen = screen()
+        val curvy = route.copy(rideStyle = RideStyle.CURVY)
+        assertFalse(screen.replanIfUnavailable(curvy.copy(groupRouteId = "group-1")))
+        assertTrue(screen.replanIfUnavailable(curvy))
+    }
+
+    @Test
+    fun `an ordinary ride tells the group nothing`() {
+        startRide()
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(emptyList<String>(), app.group.told)
     }
 
     @Test

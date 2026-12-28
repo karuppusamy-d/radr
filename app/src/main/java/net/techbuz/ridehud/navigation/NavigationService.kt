@@ -99,6 +99,9 @@ class NavigationService : Service() {
 
     private val rideRecorder = RideRecorder()
 
+    // Set while the directions are the shared route of a group ride.
+    private var groupRouteId: String? = null
+
     private fun localized(): Context = AppLocales.localizedContext(this)
 
     private fun setStatus(text: UiText) {
@@ -172,7 +175,8 @@ class NavigationService : Service() {
                     // A late tap must not delete the saved route of a ride that is about to start.
                     !_isRunning.value -> stopSelf(startId)
                     _isFreeRoam.value -> stopNavigationAndSelf(clearSavedRoute = false)
-                    else -> finishActiveNavigation(coordinator)
+                    intent.getBooleanExtra(EXTRA_STAYS_IN_GROUP, false) -> finishActiveNavigation(coordinator)
+                    else -> endRide(coordinator)
                 }
                 return START_NOT_STICKY
             }
@@ -349,7 +353,7 @@ class NavigationService : Service() {
                 _activeTheme.value = updatedTheme
                 serviceScope.launch { themeStudioRepository.selectFromWatch(updatedTheme.name) }
             },
-            onStopRequested = { finishActiveNavigation(newCoordinator) },
+            onStopRequested = { endRide(newCoordinator) },
             onThemeKeyRequested = { key -> serviceScope.launch { if (themeStudioRepository.selectFromWatch(key)) container.statePublisher.resendTheme(key) } },
             themeKeyValidator = { key ->
                 latestStudio?.let { ThemeStudioReducer.find(it, key) != null } ?: (ThemeCatalog.builtIn(key) != null)
@@ -386,6 +390,7 @@ class NavigationService : Service() {
         _activeRoute.value = route
         _isFreeRoam.value = false
         _isRunning.value = true
+        groupRouteId = route.groupRouteId.takeIf { useLiveGps }?.also(container.groupDirections::onStarted)
         rerouteJob?.cancel()
         rerouteNote = null
         rerouteNoteText = null
@@ -412,7 +417,7 @@ class NavigationService : Service() {
                 }
                 arrival.onState(tick.state, isMoving) {
                     notifications.postArrival(route.destinationLabel)
-                    finishActiveNavigation(newCoordinator)
+                    endRide(newCoordinator)
                 }
                 _liveTick.value = tick
                 val progress = engine.progress.value
@@ -546,6 +551,16 @@ class NavigationService : Service() {
         }
     }
 
+    // Arriving and "End ride" on the phone, in the notification or on the watch. Only those two end the rider's part in a group ride.
+    private fun endRide(session: NavigationSessionCoordinator?) {
+        ride.whileCurrent(session) {
+            val directions = applicationContext.appContainer.groupDirections
+            groupRouteId?.let(if (arrival.isRunning) directions::onArrived else directions::onEnded)
+            groupRouteId = null
+        }
+        finishActiveNavigation(session)
+    }
+
     // Restores free-roam cleanly when ending a route from phone, notification, or watch while free-roam is enabled.
     private fun finishActiveNavigation(session: NavigationSessionCoordinator?) = ride.whileCurrent(
         session,
@@ -613,7 +628,9 @@ class NavigationService : Service() {
             onNote = { note ->
                 rerouteNote = note
             },
-            replaceRoute = { fresh ->
+            replaceRoute = { found ->
+                // The way back to the group is still the group's ride.
+                val fresh = found.copy(groupRouteId = route.groupRouteId)
                 val revision = if (coordinator === session) session.replaceRoute(fresh) else null
                 if (revision != null) {
                     _activeRoute.value = fresh
@@ -750,6 +767,7 @@ class NavigationService : Service() {
         const val EXTRA_UNIT_SYSTEM = "extra_unit_system"
         const val EXTRA_HAPTICS_ENABLED = "extra_haptics_enabled"
         const val EXTRA_TTS_ENABLED = "extra_tts_enabled"
+        const val EXTRA_STAYS_IN_GROUP = "extra_stays_in_group"
 
         private const val EXTRA_STOP_LABEL = "extra_stop_label"
         private const val EXTRA_STOP_LATITUDE = "extra_stop_latitude"
@@ -890,9 +908,11 @@ class NavigationService : Service() {
             }
         }
 
-        fun stop(context: Context) {
+        // With [staysInGroup] only the directions end, for example to plan another place.
+        fun stop(context: Context, staysInGroup: Boolean = false) {
             val intent = Intent(context, NavigationService::class.java).apply {
                 action = ACTION_STOP
+                putExtra(EXTRA_STAYS_IN_GROUP, staysInGroup)
             }
             context.startService(intent)
         }

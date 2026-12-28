@@ -58,6 +58,7 @@ data class PersistedActiveRoute(
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
     val source: String = RouteSource.ONLINE.name,
+    val groupRouteId: String? = null,
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -82,6 +83,7 @@ data class PersistedActiveRoute(
         stops = stops.map { RouteStop(GeoPoint(it.location.lat, it.location.lon), it.label) },
         avoid = RouteAvoid(avoidHighways, avoidTolls, avoidFerries),
         source = RouteSource.entries.find { it.name == source } ?: RouteSource.ONLINE,
+        groupRouteId = groupRouteId,
     )
 
     companion object {
@@ -118,6 +120,7 @@ data class PersistedActiveRoute(
             avoidTolls = route.avoid.tolls,
             avoidFerries = route.avoid.ferries,
             source = route.source.name,
+            groupRouteId = route.groupRouteId,
         )
     }
 }

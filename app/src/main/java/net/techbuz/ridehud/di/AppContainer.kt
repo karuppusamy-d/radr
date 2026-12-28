@@ -59,6 +59,8 @@ import net.techbuz.ridehud.domain.navigation.Geocoder
 import net.techbuz.ridehud.domain.navigation.LocationProvider
 import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.i18n.AppLocales
+import net.techbuz.ridehud.navigation.GroupDirections
+import net.techbuz.ridehud.navigation.GroupRideDirections
 import net.techbuz.ridehud.navigation.NavigationService
 import net.techbuz.ridehud.sidecar.PhoneSidecarTransport
 import net.techbuz.ridehud.sidecar.SidecarStatePublisher
@@ -108,6 +110,7 @@ class AppContainer(
     sidecar: PhoneSidecarTransport? = null,
     routing: RoutingProvider? = null,
     onlinePlaces: Geocoder? = null,
+    groupDirections: GroupDirections? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -294,6 +297,11 @@ class AppContainer(
         scope = appScope,
         time = PhoneTime(appContext),
     )
+
+    val groupDirections: GroupDirections = groupDirections ?: GroupRideDirections(groupRides, appScope)
+
+    // A link that was opened, until the join screen takes it. Only in memory, because whoever has it can ask to join.
+    val incomingInvite = MutableStateFlow<String?>(null)
 
     private suspend fun leaveGroupRide() = groupRides.leaveBeforeSignOut()
 

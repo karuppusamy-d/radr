@@ -172,7 +172,7 @@ fun LockedRideScreen(
                     tick = tick,
                     settings = settings,
                     status = "",
-                    onEndRide = app::stopRide,
+                    onEndRide = app::endRide,
                 )
             }
         }
