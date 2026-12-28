@@ -4,6 +4,17 @@ Track deferred, follow-up, or pending tasks here (Rule 12 in `.agents/rules/agen
 
 ## Open
 
+### Group rides
+See `docs/group-rides-plan.md` and `docs/design/group-rides-prototype.html`.
+- [x] Get the plan, the designs and the decisions approved before any feature code. Approved on 28 December 2026.
+- [ ] Phase 0 road test: two phones and one ride room on staging, one position every 10 s, screen off, through a real dead zone. It decides whether live positions (phase 2) go ahead, so do it before that release.
+- [ ] Give `ridehud.techbuz.net` a DNS record and host the invite page and `assetlinks.json` there before invite links ship.
+- [ ] Have a lawyer check age, consent and location law before live positions are released.
+- [ ] Complete Google Play's precise location declaration, due 27 January 2027 for all apps, also without group rides (https://support.google.com/googleplay/android-developer/answer/17033915?hl=en).
+- [ ] Start the phone's own router when the online route has not answered after 3 seconds (`data/navigation/FallbackProviders.kt`, `StadiaValhallaRoutingProvider.kt`).
+- [ ] Check offline maps along the whole route, not only at the rider's position (`data/map/download/MapDownloadPrompt.kt`).
+- [ ] Ask Stadia in writing whether a route from its service may be shared with other riders in a group.
+
 ### Ride notifications, lock screen and shared places
 See `docs/ride-notifications-and-shared-places.md`.
 - [ ] Test on real phones: the lock screen ride view on Samsung, Xiaomi, OPPO, vivo and OnePlus (some need an extra "show on lock screen" permission), Live Updates in Samsung's Now Bar, and battery use with the screen kept on.
