@@ -33,7 +33,6 @@ See `docs/group-rides-plan.md` and `docs/design/group-rides-prototype.html`.
 - [ ] Show the regroup stop in the dim view, the locked view, the notification and on the watch, which say nothing of it yet (`docs/group-rides-plan.md`, "On the phone").
 - [ ] Decide whether the leader should be offered more kinds of places along the route than fuel, toilets and drinking water (`app/src/main/java/net/techbuz/ridehud/ui/group/RegroupScreens.kt`).
 - [ ] Publish the refusal of an older stored command before it counts as settled. A third command that arrives between the two steps can clear it before the leader has seen it (`GroupRideRepository.whyNotLeading`).
-- [ ] Find out why `NavigationServiceTest`, "a stop the rider has been to is no longer part of the ride on screen", once waited its full 10 seconds on GitHub on 28 December 2026. It sends each position only once, and 10 repeats on a computer passed.
 - [x] When check-ins are built (pull request 5): keep the stored `CheckIns` when `hello` arrives, give all check-ins the same length, and send the own check-in again after a key change.
 - [ ] When position records are built (pull request 6): keep derived keys and ciphers instead of making them for every record (`app/src/main/java/net/techbuz/ridehud/data/group/RideCrypto.kt`).
 
