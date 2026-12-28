@@ -57,6 +57,10 @@ class InfraWorkflowTests(unittest.TestCase):
             with self.subTest(variable=key):
                 self.assertIn(f"          {key}: ${{{{ vars.{key} }}}}\n", text)
 
+    def test_deploy_passes_the_tester_list_as_a_secret(self) -> None:
+        text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
+        self.assertIn("          TESTER_ACCOUNTS: ${{ secrets.TESTER_ACCOUNTS }}\n", text)
+
     def test_live_target_is_checked_before_deploying(self) -> None:
         text = (WORKFLOWS / "deploy-worker.yml").read_text(encoding="utf-8")
         self.assertIn("check_live_target.py", text)

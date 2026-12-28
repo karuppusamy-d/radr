@@ -68,6 +68,22 @@ Keep this order. A failed online search shows a message, but a failed or slow on
 
 For the deeper download checks (resume, new builds, quotas), continue with [Track C of the staging readiness runbook](region-staging-readiness.md#track-c-android-download-and-offline-verification-against-isolated-staging).
 
+## Give a tester the subscription
+
+Some features, such as leading a [group ride](group-rides-server.md), need the subscription, and the server checks it. `TESTER_ACCOUNTS` in the GitHub `staging` Environment lists accounts that staging treats as subscribed. A production deploy stops when that list is set.
+
+1. Let the tester sign in once in the app, so the account exists.
+2. In the Firebase console, open **Authentication > Users** and copy the **User UID**. An email address is refused.
+3. Save every UID, separated by commas. This replaces the list from before, and `gh` asks for the value:
+
+   ```bash
+   gh secret set TESTER_ACCOUNTS -e staging
+   ```
+
+4. Deploy staging again. The job summary shows how many `testers` there are, not who they are.
+
+To remove everyone, run `gh secret delete TESTER_ACCOUNTS -e staging` and deploy again. A purchase receipt goes before the list, so a tester who bought something in Google Play gets what that receipt proves. The list changes only what the server allows: the app shows its own Pro features after a real purchase.
+
 ## Common problems
 
 | Problem | Cause and fix |
@@ -75,4 +91,5 @@ For the deeper download checks (resume, new builds, quotas), continue with [Trac
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed RideHud was signed with another key. Uninstalling it fixes this but deletes its data |
 | Search and routes work but never reach staging | `STADIA_MAPS_API_KEY` is set, or an installed map answered instead |
 | Signed in, but the catalog or downloads are refused | Check that the App Check SHA-256 matches the build's certificate, the advanced settings above are saved, and the Firebase IDs match the Worker's |
+| Creating a ride is refused although the account is on the tester list | Staging was not deployed after the list changed, or the UID belongs to another account |
 | Not sure the backend is up | `curl -i <staging URL>/health` returns 200. `curl -i <staging URL>/v1/regions/catalog` returns 401 without a sign-in, which is correct |

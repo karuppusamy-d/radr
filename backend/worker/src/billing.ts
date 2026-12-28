@@ -4,6 +4,7 @@ import { enforceBillingLimit } from "./quota.js";
 import {
   HttpError,
   parsePositiveInt,
+  type AttestationResult,
   type AttestationVerifier,
   type AuthContext,
   type Env,
@@ -177,6 +178,11 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
   }
 }
 
+// Only a staging deploy sets this list. A receipt goes first, so testers can still test buying.
+function isTester(subjectHash: string, attestation: AttestationResult, env: Env): boolean {
+  return attestation.riderVerified === true && (env.TESTER_SUBJECT_HASHES ?? "").split(",").includes(subjectHash);
+}
+
 export async function authenticateAndResolveEntitlement(
   request: Request,
   env: Env,
@@ -217,7 +223,7 @@ export async function authenticateAndResolveEntitlement(
     return {
       subjectId: attestation.subjectId,
       subjectHash,
-      tier: "FREE",
+      tier: isTester(subjectHash, attestation, env) ? "PRO_SUBSCRIPTION" : "FREE",
       attestationProvider: attestation.provider,
       entitlementCached: false,
     };

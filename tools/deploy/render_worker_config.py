@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:
 WORKERS_DEV_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DIGITS_RE = re.compile(r"^[0-9]+$")
 FIREBASE_PROJECT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+FIREBASE_UID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 FIREBASE_APP_ID_RE = re.compile(r"^1:([0-9]+):android:[0-9a-f]+$")
 
 WORKER_DIR = Path(__file__).resolve().parents[2] / "backend" / "worker"
@@ -101,6 +103,20 @@ def _check_hostname(environment: str, host: str) -> None:
         raise ConfigError(f"production hostname {host!r} must not contain 'staging'")
 
 
+def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
+    accounts = {item for item in re.split(r"[\s,]+", _env_val(env, "TESTER_ACCOUNTS")) if item}
+    if not accounts:
+        return []
+    if environment != "staging":
+        raise ConfigError("TESTER_ACCOUNTS gives the subscription away and is only allowed in staging")
+    # The value is a secret, so the message must not repeat it.
+    if not all(FIREBASE_UID_RE.fullmatch(account) for account in accounts):
+        raise ConfigError("TESTER_ACCOUNTS must list Firebase user UIDs separated by commas, not email addresses")
+    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
+    # Must equal the Worker's subjectHash (attestation.ts and billing.ts).
+    return sorted(hashlib.sha256(f"firebase:{project_id}:{account}".encode()).hexdigest() for account in accounts)
+
+
 def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -> tuple[dict[str, Any], str]:
     config = load_template(environment)
     if environment == "production" and git_ref != "refs/heads/main":
@@ -131,6 +147,11 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
     for key in ("ENABLE_STADIA_TRAFFIC", "RIDES_ENABLED"):
         if template_vars[key] not in ("true", "false"):
             raise ConfigError(f"{key} must be 'true' or 'false'")
+
+    # A variable, because every deploy replaces it. A secret would stay on the Worker after the list is emptied.
+    testers = _tester_hashes(environment, env)
+    if testers:
+        template_vars["TESTER_SUBJECT_HASHES"] = ",".join(testers)
 
     # Wrangler resolves main relative to the config file, which is rendered outside the repository.
     config["main"] = str(WORKER_DIR / config["main"])
@@ -258,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         "routes": config["routes"],
         "workers_dev": config["workers_dev"],
         "preview_urls": config["preview_urls"],
+        "testers": len(_tester_hashes(args.environment, env)),
     }
     print(json.dumps(summary, indent=2, ensure_ascii=True))
     return 0

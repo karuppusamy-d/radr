@@ -110,6 +110,21 @@ describe("verified rider billing", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("gives only the listed testers the subscription, and a receipt still decides", async () => {
+    const { env, state, call, fetcher } = await setup("inapp", { ...lifetime, purchaseState: 1 });
+    const tier = async (subject: string, token = "") =>
+      (await call(subject, "regions/catalog", token)).headers.get("X-RideHud-Tier");
+    expect(await tier(rider)).toBe("FREE");
+    env.TESTER_SUBJECT_HASHES = `${"0".repeat(64)},${owner}`;
+    expect(await tier(rider)).toBe("PRO_SUBSCRIPTION");
+    expect(await tier("firebase:project:RiderB")).toBe("FREE");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await tier(rider, "refunded")).toBe("FREE");
+    // Without a verified sign-in the ID can be chosen by the caller.
+    state.riderVerified = undefined;
+    expect(await tier(rider)).toBe("FREE");
+  });
+
   for (const type of ["subscription", "inapp"] as const) {
     it(type + " binds before acknowledgement and rejects replay on both sides of a cache fill", async () => {
       const { call, fetcher, logger } = await setup(type, type === "subscription" ? subscription : lifetime);
