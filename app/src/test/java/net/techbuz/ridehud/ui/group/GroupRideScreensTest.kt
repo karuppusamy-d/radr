@@ -9,13 +9,20 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,16 +41,20 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import net.techbuz.ridehud.data.group.GroupRegroup
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RideLink
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.settings.AppSeed
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.layout.GroupSamples
+import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +74,7 @@ class GroupRideScreensTest {
     val compose = createComposeRule()
 
     private val calls = mutableListOf<String>()
+    private val farAway = GeoPoint(14.0, 80.0)
     private var ui by mutableStateOf(GroupSamples.none)
     private var phone by mutableStateOf(GroupSamples.phone)
     private val actions = GroupActions(
@@ -89,6 +101,13 @@ class GroupRideScreensTest {
         onLeaveAndEndRide = { calls += "leave and end" },
         onEndForEveryone = { calls += "end" },
         onPassenger = { calls += "passenger" },
+        onOpenRegroup = { calls += "regroup from $it" },
+        onChooseRegroup = { calls += "choose ${it.place.label}" },
+        onPickRegroup = { calls += "pick $it" },
+        onSetRegroup = { calls += "set" },
+        onClearRegroup = { calls += "clear ${it.place.label}" },
+        onShowCheckIn = { calls += "check-ins ${it.place.label}" },
+        onCheckIn = { calls += "check in ${it.place.label}" },
     )
 
     private fun show(ui: GroupUi, on: GroupPhone = GroupSamples.phone, dark: Boolean = true) {
@@ -143,6 +162,186 @@ class GroupRideScreensTest {
         ui = ui.copy(create = GroupSamples.create)
         press("Create ride")
         assertEquals(listOf("create"), calls)
+    }
+
+    // Regroup stops
+
+    @Test
+    fun theLeaderChoosesAStopSetsItAndClearsIt() {
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        show(page.copy(regroup = page.regroup?.copy(chosen = null)), on)
+        assertTrue(isShown("2.7 km ahead, on the route"))
+        assertTrue(isShown("The next regroup stop"))
+        compose.onNodeWithText("Set", substring = true).assertDoesNotExist()
+        press("Fuel station, Ridge Road")
+        ui = page
+        compose.onNode(isSelectable() and hasText("Fuel station, Ridge Road")).assertIsSelected()
+        compose.onNode(isSelectable() and hasText("Hill Cafe")).assertIsNotSelected()
+        press("Set Fuel station, Ridge Road")
+        press("Clear the regroup stop")
+        press("Pick on the map")
+        assertEquals(listOf("choose Fuel station, Ridge Road", "set", "clear Hill Cafe", "pick true"), calls)
+    }
+
+    @Test
+    fun aStopBehindTheLeaderIsNotOffered() {
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        val past = GroupSamples.fuel.alongMeters + 100
+        show(page.copy(ride = GroupSamples.riding.copy(regroup = GroupRegroup(emptyList(), null))), on.copy(line = LinePlace(past, isOnLine = true)))
+        assertFalse(isShown("Hill Cafe"))
+        assertFalse(isShown("Clear the regroup stop"))
+        phone = on.copy(line = null)
+        assertTrue("without a place on the line everything is offered", isShown("270 m from the start of the route"))
+    }
+
+    // Beside the line the distance to a stop is unknown, but not that the leader has passed it.
+    @Test
+    fun aLeaderOnAWayBackIsNotOfferedWhatTheyHavePassed() {
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        val between = (GroupSamples.cafeStop.alongMeters + GroupSamples.fuel.alongMeters) / 2
+        val wayBack = LinePlace(0.0, isOnLine = false, leftAtMeters = between)
+        show(page.copy(ride = GroupSamples.riding.copy(regroup = GroupRegroup(emptyList(), null))), on.copy(line = wayBack))
+        assertFalse(isShown("Hill Cafe"))
+        assertTrue(isShown("Fuel station, Ridge Road"))
+        phone = on.copy(line = LinePlace(0.0, isOnLine = false))
+        assertTrue("nothing is known", isShown("Hill Cafe"))
+        phone = on.copy(line = wayBack)
+        ui = GroupSamples.none.copy(ride = GroupSamples.riding.copy(regroup = GroupSamples.regroup))
+        press("Regroup stop")
+        assertEquals("nor is it looked for", listOf("regroup from $between"), calls)
+    }
+
+    // The group can still wait where this rider has been.
+    @Test
+    fun aStopBehindTheRiderHasNoDistance() {
+        val at = GroupSamples.cafeStop.alongMeters
+        val (page, on) = GroupSamples.screens.getValue("check-in")
+        show(page, on.copy(line = LinePlace(at + 8_000, isOnLine = true)))
+        fun isQuiet() = listOf("on the route", "ahead", "from the start").none(::isShown)
+        assertTrue("the check-in page", isShown("2 of 4 have checked in") && isQuiet())
+        ui = GroupSamples.none.copy(ride = GroupSamples.waiting)
+        assertTrue("the group page", isShown("Regroup at Hill Cafe") && isQuiet())
+        for ((past, isHere) in listOf(-49 to true, 0 to true, 50 to true, 51 to false)) {
+            phone = on.copy(line = LinePlace(at + past, isOnLine = true))
+            assertEquals("$past m past it", isHere, isShown("Here, on the route"))
+        }
+        ui = GroupSamples.screens.getValue("regroup").first
+        phone = on.copy(line = LinePlace(GroupSamples.fuel.alongMeters - 100, isOnLine = true))
+        assertTrue("the active stop stays in the list of the leader", isShown("The next regroup stop"))
+        assertFalse(isShown("Here, on the route"))
+        assertTrue(isShown("100 m ahead, on the route"))
+    }
+
+    @Test
+    fun theGroupPageSaysThatACheckInWaits() {
+        val sent = GroupSamples.waiting.copy(regroup = GroupSamples.regroup)
+        show(sent.copy(link = RideLink.WAITING))
+        assertFalse(isShown("Will be sent later"))
+        ui = GroupSamples.none.copy(ride = sent.copy(regroup = GroupSamples.regroup.copy(isCheckInWaiting = true), link = RideLink.WAITING))
+        assertTrue(isShown("Will be sent later"))
+        ui = GroupSamples.none.copy(ride = sent.copy(regroup = GroupSamples.regroup.copy(isCheckInWaiting = true)))
+        assertFalse("with a connection it is only a moment", isShown("Will be sent later"))
+    }
+
+    // So that TalkBack counts the choices.
+    @Test
+    fun theChoicesAreOneGroup() {
+        val choices = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasAnyDescendant(isSelectable())
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        show(page, on)
+        compose.onNode(choices).assertExists()
+        compose.onNode(choices and hasAnyDescendant(hasText("Pick on the map"))).assertDoesNotExist()
+        ui = GroupSamples.screens.getValue("regroup: twice").first
+        compose.onNode(choices).assertExists()
+    }
+
+    @Test
+    fun aStopNeedsALeaderWhoHasStopped() {
+        val (page, on) = GroupSamples.screens.getValue("regroup")
+        show(page, on.copy(isMoving = true))
+        assertTrue(isShown("when you have stopped"))
+        assertFalse(isShown("Hill Cafe"))
+        phone = on
+        assertTrue(isShown("Hill Cafe"))
+        ui = page.copy(ride = GroupSamples.waiting)
+        assertEquals("only for the leader", GroupScreen.RIDE, ui.screen)
+        assertFalse(isShown("Pick on the map"))
+        compose.onNodeWithText("Regroup stop").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheMapChoosesAPlaceOfTheRoute() {
+        ui = GroupSamples.screens.getValue("regroup: map").first
+        phone = GroupSamples.phone.copy(line = LinePlace(100.0, isOnLine = true))
+        var pick: MapPick? = null
+        val taps = actions.copy(onMapTap = { _, name, from -> calls += "tap $name from $from" })
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, taps, routeMap = { _, given, _ -> pick = given }) } }
+        assertTrue(isShown("Tap a place on the route."))
+        compose.runOnIdle { checkNotNull(pick).onTap(GroupSamples.fuel.place.point, "Ridge Road") }
+        phone = phone.copy(line = LinePlace(0.0, isOnLine = false, leftAtMeters = 200.0))
+        compose.runOnIdle { checkNotNull(pick).onTap(GroupSamples.fuel.place.point, "Ridge Road") }
+        ui = GroupSamples.screens.getValue("regroup: not on the route").first
+        assertTrue(isShown("That place is not on the route."))
+        ui = GroupSamples.screens.getValue("regroup: not ahead").first
+        assertTrue(isShown("A regroup stop must be ahead of you"))
+        assertFalse(isShown("not on the route"))
+        compose.onNodeWithText("Set", substring = true).assertDoesNotExist()
+        ui = GroupSamples.screens.getValue("regroup: on the map").first
+        press("Set Fuel station, Ridge Road")
+        assertEquals(GroupSamples.fuel.place.point, pick?.chosen)
+        assertEquals(listOf("tap Ridge Road from 100.0", "tap Ridge Road from 200.0", "set"), calls)
+    }
+
+    @Test
+    fun everyoneSeesWhoHasCheckedIn() {
+        val (page, on) = GroupSamples.screens.getValue("check-in")
+        show(page, on)
+        assertTrue(isShown("2 of 4 have checked in"))
+        assertEquals("the rider and Ravi", 2, compose.onAllNodesWithText("Not checked in yet").fetchSemanticsNodes().size)
+        press("I am here")
+        ui = GroupSamples.screens.getValue("check-in: not sent").first
+        assertTrue(isShown("Will be sent later"))
+        compose.onNodeWithText("I am here").assertDoesNotExist()
+        assertEquals(listOf("check in Hill Cafe"), calls)
+    }
+
+    @Test
+    fun aCheckInFromFarAwayIsAskedAboutOnce() {
+        val (page, on) = GroupSamples.screens.getValue("check-in")
+        show(page, on.copy(position = farAway))
+        press("I am here")
+        assertEquals(emptyList<String>(), calls)
+        assertTrue(isShown("from you in a straight line. Check in only when you are there."))
+        compose.onNodeWithText("Not now").performClick()
+        assertEquals(emptyList<String>(), calls)
+        phone = on.copy(position = null)
+        press("I am here")
+        assertEquals("a phone without a position asks nothing", listOf("check in Hill Cafe"), calls)
+    }
+
+    @Test
+    fun theGroupPageLeadsToTheStopAndOffersTheCheckInOnlyThere() {
+        show(GroupSamples.waiting)
+        press("Regroup at Hill Cafe")
+        press("I am here")
+        phone = GroupSamples.phone.copy(position = farAway)
+        compose.onNodeWithText("I am here").assertDoesNotExist()
+        ui = GroupSamples.none.copy(ride = GroupSamples.riding.copy(regroup = GroupSamples.regroup))
+        press("Regroup stop")
+        assertEquals(listOf("check-ins Hill Cafe", "check in Hill Cafe", "regroup from null"), calls)
+        ui = GroupSamples.none.copy(ride = GroupSamples.leading)
+        compose.onNodeWithText("Regroup stop").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLockHidesTheStopsAndTheNames() {
+        for (name in listOf("regroup", "check-in", "regroup: on the map")) assertTrue(GroupSamples.screens.getValue(name).first.screen in setOf(GroupScreen.REGROUP, GroupScreen.CHECK_IN))
+        show(GroupSamples.screens.getValue("check-in").first, GroupSamples.phone.copy(isLocked = true, isMoving = true))
+        for (page in listOf("check-in", "regroup", "regroup: on the map")) {
+            ui = GroupSamples.screens.getValue(page).first
+            for (text in listOf("Asha", "Hill Cafe", "Fuel", "I am here", "Set ")) assertFalse("$page: $text", isShown(text))
+            assertTrue(isShown("Close"))
+        }
     }
 
     @Test
@@ -347,7 +546,7 @@ class GroupRideScreensTest {
     fun theLeaderSeesTheRouteAndItsStartBeforeSharingIt() {
         var drawn: SharedRoute? = null
         ui = GroupSamples.none.copy(create = GroupSamples.create)
-        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { shared, _ -> drawn = shared }) } }
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { shared, _, _ -> drawn = shared }) } }
         assertTrue("how far the meeting point is from the rider", isShown("from you in a straight line"))
         press("See the route")
         ui = ui.copy(create = GroupSamples.create.copy(showsRoute = true))
@@ -365,7 +564,7 @@ class GroupRideScreensTest {
         fun routeWith(stops: Int) = GroupSamples.shared.copy(route = GroupSamples.shared.route.copy(stops = List(stops) { GroupSamples.shared.meetingPoint }))
         fun page(stops: Int) = GroupSamples.none.copy(create = GroupSamples.create.copy(showsRoute = true, plan = RidePlan.Ready(PlannedRide(routeWith(stops), ByteArray(0), usesBasicRouter = false))))
         ui = page(stops = 1)
-        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { _, modifier -> Box(modifier.testTag("map")) }) } }
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { _, _, modifier -> Box(modifier.testTag("map")) }) } }
         val map = compose.onNodeWithTag("map")
         assertTrue("more than half of the page", map.getUnclippedBoundsInRoot().height > 400.dp)
         assertTrue("nothing is left empty under the list", compose.onNodeWithText("24.3 km").getUnclippedBoundsInRoot().bottom > 760.dp)

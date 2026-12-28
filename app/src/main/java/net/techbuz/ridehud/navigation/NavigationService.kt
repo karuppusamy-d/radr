@@ -20,6 +20,7 @@ import net.techbuz.ridehud.data.navigation.ActiveRouteStore
 import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
 import net.techbuz.ridehud.data.navigation.ReplayLocationProvider
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.ridelog.RideRecorder
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
@@ -278,7 +279,7 @@ class NavigationService : Service() {
                     return START_NOT_STICKY
                 }
 
-                val route = activeRouteStore.load()?.toNavigationRoute()
+                val route = activeRouteStore.load()?.toNavigationRoute()?.let { saved -> saved.resumedAt(saved.groupRouteId?.takeIf { useLiveGps }?.let(activeRouteStore::loadGroupWay)) }
                     ?: ReplayNavigationEngine.sampleRoute(profile)
 
                 voiceMuted = false
@@ -622,8 +623,14 @@ class NavigationService : Service() {
         route: NavigationRoute,
         sessionId: String,
     ): RideRerouter {
+        val container = applicationContext.appContainer
+        val group = route.groupRouteId?.let { id ->
+            GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), save = activeRouteStore::saveGroupWay)
+        }
+        if (group != null) engine.hasRiddenHalf = group::hasRiddenHalf
         return RideRerouter(
-            routing = applicationContext.appContainer.routingProvider,
+            routing = container.routingProvider,
+            group = group,
             progress = engine.progress,
             route = route,
             elapsedMs = SystemClock::elapsedRealtime,

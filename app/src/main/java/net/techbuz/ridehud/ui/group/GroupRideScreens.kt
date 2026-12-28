@@ -39,7 +39,7 @@ import net.techbuz.ridehud.ui.saved.SavedPage
 
 // Every page of the group ride, over whatever the app shows. Nothing is drawn while no page is open.
 @Composable
-internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, routeMap: RouteMap = { _, _ -> }, snackbar: @Composable () -> Unit = {}) {
+internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, routeMap: RouteMap = { _, _, _ -> }, snackbar: @Composable () -> Unit = {}) {
     val screen = ui.screen
     if (screen != GroupScreen.NONE) {
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -68,6 +68,8 @@ private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, action
         GroupScreen.WAITING -> if (ride is GroupRideState.Asked) WaitingScreen(ride, ui, actions, padding)
         GroupScreen.RIDE -> if (ride is GroupRideState.InRide) RidePage(ride, ui, phone, actions, padding)
         GroupScreen.INVITE -> (ride as? GroupRideState.InRide)?.inviteLink?.let { InviteScreen(it, ui, actions, padding) }
+        GroupScreen.REGROUP -> if (ride is GroupRideState.InRide) RegroupScreen(ride, ui, phone, actions, padding, routeMap)
+        GroupScreen.CHECK_IN -> if (ride is GroupRideState.InRide) CheckInScreen(ride, ui, phone, actions, padding)
         GroupScreen.ENDED -> (ride as? GroupRideState.None)?.ending?.let { EndedScreen(it, ride, actions, padding) }
         GroupScreen.STORAGE_BUSY -> MessagePage(
             stringResource(R.string.group_ride_together), stringResource(R.string.group_storage_title), stringResource(R.string.group_storage_body), actions, padding,

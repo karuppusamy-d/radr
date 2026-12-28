@@ -31,11 +31,11 @@
     <string name="group_consent_title">दूसरों को क्या दिखता है</string>
     <string name="group_consent_who_leader">जिन्हें आप शामिल करेंगे, वे आपको देखेंगे</string>
     <string name="group_consent_who_rider">इस सवारी में शामिल लोग आपको देखेंगे</string>
-    <string name="group_consent_what">आपका नाम, और यह कि आप जुड़े, निकले, पहुँचे या सवारी छोड़ी।</string>
+    <string name="group_consent_what">आपका नाम, यह कि आप जुड़े, निकले, पहुँचे या सवारी छोड़ी, और आपने किसी स्टॉप पर कब चेक-इन किया।</string>
     <string name="group_consent_time">सिर्फ़ इस सवारी के लिए</string>
     <string name="group_consent_time_body">सवारी शुरू होने के ज़्यादा से ज़्यादा 12 घंटे बाद, या शुरू न होने पर 7 दिन बाद समाप्त होती है। फिर इसे हटा दिया जाता है।</string>
     <string name="group_consent_server">एन्क्रिप्ट किया हुआ</string>
-    <string name="group_consent_server_body">RideHud का सर्वर नाम, सवारी का नाम या रूट नहीं पढ़ सकता। वह जानता है कि कौन से खाते सवारी में हैं और वे कब निकले और पहुँचे।</string>
+    <string name="group_consent_server_body">RideHud का सर्वर नाम, सवारी का नाम या रूट नहीं पढ़ सकता। वह जानता है कि कौन से खाते सवारी में हैं और उन्होंने कब सफ़र शुरू किया, चेक-इन किया और पहुँचे।</string>
     <string name="group_not_a_safety_service">यह सुरक्षा सेवा नहीं है। आपके लिए कोई सवारी पर नज़र नहीं रख रहा है।</string>
     <string name="group_adult">मेरी उम्र 18 साल या उससे ज़्यादा है</string>
     <string name="group_plan_title">समूह की अगुवाई के लिए सदस्यता चाहिए</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">यह फ़ोन साझा रूट नहीं पढ़ पा रहा है।</string>
     <string name="group_route_missing_maps">इस रूट के %1$s हिस्से का ऑफ़लाइन नक्शा इस फ़ोन पर नहीं है। वहाँ सिग्नल न होने पर भी मोड़ बताए जाएँगे, लेकिन नक्शा खाली रहेगा और रूट छोड़ने पर RideHud नया रास्ता नहीं खोज पाएगा।</string>
     <string name="group_take_over">सवारी की अगुवाई करें</string>
-    <string name="group_take_over_now">सर्वर का लीडर के फ़ोन से 15 मिनट से संपर्क नहीं है। आप अगुवाई ले सकते हैं: राइडर्स को शामिल करना, हटाना और सवारी समाप्त करना। मौजूदा लीडर समूह में राइडर बना रहेगा।</string>
+    <string name="group_take_over_now">सर्वर का लीडर के फ़ोन से 15 मिनट से संपर्क नहीं है। आप अगुवाई ले सकते हैं: राइडर्स को शामिल करना, हटाना, इकट्ठा होने की जगह तय करना और सवारी समाप्त करना। मौजूदा लीडर समूह में राइडर बना रहेगा।</string>
     <string name="group_take_over_later">अभी सर्वर का लीडर के फ़ोन से संपर्क नहीं है। ऐसा ही रहा तो %1$s से कोई राइडर अगुवाई ले सकता है।</string>
     <string name="group_take_over_stop">रुकने पर आप अगुवाई ले सकते हैं।</string>
     <string name="group_make_sweep">स्वीप बनाएँ</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">लीडर बनाएँ</string>
     <string name="group_make_leader_body">आप सवारी में राइडर बने रहेंगे।</string>
     <string name="group_hand_over_title">%1$s को लीडर बनाएँ?</string>
-    <string name="group_hand_over_body">नया लीडर राइडर्स को शामिल कर सकता है, हटा सकता है और सबके लिए सवारी समाप्त कर सकता है। आप राइडर बने रहेंगे और जब तक नया लीडर जुड़ा है, आप ख़ुद अगुवाई वापस नहीं ले सकते।</string>
+    <string name="group_hand_over_body">नया लीडर राइडर्स को शामिल कर सकता है, हटा सकता है, इकट्ठा होने की जगह तय कर सकता है और सबके लिए सवारी समाप्त कर सकता है। आप राइडर बने रहेंगे और जब तक नया लीडर जुड़ा है, आप ख़ुद अगुवाई वापस नहीं ले सकते।</string>
     <string name="group_remove">सवारी से हटाएँ</string>
     <string name="group_remove_title">%1$s को सवारी से हटाएँ?</string>
     <string name="group_remove_body">इस राइडर को अब समूह नहीं दिखेगा और वह इस सवारी में दोबारा नहीं जुड़ सकता। उसके फ़ोन पर चल रहे दिशा-निर्देश जारी रहेंगे, और उसे रूट याद रह सकता है।</string>
@@ -230,6 +230,36 @@
     <string name="group_command_failed">नहीं हो पाया। %1$s</string>
     <string name="group_command_busy">यह नहीं हो पाया, क्योंकि अभी कुछ और भेजा जा रहा है। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="group_leave_or_end">छोड़ें या सवारी समाप्त करें</string>
+    <string name="group_regroup_stop">इकट्ठा होने की जगह</string>
+    <string name="group_regroup_moving">रुकने पर आप इकट्ठा होने की जगह तय कर सकते हैं।</string>
+    <string name="group_regroup_here">यहीं, रूट पर</string>
+    <string name="group_regroup_ahead">%1$s आगे, रूट पर</string>
+    <string name="group_regroup_from_start">रूट की शुरुआत से %1$s</string>
+    <string name="group_regroup_active">इकट्ठा होने की अगली जगह</string>
+    <string name="group_regroup_pick">मैप पर चुनें</string>
+    <string name="group_regroup_pick_body">सिर्फ़ रूट पर मौजूद जगहें</string>
+    <string name="group_regroup_tap">रूट पर किसी जगह पर टैप करें।</string>
+    <string name="group_regroup_tapped">समूह यहाँ रुककर इंतज़ार करेगा।</string>
+    <string name="group_regroup_twice">रूट यहाँ से एक से ज़्यादा बार गुज़रता है। चुनें कि कौन सी बार।</string>
+    <string name="group_regroup_off_route">यह जगह रूट पर नहीं है। रूट के और पास टैप करें।</string>
+    <string name="group_regroup_not_ahead">इकट्ठा होने की जगह आपके आगे, रूट की शुरुआत और अंत के बीच होनी चाहिए।</string>
+    <string name="group_regroup_note">दिशा-निर्देश लेकर चल रहे राइडर इसे अगले मोड़ के नीचे देखते हैं। इससे पहले की इकट्ठा होने की जगहें अब नहीं गिनी जातीं।</string>
+    <string name="group_regroup_set">%1$s तय करें</string>
+    <string name="group_regroup_clear">इकट्ठा होने की जगह हटाएँ</string>
+    <string name="group_regroup_later">बाद में भेजा जाएगा</string>
+    <string name="group_cd_checkins">देखें कि किसने चेक-इन किया है</string>
+    <string name="group_checkin">मैं यहाँ हूँ</string>
+    <string name="group_checkin_count">%2$s में से %1$s ने चेक-इन किया है</string>
+    <string name="group_checkin_at">%1$s बजे चेक-इन किया</string>
+    <string name="group_checkin_done">चेक-इन किया</string>
+    <string name="group_checkin_not_yet">अभी चेक-इन नहीं किया</string>
+    <string name="group_checkin_everyone">सबने चेक-इन कर लिया है: %1$s।</string>
+    <string name="group_checkin_body">जिसने अभी चेक-इन नहीं किया, उसने “मैं यहाँ हूँ” पर टैप नहीं किया है। RideHud को वजह नहीं पता।</string>
+    <string name="group_checkin_far_title">अभी चेक-इन करें?</string>
+    <string name="group_checkin_far_body">%1$s आपसे सीधी दूरी में %2$s है। वहाँ पहुँचने पर ही चेक-इन करें।</string>
+    <string name="group_line_regroup_here">इकट्ठा हों: %1$s</string>
+    <string name="group_line_regroup">इकट्ठा हों: %1$s, %2$s</string>
+    <string name="group_line_regroup_ahead">सब यहाँ इकट्ठा होंगे: %1$s, %2$s</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
         <item quantity="other">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
@@ -241,5 +271,9 @@
     <plurals name="group_free_places">
         <item quantity="one">%1$d जगह ख़ाली है</item>
         <item quantity="other">%1$d जगहें ख़ाली हैं</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="one">समूह की सवारी, %1$d राइडर</item>
+        <item quantity="other">समूह की सवारी, %1$d राइडर</item>
     </plurals>
 </resources>

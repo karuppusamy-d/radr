@@ -31,11 +31,11 @@
     <string name="group_consent_title">ほかの人に見えるもの</string>
     <string name="group_consent_who_leader">参加を許可した人にあなたが見えます</string>
     <string name="group_consent_who_rider">このライドの参加者にあなたが見えます</string>
-    <string name="group_consent_what">名前と、参加・出発・到着・退出したこと。</string>
+    <string name="group_consent_what">名前、参加・出発・到着・退出したこと、立ち寄り先でチェックインした時刻。</string>
     <string name="group_consent_time">このライドの間だけ</string>
     <string name="group_consent_time_body">ライドは開始から遅くとも12時間後、開始されなければ7日後に終了し、削除されます。</string>
     <string name="group_consent_server">暗号化</string>
-    <string name="group_consent_server_body">RideHudのサーバーは、名前、ライド名、ルートを読めません。どのアカウントが参加し、いつ出発・到着したかはわかります。</string>
+    <string name="group_consent_server_body">RideHudのサーバーは、名前、ライド名、ルートを読めません。どのアカウントが参加し、いつ出発・チェックイン・到着したかはわかります。</string>
     <string name="group_not_a_safety_service">これは安全サービスではありません。ライドを見守っている人はいません。</string>
     <string name="group_adult">18歳以上です</string>
     <string name="group_plan_title">グループを率いるにはサブスクリプションが必要です</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">このスマートフォンでは共有ルートを読み取れません。</string>
     <string name="group_route_missing_maps">このルートの%1$sにはオフラインマップがありません。圏外でも曲がる案内は出ますが、地図は表示されず、ルートを外れても新しい道を探せません。</string>
     <string name="group_take_over">リーダーになる</string>
-    <string name="group_take_over_now">リーダーのスマートフォンとサーバーの接続が15分間ありません。あなたがリーダーになり、参加の許可、削除、ライドの終了ができます。今のリーダーはライダーとして残ります。</string>
+    <string name="group_take_over_now">リーダーのスマートフォンとサーバーの接続が15分間ありません。あなたがリーダーになり、参加の許可、削除、合流地点の設定、ライドの終了ができます。今のリーダーはライダーとして残ります。</string>
     <string name="group_take_over_later">現在、リーダーのスマートフォンとサーバーの接続がありません。このままの場合、%1$sからほかのライダーがリーダーになれます。</string>
     <string name="group_take_over_stop">停車するとリーダーになれます。</string>
     <string name="group_make_sweep">最後尾にする</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">リーダーにする</string>
     <string name="group_make_leader_body">あなたはライダーとして残ります。</string>
     <string name="group_hand_over_title">%1$sさんをリーダーにしますか？</string>
-    <string name="group_hand_over_body">新しいリーダーは、参加の許可、削除、全員のライドの終了ができます。あなたはライダーとして残り、新しいリーダーが接続している間は自分でリーダーに戻れません。</string>
+    <string name="group_hand_over_body">新しいリーダーは、参加の許可、削除、合流地点の設定、全員のライドの終了ができます。あなたはライダーとして残り、新しいリーダーが接続している間は自分でリーダーに戻れません。</string>
     <string name="group_remove">ライドから削除</string>
     <string name="group_remove_title">%1$sさんをライドから削除しますか？</string>
     <string name="group_remove_body">このライダーにはグループが見えなくなり、このライドには再参加できません。相手のスマートフォンで動いている案内は続き、ルートを覚えている可能性があります。</string>
@@ -230,6 +230,36 @@
     <string name="group_command_failed">実行できませんでした。%1$s</string>
     <string name="group_command_busy">別の内容を送信中のため、実行できませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="group_leave_or_end">退出またはライドを終了</string>
+    <string name="group_regroup_stop">合流地点</string>
+    <string name="group_regroup_moving">停車すると合流地点を設定できます。</string>
+    <string name="group_regroup_here">ルート上のこの場所</string>
+    <string name="group_regroup_ahead">ルート上、%1$s先</string>
+    <string name="group_regroup_from_start">ルートの出発地から%1$s</string>
+    <string name="group_regroup_active">次の合流地点</string>
+    <string name="group_regroup_pick">地図で選ぶ</string>
+    <string name="group_regroup_pick_body">ルート上の場所のみ</string>
+    <string name="group_regroup_tap">ルート上の場所をタップしてください。</string>
+    <string name="group_regroup_tapped">グループはここで待ちます。</string>
+    <string name="group_regroup_twice">ルートはここを複数回通ります。どの回か選んでください。</string>
+    <string name="group_regroup_off_route">その場所はルート上にありません。ルートの近くをタップしてください。</string>
+    <string name="group_regroup_not_ahead">合流地点は、現在地より先で、ルートの出発地と終点の間にある必要があります。</string>
+    <string name="group_regroup_note">案内中のライダーには、次の曲がり角の下に表示されます。これより手前の合流地点は無効になります。</string>
+    <string name="group_regroup_set">%1$sを設定</string>
+    <string name="group_regroup_clear">合流地点を取り消す</string>
+    <string name="group_regroup_later">あとで送信されます</string>
+    <string name="group_cd_checkins">チェックインした人を表示</string>
+    <string name="group_checkin">着きました</string>
+    <string name="group_checkin_count">%2$s人中%1$s人がチェックイン済み</string>
+    <string name="group_checkin_at">%1$sにチェックイン</string>
+    <string name="group_checkin_done">チェックイン済み</string>
+    <string name="group_checkin_not_yet">まだチェックインしていません</string>
+    <string name="group_checkin_everyone">全員がチェックインしました: %1$s。</string>
+    <string name="group_checkin_body">まだチェックインしていないライダーは「着きました」をタップしていません。理由はRideHudにはわかりません。</string>
+    <string name="group_checkin_far_title">今チェックインしますか？</string>
+    <string name="group_checkin_far_body">%1$sは直線距離で%2$s離れています。着いてからチェックインしてください。</string>
+    <string name="group_line_regroup_here">合流: %1$s</string>
+    <string name="group_line_regroup">合流: %1$s、%2$s先</string>
+    <string name="group_line_regroup_ahead">全員が合流: %1$s、%2$s先</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">試行回数が多すぎます。%1$d分お待ちください。</item>
     </plurals>
@@ -238,5 +268,8 @@
     </plurals>
     <plurals name="group_free_places">
         <item quantity="other">空き%1$d人</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="other">グループライド、%1$d人</item>
     </plurals>
 </resources>

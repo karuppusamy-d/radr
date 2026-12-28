@@ -31,11 +31,11 @@
     <string name="group_consent_title">Ce que les autres voient</string>
     <string name="group_consent_who_leader">Les personnes que vous acceptez vous voient</string>
     <string name="group_consent_who_rider">Les participants à cette sortie vous voient</string>
-    <string name="group_consent_what">Votre nom, et si vous avez rejoint, démarré, terminé ou quitté la sortie.</string>
+    <string name="group_consent_what">Votre nom, si vous avez rejoint, démarré, terminé ou quitté la sortie, et quand vous vous signalez à un arrêt.</string>
     <string name="group_consent_time">Seulement pour cette sortie</string>
     <string name="group_consent_time_body">Une sortie se termine au plus tard 12 heures après son départ, ou après 7 jours si personne ne la démarre. Elle est alors supprimée.</string>
     <string name="group_consent_server">Chiffré</string>
-    <string name="group_consent_server_body">Le serveur de RideHud ne peut lire ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent et quand ils partent et arrivent.</string>
+    <string name="group_consent_server_body">Le serveur de RideHud ne peut lire ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent et quand ils partent, se signalent et arrivent.</string>
     <string name="group_not_a_safety_service">Ceci n\'est pas un service de sécurité. Personne ne surveille la sortie pour vous.</string>
     <string name="group_adult">J\'ai 18 ans ou plus</string>
     <string name="group_plan_title">Guider un groupe nécessite l\'abonnement</string>
@@ -119,7 +119,7 @@
     <string name="group_route_damaged">Ce téléphone ne peut pas lire l\'itinéraire partagé.</string>
     <string name="group_route_missing_maps">%1$s de cet itinéraire n\'ont pas de carte hors ligne sur ce téléphone. Sans réseau, vous gardez les indications de virage, mais la carte reste vide et RideHud ne peut pas trouver un autre chemin si vous quittez l\'itinéraire.</string>
     <string name="group_take_over">Guider la sortie</string>
-    <string name="group_take_over_now">Le serveur n\'a plus de connexion avec le téléphone du guide depuis 15 minutes. Vous pouvez prendre le relais : accepter ou retirer des participants et terminer la sortie. Le guide actuel reste dans le groupe.</string>
+    <string name="group_take_over_now">Le serveur n\'a plus de connexion avec le téléphone du guide depuis 15 minutes. Vous pouvez prendre le relais : accepter ou retirer des participants, fixer des points de regroupement et terminer la sortie. Le guide actuel reste dans le groupe.</string>
     <string name="group_take_over_later">Le serveur n\'a pas de connexion avec le téléphone du guide en ce moment. Si cela dure, un participant pourra prendre le relais à partir de %1$s.</string>
     <string name="group_take_over_stop">Vous pourrez prendre le relais une fois à l\'arrêt.</string>
     <string name="group_make_sweep">Désigner serre-file</string>
@@ -130,7 +130,7 @@
     <string name="group_make_leader">Désigner guide</string>
     <string name="group_make_leader_body">Vous restez dans la sortie comme participant.</string>
     <string name="group_hand_over_title">Désigner %1$s comme guide ?</string>
-    <string name="group_hand_over_body">Le nouveau guide peut accepter ou retirer des participants et terminer la sortie pour tous. Vous restez dans la sortie comme participant et ne pouvez pas reprendre ce rôle vous-même tant que le nouveau guide est connecté.</string>
+    <string name="group_hand_over_body">Le nouveau guide peut accepter ou retirer des participants, fixer des points de regroupement et terminer la sortie pour tous. Vous restez dans la sortie comme participant et ne pouvez pas reprendre ce rôle vous-même tant que le nouveau guide est connecté.</string>
     <string name="group_remove">Retirer de la sortie</string>
     <string name="group_remove_title">Retirer %1$s de la sortie ?</string>
     <string name="group_remove_body">Cette personne ne voit plus le groupe et ne peut plus rejoindre cette sortie. Le guidage en cours sur son téléphone continue, et elle peut se souvenir de l\'itinéraire.</string>
@@ -230,6 +230,36 @@
     <string name="group_command_failed">Non effectué. %1$s</string>
     <string name="group_command_busy">Non effectué, car un autre envoi est en cours. Réessayez dans un instant.</string>
     <string name="group_leave_or_end">Quitter ou terminer la sortie</string>
+    <string name="group_regroup_stop">Point de regroupement</string>
+    <string name="group_regroup_moving">Vous pourrez fixer un point de regroupement une fois à l\'arrêt.</string>
+    <string name="group_regroup_here">Ici, sur l\'itinéraire</string>
+    <string name="group_regroup_ahead">Dans %1$s, sur l\'itinéraire</string>
+    <string name="group_regroup_from_start">À %1$s du début de l\'itinéraire</string>
+    <string name="group_regroup_active">Le prochain point de regroupement</string>
+    <string name="group_regroup_pick">Choisir sur la carte</string>
+    <string name="group_regroup_pick_body">Uniquement des lieux sur l\'itinéraire</string>
+    <string name="group_regroup_tap">Touchez un lieu sur l\'itinéraire.</string>
+    <string name="group_regroup_tapped">Le groupe attendrait ici.</string>
+    <string name="group_regroup_twice">L\'itinéraire passe ici plusieurs fois. Choisissez quel passage.</string>
+    <string name="group_regroup_off_route">Ce lieu n\'est pas sur l\'itinéraire. Touchez plus près du tracé.</string>
+    <string name="group_regroup_not_ahead">Un point de regroupement doit être devant vous, entre le début et la fin de l\'itinéraire.</string>
+    <string name="group_regroup_note">Les participants guidés le voient sous le prochain virage. Les points de regroupement situés avant ne comptent plus.</string>
+    <string name="group_regroup_set">Fixer %1$s</string>
+    <string name="group_regroup_clear">Annuler le point de regroupement</string>
+    <string name="group_regroup_later">Sera envoyé plus tard</string>
+    <string name="group_cd_checkins">Voir qui s\'est signalé</string>
+    <string name="group_checkin">Je suis là</string>
+    <string name="group_checkin_count">%1$s sur %2$s se sont signalés</string>
+    <string name="group_checkin_at">Signalé à %1$s</string>
+    <string name="group_checkin_done">Signalé</string>
+    <string name="group_checkin_not_yet">Pas encore signalé</string>
+    <string name="group_checkin_everyone">Tout le monde s\'est signalé à %1$s.</string>
+    <string name="group_checkin_body">Une personne pas encore signalée n\'a pas touché « Je suis là ». RideHud ne sait pas pourquoi.</string>
+    <string name="group_checkin_far_title">Vous signaler maintenant ?</string>
+    <string name="group_checkin_far_body">%1$s est à %2$s de vous à vol d\'oiseau. Signalez-vous seulement une fois sur place.</string>
+    <string name="group_line_regroup_here">Regroupement : %1$s</string>
+    <string name="group_line_regroup">Regroupement : %1$s, dans %2$s</string>
+    <string name="group_line_regroup_ahead">Tout le monde se regroupe : %1$s, dans %2$s</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Trop d\'essais. Attendez %1$d minute.</item>
         <item quantity="many">Trop d\'essais. Attendez %1$d minutes.</item>
@@ -244,5 +274,10 @@
         <item quantity="one">%1$d place libre</item>
         <item quantity="many">%1$d places libres</item>
         <item quantity="other">%1$d places libres</item>
+    </plurals>
+    <plurals name="group_line_riding">
+        <item quantity="one">Sortie en groupe, %1$d participant</item>
+        <item quantity="many">Sortie en groupe, %1$d participants</item>
+        <item quantity="other">Sortie en groupe, %1$d participants</item>
     </plurals>
 </resources>

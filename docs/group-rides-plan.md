@@ -1,6 +1,6 @@
 # Group rides: plan
 
-Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); the keys, encrypted formats and storage on the phone (pull request 2), described in [group-rides-encryption.md](group-rides-encryption.md); planning and packing the shared route (pull request 3), described in [group-rides-route.md](group-rides-route.md); the phone's connection to a ride (pull request 4a), off by default, described in [group-rides-connection.md](group-rides-connection.md); and the screens before and around a ride with the invite link (pull request 4b), hidden by the same switch, described in [group-rides-screens.md](group-rides-screens.md). The [invite page](group-rides-invite-page.md) is written but not hosted. Design: [design/group-rides-prototype.html](design/group-rides-prototype.html).
+Status: approved on 28 December 2026. Built so far: the server without positions (pull request 1), off by default; its exact interface is in [group-rides-server.md](group-rides-server.md); the keys, encrypted formats and storage on the phone (pull request 2), described in [group-rides-encryption.md](group-rides-encryption.md); planning and packing the shared route (pull request 3), described in [group-rides-route.md](group-rides-route.md); the phone's connection to a ride (pull request 4a), off by default, described in [group-rides-connection.md](group-rides-connection.md); the screens before and around a ride with the invite link (pull request 4b), hidden by the same switch, described in [group-rides-screens.md](group-rides-screens.md); and regroup stops, the check-in, the way back to the shared line and the line while riding (pull request 5), described in [group-rides-regroup.md](group-rides-regroup.md). That is all of phase 1, and no live position leaves a phone yet. The [invite page](group-rides-invite-page.md) is written but not hosted. Design: [design/group-rides-prototype.html](design/group-rides-prototype.html).
 
 A small group that already knows each other rides the same route. Each rider sees who is together, who has dropped back and whose position is old. Riders share their live position with the group only, only during the ride, and only after they tap Start riding.
 
@@ -333,7 +333,7 @@ Before phase 2 is released: update the privacy policy and Play data safety form,
 | 4b | Screens to create, invite, join, accept, wait in the lobby and take over; directions on the shared route; App Links; invite page | 1 |
 | 5 | Regroup stops, check-in, reroute through them, return to the shared line, the line while riding. Release behind the server switch. | 1 |
 | 6 | Position record format with test vectors, position records in `RideRoom` | 2 |
-| 7 | `GroupProgress`, freshness, sending and receiving in `NavigationService`, notification | 2 |
+| 7 | Gaps and order over the `GroupProgress` of pull request 5, freshness, sending and receiving in `NavigationService`, notification | 2 |
 | 8 | Pins, gaps in the rider list, dim view, privacy text | 2 |
 | 9 | Fell behind, lost contact, voice | 3 |
 | 10 | Bluetooth link, permission, settings | 4 |

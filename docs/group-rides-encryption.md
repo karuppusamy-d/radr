@@ -97,7 +97,8 @@ These are the bytes inside `AEAD`. The first byte is the content version, 1. Aft
 | Preview | Length in metres (4, at most 2,147,483,647), number of regroup stops (1), ride name, leader's name | Invite key |
 | Roster | Route key (32), number of riders (1, not 0), then for each rider: member number (1), public key (32), name. Member numbers go up, and none appears twice. | Item key |
 | Invite | Invite secret (32) | Item key |
-| Regroup stop, check-in | Not defined yet. Up to 984 bytes, which pull request 5 will describe, starting with a content version. | Item key |
+| Regroup stop | Change number (4, from 1 to 2,147,483,647), route revision (2), done up to (4, centimetres along the line), then 0 (1) for no stop set by the leader, or 1 (1), distance along the line in centimetres (4, more than "done up to") and the name of the place | Item key |
+| Check-in | Check-in number (4, from 1 to 2,147,483,647), route revision (2), distance of the stop along the line in centimetres (4, not 0), server time in milliseconds (8). Always 19 bytes with the version, so 59 encrypted. | Item key |
 | Route package | Up to 524,248 bytes, in [a format of its own](group-rides-route.md#package). It starts with its own version too. | Route key |
 
 Names come from other phones, so both sides check them. A rider's name has 1 to 24 Unicode characters (code points) and a ride's name 1 to 40. A name is refused if it has any of these:
@@ -111,6 +112,18 @@ Names come from other phones, so both sides check them. A rider's name has 1 to 
 The joiners U+200C and U+200D, variation selectors and emoji tag characters are allowed inside a name, because many scripts and emoji need them. So **two names can still look alike**, also with similar letters of two alphabets. The member number tells riders apart, not the name.
 
 The server's 16,384 bytes hold a roster of at least 125 riders. A ride has 20 at a time, so the leader's phone must leave out riders who are gone before the list gets that long.
+
+The name of a regroup stop has up to 60 characters under the same rules, and it may be empty, because many places on a map have no name. A place is only a distance along the shared line, as in the [route package](group-rides-route.md#package), so no phone can be sent to a place away from it. A distance beyond the end of the line, or a revision that is not the one of the phone's route, counts as nothing. What the fields mean for the ride is in [group-rides-regroup.md](group-rides-regroup.md).
+
+### Numbers of regroup stops and check-ins
+
+The leader's phone gives every change of the regroup stop a number one higher than the highest it has seen, also from the leader before. Every phone keeps the content with the highest number and ignores a lower one, also under a new ride key, after a handover and after a restart. If two leaders used the same number, the one that the server delivers last counts, so that all phones agree. Each rider's phone numbers its own check-ins in the same way.
+
+- **This protects** a phone that has already seen the newer content: the server cannot take it back to an older one.
+- **It does not protect** a phone that never got the newer content, such as one that has just joined or was offline. The server can hold a change back, and then that phone shows the older stop. A new leader whose phone missed the last change gives a number that the others already have or have passed, and they may ignore that change until the leader makes another one.
+- **It does not protect against riders.** Whoever has the ride key and the server's help can write any number, also the highest one. The highest number can be used again, so that a leader can still change the stop and a rider can still check in afterwards.
+
+A content that does not open, has an unknown version or breaks a rule above changes nothing on a phone that holds a good one.
 
 A phone opens the roster, invite and regroup stop only with its newest key, or the server could bring back the roster from before a removal. Check-ins also open with an older key, because each rider's phone replaces its own one when it is online again. The phone keeps the key number with each check-in and refuses one for the same rider under a lower number, also after a restart.
 
@@ -141,7 +154,7 @@ These follow from the approved plan and are listed for the outside review.
 
 - **The invite link is a trust anchor.** Someone who has the link and also controls the server can replace a guest's public key or give a guest a false ride key.
 - **A removed rider who controls the server** can forge the next change box, because they have the previous ride key. A server that works with them could also just hold back the key change.
-- **Old data under the same key (question for the review).** A dishonest server can take a phone back to an older roster, invite, regroup stop or check-in under the same ride key, also when the phone has already seen the newer one. This is more than a delay: an old regroup stop can become the active one again, a new leader can get the secret of a cancelled link, and an old roster brings back its earlier route with it. A counter inside each item would stop this for phones that saw the newer one. Is it needed before the format is final?
+- **Old data under the same key (question for the review).** A dishonest server can take a phone back to an older roster or invite under the same ride key, also when the phone has already seen the newer one. This is more than a delay: a new leader can get the secret of a cancelled link, and an old roster brings back its earlier route with it. Regroup stops and check-ins have [a number](#numbers-of-regroup-stops-and-check-ins) that stops this for phones that saw the newer one. Do the roster and the invite need one before the format is final?
 - **Riders are not told apart by keys.** Anyone who has the ride key can, with the server's help, write another rider's check-in or a roster. A key change ends this for a removed rider, except for check-ins: until a rider has checked in with the new key, and a phone has received that, a removed rider and the server together can still write that rider's check-in with the old one.
-- **Lengths are visible.** The server sees how long each encrypted field is, and so roughly how long a name is and how many riders the roster has. Pull request 5 should give all check-ins the same length.
+- **Lengths are visible.** The server sees how long each encrypted field is, and so roughly how long a name is and how many riders the roster has. From the length of a regroup stop it can tell whether the leader set or cleared one, and how long the name of the place is. All check-ins have the same length.
 - **No forward secrecy inside a ride.** Whoever gets a phone's private key and the server's boxes can open all ride keys that the phone had. Both are deleted when the ride ends.

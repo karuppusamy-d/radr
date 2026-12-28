@@ -54,7 +54,7 @@ internal class RideServerClient(
             val invite = RideInvite.of(ride.id, ride.inviteSecret)
             call(ride.id, command.path, "POST", command.json(), joinToken = invite?.joinToken)
         }
-        RideCommand.Kind.ROSTER, RideCommand.Kind.INVITE -> call(ride.id, command.path, "PUT", command.json())
+        RideCommand.Kind.ROSTER, RideCommand.Kind.INVITE, RideCommand.Kind.REGROUP, RideCommand.Kind.CHECK_IN -> call(ride.id, command.path, "PUT", command.json())
         RideCommand.Kind.ROUTE -> {
             val route = ride.route?.sealed?.toByteArray() ?: ByteArray(0)
             call(ride.id, command.path, "PUT", route.toRequestBody(BYTES), timeoutSeconds = ROUTE_TIMEOUT_SECONDS)

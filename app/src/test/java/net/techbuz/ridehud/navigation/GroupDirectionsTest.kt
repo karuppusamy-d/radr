@@ -8,6 +8,8 @@ import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RideParty
 import net.techbuz.ridehud.data.group.isDone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -107,5 +109,30 @@ class GroupDirectionsTest {
         nila.disk.release()
         party.later(1_000)
         assertEquals(RideMemberState.STARTED, nila.stateOf("Nila"))
+    }
+
+    @Test
+    fun `the plan has the stops where this rider still has to go`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { lead() }
+        val joel = party.phone("Joel")
+        nila.letIn(joel)
+        val directions = GroupRideDirections(joel.rides, backgroundScope)
+        val routeId = joel.routeId
+        fun stops() = directions.plan(routeId)?.stops?.map { it.place.label }
+        assertFalse(directions.plan(routeId)!!.isRiding)
+        assertEquals("before the start the meeting point counts", emptyList<String>(), stops())
+        nila.rides.start().isDone()
+        party.settle()
+        assertTrue(directions.plan(routeId)!!.isRiding)
+        assertEquals(listOf("Hill Cafe"), stops())
+        joel.rides.checkIn(joel.inRide.regroup!!.active!!).isDone()
+        party.settle()
+        assertEquals("the others still wait, but this rider has been there", emptyList<String>(), stops())
+        assertEquals("Hill Cafe", nila.inRide.regroup?.active?.place?.label)
+        assertNull(directions.plan("group-9-other"))
+        joel.rides.leave()
+        party.settle()
+        assertNull(directions.plan(routeId))
     }
 }

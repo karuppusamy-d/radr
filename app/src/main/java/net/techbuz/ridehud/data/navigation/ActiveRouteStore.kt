@@ -36,6 +36,29 @@ data class PersistedManeuver(
 data class PersistedStop(
     val label: String,
     val location: PersistedGeoPoint,
+) {
+    fun toRouteStop() = RouteStop(GeoPoint(location.lat, location.lon), label)
+
+    companion object {
+        fun from(stop: RouteStop) = PersistedStop(stop.label, PersistedGeoPoint(stop.point.latitude, stop.point.longitude))
+    }
+}
+
+// How far a group rider was along the shared line, which a restarted app cannot find out again on a road ridden twice.
+@Serializable
+data class SavedGroupWay(
+    val groupRouteId: String,
+    val alongMeters: Double? = null,
+    // Where the way back leads first, as centimetres along the line. Null when it goes straight to the destination.
+    val goalCm: Int? = null,
+    // Stops that the rider skipped or has been to, as centimetres along the line.
+    val passed: Set<Int> = emptySet(),
+    val added: List<PersistedStop> = emptyList(),
+    // Half of a round trip, which is enough to arrive at its end. It stays true for a rider who turns around.
+    val hasRiddenHalf: Boolean = false,
+    // How many stops are behind the rider, and the id of the route they were counted on. On any other route it says nothing.
+    val stopsBehind: Int = 0,
+    val stopsBehindOn: String? = null,
 )
 
 @Serializable
@@ -59,6 +82,9 @@ data class PersistedActiveRoute(
     val avoidFerries: Boolean = false,
     val source: String = RouteSource.ONLINE.name,
     val groupRouteId: String? = null,
+    val noArrivalBeforeMeters: Int? = null,
+    val holdsAtStops: List<Int> = emptyList(),
+    val leftLineAtMeters: Double? = null,
 ) {
     val appliedStyle: RideStyle get() = RideStyle.entries.find { it.name == rideStyle } ?: RideStyle.BALANCED
 
@@ -80,10 +106,13 @@ data class PersistedActiveRoute(
                 distanceFromStartMeters = it.distanceFromStartMeters,
             )
         },
-        stops = stops.map { RouteStop(GeoPoint(it.location.lat, it.location.lon), it.label) },
+        stops = stops.map { it.toRouteStop() },
         avoid = RouteAvoid(avoidHighways, avoidTolls, avoidFerries),
         source = RouteSource.entries.find { it.name == source } ?: RouteSource.ONLINE,
         groupRouteId = groupRouteId,
+        noArrivalBeforeMeters = noArrivalBeforeMeters,
+        holdsAtStops = holdsAtStops,
+        leftLineAtMeters = leftLineAtMeters,
     )
 
     companion object {
@@ -115,12 +144,15 @@ data class PersistedActiveRoute(
             },
             savedAtEpochMs = savedAtEpochMs,
             useLiveGps = useLiveGps,
-            stops = route.stops.map { PersistedStop(it.label, PersistedGeoPoint(it.point.latitude, it.point.longitude)) },
+            stops = route.stops.map(PersistedStop::from),
             avoidHighways = route.avoid.highways,
             avoidTolls = route.avoid.tolls,
             avoidFerries = route.avoid.ferries,
             source = route.source.name,
             groupRouteId = route.groupRouteId,
+            noArrivalBeforeMeters = route.noArrivalBeforeMeters,
+            holdsAtStops = route.holdsAtStops,
+            leftLineAtMeters = route.leftLineAtMeters,
         )
     }
 }
@@ -131,6 +163,9 @@ class ActiveRouteStore(
 ) {
     constructor(context: Context) : this(File(context.applicationContext.filesDir, "active_route.json"))
 
+    // Beside the route, because it changes all the time and a long route takes a while to write.
+    private val groupFile = File(snapshotFile.parentFile, "${snapshotFile.name}.group")
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -139,16 +174,32 @@ class ActiveRouteStore(
     @Synchronized
     fun save(snapshot: PersistedActiveRoute) {
         snapshotFile.parentFile?.mkdirs()
-        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
-        partFile.writeText(json.encodeToString(snapshot))
-        if (snapshotFile.exists()) snapshotFile.delete()
-        partFile.renameTo(snapshotFile)
+        write(snapshotFile, json.encodeToString(snapshot))
+    }
+
+    private fun partOf(file: File) = File(file.parentFile, "${file.name}.part")
+
+    // The rename replaces the old file, which stays whole until then.
+    private fun write(file: File, text: String) {
+        partOf(file).writeText(text)
+        partOf(file).renameTo(file)
     }
 
     @Synchronized
     fun load(): PersistedActiveRoute? {
         if (!snapshotFile.isFile) return null
         return runCatching { json.decodeFromString<PersistedActiveRoute>(snapshotFile.readText()) }.getOrNull()
+    }
+
+    @Synchronized
+    fun saveGroupWay(way: SavedGroupWay) {
+        runCatching { write(groupFile, json.encodeToString(way)) }
+    }
+
+    @Synchronized
+    fun loadGroupWay(groupRouteId: String): SavedGroupWay? {
+        if (!groupFile.isFile) return null
+        return runCatching { json.decodeFromString<SavedGroupWay>(groupFile.readText()) }.getOrNull()?.takeIf { it.groupRouteId == groupRouteId }
     }
 
     // A ride that is ending must not delete the route a new ride has already saved.
@@ -159,8 +210,9 @@ class ActiveRouteStore(
 
     @Synchronized
     fun clear() {
-        if (snapshotFile.exists()) snapshotFile.delete()
-        val partFile = File(snapshotFile.parentFile, "${snapshotFile.name}.part")
-        if (partFile.exists()) partFile.delete()
+        for (file in listOf(snapshotFile, groupFile)) {
+            file.delete()
+            partOf(file).delete()
+        }
     }
 }

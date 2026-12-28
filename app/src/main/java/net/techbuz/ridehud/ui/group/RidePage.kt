@@ -102,6 +102,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
         Text(phaseText(ride), style = MaterialTheme.typography.bodyLarge)
         if (ride.isLeader && ride.guests.isNotEmpty()) Requests(ride.guests, ui.isBusy, actions)
         TakeOver(ride, ui, phone, actions)
+        RegroupPart(ride, phone, actions)
         MainButtons(ride, ui, phone, actions) { question = Question.StartForAll }
         SharedRoutePart(ride, ui, phone, actions)
         SectionHeading(stringResource(R.string.group_riders, RideHudFormat.formatInt(inRide.size, AppLocales.effectiveLocale(context))))
@@ -218,7 +219,7 @@ private fun TakeOver(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhone
     }
 }
 
-private val RideMemberState.isInRide: Boolean get() = this == RideMemberState.JOINED || this == RideMemberState.STARTED || this == RideMemberState.ARRIVED
+internal val RideMemberState.isInRide: Boolean get() = this == RideMemberState.JOINED || this == RideMemberState.STARTED || this == RideMemberState.ARRIVED
 
 @Composable
 private fun MainButtons(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhone, actions: GroupActions, onAskToStart: () -> Unit) {
@@ -235,6 +236,7 @@ private fun MainButtons(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPh
     FitRow(mainActionLast = true) {
         SheetButton(stringResource(R.string.group_invite), RideHudIcons.Plus, actions.onInvite, primary = false, enabled = ride.inviteLink != null)
         if (ride.phase == RidePhase.LOBBY) SheetButton(stringResource(R.string.group_start_ride), null, onAskToStart, enabled = !ride.isSending)
+        if (ride.regroup != null) SheetButton(stringResource(R.string.group_regroup_stop), RideHudIcons.Flag, { actions.onOpenRegroup(phone.line?.reachedMeters) }, primary = false)
     }
 }
 
@@ -286,7 +288,7 @@ private fun RouteRows(shared: SharedRoute, inLobby: Boolean, phone: GroupPhone, 
 }
 
 @Composable
-private fun Initial(name: String?) = AvatarBadge(name?.trim()?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }, Modifier.clearAndSetSemantics {})
+internal fun Initial(name: String?) = AvatarBadge(name?.trim()?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }, Modifier.clearAndSetSemantics {})
 
 @Composable
 private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
@@ -305,15 +307,21 @@ private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
         leading = { Initial(rider.name) },
         onClick = onOpen,
         trailing = when (rider.role) {
-            RideRole.LEADER -> ({ SyncBadge(stringResource(R.string.group_leader), SyncTone.OK) })
-            RideRole.SWEEP -> ({
-                SyncBadge(stringResource(R.string.group_sweep), SyncTone.GUEST)
-                // A row draws its own only without anything else at its end.
-                if (onOpen != null) Icon(RideHudIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            })
             RideRole.RIDER -> null
+            else -> ({
+                RoleBadge(rider.role)
+                // A row draws its own only without anything else at its end.
+                if (onOpen != null && rider.role == RideRole.SWEEP) Icon(RideHudIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            })
         },
     )
+}
+
+@Composable
+internal fun RoleBadge(role: RideRole) = when (role) {
+    RideRole.LEADER -> SyncBadge(stringResource(R.string.group_leader), SyncTone.OK)
+    RideRole.SWEEP -> SyncBadge(stringResource(R.string.group_sweep), SyncTone.GUEST)
+    RideRole.RIDER -> Unit
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -437,7 +445,7 @@ private fun LeaveChoices(ride: GroupRideState, isBusy: Boolean, phone: GroupPhon
 }
 
 // As in the question about ending the ride, for gloves.
-private val TALL = 60.dp
+internal val TALL = 60.dp
 
 @Composable
 private fun TallButton(text: String, onClick: () -> Unit, colors: ButtonColors = ButtonDefaults.buttonColors(), enabled: Boolean = true) =

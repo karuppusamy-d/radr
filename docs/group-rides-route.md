@@ -81,8 +81,8 @@ A route beyond a limit gives `TooLong` before anything is sent. A 300 km route w
 
 ## Navigating on it
 
-[`RoutePackage`](../app/src/main/java/net/techbuz/ridehud/data/group/RoutePackage.kt) turns a package into a `SharedRoute`: a `NavigationRoute` that the engine rides like any other, the meeting point, the regroup stops with their distance along the line, the revision and the hash. The leader's phone also uses this decoded route and not the one it planned, because rounding the points changes the length of the line.
+[`RoutePackage`](../app/src/main/java/net/techbuz/ridehud/data/group/RoutePackage.kt) turns a package into a `SharedRoute`: a `NavigationRoute` that the engine rides like any other (on a round trip it knows that nobody arrives before half of it is ridden), the meeting point, the regroup stops with their distance along the line, the revision and the hash. The leader's phone also uses this decoded route and not the one it planned, because rounding the points changes the length of the line.
 
-- The route does not carry the ride style or what the leader wanted to avoid.
+- The route does not carry the ride style or what the leader wanted to avoid. [A way back to it](group-rides-regroup.md#directions) uses the balanced style and avoids nothing.
 - It counts as planned online, because this phone cannot know where it is from. Sharing it again means planning it again.
 - Names that were too long are cut, and characters that are not allowed become spaces, before the package is made.

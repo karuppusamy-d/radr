@@ -177,8 +177,8 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
 
         suspend fun stored(): GroupRide? = (store().load() as? StoredRide.Loaded)?.ride
 
-        suspend fun lead(): String {
-            rides.create((rides.plan(HILLS) as RidePlan.Ready).ride, "Sunday hills", name).isDone()
+        suspend fun lead(trip: SharedTrip = HILLS): String {
+            rides.create((rides.plan(trip) as RidePlan.Ready).ride, "Sunday hills", name).isDone()
             settle()
             return checkNotNull(inRide.inviteLink)
         }

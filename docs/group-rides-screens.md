@@ -1,6 +1,6 @@
 # Group rides: the screens
 
-This page describes what a rider sees of a group ride before and around the ride, and where it is in the code. It covers the second half of pull request 4 of [the plan](group-rides-plan.md#pull-requests-in-order). The approved design is [design/group-rides-prototype.html](design/group-rides-prototype.html), the states and functions below it are in [group-rides-connection.md](group-rides-connection.md), and the web page behind an invite link is in [group-rides-invite-page.md](group-rides-invite-page.md).
+This page describes what a rider sees of a group ride before and around the ride, and where it is in the code. It covers the second half of pull request 4 of [the plan](group-rides-plan.md#pull-requests-in-order). Regroup stops, the check-in and the line while riding are in [group-rides-regroup.md](group-rides-regroup.md). The approved design is [design/group-rides-prototype.html](design/group-rides-prototype.html), the states and functions below it are in [group-rides-connection.md](group-rides-connection.md), and the web page behind an invite link is in [group-rides-invite-page.md](group-rides-invite-page.md).
 
 The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is off, and always in the FOSS build, the state is `NotAvailable`: no button, card, menu row or page of it exists, and the app does not claim the invite links.
 
@@ -11,6 +11,7 @@ The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is o
 | [`GroupRideViewModel`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupRideViewModel.kt) | Holds the drafts and the open page, and calls `AppContainer.groupRides` |
 | [`GroupUi`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupUi.kt) | Everything the pages show. `GroupUi.screen` decides which page it is. |
 | [`GroupRideScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupRideScreens.kt) | The pages. They take `GroupUi`, `GroupPhone` (units, lock, position, maps) and `GroupActions`, so tests and previews need no server. |
+| [`RegroupScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/RegroupScreens.kt), [`GroupLine`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupLine.kt) | Regroup stops, the check-in, and the line under the turn card |
 | [`RiderHalt`](../app/src/main/java/net/techbuz/ridehud/ui/group/RiderHalt.kt) | Decides when a rider has really stopped |
 | [`GroupRideTexts`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupRideTexts.kt) | One sentence for each ending, failure and state of the connection |
 | [`GroupDirections`](../app/src/main/java/net/techbuz/ridehud/navigation/GroupDirections.kt) | Tells the group what the directions on the shared route do: started, arrived, ended |
@@ -47,8 +48,8 @@ The same page serves the lobby and the ride. It opens from the card on the map a
 
 | Who | Can do |
 |---|---|
-| Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, end it for everyone |
-| Any rider | Directions to the meeting point before the start, Start riding after it, leave |
+| Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, set and clear regroup stops, end it for everyone |
+| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave |
 | Any rider, after `takeOverAtMs` | Lead the ride. Before that time the page names it. The server also decides who may: the sweep first. |
 
 Removing, handing over, starting, ending for everyone, a new link and cancelling a request ask first and say what really happens. A question closes by itself when it no longer fits: the leader sets off or loses the lead, the ride starts, the rider is gone, or nobody else is left.
@@ -59,7 +60,7 @@ The leave sheet has one first choice, to leave and keep the directions. The ways
 
 ## Directions
 
-Start riding starts the ordinary directions on the shared route from the visible page, after the same location permission as every ride. `NavigationRoute.groupRouteId` marks the route. It survives a reroute and a restart, and `NavigationService` tells `GroupDirections` what happens:
+Start riding starts the ordinary directions on the shared route from the visible page, after the same location permission as every ride. `NavigationRoute.groupRouteId` marks the route. It survives a reroute and a restart. A rider who leaves the shared line is led [back to the group](group-rides-regroup.md#directions), and `NavigationService` tells `GroupDirections` what happens:
 
 | What happens | For the group |
 |---|---|

@@ -3,11 +3,13 @@ package net.techbuz.ridehud.layout
 import com.google.crypto.tink.util.Bytes
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.data.group.GroupGuest
+import net.techbuz.ridehud.data.group.GroupRegroup
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.Invitation
 import net.techbuz.ridehud.data.group.PlannedRide
+import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RideId
@@ -21,17 +23,22 @@ import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
+import net.techbuz.ridehud.data.group.alongCm
+import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import net.techbuz.ridehud.ui.group.CreateDraft
+import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupPhone
 import net.techbuz.ridehud.ui.group.GroupUi
 import net.techbuz.ridehud.ui.group.JoinDraft
 import net.techbuz.ridehud.ui.group.JoinStep
+import net.techbuz.ridehud.ui.group.RegroupDraft
 
 // Group rides as the screens see them, without a server.
 internal object GroupSamples {
@@ -41,9 +48,12 @@ internal object GroupSamples {
     val gate = RouteStop(line.geometry.first(), "Town Gate")
     private val cafe = RouteStop(line.geometry[1], "Hill Cafe")
     val lake = RouteStop(line.geometry.last(), "Lake View")
+    val cafeStop = RegroupStop(cafe, ReplayNavigationEngine.haversineMeters(line.geometry[0], line.geometry[1]))
     val shared = SharedRoute(
-        line.copy(routeId = "group-1-ab", destinationLabel = lake.label, stops = listOf(cafe), totalDistanceMeters = 24_300), gate, emptyList(), 1, Bytes.copyFrom(ByteArray(32)),
+        line.copy(routeId = "group-1-ab", destinationLabel = lake.label, stops = listOf(cafe), totalDistanceMeters = 24_300), gate, listOf(cafeStop), 1, Bytes.copyFrom(ByteArray(32)),
     )
+    val fuel = shared.regroupStopAt(cafeStop.alongMeters + 300, "Fuel station, Ridge Road")
+    private val pump = shared.regroupStopAt(100.0, "Fuel station, Old Mill Road")
     val trip = SharedTrip(lake, gate, listOf(cafe), RiderProfile.MOTORCYCLE, RideStyle.BALANCED, RouteAvoid(), emptySet())
     val gaps = LineMapGaps.along(line.geometry) { false }
     val regions = BundledRegionCatalog.catalog.regions
@@ -64,6 +74,20 @@ internal object GroupSamples {
     val riding = leading.copy(phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, guests = emptyList())
     val joined = leading.copy(riders = listOf(asha.copy(isSelf = false), kiran, joel.copy(state = RideMemberState.JOINED, isSelf = true)), guests = emptyList(), inviteLink = null)
     val leaderAway = joined.copy(phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, takeOverAtMs = NOW - 1_000)
+
+    // Joel is this phone. Two have checked in, and the time of one of them cannot be read.
+    val regroup = GroupRegroup(listOf(cafeStop), everyoneAt = null, checkedIn = mapOf(0 to NOW - 240_000, 1 to null))
+    val waiting = joined.copy(
+        phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, regroup = regroup,
+        riders = listOf(asha.copy(isSelf = false), kiran, joel.copy(state = RideMemberState.STARTED, isSelf = true), gone.copy(state = RideMemberState.STARTED)),
+    )
+    private val setting = GroupUi(riding.copy(regroup = regroup), isOpen = true, isSignedIn = true, mayLead = true, regroup = RegroupDraft(places = listOf(fuel)))
+
+    // What the line under the turn card can say, also with a name that is too long for it.
+    val lines = listOf(
+        GroupLine.Regroup(cafe, 1_900), GroupLine.Regroup(cafe, 4_000), GroupLine.Regroup(cafe, null), GroupLine.Regroup(fuel.place, 1_900),
+        GroupLine.Regroup(RouteStop(cafe.point, "The old tea stall behind the temple tank"), 104_000), GroupLine.Riding(6), GroupLine.Riding(1),
+    )
 
     val preview = RidePreview("Sunday hills", "Asha", 24_300, 0)
     val asked = GroupRideState.Asked(preview, isSent = true, RideLink.ONLINE)
@@ -115,6 +139,18 @@ internal object GroupSamples {
         ride("riding: leader away, moving", leaderAway.copy(route = GroupRouteState.NeedsUpdate), phone.copy(isMoving = true))
         ride("riding: route damaged", riding.copy(route = GroupRouteState.Damaged))
         page("riding: maps missing", none.copy(ride = leaderAway.copy(takeOverAtMs = null), routeGaps = gaps))
+        ride("riding: regroup stop", riding.copy(regroup = regroup.copy(everyoneAt = pump, checkedIn = mapOf(1 to NOW - 60_000), isChangeWaiting = true), link = RideLink.WAITING), phone.copy(line = LinePlace(-1_000.0, isOnLine = true), position = line.geometry[0]))
+        ride("riding: at the regroup stop", waiting.copy(regroup = regroup))
+        page("regroup", setting.copy(regroup = setting.regroup?.copy(chosen = fuel)), phone.copy(line = LinePlace(-2_400.0, isOnLine = true)))
+        page("regroup: place not known", setting.copy(regroup = RegroupDraft(), failure = RideFailure.StorageFailed))
+        page("regroup: moving", setting, phone.copy(isMoving = true))
+        page("regroup: map", setting.copy(regroup = RegroupDraft(isPicking = true)))
+        page("regroup: not on the route", setting.copy(regroup = RegroupDraft(isPicking = true, picked = emptyList())))
+        page("regroup: not ahead", setting.copy(regroup = RegroupDraft(isPicking = true, picked = emptyList(), isNotAhead = true)))
+        page("regroup: on the map", setting.copy(regroup = RegroupDraft(isPicking = true, picked = listOf(fuel), chosen = fuel)))
+        page("regroup: twice", setting.copy(regroup = RegroupDraft(isPicking = true, picked = listOf(fuel, cafeStop), chosen = fuel)))
+        page("check-in", none.copy(ride = waiting, checkInAtCm = cafeStop.alongCm), phone.copy(line = LinePlace(cafeStop.alongMeters, isOnLine = true)))
+        page("check-in: not sent", none.copy(ride = waiting.copy(regroup = regroup.copy(checkedIn = mapOf(0 to NOW - 240_000, 2 to NOW), isCheckInWaiting = true), link = RideLink.WAITING), checkInAtCm = cafeStop.alongCm))
         page("leave: leader on the way", none.copy(ride = riding, isOpen = false, asksToLeave = true), phone.copy(directionsRouteId = "group-1-ab"))
         page("leave: leader, sending", none.copy(ride = riding, isOpen = false, asksToLeave = true, isBusy = true))
         page("leave: leader without a sweep, moving", none.copy(ride = riding.copy(riders = listOf(asha, joel)), isOpen = false, asksToLeave = true), phone.copy(isMoving = true))

@@ -106,6 +106,7 @@ import net.techbuz.ridehud.ui.explore.TripDraft
 import net.techbuz.ridehud.ui.explore.TripSummary
 import net.techbuz.ridehud.ui.explore.WhereAmISheet
 import net.techbuz.ridehud.ui.group.GroupActions
+import net.techbuz.ridehud.ui.group.GroupLineCard
 import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.group.title
 import net.techbuz.ridehud.ui.ride.BatterySaverPromptDialog
@@ -451,6 +452,7 @@ internal val SCREENS: List<Screen> = buildList {
 
     for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions()) }
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
+    GroupSamples.lines.forEachIndexed { i, line -> for (units in listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)) screen("group: line $i $units") { GroupLineCard(line, units) } }
     screen("group: trip card") { TripSummary(plan, free, RideHudSettings(), tripActions.copy(onRideTogether = {})) }
     screen("group: template") { TripTemplatePage(templates.first(), pro, true, false, PaddingValues(), templateActions.copy(onRideTogether = {}), {}) }
     for (locked in listOf(false, true)) screen("group: ride menu locked=$locked") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, locked, rideMenu.copy(groupText = R.string.group_menu_riders, onLeaveGroup = {})) }
