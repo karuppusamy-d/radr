@@ -95,7 +95,8 @@ class FakeWatch : PhoneSidecarTransport {
     override val incomingCommands: Flow<WatchCommandPayload> = commands
     val ticks = CopyOnWriteArrayList<NavTickPayload>()
 
-    val isListenedTo get() = commands.subscriptionCount.value > 0
+    // The app itself listens from its start, and a command from before the ride does would be lost.
+    val isRideListening get() = commands.subscriptionCount.value > 1
     val acks = CopyOnWriteArrayList<CommandAckPayload>()
 
     fun stopRide(sessionId: String) {
@@ -916,7 +917,7 @@ class NavigationServiceTest {
     @Test
     fun `the watch can end the ride it shows, but not a later one`() {
         startRide()
-        await("the watch link") { app.watch.isListenedTo }
+        await("the watch link") { app.watch.isRideListening }
 
         app.watch.stopRide("an-older-ride")
         await("the refusal") { app.watch.acks.any { !it.accepted } }
