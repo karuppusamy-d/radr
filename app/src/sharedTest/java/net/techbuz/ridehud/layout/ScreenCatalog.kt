@@ -168,6 +168,9 @@ import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import java.io.File
+import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.RiderFacts
+import net.techbuz.ridehud.ui.group.RiderMapPage
 
 // Robolectric never settles on a text field inside a dialog, so those few screens are checked on a device only.
 internal class Screen(val name: String, val deviceOnly: Boolean = false, val content: @Composable () -> Unit)
@@ -459,7 +462,9 @@ internal val SCREENS: List<Screen> = buildList {
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})
     }
 
-    for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions()) }
+    for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions(), seen = { GroupSamples.seen[name] ?: GroupSeen() }) }
+    for (rider in listOf(GroupSamples.quiet, GroupSamples.lost, GroupSamples.underARoof, GroupSamples.lost.copy(gap = GroupSamples.away.gap, isOnRoute = false))) screen("group: details ${rider.freshness} ${rider.gap}") { RiderFacts(rider, UnitSystem.METRIC) {} }
+    screen("group: last place") { RiderMapPage("Ravi", GroupSamples.quiet, GroupSamples.shared, GroupSamples.phone, PaddingValues(), { _, _, _ -> }) {} }
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
     GroupSamples.lines.forEachIndexed { i, line -> for (units in listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)) screen("group: line $i $units") { GroupLineCard(line, units) } }
     screen("group: trip card") { TripSummary(plan, free, RideHudSettings(), tripActions.copy(onRideTogether = {})) }

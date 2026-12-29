@@ -270,6 +270,26 @@
     <string name="group_live_consent_time_body">「走行を開始」をタップすると共有が始まります。到着したとき、退出したとき、またはライドが終了したとき（開始から遅くとも12時間後）に終わります。ライドは終了すると削除されます。</string>
     <string name="group_live_consent_server">RideHudはあなたの位置を読めません</string>
     <string name="group_live_consent_server_body">位置はあなたのスマートフォンで暗号化され、このライドの参加者のスマートフォンで復号されます。サーバーは、位置も、名前、ライド名、ルートも読めません。どのアカウントが参加し、いつ出発・チェックイン・到着したか、いつ位置が送信されたかはわかります。サーバーに残るのは各ライダーの最新の位置だけで、暗号化されたままです。走行の軌跡は保存されません。</string>
+    <string name="group_live_ahead">%1$s先</string>
+    <string name="group_live_behind">%1$s後ろ</string>
+    <string name="group_live_beside">すぐそば</string>
+    <string name="group_live_off_route">ルート外、%1$s離れています</string>
+    <string name="group_live_straight">直線距離で%1$s</string>
+    <string name="group_live_no_update">%1$s間更新なし</string>
+    <string name="group_live_last_heard">最終受信 %1$s</string>
+    <string name="group_live_no_gps">GPSなし</string>
+    <string name="group_live_no_gps_for">%1$s間GPSなし</string>
+    <string name="group_live_no_position">まだ位置を受信していません</string>
+    <string name="group_live_no_own_position">このスマートフォンにルート上の位置がないため、距離は不明です</string>
+    <string name="group_live_place">最後にわかっている場所</string>
+    <string name="group_live_place_at">%1$s時点</string>
+    <string name="group_live_show_on_map">地図に表示</string>
+    <string name="group_live_cd_details">%1$sの詳細を表示</string>
+    <string name="group_live_not_sharing">位置情報を共有していません</string>
+    <string name="group_live_start_note">それ以降、このライドの参加者にあなたの居場所が見えます。</string>
+    <string name="group_live_leave">位置情報の共有はすぐに止まります。</string>
+    <string name="group_live_no_precise">RideHudに正確な位置情報の使用が許可されていません。そのため、あなたの位置は共有されず、ほかの人の居場所も見えません。ルート、合流地点、チェックインは引き続き使えます。</string>
+    <string name="group_live_allow_precise">正確な位置情報を許可</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">試行回数が多すぎます。%1$d分お待ちください。</item>
     </plurals>

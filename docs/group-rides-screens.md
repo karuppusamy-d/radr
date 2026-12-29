@@ -44,12 +44,12 @@ If the rider has to sign in, the page says so and is there again afterwards. An 
 
 ## The group page
 
-The same page serves the lobby and the ride. It opens from the card on the map and, during directions, from Riders in the ride menu. It shows the riders with role and state. Riders who left are listed apart.
+The same page serves the lobby and the ride. It opens from the card on the map and, during directions, from Riders in the ride menu. It shows the riders with role and state, and in a ride with live positions [where each of them is](group-rides-positions.md#the-rider-list-and-the-details). Riders who left are listed apart.
 
 | Who | Can do |
 |---|---|
 | Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, set and clear regroup stops, end it for everyone |
-| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave |
+| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave. With live positions also open the details of a rider. |
 | Any rider, after `takeOverAtMs` | Lead the ride. Before that time the page names it. The server also decides who may: the sweep first. |
 
 Removing, handing over, starting, ending for everyone, a new link and cancelling a request ask first and say what really happens. A question closes by itself when it no longer fits: the leader sets off or loses the lead, the ride starts, the rider is gone, or nobody else is left.

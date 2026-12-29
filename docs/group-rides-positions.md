@@ -1,6 +1,6 @@
 # Group rides: live positions
 
-This page is for whoever shows where the riders of a group ride are. It says who sends a position and when, what the phone keeps, and what a screen can observe and may claim. It covers pull request 7 of [the plan](group-rides-plan.md#pull-requests-in-order). The bytes of a record are in [group-rides-encryption.md](group-rides-encryption.md#position-records), and what the server does with it in [group-rides-server.md](group-rides-server.md#position-records).
+This page is for whoever shows where the riders of a group ride are. It says who sends a position and when, what the phone keeps, and what a screen can observe and may claim. It covers pull requests 7 and 8 of [the plan](group-rides-plan.md#pull-requests-in-order). The bytes of a record are in [group-rides-encryption.md](group-rides-encryption.md#position-records), and what the server does with it in [group-rides-server.md](group-rides-server.md#position-records).
 
 ## Consent
 
@@ -87,11 +87,37 @@ Distances are rounded to 50 m below 1 km and to 100 m above.
 
 Both are apart from `GroupRideRepository.state`, which does not change with a position. `live` looks at the clock once a second, only while a screen collects it, and publishes only what is different. It is null in a ride without live positions and for a rider who has not agreed to them. Join it with `state` by the rider's number to get names and roles.
 
+**Without precise location a rider sees nobody.** Sharing goes both ways. `GroupRideViewModel.seen` joins the two for the pages and is empty while the phone may not use the precise location, also when the permission is withdrawn while a page is open.
+
 What a screen must not claim:
 
 - **Never why.** "No update for 2 min", not "no signal" or "has stopped". The phone knows only that it has not heard anything.
 - **`staleMinutes` before everything else.** While it is not null this phone has no connection and all it shows is that old.
 - **The rider behind is never told that they are behind.** A gap above 0 may be shown in a list that the rider opens. It is never a message.
+
+## The rider list and the details
+
+The group page lists the riders in the order along the line, this rider among them. After them come those who are off the line or have no position, those who have not started, and those who have arrived. [`RiderPlaces`](../app/src/main/java/net/techbuz/ridehud/ui/group/RiderPlaces.kt) has the texts.
+
+| What the phone knows | The row says |
+|---|---|
+| Both on the line | "300 m ahead", "1.4 km behind", or "Next to you" when the rounded gap is 0 |
+| The other rider is off the line | "Off the route, 1.2 km away" |
+| This rider is off the line, or one of them has another version of the route | "1.2 km away in a straight line" |
+| No update | "No update for 2 min" |
+| Lost contact | "Last heard at 09:40" |
+| No GPS, no position yet, no position of this phone, not started, arrived | One text for each |
+| This rider | "Sharing location with 5 riders" and the other two texts of the notification, or "You are not sharing your location" |
+
+- **An old gap is not in the list.** It is about the last known place, so it stands only in the details, next to the time of that place.
+- **The details** open with a tap on a rider, for everyone in the ride. They have the same text, when the phone was last heard, the last known place with its time, and Show on the map. For the leader the actions follow below.
+- **The look on the map** shows that rider and this one. It goes to where the rider was when it was opened and does not follow, so it does not move away under a finger. The facts below it go on.
+- **Nothing jumps under a finger.** While the page or the details are touched, and for 1.5 seconds after, they show what they showed. After 10 seconds of touching they go on anyway, because old positions must not look new.
+- **The lock** of the group pages hides the list, the details and the look on the map as it hides everything else.
+
+**Without precise location** the page says that this rider shares nothing and sees nobody, with a button to the permission. The route, regroup stops and the check-in go on.
+
+**This differs from the plan.** Its section "Permissions" says that withdrawing the permission counts as leaving. The rider stays in the group instead: the sending stops with the next record, and the others see the time of the last one. A rider who changes a setting of the phone has not said that they want to leave, a leader would lose the ride by it, and phase 1 already keeps such a rider in the group.
 
 ## The notification while sharing
 
@@ -116,9 +142,9 @@ A rider who shares nothing has the same notification, location requests and dire
 ## Known limits
 
 - **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
-- **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none, and until the consent pages and the rider list are built no page of the app says that sharing is on.
+- **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none. The rider list says that sharing is on in both cases.
 - **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Up to about 10 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
 - **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
 - **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
-- **Without precise location this rider still gets the positions of the others**, if they agreed. The page that shows them has to check the permission, because the plan gives them neither.
+- **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.
 - Nothing of this has run on a real phone or against the real server yet, only with made-up positions.

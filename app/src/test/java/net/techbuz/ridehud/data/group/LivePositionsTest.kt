@@ -474,6 +474,25 @@ class LivePositionsTest {
         assertEquals(Freshness.NO_UPDATE, nila.live.riders[0].freshness)
     }
 
+    // Under a roof a phone is heard, but its position gets older.
+    @Test
+    fun thePlaceHasATimeOfItsOwn() = positionTest {
+        allRide()
+        ravi.positions.send(positionAt(500).copy(hasNoGps = true, fixAgeSeconds = 180))
+        party.settle()
+        val rider = nila.live.riders[0]
+        assertEquals(180_000L, checkNotNull(rider.heardAtMs) - checkNotNull(rider.placeAtMs))
+        assertEquals(0 to 3, rider.heardMinutesAgo to rider.placeMinutesAgo)
+    }
+
+    @Test
+    fun theRideSaysWhetherThisRiderHasPositions() = positionTest {
+        ravi.agreesToPositions = false
+        nila.lead()
+        nila.letIn(ravi, meera)
+        assertEquals("already before the start", listOf(true, false, true), listOf(nila, ravi, meera).map { it.inRide.hasPositions })
+    }
+
     @Test
     fun notEverybodyIsTogetherWhileSomebodyHasNotStarted() = positionTest {
         nila.lead()

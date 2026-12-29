@@ -186,6 +186,37 @@ class GroupRideViewModelTest {
         }
     }
 
+    // Sharing goes both ways, and the phone can lose the permission at any time.
+    @Test
+    fun `without the precise location no page gets a position`() = ridesTest {
+        val asha = Screens("Asha", asksForPositions = true)
+        val ravi = Screens("Ravi", asksForPositions = true)
+        asha.createRide()
+        ravi.open(checkNotNull(asha.phone.inRide.inviteLink))
+        ravi.ask()
+        asha.model.letIn(1)
+        party.settle()
+        asha.phone.rides.start()
+        for (rider in listOf(asha, ravi)) {
+            rider.phone.rides.reportStarted()
+            rider.phone.rides.positions.begin(checkNotNull(rider.phone.inRide.sharedRouteId))
+        }
+        val seen = mutableListOf<GroupSeen>()
+        scope.launch { asha.model.seen.toList(seen) }
+        party.later(1_000)
+        ravi.phone.rides.positions.send(positionAt(500))
+        party.later(1_000)
+        assertEquals("before the app has said that it may", listOf(GroupSeen()), seen)
+        asha.model.onPreciseLocation(true)
+        party.settle()
+        assertEquals(positionAt(500).point.latitude, checkNotNull(seen.last().live?.riders?.single()?.place).latitude, 1e-6)
+        assertNotNull(seen.last().sharing)
+        asha.model.onPreciseLocation(false)
+        party.settle()
+        assertEquals(GroupSeen(), seen.last())
+        assertTrue(asha.phone.inRide.hasPositions)
+    }
+
     // Creating
 
     @Test

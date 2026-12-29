@@ -77,6 +77,8 @@ internal data class GroupPhone(
     val regions: List<RegionCatalogEntry> = emptyList(),
     val loadingRegions: Set<String> = emptySet(),
     val sellsPlans: Boolean = false,
+    // Without it this phone shares no position and shows none.
+    val hasPreciseLocation: Boolean = true,
     val now: () -> Long = System::currentTimeMillis,
 )
 
@@ -130,6 +132,7 @@ internal data class GroupActions(
     val onEndForEveryone: () -> Unit = {},
     val onGiveUp: () -> Unit = {},
     val onPassenger: () -> Unit = {},
+    val onAllowLocation: () -> Unit = {},
 )
 
 @Composable

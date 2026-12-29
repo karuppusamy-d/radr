@@ -77,8 +77,11 @@ class GroupRideViewModel internal constructor(
     private val _ui = MutableStateFlow(GroupUi(ride = rides.state.value))
     internal val ui: StateFlow<GroupUi> = _ui.asStateFlow()
 
+    // Sharing goes both ways: without the precise location this phone sends nothing, so it shows nothing.
+    private val mayLocate = MutableStateFlow(false)
+
     // Where the others are. Apart from [ui], because it changes with every position.
-    internal val live: Flow<GroupLive?> = rides.positions.live
+    internal val seen: Flow<GroupSeen> = combine(rides.positions.live, rides.positions.sharing, mayLocate) { live, sharing, may -> if (may) GroupSeen(live, sharing) else GroupSeen() }.distinctUntilChanged()
 
     private val _messages = MutableSharedFlow<GroupMessage>(extraBufferCapacity = 4)
     internal val messages: SharedFlow<GroupMessage> = _messages.asSharedFlow()
@@ -276,6 +279,10 @@ class GroupRideViewModel internal constructor(
         waits = false
         _ui.update { it.copy(isOpen = it.page != GroupScreen.NONE) }
         if (_ui.value.join?.step == JoinStep.Loading && previewing?.isActive != true) lookAtInvite()
+    }
+
+    internal fun onPreciseLocation(isAllowed: Boolean) {
+        mayLocate.value = isAllowed
     }
 
     // Opening and closing

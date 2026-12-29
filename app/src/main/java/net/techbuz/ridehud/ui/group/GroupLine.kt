@@ -53,7 +53,7 @@ private const val MAX_LINE_NAME_CHARS = 24
 
 // [live] is null in a ride without live positions, and then nothing is said about where the others are.
 internal fun GroupRideState.InRide.line(place: LinePlace?, live: GroupLive? = null): GroupLine {
-    live?.staleMinutes?.let { return GroupLine.Old(it, isTrying = link in TRYING) }
+    live?.staleMinutes?.let { return oldLine(it) }
     val stop = regroup?.stopsFor(self?.number)?.firstOrNull { (place?.metersTo(it) ?: 0) >= -AT_STOP_METERS }
     val meters = stop?.let { place?.metersTo(it) }
     return when {
@@ -63,6 +63,8 @@ internal fun GroupRideState.InRide.line(place: LinePlace?, live: GroupLive? = nu
         else -> GroupLine.Riding(riders.count { it.state.isInRide })
     }
 }
+
+internal fun GroupRideState.InRide.oldLine(minutes: Int) = GroupLine.Old(minutes, isTrying = link in TRYING)
 
 private val TRYING = setOf(RideLink.IDLE, RideLink.CONNECTING, RideLink.WAITING, RideLink.ONLINE)
 
