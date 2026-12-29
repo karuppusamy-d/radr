@@ -160,15 +160,20 @@ class RiderPinsTest {
         }
     }
 
-    // Two riders at the same place: the disc of the other one begins where this rider's arrow ends, with only the stem between.
+    // The road ahead goes up the screen and one that crosses goes sideways. Only the dot and the stem may be near either, or near this rider's arrow at the same place.
     @Test
-    fun aPinLeavesRoomForThisRidersArrow() {
-        val arrow = RiderMarkerBitmaps.arrow("#39FF14", 2f).width / 2
-        val place = (RiderPinBitmaps.PLACE_X_DP * 2).toInt()
+    fun aPinLeavesRoomForTheRoadAndThisRidersArrow() {
+        val density = 2
+        val arrow = 17 * density
+        val road = 8 * density
         for (pin in listOf(asha, ravi, ravi.copy(mark = "R2"))) {
-            val image = RiderPinBitmaps.draw(pin, ThemeCatalog.DEFAULT_PHONE_DARK, 2f)
-            for (x in place..place + arrow - 1) for (y in 0 until image.height) {
-                if (kotlin.math.abs(y - image.height / 2) > 8) assertEquals("$x, $y", 0, image.getPixel(x, y))
+            val image = RiderPinBitmaps.draw(pin, ThemeCatalog.DEFAULT_PHONE_DARK, density.toFloat())
+            val place = (RiderPinBitmaps.PLACE_DP * density).toInt()
+            for (px in 0 until image.width) for (py in 0 until image.height) {
+                val x = px - place
+                val y = image.height - place - py
+                val isStem = kotlin.math.abs(x - y) <= 4 * density || maxOf(kotlin.math.abs(x), kotlin.math.abs(y)) <= 4 * density
+                if (!isStem && (x <= road || y <= road || x * x + y * y <= arrow * arrow)) assertEquals("$x, $y", 0, image.getPixel(px, py))
             }
         }
     }

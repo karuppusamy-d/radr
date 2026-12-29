@@ -77,8 +77,8 @@ internal object MapStyleRuntime {
         if (style.getLayer(RideHudMapLayers.RIDER_PINS) == null) {
             val image = Expression.get(RideHudMapLayers.PROP_IMAGE)
             style.addLayer(
-                iconLayer(RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SOURCE_RIDER_PINS, image, Property.ICON_ANCHOR_LEFT)
-                    .withProperties(PropertyFactory.iconOffset(arrayOf(-RiderPinBitmaps.PLACE_X_DP, 0f))),
+                iconLayer(RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SOURCE_RIDER_PINS, image, Property.ICON_ANCHOR_BOTTOM_LEFT)
+                    .withProperties(PropertyFactory.iconOffset(arrayOf(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP))),
             )
         }
         addRoute(RideHudMapLayers.ROUTE_OVER_PINS)

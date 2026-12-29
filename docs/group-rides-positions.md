@@ -133,7 +133,7 @@ The map shows the others while the directions of the group ride run, and on the 
 | This phone has no precise location, or the ride no live positions | None |
 
 - **An initial, never a name.** Riders who share an initial have a number after it, "R1" and "R2", in the order in which they joined. The list shows the same marks. A rider without a readable name has the number that the list gives them.
-- **Beside the place.** A dot and a short line show the place, and the disc begins where this rider's own arrow would end. The pins are below this rider, the stops and the destination, and the route is drawn once more above them, so none of these is ever covered. Riders who stand together do cover each other, and then the list tells them apart.
+- **Beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. On a road that runs up to the right the route crosses the disc. The pins are below this rider, the stops and the destination, and the route is drawn once more above them, so none of these is ever covered. Riders who stand together do cover each other, and then the list tells them apart.
 - **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
 - **They cannot be tapped**, and TalkBack does not read them, because the list says the same.

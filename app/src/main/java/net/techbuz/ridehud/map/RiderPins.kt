@@ -21,7 +21,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import kotlin.math.ceil
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 // Another rider of the group ride. [mark] is an initial and never a name. [age] says how old the place is, when that matters.
 data class RiderPin(val point: GeoPoint, val mark: String, val isOld: Boolean = false, val age: String? = null) {
@@ -80,13 +82,13 @@ private fun feature(pin: RiderPin): Feature = Feature.fromGeometry(Point.fromLng
     addStringProperty(RideHudMapLayers.PROP_IMAGE, RiderPinBitmaps.image(pin))
 }
 
-// A disc beside the place and not on it, so it covers neither the road there nor this rider's own arrow when both are at the same place.
+// A disc up and to the right of the place. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place.
 internal object RiderPinBitmaps {
-    // The place is this far from the left edge of the image, and the disc begins right of an arrow at the same place.
-    const val PLACE_X_DP = 4f
-    const val DISC_X_DP = 36f
+    // The place is this far from the left and the bottom edge of the image, and the disc this far from the place in both directions.
+    const val PLACE_DP = 4f
+    const val DISC_DP = 25f
     const val RADIUS_DP = 14f
-    private const val HEIGHT_DP = 34f
+    private const val RIM_DP = 2f
     private const val PLACE_RADIUS_DP = 3f
     private const val AGE_GAP_DP = 5f
     private const val AGE_SIZE_DP = 13f
@@ -104,20 +106,23 @@ internal object RiderPinBitmaps {
     fun draw(pin: RiderPin, tokens: ThemeTokens, density: Float): Bitmap {
         val colors = colors(pin.isOld, tokens)
         val agePaint = textPaint(inkOn(tokens.background), AGE_SIZE_DP * density).apply { textAlign = Paint.Align.LEFT }
-        val ageX = (DISC_X_DP + RADIUS_DP + AGE_GAP_DP) * density
-        val width = if (pin.age == null) (DISC_X_DP + RADIUS_DP + 2f) * density else ageX + agePaint.measureText(pin.age) + 3f * density
-        val bitmap = createBitmap(width.toInt() + 1, (HEIGHT_DP * density).toInt())
-        val canvas = Canvas(bitmap)
-        val middle = bitmap.height / 2f
-        val place = PLACE_X_DP * density
-        val disc = DISC_X_DP * density
+        val disc = (PLACE_DP + DISC_DP) * density
         val radius = RADIUS_DP * density
+        val ageX = disc + radius + AGE_GAP_DP * density
+        val width = if (pin.age == null) disc + radius + RIM_DP * density else ageX + agePaint.measureText(pin.age) + 3f * density
+        val bitmap = createBitmap(ceil(width).toInt(), ceil(disc + radius + RIM_DP * density).toInt())
+        val canvas = Canvas(bitmap)
+        val middle = radius + RIM_DP * density
+        val place = PLACE_DP * density
+        val placeY = bitmap.height - place
+        // Where the stem meets the disc.
+        val edge = radius / sqrt(2f)
         // The stem twice, so that it can be seen over a light and over a dark map.
-        canvas.drawLine(place, middle, disc - radius, middle, strokePaint(inkOn(colors.rim), 3f * density))
-        canvas.drawLine(place, middle, disc - radius, middle, strokePaint(colors.rim, 1.5f * density))
-        canvas.drawCircle(place, middle, PLACE_RADIUS_DP * density, fillPaint(colors.rim))
+        canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(inkOn(colors.rim), 3f * density))
+        canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(colors.rim, 1.5f * density))
+        canvas.drawCircle(place, placeY, PLACE_RADIUS_DP * density, fillPaint(colors.rim))
         canvas.drawCircle(disc, middle, radius, fillPaint(colors.fill))
-        val rim = strokePaint(colors.rim, 2f * density)
+        val rim = strokePaint(colors.rim, RIM_DP * density)
         if (pin.isOld) rim.pathEffect = DashPathEffect(floatArrayOf(4f * density, 3f * density), 0f)
         canvas.drawCircle(disc, middle, radius, rim)
         val markPaint = textPaint(colors.ink, (if (pin.mark.length > 1) 12f else 15f) * density)

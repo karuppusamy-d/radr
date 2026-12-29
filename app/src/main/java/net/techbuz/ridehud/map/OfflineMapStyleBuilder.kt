@@ -558,7 +558,7 @@ object OfflineMapStyleBuilder {
     }
 
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
-        iconLayer(RIDER_PINS, SOURCE_RIDER_PINS, get(RideHudMapLayers.PROP_IMAGE), anchor = "left", offsetX = -RiderPinBitmaps.PLACE_X_DP),
+        iconLayer(RIDER_PINS, SOURCE_RIDER_PINS, get(RideHudMapLayers.PROP_IMAGE), anchor = "bottom-left", offset = expr(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP)),
         routeLayer(ROUTE_OVER_PINS, look.paint(ROUTE_OVER_PINS), visible = false),
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
         layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 10, strokeWidth = 2.5) },
@@ -594,13 +594,13 @@ object OfflineMapStyleBuilder {
         ) {},
     )
 
-    private fun iconLayer(id: String, source: String, image: JsonElement, anchor: String, offsetX: Float = 0f): JsonObject =
+    private fun iconLayer(id: String, source: String, image: JsonElement, anchor: String, offset: JsonArray? = null): JsonObject =
         layer(
             id, "symbol", true, source,
             layout = {
                 put("icon-image", image)
                 put("icon-anchor", anchor)
-                if (offsetX != 0f) put("icon-offset", expr(offsetX, 0))
+                if (offset != null) put("icon-offset", offset)
                 put("icon-allow-overlap", true)
                 put("icon-ignore-placement", true)
             },
