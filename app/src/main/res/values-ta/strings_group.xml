@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">கூடும் இடம்: %1$s</string>
     <string name="group_line_regroup">கூடும் இடம்: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">அனைவரும் கூடும் இடம்: %1$s, %2$s</string>
+    <string name="group_line_no_signal">சிக்னல் இல்லை. குழு நிலை: %1$s முன்பு</string>
+    <string name="group_line_not_connected">இணைப்பு இல்லை. குழு நிலை: %1$s முன்பு</string>
+    <string name="group_line_both_together">இருவரும் ஒன்றாக</string>
+    <string name="group_sharing_on">இருப்பிடப் பகிர்வு இயக்கத்தில்</string>
+    <string name="group_sharing_no_connection">இருப்பிடப் பகிர்வு (இணைப்பில்லை)</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடம் காத்திருக்கவும்.</item>
         <item quantity="other">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடங்கள் காத்திருக்கவும்.</item>
@@ -275,5 +280,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">குழுப் பயணம், %1$d ரைடர்</item>
         <item quantity="other">குழுப் பயணம், %1$d ரைடர்கள்</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">%1$d பேரும் ஒன்றாக</item>
+        <item quantity="other">%1$d பேரும் ஒன்றாக</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">%1$d ரைடருடன் இருப்பிடப் பகிர்வு</item>
+        <item quantity="other">%1$d ரைடர்களுடன் இருப்பிடப் பகிர்வு</item>
     </plurals>
 </resources>

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.techbuz.ridehud.R
+import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.map.MapLibreHudView
@@ -54,6 +55,8 @@ fun LockedRideScreen(
     brightLatch: BrightTurnLatch = BrightTurnLatch(),
     onEnterBatterySaver: () -> Unit = {},
     onExitBatterySaver: () -> Unit = {},
+    // The shared route of the group ride, if there is one.
+    groupRouteId: String? = null,
     onUnlock: () -> Unit,
 ) {
     val settings by app.settings.collectAsStateWithLifecycle()
@@ -173,6 +176,8 @@ fun LockedRideScreen(
                     settings = settings,
                     status = "",
                     onEndRide = app::endRide,
+                    // At the destination it counts as arrived.
+                    leavesGroup = groupRouteId != null && route?.groupRouteId == groupRouteId && tick?.state != SessionState.ARRIVED,
                 )
             }
         }

@@ -39,6 +39,9 @@ internal class GroupWay(
     // A route that was found but is not ridden yet. [accept] makes it count.
     class Way(val route: NavigationRoute, val goalCm: Int?, val passed: Set<Int>, val added: List<RouteStop>)
 
+    // Where the last good position is on the shared line. [offMeters] is null away from it, and then [alongMeters] is where the rider left it, or null when they were never on it.
+    class Spot(val point: GeoPoint, val alongMeters: Double?, val offMeters: Double?, val atMs: Long)
+
     // A place on the shared line where this rider has to go. The middle of a round trip has no stop.
     private class Goal(val alongMeters: Double, val stop: RouteStop?) {
         val cm = (alongMeters * 100).roundToInt()
@@ -63,6 +66,10 @@ internal class GroupWay(
     private var stopsBehind = saved.stopsBehind
     private var stopsBehindOn = saved.stopsBehindOn
 
+    // For the riders of the group, so that nobody has to measure it twice.
+    var spot: Spot? = null
+        private set
+
     val isActive: Boolean get() = plan() != null
 
     @Volatile var hasRiddenHalf = saved.hasRiddenHalf
@@ -85,6 +92,7 @@ internal class GroupWay(
         // The road back can be the same one, and must not take the rider past the place where everyone waits.
         val goal = if (isAway || latest.isOffRoute) goals(plan).firstOrNull { it.stop != null }?.takeUnless { hasReachedGoal && it.cm == goalCm } else null
         val match = progressOn(plan).locate(here, goal?.let { it.alongMeters + PASSED_METERS } ?: Double.MAX_VALUE)
+        spot = Spot(here, progress?.alongMeters, match?.offMeters, nowMs)
         val now = match?.takeIf { it.isForward && it.offMeters <= BACK_ON_LINE_METERS }?.let { onLineAt(it.alongMeters, here, nowMs) }
         onLine = now
         if (now?.isBack == true && now.lastMeters >= plan.middle) hasRiddenHalf = true

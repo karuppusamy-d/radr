@@ -149,6 +149,7 @@ import net.techbuz.ridehud.core.protocol.UnitSystem
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
@@ -602,6 +603,8 @@ fun RideHudApp(
     val rideLeft by NavigationService.rideLeft.collectAsStateWithLifecycle()
     val groupRide = groupState as? GroupRideState.InRide
     val groupShared = (groupRide?.route as? GroupRouteState.Ready)?.shared
+    // The line needs little of it, and the whole screen is drawn again with each change.
+    val groupLive by remember(group) { group.live.distinctUntilChangedBy { live -> live?.let { Triple(it.staleMinutes, it.isAllTogether, it.riding) } } }.collectAsStateWithLifecycle(null)
     val groupPlace = remember(groupShared, groupRide?.regroup, groupDirectionsId, rideRoute, rideLeft, currentFix) {
         val route = rideRoute
         when {
@@ -682,7 +685,7 @@ fun RideHudApp(
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
                             GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null,
-                                line = groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace))
+                                line = groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace, groupLive))
                         },
                     ),
                     actions = ExploreActions(

@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">Regroupement : %1$s</string>
     <string name="group_line_regroup">Regroupement : %1$s, dans %2$s</string>
     <string name="group_line_regroup_ahead">Tout le monde se regroupe : %1$s, dans %2$s</string>
+    <string name="group_line_no_signal">Pas de réseau. Groupe vu il y a %1$s</string>
+    <string name="group_line_not_connected">Non connecté. Groupe vu il y a %1$s</string>
+    <string name="group_line_both_together">Tous les deux ensemble</string>
+    <string name="group_sharing_on">Partage de position activé</string>
+    <string name="group_sharing_no_connection">Partage de position activé, pas de connexion</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Trop d\'essais. Attendez %1$d minute.</item>
         <item quantity="many">Trop d\'essais. Attendez %1$d minutes.</item>
@@ -279,5 +284,15 @@
         <item quantity="one">Sortie en groupe, %1$d participant</item>
         <item quantity="many">Sortie en groupe, %1$d participants</item>
         <item quantity="other">Sortie en groupe, %1$d participants</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Groupe au complet : %1$d</item>
+        <item quantity="many">Groupe au complet : %1$d</item>
+        <item quantity="other">Groupe au complet : %1$d</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Position partagée avec %1$d participant</item>
+        <item quantity="many">Position partagée avec %1$d participants</item>
+        <item quantity="other">Position partagée avec %1$d participants</item>
     </plurals>
 </resources>

@@ -56,9 +56,15 @@ class RideNotifications(private val context: Context) {
         } else {
             builder.addAction(0, localized.getString(R.string.notif_action_end_ride), serviceIntent(1, NavigationService.ACTION_STOP))
         }
+        if (content.groupLines != null) builder.addAction(0, localized.getString(R.string.group_leave), serviceIntent(5, NavigationService.ACTION_LEAVE_GROUP))
         content.chip?.let(builder::setShortCriticalText)
         if (content.icon != NavIcon.APP) builder.setLargeIcon(largeIcons.getOrPut(content.icon) { drawLargeIcon(content.icon) })
-        content.progressPercent?.let { builder.setStyle(NotificationCompat.ProgressStyle().setProgress(it)) }
+        if (content.groupLines != null) {
+            // Without the bar of the trip, which would take the room of these lines in a Live Update.
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.groupLines.joinToString("\n")))
+        } else {
+            content.progressPercent?.let { builder.setStyle(NotificationCompat.ProgressStyle().setProgress(it)) }
+        }
         if (voiceMuted != null) {
             val labelRes = if (voiceMuted) R.string.notif_action_unmute else R.string.notif_action_mute
             builder.addAction(0, localized.getString(labelRes), serviceIntent(2, NavigationService.ACTION_TOGGLE_VOICE))

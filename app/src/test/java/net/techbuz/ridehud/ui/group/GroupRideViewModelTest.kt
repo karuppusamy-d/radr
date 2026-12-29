@@ -150,7 +150,7 @@ class GroupRideViewModelTest {
         nila.phone.rides.start()
         for (rider in listOf(nila, ravi)) {
             rider.phone.rides.reportStarted()
-            rider.phone.rides.positions.begin()
+            rider.phone.rides.positions.begin(checkNotNull(rider.phone.inRide.sharedRouteId))
         }
         party.later(60_000)
         assertFalse(party.server.rooms.values.single().hasLivePositions)

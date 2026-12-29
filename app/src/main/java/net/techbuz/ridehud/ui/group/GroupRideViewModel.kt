@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.ProFeature
+import net.techbuz.ridehud.data.group.GroupLive
 import net.techbuz.ridehud.data.group.GroupRideRepository
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRouteState
@@ -72,6 +73,9 @@ class GroupRideViewModel internal constructor(
 ) : ViewModel() {
     private val _ui = MutableStateFlow(GroupUi(ride = rides.state.value))
     internal val ui: StateFlow<GroupUi> = _ui.asStateFlow()
+
+    // Where the others are. Apart from [ui], because it changes with every position.
+    internal val live: Flow<GroupLive?> = rides.positions.live
 
     private val _messages = MutableSharedFlow<GroupMessage>(extraBufferCapacity = 4)
     internal val messages: SharedFlow<GroupMessage> = _messages.asSharedFlow()

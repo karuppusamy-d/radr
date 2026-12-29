@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">Raggruppamento: %1$s</string>
     <string name="group_line_regroup">Raggruppamento: %1$s, tra %2$s</string>
     <string name="group_line_regroup_ahead">Tutti si raggruppano: %1$s, tra %2$s</string>
+    <string name="group_line_no_signal">Nessun segnale. Gruppo visto %1$s fa</string>
+    <string name="group_line_not_connected">Non connesso. Gruppo visto %1$s fa</string>
+    <string name="group_line_both_together">Insieme tutti e due</string>
+    <string name="group_sharing_on">Condivisione della posizione attiva</string>
+    <string name="group_sharing_no_connection">Condivisione della posizione attiva, nessuna connessione</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Troppi tentativi. Attendi %1$d minuto.</item>
         <item quantity="many">Troppi tentativi. Attendi %1$d minuti.</item>
@@ -279,5 +284,15 @@
         <item quantity="one">Giro di gruppo, %1$d partecipante</item>
         <item quantity="many">Giro di gruppo, %1$d partecipanti</item>
         <item quantity="other">Giro di gruppo, %1$d partecipanti</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Gruppo tutto insieme: %1$d</item>
+        <item quantity="many">Gruppo tutto insieme: %1$d</item>
+        <item quantity="other">Gruppo tutto insieme: %1$d</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Posizione condivisa con %1$d partecipante</item>
+        <item quantity="many">Posizione condivisa con %1$d partecipanti</item>
+        <item quantity="other">Posizione condivisa con %1$d partecipanti</item>
     </plurals>
 </resources>

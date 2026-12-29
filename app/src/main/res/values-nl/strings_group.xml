@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">Hergroeperen: %1$s</string>
     <string name="group_line_regroup">Hergroeperen: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">Iedereen hergroepeert: %1$s, %2$s</string>
+    <string name="group_line_no_signal">Geen signaal. Groep van %1$s geleden</string>
+    <string name="group_line_not_connected">Niet verbonden. Groep van %1$s geleden</string>
+    <string name="group_line_both_together">Allebei bij elkaar</string>
+    <string name="group_sharing_on">Locatie delen staat aan</string>
+    <string name="group_sharing_no_connection">Locatie delen staat aan, geen verbinding</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Te veel pogingen. Wacht %1$d minuut.</item>
         <item quantity="other">Te veel pogingen. Wacht %1$d minuten.</item>
@@ -275,5 +280,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">Groepsrit, %1$d rijder</item>
         <item quantity="other">Groepsrit, %1$d rijders</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Alle %1$d bij elkaar</item>
+        <item quantity="other">Alle %1$d bij elkaar</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Locatie gedeeld met %1$d rijder</item>
+        <item quantity="other">Locatie gedeeld met %1$d rijders</item>
     </plurals>
 </resources>

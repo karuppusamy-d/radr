@@ -1,6 +1,8 @@
 package net.techbuz.ridehud.ui.group
 
+import net.techbuz.ridehud.data.group.GroupLive
 import net.techbuz.ridehud.data.group.GroupRegroup
+import net.techbuz.ridehud.data.group.RideLink
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.layout.GroupSamples
@@ -46,6 +48,36 @@ class GroupLineTest {
         assertEquals(fuel.place, (checkedIn.line(placeBefore(0)) as GroupLine.Regroup).place)
         val otherOnly = ride.copy(regroup = ride.regroup?.copy(checkedIn = mapOf(0 to null)))
         assertEquals(cafe.place, (otherOnly.line(placeBefore(0)) as GroupLine.Regroup).place)
+    }
+
+    // Live positions
+
+    private fun live(staleMinutes: Int? = null, isAllTogether: Boolean = false, riding: Int = 6) =
+        GroupLive(isConnected = staleMinutes == null, riders = emptyList(), order = emptyList(), together = riding, riding = riding, isAllTogether = isAllTogether, staleMinutes = staleMinutes)
+
+    @Test
+    fun `without a signal it says first of all how old everything is`() {
+        val stop = placeBefore(500)
+        assertEquals(GroupLine.Old(4, isTrying = true), ride.copy(link = RideLink.WAITING).line(stop, live(staleMinutes = 4)))
+        // There the phone does not go on by itself, and it is not the signal.
+        for (link in listOf(RideLink.SIGN_IN_AGAIN, RideLink.OTHER_PHONE, RideLink.SWITCHED_OFF)) assertEquals("$link", GroupLine.Old(4, isTrying = false), ride.copy(link = link).line(stop, live(staleMinutes = 4)))
+        assertEquals(
+            listOf("No signal. Riders as of 4 min ago", "No signal. Riders as of 1 hr 10 min ago", "Not connected. Riders as of 4 min ago"),
+            texts(GroupLine.Old(4, isTrying = true), GroupLine.Old(70, isTrying = true), GroupLine.Old(4, isTrying = false)),
+        )
+    }
+
+    @Test
+    fun `it says that all are together only when that is true, and after a stop that is close`() {
+        val together = live(isAllTogether = true)
+        assertEquals(cafe.place, (ride.line(placeBefore(2_000), together) as GroupLine.Regroup).place)
+        assertEquals(cafe.place, (ride.line(null, together) as GroupLine.Regroup).place)
+        assertEquals(GroupLine.Together(6), ride.line(placeBefore(2_001), together))
+        assertEquals(GroupLine.Together(6), ride.copy(regroup = null).line(placeBefore(0), together))
+        assertEquals(GroupLine.Regroup(cafe.place, 2_001), ride.line(placeBefore(2_001), live()))
+        assertEquals("nobody hears that they are behind", GroupLine.Riding(4), ride.copy(regroup = null).line(placeBefore(0), live()))
+        assertEquals("a ride without live positions", GroupLine.Riding(4), ride.copy(regroup = null).line(placeBefore(0), null))
+        assertEquals(listOf("All 6 together", "Both together"), texts(GroupLine.Together(6), GroupLine.Together(2)))
     }
 
     @Test

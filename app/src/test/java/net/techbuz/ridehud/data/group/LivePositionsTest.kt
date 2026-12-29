@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.techbuz.ridehud.data.group.RideParty.TestPhone
+import net.techbuz.ridehud.data.map.online.NetworkState
 import net.techbuz.ridehud.domain.group.Freshness
 import net.techbuz.ridehud.domain.group.NoGap
 import net.techbuz.ridehud.domain.group.RiderGap
@@ -53,10 +54,12 @@ class LivePositionsTest {
         block()
     }
 
+    private fun TestPhone.begin() = positions.begin(checkNotNull((inRide.route as GroupRouteState.Ready).shared.route.routeId))
+
     // What the directions of the group ride do.
     private suspend fun TestPhone.ride() {
         rides.reportStarted()
-        positions.begin()
+        begin()
         party.later(2_000)
     }
 
@@ -108,7 +111,7 @@ class LivePositionsTest {
         assertEquals(0, ravi.written)
         // Nor in the next hello, and nor after a restart of the app.
         ravi.restart()
-        ravi.positions.begin()
+        ravi.begin()
         assertNull(ravi.along(0))
         assertFalse(ravi.positions.send(positionAt(1)))
         assertEquals(false, ravi.stored()?.agreesToPositions)
@@ -120,7 +123,7 @@ class LivePositionsTest {
         ravi.restart()
         assertEquals(true, ravi.stored()?.agreesToPositions)
         assertNull("not before the directions run again", ravi.positions.sharing.value)
-        ravi.positions.begin()
+        ravi.begin()
         assertTrue(ravi.positions.send(positionAt(900)))
     }
 
@@ -128,7 +131,7 @@ class LivePositionsTest {
     fun nothingIsSentBeforeTheRiderHasStarted() = positionTest {
         nila.lead()
         nila.letIn(ravi)
-        ravi.positions.begin()
+        ravi.begin()
         assertNull(ravi.positions.sharing.value)
         nila.rides.start().isDone()
         party.settle()
@@ -176,6 +179,17 @@ class LivePositionsTest {
         party.later(30_000)
         assertEquals("the quiet connection was given up", 2, ravi.server("/live"))
         assertEquals(1, nila.server("/live"))
+    }
+
+    @Test
+    fun withoutANetworkAnOpenConnectionGetsNoRecord() = positionTest {
+        allRide()
+        assertTrue(ravi.positions.send(positionAt(1)))
+        // Android says so long before the connection notices.
+        ravi.network.value = NetworkState(online = false)
+        party.settle()
+        assertEquals(1, ravi.server("/live"))
+        assertFalse(ravi.positions.send(positionAt(2)))
     }
 
     @Test
@@ -259,11 +273,12 @@ class LivePositionsTest {
     @Test
     fun leavingWithoutASignalStopsItToo() = positionTest {
         allRide()
+        val routeId = checkNotNull((ravi.inRide.route as GroupRouteState.Ready).shared.route.routeId)
         ravi.loseSignal()
         ravi.rides.leave()
         ravi.findSignal()
         party.later(MINUTE)
-        ravi.positions.begin()
+        ravi.positions.begin(routeId)
         assertFalse(ravi.positions.send(positionAt(1)))
         assertEquals("left", room.members[1].state)
         assertEquals(0, ravi.written)
@@ -334,7 +349,7 @@ class LivePositionsTest {
         ravi.clock.bootedAtMs = testScheduler.currentTime
         ravi.radio.hasSignal = false
         ravi.start()
-        ravi.positions.begin()
+        ravi.begin()
         assertFalse(ravi.positions.send(positionAt(1)))
         ravi.findSignal()
         party.later(MINUTE)

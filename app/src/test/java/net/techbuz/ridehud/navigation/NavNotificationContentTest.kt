@@ -8,9 +8,11 @@ import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SidecarJson
 import net.techbuz.ridehud.core.protocol.UnitSystem
+import net.techbuz.ridehud.data.group.RideSharing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,46 @@ class NavNotificationContentTest {
         assertEquals(40, metric.progressPercent)
         assertEquals(NavIcon.RIGHT, metric.icon)
         assertEquals("0.6 mi - Turn right", content(tick(meters = 1026, units = UnitSystem.IMPERIAL)).title)
+    }
+
+    // Sharing with a group
+
+    private fun sharing(isConnected: Boolean = true, isSending: Boolean = true, riders: Int = 5) = RideSharing(1.takeIf { isConnected }, riders, isConnected, isSending)
+
+    private fun shared(content: NavNotificationContent, sharing: RideSharing? = sharing(), hasArrived: Boolean = false, on: Context = context) =
+        NavNotificationFormatter.withSharing(on, content, sharing, hasArrived)
+
+    @Test
+    fun `says that the group sees the rider in every state of the ride`() {
+        val states = SessionState.entries.map { content(tick(state = it)) } + content(tick(meters = null)) + NavNotificationFormatter.starting(context)
+        for (content in states) {
+            assertEquals("Sharing location with 5 riders", shared(content).subText)
+            assertEquals("Location sharing is on, no connection", shared(content, sharing(isConnected = false, isSending = false)).subText)
+            assertEquals("Location sharing is on", shared(content, sharing(isSending = false)).subText)
+            assertSame("not a word without sharing", content, shared(content, sharing = null))
+        }
+        val watchMap = NavNotificationFormatter.freeRoam(context)
+        assertSame(watchMap, shared(watchMap))
+    }
+
+    @Test
+    fun `opened it begins with the sharing in full, then has the road, what End ride does and what is left`() {
+        val content = content(tick())
+        assertEquals(listOf("Sharing location with 5 riders", "Anna Salai", "Ending the ride also leaves the group.", content.subText), shared(content).groupLines)
+        assertEquals(listOf("Sharing location with 5 riders", "Anna Salai", content.subText), shared(content, hasArrived = true).groupLines)
+        assertEquals(content.chip to content.progressPercent, shared(content).let { it.chip to it.progressPercent })
+    }
+
+    @Test
+    fun `a swiped notification comes back when sharing starts, and not with each change of the signal`() {
+        val gate = NavNotificationGate()
+        val content = content(tick())
+        assertTrue(gate.shouldPost(content))
+        gate.onDismissed()
+        assertFalse(gate.shouldPost(content))
+        assertTrue(gate.shouldPost(shared(content)))
+        gate.onDismissed()
+        assertFalse(gate.shouldPost(shared(content, sharing(isConnected = false))))
     }
 
     @Test

@@ -68,19 +68,19 @@ internal data class GroupLive(
 
 // Where the riders of the group ride are, and what this phone tells them. Only in memory: it is never stored, logged or printed. docs/group-rides-positions.md describes it.
 // [GroupRideRepository] owns it and tells it what happens to the ride and the connection. It can be called from any thread and never waits.
-internal class LivePositions(private val time: RideTime) {
+class LivePositions internal constructor(private val time: RideTime) {
     private class Line(val number: Int, val out: RecordLine)
 
     private var ride: GroupRide? = null
-    private var revision: Int? = null
+    private var shared: SharedRoute? = null
     private var heard = RidePositions()
     private var line: Line? = null
     private var lines = 0
     private var hasSent = false
     private var lastSentMs = 0L
 
-    // Between [begin] and [end].
-    private var isRiding = false
+    // The shared route whose directions run, between [begin] and [end].
+    private var riding: String? = null
 
     // This rider in the last minute, while they ride.
     private var ownTrack = emptyList<SeenPlace>()
@@ -89,14 +89,14 @@ internal class LivePositions(private val time: RideTime) {
     private val _sharing = MutableStateFlow<RideSharing?>(null)
 
     // Whether positions come and go in this ride, for as long as the ride lasts.
-    val isExpected: StateFlow<Boolean> = _isExpected.asStateFlow()
+    internal val isExpected: StateFlow<Boolean> = _isExpected.asStateFlow()
 
     // Not null from the moment in which this phone may send its position until it no longer does.
-    val sharing: StateFlow<RideSharing?> = _sharing.asStateFlow()
+    internal val sharing: StateFlow<RideSharing?> = _sharing.asStateFlow()
 
     // Null in a ride without live positions, and for a rider who has not agreed to them. It looks at the clock each second, but only while somebody collects it.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val live: Flow<GroupLive?> = _isExpected.flatMapLatest { isExpected ->
+    internal val live: Flow<GroupLive?> = _isExpected.flatMapLatest { isExpected ->
         flow {
             while (isExpected) {
                 emit(look())
@@ -108,27 +108,27 @@ internal class LivePositions(private val time: RideTime) {
 
     // With the directions of the group ride, which start only when the rider has tapped Start riding or Resume.
     @Synchronized
-    fun begin() {
-        isRiding = true
+    internal fun begin(routeId: String) {
+        riding = routeId
         update()
     }
 
     // Nothing leaves the phone after this has returned.
     @Synchronized
-    fun end() {
-        isRiding = false
+    internal fun end() {
+        riding = null
         ownTrack = emptyList()
         update()
     }
 
-    // [routeRevision] is null while this phone cannot read the shared route.
+    // [route] is null while this phone cannot read the shared route.
     @Synchronized
-    fun onRide(new: GroupRide?, routeRevision: Int?) {
+    internal fun onRide(new: GroupRide?, route: SharedRoute?) {
         val old = ride
         ride = new
-        revision = routeRevision
+        shared = route
         if (old != null && old.place != new?.place) {
-            isRiding = false
+            riding = null
             ownTrack = emptyList()
             lastSentMs = 0
             heard = RidePositions()
@@ -138,21 +138,21 @@ internal class LivePositions(private val time: RideTime) {
     }
 
     @Synchronized
-    fun onConnected(out: RecordLine) {
+    internal fun onConnected(out: RecordLine) {
         line = Line(++lines, out)
         hasSent = false
         update()
     }
 
     @Synchronized
-    fun onDisconnected() {
+    internal fun onDisconnected() {
         line = null
         update()
     }
 
     // A rider who shares nothing gets nothing: the phone does not even keep it.
     @Synchronized
-    fun receive(record: ByteArray) {
+    internal fun receive(record: ByteArray) {
         val ride = ride?.takeIf { it.sharesPositions } ?: return
         val serverNowMs = ride.clock.serverNowMs(time) ?: return
         heard = heard.receive(ride.keys ?: return, record, serverNowMs)?.only(others) ?: return
@@ -160,7 +160,7 @@ internal class LivePositions(private val time: RideTime) {
 
     // False when it did not go out. Then it is gone, because by the next time there is a newer one.
     @Synchronized
-    fun send(position: RiderPosition): Boolean {
+    internal fun send(position: RiderPosition): Boolean {
         val out = line?.out?.takeIf { _sharing.value?.connection != null } ?: return false
         val ride = ride ?: return false
         // The others take only what is newer than before, in whole seconds, and a new hello can set the time back a little.
@@ -175,13 +175,13 @@ internal class LivePositions(private val time: RideTime) {
 
     // Where this rider is, with every good fix. The gaps to the others need it, whether or not it was sent.
     @Synchronized
-    fun note(point: GeoPoint, alongMeters: Double, isOnRoute: Boolean, fixAgeMs: Long) {
+    internal fun note(point: GeoPoint, alongMeters: Double, isOnRoute: Boolean, fixAgeMs: Long) {
         val nowMs = ride?.takeIf { isRiding && it.sharesPositions }?.clock?.serverNowMs(time) ?: return
         ownTrack = ownTrack.filter { nowMs - it.atMs in 0..GroupRideRules.TRACK_MS } + SeenPlace(nowMs - fixAgeMs, point, alongMeters, isOnRoute)
     }
 
     @Synchronized
-    fun look(): GroupLive? {
+    internal fun look(): GroupLive? {
         val ride = ride?.takeIf { it.sharesPositions } ?: return null
         val nowMs = ride.clock.serverNowMs(time) ?: return null
         val isConnected = line != null
@@ -189,7 +189,7 @@ internal class LivePositions(private val time: RideTime) {
         val riders = others.sorted().map { number ->
             val newest = heard[number]
             val stage = if (newest?.position?.hasArrived == true) RiderStage.ARRIVED else members.getValue(number).state.stage
-            val track = heard.track(number).map { it.seen(revision) }
+            val track = heard.track(number).map { it.seen(shared?.revision) }
             SeenRider(number, stage, newest?.atMs, track, newest?.position?.isStanding == true, newest?.position?.hasNoGps == true)
         }
         // This rider counts as riding with the directions, before the server has said so.
@@ -212,9 +212,11 @@ internal class LivePositions(private val time: RideTime) {
     }
 
     @Synchronized
-    fun newest(member: Int): PositionRecord? = heard[member]
+    internal fun newest(member: Int): PositionRecord? = heard[member]
 
     private val others: Set<Int> get() = ride?.run { present - setOfNotNull(ownNumber) }.orEmpty()
+
+    private val isRiding get() = riding != null && riding == shared?.route?.routeId
 
     private fun update() {
         val ride = ride?.takeIf { it.sharesPositions }

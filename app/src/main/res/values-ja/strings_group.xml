@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">合流: %1$s</string>
     <string name="group_line_regroup">合流: %1$s、%2$s先</string>
     <string name="group_line_regroup_ahead">全員が合流: %1$s、%2$s先</string>
+    <string name="group_line_no_signal">電波なし。%1$s前のグループの状況</string>
+    <string name="group_line_not_connected">未接続。%1$s前のグループの状況</string>
+    <string name="group_line_both_together">2人とも一緒です</string>
+    <string name="group_sharing_on">位置情報の共有はオンです</string>
+    <string name="group_sharing_no_connection">位置情報の共有はオン、接続なし</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">試行回数が多すぎます。%1$d分お待ちください。</item>
     </plurals>
@@ -271,5 +276,11 @@
     </plurals>
     <plurals name="group_line_riding">
         <item quantity="other">グループライド、%1$d人</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="other">%1$d人全員が一緒です</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="other">%1$d人と位置情報を共有中</item>
     </plurals>
 </resources>

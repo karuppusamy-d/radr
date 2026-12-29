@@ -32,12 +32,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.settings.AppThemeMode
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.LibraryViewModel
 import net.techbuz.ridehud.ui.RideHudApp
 import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
+import net.techbuz.ridehud.ui.group.sharedRouteId
 import net.techbuz.ridehud.ui.ride.ActivityLockWindow
 import net.techbuz.ridehud.ui.ride.BatterySaverPolicy
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -204,6 +206,7 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             RideHudAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
+                    val group by groupRideViewModel.ui.collectAsStateWithLifecycle()
                     LockedRideScreen(
                         app = appViewModel,
                         batterySaverActive = batterySaverActive,
@@ -211,6 +214,7 @@ class MainActivity : ComponentActivity() {
                         brightLatch = brightLatch,
                         onEnterBatterySaver = appViewModel::enterBatterySaver,
                         onExitBatterySaver = appViewModel::exitBatterySaver,
+                        groupRouteId = (group.ride as? GroupRideState.InRide)?.sharedRouteId,
                         onUnlock = lockScreen::requestUnlock,
                     )
                 } else {

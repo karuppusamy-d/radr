@@ -25,6 +25,27 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 - **Nothing is kept to be sent later.** `RecordLine.send` writes at once or answers false. It answers false without a network, and from a "ping" until anything is heard. The next record is made when it can be sent.
 - A dead connection is noticed after at most 2 minutes, before the 3 minutes after which a rider counts as lost.
 
+## Sending
+
+[`GroupPositionSender`](../app/src/main/java/net/techbuz/ridehud/navigation/GroupPositionSender.kt) runs in `NavigationService` while the directions of the group ride run. It listens to the positions that the directions already get and asks Android for none itself, so sharing adds radio use but no location requests.
+
+| The rider | What goes out |
+|---|---|
+| Has not tapped Start riding | Nothing |
+| Rides | The newest position every 10 seconds |
+| Stands: at most 2 km/h and within 25 m of one place for 5 seconds | The same every 30 seconds, marked as standing |
+| Has had no position better than 50 m for 10 seconds | The last good one every 30 seconds, marked "no GPS" and with its age. Nothing if there never was one. |
+| Stops, sets off, or loses or finds GPS | One after 10 seconds at the latest |
+| Is back on the connection | The newest one at once, and only that one |
+| Arrives | One last record with the arrived flag, then nothing |
+| Leaves, ends the ride, or no longer allows precise location | Nothing from that moment |
+
+- **Along and on or off the route** come from the `GroupProgress` that [`GroupWay`](group-rides-regroup.md) already runs, never from the route of the directions, which may be a way back to the line.
+- **Leaving stops the sending first**, before anything is stored or told to the server, so it also works without a signal.
+- **Precise location is checked before each record.** An approximate location counts as none.
+- **The time in a record is the server's**, worked out from the time since the phone was switched on. A wrong or changed clock on the phone makes no difference.
+- After Android kills the app, nothing goes out until the rider opens it and taps Resume.
+
 ## Freshness, gaps and order
 
 The rules are pure functions in [`domain/group/`](../app/src/main/java/net/techbuz/ridehud/domain/group). All numbers are in [`GroupRideRules`](../app/src/main/java/net/techbuz/ridehud/domain/group/GroupRideRules.kt), and [`GroupSight`](../app/src/main/java/net/techbuz/ridehud/domain/group/GroupSight.kt) uses them.
@@ -62,3 +83,33 @@ What a screen must not claim:
 - **Never why.** "No update for 2 min", not "no signal" or "has stopped". The phone knows only that it has not heard anything.
 - **`staleMinutes` before everything else.** While it is not null this phone has no connection and all it shows is that old.
 - **The rider behind is never told that they are behind.** A gap above 0 may be shown in a list that the rider opens. It is never a message.
+
+## The notification while sharing
+
+| Header of the notification | When |
+|---|---|
+| "Sharing location with 5 riders" | A position has gone out on this connection |
+| "Location sharing is on" | Connected, but nothing has gone out yet, or nobody else is in the ride |
+| "Location sharing is on, no connection" | Without a connection. The phone goes on by itself when it is back. |
+
+- One of them stands there from the first moment in which this phone may send until it no longer does. The notification never looks as if sharing had stopped while it goes on.
+- **Leave group** is there the whole time. One tap leaves at any speed and without a signal, and the directions go on. It does not ask again, because leaving must be easier than staying.
+- Opened, it begins with the whole sentence, because the header cuts long ones. Then come the road, "Ending the ride also leaves the group." and what is left of the trip. The bar of the trip is left out while sharing: Android 16 gives a Live Update 218 dp, which is not enough for both. `SharingNotificationFitTest` checks the heights in 10 languages.
+- It names no rider, place or gap, because anyone can read it on a locked phone.
+- The service type stays `location`, with the permissions it had. Sharing needs no other one: the service runs for the directions, which the rider starts on the screen.
+
+A rider who shares nothing has the same notification, location requests and directions as before. `NavigationServiceTest` compares them.
+
+## The line while riding
+
+[`GroupLine`](group-rides-regroup.md#the-line-while-riding) uses the state for two texts only: how old everything is without a connection, and "All 6 together". It does not tell a rider ahead or behind anything about a gap.
+
+## Known limits
+
+- **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
+- **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none, and until the consent pages and the rider list are built no page of the app says that sharing is on.
+- **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Records are not lost in a queue: they are not written while a ping is unanswered.
+- **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
+- **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
+- **Without precise location this rider still gets the positions of the others**, if they agreed. The page that shows them has to check the permission, because the plan gives them neither.
+- Nothing of this has run on a real phone or against the real server yet, only with made-up positions.

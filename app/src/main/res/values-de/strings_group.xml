@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">Sammeln: %1$s</string>
     <string name="group_line_regroup">Sammeln: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">Alle sammeln sich: %1$s, %2$s</string>
+    <string name="group_line_no_signal">Kein Signal. Gruppe wie vor %1$s</string>
+    <string name="group_line_not_connected">Nicht verbunden. Gruppe wie vor %1$s</string>
+    <string name="group_line_both_together">Beide zusammen</string>
+    <string name="group_sharing_on">Standort wird geteilt</string>
+    <string name="group_sharing_no_connection">Standort wird geteilt, keine Verbindung</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Zu viele Versuche. Warte %1$d Minute.</item>
         <item quantity="other">Zu viele Versuche. Warte %1$d Minuten.</item>
@@ -275,5 +280,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">Gruppenfahrt, %1$d Person</item>
         <item quantity="other">Gruppenfahrt, %1$d Personen</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Alle %1$d zusammen</item>
+        <item quantity="other">Alle %1$d zusammen</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Standort wird mit %1$d Person geteilt</item>
+        <item quantity="other">Standort wird mit %1$d Personen geteilt</item>
     </plurals>
 </resources>

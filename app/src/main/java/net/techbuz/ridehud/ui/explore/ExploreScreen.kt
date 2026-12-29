@@ -76,9 +76,11 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1342,6 +1344,7 @@ internal fun ActiveNavSheet(
     onEndRide: () -> Unit,
     nextStop: String? = null,
     onSkipStop: () -> Unit = {},
+    leavesGroup: Boolean = false,
 ) {
     val context = LocalContext.current
     // The screen stays on during a ride, so one stray touch in a pocket must not end it.
@@ -1367,12 +1370,21 @@ internal fun ActiveNavSheet(
                 Text(stringResource(R.string.ride_next_stop, nextStop), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Button(
-            onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(if (confirmEnd) R.string.ride_action_end_confirm else R.string.ride_action_end_ride)) }
+        EndRideButton(isAsking = confirmEnd, leavesGroup = leavesGroup) { if (confirmEnd) onEndRide() else confirmEnd = true }
     }
+}
+
+// The second step says what else the tap does. It is read out, because the button has kept its place.
+@Composable
+internal fun EndRideButton(isAsking: Boolean, leavesGroup: Boolean, onClick: () -> Unit) {
+    if (isAsking && leavesGroup) {
+        Text(stringResource(R.string.group_end_ride_leaves), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(if (isAsking) R.string.ride_action_end_confirm else R.string.ride_action_end_ride)) }
 }
 
 @Composable

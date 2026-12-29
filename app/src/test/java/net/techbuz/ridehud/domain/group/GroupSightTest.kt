@@ -44,6 +44,9 @@ class GroupSightTest {
         assertEquals(RiderGap.Along(100), gap(own(5_000.0, 80.0), rider(1, 5_100.0, agoMs = 29_000, isStanding = true)))
         // Both stand.
         assertEquals(RiderGap.Along(50), gap(own(5_050.0), rider(1, 5_100.0, agoMs = 29_000, isStanding = true)))
+        // The other one has just come to a stop, and where they rode before does not matter any more.
+        val stopped = SeenRider(1, RiderStage.RIDING, NOW, listOf(place(4_900.0, 11_000), place(5_100.0)), isStanding = true)
+        assertEquals(RiderGap.Along(100), gap(own(5_000.0, agoMs = 5_000), stopped))
     }
 
     @Test
