@@ -202,9 +202,9 @@ private inline fun <T> readContent(bytes: ByteArray, read: ByteBuffer.() -> T): 
     null
 }
 
-private fun ByteBuffer.readByte(): Int = get().toInt() and 0xFF
+internal fun ByteBuffer.readByte(): Int = get().toInt() and 0xFF
 
-private fun ByteBuffer.readShort(): Int = getShort().toInt() and 0xFFFF
+internal fun ByteBuffer.readShort(): Int = getShort().toInt() and 0xFFFF
 
 private fun ByteBuffer.take(size: Int): ByteArray = ByteArray(size).also { get(it) }
 
