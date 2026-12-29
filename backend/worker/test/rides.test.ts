@@ -997,19 +997,30 @@ describe("live positions", () => {
     expect((await leader!.drain()).map((e) => e.record)).toEqual([old, current].map(text));
   });
 
-  it("pass in a burst after a weak signal, but not faster than one in 3 seconds for long", async () => {
-    const { lives: [leader, rider] } = await server.convoy(1);
-    const send = async (count: number, from: number) => {
-      for (let i = 0; i < count; i++) rider!.ws.send(position(1, { at: from + i * 1000 }));
+  it("all pass after a dead zone, so that the newest one counts, and later ones pass as before", async () => {
+    const { ride, phones, lives: [leader, rider] } = await server.convoy(1);
+    // The longest a phone writes into a dead connection before it notices: one every 10 seconds for 4 and a half minutes.
+    const queued = Array.from({ length: 27 }, (_, i) => position(1, { at: (i - 26) * 10_000 }));
+    for (const record of queued) rider!.ws.send(record);
+    await rider!.drain();
+    expect((await leader!.drain()).map((e) => e.record)).toEqual(queued.map(text));
+    expect((await ride.hello(phones[0]!)).positions).toEqual([text(queued.at(-1)!)]);
+
+    const watcher = await phones[0]!.live(ride);
+    await watcher.next("hello");
+    for (let second = 3; second <= 180; second += 3) {
+      await server.clock(second * 1000);
+      rider!.ws.send(position(1, { at: second * 1000 }));
       await rider!.drain();
-      return (await leader!.drain()).length;
-    };
-    expect(await send(8, 0)).toBe(5);
-    await server.clock(MINUTE);
-    expect(await send(1, MINUTE)).toBe(1);
-    // A phone that does not stop is cut off.
-    for (let i = 0; i < 25; i++) rider!.ws.send(position(1, { at: MINUTE }));
+    }
+    expect((await watcher.drain()).filter((e) => e.type === "position")).toHaveLength(60);
+  });
+
+  it("cut off a phone that floods the ride", async () => {
+    const { lives: [leader, rider] } = await server.convoy(1);
+    for (let i = 0; i < 45; i++) rider!.ws.send(position(1, { at: (i - 44) * 1000 }));
     expect((await rider!.closing()).code).toBe(1003);
+    expect(await leader!.drain()).toHaveLength(40);
   });
 
   it("are kept for a phone that connects later, also over hibernation, a lost connection and a second phone", async () => {
@@ -1042,22 +1053,28 @@ describe("live positions", () => {
   });
 
   it("are gone when the rider leaves, is removed or the ride ends", async () => {
-    const { ride, phones, lives } = await server.convoy(3);
+    const { ride, phones, lives } = await server.convoy(5);
     const stored = async () => (await server.inspect(ride)).keys.filter((key) => key.startsWith("position:"));
     for (const [number, live] of lives.entries()) {
       live.ws.send(position(number));
       await live.drain();
     }
-    for (const live of lives.slice(1)) {
+    for (const live of lives.slice(1, 4)) {
       live.ws.close(1000);
       await live.closing();
     }
     expect(await stored()).toEqual(["position:1", "position:2", "position:3"]);
     await ride.leave(phones[1]!);
-    await ride.member(2, ride.removeBody([0, 3]));
+    await ride.member(2, ride.removeBody([0, 3, 4, 5]));
+    expect(await stored()).toEqual(["position:3"]);
+    // The same for riders who are still connected.
+    ride.key = 1;
+    await ride.leave(phones[4]!);
+    await ride.member(5, ride.removeBody([0, 3]));
+    for (const live of lives.slice(4)) await live.closing();
     expect(await stored()).toEqual(["position:3"]);
     // Nobody who comes later can open what was sent under the old key.
-    ride.key = 1;
+    ride.key = 2;
     const late = await ride.add();
     expect((await ride.hello(late.phone)).positions).toEqual([]);
     expect((await ride.hello(phones[3]!)).positions).toHaveLength(1);

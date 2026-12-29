@@ -14,9 +14,8 @@ const POSITION_BYTES = 79;
 const POSITION_VERSION = 1;
 const MAX_POSITION_AHEAD_MS = 60_000;
 const POSITION_EVERY_MS = 3000;
-// Records that waited in a weak signal arrive together, and the last of them is the one that counts.
-const POSITION_BURST_MS = 5 * POSITION_EVERY_MS;
-const POSITION_FLOOD_MS = 60_000;
+// 40 at once. A phone can write 27 into a dead connection before it notices, and dropping any would lose the newest.
+const POSITION_FLOOD_MS = 40 * POSITION_EVERY_MS;
 
 const CLOSE_LEFT = 1000;
 const CLOSE_UNSUPPORTED = 1003;
@@ -455,7 +454,7 @@ export class RideRoom extends DurableObject<Env> {
       this.disconnected(ws);
       return;
     }
-    if (attachment.paidUntil - now <= POSITION_BURST_MS && this.isNews(ride, record, now)) {
+    if (this.isNews(ride, record, now)) {
       ws.serializeAttachment({ ...attachment, position: record } satisfies Attachment);
       this.broadcastPosition(ride, attachment.number, record);
     }

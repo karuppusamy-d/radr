@@ -241,13 +241,14 @@ Binary messages of 79 bytes, in both directions, with the same bytes. [group-rid
 
 A record goes to everyone else in the ride at once. The sender does not get it back. The server closes the connection with 1003 when the ride has no live positions, or the message has another length, another version or another member's number.
 
+It also does that when a phone floods the ride. The limit is one record every 3 seconds, and 40 at once, counting dropped ones too. Below it nothing is dropped for being too fast: a phone that writes a record every 10 seconds into a dead connection has up to 27 waiting before it [notices](#the-live-connection), and the newest of them is the one that counts.
+
 It drops a record **without an answer** when:
 
 - the sender is `joined`, so has not reported `started` yet. After `arrived` records still count, because the last one says so.
 - it is not newer than the last one of this member, by the time in the header
 - its time is more than 60 seconds ahead of the server's
 - its key number is lower than in the last one of this member, or higher than the ride's. An older key than the ride's is fine until then, because a phone may not have opened the new box yet.
-- the phone sends too fast: one record every 3 seconds, and up to 5 at once, so that records which waited in a weak signal pass together. Records that are dropped count too. A phone that is a minute ahead of this, after about 20 in a row, is cut off with 1003.
 
 The server keeps only the newest record of each member, until the rider leaves or is removed, or the ride ends.
 
