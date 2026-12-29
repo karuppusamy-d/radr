@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -23,7 +24,9 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.Buffer
 import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.TimeUnit
@@ -71,7 +74,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         val body = request.json()
         val id = body.text("id")
         val room = rooms[id]?.also { if (it.members[0].account != request.account || !it.members[0].isActive) throw Refused(409, "RIDE_EXISTS") }
-            ?: Room(id, body.text("joinTokenHash"), body.text("preview"), request.account).also { rooms[id] = it }
+            ?: Room(id, body.text("joinTokenHash"), body.text("preview"), request.account, body["livePositions"]?.jsonPrimitive?.boolean == true).also { rooms[id] = it }
         return ok(json("number" to 0, "ride" to room.view()))
     }
 
@@ -81,7 +84,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             "preview" -> {
                 room.checkToken(request)
                 room.checkNotBlocked(room.place(account))
-                return ok(json("preview" to room.preview, "state" to room.state, "livePositions" to false, "freePlaces" to 20 - room.active.size))
+                return ok(json("preview" to room.preview, "state" to room.state, "livePositions" to room.hasLivePositions, "freePlaces" to 20 - room.active.size))
             }
             "join" -> return ok(room.join(account, request))
             "members" -> room.act(account, path[1].toInt(), request.json())
@@ -119,11 +122,12 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         val isActive get() = state in setOf("joined", "started", "arrived")
         val isPending get() = state == "pending"
         val boxes = mutableListOf<Pair<Int, String>>()
+        var position: ByteArray? = null
     }
 
     data class Item(val kind: String, val member: Int?, val key: Int, val data: String)
 
-    inner class Room(val id: String, var tokenHash: String, var preview: String, creator: String) {
+    inner class Room(val id: String, var tokenHash: String, var preview: String, creator: String, val hasLivePositions: Boolean = false) {
         var state = "lobby"
         var key = 0
         val members = mutableListOf(Member(0, creator, "leader", "joined", null, nowMs()))
@@ -335,6 +339,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             member.state = new
             member.role = "rider"
             member.boxes.clear()
+            member.position = null
             items = items.filter { it.member != member.number }
         }
 
@@ -371,10 +376,26 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             sockets[member.number] = socket
             socket.onPing = { socket.heardAtMs = nowMs() }
             socket.onPing()
+            socket.onMessage = { take(member, socket, it) }
             socket.onGone = { if (sockets[member.number] === socket) gone(member.number) }
             socket.opened()
             hello(member)
             if (member.role == "leader") broadcastState(except = member.number)
+        }
+
+        // Null stands for a text.
+        private fun take(from: Member, socket: FakeSocket, record: ByteArray?) {
+            socket.heardAtMs = nowMs()
+            socket.paidUntilMs = maxOf(socket.paidUntilMs, nowMs()) + 3_000
+            val isAllowed = hasLivePositions && record?.size == 79 && record[0].toInt() == 1 && record[2].toUByte().toInt() == from.number
+            if (!isAllowed || socket.paidUntilMs - nowMs() > 120_000) return close(from.number, 1003)
+            if (from.state != "started" && from.state != "arrived") return
+            val atMs = record.sentAtMs
+            val before = from.position
+            if (record.key > key || atMs > nowMs() + MINUTE) return
+            if (before != null && (atMs <= before.sentAtMs || record.key < before.key)) return
+            from.position = record
+            active.filter { it !== from }.forEach { sockets[it.number]?.receive(record) }
         }
 
         private fun gone(number: Int) {
@@ -389,7 +410,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         }
 
         fun view() = json(
-            "state" to state, "livePositions" to false, "key" to key, "routeVersion" to routeVersion, "startedAtMs" to startedAtMs, "expiresAtMs" to expiresAtMs,
+            "state" to state, "livePositions" to hasLivePositions, "key" to key, "routeVersion" to routeVersion, "startedAtMs" to startedAtMs, "expiresAtMs" to expiresAtMs,
             "leaderAwaySinceMs" to leaderAwaySinceMs,
         )
 
@@ -409,6 +430,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 "members" to JsonArray(members.filter { it.joinedAtMs != null || (member.role == "leader" && it.isPending) }.map(::view)),
                 "keys" to JsonArray(member.boxes.map { (key, box) -> json("key" to key, "box" to box) }),
                 "items" to JsonArray(items.filter { it.key >= firstKey }.map(::event)),
+                *(if (hasLivePositions) arrayOf("positions" to active.filter { it !== member }.mapNotNull { it.position }.filter { it.key >= firstKey }.map(Base64Url::encode)) else emptyArray()),
             )
         }
 
@@ -426,6 +448,9 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
 
     private fun Received.json() = SidecarJson.json.parseToJsonElement(text).jsonObject
 }
+
+private val ByteArray.key get() = this[1].toUByte().toInt()
+private val ByteArray.sentAtMs get() = ByteBuffer.wrap(this, 3, 4).int.toUInt().toLong() * 1000
 
 internal fun json(vararg fields: Pair<String, Any?>) = JsonObject(fields.associate { (name, value) -> name to element(value) })
 
@@ -515,9 +540,14 @@ internal class FakeRadio(private val server: FakeRideServer) : WebSocket.Factory
 internal class FakeSocket(private val request: Request, val listener: WebSocketListener, private val radio: FakeRadio) : WebSocket {
     var onGone: () -> Unit = {}
     var onPing: () -> Unit = {}
+    var onMessage: (ByteArray?) -> Unit = {}
     var heardAtMs = 0L
+    var paidUntilMs = 0L
     private val late = ArrayDeque<String>()
     val sent = mutableListOf<String>()
+
+    // Everything the phone has written, also what got lost in a dead zone.
+    val records = mutableListOf<ByteArray>()
     var isOpen = false
         private set
 
@@ -530,6 +560,11 @@ internal class FakeSocket(private val request: Request, val listener: WebSocketL
 
     fun receive(text: String) {
         if (radio.isLate) late += text else if (isOpen && !radio.isDeaf) listener.onMessage(this, text)
+    }
+
+    // Positions are lost on a slow line: the tests of it are about the order of events.
+    fun receive(record: ByteArray) {
+        if (isOpen && !radio.isDeaf && !radio.isLate) listener.onMessage(this, record.toByteString())
     }
 
     fun arrive(count: Int = late.size) = repeat(count) { listener.onMessage(this, late.removeFirst()) }
@@ -558,6 +593,7 @@ internal class FakeSocket(private val request: Request, val listener: WebSocketL
             onPing()
             receive("pong")
         }
+        if (text != "ping" && isOpen && !radio.isDeaf) onMessage(null)
         return isOpen
     }
 
@@ -565,7 +601,11 @@ internal class FakeSocket(private val request: Request, val listener: WebSocketL
 
     override fun cancel() = end()
 
-    override fun send(bytes: ByteString) = error("Not used yet")
+    override fun send(bytes: ByteString): Boolean {
+        records += bytes.toByteArray()
+        if (isOpen && !radio.isDeaf) onMessage(bytes.toByteArray())
+        return isOpen
+    }
 
     override fun request() = request
 

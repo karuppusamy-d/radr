@@ -433,12 +433,13 @@ class GroupRideViewModel internal constructor(
         plan()
     }
 
+    // The pages do not say yet that the others see where a rider is, so nobody has agreed to that.
     fun create() {
         val draft = _ui.value.create ?: return
         val ready = (draft.plan as? RidePlan.Ready)?.takeIf { draft.canCreate } ?: return
         changeCreate { it.copy(isCreating = true, failure = null) }
         viewModelScope.launch {
-            val result = rides.create(ready.ride, draft.rideName, draft.riderName)
+            val result = rides.create(ready.ride, draft.rideName, draft.riderName, agreesToPositions = false)
             // Once the ride is stored, its own state says how it goes on.
             if (result is RideResult.Failed && rides.state.value is GroupRideState.None && _ui.value.create?.isCreating == true) {
                 changeCreate { it.refused(result.why) }
@@ -489,7 +490,7 @@ class GroupRideViewModel internal constructor(
         val invitation = (draft.step as? JoinStep.Ready)?.invitation?.takeIf { draft.canAsk } ?: return
         changeJoin { it.copy(isAsking = true, failure = null) }
         viewModelScope.launch {
-            val why = (rides.join(invitation, draft.riderName, leaveOtherPhone) as? RideResult.Failed)?.why ?: return@launch
+            val why = (rides.join(invitation, draft.riderName, leaveOtherPhone, agreesToPositions = false) as? RideResult.Failed)?.why ?: return@launch
             if (rides.state.value !is GroupRideState.None) return@launch
             // Another invite may have been opened since.
             if (_ui.value.join?.run { isAsking && this.link == draft.link } != true) return@launch

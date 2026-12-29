@@ -38,7 +38,7 @@ internal data class RideAccount(val subject: String, val hasSession: Boolean) {
 }
 
 // An invite that opened. What it shows is all a guest may know before the leader lets them in.
-internal class Invitation(val invite: RideInvite, val preview: RidePreview, val phase: RidePhase, val freePlaces: Int) {
+internal class Invitation(val invite: RideInvite, val preview: RidePreview, val phase: RidePhase, val freePlaces: Int, val hasLivePositions: Boolean = false) {
     override fun toString(): String = "Invitation"
 }
 
@@ -112,6 +112,8 @@ internal class GroupRideRepository(
     // Whether [preview], [join] and [create] can work, so a screen that sent the rider to sign in knows when to go on.
     val isSignedIn: Flow<Boolean> = model.map { it.isSignedIn }.distinctUntilChanged()
 
+    val positions = LivePositions(time)
+
     // Guards [model] and the store. Never held while waiting for the server, so leaving works at any time.
     private val storing = Mutex()
 
@@ -130,7 +132,7 @@ internal class GroupRideRepository(
         if (server != null) {
             scope.launch(background) { load() }
             scope.launch(background) { accounts.collect(::use) }
-            val connection = RideConnection(server, this.network)
+            val connection = RideConnection(server, this.network, positions.isExpected)
             launchFor(::connectionKey) { key ->
                 if (key.place == null) setLink(key.linkWithout) else stayConnected(connection, key.place)
             }
@@ -169,14 +171,15 @@ internal class GroupRideRepository(
                 is RideResult.Done -> {
                     val preview = Base64Url.decode(answer.value.preview)?.let(invite::openPreview)
                     // The token was right, so the rest of the link is damaged or the server answers nonsense.
-                    if (preview == null) RideResult.Failed(RideFailure.NotAnInvite) else RideResult.Done(Invitation(invite, preview, answer.value.state, answer.value.freePlaces))
+                    if (preview == null) RideResult.Failed(RideFailure.NotAnInvite) else RideResult.Done(Invitation(invite, preview, answer.value.state, answer.value.freePlaces, answer.value.livePositions))
                 }
             }
         }
     }
 
     // With [leaveOtherPhone] the account first gives up the place that [RideFailure.OnOtherPhone] told about.
-    suspend fun join(invitation: Invitation, name: String, leaveOtherPhone: Boolean = false): RideResult<Unit> = starting(
+    // [agreesToPositions] only when the rider was told that the others see where they are. Without it this phone never says so, whatever ride it is.
+    suspend fun join(invitation: Invitation, name: String, leaveOtherPhone: Boolean = false, agreesToPositions: Boolean = false): RideResult<Unit> = starting(
         again = { ride ->
             val request = waiting(ride.place) { it.kind == RideCommand.Kind.JOIN }
             when {
@@ -196,7 +199,7 @@ internal class GroupRideRepository(
         begin(
             GroupRide(
                 invite.rideId, account, RideClock.at(null, time), RideRole.RIDER, pair, invite.secret, invitation.preview,
-                joinRequest = RideSecret(request), outbox = listOf(RideCommand.join(request)),
+                joinRequest = RideSecret(request), outbox = listOf(RideCommand.join(request)), agreesToPositions = agreesToPositions,
             ),
         )
     }
@@ -215,7 +218,8 @@ internal class GroupRideRepository(
         }
     }
 
-    suspend fun create(planned: PlannedRide, rideName: String, name: String): RideResult<Unit> = starting { account ->
+    // The ride has live positions when the leader has agreed to them, and that stays as it is for the whole ride.
+    suspend fun create(planned: PlannedRide, rideName: String, name: String, agreesToPositions: Boolean = false): RideResult<Unit> = starting { account ->
         if (!mayLead()) return@starting RideFailure.SubscriptionRequired
         val ownName = cleanName(name, MAX_RIDER_NAME_CHARS)
         val title = cleanName(rideName, MAX_RIDE_NAME_CHARS)
@@ -237,9 +241,10 @@ internal class GroupRideRepository(
                 keys = keys, roster = roster, route = HeldRoute(0, RideSecret(route.bytes)),
                 // The roster goes before the route, whose key is in it.
                 outbox = listOf(
-                    RideCommand.create(invite, sealedPreview), RideCommand.roster(keys.newest, sealedRoster),
+                    RideCommand.create(invite, sealedPreview, agreesToPositions), RideCommand.roster(keys.newest, sealedRoster),
                     RideCommand.invite(keys.newest, sealedInvite), RideCommand.route,
                 ),
+                agreesToPositions = agreesToPositions,
             ),
         )
     }
@@ -356,6 +361,7 @@ internal class GroupRideRepository(
 
     // Leaves the ride or cancels a request, at once and also without a signal. The server hears of it when it can.
     suspend fun leave() {
+        positions.end()
         if (server == null) return
         inApp {
             awaitLoaded()
@@ -365,6 +371,7 @@ internal class GroupRideRepository(
 
     // Before the session is gone, because afterwards nobody can tell the server. Never keeps the rider waiting for long.
     suspend fun leaveBeforeSignOut() {
+        positions.end()
         if (server == null) return
         inApp {
             withTimeoutOrNull(SIGN_OUT_WAIT_MS) {
@@ -399,8 +406,6 @@ internal class GroupRideRepository(
 
     // Storage
 
-    private val GroupRide.place: Bytes get() = keyPair.publicKey
-
     private fun liveAt(place: Bytes): LiveRide? = model.value.live?.takeIf { it.ride.place == place }
 
     private fun rideAt(place: Bytes): GroupRide? = liveAt(place)?.ride
@@ -409,6 +414,7 @@ internal class GroupRideRepository(
 
     private fun publish(new: Model) {
         model.value = new
+        positions.onRide(new.live?.ride)
         if (server == null) return
         _state.value = when {
             new.storage == Storage.LOADING -> GroupRideState.Loading
@@ -889,13 +895,20 @@ internal class GroupRideRepository(
             delay(quietUntilMs - time.elapsedMs)
             setLink(RideLink.CONNECTING)
             var onlineSinceMs: Long? = null
-            val end = connection.run(ride.id) { event ->
-                val isFine = take(place, event)
-                if (isFine && event is RideEvent.Hello) {
-                    onlineSinceMs = onlineSinceMs ?: time.elapsedMs
-                    setLink(RideLink.ONLINE)
+            val end = try {
+                connection.run(ride.id, positions::receive) { event, line ->
+                    val isFine = take(place, event)
+                    if (isFine && event is RideEvent.Hello) {
+                        event.positions.mapNotNull(Base64Url::decode).forEach(positions::receive)
+                        // The same connection can say hello again.
+                        if (onlineSinceMs == null) positions.onConnected(line)
+                        onlineSinceMs = onlineSinceMs ?: time.elapsedMs
+                        setLink(RideLink.ONLINE)
+                    }
+                    isFine
                 }
-                isFine
+            } finally {
+                positions.onDisconnected()
             }
             val why = when (end) {
                 is ConnectionEnd.Refused -> end.why
@@ -1020,8 +1033,6 @@ private val RideCommand.isFirst get() = kind == RideCommand.Kind.CREATE || kind 
 
 // A new ride or request would otherwise appear by itself on the day the server turns group rides on.
 private fun RideCommand.waitsAfter(why: RideFailure): Boolean = why.isOpen && !(isFirst && why == RideFailure.SwitchedOff)
-
-private val GroupRide.present: Set<Int> get() = members.filter { it.state.isInRide }.mapTo(HashSet()) { it.number }
 
 // Riders who are gone stay out, or the list would grow until the server refuses it.
 private fun GroupRide.rosterOf(numbers: Set<Int>, change: (List<RosterRider>) -> List<RosterRider> = { it }): Roster? =

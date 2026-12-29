@@ -31,6 +31,7 @@ import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.TOWN
+import net.techbuz.ridehud.data.group.positionAt
 import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -138,6 +139,27 @@ class GroupRideViewModelTest {
             guest.ask()
             nila.model.letIn(nila.phone.inRide.guests.single().number)
             party.settle()
+        }
+    }
+
+    @Test
+    fun `no page asks for live positions yet, so no phone sends or gets any`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        nila.phone.rides.start()
+        for (rider in listOf(nila, ravi)) {
+            rider.phone.rides.reportStarted()
+            rider.phone.rides.positions.begin()
+        }
+        party.later(60_000)
+        assertFalse(party.server.rooms.values.single().hasLivePositions)
+        for (rider in listOf(nila, ravi)) {
+            assertEquals(RideMemberState.STARTED, rider.phone.inRide.self?.state)
+            assertEquals(false, rider.phone.stored()?.agreesToPositions)
+            assertNull(rider.phone.rides.positions.sharing.value)
+            assertFalse(rider.phone.rides.positions.send(positionAt(1)))
+            assertEquals(0, rider.phone.socket.records.size)
         }
     }
 
