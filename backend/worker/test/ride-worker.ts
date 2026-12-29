@@ -19,6 +19,12 @@ export class SubjectQuota extends ProductionSubjectQuota {
     return { keys: [...this.ctx.storage.kv.list()].map(([key]) => key), alarm: await this.ctx.storage.getAlarm() };
   }
 
+  // What an object looks like that was last used before riders' data could expire.
+  seedOld() {
+    for (const key of ["minute", "billing", "rideMinute"]) this.ctx.storage.kv.put(key, { window: 1, used: 1 });
+    this.ctx.storage.kv.put("regions", {});
+  }
+
   async runAlarm() {
     await this.ctx.storage.deleteAlarm();
     await this.alarm();
@@ -99,6 +105,7 @@ export default {
     if (command === "headers") return Response.json(await env.RIDE_ROOM.getByName(value!).lastHeaders());
     if (command === "crash") await env.RIDE_ROOM.getByName(value!).crashBetweenDeletions();
     if (command === "quota") return Response.json(await env.SUBJECT_QUOTA.getByName(value!).inspect());
+    if (command === "quota-old") await env.SUBJECT_QUOTA.getByName(value!).seedOld();
     if (command === "quota-alarm") await env.SUBJECT_QUOTA.getByName(value!).runAlarm();
     if (command === "quota-erase") await env.SUBJECT_QUOTA.getByName(value!).erase();
     return Response.json(null);

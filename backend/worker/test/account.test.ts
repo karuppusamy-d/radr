@@ -123,7 +123,20 @@ describe("what the server keeps for a rider", () => {
     expect(await control(`quota/${subject}`)).toEqual({ keys: [], alarm: null });
 
     await request();
+    expect((await control(`quota/${subject}`)).alarm).toEqual(expect.any(Number));
     await control(`quota-erase/${subject}`);
     expect(await control(`quota/${subject}`)).toEqual({ keys: [], alarm: null });
+  });
+
+  it("also goes by itself when the rider was here before data could expire", async () => {
+    await server.clock(0);
+    const phone = server.phone();
+    const subject = await sha256Hex(phone.account);
+    await control(`quota-old/${subject}`);
+    expect((await control(`quota/${subject}`)).alarm).toBeNull();
+
+    const response = await mf.dispatchFetch("https://proxy.ridehud.test/v1/entitlement", { method: "POST", headers: phone.headers({ "X-Play-Purchase-Token": "lifetime" }) });
+    expect(response.status).toBe(200);
+    expect(Math.abs((await control(`quota/${subject}`)).alarm - Date.now() - 365 * DAY)).toBeLessThan(120_000);
   });
 });

@@ -25,7 +25,11 @@ export class SubjectQuota extends DurableObject {
     if (counter && counter.window > window) return null;
     const used = counter?.window === window ? counter.used : 0;
     if (used >= limit) return null;
-    if (!counter && MINUTE_KEYS.includes(key)) void this.ctx.storage.setAlarm(window * 60_000 + IDLE_MS);
+    // Riders from before this existed have counters but no alarm, so the counters cannot tell whether one is set.
+    if (MINUTE_KEYS.includes(key) && !kv.get<boolean>("expires")) {
+      kv.put("expires", true);
+      void this.ctx.storage.setAlarm(window * 60_000 + IDLE_MS);
+    }
     kv.put(key, { window, used: used + 1 });
     return used + 1;
   }
