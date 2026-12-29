@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that the page behind an invite link loads nothing, runs nothing and sends nothing."""
+"""Checks that the public pages, such as the one behind an invite link, load nothing, run nothing and send nothing."""
 
 import base64
 import hashlib
@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "web/invite/index.html"
+# An address each page answers at.
+PAGES = {"/j/1check": PAGE, "/delete-account": ROOT / "web/delete-account/index.html"}
 ASSET_LINKS = ROOT / "web/invite/.well-known/assetlinks.template.json"
 
 # Everything else is refused, so that a new kind of request does not need a new rule here.
@@ -22,7 +24,10 @@ ATTRIBUTES = {
 }
 META_NAMES = {"referrer", "robots", "viewport", "color-scheme"}
 # A rider has to tap a link before the browser asks for it.
-LINKS = {"https://play.google.com/store/apps/details?id=net.techbuz.ridehud"}
+LINKS = {
+    "https://play.google.com/store/apps/details?id=net.techbuz.ridehud",
+    "mailto:support@techbuz.net?subject=Delete%20my%20RideHud%20account",
+}
 
 
 class _Page(HTMLParser):
@@ -108,7 +113,8 @@ def asset_links_problems(text, package):
 
 def main():
     package = re.search(r'applicationId = "([^"]+)"', (ROOT / "app/build.gradle.kts").read_text()).group(1)
-    problems = page_problems(PAGE.read_text()) + asset_links_problems(ASSET_LINKS.read_text(), package)
+    problems = [f"{page.relative_to(ROOT)}: {problem}" for page in PAGES.values() for problem in page_problems(page.read_text())]
+    problems += asset_links_problems(ASSET_LINKS.read_text(), package)
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

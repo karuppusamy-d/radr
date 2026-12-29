@@ -1,5 +1,6 @@
 import assetLinks from "../../../web/invite/.well-known/assetlinks.template.json";
-import page from "../../../web/invite/index.html";
+import deleteAccountPage from "../../../web/delete-account/index.html";
+import invitePage from "../../../web/invite/index.html";
 
 // A Worker of its own: it has no access to riders, rides or secrets. See docs/group-rides-invite-page.md.
 interface InviteEnv {
@@ -7,24 +8,29 @@ interface InviteEnv {
   APP_CERT_SHA256?: string;
 }
 
-const POLICY = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
-
 const COMMON_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Strict-Transport-Security": "max-age=31536000",
   "Referrer-Policy": "no-referrer",
 };
 
-const PAGE_HEADERS = {
-  ...COMMON_HEADERS,
-  "Content-Type": "text/html; charset=utf-8",
-  "Content-Security-Policy": `${POLICY}; frame-ancestors 'none'`,
-  // no-transform keeps Cloudflare from adding scripts such as its analytics.
-  "Cache-Control": "public, max-age=3600, no-transform",
-};
+function html(page: string): Response {
+  const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
+  return new Response(page, {
+    headers: {
+      ...COMMON_HEADERS,
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": `${policy}; frame-ancestors 'none'`,
+      // no-transform keeps Cloudflare from adding scripts such as its analytics.
+      "Cache-Control": "public, max-age=3600, no-transform",
+    },
+  });
+}
 
 function respond(pathname: string, env: InviteEnv): Response {
-  if (pathname.startsWith("/j/")) return new Response(page, { headers: PAGE_HEADERS });
+  if (pathname.startsWith("/j/")) return html(invitePage);
+  // Google Play links to this one from the store page.
+  if (pathname === "/delete-account") return html(deleteAccountPage);
   if (pathname === "/.well-known/assetlinks.json" && env.APP_CERT_SHA256) {
     const links = assetLinks.map((link) => ({
       ...link,

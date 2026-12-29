@@ -4,11 +4,12 @@ An invite link is `https://ridehud.techbuz.net/j/1<ride ID>#<invite secret>`. On
 
 **It is not deployed yet.** The page and `assetlinks.json` must be live before a release turns `RIDEHUD_GROUP_RIDES_ENABLED` on. Until then the app does not claim the links. The address must stay in use for as long as printed QR codes do.
 
-A small Worker of its own, [`invite-page.ts`](../backend/worker/src/invite-page.ts), serves two addresses and answers 404 to everything else. It shares only the project and its tests with the backend and has no secrets, storage or access to rides.
+A small Worker of its own, [`invite-page.ts`](../backend/worker/src/invite-page.ts), serves three addresses and answers 404 to everything else. It shares only the project and its tests with the backend and has no secrets, storage or access to rides.
 
 | File | Served as |
 |---|---|
 | [`web/invite/index.html`](../web/invite/index.html) | The answer to every path under `/j/`, with status 200 and without a redirect |
+| [`web/delete-account/index.html`](../web/delete-account/index.html) | `/delete-account`, the page Google Play asks for ([account deletion](account-deletion.md)) |
 | [`web/invite/.well-known/assetlinks.template.json`](../web/invite/.well-known/assetlinks.template.json) | `/.well-known/assetlinks.json`, with the fingerprints from `APP_CERT_SHA256`. Without that variable it answers 404 |
 
 ## Deploy
@@ -74,4 +75,4 @@ python3 tools/invite-page/check_invite_page.py
 python3 -m unittest discover -s tools/invite-page/tests
 ```
 
-Deploy the page again after a change. The first command prints every problem, among them the policy with the right hash after the style has changed. It allows only a short list of elements, attributes and links, and CI runs the tests. The page is in English only.
+Deploy the page again after a change. The first command prints every problem, among them the policy with the right hash after the style has changed. It allows only a short list of elements, attributes and links, and CI runs the tests. Both pages are in English only.
