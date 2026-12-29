@@ -575,7 +575,7 @@ class NavigationService : Service() {
         sender.sharing.dropWhile { it == null }.collect { latestContent?.let(::updateNotification) }
     }
 
-    // First of all, so that nothing goes out any more, whatever the rest has to wait for.
+    // First of all, so that no position is sent any more, whatever the rest has to wait for.
     private fun stopSharing() {
         groupSharingJob?.cancel()
         groupSharingJob = null

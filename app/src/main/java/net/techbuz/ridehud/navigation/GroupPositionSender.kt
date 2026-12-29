@@ -98,7 +98,7 @@ internal class GroupPositionSender(
         stop()
     }
 
-    // Nothing goes out after this, whatever is still running.
+    // No position is sent after this, whatever is still running.
     fun stop() = positions.end()
 
     private fun Good.kind(nowMs: Long) = when {
