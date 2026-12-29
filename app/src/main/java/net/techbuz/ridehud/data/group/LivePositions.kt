@@ -113,7 +113,7 @@ class LivePositions internal constructor(private val time: RideTime) {
         update()
     }
 
-    // Nothing leaves the phone after this has returned.
+    // No position is sent after this has returned. What was written before can still be on its way.
     @Synchronized
     internal fun end() {
         riding = null
@@ -206,7 +206,7 @@ class LivePositions internal constructor(private val time: RideTime) {
                 )
             },
             sight.order, sight.together, sight.riding,
-            isAllTogether = sight.riding > 1 && sight.together == sight.riding && riders.none { it.stage == RiderStage.NOT_STARTED },
+            isAllTogether = sight.riding > 1 && sight.together == sight.riding && ownStage != RiderStage.NOT_STARTED && riders.none { it.stage == RiderStage.NOT_STARTED },
             staleMinutes = newestMs?.takeIf { !isConnected && nowMs - it > GroupRideRules.LIVE_MS }?.let { minutesSince(it).coerceAtLeast(1) },
         )
     }

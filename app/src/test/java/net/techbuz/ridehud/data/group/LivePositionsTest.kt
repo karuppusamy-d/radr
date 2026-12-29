@@ -193,6 +193,18 @@ class LivePositionsTest {
     }
 
     @Test
+    fun aNetworkThatChangesWhileThePhoneWaitsForAnAnswerIsNoticed() = positionTest {
+        allRide()
+        ravi.network.value = NetworkState(online = true, unmetered = true)
+        party.settle()
+        assertEquals(0, ravi.socket.sent.count { it == "ping" })
+        party.later(30_000)
+        assertEquals("asked right after the wait, not after a silence", 1, ravi.socket.sent.count { it == "ping" })
+        party.later(40_000)
+        assertEquals("one change, one question", 1, ravi.socket.sent.count { it == "ping" })
+    }
+
+    @Test
     fun withoutLivePositionsTheConnectionIsAsQuietAsBefore() = positionTest(agrees = false) {
         allRide()
         party.later(10 * MINUTE)
@@ -231,7 +243,7 @@ class LivePositionsTest {
     }
 
     @Test
-    fun aRecordBeforeTheHelloIsNotTaken() = positionTest {
+    fun aRestartedAppGetsThePositionsFromTheHello() = positionTest {
         allRide()
         nila.positions.send(positionAt(700))
         ravi.restart()
@@ -444,6 +456,19 @@ class LivePositionsTest {
         assertFalse(nila.live.isAllTogether)
         assertEquals(RiderGap.None(NoGap.NOT_STARTED), nila.live.riders[1].gap)
         assertNull(nila.live.riders[1].freshness)
+    }
+
+    @Test
+    fun whoeverHasNotStartedIsNotTogetherWithTheOthersEither() = positionTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.start().isDone()
+        nila.ride()
+        ravi.ride()
+        nila.at(1_000)
+        ravi.at(1_200)
+        assertEquals(2 to 2, meera.live.together to meera.live.riding)
+        assertFalse(meera.live.isAllTogether)
     }
 
     @Test

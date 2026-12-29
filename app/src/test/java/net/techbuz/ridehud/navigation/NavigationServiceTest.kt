@@ -65,6 +65,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -422,6 +423,19 @@ class NavigationServiceTest {
         assertEquals(listOf("End ride"), ongoing?.buttons)
         assertNull(ongoingLines)
         assertFalse(ongoingNote.orEmpty().contains("haring"))
+    }
+
+    @Test
+    fun `a new language stays when only the sharing changes`() {
+        val group = shareRide()
+        val english = ongoing?.title
+        RuntimeEnvironment.setQualifiers("+de")
+        controller.get().onConfigurationChanged(app.resources.configuration)
+        val german = ongoing?.title
+        assertNotEquals(english, german)
+        group.disconnect()
+        idleFor(1_000)
+        assertEquals(german, ongoing?.title)
     }
 
     @Test

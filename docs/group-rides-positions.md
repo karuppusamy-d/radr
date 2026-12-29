@@ -22,7 +22,7 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 ## The connection
 
 - Records come and go as binary messages, and the hello has the newest of each rider. One that does not open is skipped, and the connection stays.
-- **Nothing is kept to be sent later.** `RecordLine.send` writes at once or answers false. It answers false without a network, and from a "ping" until anything is heard. The next record is made when it can be sent.
+- **Nothing is kept to be sent later.** `RecordLine.send` writes at once or answers false. It answers false without a network, and from a "ping" until anything is heard. The next record is made when it can be sent. What was written before the "ping" is out of the app's hands, see [Known limits](#known-limits).
 - A dead connection is noticed after at most 2 minutes, before the 3 minutes after which a rider counts as lost.
 
 ## Sending
@@ -108,7 +108,7 @@ A rider who shares nothing has the same notification, location requests and dire
 
 - **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
 - **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none, and until the consent pages and the rider list are built no page of the app says that sharing is on.
-- **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Records are not lost in a queue: they are not written while a ping is unanswered.
+- **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Up to about 10 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
 - **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
 - **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
 - **Without precise location this rider still gets the positions of the others**, if they agreed. The page that shows them has to check the permission, because the plan gives them neither.

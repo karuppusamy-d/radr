@@ -108,6 +108,7 @@ internal class RideConnection(
     // The server takes a leader for gone after 15 minutes without a "ping", and a dead connection looks open to the phone until it asks.
     private suspend fun keepAlive(socket: WebSocket, pulse: Pulse, signals: SendChannel<Signal>) {
         var before = 0
+        var askedOn = network.value
         while (true) {
             // The first round waits for the hello, every other one for the "pong".
             delay(ANSWER_WAIT_MS)
@@ -115,9 +116,10 @@ internal class RideConnection(
                 signals.trySend(Signal.Ended(ConnectionEnd.Lost))
                 return
             }
-            if (expectsRecords.value) waitForSilence(pulse) else waitForRecordsOrNetwork()
+            if (expectsRecords.value) waitForSilence(pulse, askedOn) else waitForRecordsOrNetwork()
             before = pulse.heard.get()
             pulse.askedAt = before
+            askedOn = network.value
             socket.send("ping")
         }
     }
@@ -127,10 +129,11 @@ internal class RideConnection(
     }
 
     // Without this a dead connection looks open for minutes, and then every rider of the group seems to have lost contact.
-    private suspend fun waitForSilence(pulse: Pulse) {
+    // A network that is no longer the one of the last "ping", [askedOn], ends it at once.
+    private suspend fun waitForSilence(pulse: Pulse, askedOn: NetworkState) {
         repeat((PING_EVERY_MS / SILENCE_MS).toInt()) {
             val before = pulse.heard.get()
-            val hasChanged = withTimeoutOrNull(SILENCE_MS) { network.drop(1).first() } != null
+            val hasChanged = withTimeoutOrNull(SILENCE_MS) { network.first { it != askedOn } } != null
             if (hasChanged || pulse.heard.get() == before) return
         }
     }

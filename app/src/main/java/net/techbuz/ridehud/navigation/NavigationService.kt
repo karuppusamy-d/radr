@@ -161,7 +161,7 @@ class NavigationService : Service() {
         notifications = RideNotifications(localizedCtx).also { it.ensureChannels() }
         voiceGuidance?.updateLocale(AppLocales.effectiveLocale(localizedCtx))
         refreshForLocale(localizedCtx)
-        if (shownContent == null) return
+        if (latestContent == null) return
         val latest = _liveTick.value
         val active = _activeRoute.value
         val refreshed = when {
@@ -172,7 +172,9 @@ class NavigationService : Service() {
             }
             else -> NavNotificationFormatter.starting(localizedCtx)
         }
-        postOngoing(refreshed)
+        latestContent = refreshed
+        // One that the rider has swiped away stays away.
+        if (shownContent != null) postOngoing(refreshed)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
