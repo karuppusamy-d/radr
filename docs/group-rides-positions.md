@@ -119,6 +119,26 @@ The group page lists the riders in the order along the line, this rider among th
 
 **This differs from the plan.** Its section "Permissions" says that withdrawing the permission counts as leaving. The rider stays in the group instead: the sending stops with the next record, and the others see the time of the last one. A rider who changes a setting of the phone has not said that they want to leave, a leader would lose the ride by it, and phase 1 already keeps such a rider in the group.
 
+## The pins on the map
+
+The map shows the others while the directions of the group ride run, and on the page behind Show on the map. [`RiderPins`](../app/src/main/java/net/techbuz/ridehud/map/RiderPins.kt) draws them, and `pins` in `RiderPlaces` decides who has one.
+
+| What the phone knows | The pin |
+|---|---|
+| Live, on the line or off it | A filled disc |
+| Live, without GPS for a minute or more | A filled disc at the last known place, with the age of the place |
+| No update, 45 seconds to 3 minutes | A dashed outline at the last known place, with its age |
+| Lost contact, over 3 minutes | The same with the time instead of the age |
+| Not started, arrived, left, or no position yet | None |
+| This phone has no precise location, or the ride no live positions | None |
+
+- **An initial, never a name.** Riders who share an initial have a number after it, "R1" and "R2", in the order in which they joined. The list shows the same marks. A rider without a readable name has the number that the list gives them.
+- **Beside the place.** A dot and a short line show the place, and the disc begins where this rider's own arrow would end. The pins are below this rider, the stops and the destination, and the route is drawn once more above them, so none of these is ever covered. Riders who stand together do cover each other, and then the list tells them apart.
+- **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
+- **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
+- **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
+- **The dim view and the locked view have no pins.**
+
 ## The notification while sharing
 
 | Header of the notification | When |

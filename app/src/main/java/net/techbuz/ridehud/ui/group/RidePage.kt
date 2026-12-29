@@ -90,6 +90,8 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
     val hold = rememberHold()
     val now = hold.keep(seen)
     val inRide = ride.riders.filter { it.state != RideMemberState.LEFT && it.state != RideMemberState.REMOVED }.inOrderOf(now.live)
+    // Numbered only where pins on the map have to be told apart.
+    val marks = if (ride.hasPositions) ride.riders.marks() else ride.riders.associate { it.number to it.name?.initial() }
     val places = now.live?.riders.orEmpty().associateBy { it.number }
     val rider = ride.riders.firstOrNull { it.number == chosen && (if (ride.isLeader) it.state != RideMemberState.REMOVED else it.number in places) }
     val shared = (ride.route as? GroupRouteState.Ready)?.shared
@@ -128,7 +130,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
         SurfaceGroup {
             inRide.forEachIndexed { i, rider ->
                 if (i > 0) GroupDivider()
-                key(rider.number) { RiderRow(rider, stateOf(rider, ride, now, phone), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { !rider.isSelf && (ride.isLeader || rider.number in places) }) }
+                key(rider.number) { RiderRow(rider, marks[rider.number], stateOf(rider, ride, now, phone), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { !rider.isSelf && (ride.isLeader || rider.number in places) }) }
             }
         }
         // Somebody who left could still read what comes later, until the leader removes them.
@@ -138,7 +140,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
             SurfaceGroup {
                 gone.forEachIndexed { i, rider ->
                     if (i > 0) GroupDivider()
-                    RiderRow(rider, stringResource(rider.state.label), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { ride.isLeader })
+                    RiderRow(rider, marks[rider.number], stringResource(rider.state.label), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { ride.isLeader })
                 }
             }
         }
@@ -210,7 +212,7 @@ private fun Requests(guests: List<GroupGuest>, isBusy: Boolean, actions: GroupAc
             if (i > 0) GroupDivider()
             val name = guest.name ?: stringResource(R.string.group_request_unreadable)
             Column {
-                RideHudListItem(title = name, leading = { Initial(guest.name) })
+                RideHudListItem(title = name, leading = { Initial(guest.name?.initial()) })
                 FitRow(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), mainActionLast = true) {
                     Named(R.string.group_decline, R.string.group_cd_decline, name, primary = false, enabled = !isBusy) { actions.onDecline(guest.number) }
                     if (guest.name != null) Named(R.string.group_let_in, R.string.group_cd_let_in, name, primary = true, enabled = !isBusy) { actions.onLetIn(guest.number) }
@@ -324,10 +326,10 @@ private fun RouteRows(shared: SharedRoute, inLobby: Boolean, phone: GroupPhone, 
 }
 
 @Composable
-internal fun Initial(name: String?) = AvatarBadge(name?.trim()?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }, Modifier.clearAndSetSemantics {})
+internal fun Initial(mark: String?) = AvatarBadge(mark, Modifier.clearAndSetSemantics {})
 
 @Composable
-private fun RiderRow(rider: GroupRider, state: String, isManaged: Boolean, onOpen: (() -> Unit)?) {
+private fun RiderRow(rider: GroupRider, mark: String?, state: String, isManaged: Boolean, onOpen: (() -> Unit)?) {
     val context = LocalContext.current
     val name = rider.shownName(context)
     val manage = stringResource(if (isManaged) R.string.group_cd_manage else R.string.group_live_cd_details, name)
@@ -340,7 +342,7 @@ private fun RiderRow(rider: GroupRider, state: String, isManaged: Boolean, onOpe
             }
         },
         subtitle = state,
-        leading = { Initial(rider.name) },
+        leading = { Initial(mark) },
         onClick = onOpen,
         trailing = when (rider.role) {
             RideRole.RIDER -> null

@@ -105,6 +105,7 @@ import net.techbuz.ridehud.ui.group.RiderMotionEffect
 import net.techbuz.ridehud.ui.group.actions
 import net.techbuz.ridehud.ui.group.cardText
 import net.techbuz.ridehud.ui.group.line
+import net.techbuz.ridehud.ui.group.pins
 import net.techbuz.ridehud.ui.group.menuText
 import net.techbuz.ridehud.ui.group.riderSpeedKmh
 import net.techbuz.ridehud.ui.group.sharedRouteId
@@ -622,6 +623,7 @@ fun RideHudApp(
     val groupLine by remember(groupRide, groupPlace, groupDirectionsId != null) {
         derivedStateOf { groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace, groupSeen.value.live) }
     }
+    val groupPins = remember(groupRide, context) { { groupRide?.pins(groupSeen.value.live, context).orEmpty() } }
     val rideTogether: ((SharedTrip, String?) -> Unit)? = if (groupUi.isAvailable) {
         { trip, name -> if (app.mayUseControls()) group.rideTogether(trip, name) }
     } else {
@@ -693,7 +695,7 @@ fun RideHudApp(
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
                             GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null,
-                                line = groupLine)
+                                line = groupLine, pins = groupPins.takeIf { groupDirectionsId != null } ?: { emptyList() })
                         },
                     ),
                     actions = ExploreActions(
@@ -1136,6 +1138,7 @@ fun RideHudApp(
                         selectedPin = if (use == null) shared.meetingPoint.point else pick?.chosen,
                         onMapClick = pick?.let { { tap -> it.onTap(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName) } },
                         rider = if (use is MapLook) currentFix?.let { RiderMarker(it.point, it.bearingDegrees) } else null,
+                        riderPins = groupPins.takeIf { use is MapLook } ?: { emptyList() },
                         followRider = false,
                         focus = (use as? MapLook)?.at.orEmpty(),
                         cameraPadding = PaddingValues(top = 24.dp, bottom = 24.dp),

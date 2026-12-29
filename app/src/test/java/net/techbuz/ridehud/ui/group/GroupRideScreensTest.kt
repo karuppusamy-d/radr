@@ -249,6 +249,15 @@ class GroupRideScreensTest {
         assertTrue(isShown("Location sharing is on, no connection"))
     }
 
+    // The same marks as the pins on the map. Without live positions there are none to tell apart.
+    @Test
+    fun ridersWithTheSameInitialHaveANumberInTheListToo() {
+        showLive()
+        for (mark in listOf("A1", "A2", "M1", "M2", "J")) assertEquals(mark, 1, compose.onAllNodesWithText(mark, useUnmergedTree = true).fetchSemanticsNodes().size)
+        ui = ui.copy(ride = GroupSamples.live.copy(hasPositions = false))
+        assertEquals(0, compose.onAllNodesWithText("A1", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
     // Off the line this rider is the one who has left it.
     @Test
     fun aDistanceInAStraightLineSaysWhoLeftTheRoute() {

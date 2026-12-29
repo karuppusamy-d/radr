@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.data.group.GroupLive
+import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.LiveRider
 import net.techbuz.ridehud.data.group.RideSharing
@@ -43,6 +44,7 @@ import net.techbuz.ridehud.domain.group.Freshness
 import net.techbuz.ridehud.domain.group.NoGap
 import net.techbuz.ridehud.domain.group.RiderGap
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.GroupDivider
 import net.techbuz.ridehud.ui.components.RideHudIcons
@@ -100,6 +102,37 @@ private fun LiveRider.gapText(context: Context, units: UnitSystem): String {
 
 // A rider who has not started or has arrived is nowhere on the map, also when their last position is still there.
 internal val LiveRider.shownPlace: GeoPoint? get() = place?.takeIf { freshness != null }
+
+// The initial of each rider, by number, for the list and the map. Riders who share one get a number after it, which stays the same when somebody leaves.
+internal fun List<GroupRider>.marks(): Map<Int, String> {
+    val initials = sortedBy { it.number }.associate { it.number to it.name?.initial() }
+    return initials.mapValues { (number, initial) ->
+        val same = initials.filterValues { it == initial }.keys
+        when {
+            // As in the name that the list gives them.
+            initial == null -> "${number + 1}"
+            same.size == 1 -> initial
+            else -> "$initial${same.indexOf(number) + 1}"
+        }
+    }
+}
+
+internal fun String.initial(): String? = trim().takeIf { it.isNotEmpty() }?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
+
+// How old a place is stands on the pin as soon as it is a minute, also for a phone that is heard but has no GPS.
+internal fun GroupRideState.InRide.pins(live: GroupLive?, context: Context): List<RiderPin> {
+    val marks = riders.marks()
+    return live?.riders.orEmpty().mapNotNull { rider ->
+        val isOld = rider.freshness != Freshness.LIVE
+        val placeAt = rider.placeAtMs
+        val age = when {
+            rider.freshness == Freshness.LOST_CONTACT && placeAt != null -> RideHudFormat.clock(context, placeAt)
+            isOld -> RideHudFormat.duration(context, atLeastOne(rider.placeMinutesAgo))
+            else -> rider.placeMinutesAgo?.takeIf { it > 0 }?.let { RideHudFormat.duration(context, it) }
+        }
+        RiderPin(rider.shownPlace ?: return@mapNotNull null, marks[rider.number] ?: return@mapNotNull null, isOld, age)
+    }
+}
 
 @Composable
 internal fun RideSharing.text(): String = LocalContext.current.let { context ->

@@ -1,0 +1,178 @@
+package net.techbuz.ridehud.map
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import net.techbuz.ridehud.core.protocol.ThemeCatalog
+import net.techbuz.ridehud.data.settings.MapBaseStyle
+import net.techbuz.ridehud.domain.navigation.GeoPoint
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class)
+class RiderPinsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    // Holds what a loaded style would, and complains as MapLibre does.
+    private class FakeStyle : PinCanvas {
+        override var isReady = true
+        val images = mutableMapOf<String, Bitmap>()
+        var places = emptyList<Pair<String, Double>>()
+        var isRouteOnTop = false
+        var updates = 0
+
+        override fun put(image: String, bitmap: Bitmap) {
+            check(isReady)
+            images[image] = bitmap
+        }
+
+        override fun remove(image: String) {
+            check(isReady)
+            check(places.none { it.first == image }) { "$image is still on the map" }
+            images -= image
+        }
+
+        override fun show(pins: FeatureCollection, areThereAny: Boolean) {
+            check(isReady)
+            places = pins.features().orEmpty().map { it.getStringProperty(RideHudMapLayers.PROP_IMAGE) to (it.geometry() as Point).latitude() }
+            assertEquals("every pin has its image", emptySet<String>(), places.map { it.first }.toSet() - images.keys)
+            isRouteOnTop = areThereAny
+            updates += 1
+        }
+    }
+
+    private val asha = RiderPin(GeoPoint(13.01, 80.0), "A")
+    private val ravi = RiderPin(GeoPoint(13.0, 80.0), "R", isOld = true, age = "2 min")
+    private var style by mutableStateOf<FakeStyle?>(null)
+    private var tokens by mutableStateOf(ThemeCatalog.DEFAULT_PHONE_DARK)
+    private var pins by mutableStateOf(emptyList<RiderPin>())
+    private var compositions = 0
+
+    private fun open(on: FakeStyle?, vararg shown: RiderPin) {
+        style = on
+        pins = shown.toList()
+        compose.setContent {
+            SideEffect { compositions += 1 }
+            ShowRiderPins(style, tokens, 2f) { pins }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aRiderWhoMovesChangesTheSourceAndNothingElse() {
+        val map = FakeStyle()
+        open(map, asha, ravi)
+        assertEquals(listOf(13.01, 13.0), map.places.map { it.second })
+        val before = map.images.toMap()
+        for (step in 1..5) {
+            pins = listOf(asha.copy(point = GeoPoint(13.01 + step / 1000.0, 80.0)), ravi)
+            compose.waitForIdle()
+        }
+        assertEquals(13.015, map.places[0].second, 1e-9)
+        assertEquals("not drawn again", 1, compositions)
+        for ((name, image) in before) assertSame(image, map.images[name])
+    }
+
+    @Test
+    fun aPinThatGetsOlderLeavesNoImageBehind() {
+        val map = FakeStyle()
+        open(map, asha, ravi)
+        for (age in listOf("3 min", "09:40")) {
+            pins = listOf(asha, ravi.copy(age = age))
+            compose.waitForIdle()
+        }
+        assertEquals(2, map.images.size)
+        // The rider leaves.
+        pins = listOf(asha)
+        compose.waitForIdle()
+        assertEquals(listOf(RiderPinBitmaps.image(asha)), map.places.map { it.first })
+        assertEquals(1, map.images.size)
+        assertTrue(map.isRouteOnTop)
+        pins = emptyList()
+        compose.waitForIdle()
+        assertEquals(0 to 0, map.places.size to map.images.size)
+        assertFalse(map.isRouteOnTop)
+    }
+
+    // The map drops its style first, and then has another one without any image or place in it.
+    @Test
+    fun thePinsAreBackAfterTheMapChangesItsStyle() {
+        val first = FakeStyle()
+        open(first, asha, ravi)
+        first.isReady = false
+        style = null
+        pins = listOf(asha.copy(point = GeoPoint(13.02, 80.0)), ravi)
+        compose.waitForIdle()
+        val second = FakeStyle()
+        style = second
+        compose.waitForIdle()
+        assertEquals(listOf(13.02, 13.0), second.places.map { it.second })
+        assertEquals(2, second.images.size)
+        assertEquals(1, first.updates)
+    }
+
+    @Test
+    fun newColoursDrawThePinsAgain() {
+        val map = FakeStyle()
+        open(map, asha)
+        val before = map.images.values.single()
+        tokens = ThemeCatalog.DEFAULT_PHONE_LIGHT
+        compose.waitForIdle()
+        assertNotSame(before, map.images.values.single())
+    }
+
+    @Test
+    fun aStyleThatIsBeingReplacedIsLeftAlone() {
+        val map = FakeStyle().apply { isReady = false }
+        open(map, asha)
+        assertEquals(0, map.updates)
+    }
+
+    // Read as WCAG does: 4.5 for text and 3 for shapes.
+    @Test
+    fun pinsAreReadableInEveryTheme() {
+        for (theme in ThemeCatalog.ALL_BUILT_IN) for (base in MapBaseStyle.entries) {
+            val on = base.applyTo(theme)
+            val what = "${theme.id} on $base"
+            for (isOld in listOf(false, true)) {
+                val colors = RiderPinBitmaps.colors(isOld, on)
+                assertTrue("$what: the initial", RiderPinBitmaps.contrast(colors.ink, colors.fill) >= 4.5)
+                assertTrue("$what: the disc", maxOf(RiderPinBitmaps.contrast(colors.fill, on.background), RiderPinBitmaps.contrast(colors.rim, on.background)) >= 3.0)
+            }
+            assertTrue("$what: the age", RiderPinBitmaps.contrast(RiderPinBitmaps.inkOn(on.background), on.background) >= 4.5)
+        }
+    }
+
+    // Two riders at the same place: the disc of the other one begins where this rider's arrow ends, with only the stem between.
+    @Test
+    fun aPinLeavesRoomForThisRidersArrow() {
+        val arrow = RiderMarkerBitmaps.arrow("#39FF14", 2f).width / 2
+        val place = (RiderPinBitmaps.PLACE_X_DP * 2).toInt()
+        for (pin in listOf(asha, ravi, ravi.copy(mark = "R2"))) {
+            val image = RiderPinBitmaps.draw(pin, ThemeCatalog.DEFAULT_PHONE_DARK, 2f)
+            for (x in place..place + arrow - 1) for (y in 0 until image.height) {
+                if (kotlin.math.abs(y - image.height / 2) > 8) assertEquals("$x, $y", 0, image.getPixel(x, y))
+            }
+        }
+    }
+
+    @Test
+    fun whereSomebodyIsIsNotPrinted() = assertEquals("RiderPin", ravi.toString())
+}

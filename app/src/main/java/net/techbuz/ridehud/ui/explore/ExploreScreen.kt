@@ -119,6 +119,7 @@ import net.techbuz.ridehud.map.MapBearing
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.ui.EditorStop
 import net.techbuz.ridehud.ui.NearbyState
 import net.techbuz.ridehud.ui.PhonePermissionState
@@ -225,6 +226,8 @@ data class GroupOnMap(
     val directionsAreShared: Boolean = false,
     // Under the turn card, only while the directions follow the shared route.
     val line: GroupLine? = null,
+    // The other riders. Read by the map itself, because they change with every position.
+    val pins: () -> List<RiderPin> = { emptyList() },
 )
 
 data class ExploreActions(
@@ -638,6 +641,7 @@ fun ExploreScreen(
             navigating = navigating,
             resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
             selectedPin = place?.point.takeIf { !batterySaver },
+            riderPins = state.group?.pins?.takeIf { !batterySaver } ?: { emptyList() },
             focus = focus,
             northUp = northUp,
             northRequests = northRequests,

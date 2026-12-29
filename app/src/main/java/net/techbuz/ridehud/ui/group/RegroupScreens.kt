@@ -255,7 +255,7 @@ private fun CheckInRow(rider: GroupRider, ride: GroupRideState.InRide, regroup: 
             },
             stringResource(R.string.group_regroup_later).takeIf { rider.isSelf && regroup.isCheckInWaiting && ride.link != RideLink.ONLINE },
         ).joinToString("\n"),
-        leading = { Initial(rider.name) },
+        leading = { Initial(rider.name?.initial()) },
         trailing = if (rider.role == RideRole.RIDER) null else ({ RoleBadge(rider.role) }),
     )
 }
