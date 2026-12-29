@@ -265,6 +265,11 @@
     <string name="group_line_both_together">2人とも一緒です</string>
     <string name="group_sharing_on">位置情報の共有はオンです</string>
     <string name="group_sharing_no_connection">位置情報の共有はオン、接続なし</string>
+    <string name="group_live_consent_what">名前、位置、速度、進行方向、および参加・出発・チェックイン・到着・退出の時刻。同じように共有しているライダーの情報は、あなたにも見えます。</string>
+    <string name="group_live_consent_time">グループと走っている間だけ</string>
+    <string name="group_live_consent_time_body">「走行を開始」をタップすると共有が始まります。到着したとき、退出したとき、またはライドが終了したとき（開始から遅くとも12時間後）に終わります。ライドは終了すると削除されます。</string>
+    <string name="group_live_consent_server">RideHudはあなたの位置を読めません</string>
+    <string name="group_live_consent_server_body">位置はあなたのスマートフォンで暗号化され、このライドの参加者のスマートフォンで復号されます。サーバーは、位置も、名前、ライド名、ルートも読めません。どのアカウントが参加し、いつ出発・チェックイン・到着したか、いつ位置が送信されたかはわかります。サーバーに残るのは各ライダーの最新の位置だけで、暗号化されたままです。走行の軌跡は保存されません。</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">試行回数が多すぎます。%1$d分お待ちください。</item>
     </plurals>

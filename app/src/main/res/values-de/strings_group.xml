@@ -265,6 +265,11 @@
     <string name="group_line_both_together">Beide zusammen</string>
     <string name="group_sharing_on">Standort wird geteilt</string>
     <string name="group_sharing_no_connection">Standort wird geteilt, keine Verbindung</string>
+    <string name="group_live_consent_what">Deinen Namen, deine Position, Geschwindigkeit und Richtung, und wann du beitrittst, losfährst, dich meldest, ankommst oder aussteigst. Du siehst dasselbe von allen, die es auch teilen.</string>
+    <string name="group_live_consent_time">Nur während du mit der Gruppe fährst</string>
+    <string name="group_live_consent_time_body">Das Teilen beginnt, wenn du auf Losfahren tippst. Es endet, wenn du ankommst, wenn du aussteigst oder wenn die Fahrt endet, spätestens 12 Stunden nach ihrem Start. Eine Fahrt wird gelöscht, wenn sie endet.</string>
+    <string name="group_live_consent_server">RideHud kann deine Position nicht lesen</string>
+    <string name="group_live_consent_server_body">Sie wird auf deinem Handy verschlüsselt und auf den Handys der anderen in dieser Fahrt geöffnet. Der Server kann weder sie noch die Namen, den Namen der Fahrt oder die Route lesen. Er weiß, welche Konten dabei sind, wann sie losfahren, sich melden und ankommen, und wann ein Handy seine Position sendet. Er behält pro Person nur die neueste, weiterhin verschlüsselt. Es wird keine Strecke aufgezeichnet.</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Zu viele Versuche. Warte %1$d Minute.</item>
         <item quantity="other">Zu viele Versuche. Warte %1$d Minuten.</item>

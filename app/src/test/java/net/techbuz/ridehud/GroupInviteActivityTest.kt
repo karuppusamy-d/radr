@@ -74,6 +74,9 @@ class GroupInviteActivityTest {
     }
 
     @Test
+    fun `live positions need the switch of group rides too`() = assertTrue(isOn || !BuildConfig.GROUP_POSITIONS_ENABLED)
+
+    @Test
     fun `without the switch there is no group ride at all`() {
         if (!isOn) assertEquals(GroupRideState.NotAvailable, app.container.groupRides.state.value)
     }

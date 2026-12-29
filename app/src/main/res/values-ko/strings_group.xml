@@ -265,6 +265,11 @@
     <string name="group_line_both_together">둘 다 함께 있음</string>
     <string name="group_sharing_on">위치 공유 켜짐</string>
     <string name="group_sharing_no_connection">위치 공유 켜짐, 연결 없음</string>
+    <string name="group_live_consent_what">이름, 위치, 속도, 진행 방향과 참가, 출발, 체크인, 도착, 나가기 시각입니다. 똑같이 공유하는 라이더의 정보는 나에게도 보입니다.</string>
+    <string name="group_live_consent_time">그룹과 함께 달리는 동안만</string>
+    <string name="group_live_consent_time_body">\'라이딩 시작\'을 탭하면 공유가 시작됩니다. 도착하거나, 나가거나, 라이드가 종료되면(시작 후 늦어도 12시간) 공유가 끝납니다. 라이드는 종료되면 삭제됩니다.</string>
+    <string name="group_live_consent_server">RideHud는 내 위치를 읽을 수 없습니다</string>
+    <string name="group_live_consent_server_body">위치는 내 휴대폰에서 암호화되고 이 라이드 참가자의 휴대폰에서 열립니다. 서버는 위치는 물론 이름, 라이드 이름, 경로도 읽을 수 없습니다. 어떤 계정이 참가했고 언제 출발하고 체크인하고 도착했는지, 휴대폰이 언제 위치를 보냈는지는 알 수 있습니다. 라이더마다 가장 최근 위치만 암호화된 채로 보관합니다. 이동 기록은 남지 않습니다.</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">시도 횟수가 너무 많습니다. %1$d분 기다리세요.</item>
     </plurals>

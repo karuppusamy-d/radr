@@ -9,6 +9,7 @@ Everything goes through one object, `AppContainer.groupRides`, a [`GroupRideRepo
 | Switch | Off by default | What the phone does while it is off |
 |---|---|---|
 | `RIDEHUD_GROUP_RIDES_ENABLED=true` in `local.properties`, or `-PRIDEHUD_GROUP_RIDES_ENABLED=true`, at build time | Yes | The state is `NotAvailable` and nothing is stored or sent. The FOSS build is always like this, because it has no proxy session. Screens hide the feature. |
+| `RIDEHUD_GROUP_POSITIONS_ENABLED=true`, given in the same two ways. It counts only together with the switch above. | Yes | This phone neither asks for live positions nor agrees to them: a ride it creates has none, and it joins a ride that has them without agreeing. Its pages and texts are those of a group ride without positions. It does not change a ride that is already stored with the agreement. See [group-rides-positions.md](group-rides-positions.md#consent). |
 | `RIDES_ENABLED` on the server | Yes | Every request fails with `SwitchedOff`. A running ride is kept and the phone asks again every 10 minutes. |
 
 Leading needs `ProFeature.GROUP_RIDE_LEADING`, which the subscription has and Lifetime Offline does not. Joining needs only an account. The server checks both again.
@@ -70,7 +71,7 @@ All of them can be called from any thread, and everything that changes something
 | Function | Notes |
 |---|---|
 | `preview(link)` | Opens an invite and answers an `Invitation` with the preview, the free places, whether the ride has started and whether it has live positions. Changes nothing. |
-| `join(invitation, name, leaveOtherPhone, agreesToPositions)` | Asks the leader. After `OnOtherPhone`, ask the rider, and then call it again with `leaveOtherPhone = true`: this gives up the place of the other phone. While the request is not confirmed, the same call sends it again with the name of the first time; afterwards the answer is `InThisRide`. |
+| `join(invitation, name, leaveOtherPhone, agreesToPositions)` | Asks the leader. After `OnOtherPhone`, ask the rider, and then call it again with `leaveOtherPhone = true`: this gives up the place of the other phone. While the request is not confirmed, the same call sends it again with the name of the first time, and `agreesToPositions` then stays true only when both calls had it; afterwards the answer is `InThisRide`. |
 | `plan(trip, meetingPoint)` | Plans the shared route on this phone and sends nothing. Answers `Ready` (its ride says with `usesBasicRouter` when the basic planner found the route), `TooLong` or `NotPlanned` with [the planner's answer](group-rides-route.md#planning). Show the route and its meeting point before going on. |
 | `create(planned, rideName, name, agreesToPositions)` | Creates the ride and uploads the route. Without an answer the state is already `InRide` with `isCreated = false`, the phone goes on trying, `retry()` tries at once and `leave()` gives up. A second `create` is `InAnotherRide`. |
 | `accept(number)`, `decline(number)` | For a guest |

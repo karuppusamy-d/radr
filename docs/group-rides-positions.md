@@ -9,9 +9,18 @@ A phone sends its position only when both of these are true:
 - **The ride has live positions.** The leader's phone asks the server for them in `create`, only when the leader agreed, and the server never changes it afterwards.
 - **This rider agreed to live positions for this ride.** `create` and `join` take that as `agreesToPositions`, and it is stored with the ride. It is `false` for every ride that an earlier version stored.
 
-The pages for creating and joining do not mention positions yet, so they pass `false` for everyone. **No phone of a rider sends a position until the consent pages say so and pass `true`.** `GroupRideViewModelTest` proves it through the real pages, and has to change together with their text.
+**What is shown is what is agreed.** The page for creating and the page for joining both have the text about positions and the box for being 18 or older. There is no second choice, because joining is the agreement: a rider who does not want to share does not join. Which text a page shows is one value, `showsPositions` in `CreateDraft` and in `JoinStep.Ready`, and `GroupRideViewModel` passes the same value on as `agreesToPositions`.
 
-A rider who has not agreed, in a ride that has live positions, sends nothing and also gets nothing: the phone throws the records of the others away. `Invitation.hasLivePositions` tells the page for joining which of the two texts to show.
+| `RIDEHUD_GROUP_POSITIONS_ENABLED` | The ride | The page shows | `agreesToPositions` |
+|---|---|---|---|
+| On | A new one | The text about positions | `true`, and the ride has live positions |
+| On | Joined, with live positions | The text about positions | `true` |
+| On | Joined, without them | The text without positions | `false` |
+| Off | Any | The text without positions | `false`, and a new ride has no live positions |
+
+**The lower one counts.** A request that still waits goes out again as it was stored when the rider asks once more. Then the agreement stays only when both pages had the text about positions, so nobody shares under a text they did not see.
+
+A rider who has not agreed, in a ride that has live positions, sends nothing and also gets nothing: the phone throws the records of the others away.
 
 ## Where positions are
 

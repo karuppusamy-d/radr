@@ -265,6 +265,11 @@
     <string name="group_line_both_together">Los dos juntos</string>
     <string name="group_sharing_on">Ubicación compartida</string>
     <string name="group_sharing_no_connection">Ubicación compartida, sin conexión</string>
+    <string name="group_live_consent_what">Tu nombre, tu posición, tu velocidad y tu dirección, y cuándo te unes, sales, avisas, llegas o dejas el viaje. Tú ves lo mismo de quienes también lo comparten.</string>
+    <string name="group_live_consent_time">Solo mientras ruedas con el grupo</string>
+    <string name="group_live_consent_time_body">Empiezas a compartir cuando tocas Empezar a rodar. Dejas de compartir cuando llegas, cuando dejas el viaje o cuando este termina, como máximo 12 horas después de empezar. Un viaje se borra cuando termina.</string>
+    <string name="group_live_consent_server">RideHud no puede leer tu posición</string>
+    <string name="group_live_consent_server_body">Se cifra en tu teléfono y se abre en los teléfonos de las personas de este viaje. El servidor no puede leerla, ni tampoco los nombres, el nombre del viaje o la ruta. Sabe qué cuentas participan, cuándo salen, avisan y llegan, y cuándo un teléfono envía su posición. Guarda solo la más reciente de cada persona, siempre cifrada. No se guarda ningún recorrido.</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Demasiados intentos. Espera %1$d minuto.</item>
         <item quantity="many">Demasiados intentos. Espera %1$d minutos.</item>

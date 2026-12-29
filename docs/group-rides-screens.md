@@ -26,7 +26,7 @@ The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is o
 - **The meeting point** has a line of its own that says how far it is from the rider, asks the leader to check that it is not their home, and has a Change button. The choices are the places of the trip, saved places, and a search in the offline maps. Home is left out of the saved places, and a place that is only where the leader was is never offered.
 - **What is missing** stands where the route would be: maps to download, a meeting point, a place that is only where the leader was, a route that is too long, or no route. The route is planned again by itself when a map has arrived. A route from the basic planner can be shared, with a note that the leader should look it over.
 - **See the route** shows the planned route on the map of the app, only to look at: a pin at the meeting point, the letters of the stops and the destination. The list below it takes the height it needs, at most half of the page, and the map gets the rest. `RideHudApp` hands the map in as `routeMap`, so the pages, their tests and the pictures need none.
-- **The consent** says who sees what and for how long, and that nobody is watching the ride. It does not mention positions, because this phase has none.
+- **The consent** says who sees what and for how long, and that nobody is watching the ride. It mentions positions only when this phone asks for them, see [group-rides-positions.md](group-rides-positions.md#consent).
 - **Without the subscription** a page says that leading needs it, and offers the plans, and the ordinary link to the trip unless the trip ends where the leader was. **Without an account** a page asks the rider to sign in and then comes back to the form. Manage maps comes back to it as well, with everything that was typed.
 - **A refusal** goes back to the form with its reason, also when it comes later and the page is closed. An expired sign-in and a missing subscription have their button there.
 
@@ -101,7 +101,7 @@ The card on the map says that an invite or a form is waiting. During directions 
 
 ## Texts
 
-All texts are in `strings_group.xml` in the 10 languages. They say what the phone knows and never why, and promise no help. `GroupRideTextsTest` fails when an ending or a failure has no sentence of its own, and when an English text mentions positions or help.
+All texts are in `strings_group.xml` in the 10 languages. They say what the phone knows and never why, and promise no help. `GroupRideTextsTest` fails when an ending or a failure has no sentence of its own, when an English text promises help, says why a rider is silent, or mentions positions without being one of the `group_live_` texts, which only riders with live positions see.
 
 ## Tests
 

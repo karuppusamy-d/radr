@@ -265,6 +265,11 @@
     <string name="group_line_both_together">दोनों साथ हैं</string>
     <string name="group_sharing_on">लोकेशन शेयरिंग चालू है</string>
     <string name="group_sharing_no_connection">लोकेशन शेयरिंग चालू है, कनेक्शन नहीं</string>
+    <string name="group_live_consent_what">आपका नाम, आपकी जगह, गति और दिशा, और आप कब जुड़ते, निकलते, चेक-इन करते, पहुँचते या सवारी छोड़ते हैं। जो राइडर यह शेयर करते हैं, उनकी यही जानकारी आपको भी दिखती है।</string>
+    <string name="group_live_consent_time">सिर्फ़ समूह के साथ सवारी के दौरान</string>
+    <string name="group_live_consent_time_body">जब आप सवारी पर निकलें पर टैप करते हैं, तब शेयरिंग शुरू होती है। आपके पहुँचने, सवारी छोड़ने या सवारी समाप्त होने पर यह बंद हो जाती है, यानी सवारी शुरू होने के ज़्यादा से ज़्यादा 12 घंटे बाद। समाप्त होने पर सवारी हटा दी जाती है।</string>
+    <string name="group_live_consent_server">RideHud आपकी जगह नहीं पढ़ सकता</string>
+    <string name="group_live_consent_server_body">यह आपके फ़ोन पर एन्क्रिप्ट होती है और इस सवारी में शामिल लोगों के फ़ोन पर खुलती है। सर्वर न इसे पढ़ सकता है, न नाम, सवारी का नाम या रूट। वह जानता है कि कौन से खाते सवारी में हैं, वे कब निकले, चेक-इन किया और पहुँचे, और किसी फ़ोन ने अपनी जगह कब भेजी। वह हर राइडर की सिर्फ़ सबसे नई जगह रखता है, वह भी एन्क्रिप्ट की हुई। कोई ट्रैक नहीं रखा जाता।</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
         <item quantity="other">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>

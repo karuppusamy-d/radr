@@ -265,6 +265,11 @@
     <string name="group_line_both_together">Tous les deux ensemble</string>
     <string name="group_sharing_on">Partage de position activé</string>
     <string name="group_sharing_no_connection">Partage de position activé, pas de connexion</string>
+    <string name="group_live_consent_what">Votre nom, votre position, votre vitesse et votre direction, et quand vous rejoignez la sortie, partez, vous signalez, arrivez ou la quittez. Vous voyez la même chose de chaque participant qui partage aussi.</string>
+    <string name="group_live_consent_time">Seulement pendant que vous roulez avec le groupe</string>
+    <string name="group_live_consent_time_body">Le partage commence quand vous touchez Prendre la route. Il s\'arrête quand vous arrivez, quand vous quittez la sortie ou quand elle se termine, au plus tard 12 heures après son départ. Une sortie est supprimée quand elle se termine.</string>
+    <string name="group_live_consent_server">RideHud ne peut pas lire votre position</string>
+    <string name="group_live_consent_server_body">Elle est chiffrée sur votre téléphone et déchiffrée sur ceux des participants à cette sortie. Le serveur ne peut lire ni la position, ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent, quand ils partent, se signalent et arrivent, et quand un téléphone envoie sa position. Il ne garde que la plus récente de chacun, toujours chiffrée. Aucun tracé n\'est conservé.</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Trop d\'essais. Attendez %1$d minute.</item>
         <item quantity="many">Trop d\'essais. Attendez %1$d minutes.</item>

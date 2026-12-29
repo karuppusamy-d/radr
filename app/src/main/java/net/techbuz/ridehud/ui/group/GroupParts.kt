@@ -192,20 +192,28 @@ internal fun NameField(label: String, name: String, onName: (String) -> Unit, en
     )
 }
 
-// Who sees what, for how long, and that nobody watches. The same before creating and before asking.
+// Who sees what, for how long, and that nobody watches. The same before creating and before asking. [showsPositions] has to be the value that the ride gets.
 @Composable
-internal fun Consent(isLeader: Boolean, isAdult: Boolean, onAdult: (Boolean) -> Unit, enabled: Boolean) {
+internal fun Consent(isLeader: Boolean, showsPositions: Boolean, isAdult: Boolean, onAdult: (Boolean) -> Unit, enabled: Boolean) {
     SectionHeading(stringResource(R.string.group_consent_title))
     SurfaceGroup {
         RideHudListItem(
             title = stringResource(if (isLeader) R.string.group_consent_who_leader else R.string.group_consent_who_rider),
-            subtitle = stringResource(R.string.group_consent_what),
+            subtitle = stringResource(if (showsPositions) R.string.group_live_consent_what else R.string.group_consent_what),
             leadingIcon = RideHudIcons.Eye,
         )
         GroupDivider()
-        RideHudListItem(title = stringResource(R.string.group_consent_time), subtitle = stringResource(R.string.group_consent_time_body), leadingIcon = RideHudIcons.Clock)
+        RideHudListItem(
+            title = stringResource(if (showsPositions) R.string.group_live_consent_time else R.string.group_consent_time),
+            subtitle = stringResource(if (showsPositions) R.string.group_live_consent_time_body else R.string.group_consent_time_body),
+            leadingIcon = RideHudIcons.Clock,
+        )
         GroupDivider()
-        RideHudListItem(title = stringResource(R.string.group_consent_server), subtitle = stringResource(R.string.group_consent_server_body), leadingIcon = RideHudIcons.Lock)
+        RideHudListItem(
+            title = stringResource(if (showsPositions) R.string.group_live_consent_server else R.string.group_consent_server),
+            subtitle = stringResource(if (showsPositions) R.string.group_live_consent_server_body else R.string.group_consent_server_body),
+            leadingIcon = RideHudIcons.Lock,
+        )
     }
     GroupNote(stringResource(R.string.group_not_a_safety_service), RideHudIcons.Alert, isWarning = true, isFixed = true)
     SurfaceGroup {

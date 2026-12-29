@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.GroupRideState
-import net.techbuz.ridehud.data.group.Invitation
 import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -31,14 +30,15 @@ internal fun JoinRideScreen(draft: JoinDraft, phone: GroupPhone, actions: GroupA
         when (val step = draft.step) {
             JoinStep.Loading -> SurfaceGroup { GroupProgress(stringResource(R.string.group_join_opening)) }
             is JoinStep.Failed -> CannotJoin(step.why, actions)
-            is JoinStep.Ready -> Invited(draft, step.invitation, phone, actions)
+            is JoinStep.Ready -> Invited(draft, step, phone, actions)
         }
     }
 }
 
 @Composable
-private fun Invited(draft: JoinDraft, invitation: Invitation, phone: GroupPhone, actions: GroupActions) {
+private fun Invited(draft: JoinDraft, step: JoinStep.Ready, phone: GroupPhone, actions: GroupActions) {
     val context = LocalContext.current
+    val invitation = step.invitation
     val preview = invitation.preview
     SurfaceGroup {
         RideHudListItem(
@@ -54,7 +54,7 @@ private fun Invited(draft: JoinDraft, invitation: Invitation, phone: GroupPhone,
         )
     }
     NameField(stringResource(R.string.group_your_name), draft.riderName, actions.onRiderName, !draft.isAsking, last = true)
-    Consent(isLeader = false, draft.isAdult, actions.onAdult, !draft.isAsking)
+    Consent(isLeader = false, step.showsPositions, draft.isAdult, actions.onAdult, !draft.isAsking)
     val isElsewhere = draft.failure is RideFailure.OnOtherPhone
     when (val why = draft.failure) {
         null -> Unit

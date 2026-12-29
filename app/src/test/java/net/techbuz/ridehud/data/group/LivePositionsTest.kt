@@ -128,6 +128,37 @@ class LivePositionsTest {
     }
 
     @Test
+    fun theAgreementLastsWhileTheRequestWaits() = positionTest {
+        val link = nila.lead()
+        ravi.ask(link)
+        ravi.restart()
+        assertEquals(true, ravi.stored()?.agreesToPositions)
+        nila.rides.accept(1).isDone()
+        nila.rides.start().isDone()
+        ravi.ride()
+        assertTrue(ravi.positions.send(positionAt(900)))
+    }
+
+    // The same request goes out again, but it counts what every page has said.
+    @Test
+    fun askingAgainCanOnlyTakeTheAgreementBack() = positionTest {
+        val link = nila.lead()
+        val invitation = (ravi.rides.preview(link) as RideResult.Done).value
+        for ((first, second) in listOf(true to false, false to true, false to false, true to true)) {
+            val phone = party.phone("Guest$first$second")
+            phone.loseSignal()
+            phone.rides.join(invitation, phone.name, agreesToPositions = first)
+            assertEquals(first, phone.stored()?.agreesToPositions)
+            val request = phone.stored()?.outbox?.single()
+            phone.rides.join(invitation, phone.name, agreesToPositions = second)
+            assertEquals("$first, then $second", first && second, phone.stored()?.agreesToPositions)
+            assertEquals("the same bytes", request, phone.stored()?.outbox?.single())
+            phone.restart()
+            assertEquals(first && second, phone.stored()?.agreesToPositions)
+        }
+    }
+
+    @Test
     fun nothingIsSentBeforeTheRiderHasStarted() = positionTest {
         nila.lead()
         nila.letIn(ravi)

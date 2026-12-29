@@ -39,6 +39,12 @@ val groupRidesEnabled: Boolean = (
         ?: localProps.getProperty("RIDEHUD_GROUP_RIDES_ENABLED", "")
     ).trim() == "true"
 
+// Whether this phone asks for live positions and agrees to them. Of its own, because group rides can go out before them, and nothing without group rides.
+val groupPositionsEnabled: Boolean = groupRidesEnabled && (
+    providers.gradleProperty("RIDEHUD_GROUP_POSITIONS_ENABLED").orNull
+        ?: localProps.getProperty("RIDEHUD_GROUP_POSITIONS_ENABLED", "")
+    ).trim() == "true"
+
 // One place for the host of an invite: the links the app makes and the ones it opens can then never differ.
 val rideInviteHost: String = providers.fileContents(layout.projectDirectory.file("src/main/java/net/techbuz/ridehud/data/group/RideInvite.kt")).asText.get()
     .let { Regex("""const val HOST = "([a-z0-9.-]+)"""").find(it)?.groupValues?.get(1) ?: error("RideInvite.HOST was not found") }
@@ -72,6 +78,7 @@ android {
         buildConfigField("String", "FIREBASE_GOOGLE_WEB_CLIENT_ID", "\"${firebaseGoogleWebClientId.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_AUTH_DOMAIN", "\"${firebaseAuthDomain.replace("\"", "\\\"")}\"")
         buildConfigField("boolean", "GROUP_RIDES_ENABLED", "$groupRidesEnabled")
+        buildConfigField("boolean", "GROUP_POSITIONS_ENABLED", "$groupPositionsEnabled")
         manifestPlaceholders["firebaseAuthHost"] = firebaseAuthDomain
         manifestPlaceholders["rideInviteHost"] = rideInviteHost
         ndk {

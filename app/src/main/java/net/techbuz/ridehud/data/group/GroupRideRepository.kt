@@ -181,6 +181,8 @@ internal class GroupRideRepository(
     // [agreesToPositions] only when the rider was told that the others see where they are. Without it this phone never says so, whatever ride it is.
     suspend fun join(invitation: Invitation, name: String, leaveOtherPhone: Boolean = false, agreesToPositions: Boolean = false): RideResult<Unit> = starting(
         again = { ride ->
+            // The stored request goes out as it is, but the rider agreed only to what every page said.
+            if (ride.id == invitation.invite.rideId && !agreesToPositions) change(ride.place) { it.copy(ride = it.ride.copy(agreesToPositions = false)) }
             val request = waiting(ride.place) { it.kind == RideCommand.Kind.JOIN }
             when {
                 ride.id != invitation.invite.rideId -> RideFailure.InAnotherRide

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.techbuz.ridehud.BuildConfig
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.ProFeature
 import net.techbuz.ridehud.data.group.GroupLive
@@ -68,6 +69,8 @@ class GroupRideViewModel internal constructor(
     installedMaps: Flow<Any?>,
     private val accountName: suspend () -> String?,
     private val places: GroupPlaces,
+    // Whether this build asks for live positions and agrees to them.
+    private val asksForPositions: Boolean = false,
     // Goes on while the phone sleeps.
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
@@ -367,7 +370,7 @@ class GroupRideViewModel internal constructor(
             return
         }
         _ui.update {
-            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint))
+            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint, showsPositions = asksForPositions))
         }
         plan()
         viewModelScope.launch {
@@ -437,13 +440,12 @@ class GroupRideViewModel internal constructor(
         plan()
     }
 
-    // The pages do not say yet that the others see where a rider is, so nobody has agreed to that.
     fun create() {
         val draft = _ui.value.create ?: return
         val ready = (draft.plan as? RidePlan.Ready)?.takeIf { draft.canCreate } ?: return
         changeCreate { it.copy(isCreating = true, failure = null) }
         viewModelScope.launch {
-            val result = rides.create(ready.ride, draft.rideName, draft.riderName, agreesToPositions = false)
+            val result = rides.create(ready.ride, draft.rideName, draft.riderName, agreesToPositions = draft.showsPositions)
             // Once the ride is stored, its own state says how it goes on.
             if (result is RideResult.Failed && rides.state.value is GroupRideState.None && _ui.value.create?.isCreating == true) {
                 changeCreate { it.refused(result.why) }
@@ -482,7 +484,7 @@ class GroupRideViewModel internal constructor(
                 answer is RideResult.Failed -> changeJoin { it.copy(step = JoinStep.Failed(answer.why)) }
                 ride is GroupRideState.InRide || ride is GroupRideState.Asked -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.InAnotherRide)) }
                 answer is RideResult.Done && answer.value.freePlaces <= 0 -> changeJoin { it.copy(step = JoinStep.Failed(RideFailure.RideFull)) }
-                answer is RideResult.Done -> changeJoin { it.copy(step = JoinStep.Ready(answer.value)) }
+                answer is RideResult.Done -> changeJoin { it.copy(step = JoinStep.Ready(answer.value, showsPositions = asksForPositions && answer.value.hasLivePositions)) }
             }
         }
     }
@@ -491,10 +493,10 @@ class GroupRideViewModel internal constructor(
 
     fun askToJoin(leaveOtherPhone: Boolean = false) {
         val draft = _ui.value.join ?: return
-        val invitation = (draft.step as? JoinStep.Ready)?.invitation?.takeIf { draft.canAsk } ?: return
+        val step = (draft.step as? JoinStep.Ready)?.takeIf { draft.canAsk } ?: return
         changeJoin { it.copy(isAsking = true, failure = null) }
         viewModelScope.launch {
-            val why = (rides.join(invitation, draft.riderName, leaveOtherPhone, agreesToPositions = false) as? RideResult.Failed)?.why ?: return@launch
+            val why = (rides.join(step.invitation, draft.riderName, leaveOtherPhone, agreesToPositions = step.showsPositions) as? RideResult.Failed)?.why ?: return@launch
             if (rides.state.value !is GroupRideState.None) return@launch
             // Another invite may have been opened since.
             if (_ui.value.join?.run { isAsking && this.link == draft.link } != true) return@launch
@@ -639,6 +641,7 @@ class GroupRideViewModel internal constructor(
                     installedMaps = container.installedRegions.regions,
                     accountName = { container.account.state.first().displayName },
                     places = AppPlaces(container),
+                    asksForPositions = BuildConfig.GROUP_POSITIONS_ENABLED,
                 )
             }
         }

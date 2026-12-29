@@ -164,6 +164,32 @@ class GroupRideScreensTest {
         assertEquals(listOf("create"), calls)
     }
 
+    private val withPositions = listOf(
+        "Your name, position, speed and direction", "Only while you ride with the group", "Sharing starts when you tap Start riding", "RideHud cannot read your position", "when a phone sends its position",
+    )
+    private val withoutPositions = listOf("Your name, that you joined", "Only for this ride", "A ride ends 12 hours after its start", "Encrypted", "RideHud's server cannot read the names")
+
+    // The pages have nothing but the draft, and the same value of it goes to the ride. GroupRideViewModelTest has the other half.
+    @Test
+    fun bothPagesSayWhatTheRiderAgreesTo() {
+        show(GroupSamples.none)
+        for (showsPositions in listOf(false, true)) {
+            val pages = listOf(
+                GroupSamples.none.copy(create = GroupSamples.create.copy(showsPositions = showsPositions)),
+                GroupSamples.none.copy(join = GroupSamples.join.copy(step = JoinStep.Ready(GroupSamples.invitation(hasLivePositions = true), showsPositions))),
+            )
+            for (page in pages) {
+                ui = page
+                compose.waitForIdle()
+                val shown = if (showsPositions) withPositions else withoutPositions
+                assertEquals("${page.screen} $showsPositions", shown, (withPositions + withoutPositions).filter(::isShown))
+                assertTrue(isShown("Nobody is watching the ride for you"))
+                assertTrue(isShown("I am 18 or older"))
+                assertTrue(isShown(if (page.create == null) "Riders in this ride see you" else "Riders you let in see you"))
+            }
+        }
+    }
+
     // Regroup stops
 
     @Test
