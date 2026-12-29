@@ -1,6 +1,6 @@
 # Group rides: server interface
 
-This page is the contract between the phone and the group rides part of the [backend proxy](backend-proxy.md). It describes what [the plan](group-rides-plan.md) calls pull request 1: everything except position records. The code is [`ride-room.ts`](../backend/worker/src/ride-room.ts) (one Durable Object per ride), [`handlers/rides.ts`](../backend/worker/src/handlers/rides.ts) (requests, limits, errors) and their tests in [`rides.test.ts`](../backend/worker/test/rides.test.ts).
+This page is the contract between the phone and the group rides part of the [backend proxy](backend-proxy.md). It describes what [the plan](group-rides-plan.md) calls pull requests 1 and 6. The code is [`ride-room.ts`](../backend/worker/src/ride-room.ts) (one Durable Object per ride), [`handlers/rides.ts`](../backend/worker/src/handlers/rides.ts) (requests, limits, errors) and their tests in [`rides.test.ts`](../backend/worker/test/rides.test.ts).
 
 ## The switch
 
@@ -70,7 +70,7 @@ What an account may do depends on its place. An account without one, or with one
 Creates a ride. Needs the subscription; Lifetime does not cover it.
 
 ```json
-{ "id": "<ride ID>", "joinTokenHash": "<SHA-256 of the join token>", "preview": "<encrypted>" }
+{ "id": "<ride ID>", "joinTokenHash": "<SHA-256 of the join token>", "preview": "<encrypted>", "livePositions": true }
 ```
 
 Answers 201 for a new ride and 200 for a repeat by the same account:
@@ -83,7 +83,7 @@ A repeat returns the ride as it is now and changes nothing in it, also when the 
 
 Errors: 403 `SUBSCRIPTION_REQUIRED`; 503 `BILLING_UNAVAILABLE`; 429 `RIDE_QUOTA_EXCEEDED` with `Retry-After` until the next day; 409 `RIDE_EXISTS` when the ID belongs to another account, or its creator has left.
 
-`livePositions` says whether the ride has live positions, and is fixed when the ride is created. It is always `false` for now.
+`livePositions` says whether the ride has [live positions](#position-records). It is `false` when it is left out, and is fixed when the ride is created, because every rider agreed to one or the other. A repeat with another value changes nothing.
 
 ### `GET /v1/rides/:id/preview`
 
@@ -184,9 +184,9 @@ No body. Leaves the ride or cancels a request. If the leader leaves, the sweep b
 
 `GET /v1/rides/:id/live` with a WebSocket upgrade, for riders in the ride and for waiting guests. Without `Upgrade: websocket` it answers 426 `UPGRADE_REQUIRED`. Errors before the upgrade are ordinary HTTP answers, for example 404 when the ride is gone and 403 `RIDE_REMOVED`, so a phone that was offline learns it there.
 
-**The phone sends** the text `ping` at least every 5 minutes, and gets the text `pong`. This is how the server knows that a leader is still there: a socket can look open long after a phone lost its signal, and WebSocket pings are not visible to the server code. A leader who has sent nothing for 15 minutes counts as not connected, and the time runs from the last sign of life, also when the dead connection closes later. A connection that closes earlier counts until it closes. Any other message, text or binary, closes the connection with 1003. Position records will be the binary messages.
+**The phone sends** the text `ping` at least every 5 minutes, and gets the text `pong`. This is how the server knows that a leader is still there: a socket can look open long after a phone lost its signal, and WebSocket pings are not visible to the server code. A leader who has sent nothing for 15 minutes counts as not connected, and the time runs from the last sign of life, also when the dead connection closes later. A connection that closes earlier counts until it closes. In a ride with live positions the phone also sends [position records](#position-records), and each one is a sign of life like a `ping`. Any other message, text or binary, closes the connection with 1003.
 
-**The server sends** JSON texts with a `type`. Ignore unknown types and unknown fields.
+**The server sends** JSON texts with a `type`, and the position records of the other riders as binary messages. Ignore unknown types and unknown fields.
 
 ### `hello`
 
@@ -222,6 +222,7 @@ For a rider in the ride:
 - `keys` has this member's own boxes, oldest first. A rider who joined later has only those from their first key on. The creator has no box for key 0, which their phone made.
 - `routeVersion` is 0 until there is a route. A higher number than the stored one means: get the route.
 - `items` leaves out check-ins from before this member's first key, which they could not open. Such a rider sees a check-in once its owner sends it again.
+- `positions` is there only in a ride with live positions. It has the newest [record](#position-records) of every other rider in the ride, in base64url, for example `"positions": ["AQED..."]`. It leaves out records from before this member's first key.
 - `leaderAwaySinceMs` is `null` while the leader counts as connected. Offer to take over 15 minutes after it, once the ride has started. **`null` can be out of date:** the room has no timers, so a leader who just goes silent causes no event until some request makes the room notice; then every connected rider gets `state`. So let a stopped rider try to take over at any time during the ride, and if it is too early, show the time from the 409 `LEADER_PRESENT`. If that is `null` too, the server heard from the leader less than 15 minutes ago, so say that the leader is still connected.
 
 ### Other events
@@ -233,6 +234,22 @@ For a rider in the ride:
 | `{ "type": "item", "kind": "regroup", "key": 1, "data": "..." }` | An item is new or changed, with `member` for a check-in. The sender gets it too. |
 | `{ "type": "route", "version": 2 }` | The leader uploaded another route |
 | `{ "type": "state", "ride": { ... } }` | The ride started, or the leader connected, disconnected or changed, or the room noticed that the leader has gone silent or is back. `ride` has the form shown above. |
+
+### Position records
+
+Binary messages of 79 bytes, in both directions, with the same bytes. [group-rides-encryption.md](group-rides-encryption.md#position-records) gives the format. The server reads only the header: format version, key number, member number and time. It cannot check who wrote a record, so every phone checks the tag.
+
+A record goes to everyone else in the ride at once. The sender does not get it back. The server closes the connection with 1003 when the ride has no live positions, or the message has another length, another version or another member's number.
+
+It drops a record **without an answer** when:
+
+- the sender is `joined`, so has not reported `started` yet. After `arrived` records still count, because the last one says so.
+- it is not newer than the last one of this member, by the time in the header
+- its time is more than 60 seconds ahead of the server's
+- its key number is lower than in the last one of this member, or higher than the ride's. An older key than the ride's is fine until then, because a phone may not have opened the new box yet.
+- the phone sends too fast: one record every 3 seconds, and up to 5 at once, so that records which waited in a weak signal pass together. Records that are dropped count too. A phone that is a minute ahead of this, after about 20 in a row, is cut off with 1003.
+
+The server keeps only the newest record of each member, until the rider leaves or is removed, or the ride ends.
 
 ### Close codes
 
@@ -256,11 +273,12 @@ Act on the close message when it arrives (`onClosing` in OkHttp) and close from 
 
 ## What the server keeps
 
-Until the ride ends: the account hash, number, role, state and times of each member, the hash of the join token, and the encrypted preview, requests, key boxes, items and route. Nothing about a ride is written anywhere else, except two counters per account (requests this minute, new rides today). Logs show the path as `/v1/rides/:id/...` and never the ride ID, a token, a member number or a body. As for every request, they hold the first 8 characters of the account hash.
+Until the ride ends: the account hash, number, role, state and times of each member, the hash of the join token, and the encrypted preview, requests, key boxes, items, route and newest position record of each member. Nothing about a ride is written anywhere else, except two counters per account (requests this minute, new rides today). Logs show the path as `/v1/rides/:id/...` and never the ride ID, a token, a member number or a body. As for every request, they hold the first 8 characters of the account hash.
 
 ## How the room works
 
 - All commands read, check and write in one synchronous step, so two requests cannot get between each other.
+- The newest position record of a member is kept with the connection, which survives hibernation, and goes into storage when the connection ends or another phone takes over. A server update that drops all connections without notice loses it, and the phone's next record replaces it.
 - The room has no timers. Connections use WebSocket hibernation, `ping` is answered without waking the room, and one alarm covers the next expiry.
 - When a server update drops all connections without notice, the leader counts as away from the moment the room notices, not from their last connection.
 - Requests from the Worker to the room carry only the account hash, never the caller's headers.

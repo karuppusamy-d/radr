@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { base64UrlEncodeBytes } from "./crypto.js";
 import { MAX_RIDE_NUMBER, type Env } from "./types.js";
 
 const MAX_RIDERS = 20;
@@ -7,6 +8,15 @@ const MAX_REQUESTS_PER_ACCOUNT = 10;
 const LOBBY_MS = 7 * 86_400_000;
 const RIDING_MS = 12 * 3_600_000;
 const TAKEOVER_MS = 15 * 60_000;
+
+// Format version (1), key number (1), member number (1) and time in seconds (4), then what the server cannot read.
+const POSITION_BYTES = 79;
+const POSITION_VERSION = 1;
+const MAX_POSITION_AHEAD_MS = 60_000;
+const POSITION_EVERY_MS = 3000;
+// Records that waited in a weak signal arrive together, and the last of them is the one that counts.
+const POSITION_BURST_MS = 5 * POSITION_EVERY_MS;
+const POSITION_FLOOD_MS = 60_000;
 
 const CLOSE_LEFT = 1000;
 const CLOSE_UNSUPPORTED = 1003;
@@ -74,7 +84,11 @@ interface KeyBox {
 
 interface Attachment {
   number: number;
-  connectedAt: number;
+  heardAt: number;
+  // Each position record moves this 3 s on, so it runs ahead of the clock when a phone sends too many.
+  paidUntil: number;
+  // Lost with the connection, so it goes into storage before that.
+  position?: Uint8Array;
 }
 
 export type MemberAction =
@@ -105,6 +119,7 @@ function refuse(code: RideErrorCode, details?: RideRefusal["details"]): never {
 }
 
 const isActive = (m: Member) => m.state === "joined" || m.state === "started" || m.state === "arrived";
+const isSharing = (m: Member) => m.state === "started" || m.state === "arrived";
 const isPending = (m: Member) => m.state === "pending";
 const activeOf = (ride: Ride) => ride.members.filter(isActive);
 const leaderOf = (ride: Ride) => ride.members.find((m) => m.role === "leader")!;
@@ -149,6 +164,11 @@ function memberView(m: Member) {
   };
 }
 
+function positionHeader(record: Uint8Array) {
+  const view = new DataView(record.buffer, record.byteOffset, record.byteLength);
+  return { key: view.getUint8(1), member: view.getUint8(2), timeMs: view.getUint32(3) * 1000 };
+}
+
 function putSharedItems(ride: Ride, key: number, items: SharedItems): Item[] {
   const added = Object.entries(items).map(([kind, data]) => ({ kind: kind as SharedKind, key, data }));
   ride.items = [...ride.items.filter((old) => !added.some((item) => item.kind === old.kind)), ...added];
@@ -168,7 +188,9 @@ export class RideRoom extends DurableObject<Env> {
     return this.answer(() => this.createdBy(subject));
   }
 
-  create(subject: string, tokenHash: Uint8Array, preview: string): Promise<RideAnswer<{ created: boolean; ride: RideView }>> {
+  create(
+    subject: string, tokenHash: Uint8Array, preview: string, livePositions: boolean
+  ): Promise<RideAnswer<{ created: boolean; ride: RideView }>> {
     return this.answer(async () => {
       const stored = this.stored();
       if (stored && stored.expiresAt <= Date.now()) await this.end();
@@ -177,7 +199,7 @@ export class RideRoom extends DurableObject<Env> {
 
       const now = Date.now();
       const ride: Ride = {
-        state: "lobby", livePositions: false, tokenHash, preview, key: 0,
+        state: "lobby", livePositions, tokenHash, preview, key: 0,
         members: [{ number: 0, subject, role: "leader", state: "joined", askedAt: now, joinedAt: now }],
         items: [], routeVersion: 0, startedAt: null, expiresAt: now + LOBBY_MS, leaderAwaySince: now,
       };
@@ -402,9 +424,10 @@ export class RideRoom extends DurableObject<Env> {
       const ride = this.load();
       const member = placeInRide(ride, subject);
       const { 0: client, 1: server } = new WebSocketPair();
+      this.storePosition(member.number);
       this.drop(member.number, CLOSE_REPLACED, "opened on another phone");
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ number: member.number, connectedAt: Date.now() } satisfies Attachment);
+      server.serializeAttachment({ number: member.number, heardAt: Date.now(), paidUntil: 0 } satisfies Attachment);
       this.sendHello(ride, member);
       if (member.role === "leader") this.broadcastState(ride, member.number);
       return client;
@@ -413,10 +436,29 @@ export class RideRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: opened.value });
   }
 
-  override webSocketMessage(ws: WebSocket): void {
-    // Position records are not accepted yet, and "ping" never gets here.
-    ws.close(CLOSE_UNSUPPORTED, "unsupported message");
-    this.disconnected(ws);
+  // Only position records. "ping" never gets here.
+  override webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    // Closed here already, and this was still on its way.
+    if (!attachment) return;
+    const now = Date.now();
+    attachment.heardAt = now;
+    attachment.paidUntil = Math.max(attachment.paidUntil, now) + POSITION_EVERY_MS;
+    ws.serializeAttachment(attachment);
+
+    const record = typeof message === "string" ? null : new Uint8Array(message);
+    const ride = this.current();
+    if (!ride) return;
+    if (!ride.livePositions || record?.byteLength !== POSITION_BYTES || record[0] !== POSITION_VERSION ||
+        record[2] !== attachment.number || attachment.paidUntil - now > POSITION_FLOOD_MS) {
+      ws.close(CLOSE_UNSUPPORTED, "unsupported message");
+      this.disconnected(ws);
+      return;
+    }
+    if (attachment.paidUntil - now <= POSITION_BURST_MS && this.isNews(ride, record, now)) {
+      ws.serializeAttachment({ ...attachment, position: record } satisfies Attachment);
+      this.broadcastPosition(ride, attachment.number, record);
+    }
   }
 
   override webSocketClose(ws: WebSocket): void {
@@ -483,6 +525,32 @@ export class RideRoom extends DurableObject<Env> {
     return this.rideView(ride);
   }
 
+  // What does not count is dropped without a word: a phone can be a little early, late or behind on the key.
+  private isNews(ride: Ride, record: Uint8Array, now: number): boolean {
+    const { key, member, timeMs } = positionHeader(record);
+    const rider = ride.members.find((m) => m.number === member);
+    if (!rider || !isSharing(rider)) return false;
+    if (key > ride.key || timeMs > now + MAX_POSITION_AHEAD_MS) return false;
+    const last = this.positionOf(member);
+    if (!last) return true;
+    const before = positionHeader(last);
+    return timeMs > before.timeMs && key >= before.key;
+  }
+
+  // The newest record of a member. The one with the connection is never older than the stored one.
+  private positionOf(number: number): Uint8Array | undefined {
+    return this.livePositionOf(number) ?? this.ctx.storage.kv.get<Uint8Array>(`position:${number}`);
+  }
+
+  private livePositionOf(number: number): Uint8Array | undefined {
+    return this.sockets(number).map((ws) => (ws.deserializeAttachment() as Attachment).position).find((p) => p !== undefined);
+  }
+
+  private storePosition(number: number): void {
+    const position = this.livePositionOf(number);
+    if (position) this.ctx.storage.kv.put(`position:${number}`, position);
+  }
+
   private accept(ride: Ride, member: Member, { key, box, items }: MemberAction & { action: "accept" }): void {
     if (activeOf(ride).length >= MAX_RIDERS) refuse("RIDE_FULL");
     if (key !== ride.key) refuse("KEY_MISMATCH", { key: ride.key });
@@ -529,6 +597,7 @@ export class RideRoom extends DurableObject<Env> {
     member.request = undefined;
     ride.items = ride.items.filter((i) => i.member !== member.number);
     this.ctx.storage.kv.delete(`boxes:${member.number}`);
+    this.ctx.storage.kv.delete(`position:${member.number}`);
   }
 
   private checkTakeover(ride: Ride, caller: Member): void {
@@ -603,6 +672,7 @@ export class RideRoom extends DurableObject<Env> {
     const wasLeader = ride && leaderOf(ride).number === attachment.number;
     // Read while the socket still counts, so that the end of a long silence does not start the time again.
     if (wasLeader) this.leaderAwaySince(ride);
+    this.storePosition(attachment.number);
     ws.serializeAttachment(null);
     if (wasLeader) this.broadcastState(ride);
   }
@@ -610,7 +680,7 @@ export class RideRoom extends DurableObject<Env> {
   // When the member's open connection last showed a sign of life, or null without one.
   private heardAt(number: number): number | null {
     const times = this.sockets(number).map((ws) => Math.max(
-      (ws.deserializeAttachment() as Attachment).connectedAt,
+      (ws.deserializeAttachment() as Attachment).heardAt,
       this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0
     ));
     return times.length ? Math.max(...times) : null;
@@ -653,16 +723,35 @@ export class RideRoom extends DurableObject<Env> {
         .map(memberView),
       keys,
       items: ride.items.filter((i) => i.key >= firstKey),
+      ...(ride.livePositions ? { positions: this.positionsFor(ride, number, firstKey) } : {}),
     });
   }
 
+  private positionsFor(ride: Ride, number: number, firstKey: number): string[] {
+    return activeOf(ride)
+      .filter((m) => m.number !== number)
+      .map((m) => this.positionOf(m.number))
+      .filter((position) => position !== undefined && positionHeader(position).key >= firstKey)
+      .map((position) => base64UrlEncodeBytes(position!));
+  }
+
+  private broadcastPosition(ride: Ride, from: number, record: Uint8Array): void {
+    const riders = new Set(activeOf(ride).map((m) => m.number));
+    riders.delete(from);
+    for (const ws of this.sockets()) {
+      if (riders.has((ws.deserializeAttachment() as Attachment).number)) this.sendTo(ws, record);
+    }
+  }
+
   private send(number: number, event: object): void {
-    for (const ws of this.sockets(number)) {
-      try {
-        ws.send(JSON.stringify(event));
-      } catch {
-        // The connection broke before its close event arrived. The phone gets a new hello when it reconnects.
-      }
+    for (const ws of this.sockets(number)) this.sendTo(ws, JSON.stringify(event));
+  }
+
+  private sendTo(ws: WebSocket, message: string | Uint8Array): void {
+    try {
+      ws.send(message);
+    } catch {
+      // The connection broke before its close event arrived. The phone gets a new hello when it reconnects.
     }
   }
 
