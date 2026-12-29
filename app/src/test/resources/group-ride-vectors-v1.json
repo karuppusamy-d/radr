@@ -88,6 +88,47 @@
       "sealed": "jv33wOkrrHn4gviB9M2J5oCa0XAx6uijGe7Ic4dKDGcCqnkJrzLbZli47nam4Oze0fXzJKarHA"
     }
   ],
+  "positionKeys": [
+    "QM1yWpTEZRl8EyGzOx1lFsC3zEa1v7GvSNSBS-oi7Tw",
+    "3c4Bucj4LUnGomQUL_nNTbXMNtGmLYvCW563ISKV9Yg",
+    "DugopqBn7q-O7T6m1y0o96aoZMkz9yUhHwopScIH7Do"
+  ],
+  "positions": [
+    {
+      "key": 1,
+      "member": 3,
+      "atSeconds": 1798417849,
+      "latitude": 10.5823917,
+      "longitude": 76.9345621,
+      "alongMeters": 12345,
+      "offLineMeters": 7,
+      "revision": 1,
+      "speedKmh": 62,
+      "headingDegrees": 90.0,
+      "accuracyMeters": 5,
+      "flags": 1,
+      "fixAgeSeconds": 1,
+      "content": "Bk6-rS3bSFUAADA5AAcAAT5ABQEAAQAAAAAAAAAAAAA",
+      "record": "AQEDazGtud63k9PKvnmDqFnw35coduM6hycZJ_D6a28rCLiHBS_f0RjTzawbLEmKy5doXHNOSKu3asmD7Su0kYUxallud6ejFB5-ci0LCg"
+    },
+    {
+      "key": 2,
+      "member": 0,
+      "atSeconds": 4294967295,
+      "latitude": -54.8019121,
+      "longitude": -179.9999999,
+      "alongMeters": 2147483647,
+      "offLineMeters": 65535,
+      "revision": 65535,
+      "speedKmh": 255,
+      "headingDegrees": 358.59375,
+      "accuracyMeters": 255,
+      "flags": 14,
+      "fixAgeSeconds": 65535,
+      "content": "31XkT5S2LgF______________w7__wAAAAAAAAAAAAA",
+      "record": "AQIA_____w4qKWeMRFO68bt5IDbEnhHYGUbQD2VIzY-Hx05b2pTmfdFeVCOv_GDbXVWukAxe0UnLMTV-tJaVu6hLk7aUqK3lrWjBkIYOyw"
+    }
+  ],
   "route": {
     "content": "cm91dGUgcGFja2FnZQ",
     "sealed": "F3XmsPguVW-vZCyCja0nKdu1LTl7ma32dUPDthOyaOSopnyflDt6dtm8JDZKXnVECVB5MzI"

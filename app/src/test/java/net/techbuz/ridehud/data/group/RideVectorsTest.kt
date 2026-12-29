@@ -6,6 +6,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,6 +44,7 @@ class RideVectorsTest {
         assertEquals(vectors.text("joinTokenHash"), Base64Url.encode(invite.joinTokenHash))
         assertEquals(texts("boxKeys"), rideKeys.map { derived(it, RideKeyUse.BOX_KEY) })
         assertEquals(texts("itemKeys"), rideKeys.map { derived(it, RideKeyUse.ITEM_KEY) })
+        assertEquals(texts("positionKeys"), rideKeys.map { derived(it, RideKeyUse.POSITION_KEY) })
         assertEquals(vectors.text("riderPublicKey"), Base64Url.encode(rider.publicKey.toByteArray()))
         assertEquals(vectors.text("leaderPublicKey"), Base64Url.encode(leader.publicKey.toByteArray()))
     }
@@ -101,5 +103,25 @@ class RideVectorsTest {
             }
         }
         assertArrayEquals(part("route").bytes("content"), SealedRoute.open(rideId, roster.routeKey, part("route").bytes("sealed")))
+    }
+
+    @Test
+    fun readsTheSamePositions() {
+        val held = checkNotNull(RideKeys.of(rideId, 0, rideKeys))
+        for (vector in vectors.getValue("positions").jsonArray.map { it.jsonObject }) {
+            val opened = checkNotNull(PositionRecord.open(held, vector.bytes("record")))
+            assertEquals(vector.number("key"), opened.key)
+            assertEquals(vector.number("member"), opened.member)
+            assertEquals(vector.text("atSeconds").toLong() * 1000, opened.atMs)
+            val flags = vector.number("flags")
+            val expected = RiderPosition(
+                GeoPoint(vector.text("latitude").toDouble(), vector.text("longitude").toDouble()), vector.number("alongMeters"), vector.number("offLineMeters"),
+                vector.number("revision"), vector.number("speedKmh"), vector.text("headingDegrees").toDouble(), vector.number("accuracyMeters"),
+                isOnRoute = flags and 1 != 0, hasNoGps = flags and 2 != 0, hasArrived = flags and 4 != 0, isStanding = flags and 8 != 0,
+                fixAgeSeconds = vector.number("fixAgeSeconds"),
+            )
+            assertEquals(expected, opened.position)
+            assertArrayEquals(vector.bytes("content"), expected.encode())
+        }
     }
 }

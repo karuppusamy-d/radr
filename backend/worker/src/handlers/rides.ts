@@ -175,6 +175,8 @@ async function createRide(request: Request, ctx: AuthContext, env: Env, nowMs: n
   }
   const hash = tokenHash(body.joinTokenHash);
   const preview = sealed(body.preview, MAX_PREVIEW_BYTES, "preview");
+  const { livePositions = false } = body;
+  if (typeof livePositions !== "boolean") throw invalid("livePositions must be true or false");
   const room = roomOf(env, body.id);
 
   const existing = unwrap(await room.findCreated(ctx.subjectHash));
@@ -182,7 +184,7 @@ async function createRide(request: Request, ctx: AuthContext, env: Env, nowMs: n
   const { refund } = await reserveNewRide(ctx, env, nowMs);
   let created = false;
   try {
-    const answer = unwrap(await room.create(ctx.subjectHash, hash, preview));
+    const answer = unwrap(await room.create(ctx.subjectHash, hash, preview, livePositions));
     created = answer.created;
     return Response.json({ number: 0, ride: answer.ride }, { status: created ? 201 : 200 });
   } finally {

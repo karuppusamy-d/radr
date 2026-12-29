@@ -16,6 +16,16 @@ export const DAY = 24 * HOUR;
 export type Json = Record<string, any>;
 export interface Answer { status: number; body: Json; headers: { get(name: string): string | null } }
 
+// A record as a phone sends it. The time is that of the server, which tests can move.
+export function position(member: number, { key = 0, at = 0, bytes = 79, version = 1 } = {}) {
+  const record = randomBytes(bytes);
+  record.set([version, key, member]);
+  record.writeUInt32BE(Math.floor((Date.now() + at) / 1000), 3);
+  return record;
+}
+
+export const text = (record: Buffer) => record.toString("base64url");
+
 export const sealed = (bytes = 40) => randomBytes(bytes).toString("base64url");
 
 export function startServer() {
@@ -37,8 +47,9 @@ export class Live {
   private wake: () => void = () => {};
 
   constructor(readonly ws: any, private readonly evict: () => Promise<void>) {
-    ws.addEventListener("message", ({ data }: { data: string }) => {
+    ws.addEventListener("message", ({ data }: { data: string | ArrayBuffer }) => {
       if (data === "pong") this.texts.push(data);
+      else if (typeof data !== "string") this.events.push({ type: "position", record: Buffer.from(data).toString("base64url") });
       else this.events.push(JSON.parse(data));
       this.wake();
     });
@@ -108,14 +119,28 @@ export class Server {
   evict = (ride: Ride, webSockets: "hibernate" | "close" = "hibernate") =>
     evict(this.mf, ride, webSockets);
 
+  // A running ride with live positions. Everybody has tapped Start riding and is connected, the leader first.
+  async convoy(riders: number) {
+    const ride = await this.ride({ livePositions: true });
+    const phones = [ride.leader];
+    for (let i = 0; i < riders; i++) phones.push((await ride.add()).phone);
+    await ride.start();
+    for (const phone of phones) await ride.me(phone, "started");
+    const lives: Live[] = [];
+    for (const phone of phones) lives.push(await phone.live(ride));
+    for (const live of lives) await live.next("hello");
+    for (const live of lives) await live.drain();
+    return { ride, phones, lives };
+  }
+
   phone(name = "rider", receipt?: string): Phone {
     return new Phone(this.mf, `${name}-${++accounts}`, receipt);
   }
 
-  async ride(): Promise<Ride> {
+  async ride(extra: Json = {}): Promise<Ride> {
     const ride = new Ride(this, this.phone("leader", "subscription"));
     await ride.setInvite();
-    const created = await ride.leader.post("/v1/rides", ride.createBody());
+    const created = await ride.leader.post("/v1/rides", { ...ride.createBody(), ...extra });
     if (created.status !== 201) throw new Error(JSON.stringify(created));
     return ride;
   }

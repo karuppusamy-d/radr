@@ -8,7 +8,7 @@ import type { Env } from "../src/types.js";
 import { createWorkerHandler } from "../src/worker.js";
 import staging from "../wrangler.staging.json";
 import { createTestEnv, MemoryLogger, StubAttestationVerifier, StubPlayBillingVerifier } from "./helpers.js";
-import { DAY, HOUR, MINUTE, sealed, Server, startServer, type Answer, type Phone, type Ride } from "./ride-harness.js";
+import { DAY, HOUR, MINUTE, position, sealed, Server, startServer, text, type Answer, type Phone, type Ride } from "./ride-harness.js";
 
 const mf = startServer();
 const server = new Server(mf);
@@ -905,6 +905,191 @@ describe("the live connection", () => {
     expect(again.members).toEqual(hello.members);
     expect(again.items).toHaveLength(2);
     expect((await live.closing()).code).toBe(4003);
+  });
+});
+
+describe("live positions", () => {
+  it("are fixed when the ride is created", async () => {
+    const ride = await server.ride({ livePositions: true });
+    const repeat = await ride.leader.post("/v1/rides", ride.createBody());
+    expect(repeat).toMatchObject({ status: 200, body: { ride: { livePositions: true } } });
+    const guest = await ride.ask();
+    expect((await guest.phone.get(`${ride.path}/preview`, ride.invited())).body.livePositions).toBe(true);
+    expect((await ride.hello(ride.leader))).toMatchObject({ ride: { livePositions: true }, positions: [] });
+    expect(await (await server.ride()).leader.post("/v1/rides", { ...ride.createBody(), livePositions: "yes" }))
+      .toMatchObject({ status: 400, body: { error: { code: "INVALID_REQUEST" } } });
+  });
+
+  it("reach everyone in the ride but the sender, byte for byte, and nobody who waits", async () => {
+    const { ride, lives: [leader, rider, other] } = await server.convoy(2);
+    const waiting = await (await ride.ask()).phone.live(ride);
+    await waiting.next("hello");
+    await leader!.next("member");
+    const record = position(1);
+    rider!.ws.send(record);
+    expect(await leader!.next("position")).toEqual({ type: "position", record: text(record) });
+    expect(await other!.next("position")).toEqual({ type: "position", record: text(record) });
+    expect(await rider!.drain()).toEqual([]);
+    expect(await waiting.drain()).toEqual([]);
+  });
+
+  it("are not accepted in a ride without them", async () => {
+    const ride = await server.ride();
+    await ride.start();
+    await ride.me(ride.leader, "started");
+    const live = await ride.leader.live(ride);
+    expect(await live.next("hello")).not.toHaveProperty("positions");
+    live.ws.send(position(0));
+    expect((await live.closing()).code).toBe(1003);
+  });
+
+  it.each([
+    ["another rider's number", position(2)], ["a wrong length", position(1, { bytes: 80 })],
+    ["another version", position(1, { version: 2 })], ["no bytes", Buffer.alloc(0)],
+  ])("close the connection with %s", async (_, record) => {
+    const { lives: [leader, rider] } = await server.convoy(2);
+    rider!.ws.send(record);
+    expect((await rider!.closing()).code).toBe(1003);
+    expect(await leader!.drain()).toEqual([]);
+  });
+
+  it("count only between Start riding and the end of the ride", async () => {
+    const ride = await server.ride({ livePositions: true });
+    const rider = await ride.add();
+    const [leader, live] = [await ride.leader.live(ride), await rider.phone.live(ride)];
+    await leader.next("hello");
+    const positions = async () => (await leader.drain()).filter((e) => e.type === "position");
+
+    live.ws.send(position(1));
+    await live.drain();
+    expect(await positions()).toEqual([]);
+    await ride.start();
+    live.ws.send(position(1, { at: 1000 }));
+    await live.drain();
+    expect(await positions()).toEqual([]);
+    await ride.me(rider.phone, "started");
+    live.ws.send(position(1, { at: 2000 }));
+    await live.drain();
+    expect(await positions()).toHaveLength(1);
+    // The last one says that the rider arrived, and may come after the server heard it.
+    await ride.me(rider.phone, "arrived");
+    live.ws.send(position(1, { at: 3000 }));
+    await live.drain();
+    expect(await positions()).toHaveLength(1);
+  });
+
+  it("must be newer than the last one and not from the future", async () => {
+    const { lives: [leader, rider] } = await server.convoy(1);
+    const good = [position(1), position(1, { at: 50_000 })];
+    for (const record of [good[0]!, position(1), position(1, { at: -5000 }), position(1, { at: 90_000 }), good[1]!]) rider!.ws.send(record);
+    await rider!.drain();
+    expect((await leader!.drain()).map((e) => e.record)).toEqual(good.map(text));
+  });
+
+  it("never go back to an older key, and a phone that is behind on the key still counts", async () => {
+    const { ride, lives: [leader, rider] } = await server.convoy(2);
+    await ride.member(2, ride.removeBody([0, 1]));
+    await rider!.next("item");
+    await leader!.drain();
+    const [old, current] = [position(1), position(1, { key: 1, at: 4000 })];
+    for (const record of [old, position(1, { key: 2, at: 2000 }), current, position(1, { at: 6000 })]) rider!.ws.send(record);
+    await rider!.drain();
+    expect((await leader!.drain()).map((e) => e.record)).toEqual([old, current].map(text));
+  });
+
+  it("all pass after a dead zone, so that the newest one counts, and later ones pass as before", async () => {
+    const { ride, phones, lives: [leader, rider] } = await server.convoy(1);
+    // The longest a phone writes into a dead connection before it notices: one every 10 seconds for 4 and a half minutes.
+    const queued = Array.from({ length: 27 }, (_, i) => position(1, { at: (i - 26) * 10_000 }));
+    for (const record of queued) rider!.ws.send(record);
+    await rider!.drain();
+    expect((await leader!.drain()).map((e) => e.record)).toEqual(queued.map(text));
+    expect((await ride.hello(phones[0]!)).positions).toEqual([text(queued.at(-1)!)]);
+
+    const watcher = await phones[0]!.live(ride);
+    await watcher.next("hello");
+    for (let second = 3; second <= 180; second += 3) {
+      await server.clock(second * 1000);
+      rider!.ws.send(position(1, { at: second * 1000 }));
+      await rider!.drain();
+    }
+    expect((await watcher.drain()).filter((e) => e.type === "position")).toHaveLength(60);
+  });
+
+  it("cut off a phone that floods the ride", async () => {
+    const { lives: [leader, rider] } = await server.convoy(1);
+    for (let i = 0; i < 45; i++) rider!.ws.send(position(1, { at: (i - 44) * 1000 }));
+    expect((await rider!.closing()).code).toBe(1003);
+    expect(await leader!.drain()).toHaveLength(40);
+  });
+
+  it("are kept for a phone that connects later, also over hibernation, a lost connection and a second phone", async () => {
+    const { ride, phones, lives: [leader, rider] } = await server.convoy(2);
+    const newest = async () => (await ride.hello(phones[2]!)).positions;
+    const [first, second, third] = [position(1), position(1, { at: 1000 }), position(1, { at: 2000 })];
+    rider!.ws.send(first);
+    await rider!.drain();
+    await server.evict(ride);
+    expect(await newest()).toEqual([text(first)]);
+    expect((await server.inspect(ride)).keys).not.toContain("position:1");
+
+    // Another phone of the same account takes over.
+    const again = await phones[1]!.live(ride);
+    expect((await again.next("hello")).positions).toEqual([]);
+    expect(await newest()).toEqual([text(first)]);
+    again.ws.send(first);
+    again.ws.send(second);
+    await again.drain();
+    expect(await newest()).toEqual([text(second)]);
+    again.ws.close(1000);
+    await again.closing();
+    expect(await newest()).toEqual([text(second)]);
+
+    const last = await phones[1]!.live(ride);
+    last.ws.send(third);
+    await last.drain();
+    expect(await newest()).toEqual([text(third)]);
+    expect(leader).toBeDefined();
+  });
+
+  it("are gone when the rider leaves, is removed or the ride ends", async () => {
+    const { ride, phones, lives } = await server.convoy(5);
+    const stored = async () => (await server.inspect(ride)).keys.filter((key) => key.startsWith("position:"));
+    for (const [number, live] of lives.entries()) {
+      live.ws.send(position(number));
+      await live.drain();
+    }
+    for (const live of lives.slice(1, 4)) {
+      live.ws.close(1000);
+      await live.closing();
+    }
+    expect(await stored()).toEqual(["position:1", "position:2", "position:3"]);
+    await ride.leave(phones[1]!);
+    await ride.member(2, ride.removeBody([0, 3, 4, 5]));
+    expect(await stored()).toEqual(["position:3"]);
+    // The same for riders who are still connected.
+    ride.key = 1;
+    await ride.leave(phones[4]!);
+    await ride.member(5, ride.removeBody([0, 3]));
+    for (const live of lives.slice(4)) await live.closing();
+    expect(await stored()).toEqual(["position:3"]);
+    // Nobody who comes later can open what was sent under the old key.
+    ride.key = 2;
+    const late = await ride.add();
+    expect((await ride.hello(late.phone)).positions).toEqual([]);
+    expect((await ride.hello(phones[3]!)).positions).toHaveLength(1);
+    await ride.end();
+    expect((await lives[0]!.closing()).code).toBe(4002);
+    expect(await server.inspect(ride)).toEqual({ ...NOWHERE, sockets: 0 });
+  });
+
+  it("show that a leader is there without a ping", async () => {
+    const { ride, phones, lives: [leader] } = await server.convoy(1);
+    await server.clock(14 * MINUTE);
+    leader!.ws.send(position(0, { at: 14 * MINUTE }));
+    await leader!.drain();
+    await server.clock(16 * MINUTE);
+    expect((await ride.hello(phones[1]!)).ride.leaderAwaySinceMs).toBeNull();
   });
 });
 

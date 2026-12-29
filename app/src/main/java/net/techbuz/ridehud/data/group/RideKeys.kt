@@ -14,6 +14,8 @@ internal class RideKeyBox(val key: Int, val box: ByteArray) {
 internal class RideKeys private constructor(val rideId: RideId, val first: Int, private val keys: List<RideSecret>) {
     val newest: Int get() = first + keys.size - 1
 
+    private val positionCiphers = keys.map { lazy { RideCrypto.cipher(RideCrypto.derive(it, rideId, RideKeyUse.POSITION_KEY)) } }
+
     fun toList(): List<RideSecret> = keys
 
     override fun equals(other: Any?): Boolean = other is RideKeys && rideId == other.rideId && first == other.first && keys == other.keys
@@ -76,6 +78,15 @@ internal class RideKeys private constructor(val rideId: RideId, val first: Int, 
 
     fun openInvite(key: Int, sealed: ByteArray): RideInvite? =
         openItem(RideItemKind.INVITE, key, sealed)?.let(InviteContent::decode)?.let { RideInvite.of(rideId, it) }
+
+    // For [PositionRecord] only. The header has the number of the newest key.
+    fun sealPosition(header: ByteArray, content: ByteArray): ByteArray =
+        RideCrypto.seal(positionCiphers.last().value, RideContext.ofPosition(rideId, header), content)
+
+    fun openPosition(key: Int, header: ByteArray, sealed: ByteArray): ByteArray? {
+        val cipher = positionCiphers.getOrNull(key - first)?.value ?: return null
+        return RideCrypto.open(cipher, RideContext.ofPosition(rideId, header), sealed)
+    }
 
     private fun itemKey(number: Int) = RideCrypto.derive(keys[number - first], rideId, RideKeyUse.ITEM_KEY)
 

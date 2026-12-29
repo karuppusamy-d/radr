@@ -1,6 +1,6 @@
 # Group rides: keys and encrypted formats
 
-This page gives every byte that phones in a group ride exchange or keep, so that it can be checked, or built again on another platform, without reading Kotlin. It describes pull request 2 of [the plan](group-rides-plan.md#encryption-and-keys). Nothing in the app uses it yet: the screens and the network code come later. [group-rides-server.md](group-rides-server.md) says how the encrypted fields travel.
+This page gives every byte that phones in a group ride exchange or keep, so that it can be checked, or built again on another platform, without reading Kotlin. It describes pull requests 2 and 6 of [the plan](group-rides-plan.md#encryption-and-keys). The app does not send or read [position records](#position-records) yet. [group-rides-server.md](group-rides-server.md) says how the encrypted fields travel.
 
 The code is in [`data/group/`](../app/src/main/java/net/techbuz/ridehud/data/group/), and all cryptography comes from [Google Tink](https://github.com/tink-crypto/tink-java) (`tink-android`, Apache 2.0). [`group-ride-vectors-v1.json`](../app/src/test/resources/group-ride-vectors-v1.json) holds an example of everything below. It was made by a separate implementation of this page with PyNaCl and pyca/cryptography, not by the app.
 
@@ -52,12 +52,11 @@ A join request cannot name a member number, because the server gives it out afte
 | Invite key | `HKDF(invite secret, "invite key")` | Preview, join requests, outer layer of an accept box |
 | Join token | `HKDF(invite secret, "join token")` | Sent to the server in `X-Ride-Join-Token`. The server keeps the SHA-256 of these 32 bytes. |
 | Rider key pair | Random X25519 key, one per phone and ride | Inner layer of key boxes |
-| Ride key, number 0 to 255 | Random | Only as input for the next two |
+| Ride key, number 0 to 255 | Random | Only as input for the next three |
 | Box key | `HKDF(ride key, "box key")` | Outer layer of the box with the next ride key |
 | Item key | `HKDF(ride key, "item key")` | Roster, invite, regroup stop, check-ins |
+| Position key | `HKDF(ride key, "position key")` | Position records |
 | Route key | Random, a new one for every uploaded package | The route package |
-
-The name `position key` is reserved for position records, which come with pull request 6. They will use `HKDF(ride key, "position key")`.
 
 ## Invite link
 
@@ -127,6 +126,38 @@ A content that does not open, has an unknown version or breaks a rule above chan
 
 A phone opens the roster, invite and regroup stop only with its newest key, or the server could bring back the roster from before a removal. Check-ins also open with an older key, because each rider's phone replaces its own one when it is online again. The phone keeps the key number with each check-in and refuses one for the same rider under a lower number, also after a restart.
 
+## Position records
+
+A record says where one rider is. It is always 79 bytes, so its length says nothing. Only rides with [`livePositions`](group-rides-server.md#position-records) have them. The code is in [`PositionRecord.kt`](../app/src/main/java/net/techbuz/ridehud/data/group/PositionRecord.kt).
+
+| Part | Bytes | Content |
+|---|---|---|
+| Header, which the server reads | 7 | Format version, 1 (1), key number (1), member number (1), time sent in seconds since 1970 by the server's clock (4) |
+| `AEAD(position key, ad, body)` | 72 | Nonce (24), encrypted body (32), tag (16) |
+
+`ad` is the label `group-ride/v1 position`, a zero byte, the ride ID (16) and the header (7). The key and member number are inside the header, so they do not follow it again as in [the other purposes](#associated-data).
+
+| Body | Bytes | Content |
+|---|---|---|
+| Latitude, longitude | 4 + 4 | Signed, in steps of 0.0000001 degree |
+| Along | 4 | Metres along the shared line, at most 2,147,483,647. Away from the line it is the last place on it. |
+| Off the line | 2 | Metres, 65,535 for that or more |
+| Route revision | 2 | |
+| Speed | 1 | km/h, 255 for that or more |
+| Heading | 1 | Steps of 360/256 degrees, clockwise from north |
+| Accuracy | 1 | Metres, 255 for that, more or unknown |
+| Flags | 1 | 1 on the route, 2 no GPS, 4 arrived, 8 standing |
+| Age of the GPS fix | 2 | Seconds, 65,535 for that or more |
+| Reserved | 10 | Written as 0 |
+
+A place outside -90 to 90 and -180 to 180 degrees, or a larger "along", makes the whole record invalid. The reserved bytes and the other flags are ignored when read, so that a later version can use them.
+
+A phone keeps the newest record of each rider, in memory only, and refuses:
+
+- one that is not newer than the one it has from that rider, by the time in the header
+- one under an older key than the one it has from that rider. Otherwise a removed rider, who still has the old key, could go on writing for others. Until a rider has sent a record with the new key, the old key still counts for them, because their phone may be offline.
+- one from more than 60 seconds in the future, by the server's clock, because it would block that rider's later ones
+
 ## What the phone keeps
 
 `GroupRideStore` keeps one ride in the folder `group-ride` of the app's private files:
@@ -155,6 +186,7 @@ These follow from the approved plan and are listed for the outside review.
 - **The invite link is a trust anchor.** Someone who has the link and also controls the server can replace a guest's public key or give a guest a false ride key.
 - **A removed rider who controls the server** can forge the next change box, because they have the previous ride key. A server that works with them could also just hold back the key change.
 - **Old data under the same key (question for the review).** A dishonest server can take a phone back to an older roster or invite under the same ride key, also when the phone has already seen the newer one. This is more than a delay: a new leader can get the secret of a cancelled link, and an old roster brings back its earlier route with it. Regroup stops and check-ins have [a number](#numbers-of-regroup-stops-and-check-ins) that stops this for phones that saw the newer one. Do the roster and the invite need one before the format is final?
-- **Riders are not told apart by keys.** Anyone who has the ride key can, with the server's help, write another rider's check-in or a roster. A key change ends this for a removed rider, except for check-ins: until a rider has checked in with the new key, and a phone has received that, a removed rider and the server together can still write that rider's check-in with the old one.
+- **Riders are not told apart by keys.** Anyone who has the ride key can, with the server's help, write another rider's check-in or position, or a roster. A key change ends this for a removed rider, except for check-ins and positions: until a rider has sent one of that kind with the new key, and a phone has received it, a removed rider and the server together can still write it for that rider with the old one. For positions this window opens again whenever the app starts, because a phone keeps them only in memory.
+- **Times are visible.** The server sees who sends a position when, and so who has a signal and who is riding. It cannot see where.
 - **Lengths are visible.** The server sees how long each encrypted field is, and so roughly how long a name is and how many riders the roster has. From the length of a regroup stop it can tell whether the leader set or cleared one, and how long the name of the place is. All check-ins have the same length.
 - **No forward secrecy inside a ride.** Whoever gets a phone's private key and the server's boxes can open all ride keys that the phone had. Both are deleted when the ride ends.
