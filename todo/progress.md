@@ -218,7 +218,7 @@ See `docs/offline-routing-and-search.md`.
 - [ ] Decide how a place lookup counts toward the Free allowance: a search, opening its result and an online route now use 3 of the 15 monthly requests, and a search that uses the last one returns results the rider cannot open (`backend/worker/src/quota.ts`).
 - [ ] Configure the GitHub `staging` Environment per `docs/github-workflows-infra.md`, then run `.github/workflows/seed-staging-packs.yml` and `.github/workflows/deploy-worker.yml` as a dry run and, after approval, live. Set up `production` separately before launch.
 - [ ] Run the phone steps in `docs/test-against-staging.md` and correct anything that differs; they are not tested yet.
-- [ ] Before launch, turn the App Check `PLAY_RECOGNIZED` requirement back on, restore the minimum device integrity setting and remove the debug SHA-256. Production uses the same Firebase app (`docs/test-against-staging.md`).
+- [ ] Before launch, check App Check in the production Firebase project, which is separate from staging: `PLAY_RECOGNIZED` required, the default device integrity setting, all three Play SHA-256 fingerprints and no debug one (`docs/test-against-staging.md`).
 - [ ] Decide before the first public release whether production stays on `workers.dev` or moves to a custom domain (`WORKER_CUSTOM_DOMAIN` instead of `WORKERS_DEV_SUBDOMAIN`, `docs/github-workflows-infra.md`). `RIDEHUD_BACKEND_PROXY_URL` is built into each app release, so a later move must keep the old address working for installed versions.
 
 ### v1 open-core M2 - Region Builder Pipeline
@@ -235,6 +235,18 @@ See `docs/offline-routing-and-search.md`.
 - [x] Decide whether typed search and an already open list should also lock at 8 km/h when no ride or free roam is running, as tapping a nearby button now does. Settled: neither locks without an active ride; only active navigation at 8 km/h or more locks controls, with a per-ride "I'm a passenger" unlock (`app/src/main/java/net/techbuz/ridehud/ui/RideHudAppViewModel.kt`).
 - [ ] Rider overlay skips POIs mapped only as multipolygon relations (tags on the relation, not on a node or closed way) (`tools/region-builder/ridehud_region_builder/rider_overlay.py`).
 - [x] App side: download packs from the catalog through the presigned-URL Worker and check `sha256` and `uncompressed_sha256` on install (`ZstdDecompressor`, catalog downloader, and `AppContainer` Valhalla/SQLite wiring complete in M4; live Worker URL/auth headers plug in with M5).
+
+### Google Play release
+See `docs/play-store-release.md`.
+- [x] Create the upload key and upload the first phone and watch bundles to internal testing, then add the SHA-256 of all three Play signing keys to App Check in staging. Their SHA-1 belongs only in the production Firebase project.
+- [ ] Check that a phone with Android 17 and a watch with an older version still talk to each other when both are installed from Play, which signs for them with different keys.
+- [ ] Put the SHA-256 of all three Play signing keys, separated by commas, in `APP_CERT_SHA256` of the `production` Environment before group ride invites open in the app from Play (`docs/group-rides-invite-page.md`).
+- [ ] Let riders delete their account and its data in the app (`ui/settings/AccountScreen.kt`, `data/account/FirebaseAuthRestClient.kt`) and on a web page. Google Play requires both.
+- [ ] Publish a privacy policy that covers location, accounts and the backend, link it in the app and Play Console, and fill in the Data safety form to match.
+- [ ] Declare the location foreground service, with its video, in Play Console.
+- [ ] Run the closed test Google requires before production: at least 12 testers, opted in for 14 days in a row. Internal testing does not count.
+- [ ] Deploy the production backend and build the public release with the production backend URL and Firebase values, never by promoting a staging bundle. `api.ridehud.techbuz.net` did not resolve on 2026-12-29.
+- [ ] Make the 1024 x 500 feature graphic and the phone and watch screenshots, and update the listing text to the RideHud name.
 
 ### Repository maintenance
 - [x] Revise `CLA.md` and `TRADEMARK.md` before accepting outside contributions, and record contributor assent with a CLA bot rather than the pull request checkbox.

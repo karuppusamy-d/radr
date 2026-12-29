@@ -24,7 +24,7 @@ By default App Check requires `PLAY_RECOGNIZED`, a label that only apps publishe
 3. In the advanced settings, turn off the `PLAY_RECOGNIZED` requirement and set the minimum device integrity to **Device integrity**.
 4. Leave App Check enforcement for **Authentication** off. RideHud signs in over REST without an App Check token, so enforcing it would block sign-in.
 
-**Before launch, turn `PLAY_RECOGNIZED` back on, restore the minimum device integrity setting and remove the debug SHA-256.** Production uses the same Firebase app, so these relaxed settings weaken it too.
+**Keep these relaxed settings in the staging project only.** Production has its own Firebase project, which must require `PLAY_RECOGNIZED`, keep the default device integrity setting and never list a debug SHA-256.
 
 ## 2. Fill in `local.properties`
 

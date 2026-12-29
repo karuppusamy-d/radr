@@ -1,6 +1,6 @@
 # Release process
 
-Every release of the phone and watch apps is an annotated git tag `vX.Y.Z` on `main` plus a GitHub Release. The release notes come from the pull requests that made the changes, those notes decide the version number, and the GitHub Release carries the notes and an SBOM of the Android release dependencies. A release candidate is the same thing with `-rc.N` on the tag, published as a pre-release so it can be tested before the final version exists.
+Every release of the phone and watch apps is an annotated git tag `vX.Y.Z` on `main` plus a GitHub Release. The release notes come from the pull requests that made the changes, those notes decide the version number, and the GitHub Release carries the notes and an SBOM of the Android release dependencies. A release candidate is the same thing with `-rc.N` on the tag, published as a pre-release so it can be tested before the final version exists. Uploading the apps to Google Play is a separate step, described in [play-store-release.md](play-store-release.md).
 
 ```mermaid
 flowchart LR

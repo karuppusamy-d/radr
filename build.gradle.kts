@@ -26,6 +26,17 @@ extra["rideHudVersionName"] = rideHudVersionName
 extra["rideHudVersionCodeBase"] = rideHudVersionCodeBase
 version = rideHudVersionName
 
+// The Google Play upload key stays outside the repository. Without it, release builds are unsigned, as CI needs.
+val rideHudUploadKey: Map<String, String> = java.util.Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}.let { local ->
+    listOf("RIDEHUD_UPLOAD_STORE_FILE", "RIDEHUD_UPLOAD_STORE_PASSWORD", "RIDEHUD_UPLOAD_KEY_ALIAS")
+        .associateWith { (providers.gradleProperty(it).orNull ?: local.getProperty(it, "")).trim() }
+        .filterValues { it.isNotEmpty() }
+}
+require(rideHudUploadKey.size in listOf(0, 3)) { "Set all three RIDEHUD_UPLOAD_* properties or none, see docs/play-store-release.md" }
+extra["rideHudUploadKey"] = rideHudUploadKey
+
 // The release SBOM lists what ships in release builds only, never test, lint or build tooling.
 allprojects {
     tasks.withType<org.cyclonedx.gradle.CyclonedxDirectTask>().configureEach {
