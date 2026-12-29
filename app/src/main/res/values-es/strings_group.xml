@@ -269,7 +269,7 @@
     <string name="group_live_consent_time">Solo mientras ruedas con el grupo</string>
     <string name="group_live_consent_time_body">Empiezas a compartir cuando tocas Empezar a rodar. Dejas de compartir cuando llegas, cuando dejas el viaje o cuando este termina, como máximo 12 horas después de empezar. Un viaje se borra cuando termina.</string>
     <string name="group_live_consent_server">RideHud no puede leer tu posición</string>
-    <string name="group_live_consent_server_body">Se cifra en tu teléfono y se abre en los teléfonos de las personas de este viaje. El servidor no puede leerla, ni tampoco los nombres, el nombre del viaje o la ruta. Sabe qué cuentas participan, cuándo salen, avisan y llegan, y cuándo un teléfono envía su posición. Guarda solo la más reciente de cada persona, siempre cifrada. No se guarda ningún recorrido.</string>
+    <string name="group_live_consent_server_body">Se cifra en tu teléfono y se abre en los teléfonos de las personas de este viaje. El servidor no puede leerla, ni tampoco los nombres, el nombre del viaje o la ruta. Sabe qué cuentas participan, cuándo salen, avisan y llegan, y cuándo un teléfono envía su posición. Guarda solo la más reciente de cada persona, siempre cifrada. El servidor no guarda ningún recorrido.</string>
     <string name="group_live_ahead">%1$s por delante</string>
     <string name="group_live_behind">%1$s por detrás</string>
     <string name="group_live_beside">A tu lado</string>

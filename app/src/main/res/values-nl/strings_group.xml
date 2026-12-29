@@ -269,7 +269,7 @@
     <string name="group_live_consent_time">Alleen terwijl je met de groep rijdt</string>
     <string name="group_live_consent_time_body">Het delen begint als je op Gaan rijden tikt. Het stopt als je aankomt, als je de groep verlaat of als de rit eindigt, uiterlijk 12 uur na de start. Een rit wordt verwijderd als hij eindigt.</string>
     <string name="group_live_consent_server">RideHud kan je positie niet lezen</string>
-    <string name="group_live_consent_server_body">Hij wordt op je telefoon versleuteld en geopend op de telefoons van de rijders in deze rit. De server kan hem niet lezen, en ook de namen, de naam van de rit en de route niet. Hij weet welke accounts meedoen, wanneer ze vertrekken, zich melden en aankomen, en wanneer een telefoon zijn positie stuurt. Hij bewaart per rijder alleen de nieuwste, nog steeds versleuteld. Er wordt geen spoor bewaard.</string>
+    <string name="group_live_consent_server_body">Hij wordt op je telefoon versleuteld en geopend op de telefoons van de rijders in deze rit. De server kan hem niet lezen, en ook de namen, de naam van de rit en de route niet. Hij weet welke accounts meedoen, wanneer ze vertrekken, zich melden en aankomen, en wanneer een telefoon zijn positie stuurt. Hij bewaart per rijder alleen de nieuwste, nog steeds versleuteld. De server bewaart geen spoor.</string>
     <string name="group_live_ahead">%1$s voor je</string>
     <string name="group_live_behind">%1$s achter je</string>
     <string name="group_live_beside">Naast je</string>

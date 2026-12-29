@@ -318,6 +318,32 @@ class GroupRideScreensTest {
         assertTrue(top("Asha") > top("Meera"))
     }
 
+    // The second tap is over before the page is drawn again, as on a busy phone.
+    @Test
+    fun aQuickSecondTapDoesNotHoldTheListForever() {
+        showLive("positions: rider")
+        val list = compose.onNodeWithText("Riders (5)")
+        list.performTouchInput { down(center); up() }
+        pass(2_000)
+        list.performTouchInput { down(center); up() }
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(order = listOf(2, 1, 0, 3, 4)))
+        pass(3_000)
+        assertTrue(top("Asha") > top("Meera"))
+    }
+
+    // A box around two riders at the same stop would show only a few metres.
+    @Test
+    fun theMapGoesToARiderWhoIsCloseByAlone() {
+        showLive("positions: rider")
+        val own = checkNotNull(GroupSamples.phone.position)
+        val near = GroupSamples.near[0].copy(place = own.copy(latitude = own.latitude + 0.0001))
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(riders = listOf(near) + GroupSamples.near.drop(1)))
+        press("Asha")
+        compose.onNodeWithText("Show on the map").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(near.place), (looks.last() as MapLook).at)
+    }
+
     @Test
     fun aFingerThatStaysDoesNotHideTheNews() {
         showLive("positions: rider")

@@ -21,6 +21,7 @@ import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MEDIUM
 import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MINOR
 import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_CORE
 import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_GLOW
+import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_OVER_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.SAVED_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.STOP_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.WATER
@@ -45,6 +46,8 @@ object MapTokenPaint {
     const val ROUTE_GLOW_WIDTH_FACTOR = 2.2f
     const val ROUTE_GLOW_OPACITY_FACTOR = 0.45f
     const val ROUTE_GLOW_BLUR_FACTOR = 0.9f
+    // Seen through a pin, but too faint to strike out its initial.
+    const val ROUTE_OVER_PINS_OPACITY_FACTOR = 0.3f
     const val LANDUSE_OPACITY_FACTOR = 0.55f
     const val BUILDING_OUTLINE_ALPHA = 0.22f
     const val EXTRUSION_LIGHTEN = 26
@@ -96,7 +99,13 @@ object MapTokenPaint {
         "aerodrome" to TRANSPORT_COLOR,
     )
 
+    // Takes the id of any layer in a style, so a look that is drawn from several sources has one paint.
     fun paintFor(layerId: String, tokens: ThemeTokens): LayerPaint? = when (layerId) {
+        ROUTE_OVER_PINS -> tokens.routeCore.asLine().run { copy(opacity = round2(opacity * ROUTE_OVER_PINS_OPACITY_FACTOR)) }
+        else -> paintOf(RideHudMapLayers.baseId(layerId), tokens)
+    }
+
+    private fun paintOf(baseId: String, tokens: ThemeTokens): LayerPaint? = when (baseId) {
         BACKGROUND, EARTH -> LayerPaint(tokens.background)
         LANDUSE -> when (tokens.id) {
             "ATLAS_DAY" -> LayerPaint("#D7ECD6", opacity = 0.92f)

@@ -40,6 +40,7 @@ import net.techbuz.ridehud.ui.RideHudApp
 import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
 import net.techbuz.ridehud.ui.group.sharedRouteId
+import net.techbuz.ridehud.ui.readPhonePermissionState
 import net.techbuz.ridehud.ui.ride.ActivityLockWindow
 import net.techbuz.ridehud.ui.ride.BatterySaverPolicy
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -62,7 +63,7 @@ class MainActivity : ComponentActivity() {
 
     private val appViewModel: RideHudAppViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
-    private val groupRideViewModel: GroupRideViewModel by viewModels { GroupRideViewModel.factory(appContainer) }
+    private val groupRideViewModel: GroupRideViewModel by viewModels { GroupRideViewModel.factory(appContainer, readPhonePermissionState(this).fineLocationGranted) }
 
     private lateinit var lockScreen: RideLockScreenController
     // Re-computed from fresh system brightness in onStart so screen-off/wake never applies a stale dim cap.

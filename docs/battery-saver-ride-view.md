@@ -30,7 +30,7 @@ Above the lock screen (`LockedRideScreen`), Battery Saver follows the same priva
 
 ## Group rides
 
-During a [group ride](group-rides-positions.md) the dim view shows one line under the turn, in amber and in all three layouts, and only for these two cases:
+During a [group ride](group-rides-positions.md), for the second case also one without live positions, the dim view shows one line under the turn, in amber and in all three layouts, and only for these two cases:
 
 - "No signal. Riders as of 4 min ago", or "Not connected. Riders as of 4 min ago"
 - "Regroup at Hill Cafe, 1.9 km", from 2 km before the stop

@@ -269,7 +269,7 @@
     <string name="group_live_consent_time">Solo mentre viaggi con il gruppo</string>
     <string name="group_live_consent_time_body">La condivisione inizia quando tocchi Parti. Finisce quando arrivi, quando lasci il giro o quando il giro termina, al massimo 12 ore dopo la partenza. Un giro viene eliminato quando termina.</string>
     <string name="group_live_consent_server">RideHud non può leggere la tua posizione</string>
-    <string name="group_live_consent_server_body">Viene crittografata sul tuo telefono e aperta sui telefoni dei partecipanti a questo giro. Il server non può leggerla, e nemmeno i nomi, il nome del giro o il percorso. Sa quali account partecipano, quando partono, si segnalano e arrivano, e quando un telefono invia la posizione. Conserva solo la più recente di ciascuno, sempre crittografata. Nessun tracciato viene conservato.</string>
+    <string name="group_live_consent_server_body">Viene crittografata sul tuo telefono e aperta sui telefoni dei partecipanti a questo giro. Il server non può leggerla, e nemmeno i nomi, il nome del giro o il percorso. Sa quali account partecipano, quando partono, si segnalano e arrivano, e quando un telefono invia la posizione. Conserva solo la più recente di ciascuno, sempre crittografata. Il server non conserva alcun tracciato.</string>
     <string name="group_live_ahead">%1$s più avanti</string>
     <string name="group_live_behind">%1$s più indietro</string>
     <string name="group_live_beside">Accanto a te</string>

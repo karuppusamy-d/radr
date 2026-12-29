@@ -111,8 +111,8 @@ The group page lists the riders in the order along the line, this rider among th
 
 - **An old gap is not in the list.** It is about the last known place, so it stands only in the details, next to the time of that place.
 - **The details** open with a tap on a rider, for everyone in the ride. They have the same text, when the phone was last heard, the last known place with its time, and Show on the map. For the leader the actions follow below.
-- **The look on the map** shows that rider and this one. It goes to where the rider was when it was opened and does not follow, so it does not move away under a finger. The facts below it go on.
-- **Nothing jumps under a finger.** While the page or the details are touched, and for 1.5 seconds after, they show what they showed. After 10 seconds of touching they go on anyway, because old positions must not look new.
+- **The look on the map** shows that rider and this one, and only that rider when both are within 150 m. It goes to where the rider was when it was opened and does not follow, so it does not move away under a finger. The facts below it go on.
+- **Nothing jumps under a finger.** While the page or the details are touched, and for 1.5 seconds after, the positions, gaps and order stay as they were. A rider who joins or leaves still changes the list. After 10 seconds of touching they go on anyway, because old positions must not look new.
 - **The lock** of the group pages hides the list, the details and the look on the map as it hides everything else.
 
 **Without precise location** the page says that this rider shares nothing and sees nobody, with a button to the permission. The route, regroup stops and the check-in go on.
@@ -133,7 +133,7 @@ The map shows the others while the directions of the group ride run, and on the 
 | This phone has no precise location, or the ride no live positions | None |
 
 - **An initial, never a name.** Riders who share an initial have a number after it, "R1" and "R2", in the order in which they joined. The list shows the same marks. A rider without a readable name has the number that the list gives them.
-- **Beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. On a road that runs up to the right the route crosses the disc. The pins are below this rider, the stops and the destination, and the route is drawn once more above them, so none of these is ever covered. Riders who stand together do cover each other, and then the list tells them apart.
+- **Beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. The pins are below this rider, the stops and the destination, so none of these is ever covered. A road that runs up to the right goes under the disc. There the route is drawn once more above it, but faintly, so that both the route and the initial can be seen. Riders who stand together do cover each other, and then the list tells them apart.
 - **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
 - **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
@@ -211,7 +211,8 @@ These are facts about the code, for whoever writes those texts. They cover rides
 - On the server the ride itself until the leader ends it, everybody has arrived or left, 12 hours after the start, or 7 days after creation if it never started.
 - In the server's logs the first 8 characters of the account hash and the path without the ride ID. No position, name or ride ID.
 - On the other phones the newest position of each rider and those of the minute before it, in memory only and in no file, backup or log. Closing the app's process ends that too.
-- On the phone the ride with its keys and names, encrypted and outside of backups, until the rider leaves or the ride is over. No positions of others and no track.
+- On the phone the ride with its keys and names, encrypted and outside of backups, until the rider leaves or the ride is over. No positions of others.
+- On the phone the rider's own ride log, as for every ride with directions, also without a group: it has their own track, never the one of another rider, and stays until they delete the entry.
 
 **How it is deleted**
 

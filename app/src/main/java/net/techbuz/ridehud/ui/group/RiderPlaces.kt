@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.LiveRider
 import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.group.SharedRoute
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
 import net.techbuz.ridehud.domain.group.Freshness
 import net.techbuz.ridehud.domain.group.NoGap
 import net.techbuz.ridehud.domain.group.RiderGap
@@ -167,12 +169,18 @@ internal fun RiderFacts(rider: LiveRider, units: UnitSystem, onShowOnMap: (() ->
     }
 }
 
+private const val CLOSE_METERS = 150
+
 // The map goes to where the rider was when it opened and does not follow, or it would move away under a finger.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RiderMapPage(name: String, rider: LiveRider, shared: SharedRoute, phone: GroupPhone, contentPadding: PaddingValues, routeMap: RouteMap, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    val look = remember { MapLook(listOfNotNull(rider.shownPlace, phone.position)) }
+    val look = remember {
+        val place = rider.shownPlace
+        // A box around two riders who are close shows only a few metres, and near a rider this one is in view anyway.
+        MapLook(listOfNotNull(place, phone.position?.takeIf { place == null || haversineMeters(it, place) > CLOSE_METERS }))
+    }
     BoxWithConstraints {
         val half = maxHeight / 2
         Column(Modifier.fillMaxSize()) {
@@ -190,13 +198,15 @@ internal fun RiderMapPage(name: String, rider: LiveRider, shared: SharedRoute, p
 
 // Rows that change places or height under a finger would be tapped by mistake. So what is shown waits while it is touched, and for a moment after.
 internal class Hold {
-    // Null before the first touch.
-    var isDown by mutableStateOf<Boolean?>(null)
+    // Counted, because a quick tap can begin and end before anything is composed again.
+    var touches by mutableIntStateOf(0)
+    var isDown by mutableStateOf(false)
     var isOn by mutableStateOf(false)
 
     val modifier = Modifier.pointerInput(this) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            touches++
             isOn = true
             isDown = true
             try {
@@ -227,8 +237,9 @@ internal class Hold {
 @Composable
 internal fun rememberHold(): Hold {
     val hold = remember { Hold() }
-    LaunchedEffect(hold.isDown) {
-        delay(if (hold.isDown ?: return@LaunchedEffect) Hold.LONGEST_MS else Hold.AFTER_TOUCH_MS)
+    LaunchedEffect(hold.touches, hold.isDown) {
+        if (hold.touches == 0) return@LaunchedEffect
+        delay(if (hold.isDown) Hold.LONGEST_MS else Hold.AFTER_TOUCH_MS)
         hold.isOn = false
     }
     return hold

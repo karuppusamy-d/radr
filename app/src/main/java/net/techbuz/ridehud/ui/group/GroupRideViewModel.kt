@@ -71,6 +71,8 @@ class GroupRideViewModel internal constructor(
     private val places: GroupPlaces,
     // Whether this build asks for live positions and agrees to them.
     private val asksForPositions: Boolean = false,
+    // Precise location, when this is made: the locked screen can come first, and it never calls [onPreciseLocation].
+    mayLocate: Boolean = false,
     // Goes on while the phone sleeps.
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
@@ -78,10 +80,10 @@ class GroupRideViewModel internal constructor(
     internal val ui: StateFlow<GroupUi> = _ui.asStateFlow()
 
     // Sharing goes both ways: without the precise location this phone sends nothing, so it shows nothing.
-    private val mayLocate = MutableStateFlow(false)
+    private val hasPrecise = MutableStateFlow(mayLocate)
 
     // Where the others are. Apart from [ui], because it changes with every position.
-    internal val seen: Flow<GroupSeen> = combine(rides.positions.live, rides.positions.sharing, mayLocate) { live, sharing, may -> if (may) GroupSeen(live, sharing) else GroupSeen() }.distinctUntilChanged()
+    internal val seen: Flow<GroupSeen> = combine(rides.positions.live, rides.positions.sharing, hasPrecise) { live, sharing, may -> if (may) GroupSeen(live, sharing) else GroupSeen() }.distinctUntilChanged()
 
     private val _messages = MutableSharedFlow<GroupMessage>(extraBufferCapacity = 4)
     internal val messages: SharedFlow<GroupMessage> = _messages.asSharedFlow()
@@ -282,7 +284,7 @@ class GroupRideViewModel internal constructor(
     }
 
     internal fun onPreciseLocation(isAllowed: Boolean) {
-        mayLocate.value = isAllowed
+        hasPrecise.value = isAllowed
     }
 
     // Opening and closing
@@ -639,7 +641,7 @@ class GroupRideViewModel internal constructor(
         // The pages of a ride that is not created yet.
         private val FORM = setOf(GroupScreen.CREATE, GroupScreen.NEEDS_PLAN, GroupScreen.SIGN_IN)
 
-        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(container: AppContainer, mayLocate: Boolean): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 GroupRideViewModel(
                     rides = container.groupRides,
@@ -649,6 +651,7 @@ class GroupRideViewModel internal constructor(
                     accountName = { container.account.state.first().displayName },
                     places = AppPlaces(container),
                     asksForPositions = BuildConfig.GROUP_POSITIONS_ENABLED,
+                    mayLocate = mayLocate,
                 )
             }
         }

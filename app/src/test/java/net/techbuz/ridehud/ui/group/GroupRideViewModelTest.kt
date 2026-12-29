@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -70,7 +71,7 @@ class GroupRideViewModelTest {
         val nila = Screens("Nila")
 
         // The app of one phone, with everything around the group pages in the hands of the test.
-        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name), asksForPositions: Boolean = false) {
+        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name), asksForPositions: Boolean = false, mayLocate: Boolean = false) {
             val invites = MutableStateFlow<String?>(null)
             val mayLead = MutableStateFlow(true)
             val maps = MutableStateFlow(0)
@@ -84,6 +85,7 @@ class GroupRideViewModelTest {
                     override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = listOf(shared.regroupStopAt(fromMeters + 500, "Fuel"))
                 },
                 asksForPositions,
+                mayLocate,
                 { test.testScheduler.currentTime },
             )
             val messages = mutableListOf<GroupMessage>()
@@ -215,6 +217,19 @@ class GroupRideViewModelTest {
         party.settle()
         assertEquals(GroupSeen(), seen.last())
         assertTrue(asha.phone.inRide.hasPositions)
+    }
+
+    // Android can make the activity again above the lock screen, where the full app is not shown and says nothing.
+    @Test
+    fun `the locked screen knows at once that this phone shares`() = ridesTest {
+        val asha = Screens("Asha", asksForPositions = true)
+        asha.createRide()
+        asha.phone.rides.start()
+        asha.phone.rides.reportStarted()
+        asha.phone.rides.positions.begin(checkNotNull(asha.phone.inRide.sharedRouteId))
+        party.settle()
+        val again = Screens("Asha again", asha.phone, mayLocate = true)
+        assertNotNull(again.model.seen.first().sharing)
     }
 
     // Creating

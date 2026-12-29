@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -157,6 +158,23 @@ class RiderPinsTest {
                 assertTrue("$what: the disc", maxOf(RiderPinBitmaps.contrast(colors.fill, on.background), RiderPinBitmaps.contrast(colors.rim, on.background)) >= 3.0)
             }
             assertTrue("$what: the age", RiderPinBitmaps.contrast(RiderPinBitmaps.inkOn(on.background), on.background) >= 4.5)
+        }
+    }
+
+    // A road that runs up to the right crosses the disc, and the route is drawn over it.
+    @Test
+    fun anInitialIsReadableUnderTheRoute() {
+        for (theme in ThemeCatalog.ALL_BUILT_IN) for (base in MapBaseStyle.entries) for (isOld in listOf(false, true)) {
+            val on = base.applyTo(theme)
+            val route = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_OVER_PINS, on)!!
+            val colors = RiderPinBitmaps.colors(isOld, on)
+            fun under(hex: String): String {
+                val top = SidecarColors.toArgb(route.color)
+                val below = SidecarColors.toArgb(hex)
+                return listOf(16, 8, 0).joinToString("", "#") { "%02X".format((((top ushr it) and 0xFF) * route.opacity + ((below ushr it) and 0xFF) * (1 - route.opacity)).toInt()) }
+            }
+            val contrast = RiderPinBitmaps.contrast(under(colors.ink), under(colors.fill))
+            assertTrue("${theme.id} on $base, old $isOld: $contrast", contrast >= 3.0)
         }
     }
 

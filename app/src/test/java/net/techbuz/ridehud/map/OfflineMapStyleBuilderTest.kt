@@ -517,7 +517,8 @@ class OfflineMapStyleBuilderTest {
             assertTrue(json.getValue("sources").jsonObject.containsKey(RideHudMapLayers.SOURCE_RIDER_PINS))
             val over = json.layer(RideHudMapLayers.ROUTE_OVER_PINS)
             assertEquals("a map without a group is as before", "none", over.visibility())
-            assertEquals(json.layer(RideHudMapLayers.ROUTE_CORE).getValue("paint"), over.getValue("paint"))
+            for (same in listOf("line-color", "line-width")) assertEquals(json.layer(RideHudMapLayers.ROUTE_CORE).paint(same), over.paint(same))
+            assertTrue("faint", over.paint("line-opacity").jsonPrimitive.content.toFloat() in 0.2f..0.4f)
             assertEquals("true", json.layer(RideHudMapLayers.RIDER_PINS).layout("icon-allow-overlap").jsonPrimitive.content)
         }
         assertFalse(RideHudMapLayers.RIDER_PINS in RideHudMapLayers.TAP_LAYERS)

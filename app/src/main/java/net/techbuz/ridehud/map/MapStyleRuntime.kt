@@ -62,7 +62,7 @@ internal object MapStyleRuntime {
         }
         fun addRoute(id: String) {
             if (style.getLayer(id) != null) return
-            val core = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_CORE, tokens)
+            val core = MapTokenPaint.paintFor(id, tokens)
             style.addLayer(
                 LineLayer(id, RideHudMapLayers.SOURCE_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
@@ -172,7 +172,7 @@ internal object MapStyleRuntime {
         for (layer in style.layers) {
             val id = RideHudMapLayers.baseId(layer.id)
             if (id !in RideHudMapLayers.TOKEN_LAYERS) continue
-            val paint = MapTokenPaint.paintFor(id, tokens) ?: continue
+            val paint = MapTokenPaint.paintFor(layer.id, tokens) ?: continue
             when (layer) {
                 is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(paint.color))
                 is FillLayer -> layer.setProperties(

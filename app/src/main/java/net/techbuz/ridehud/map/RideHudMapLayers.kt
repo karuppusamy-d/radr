@@ -69,7 +69,7 @@ object RideHudMapLayers {
     // One look can be drawn from several tile sources; the part before the separator names the look.
     fun idFor(baseId: String, sourceTag: String?): String = if (sourceTag == null) baseId else "$baseId$SOURCE_SEPARATOR$sourceTag"
 
-    // The route once more above the pins of the riders, so none of them can hide it. Drawn only while there are pins.
+    // The route once more above the pins of the riders, faintly, so none of them hides it and every initial can be read. Drawn only while there are pins.
     val ROUTE_OVER_PINS: String = idFor(ROUTE_CORE, "pins")
 
     fun baseId(layerId: String): String = layerId.substringBefore(SOURCE_SEPARATOR)

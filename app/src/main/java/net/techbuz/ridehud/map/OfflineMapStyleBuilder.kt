@@ -224,7 +224,7 @@ object OfflineMapStyleBuilder {
     private val lineOnly = expr("==", expr("geometry-type"), "LineString")
 
     private class LayerLook(val spec: MapRenderSpec, val tokens: ThemeTokens) {
-        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RideHudMapLayers.baseId(id), tokens)) { "No token paint for $id" }
+        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(id, tokens)) { "No token paint for $id" }
         fun visible(id: String) = RideHudMapLayers.isShown(id, spec.overlays) ?: true
     }
 
