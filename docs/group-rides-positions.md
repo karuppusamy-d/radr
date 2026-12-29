@@ -117,7 +117,7 @@ The group page lists the riders in the order along the line, this rider among th
 
 **Without precise location** the page says that this rider shares nothing and sees nobody, with a button to the permission. The route, regroup stops and the check-in go on.
 
-**This differs from the plan.** Its section "Permissions" says that withdrawing the permission counts as leaving. The rider stays in the group instead: the sending stops with the next record, and the others see the time of the last one. A rider who changes a setting of the phone has not said that they want to leave, a leader would lose the ride by it, and phase 1 already keeps such a rider in the group.
+**This differs from the plan.** Its section "Permissions" says that a phone whose permission was taken away leaves the group the next time RideHud starts. The rider stays in the group instead. Android normally ends the app at that moment, so the sending has stopped already, and the others see how old the last position is. A rider who changes a setting has not said that they want to leave, a leader would lose the lead by it, and phase 1 works without a position.
 
 ## The pins on the map
 
@@ -138,6 +138,12 @@ The map shows the others while the directions of the group ride run, and on the 
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
 - **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
 - **The dim view and the locked view have no pins.**
+
+## The sign that this phone shares
+
+A round sign with a pin stands at the start of the line under the turn card, in the dim view, and on the locked phone. It is there for as long as this phone shares, also without the permission for notifications. It is full while the phone is connected and a ring without a connection, so it needs no reading. TalkBack reads the words of the notification for it. It names nobody, so a locked phone may show it.
+
+The dim view also has [a line about the group](battery-saver-ride-view.md#group-rides), and only on an unlocked phone.
 
 ## The notification while sharing
 
@@ -162,9 +168,54 @@ A rider who shares nothing has the same notification, location requests and dire
 ## Known limits
 
 - **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
-- **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none. The rider list says that sharing is on in both cases.
+- **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none. The [sign](#the-sign-that-this-phone-shares) and the rider list say that sharing is on in both cases.
 - **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Up to about 10 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
 - **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
 - **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
 - **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.
-- Nothing of this has run on a real phone or against the real server yet, only with made-up positions.
+- **Riders at the same place cover each other's pins**, for example at a regroup stop.
+- **Nothing says that a rider is in the list but shares nothing.** A rider who has not agreed has "No position received yet", like one whose first position has not come.
+- Nothing of this has run on a real phone or against the real server yet, only with made-up positions. The pins have not been seen on a real MapLibre map.
+
+## Facts for the privacy policy and the data safety form
+
+These are facts about the code, for whoever writes those texts. They cover rides with live positions. While `RIDEHUD_GROUP_POSITIONS_ENABLED` is off, a phone sends no positions.
+
+**What leaves the phone**
+
+- A position record every 10 seconds while riding and every 30 seconds while standing, from Start riding until the rider leaves, arrives, ends the ride, or takes the precise location away.
+- Encrypted in it: latitude and longitude, distance along the shared route and away from it, speed, heading, accuracy, whether the rider is on the route, has no GPS, stands or has arrived, and the age of the GPS position.
+- Readable in it: format version, key number, the rider's number in the ride, and the time it was sent.
+- For the ride itself, encrypted: the names riders typed, the ride name, the shared route with its places, regroup stops and check-ins.
+- For the ride itself, readable: the ride ID, the sign-in of the account, and the commands such as join, start, arrive and leave.
+- Nothing before Start riding has a position in it, apart from the places in the route that the leader shares.
+- The directions, the search and the online map make requests of their own, as in a ride without a group. They are not part of this.
+
+**Who can read it**
+
+- The phones of the riders whom the leader has let in and who have not left or been removed. They have the key. A rider who has not agreed to live positions has it too, and their app throws the positions away.
+- A rider who left keeps the key until the leader removes them, but the server sends them nothing any more.
+- RideHud's server does not have the key. Any rider can take a picture of the screen.
+
+**What the server can see**
+
+- Which accounts are in one ride, as a hash of each account, and their number, role, and state.
+- When the ride was created and started, and when each rider joined, started, arrived and left.
+- When each record is sent. The time between two records shows whether a rider rides or stands.
+- The IP address of each request and connection, as for every request to the server.
+- The size of what it passes on. Records always have the same size.
+
+**How long it is kept**
+
+- On the server only the newest record of each rider, no earlier ones. It is replaced by the next one. After arriving, the last one stays until the ride ends.
+- On the server the ride itself until the leader ends it, everybody has arrived or left, 12 hours after the start, or 7 days after creation if it never started.
+- In the server's logs the first 8 characters of the account hash and the path without the ride ID. No position, name or ride ID.
+- On the other phones the newest position of each rider and those of the minute before it, in memory only and in no file, backup or log. Closing the app's process ends that too.
+- On the phone the ride with its keys and names, encrypted and outside of backups, until the rider leaves or the ride is over. No positions of others and no track.
+
+**How it is deleted**
+
+- A rider who leaves or is removed: the server deletes their newest record at once, and the other phones drop it when they hear of it. A phone without a signal hears of it later.
+- The end of the ride: the server deletes the ride with everything in it. Nothing of it can be asked for later.
+- Leaving works without a signal: the sending stops at once, and the server hears of it when there is a connection again.
+- The other rider's phone and the server delete by themselves. There is no request to make, because nothing is kept after the ride.

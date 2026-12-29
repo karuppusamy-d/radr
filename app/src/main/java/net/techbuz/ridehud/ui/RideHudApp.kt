@@ -623,6 +623,7 @@ fun RideHudApp(
     val groupLine by remember(groupRide, groupPlace, groupDirectionsId != null) {
         derivedStateOf { groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace, groupSeen.value.live) }
     }
+    val groupSharing by remember(groupSeen) { derivedStateOf { groupSeen.value.sharing } }
     val groupPins = remember(groupRide, context) { { groupRide?.pins(groupSeen.value.live, context).orEmpty() } }
     val rideTogether: ((SharedTrip, String?) -> Unit)? = if (groupUi.isAvailable) {
         { trip, name -> if (app.mayUseControls()) group.rideTogether(trip, name) }
@@ -695,7 +696,8 @@ fun RideHudApp(
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
                             GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null,
-                                line = groupLine, pins = groupPins.takeIf { groupDirectionsId != null } ?: { emptyList() })
+                                line = groupLine, pins = groupPins.takeIf { groupDirectionsId != null } ?: { emptyList() },
+                                sharing = groupSharing)
                         },
                     ),
                     actions = ExploreActions(

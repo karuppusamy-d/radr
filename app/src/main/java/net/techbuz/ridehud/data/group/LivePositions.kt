@@ -20,7 +20,7 @@ import net.techbuz.ridehud.domain.group.SeenRider
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 
 // Whether the group gets to know where this rider is. There is none while location sharing is off.
-internal data class RideSharing(
+data class RideSharing(
     // Records can go now. A new number means that the phone has connected again. Null without a connection, before the server knows that the rider has started, and while nobody else is in the ride.
     val connection: Int?,
     // Everybody else in the ride.

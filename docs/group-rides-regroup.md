@@ -75,9 +75,9 @@ While the directions follow the shared route, one line stands under the turn car
 | The next stop is further away | "Everyone regroups at Hill Cafe, 4.0 km" |
 | No stop is left | "Group ride, 6 riders" |
 
-A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop, or goes to a stop the rider has added before it is back on the line. The line names no rider and never tells anyone that they are behind. The first and the "together" case need live positions, which no rider has [agreed to yet](group-rides-positions.md#consent).
+A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop, or goes to a stop the rider has added before it is back on the line. The line names no rider and never tells anyone that they are behind. The first and the "together" case need [live positions](group-rides-positions.md#consent).
 
-The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. The dim view, the locked view, the notification and the watch show nothing of it. What the notification says while sharing is in [group-rides-positions.md](group-rides-positions.md#the-notification-while-sharing).
+The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. While this phone shares its position, [a sign](group-rides-positions.md#the-sign-that-this-phone-shares) stands in the place of the icon. The [dim view](battery-saver-ride-view.md#group-rides) has the first case, and a regroup stop within 2 km, on an unlocked phone only. The locked view, the notification and the watch show nothing of the line. What the notification says while sharing is in [group-rides-positions.md](group-rides-positions.md#the-notification-while-sharing).
 
 ## Screens
 

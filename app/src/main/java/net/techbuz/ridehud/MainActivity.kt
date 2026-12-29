@@ -53,7 +53,9 @@ import net.techbuz.ridehud.ui.ride.setSystemBarsHidden
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -207,6 +209,7 @@ class MainActivity : ComponentActivity() {
             RideHudAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
                     val group by groupRideViewModel.ui.collectAsStateWithLifecycle()
+                    val sharing by remember { groupRideViewModel.seen.map { it.sharing }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
                     LockedRideScreen(
                         app = appViewModel,
                         batterySaverActive = batterySaverActive,
@@ -215,6 +218,7 @@ class MainActivity : ComponentActivity() {
                         onEnterBatterySaver = appViewModel::enterBatterySaver,
                         onExitBatterySaver = appViewModel::exitBatterySaver,
                         groupRouteId = (group.ride as? GroupRideState.InRide)?.sharedRouteId,
+                        sharing = sharing,
                         onUnlock = lockScreen::requestUnlock,
                     )
                 } else {
