@@ -414,7 +414,7 @@ internal class GroupRideRepository(
 
     private fun publish(new: Model) {
         model.value = new
-        positions.onRide(new.live?.ride)
+        positions.onRide(new.live?.ride, (new.route as? GroupRouteState.Ready)?.shared?.revision)
         if (server == null) return
         _state.value = when {
             new.storage == Storage.LOADING -> GroupRideState.Loading

@@ -6,6 +6,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.techbuz.ridehud.data.group.RideParty.TestPhone
+import net.techbuz.ridehud.domain.group.Freshness
+import net.techbuz.ridehud.domain.group.NoGap
+import net.techbuz.ridehud.domain.group.RiderGap
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,7 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 internal fun positionAt(alongMeters: Int, speedKmh: Int = 50, hasArrived: Boolean = false) = RiderPosition(
-    GeoPoint(13.0 + alongMeters / 111_195.0, 80.0), alongMeters, offLineMeters = 0, revision = 1, speedKmh, headingDegrees = 0.0, accuracyMeters = 5,
+    GeoPoint(13.0 + alongMeters / 111_195.0, 80.0), alongMeters, offLineMeters = 0, revision = 0, speedKmh, headingDegrees = 0.0, accuracyMeters = 5,
     isOnRoute = true, hasNoGps = false, hasArrived, isStanding = false, fixAgeSeconds = 0,
 )
 
@@ -54,7 +57,7 @@ class LivePositionsTest {
     private suspend fun TestPhone.ride() {
         rides.reportStarted()
         positions.begin()
-        party.later(1_000)
+        party.later(2_000)
     }
 
     private suspend fun allRide(vararg phones: TestPhone = arrayOf(nila, ravi, meera)) {
@@ -340,6 +343,132 @@ class LivePositionsTest {
         assertEquals(party.serverNowMs / 1000 * 1000, nila.positions.newest(1)?.atMs)
     }
 
+    // The state for the screens
+
+    private fun TestPhone.at(alongMeters: Int, speedKmh: Int = 50) {
+        val position = positionAt(alongMeters, speedKmh)
+        positions.note(position.point, alongMeters.toDouble(), isOnRoute = true, fixAgeMs = 0)
+        positions.send(position)
+        party.settle()
+    }
+
+    private val TestPhone.live get() = checkNotNull(positions.look())
+
+    @Test
+    fun aScreenSeesTheGroupWithoutTheRideBeingPublishedAgain() = positionTest {
+        allRide()
+        val seen = mutableListOf<GroupLive?>()
+        backgroundScope.launch { nila.positions.live.collect { seen += it } }
+        nila.at(1_000)
+        ravi.at(1_200)
+        meera.at(500)
+        party.later(1_000)
+        val states = nila.shown.size
+        val live = checkNotNull(seen.last())
+        assertEquals(listOf(1, 0, 2), live.order)
+        assertEquals(listOf(RiderGap.Along(200), RiderGap.Along(-500)), live.riders.map { it.gap })
+        assertEquals(3 to 3, live.together to live.riding)
+        assertTrue(live.isAllTogether)
+        assertNull(live.staleMinutes)
+        assertEquals(listOf(Freshness.LIVE, Freshness.LIVE), live.riders.map { it.freshness })
+        val before = seen.size
+        party.later(30_000)
+        assertEquals("nothing new, so nothing is said", before, seen.size)
+        party.later(180_000)
+        assertEquals(listOf(Freshness.LOST_CONTACT, Freshness.LOST_CONTACT), seen.last()?.riders?.map { it.freshness })
+        assertEquals(listOf(3, 3), seen.last()?.riders?.map { it.heardMinutesAgo })
+        assertEquals("the ride itself has not changed", states, nila.shown.size)
+    }
+
+    @Test
+    fun withoutAConnectionNobodyIsLost() = positionTest {
+        allRide()
+        nila.at(1_000)
+        ravi.at(1_200)
+        nila.loseSignal()
+        party.later(40_000)
+        assertFalse(nila.live.isConnected)
+        assertNull("still live", nila.live.staleMinutes)
+        party.later(10_000)
+        assertEquals(1, nila.live.staleMinutes)
+        party.later(4 * MINUTE)
+        assertEquals(4, nila.live.staleMinutes)
+        assertEquals(Freshness.NO_UPDATE, nila.live.riders[0].freshness)
+        assertFalse(nila.live.isAllTogether)
+        // Back again, and the other one really was not heard in all that time.
+        nila.findSignal()
+        party.later(MINUTE)
+        assertTrue(nila.live.isConnected)
+        assertNull(nila.live.staleMinutes)
+        assertEquals(Freshness.LOST_CONTACT, nila.live.riders[0].freshness)
+    }
+
+    @Test
+    fun agesDoNotCareAboutTheClockOfThePhone() = positionTest {
+        allRide()
+        ravi.at(1_200)
+        val heardAtMs = nila.live.riders[0].heardAtMs
+        nila.clock.wallOffsetMs = 7 * HOUR
+        party.later(45_000)
+        assertEquals(Freshness.LIVE, nila.live.riders[0].freshness)
+        assertEquals("a clock time that was read once does not move", heardAtMs, nila.live.riders[0].heardAtMs)
+        party.later(2_000)
+        assertEquals(Freshness.NO_UPDATE, nila.live.riders[0].freshness)
+    }
+
+    @Test
+    fun notEverybodyIsTogetherWhileSomebodyHasNotStarted() = positionTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        nila.rides.start().isDone()
+        nila.ride()
+        ravi.ride()
+        nila.at(1_000)
+        ravi.at(1_200)
+        assertEquals(2 to 2, nila.live.together to nila.live.riding)
+        assertFalse(nila.live.isAllTogether)
+        assertEquals(RiderGap.None(NoGap.NOT_STARTED), nila.live.riders[1].gap)
+        assertNull(nila.live.riders[1].freshness)
+    }
+
+    @Test
+    fun theLastRecordOfARiderSaysThatTheyHaveArrived() = positionTest {
+        allRide()
+        ravi.positions.send(positionAt(9_000, hasArrived = true))
+        party.settle()
+        assertEquals(RiderGap.None(NoGap.ARRIVED), nila.live.riders[0].gap)
+        assertEquals(2, nila.live.riding)
+    }
+
+    @Test
+    fun aDistanceAlongAnotherRouteSaysNothing() = positionTest {
+        allRide()
+        nila.at(1_000)
+        ravi.positions.send(positionAt(1_200).copy(revision = 7))
+        party.settle()
+        assertEquals(RiderGap.Straight(200), nila.live.riders[0].gap)
+    }
+
+    @Test
+    fun aRideWithoutLivePositionsHasNoSuchState() = positionTest(agrees = false) {
+        allRide()
+        val seen = mutableListOf<GroupLive?>()
+        backgroundScope.launch { nila.positions.live.collect { seen += it } }
+        party.later(MINUTE)
+        assertEquals(listOf(null), seen)
+    }
+
+    @Test
+    fun theOwnTrackEndsWithTheRide() = positionTest {
+        allRide()
+        nila.at(1_000)
+        ravi.at(1_200)
+        nila.positions.end()
+        assertEquals(RiderGap.None(NoGap.NO_OWN_POSITION), nila.live.riders[0].gap)
+        nila.positions.note(positionAt(1).point, 1.0, isOnRoute = true, fixAgeMs = 0)
+        assertEquals("nothing is noted after it", RiderGap.None(NoGap.NO_OWN_POSITION), nila.live.riders[0].gap)
+    }
+
     @Test
     fun nothingAboutAPlaceIsStoredOrPrinted() = positionTest {
         allRide()
@@ -348,7 +477,7 @@ class LivePositionsTest {
         ravi.positions.send(positionAt(7_654_321))
         party.settle()
         assertEquals("the file does not know of it", before, ravi.stored())
-        val printed = listOf(ravi.positions, ravi.positions.sharing.value, ravi.state, ravi.positions.newest(0)).joinToString()
+        val printed = listOf(ravi.positions, ravi.positions.sharing.value, ravi.state, ravi.positions.newest(0), ravi.live, ravi.live.riders).joinToString()
         assertFalse(printed.contains("7654321") || printed.contains("80.0"))
     }
 }

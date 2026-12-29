@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.data.group
 
+import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -114,20 +115,24 @@ internal class PositionRecord private constructor(val key: Int, val member: Int,
     }
 }
 
-// The newest record of every rider. Only in memory, because nothing about where somebody was may stay on a phone.
-internal class RidePositions private constructor(private val byMember: Map<Int, PositionRecord>) {
+// The last minute of every rider. Only in memory, because nothing about where somebody was may stay on a phone.
+internal class RidePositions private constructor(private val byMember: Map<Int, List<PositionRecord>>) {
     constructor() : this(emptyMap())
 
-    operator fun get(member: Int): PositionRecord? = byMember[member]
+    operator fun get(member: Int): PositionRecord? = byMember[member]?.last()
+
+    // The newest last.
+    fun track(member: Int): List<PositionRecord> = byMember[member].orEmpty()
 
     // Null when nothing changes. A record from the future would block all later ones of that rider.
     // One under an older key than before could come from a removed rider, who still has that key.
     fun receive(keys: RideKeys, record: ByteArray, serverNowMs: Long): RidePositions? {
         val opened = PositionRecord.open(keys, record) ?: return null
-        val held = byMember[opened.member]
+        val held = this[opened.member]
         if (opened.atMs > serverNowMs + MAX_AHEAD_MS) return null
         if (held != null && (opened.atMs <= held.atMs || opened.key < held.key)) return null
-        return RidePositions(byMember + (opened.member to opened))
+        val track = track(opened.member).filter { opened.atMs - it.atMs <= GroupRideRules.TRACK_MS } + opened
+        return RidePositions(byMember + (opened.member to track))
     }
 
     // Whoever leaves the ride takes their place with them.

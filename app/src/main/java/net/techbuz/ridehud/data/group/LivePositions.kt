@@ -1,9 +1,23 @@
 package net.techbuz.ridehud.data.group
 
 import com.google.crypto.tink.util.Bytes
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import net.techbuz.ridehud.domain.group.Freshness
+import net.techbuz.ridehud.domain.group.GroupRideRules
+import net.techbuz.ridehud.domain.group.GroupSight
+import net.techbuz.ridehud.domain.group.RiderGap
+import net.techbuz.ridehud.domain.group.RiderStage
+import net.techbuz.ridehud.domain.group.SeenPlace
+import net.techbuz.ridehud.domain.group.SeenRider
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 
 // Whether the group gets to know where this rider is. There is none while location sharing is off.
 internal data class RideSharing(
@@ -16,12 +30,49 @@ internal data class RideSharing(
     val isSending: Boolean,
 )
 
+// What this phone knows of another rider in the ride.
+internal data class LiveRider(
+    val number: Int,
+    // Null while there is no position, before the rider has started, and after they have arrived.
+    val freshness: Freshness?,
+    // When their phone was last heard, by the clock of this phone, and how many full minutes ago.
+    val heardAtMs: Long?,
+    val heardMinutesAgo: Int?,
+    // The last known one, and how many full minutes old it is. Without GPS it is older than [heardMinutesAgo].
+    val place: GeoPoint?,
+    val placeMinutesAgo: Int?,
+    val isOnRoute: Boolean,
+    val gap: RiderGap,
+) {
+    override fun toString(): String = "LiveRider($number)"
+}
+
+// The whole group as this phone sees it now.
+internal data class GroupLive(
+    // Without it this phone hears nobody, and nobody counts as lost.
+    val isConnected: Boolean,
+    // Everybody else in the ride.
+    val riders: List<LiveRider>,
+    // Numbers of all who are on the line, this rider too, the first one ahead of all others.
+    val order: List<Int>,
+    // How many of [riding] are together. [riding] have started and not arrived, this rider too.
+    val together: Int,
+    val riding: Int,
+    // Nobody is missing. False while somebody in the ride has not started.
+    val isAllTogether: Boolean,
+    // While this phone has no connection, and the newest position is too old to be live.
+    val staleMinutes: Int?,
+) {
+    override fun toString(): String = "GroupLive(${riders.size})"
+}
+
 // Where the riders of the group ride are, and what this phone tells them. Only in memory: it is never stored, logged or printed. docs/group-rides-positions.md describes it.
 // [GroupRideRepository] owns it and tells it what happens to the ride and the connection. It can be called from any thread and never waits.
 internal class LivePositions(private val time: RideTime) {
     private class Line(val number: Int, val out: RecordLine)
 
     private var ride: GroupRide? = null
+    private var revision: Int? = null
     private var heard = RidePositions()
     private var line: Line? = null
     private var lines = 0
@@ -31,6 +82,9 @@ internal class LivePositions(private val time: RideTime) {
     // Between [begin] and [end].
     private var isRiding = false
 
+    // This rider in the last minute, while they ride.
+    private var ownTrack = emptyList<SeenPlace>()
+
     private val _isExpected = MutableStateFlow(false)
     private val _sharing = MutableStateFlow<RideSharing?>(null)
 
@@ -39,6 +93,18 @@ internal class LivePositions(private val time: RideTime) {
 
     // Not null from the moment in which this phone may send its position until it no longer does.
     val sharing: StateFlow<RideSharing?> = _sharing.asStateFlow()
+
+    // Null in a ride without live positions, and for a rider who has not agreed to them. It looks at the clock each second, but only while somebody collects it.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val live: Flow<GroupLive?> = _isExpected.flatMapLatest { isExpected ->
+        flow {
+            while (isExpected) {
+                emit(look())
+                delay(LOOK_EVERY_MS)
+            }
+            emit(null)
+        }
+    }.distinctUntilChanged()
 
     // With the directions of the group ride, which start only when the rider has tapped Start riding or Resume.
     @Synchronized
@@ -51,15 +117,19 @@ internal class LivePositions(private val time: RideTime) {
     @Synchronized
     fun end() {
         isRiding = false
+        ownTrack = emptyList()
         update()
     }
 
+    // [routeRevision] is null while this phone cannot read the shared route.
     @Synchronized
-    fun onRide(new: GroupRide?) {
+    fun onRide(new: GroupRide?, routeRevision: Int?) {
         val old = ride
         ride = new
+        revision = routeRevision
         if (old != null && old.place != new?.place) {
             isRiding = false
+            ownTrack = emptyList()
             lastSentMs = 0
             heard = RidePositions()
         }
@@ -103,6 +173,44 @@ internal class LivePositions(private val time: RideTime) {
         return true
     }
 
+    // Where this rider is, with every good fix. The gaps to the others need it, whether or not it was sent.
+    @Synchronized
+    fun note(point: GeoPoint, alongMeters: Double, isOnRoute: Boolean, fixAgeMs: Long) {
+        val nowMs = ride?.takeIf { isRiding && it.sharesPositions }?.clock?.serverNowMs(time) ?: return
+        ownTrack = ownTrack.filter { nowMs - it.atMs in 0..GroupRideRules.TRACK_MS } + SeenPlace(nowMs - fixAgeMs, point, alongMeters, isOnRoute)
+    }
+
+    @Synchronized
+    fun look(): GroupLive? {
+        val ride = ride?.takeIf { it.sharesPositions } ?: return null
+        val nowMs = ride.clock.serverNowMs(time) ?: return null
+        val isConnected = line != null
+        val members = ride.members.filter { it.state.isInRide }.associateBy { it.number }
+        val riders = others.sorted().map { number ->
+            val newest = heard[number]
+            val stage = if (newest?.position?.hasArrived == true) RiderStage.ARRIVED else members.getValue(number).state.stage
+            val track = heard.track(number).map { it.seen(revision) }
+            SeenRider(number, stage, newest?.atMs, track, newest?.position?.isStanding == true, newest?.position?.hasNoGps == true)
+        }
+        // This rider counts as riding with the directions, before the server has said so.
+        val ownStage = if (_sharing.value != null) RiderStage.RIDING else ride.ownNumber?.let(members::get)?.state?.stage ?: RiderStage.NOT_STARTED
+        val sight = GroupSight.of(SeenRider(ride.ownNumber ?: return null, ownStage, nowMs, ownTrack), riders, nowMs, isConnected)
+        fun minutesSince(atMs: Long) = ((nowMs - atMs).coerceAtLeast(0) / 60_000).toInt()
+        val newestMs = riders.mapNotNull { it.heardAtMs }.maxOrNull()
+        return GroupLive(
+            isConnected,
+            sight.riders.zip(riders) { rider, seen ->
+                LiveRider(
+                    rider.number, rider.freshness, seen.heardAtMs?.let(ride.clock::onThisPhone), seen.heardAtMs?.let(::minutesSince),
+                    rider.place?.point, rider.place?.let { minutesSince(it.atMs) }, rider.place?.isOnRoute == true, rider.gap,
+                )
+            },
+            sight.order, sight.together, sight.riding,
+            isAllTogether = sight.riding > 1 && sight.together == sight.riding && riders.none { it.stage == RiderStage.NOT_STARTED },
+            staleMinutes = newestMs?.takeIf { !isConnected && nowMs - it > GroupRideRules.LIVE_MS }?.let { minutesSince(it).coerceAtLeast(1) },
+        )
+    }
+
     @Synchronized
     fun newest(member: Int): PositionRecord? = heard[member]
 
@@ -121,7 +229,21 @@ internal class LivePositions(private val time: RideTime) {
     }
 
     override fun toString(): String = "LivePositions"
+
+    private companion object {
+        const val LOOK_EVERY_MS = 1_000L
+    }
 }
+
+private val RideMemberState.stage get() = when (this) {
+    RideMemberState.STARTED -> RiderStage.RIDING
+    RideMemberState.ARRIVED -> RiderStage.ARRIVED
+    else -> RiderStage.NOT_STARTED
+}
+
+// The distance along another version of the route says nothing about this one.
+private fun PositionRecord.seen(revision: Int?) =
+    SeenPlace(atMs - position.fixAgeSeconds * 1000L, position.point, position.alongMeters.toDouble(), position.isOnRoute && position.revision == revision)
 
 // Which place in a ride this is. A rider who joins again gets another one.
 internal val GroupRide.place: Bytes get() = keyPair.publicKey
