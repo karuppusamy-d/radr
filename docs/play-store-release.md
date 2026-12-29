@@ -59,5 +59,5 @@ Play accepts each `versionCode` only once, so every upload after the first needs
 The open tasks are in [todo/progress.md](../todo/progress.md) under "Google Play release". Google's rules behind them:
 
 - [Closed testing](https://support.google.com/googleplay/android-developer/answer/14151465): a personal developer account created after 13 November 2023 needs at least 12 testers, opted in for 14 days in a row, before it can apply for production.
-- [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111): an app that creates accounts must offer deletion inside the app and on a web page.
+- [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111): an app that creates accounts must offer deletion inside the app and on a web page. Both are described in [account deletion](account-deletion.md).
 - [Store images](https://support.google.com/googleplay/android-developer/answer/9866151): a 512 x 512 icon ([branding/google-play.png](../branding/google-play.png)), a 1024 x 500 feature graphic without transparency, at least two phone screenshots, and a square watch screenshot of at least 384 x 384 without a device frame.

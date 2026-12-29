@@ -217,7 +217,13 @@ export function createTestEnv(
           get: (key: string) => structuredClone(data.get(key)),
           put: (key: string, value: unknown) => data.set(key, structuredClone(value)),
         };
-        subjects.set(id, new SubjectQuota({ storage: { kv } } as unknown as DurableObjectState, {}));
+        const storage = {
+          kv,
+          setAlarm: async () => {},
+          deleteAlarm: async () => {},
+          deleteAll: async () => data.clear(),
+        };
+        subjects.set(id, new SubjectQuota({ storage } as unknown as DurableObjectState, {}));
       }
       return subjects.get(id)!;
     },

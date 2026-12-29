@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -82,6 +83,7 @@ import net.techbuz.ridehud.data.account.AccountState
 import net.techbuz.ridehud.data.account.AccountSyncBadge
 import net.techbuz.ridehud.data.account.PendingEmailVerification
 import net.techbuz.ridehud.data.account.SyncScope
+import net.techbuz.ridehud.BuildConfig
 import net.techbuz.ridehud.ui.PasswordResetUiState
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
@@ -116,6 +118,9 @@ data class AccountActions(
     val onConfirmPasswordReset: (rawLinkOrCode: String, newPassword: String) -> Unit,
     val onContinueAsGuest: () -> Unit,
     val onSignOut: () -> Unit,
+    val onDeleteAccount: (password: String) -> Unit,
+    val onDeleteAccountWithGoogle: () -> Unit,
+    val onClearStatus: () -> Unit,
     val onSyncNow: () -> Unit,
     val onAutoSync: (Boolean) -> Unit,
     val onScope: (SyncScope, Boolean) -> Unit,
@@ -132,6 +137,9 @@ fun AccountScreen(
     busy: Boolean,
     actions: AccountActions,
 ) {
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    // A later sign-in must not open this again.
+    LaunchedEffect(account.isSignedIn) { if (!account.isSignedIn) deleting = false }
     if (account.isSignedIn && passwordReset.active) {
         InAppPasswordResetCard(
             state = passwordReset,
@@ -157,6 +165,26 @@ fun AccountScreen(
             statusIsInfo = statusIsInfo,
             busy = busy,
             actions = actions,
+        )
+        return
+    }
+    if (deleting) {
+        val close = {
+            deleting = false
+            actions.onClearStatus()
+        }
+        BackHandler(enabled = !busy, onBack = close)
+        DeleteAccountCard(
+            email = account.email.orEmpty(),
+            googleSignInConfigured = account.googleSignInConfigured,
+            hasPurchases = BuildConfig.PLAY_BILLING_ENABLED,
+            status = status,
+            statusIsInfo = statusIsInfo,
+            busy = busy,
+            onDelete = actions.onDeleteAccount,
+            onDeleteWithGoogle = actions.onDeleteAccountWithGoogle,
+            onForgotPassword = { actions.onOpenPasswordReset(account.email.orEmpty()) },
+            onCancel = close,
         )
         return
     }
@@ -240,6 +268,20 @@ fun AccountScreen(
                 subtitle = scopeDetails[scope],
                 onClick = { actions.onScope(scope, !enabled) },
                 trailing = { Switch(checked = enabled, onCheckedChange = { actions.onScope(scope, it) }) },
+            )
+        }
+    }
+
+    if (account.uid != null) {
+        SurfaceGroup {
+            RideHudListItem(
+                title = stringResource(R.string.account_delete_title),
+                subtitle = stringResource(R.string.account_delete_subtitle),
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = {
+                    actions.onClearStatus()
+                    deleting = true
+                },
             )
         }
     }
@@ -913,8 +955,9 @@ private fun InAppPasswordResetCard(
 }
 
 @Composable
-private fun GoogleSignInButton(
+internal fun GoogleSignInButton(
     enabled: Boolean,
+    label: String = stringResource(R.string.auth_continue_with_google),
     onClick: () -> Unit,
 ) {
     Surface(
@@ -937,7 +980,7 @@ private fun GoogleSignInButton(
             GoogleGMark(modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Text(
-                text = stringResource(R.string.auth_continue_with_google),
+                text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1241,7 +1284,7 @@ private fun AuthModeSwitcher(
 }
 
 @Composable
-private fun AuthStatusBanner(
+internal fun AuthStatusBanner(
     message: String,
     isInfo: Boolean,
 ) {

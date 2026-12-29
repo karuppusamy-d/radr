@@ -266,6 +266,14 @@
     <string name="account_sync_now">Sincronizza ora</string>
     <string name="account_sync">Sincronizza</string>
     <string name="account_sign_out">Esci</string>
+    <string name="account_delete_title">Elimina account</string>
+    <string name="account_delete_subtitle">Rimuove il tuo account e i suoi dati online</string>
+    <string name="account_delete_heading">Eliminare il tuo account?</string>
+    <string name="account_delete_body">L\'account %1$s e i dati online associati verranno eliminati. L\'operazione non può essere annullata.</string>
+    <string name="account_delete_local">Mappe, luoghi salvati, viaggi e percorsi restano su questo telefono e RideHud continua a funzionare senza account. Lascerai l\'uscita di gruppo in corso.</string>
+    <string name="account_delete_purchases">Se hai un abbonamento, annullalo prima in Google Play. Gli acquisti restano legati all\'account eliminato e non possono essere trasferiti a uno nuovo.</string>
+    <string name="account_delete_confirm">Per confermare che sei tu, accedi ancora una volta.</string>
+    <string name="account_delete_google">Conferma con Google ed elimina</string>
     <string name="account_session_ended">La tua sessione online è scaduta. Accedi di nuovo per usare ricerca online, percorsi online e download mappe. Tutto ciò che è sul telefono continua a funzionare.</string>
     <string name="account_section_sync_controls">Controlli sincronizzazione</string>
     <string name="account_auto_sync_title">Sincronizzazione automatica su Wi-Fi / 5G</string>

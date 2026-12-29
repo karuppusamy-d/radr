@@ -298,7 +298,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun signUpWithEmailPassword(email: String, password: String, displayName: String? = null) =
         accountCall { container.account.signUpWithEmailPassword(email, password, displayName) }
 
-    fun signInWithGoogle(activityContext: Context) {
+    fun signInWithGoogle(activityContext: Context) = withGoogleCredential(activityContext) { cred ->
+        container.account.signInWithGoogleIdToken(
+            idToken = cred.idToken,
+            rawNonce = cred.rawNonce,
+            fallbackEmail = cred.email,
+            fallbackDisplayName = cred.displayName,
+        )
+    }
+
+    fun deleteAccount(password: String) = accountCall { afterDeletion(container.account.deleteAccount(password)) }
+
+    fun deleteAccountWithGoogle(activityContext: Context) = withGoogleCredential(activityContext) { cred ->
+        afterDeletion(container.account.deleteAccountWithGoogle(cred.idToken, cred.rawNonce, cred.email))
+    }
+
+    private suspend fun afterDeletion(result: AccountResult): AccountResult {
+        if (result is AccountResult.Info) {
+            _passwordReset.value = PasswordResetUiState()
+            GoogleSignInHelper.clearCredentialState(getApplication())
+        }
+        return result
+    }
+
+    private fun withGoogleCredential(activityContext: Context, use: suspend (GoogleCredentialResult.Success) -> AccountResult) {
         viewModelScope.launch {
             val ctx = localized()
             if (BuildConfig.FIREBASE_WEB_API_KEY.isBlank()) {
@@ -316,12 +339,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             when (val cred = GoogleSignInHelper.requestGoogleIdToken(activityContext, BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID)) {
                 is GoogleCredentialResult.Success -> {
                     val result = try {
-                        container.account.signInWithGoogleIdToken(
-                            idToken = cred.idToken,
-                            rawNonce = cred.rawNonce,
-                            fallbackEmail = cred.email,
-                            fallbackDisplayName = cred.displayName,
-                        )
+                        use(cred)
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (e: Exception) {

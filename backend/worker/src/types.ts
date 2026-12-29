@@ -57,7 +57,8 @@ export interface AttestationResult {
 }
 
 export interface AttestationVerifier {
-  verify(request: Request, env: Env, nowMs: number): Promise<AttestationResult>;
+  // With riderOnly the ID token is enough, without a proof of the app.
+  verify(request: Request, env: Env, nowMs: number, riderOnly?: boolean): Promise<AttestationResult>;
 }
 
 export interface PlayPurchaseInput {
@@ -87,7 +88,8 @@ export interface AuthContext {
   subjectId: string;
   subjectHash: string;
   tier: RideHudTier;
-  attestationProvider: "firebase_app_check" | "play_integrity";
+  // Missing where only the rider was checked, not the app.
+  attestationProvider?: "firebase_app_check" | "play_integrity";
   entitlementCached: boolean;
   expiresAtEpochSec?: number;
 }

@@ -266,6 +266,14 @@
     <string name="account_sync_now">Synchroniser</string>
     <string name="account_sync">Synchro</string>
     <string name="account_sign_out">Déconnexion</string>
+    <string name="account_delete_title">Supprimer le compte</string>
+    <string name="account_delete_subtitle">Supprime votre compte et ses données en ligne</string>
+    <string name="account_delete_heading">Supprimer votre compte ?</string>
+    <string name="account_delete_body">Le compte %1$s et les données en ligne qui lui sont associées seront supprimés. Cette action est irréversible.</string>
+    <string name="account_delete_local">Les cartes, lieux enregistrés, itinéraires et trajets restent sur ce téléphone, et RideHud continue de fonctionner sans compte. Vous quittez la sortie de groupe en cours.</string>
+    <string name="account_delete_purchases">Si vous avez un abonnement, résiliez-le d\'abord dans Google Play. Les achats restent liés au compte supprimé et ne peuvent pas être transférés vers un nouveau compte.</string>
+    <string name="account_delete_confirm">Pour confirmer votre identité, connectez-vous encore une fois.</string>
+    <string name="account_delete_google">Confirmer avec Google et supprimer</string>
     <string name="account_session_ended">Votre connexion en ligne a expiré. Reconnectez-vous pour la recherche en ligne, le calcul en ligne et les téléchargements. Tout ce qui est sur ce téléphone fonctionne toujours.</string>
     <string name="account_section_sync_controls">Contrôles de synchronisation</string>
     <string name="account_auto_sync_title">Synchro auto en Wi-Fi / 5G</string>

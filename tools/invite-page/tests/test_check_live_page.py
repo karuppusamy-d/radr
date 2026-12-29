@@ -8,7 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import check_live_page as live  # noqa: E402
 
-PAGE = live.PAGE.read_bytes()
+PAGE = live.PAGES["/j/1check"].read_bytes()
+DELETE_PAGE = live.PAGES["/delete-account"].read_bytes()
 CERTS = "AB:01,CD:02"
 LINKS = b'[{"target": {"sha256_cert_fingerprints": ["AB:01", "CD:02"]}}]'
 
@@ -16,6 +17,7 @@ LINKS = b'[{"target": {"sha256_cert_fingerprints": ["AB:01", "CD:02"]}}]'
 class LivePageTest(unittest.TestCase):
     def setUp(self):
         self.page = (200, {}, PAGE)
+        self.delete_page = (200, {}, DELETE_PAGE)
         self.links = [(200, {}, LINKS)]
         test = self
 
@@ -23,6 +25,8 @@ class LivePageTest(unittest.TestCase):
             def do_GET(self):
                 if self.path == "/j/1check":
                     status, headers, body = test.page
+                elif self.path == "/delete-account":
+                    status, headers, body = test.delete_page
                 elif self.path == "/j/other":
                     status, headers, body = 200, {}, PAGE
                 else:
@@ -64,6 +68,12 @@ class LivePageTest(unittest.TestCase):
                 problems, _ = live.live_problems(self.base, certs)
                 self.assertEqual(1, len(problems))
                 self.assertIn(message, problems[0])
+
+    def test_the_page_about_deleting_an_account_is_checked_too(self):
+        self.delete_page = (404, {}, b"")
+        self.assertEqual(["/delete-account answers 404"], live.live_problems(self.base, CERTS)[0])
+        self.delete_page = (200, {}, PAGE)
+        self.assertEqual(["/delete-account differs from web/delete-account/index.html"], live.live_problems(self.base, CERTS)[0])
 
     def test_error_reports_to_cloudflare_are_only_a_warning(self):
         self.page = (200, {"NEL": "{}"}, PAGE)

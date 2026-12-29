@@ -96,7 +96,7 @@ Never commit secrets to git. Upload each secret with `npx wrangler secret put <N
 
 ## Request Headers
 
-All protected endpoints require both rider authentication and one app attestation. Play Billing receipt headers are optional.
+All protected endpoints require both rider authentication and one app attestation, except [account deletion](#post-v1accountdelete), which needs only the rider. Play Billing receipt headers are optional.
 
 | Header | Required | Description |
 |---|---|---|
@@ -229,6 +229,19 @@ Looks up the coordinates of one autocomplete result through `/geocoding/v2/place
 
 - `id` (required): one `gid` from `/v1/search`. Commas are rejected, because Stadia bills every ID in a list.
 - `lang` (optional): as for `/v1/search`.
+
+### `POST /v1/account/delete`
+
+Deletes the rider's account at Firebase and then the rider's `SubjectQuota` object. It needs the ID token of a sign-in made just now in `Authorization` and no app attestation, so that a rider can leave even when Google does not vouch for the phone. The body is `{"apiKey": "<Firebase web API key>"}`, the public key the app was built with. It answers 204, also when the account was already gone.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | The body is missing or malformed |
+| 401 | `RIDER_REQUIRED` | The ID token is missing or invalid |
+| 401 | `SIGN_IN_AGAIN` | Firebase wants a newer sign-in |
+| 502 | `ACCOUNT_DELETION_FAILED` | Firebase did not delete the account, and nothing was erased |
+
+See [account deletion](account-deletion.md) for the whole flow.
 
 ### Group rides
 

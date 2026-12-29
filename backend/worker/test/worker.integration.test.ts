@@ -149,6 +149,17 @@ describe("RideHud backend proxy Worker integration", () => {
     };
   }
 
+  it("accepts the rider alone only when asked to, with the same checks", async () => {
+    const { verifier, env, req, nowMs, Authorization, signToken, rider, riderKey } = await credentials();
+    const verify = (authorization: string, riderOnly?: boolean) =>
+      verifier.verify(new Request(req.url, { headers: { Authorization: authorization } }), env, nowMs, riderOnly);
+    expect(await verify(Authorization, true)).toMatchObject({ valid: true, riderVerified: true, subjectId: "firebase:ridehud-prod:rider-A" });
+    expect((await verify(Authorization)).valid).toBe(false);
+    const unverified = await signToken("JWT", { ...rider, email_verified: false }, riderKey.privateKey);
+    expect((await verify(`Bearer ${unverified}`, true)).valid).toBe(false);
+    expect((await verify("", true)).valid).toBe(false);
+  });
+
   it("coalesces cold JWKS bursts despite delayed KV visibility", async () => {
     const { verifier, env, entitlementKv, req, nowMs, authFetches, jwksFetches } = await credentials();
     vi.spyOn(entitlementKv, "get").mockResolvedValue(null);

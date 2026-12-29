@@ -52,6 +52,7 @@ sealed interface FirebaseAuthResponse {
     data object ResetEmailSent : FirebaseAuthResponse
     data class PasswordResetCodeValid(val email: String) : FirebaseAuthResponse
     data object PasswordResetConfirmed : FirebaseAuthResponse
+    data object AccountDeleted : FirebaseAuthResponse
     data class NotConfigured(val message: String) : FirebaseAuthResponse
     data class Error(val message: String) : FirebaseAuthResponse
 }
@@ -82,6 +83,9 @@ interface FirebaseAuthClient {
         FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
     suspend fun confirmPasswordReset(oobCode: String, newPassword: String): FirebaseAuthResponse =
         FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
+    // Needs the token of a sign-in made just now.
+    suspend fun deleteAccount(idToken: String): FirebaseAuthResponse =
+        FirebaseAuthResponse.NotConfigured(FirebaseAuthRestClient.NOT_CONFIGURED_MESSAGE)
 }
 
 // Pure OkHttp client for the Firebase Identity Toolkit REST API so Email/Password, verification, in-app password reset, and Google ID token auth work in both foss and play flavors.
@@ -91,6 +95,8 @@ class FirebaseAuthRestClient(
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val httpClient: OkHttpClient = defaultHttpClient(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    // The backend deletes the account at Firebase and what it keeps for the rider itself. Without one there is only Firebase.
+    private val deleteAccountUrl: String? = null,
     private val localeProvider: () -> String = { "en" },
     private val context: Context? = null,
 ) : FirebaseAuthClient {
@@ -356,6 +362,37 @@ class FirebaseAuthRestClient(
         }
     }
 
+    override suspend fun deleteAccount(idToken: String): FirebaseAuthResponse = withContext(ioDispatcher) {
+        if (!isConfigured) return@withContext FirebaseAuthResponse.NotConfigured(msg(R.string.firebase_not_configured, NOT_CONFIGURED_MESSAGE))
+        val builder = Request.Builder()
+        val body = if (deleteAccountUrl != null) {
+            builder.url(deleteAccountUrl).header("Authorization", "Bearer $idToken")
+            json.encodeToString(ProxyDeleteRequest.serializer(), ProxyDeleteRequest(apiKey))
+        } else {
+            builder.url("${baseUrl.trimEnd('/')}/accounts:delete?key=$apiKey")
+            json.encodeToString(LookupRequest.serializer(), LookupRequest(idToken))
+        }
+        val request = builder.post(body.toRequestBody(JSON_MEDIA_TYPE)).build()
+        // The second try finishes a deletion whose answer was lost, because an account that is gone counts as deleted.
+        repeat(2) {
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful || (deleteAccountUrl == null && errorCode(response.body.string()) == "USER_NOT_FOUND")) {
+                        return@withContext FirebaseAuthResponse.AccountDeleted
+                    }
+                    if (response.code < 500) return@withContext deletionFailed()
+                }
+            } catch (_: IOException) {
+                // Tried once more, then reported below.
+            }
+        }
+        deletionFailed()
+    }
+
+    private fun deletionFailed() = FirebaseAuthResponse.Error(
+        context?.let(AppLocales::localizedContext)?.getString(R.string.account_delete_failed, SUPPORT_EMAIL) ?: DELETE_FAILED_MESSAGE,
+    )
+
     internal suspend fun refresh(refreshToken: String): RefreshedToken = withContext(ioDispatcher) {
         val request = Request.Builder()
             .url("https://securetoken.googleapis.com/v1/token?key=$apiKey")
@@ -457,6 +494,11 @@ class FirebaseAuthRestClient(
     )
 
     @Serializable
+    private data class ProxyDeleteRequest(
+        val apiKey: String,
+    )
+
+    @Serializable
     private data class LookupResponse(
         val users: List<LookupUser> = emptyList(),
     )
@@ -538,6 +580,9 @@ class FirebaseAuthRestClient(
             "Google Sign-In is not configured in this build (missing FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode."
         const val NETWORK_ERROR_MESSAGE = "Could not reach Firebase Auth. Check your connection or continue as Guest."
         const val GENERIC_AUTH_ERROR = "Authentication failed. Please check your details and try again."
+        const val SUPPORT_EMAIL = "support@techbuz.net"
+        const val DELETE_FAILED_MESSAGE =
+            "The account could not be deleted. Check your connection and try again, or write to $SUPPORT_EMAIL."
         const val INVALID_CODE_ERROR = "Invalid or expired link or code. Copy the latest link from your email."
         const val SESSION_EXPIRED_ERROR = "Your verification session expired. Sign in again to continue."
 
@@ -550,12 +595,13 @@ class FirebaseAuthRestClient(
             .followRedirects(false)
             .build()
 
+        private fun errorCode(rawBody: String): String = runCatching {
+            json.decodeFromString(FirebaseErrorEnvelope.serializer(), rawBody).error?.message
+        }.getOrNull().orEmpty().substringBefore(':').trim()
+
         internal fun parseFirebaseError(rawBody: String, context: Context? = null): String {
             fun msg(resId: Int, fallback: String): String = context?.getString(resId) ?: fallback
-            val code = runCatching {
-                json.decodeFromString(FirebaseErrorEnvelope.serializer(), rawBody).error?.message
-            }.getOrNull().orEmpty().substringBefore(':').trim()
-            return when (code) {
+            return when (errorCode(rawBody)) {
                 "EMAIL_NOT_FOUND", "INVALID_PASSWORD", "INVALID_LOGIN_CREDENTIALS" ->
                     msg(R.string.firebase_error_wrong_credentials, "Incorrect email or password.")
                 "EMAIL_EXISTS" ->

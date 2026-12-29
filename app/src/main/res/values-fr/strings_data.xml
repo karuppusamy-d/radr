@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">Connectez-vous ou créez d\'abord un compte pour vérifier votre e-mail.</string>
     <string name="account_invalid_action_code">Collez le lien complet ou le code reçu dans votre e-mail Firebase.</string>
     <string name="account_generic_failure">Un problème est survenu. Vos données restent sur cet appareil.</string>
+    <string name="account_deleted">Votre compte est supprimé.</string>
+    <string name="account_delete_other_account">C\'est un autre compte. Utilisez %1$s.</string>
+    <string name="account_delete_failed">Le compte n\'a pas pu être supprimé. Vérifiez votre connexion et réessayez, ou écrivez à %1$s.</string>
     <string name="account_verification_resent">E-mail de vérification renvoyé à %1$s. Vérifiez votre boîte de réception ou vos courriers indésirables.</string>
     <string name="account_email_not_verified_yet">L\'e-mail n\'est pas encore vérifié. Ouvrez le lien dans %1$s puis appuyez à nouveau.</string>
     <string name="account_your_email">Votre e-mail</string>

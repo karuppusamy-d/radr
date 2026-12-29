@@ -92,9 +92,15 @@ export class ProductionAttestationVerifier implements AttestationVerifier {
   async verify(
     request: Request,
     env: Env,
-    nowMs: number
+    nowMs: number,
+    riderOnly = false
   ): Promise<AttestationResult> {
     const bearer = extractBearerToken(request);
+    if (riderOnly) {
+      if (!bearer) return { valid: false, reason: "Supply a Firebase ID token" };
+      const result = await this.verifyFirebaseJwt(bearer, "auth", env, nowMs);
+      return result.valid ? { ...result, riderVerified: true } : result;
+    }
     const appCheck = request.headers.get("X-Firebase-AppCheck")?.trim();
     const integrity = request.headers.get("X-Play-Integrity-Token")?.trim();
     if (!bearer || (!appCheck && !integrity) || (appCheck && integrity)) {

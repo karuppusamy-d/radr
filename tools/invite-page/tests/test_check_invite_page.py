@@ -11,7 +11,8 @@ HTML = check.PAGE.read_text()
 
 class InvitePageTest(unittest.TestCase):
     def test_the_page_and_the_template_in_the_repository_pass(self):
-        self.assertEqual([], check.page_problems(HTML))
+        for page in check.PAGES.values():
+            self.assertEqual([], check.page_problems(page.read_text()))
         self.assertEqual(0, check.main())
 
     def test_everything_that_loads_or_sends_is_refused(self):
@@ -34,6 +35,7 @@ class InvitePageTest(unittest.TestCase):
             '<a href="https://play.google.com/store/apps/details?id=net.techbuz.ridehud">x</a>',
             '<a href="https://play.google.com/store/apps/details?id=net.techbuz.ridehud" rel="noreferrer" ping="/p">x</a>',
             '<base href="https://example.org/">',
+            '<a href="mailto:someone@example.org" rel="noreferrer">x</a>',
         ):
             with self.subTest(added):
                 self.assertNotEqual([], check.page_problems(HTML.replace("</main>", added + "</main>")))

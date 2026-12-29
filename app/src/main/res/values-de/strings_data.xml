@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">Melde dich zuerst an oder erstelle ein Konto, um deine E-Mail zu bestätigen.</string>
     <string name="account_invalid_action_code">Füge den vollständigen Link oder Code aus deiner Firebase-E-Mail ein.</string>
     <string name="account_generic_failure">Etwas ist schiefgelaufen. Deine Daten sind weiterhin auf diesem Gerät.</string>
+    <string name="account_deleted">Dein Konto ist gelöscht.</string>
+    <string name="account_delete_other_account">Das ist ein anderes Konto. Verwende %1$s.</string>
+    <string name="account_delete_failed">Das Konto konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es erneut, oder schreibe an %1$s.</string>
     <string name="account_verification_resent">Bestätigungs-E-Mail erneut an %1$s gesendet. Prüfe deinen Posteingang oder Spam-Ordner.</string>
     <string name="account_email_not_verified_yet">Die E-Mail ist noch nicht bestätigt. Öffne den Link in %1$s und tippe erneut.</string>
     <string name="account_your_email">deiner E-Mail</string>

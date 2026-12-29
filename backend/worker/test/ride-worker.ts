@@ -1,9 +1,9 @@
 // Runs inside workerd: the real handler and room, with stub sign-in, a clock that tests can move, and captured logs.
 import { RideRoom as ProductionRideRoom } from "../src/ride-room.js";
+import { SubjectQuota as ProductionSubjectQuota } from "../src/subject-quota.js";
 import { HttpError, type Env } from "../src/types.js";
 import { createWorkerHandler } from "../src/worker.js";
 
-export { SubjectQuota } from "../src/subject-quota.js";
 
 let offsetMs = 0;
 const realNow = Date.now.bind(Date);
@@ -12,6 +12,23 @@ Date.now = () => realNow() + offsetMs;
 const logs: string[] = [];
 for (const level of ["log", "info", "warn", "error", "debug"] as const) {
   console[level] = (...args: unknown[]) => void logs.push(args.map(String).join(" "));
+}
+
+export class SubjectQuota extends ProductionSubjectQuota {
+  async inspect() {
+    return { keys: [...this.ctx.storage.kv.list()].map(([key]) => key), alarm: await this.ctx.storage.getAlarm() };
+  }
+
+  // What an object looks like that was last used before riders' data could expire.
+  seedOld() {
+    for (const key of ["minute", "billing", "rideMinute"]) this.ctx.storage.kv.put(key, { window: 1, used: 1 });
+    this.ctx.storage.kv.put("regions", {});
+  }
+
+  async runAlarm() {
+    await this.ctx.storage.deleteAlarm();
+    await this.alarm();
+  }
 }
 
 export class RideRoom extends ProductionRideRoom {
@@ -74,7 +91,10 @@ const handler = createWorkerHandler({
 });
 
 export default {
-  async fetch(request: Request, env: Omit<Env, "RIDE_ROOM"> & { RIDE_ROOM: DurableObjectNamespace<RideRoom> }) {
+  async fetch(request: Request, env: Omit<Env, "RIDE_ROOM" | "SUBJECT_QUOTA"> & {
+    RIDE_ROOM: DurableObjectNamespace<RideRoom>;
+    SUBJECT_QUOTA: DurableObjectNamespace<SubjectQuota>;
+  }) {
     const url = new URL(request.url);
     const [, area, command, value] = url.pathname.split("/");
     if (area !== "test") return handler.fetch(request, env as unknown as Env);
@@ -84,6 +104,10 @@ export default {
     if (command === "alarm") await env.RIDE_ROOM.getByName(value!).runAlarm();
     if (command === "headers") return Response.json(await env.RIDE_ROOM.getByName(value!).lastHeaders());
     if (command === "crash") await env.RIDE_ROOM.getByName(value!).crashBetweenDeletions();
+    if (command === "quota") return Response.json(await env.SUBJECT_QUOTA.getByName(value!).inspect());
+    if (command === "quota-old") await env.SUBJECT_QUOTA.getByName(value!).seedOld();
+    if (command === "quota-alarm") await env.SUBJECT_QUOTA.getByName(value!).runAlarm();
+    if (command === "quota-erase") await env.SUBJECT_QUOTA.getByName(value!).erase();
     return Response.json(null);
   },
 };

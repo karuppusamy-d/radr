@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the live invite page with the repository, and waits until a new deploy has arrived everywhere."""
+"""Compares the live public pages with the repository, and waits until a new deploy has arrived everywhere."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ import time
 import urllib.error
 import urllib.request
 
-from check_invite_page import PAGE, ROOT
+from check_invite_page import PAGES, ROOT
 
 CONFIG = ROOT / "backend/worker/wrangler.invite.json"
 
@@ -35,17 +35,18 @@ def _get(url):
 def live_problems(base, fingerprints):
     """Returns what is wrong, and what is only worth a warning."""
     try:
-        status, headers, body = _get(f"{base}/j/1check")
+        answers = [(path, page, *_get(base + path)) for path, page in PAGES.items()]
         links_status, _, links = _get(f"{base}/.well-known/assetlinks.json")
     except OSError as error:
         return [f"{base} does not answer: {error}"], []
     problems = []
-    if status != 200:
-        problems.append(f"the page answers {status}")
-    elif body != PAGE.read_bytes():
-        problems.append("the page differs from web/invite/index.html")
-    if "Set-Cookie" in headers:
-        problems.append("the page sets a cookie")
+    for path, page, status, headers, body in answers:
+        if status != 200:
+            problems.append(f"{path} answers {status}")
+        elif body != page.read_bytes():
+            problems.append(f"{path} differs from {page.relative_to(ROOT)}")
+        if "Set-Cookie" in headers:
+            problems.append(f"{path} sets a cookie")
     if not fingerprints:
         if links_status != 404:
             problems.append(f"assetlinks.json answers {links_status}, although no fingerprint is set")
@@ -59,7 +60,7 @@ def live_problems(base, fingerprints):
         if live != fingerprints.split(","):
             problems.append("assetlinks.json has other fingerprints")
     warnings = []
-    if "NEL" in headers:
+    if any("NEL" in headers for _, _, _, headers, _ in answers):
         warnings.append("Network Error Logging is on: after a failed request a browser may report the address, with the ride ID, to Cloudflare")
     return problems, warnings
 
@@ -85,7 +86,7 @@ def main(argv=None):
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:
-        print(f"The page is live at {base}/j/")
+        print(f"The pages are live: {', '.join(base + path for path in PAGES)}")
     return 1 if problems else 0
 
 

@@ -265,6 +265,14 @@
     <string name="account_sync_now">Jetzt synchronisieren</string>
     <string name="account_sync">Sync</string>
     <string name="account_sign_out">Abmelden</string>
+    <string name="account_delete_title">Konto löschen</string>
+    <string name="account_delete_subtitle">Entfernt dein Konto und seine Online-Daten</string>
+    <string name="account_delete_heading">Dein Konto löschen?</string>
+    <string name="account_delete_body">Das Konto %1$s und die dafür gespeicherten Online-Daten werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="account_delete_local">Karten, gespeicherte Orte, Touren und Fahrten bleiben auf diesem Handy, und RideHud funktioniert ohne Konto weiter. Eine laufende Gruppenfahrt verlässt du.</string>
+    <string name="account_delete_purchases">Wenn du ein Abo hast, kündige es zuerst bei Google Play. Käufe bleiben beim gelöschten Konto und lassen sich nicht auf ein neues übertragen.</string>
+    <string name="account_delete_confirm">Melde dich zur Bestätigung noch einmal an.</string>
+    <string name="account_delete_google">Mit Google bestätigen und löschen</string>
     <string name="account_session_ended">Deine Online-Anmeldung ist abgelaufen. Melde dich erneut an für Online-Suche, Online-Routen und Kartendownloads. Lokal auf diesem Smartphone läuft alles weiter.</string>
     <string name="account_section_sync_controls">Sync-Steuerung</string>
     <string name="account_auto_sync_title">Auto-Sync über Wi-Fi / 5G</string>

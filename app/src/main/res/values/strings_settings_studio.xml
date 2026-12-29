@@ -272,6 +272,14 @@
     <string name="account_sync_now">Sync Now</string>
     <string name="account_sync">Sync</string>
     <string name="account_sign_out">Sign Out</string>
+    <string name="account_delete_title">Delete account</string>
+    <string name="account_delete_subtitle">Removes your account and its online data</string>
+    <string name="account_delete_heading">Delete your account?</string>
+    <string name="account_delete_body">This deletes the account %1$s and the online data kept for it. It cannot be undone.</string>
+    <string name="account_delete_local">Maps, saved places, trips and rides stay on this phone, and RideHud keeps working without an account. You leave a group ride you are in.</string>
+    <string name="account_delete_purchases">If you have a subscription, cancel it in Google Play first. Purchases stay with the deleted account and cannot be moved to a new one.</string>
+    <string name="account_delete_confirm">To confirm that it is you, sign in once more.</string>
+    <string name="account_delete_google">Confirm with Google and delete</string>
     <string name="account_session_ended">Your online sign-in has ended. Sign in again to use online search, online routes and map downloads. Everything on this phone still works.</string>
     <string name="account_section_sync_controls">Sync Controls</string>
     <string name="account_auto_sync_title">Auto-Sync on Wi-Fi / 5G</string>
