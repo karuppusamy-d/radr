@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">உங்கள் மின்னஞ்சலைச் சரிபார்க்க முதலில் உள்நுழையவும் அல்லது கணக்கை உருவாக்கவும்.</string>
     <string name="account_invalid_action_code">உங்கள் Firebase மின்னஞ்சலில் உள்ள முழு இணைப்பையோ குறியீட்டையோ ஒட்டவும்.</string>
     <string name="account_generic_failure">ஏதோ தவறு நடந்துவிட்டது. உங்கள் தரவு இன்னும் இந்தச் சாதனத்திலேயே உள்ளது.</string>
+    <string name="account_deleted">உங்கள் கணக்கு நீக்கப்பட்டது.</string>
+    <string name="account_delete_other_account">அது வேறு கணக்கு. %1$s ஐப் பயன்படுத்தவும்.</string>
+    <string name="account_delete_failed">கணக்கை நீக்க முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும், அல்லது %1$s முகவரிக்கு எழுதவும்.</string>
     <string name="account_verification_resent">%1$s க்கு சரிபார்ப்பு மின்னஞ்சல் மீண்டும் அனுப்பப்பட்டது. உங்கள் இன்பாக்ஸ் அல்லது ஸ்பேம் கோப்புறையைச் சரிபார்க்கவும்.</string>
     <string name="account_email_not_verified_yet">மின்னஞ்சல் இன்னும் சரிபார்க்கப்படவில்லை. %1$s இல் உள்ள இணைப்பைத் திறந்து மீண்டும் தட்டவும்.</string>
     <string name="account_your_email">உங்கள் மின்னஞ்சல்</string>

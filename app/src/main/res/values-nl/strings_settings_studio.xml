@@ -265,6 +265,14 @@
     <string name="account_sync_now">Nu synchroniseren</string>
     <string name="account_sync">Synchroniseren</string>
     <string name="account_sign_out">Uitloggen</string>
+    <string name="account_delete_title">Account verwijderen</string>
+    <string name="account_delete_subtitle">Verwijdert je account en de online gegevens</string>
+    <string name="account_delete_heading">Je account verwijderen?</string>
+    <string name="account_delete_body">Het account %1$s en de online gegevens die ervoor zijn bewaard, worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="account_delete_local">Kaarten, opgeslagen plaatsen, tochten en ritten blijven op deze telefoon, en RideHud blijft werken zonder account. Je verlaat de groepsrit waaraan je meedoet.</string>
+    <string name="account_delete_purchases">Heb je een abonnement? Zeg het eerst op in Google Play. Aankopen blijven bij het verwijderde account en kunnen niet naar een nieuw account worden overgezet.</string>
+    <string name="account_delete_confirm">Log nog één keer in om te bevestigen dat jij het bent.</string>
+    <string name="account_delete_google">Bevestigen met Google en verwijderen</string>
     <string name="account_session_ended">Je online sessie is verlopen. Log opnieuw in voor online zoeken, online routes en kaartdownloads. Alles op deze telefoon blijft gewoon werken.</string>
     <string name="account_section_sync_controls">Synchronisatieopties</string>
     <string name="account_auto_sync_title">Automatisch synchroniseren via Wi-Fi / 5G</string>

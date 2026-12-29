@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">이메일을 인증하려면 먼저 로그인하거나 계정을 만드세요.</string>
     <string name="account_invalid_action_code">Firebase 이메일에 포함된 전체 링크나 코드를 붙여넣으세요.</string>
     <string name="account_generic_failure">문제가 발생했습니다. 데이터는 이 기기에 안전하게 보관되어 있습니다.</string>
+    <string name="account_deleted">계정이 삭제되었습니다.</string>
+    <string name="account_delete_other_account">다른 계정입니다. %1$s 계정을 사용하세요.</string>
+    <string name="account_delete_failed">계정을 삭제하지 못했습니다. 연결을 확인하고 다시 시도하거나 %1$s 로 문의하세요.</string>
     <string name="account_verification_resent">%1$s 주소로 인증 이메일을 다시 보냈습니다. 받은편지함 또는 스팸함을 확인하세요.</string>
     <string name="account_email_not_verified_yet">아직 이메일이 인증되지 않았습니다. %1$s 주소로 받은 링크를 연 다음 다시 탭하세요.</string>
     <string name="account_your_email">이메일 주소</string>

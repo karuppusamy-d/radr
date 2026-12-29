@@ -265,6 +265,14 @@
     <string name="account_sync_now">இப்போது ஒத்திசை</string>
     <string name="account_sync">ஒத்திசை</string>
     <string name="account_sign_out">வெளியேறு</string>
+    <string name="account_delete_title">கணக்கை நீக்கு</string>
+    <string name="account_delete_subtitle">உங்கள் கணக்கையும் அதன் ஆன்லைன் தரவையும் நீக்கும்</string>
+    <string name="account_delete_heading">உங்கள் கணக்கை நீக்கவா?</string>
+    <string name="account_delete_body">%1$s கணக்கும் அதற்காகச் சேமிக்கப்பட்ட ஆன்லைன் தரவும் நீக்கப்படும். இதை மீட்டெடுக்க முடியாது.</string>
+    <string name="account_delete_local">வரைபடங்கள், சேமித்த இடங்கள், பயணத் திட்டங்கள், சவாரிகள் இந்த மொபைலிலேயே இருக்கும். கணக்கு இல்லாமலும் RideHud தொடர்ந்து இயங்கும். நீங்கள் இருக்கும் குழு சவாரியிலிருந்து வெளியேறுவீர்கள்.</string>
+    <string name="account_delete_purchases">உங்களிடம் சந்தா இருந்தால், முதலில் அதை Google Play இல் ரத்துசெய்யவும். வாங்கியவை நீக்கப்பட்ட கணக்கிலேயே இருக்கும், புதிய கணக்கிற்கு மாற்ற முடியாது.</string>
+    <string name="account_delete_confirm">இது நீங்கள்தான் என்பதை உறுதிப்படுத்த, மீண்டும் ஒருமுறை உள்நுழையவும்.</string>
+    <string name="account_delete_google">Google மூலம் உறுதிசெய்து நீக்கு</string>
     <string name="account_session_ended">உங்கள் ஆன்லைன் உள்நுழைவு முடிந்துவிட்டது. ஆன்லைன் தேடல், ஆன்லைன் வழித்தடங்கள் மற்றும் வரைபடப் பதிவிறக்கங்களுக்கு மீண்டும் உள்நுழையவும். இந்த ஃபோனில் உள்ள அனைத்தும் தொடர்ந்து இயங்கும்.</string>
     <string name="account_section_sync_controls">ஒத்திசைவுக் கட்டுப்பாடுகள்</string>
     <string name="account_auto_sync_title">Wi-Fi / 5G இல் தானாக ஒத்திசை</string>

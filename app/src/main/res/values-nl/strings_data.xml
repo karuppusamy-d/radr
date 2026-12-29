@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">Log eerst in of maak een account aan om je e-mailadres te verifiëren.</string>
     <string name="account_invalid_action_code">Plak de volledige link of code uit je Firebase-e-mail.</string>
     <string name="account_generic_failure">Er ging iets mis. Je gegevens staan nog steeds op dit apparaat.</string>
+    <string name="account_deleted">Je account is verwijderd.</string>
+    <string name="account_delete_other_account">Dat is een ander account. Gebruik %1$s.</string>
+    <string name="account_delete_failed">Het account kon niet worden verwijderd. Controleer je verbinding en probeer het opnieuw, of schrijf naar %1$s.</string>
     <string name="account_verification_resent">Verificatie-e-mail opnieuw verzonden naar %1$s. Controleer je inbox of spammap.</string>
     <string name="account_email_not_verified_yet">E-mailadres is nog niet geverifieerd. Open de link in %1$s en tik opnieuw.</string>
     <string name="account_your_email">Je e-mailadres</string>

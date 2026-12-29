@@ -198,6 +198,11 @@ interface AccountRepository {
 
     suspend fun signOut()
 
+    // Both ask the rider to sign in once more, so that an unlocked phone is not enough and Firebase accepts the deletion.
+    suspend fun deleteAccount(password: String): AccountResult
+
+    suspend fun deleteAccountWithGoogle(idToken: String, rawNonce: String?, email: String?): AccountResult
+
     suspend fun setAutoSync(enabled: Boolean)
 
     suspend fun setScopeEnabled(scope: SyncScope, enabled: Boolean)
@@ -518,17 +523,59 @@ class LocalFirstAccountRepository(
     override suspend fun signOut() {
         beforeSignOut()
         _pendingVerification.value = null
-        dataStore.edit { prefs ->
-            prefs.remove(KEY_SIGNED_IN)
-            prefs.remove(KEY_EMAIL_VERIFIED)
-            clearProxySession(prefs)
-            prefs.remove(KEY_UID)
-            prefs.remove(KEY_EMAIL)
-            prefs.remove(KEY_DISPLAY_NAME)
-            prefs.remove(KEY_ID_TOKEN)
-            prefs.remove(KEY_REFRESH_TOKEN)
-            prefs.remove(KEY_LAST_SYNC)
-            prefs[KEY_IS_GUEST] = true
+        dataStore.edit(::forgetAccount)
+    }
+
+    private fun forgetAccount(prefs: MutablePreferences) {
+        prefs.remove(KEY_SIGNED_IN)
+        prefs.remove(KEY_EMAIL_VERIFIED)
+        clearProxySession(prefs)
+        prefs.remove(KEY_UID)
+        prefs.remove(KEY_EMAIL)
+        prefs.remove(KEY_DISPLAY_NAME)
+        prefs.remove(KEY_ID_TOKEN)
+        prefs.remove(KEY_REFRESH_TOKEN)
+        prefs.remove(KEY_LAST_SYNC)
+        prefs[KEY_IS_GUEST] = true
+    }
+
+    override suspend fun deleteAccount(password: String): AccountResult =
+        deleteAccount { email -> firebaseAuth.signInWithPassword(email, password) }
+
+    override suspend fun deleteAccountWithGoogle(idToken: String, rawNonce: String?, email: String?): AccountResult =
+        deleteAccount { accountEmail ->
+            // Firebase would create a new account for a Google address it does not know.
+            if (!email.equals(accountEmail, ignoreCase = true)) return@deleteAccount null
+            firebaseAuth.signInWithGoogleIdToken(idToken, rawNonce, fallbackEmail = email)
+        }
+
+    private suspend fun deleteAccount(signInAgain: suspend (email: String) -> FirebaseAuthResponse?): AccountResult = callBackend {
+        val current = state.first()
+        val uid = current.uid
+        val email = current.email
+        if (uid == null || email.isNullOrBlank()) return@callBackend AccountResult.Failed(msg(R.string.account_generic_failure, GENERIC_FAILURE_MESSAGE))
+        val otherAccount = AccountResult.Failed(
+            msg(R.string.account_delete_other_account, "That is a different account. Use $email.", email),
+        )
+        val session = when (val response = signInAgain(email)) {
+            null -> return@callBackend otherAccount
+            is FirebaseAuthResponse.Authenticated -> response.session
+            is FirebaseAuthResponse.NotConfigured -> return@callBackend AccountResult.NotConfigured(response.message)
+            is FirebaseAuthResponse.Error -> return@callBackend AccountResult.Failed(response.message)
+            else -> return@callBackend AccountResult.Failed(msg(R.string.account_generic_failure, GENERIC_FAILURE_MESSAGE))
+        }
+        if (session.uid != uid) return@callBackend otherAccount
+        // Leaving a group ride needs the account, so it cannot wait until the deletion has worked.
+        beforeSignOut()
+        when (val response = firebaseAuth.deleteAccount(session.idToken)) {
+            FirebaseAuthResponse.AccountDeleted -> {
+                _pendingVerification.value = null
+                dataStore.edit { prefs -> if (prefs[KEY_UID] == uid) forgetAccount(prefs) }
+                AccountResult.Info(msg(R.string.account_deleted, "Your account is deleted."))
+            }
+            is FirebaseAuthResponse.NotConfigured -> AccountResult.NotConfigured(response.message)
+            is FirebaseAuthResponse.Error -> AccountResult.Failed(response.message)
+            else -> AccountResult.Failed(msg(R.string.account_generic_failure, GENERIC_FAILURE_MESSAGE))
         }
     }
 
@@ -636,6 +683,7 @@ class LocalFirstAccountRepository(
         is FirebaseAuthResponse.EmailVerified,
         is FirebaseAuthResponse.PasswordResetCodeValid,
         FirebaseAuthResponse.PasswordResetConfirmed,
+        FirebaseAuthResponse.AccountDeleted,
         -> AccountResult.Success
     }
 

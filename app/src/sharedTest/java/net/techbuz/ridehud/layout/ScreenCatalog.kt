@@ -134,6 +134,7 @@ import net.techbuz.ridehud.ui.saved.TripTemplatePage
 import net.techbuz.ridehud.ui.settings.AccountActions
 import net.techbuz.ridehud.ui.settings.AccountScreen
 import net.techbuz.ridehud.ui.settings.AccountSummary
+import net.techbuz.ridehud.ui.settings.DeleteAccountCard
 import net.techbuz.ridehud.ui.settings.AuthGateScreen
 import net.techbuz.ridehud.ui.settings.CustomBasemapsContent
 import net.techbuz.ridehud.ui.settings.LanguagePickerDialog
@@ -197,7 +198,7 @@ private val recovered = PersistedActiveRoute("s", 1, "r", "Beach", RiderProfile.
 private val settingsActions = SettingsActions(
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
 )
-private val accountActions = AccountActions({}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, { _, _ -> })
+private val accountActions = AccountActions({}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, { _, _ -> })
 private val savedActions = SavedActions({}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})
 private val studioActions = StudioActions({ _, _ -> }, {}, { _, _, _ -> }, { _, _ -> }, {}, {}, {})
 private val tripActions = TripActions({}, {}, {}, {}, {}, {}, {}, {}, {}, onSaveTemplate = {})
@@ -430,6 +431,11 @@ internal val SCREENS: List<Screen> = buildList {
         Settings(SettingsSub.OFFLINE_MAPS) { OfflineMapsContent(regions(status), OfflineMapsActions({}, {}, {})) }
     }
     screen("account: signed in") { Account(signedIn) }
+    screen("account: delete") {
+        Settings(SettingsSub.ACCOUNT) {
+            DeleteAccountCard("asha@example.com", true, true, stringResource(R.string.account_delete_failed, "support@techbuz.net"), false, true, {}, {}, {}, {})
+        }
+    }
     screen("account: guest") { Account(AccountState(isGuest = true, firebaseConfigured = true, googleSignInConfigured = true)) }
     screen("account: verify email") { Account(AccountState(firebaseConfigured = true), pending) }
     screen("welcome") { AuthGate() }

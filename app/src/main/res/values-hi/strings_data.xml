@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">अपना ईमेल सत्यापित करने के लिए पहले साइन इन करें या खाता बनाएँ।</string>
     <string name="account_invalid_action_code">अपने Firebase ईमेल से पूरा लिंक या कोड पेस्ट करें।</string>
     <string name="account_generic_failure">कुछ गड़बड़ हो गई। आपका डेटा अभी भी इसी डिवाइस पर है।</string>
+    <string name="account_deleted">आपका खाता हटा दिया गया है।</string>
+    <string name="account_delete_other_account">यह दूसरा खाता है। %1$s का उपयोग करें।</string>
+    <string name="account_delete_failed">खाता नहीं हटाया जा सका। अपना कनेक्शन जांचें और फिर कोशिश करें, या %1$s पर लिखें।</string>
     <string name="account_verification_resent">सत्यापन ईमेल %1$s पर फिर से भेजा गया। अपना इनबॉक्स या स्पैम फ़ोल्डर जाँचें।</string>
     <string name="account_email_not_verified_yet">ईमेल अभी सत्यापित नहीं हुआ है। %1$s में आया लिंक खोलें और फिर से टैप करें।</string>
     <string name="account_your_email">आपका ईमेल</string>

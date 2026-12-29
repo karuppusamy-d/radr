@@ -264,6 +264,14 @@
     <string name="account_sync_now">今すぐ同期</string>
     <string name="account_sync">同期</string>
     <string name="account_sign_out">ログアウト</string>
+    <string name="account_delete_title">アカウントを削除</string>
+    <string name="account_delete_subtitle">アカウントとオンラインデータを削除します</string>
+    <string name="account_delete_heading">アカウントを削除しますか？</string>
+    <string name="account_delete_body">アカウント %1$s と、そのために保存されているオンラインデータを削除します。この操作は取り消せません。</string>
+    <string name="account_delete_local">マップ、保存した場所、旅程、走行記録はこの端末に残り、RideHudはアカウントなしでも引き続き使えます。参加中のグループライドからは退出します。</string>
+    <string name="account_delete_purchases">定期購入がある場合は、先にGoogle Playで解約してください。購入内容は削除したアカウントに残り、新しいアカウントには移せません。</string>
+    <string name="account_delete_confirm">ご本人確認のため、もう一度ログインしてください。</string>
+    <string name="account_delete_google">Googleで確認して削除</string>
     <string name="account_session_ended">オンラインのログインセッションが終了しました。オンライン検索・ルート・マップダウンロードを使うには再ログインしてください。端末内の機能はそのまま使えます。</string>
     <string name="account_section_sync_controls">同期設定</string>
     <string name="account_auto_sync_title">Wi-Fi / 5Gで自動同期</string>

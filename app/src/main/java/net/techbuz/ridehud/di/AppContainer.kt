@@ -134,15 +134,17 @@ class AppContainer(
 
     // A GPX file another app sent; its permission lasts only as long as the screen it opened.
     val incomingGpx = MutableStateFlow<Uri?>(null)
+    private val proxyUrl = BuildConfig.BACKEND_PROXY_URL.toHttpUrlOrNull()?.takeIf {
+        it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null
+    }
     private val firebaseAuth = FirebaseAuthRestClient(
         apiKey = BuildConfig.FIREBASE_WEB_API_KEY,
         googleWebClientId = BuildConfig.FIREBASE_GOOGLE_WEB_CLIENT_ID,
         localeProvider = currentLanguageCode,
         context = appContext,
+        // The foss build never uses the backend, so it has nothing to delete there.
+        deleteAccountUrl = proxyUrl?.takeIf { BuildConfig.DISTRIBUTION_CHANNEL == "play" }?.newBuilder()?.addPathSegments("v1/account/delete")?.build()?.toString(),
     )
-    private val proxyUrl = BuildConfig.BACKEND_PROXY_URL.toHttpUrlOrNull()?.takeIf {
-        it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.query == null && it.fragment == null
-    }
     private val proxySession = proxyUrl?.let { createProxySession(appContext, firebaseAuth) }
     val account: AccountRepository = LocalFirstAccountRepository(
         dataStore = appContext.accountDataStore,

@@ -241,7 +241,9 @@ See `docs/play-store-release.md`.
 - [x] Create the upload key and upload the first phone and watch bundles to internal testing, then add the SHA-256 of all three Play signing keys to App Check in staging. Their SHA-1 belongs only in the production Firebase project.
 - [ ] Check that a phone with Android 17 and a watch with an older version still talk to each other when both are installed from Play, which signs for them with different keys.
 - [ ] Put the SHA-256 of all three Play signing keys, separated by commas, in `APP_CERT_SHA256` of the `production` Environment before group ride invites open in the app from Play (`docs/group-rides-invite-page.md`).
-- [ ] Let riders delete their account and its data in the app (`ui/settings/AccountScreen.kt`, `data/account/FirebaseAuthRestClient.kt`) and on a web page. Google Play requires both.
+- [x] Let riders delete their account and its data in the app and on a web page, which Google Play requires (`docs/account-deletion.md`).
+- [ ] Deploy the backend with `POST /v1/account/delete` before the app that calls it, and try the deletion on staging with a password account and a Google account.
+- [ ] Deploy the invite page Worker with `/delete-account` and enter `https://ridehud.techbuz.net/delete-account` in the Data safety form of Play Console.
 - [ ] Publish a privacy policy that covers location, accounts and the backend, link it in the app and Play Console, and fill in the Data safety form to match.
 - [ ] Declare the location foreground service, with its video, in Play Console.
 - [ ] Run the closed test Google requires before production: at least 12 testers, opted in for 14 days in a row. Internal testing does not count.

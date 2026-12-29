@@ -15,6 +15,9 @@
     <string name="account_no_pending_verification">メールアドレスを認証するには、先にログインするかアカウントを作成してください。</string>
     <string name="account_invalid_action_code">Firebaseのメールに記載されたリンク全体またはコードを貼り付けてください。</string>
     <string name="account_generic_failure">エラーが発生しました。データはこの端末に残っています。</string>
+    <string name="account_deleted">アカウントを削除しました。</string>
+    <string name="account_delete_other_account">別のアカウントです。%1$s を使用してください。</string>
+    <string name="account_delete_failed">アカウントを削除できませんでした。接続を確認してもう一度お試しいただくか、%1$s までご連絡ください。</string>
     <string name="account_verification_resent">確認メールを%1$sに再送しました。受信トレイまたは迷惑メールフォルダをご確認ください。</string>
     <string name="account_email_not_verified_yet">メール認証がまだ完了していません。%1$sに届いたリンクを開いてからもう一度タップしてください。</string>
     <string name="account_your_email">あなたのメール</string>
