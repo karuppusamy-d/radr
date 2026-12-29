@@ -26,8 +26,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    @Suppress("UNCHECKED_CAST")
+    val uploadKey = rootProject.extra["rideHudUploadKey"] as Map<String, String>
+    val uploadSigning = if (uploadKey.isEmpty()) null else signingConfigs.create("upload") {
+        storeFile = rootProject.file(uploadKey.getValue("RIDEHUD_UPLOAD_STORE_FILE"))
+        storePassword = uploadKey.getValue("RIDEHUD_UPLOAD_STORE_PASSWORD")
+        keyAlias = uploadKey.getValue("RIDEHUD_UPLOAD_KEY_ALIAS")
+        // keytool writes PKCS12 stores, where the key and the store share one password.
+        keyPassword = storePassword
+    }
+
     buildTypes {
         release {
+            signingConfig = uploadSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
