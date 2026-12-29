@@ -3,6 +3,7 @@ import {
   authenticateAndResolveEntitlement,
   GooglePlayBillingVerifier,
 } from "./billing.js";
+import { authenticateRider, handleDeleteAccount } from "./handlers/account.js";
 import { handleGetCatalog, handleGetManifest, handlePostDownloadUrls } from "./handlers/regions.js";
 import { handleRide, matchRideRoute } from "./handlers/rides.js";
 import { handleGetPlace, handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
@@ -36,6 +37,7 @@ function resolveDependencies(
 function classifyRoutePattern(pathname: string): string {
   if (pathname === "/health") return "/health";
   if (pathname === "/v1/entitlement") return "/v1/entitlement";
+  if (pathname === "/v1/account/delete") return "/v1/account/delete";
   if (pathname === "/v1/regions/catalog") return "/v1/regions/catalog";
   if (MANIFEST_ROUTE.test(pathname)) return "/v1/regions/:regionId/manifest";
   if (DOWNLOAD_URLS_ROUTE.test(pathname)) return "/v1/regions/:regionId/download-urls";
@@ -127,7 +129,7 @@ export function createWorkerHandler(
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
         if (
-          (routePattern === "/v1/route" || routePattern === "/v1/entitlement" ||
+          (routePattern === "/v1/route" || routePattern === "/v1/entitlement" || routePattern === "/v1/account/delete" ||
             routePattern === "/v1/regions/:regionId/download-urls") &&
           request.method !== "POST"
         ) {
@@ -138,7 +140,9 @@ export function createWorkerHandler(
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
 
-        authCtx = await authenticateAndResolveEntitlement(
+        authCtx = routePattern === "/v1/account/delete"
+          ? await authenticateRider(request, env, deps.attestationVerifier, startMs)
+          : await authenticateAndResolveEntitlement(
           ride && routePattern !== "/v1/rides" ? withoutReceipt(request) : request,
           env,
           deps.attestationVerifier,
@@ -154,6 +158,8 @@ export function createWorkerHandler(
         let response: Response;
         if (ride) {
           response = await handleRide(request, ride, authCtx, env, startMs);
+        } else if (routePattern === "/v1/account/delete") {
+          response = await handleDeleteAccount(request, authCtx, env, deps.fetcher);
         } else if (routePattern === "/v1/entitlement") {
           response = Response.json({
             subjectHash: authCtx.subjectHash,
