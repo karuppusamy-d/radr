@@ -333,15 +333,21 @@ class GroupRideScreensTest {
 
     // A box around two riders at the same stop would show only a few metres.
     @Test
-    fun theMapGoesToARiderWhoIsCloseByAlone() {
+    fun theMapGoesToARiderWhoIsCloseByAlone() = theMapShows(degreesNorth = 0.0001, isThisRiderToo = false)
+
+    // On its side a phone shows about 60 m around a single place, so from there on both must be in the picture.
+    @Test
+    fun theMapShowsBothRidersOnceTheyDoNotFitAroundOne() = theMapShows(degreesNorth = 0.0009, isThisRiderToo = true)
+
+    private fun theMapShows(degreesNorth: Double, isThisRiderToo: Boolean) {
         showLive("positions: rider")
         val own = checkNotNull(GroupSamples.phone.position)
-        val near = GroupSamples.near[0].copy(place = own.copy(latitude = own.latitude + 0.0001))
+        val near = GroupSamples.near[0].copy(place = own.copy(latitude = own.latitude + degreesNorth))
         seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(riders = listOf(near) + GroupSamples.near.drop(1)))
         press("Asha")
         compose.onNodeWithText("Show on the map").performClick()
         compose.waitForIdle()
-        assertEquals(listOf(near.place), (looks.last() as MapLook).at)
+        assertEquals(listOfNotNull(near.place, own.takeIf { isThisRiderToo }), (looks.last() as MapLook).at)
     }
 
     @Test

@@ -169,7 +169,7 @@ internal fun RiderFacts(rider: LiveRider, units: UnitSystem, onShowOnMap: (() ->
     }
 }
 
-private const val CLOSE_METERS = 150
+private const val CLOSE_METERS = 60
 
 // The map goes to where the rider was when it opened and does not follow, or it would move away under a finger.
 @OptIn(ExperimentalMaterial3Api::class)

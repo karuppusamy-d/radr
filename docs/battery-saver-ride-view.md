@@ -30,10 +30,10 @@ Above the lock screen (`LockedRideScreen`), Battery Saver follows the same priva
 
 ## Group rides
 
-During a [group ride](group-rides-positions.md), for the second case also one without live positions, the dim view shows one line under the turn, in amber and in all three layouts, and only for these two cases:
+During a [group ride](group-rides-positions.md) the dim view shows one line under the turn, in amber and in all three layouts, and only for these two cases:
 
 - "No signal. Riders as of 4 min ago", or "Not connected. Riders as of 4 min ago"
-- "Regroup at Hill Cafe, 1.9 km", from 2 km before the stop
+- "Regroup at Hill Cafe, 1.9 km", from 2 km before the stop, also in a ride without live positions
 
 Above the lock screen the line is never there, because it can name a place. `BatterySaverRideOverlay` leaves it out when `locked` is true, whatever it is given. While this phone shares its position, a round sign with a pin stands at the top right, also above the lock screen, where the notification says the same. There are no pins of other riders.
 

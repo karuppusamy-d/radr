@@ -111,7 +111,7 @@ The group page lists the riders in the order along the line, this rider among th
 
 - **An old gap is not in the list.** It is about the last known place, so it stands only in the details, next to the time of that place.
 - **The details** open with a tap on a rider, for everyone in the ride. They have the same text, when the phone was last heard, the last known place with its time, and Show on the map. For the leader the actions follow below.
-- **The look on the map** shows that rider and this one, and only that rider when both are within 150 m. It goes to where the rider was when it was opened and does not follow, so it does not move away under a finger. The facts below it go on.
+- **The look on the map** shows that rider and this one, and only that rider when both are within 60 m. It goes to where the rider was when it was opened and does not follow, so it does not move away under a finger. The facts below it go on.
 - **Nothing jumps under a finger.** While the page or the details are touched, and for 1.5 seconds after, the positions, gaps and order stay as they were. A rider who joins or leaves still changes the list. After 10 seconds of touching they go on anyway, because old positions must not look new.
 - **The lock** of the group pages hides the list, the details and the look on the map as it hides everything else.
 
@@ -175,7 +175,7 @@ A rider who shares nothing has the same notification, location requests and dire
 - **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.
 - **Riders at the same place cover each other's pins**, for example at a regroup stop.
 - **Nothing says that a rider is in the list but shares nothing.** A rider who has not agreed has "No position received yet", like one whose first position has not come.
-- Nothing of this has run on a real phone or against the real server yet, only with made-up positions. The pins have not been seen on a real MapLibre map.
+- Nothing of this has run on a real phone or against the real server yet, only with made-up positions. The pins were seen on MapLibre in an emulator, over the app's own map style. Over a rider's own style they were not.
 
 ## Facts for the privacy policy and the data safety form
 
