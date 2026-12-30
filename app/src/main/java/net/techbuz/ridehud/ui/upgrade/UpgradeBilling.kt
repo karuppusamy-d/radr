@@ -66,7 +66,8 @@ private class UpgradeBilling(
     private val local: MutableStateFlow<UpgradeUiState> = MutableStateFlow(UpgradeUiState(onLoadOffers = ::load, onRestore = ::restore))
 
     // The repository keeps its last status, which would greet a rider who opens the plans again much later.
-    private var hidesOutcome = true
+    private var hidesOutcome = !controller.status.value.isWaiting
+    private var hasLoaded = false
     val states = combine(local, controller.status, ::render)
         .stateIn(scope, SharingStarted.Eagerly, render(local.value, controller.status.value))
 
@@ -86,7 +87,9 @@ private class UpgradeBilling(
     }
 
     private fun load() = request(loading = true, failure = R.string.upgrade_prices_failed) {
-        hidesOutcome = true
+        // After a rotation the first load comes right after the outcome, which the rider has not seen yet.
+        hidesOutcome = hidesOutcome || hasLoaded
+        hasLoaded = true
         val options = controller.offers().getOrThrow().map { offer ->
             lateinit var option: UpgradeOption
             option = UpgradeOption(offer.tier, offer.formattedPrice, offer.billingPeriod) {

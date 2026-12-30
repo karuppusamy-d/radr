@@ -196,10 +196,47 @@ class PlayEntitlementRepositoryTest {
     fun aPaidPurchaseThatPlayNeverListsIsNotForgotten() = runTest {
         val repo = repository()
         runCurrent()
+        val seen = mutableListOf<PurchaseStatus>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.status.collect { seen += it } }
         store.onUpdate(PurchaseStatus.IDLE)
         advanceTimeBy(30_000)
         runCurrent()
+        assertEquals(listOf(PurchaseStatus.IDLE, PurchaseStatus.PENDING, PurchaseStatus.UNVERIFIED), seen)
+        repo.onReturn()
         assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        repo.restore().getOrThrow()
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+    }
+
+    @Test
+    fun aSlowReturnFromAnOldCheckoutLeavesANewerOneOpen() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        val list = CompletableDeferred<Unit>()
+        beforeOwned = { list.await() }
+        backgroundScope.launch { repo.onReturn() }
+        runCurrent()
+        store.onUpdate(PurchaseStatus.CANCELED)
+        backgroundScope.launch { repo.checkout(offer) { _, _ -> }.getOrThrow() }
+        runCurrent()
+        list.complete(Unit)
+        runCurrent()
+        assertEquals(PurchaseStatus.LAUNCHED, repo.status.value)
+    }
+
+    @Test
+    fun aPurchaseThatPlayCalledFailedIsStillFound() = runTest {
+        receipts = listOf(life)
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.FAILED)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.FAILED, repo.status.value)
+        receipts = listOf(life, sub)
+        repo.onReturn()
+        assertEquals(PRO_SUBSCRIPTION, repo.state.value.tier)
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
     }
 
     @Test

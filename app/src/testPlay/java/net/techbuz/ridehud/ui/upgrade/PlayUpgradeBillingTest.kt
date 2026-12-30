@@ -68,6 +68,10 @@ class PlayUpgradeBillingTest {
             cache, now = { 1 },
         )
         runCurrent()
+        open()
+    }
+
+    private fun TestScope.open() {
         states = backgroundScope.upgradeStates(repo, subject, subject.value) { offer ->
             assertSame(repo.purchases, this)
             // The real checkout with its owner check; only the Play screen itself is replaced.
@@ -141,6 +145,20 @@ class PlayUpgradeBillingTest {
         report(PurchaseStatus.CANCELED)
         assertEquals(R.string.upgrade_canceled, ui.messageRes)
         assertEquals(2, launches.size)
+    }
+
+    @Test
+    fun aRotationDuringTheCheckoutDoesNotHideHowItEnded() = runTest {
+        bind()
+        load()
+        ui.options.first().onPurchase()
+        runCurrent()
+        open()
+        report(PurchaseStatus.CANCELED)
+        load()
+        assertEquals(R.string.upgrade_canceled, ui.messageRes)
+        load()
+        assertNull(ui.messageRes)
     }
 
     @Test
