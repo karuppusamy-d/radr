@@ -24,7 +24,7 @@ class GroupRideTextsTest {
     private val failures = listOf(
         RideFailure.NoSignal, RideFailure.SignInAgain, RideFailure.NotVerified, RideFailure.SwitchedOff, RideFailure.NotAvailable, RideFailure.TooManyRequests(90_000),
         RideFailure.Failed(true), RideFailure.Failed(false), RideFailure.SubscriptionRequired, RideFailure.BillingUnavailable, RideFailure.TooManyNewRides(90_000),
-        RideFailure.NotAnInvite, RideFailure.InviteNeedsUpdate, RideFailure.Gone, RideFailure.Removed, RideFailure.Declined, RideFailure.OnOtherPhone(RideMemberState.JOINED),
+        RideFailure.NotAnInvite, RideFailure.InviteNeedsUpdate, RideFailure.Gone, RideFailure.Removed, RideFailure.Declined, RideFailure.OnOtherPhone(1, RideMemberState.JOINED),
         RideFailure.RideFull, RideFailure.RequestsFull, RideFailure.JoinLimit, RideFailure.NotLeader, RideFailure.NotAccepted, RideFailure.NotStarted,
         RideFailure.LeaderPresent(null), RideFailure.LeaderPresent(1_798_000_000_000), RideFailure.SweepPresent, RideFailure.HandOverFirst, RideFailure.WrongMemberState(null),
         RideFailure.OutOfDate, RideFailure.NoRide, RideFailure.InAnotherRide, RideFailure.InThisRide, RideFailure.NameNotAllowed, RideFailure.StorageFailed,

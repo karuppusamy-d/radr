@@ -658,9 +658,9 @@ class GroupRideRepositoryTest {
         nila.letIn(ravi)
         val newPhone = party.phone("RaviNew", account = "Ravi")
         val invitation = (newPhone.rides.preview(link) as RideResult.Done).value
-        assertEquals(RideFailure.OnOtherPhone(RideMemberState.JOINED), newPhone.rides.join(invitation, "Ravi").why)
+        assertEquals(RideFailure.OnOtherPhone(1, RideMemberState.JOINED), newPhone.rides.join(invitation, "Ravi").why)
         assertEquals("asking alone changes nothing", 2, ravi.inRide.riders.size)
-        newPhone.rides.join(invitation, "Ravi", leaveOtherPhone = true).isDone()
+        newPhone.rides.join(invitation, "Ravi", otherPlace = 1).isDone()
         assertEquals(RideEnding.OTHER_PHONE, ravi.ending)
         ravi.hasNothingStored()
         nila.rides.accept(2).isDone()
@@ -673,7 +673,7 @@ class GroupRideRepositoryTest {
         nila.letIn(ravi)
         ravi.kill()
         val newPhone = party.phone("RaviNew", account = "Ravi")
-        newPhone.rides.join((newPhone.rides.preview(link) as RideResult.Done).value, "Ravi", leaveOtherPhone = true).isDone()
+        newPhone.rides.join((newPhone.rides.preview(link) as RideResult.Done).value, "Ravi", otherPlace = 1).isDone()
         nila.rides.accept(2).isDone()
         ravi.start()
         assertEquals(RideEnding.OTHER_PHONE, ravi.ending)
@@ -685,6 +685,73 @@ class GroupRideRepositoryTest {
         newPhone.rides.connectAgain()
         assertEquals(RideLink.ONLINE, newPhone.inRide.link)
         assertEquals("the old phone must not take the account out", 0, room.members.count { it.number == 2 && !it.isActive })
+    }
+
+    // The same account on a new phone, while the old one has no signal.
+    private suspend fun RideParty.takeOver(link: String): RideParty.TestPhone {
+        val new = phone("RaviNew", account = "Ravi")
+        val invitation = (new.rides.preview(link) as RideResult.Done).value
+        val other = new.rides.join(invitation, "Ravi").why as RideFailure.OnOtherPhone
+        new.rides.join(invitation, "Ravi", otherPlace = other.number).isDone()
+        return new
+    }
+
+    @Test
+    fun aLateGoodbyeOfTheOldPhoneLeavesTheNewOneInTheRide() = rideTest {
+        val link = nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        ravi.loseSignal()
+        ravi.rides.reportStarted()
+        ravi.rides.reportArrived()
+        ravi.rides.leave()
+        val new = party.takeOver(link)
+        nila.rides.accept(2).isDone()
+        ravi.findSignal()
+        party.later(2 * MINUTE)
+        assertEquals(emptyList<RideErrand>(), ravi.store().loadErrands())
+        assertEquals(listOf("joined", "left", "joined"), room.members.map { it.state })
+        assertEquals(RideLink.ONLINE, new.inRide.link)
+    }
+
+    @Test
+    fun aReportOfTheOldPhoneIsNotOneOfTheNewOne() = rideTest {
+        val link = nila.lead()
+        nila.letIn(ravi)
+        nila.rides.start().isDone()
+        ravi.loseSignal()
+        ravi.rides.reportArrived()
+        party.takeOver(link)
+        nila.rides.accept(2).isDone()
+        // It still thinks it is in the ride.
+        ravi.findSignal()
+        party.later(2 * MINUTE)
+        assertEquals(RideEnding.OTHER_PHONE, ravi.ending)
+        assertEquals(listOf("joined", "left", "joined"), room.members.map { it.state })
+    }
+
+    @Test
+    fun aRequestWithoutAnAnswerIsTakenBackAloneByItself() = rideTest {
+        val link = nila.lead()
+        val invitation = (ravi.rides.preview(link) as RideResult.Done).value
+        // The server has the request, but this phone never hears its number.
+        ravi.radio.losesAnswerTo = { it == "POST /join" }
+        assertEquals(RideFailure.NoSignal, ravi.rides.join(invitation, "Ravi").why)
+        ravi.loseSignal()
+        ravi.rides.leave()
+        party.takeOver(link)
+        ravi.radio.losesAnswerTo = { false }
+        ravi.findSignal()
+        party.later(2 * MINUTE)
+        assertEquals(emptyList<RideErrand>(), ravi.store().loadErrands())
+        assertEquals(listOf("joined", "left", "pending"), room.members.map { it.state })
+
+        // Without another phone the request does go away.
+        meera.radio.losesAnswerTo = { it == "POST /join" }
+        meera.rides.join((meera.rides.preview(link) as RideResult.Done).value, "Meera")
+        meera.rides.leave()
+        party.later(2 * MINUTE)
+        assertEquals("left", room.members[3].state)
     }
 
     // Without a signal
@@ -1966,7 +2033,7 @@ class GroupRideRepositoryTest {
         for (after in listOf(RideAccount("Ravi", hasSession = false), null)) {
             val gate = CompletableDeferred<Unit>()
             ravi.beforeHeaders = { gate.await() }
-            val turn = async { ravi.rides.join(invitation, "Ravi", leaveOtherPhone = true) }
+            val turn = async { ravi.rides.join(invitation, "Ravi", otherPlace = 1) }
             party.settle()
             val joining = async { ravi.rides.join(invitation, "Ravi") }
             party.settle()
@@ -1984,7 +2051,7 @@ class GroupRideRepositoryTest {
         party.phone("RaviOld", account = "Ravi").ask(nila.inRide.inviteLink!!)
         val requests = mutableListOf<Runnable>()
         ravi.radio.waiting = requests
-        val joining = async { ravi.rides.join(invitation, "Ravi", leaveOtherPhone = true) }
+        val joining = async { ravi.rides.join(invitation, "Ravi", otherPlace = 1) }
         party.settle()
         ravi.radio.waiting = null
         ravi.signIn("Other")

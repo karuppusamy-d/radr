@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import net.techbuz.ridehud.core.protocol.SidecarJson
 import net.techbuz.ridehud.data.account.InvalidSessionException
@@ -207,7 +208,7 @@ internal fun Response.failure(): RideFailure {
         "RIDE_NOT_FOUND" -> RideFailure.Gone
         "RIDE_REMOVED" -> RideFailure.Removed
         "RIDE_DECLINED" -> RideFailure.Declined
-        "ALREADY_IN_RIDE" -> RideFailure.OnOtherPhone(state())
+        "ALREADY_IN_RIDE" -> RideFailure.OnOtherPhone((details["number"] as? JsonPrimitive)?.intOrNull, state())
         "RIDE_FULL" -> RideFailure.RideFull
         "REQUESTS_FULL" -> RideFailure.RequestsFull
         "JOIN_LIMIT" -> RideFailure.JoinLimit

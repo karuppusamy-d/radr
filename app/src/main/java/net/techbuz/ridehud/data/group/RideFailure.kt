@@ -46,7 +46,7 @@ internal sealed interface RideFailure {
 
     data object Declined : RideFailure
 
-    data class OnOtherPhone(val state: RideMemberState?) : RideFailure
+    data class OnOtherPhone(val number: Int?, val state: RideMemberState?) : RideFailure
 
     data object RideFull : RideFailure
 

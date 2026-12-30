@@ -188,8 +188,12 @@ export class Ride {
   token = sealed(32);
   tokenHash = "";
   key = 0;
+  // The newest number of each account, as its phone knows it.
+  private readonly numbers = new Map<string, number>();
 
   constructor(private readonly server: Server, public leader: Phone) {}
+
+  private numberOf = (phone: Phone) => this.numbers.get(phone.account) ?? 0;
 
   async setInvite() {
     this.token = sealed(32);
@@ -201,8 +205,11 @@ export class Ride {
   member = (number: number, body: Json, by = this.leader) => by.post(`${this.path}/members/${number}`, body);
   acceptBody = () => ({ action: "accept", key: this.key, box: sealed(), items: { roster: sealed() } });
 
-  join = (phone: Phone, request = sealed(), token = this.token) =>
-    phone.post(`${this.path}/join`, { request }, this.invited(token));
+  async join(phone: Phone, request = sealed(), token = this.token): Promise<Answer> {
+    const answer = await phone.post(`${this.path}/join`, { request }, this.invited(token));
+    if (answer.status === 200) this.numbers.set(phone.account, answer.body.number);
+    return answer;
+  }
 
   async ask(phone = this.server.phone()): Promise<Guest> {
     const request = sealed();
@@ -224,8 +231,8 @@ export class Ride {
 
   start = () => this.leader.post(`${this.path}/state`, { state: "riding" });
   end = () => this.leader.post(`${this.path}/state`, { state: "ended" });
-  me = (phone: Phone, state: string) => phone.post(`${this.path}/me`, { state });
-  leave = (phone: Phone) => phone.post(`${this.path}/leave`);
+  me = (phone: Phone, state: string, number = this.numberOf(phone)) => phone.post(`${this.path}/me`, { state, number });
+  leave = (phone: Phone, place: Json = { number: this.numberOf(phone) }) => phone.post(`${this.path}/leave`, place);
 
   // What the member would see after opening the app.
   async hello(phone: Phone): Promise<Json> {

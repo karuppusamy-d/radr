@@ -1,7 +1,7 @@
 import { base64UrlDecodeToBytes, sha256Bytes } from "../crypto.js";
 import { isStadiaProTier, reserveNewRide } from "../quota.js";
 import type {
-  MemberAction, RideAnswer, RideErrorCode, RideRefusal, SharedItems, SharedKind,
+  MemberAction, NamedPlace, RideAnswer, RideErrorCode, RideRefusal, SharedItems, SharedKind,
 } from "../ride-room.js";
 import { HttpError, MAX_RIDE_NUMBER, type AuthContext, type Env } from "../types.js";
 import { parseJsonBodyLimited, readBodyLimited } from "../validation.js";
@@ -153,6 +153,11 @@ function memberAction(body: Record<string, unknown>): MemberAction {
   }
 }
 
+function namedPlace(body: Record<string, unknown>): NamedPlace {
+  if (body.number === undefined && body.request !== undefined) return { request: sealed(body.request, MAX_REQUEST_BYTES, "request") };
+  return { number: byteNumber(body.number, "number") };
+}
+
 // A missing or malformed token gets the same answer as a wrong one.
 async function presentedTokenHash(request: Request): Promise<Uint8Array> {
   const token = request.headers.get("X-Ride-Join-Token")?.trim() ?? "";
@@ -230,11 +235,13 @@ export async function handleRide(
       ));
       break;
     }
-    case "/v1/rides/:id/me":
-      unwrap(await room.setOwnState(subject, oneOf((await readBody()).state, ["started", "arrived"], "state")));
+    case "/v1/rides/:id/me": {
+      const body = await readBody();
+      unwrap(await room.setOwnState(subject, byteNumber(body.number, "number"), oneOf(body.state, ["started", "arrived"], "state")));
       break;
+    }
     case "/v1/rides/:id/leave":
-      unwrap(await room.leave(subject));
+      unwrap(await room.leave(subject, namedPlace(await readBody())));
       break;
     case "/v1/rides/:id/items/:kind": {
       const kind = oneOf(route.target, ["roster", "invite", "regroup", "checkin"], "Item kind");

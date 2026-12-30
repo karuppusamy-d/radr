@@ -166,7 +166,7 @@ A phone keeps the newest record of each rider, in memory only, and refuses:
 |---|---|
 | `ride.bin` | JSON with the ride ID, the account it belongs to, the server's time when the phone last heard it, role, own number, private key, invite secret, preview, the join request as it was sent, ride keys, roster, regroup stop, each rider's check-in with its key number, the name and server version of the route file, whether this rider has agreed to live positions, the server's last state, and the commands the server has not answered yet with their exact bytes. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
 | `route-<SHA-256 of the file>` | The route package as the server has it, still encrypted with the route key |
-| `errands.json` | What the server still has to hear about rides that this phone has already forgotten: "left" or "arrived", each with the ride ID and the account. Not encrypted: without the account's sign-in it is worth nothing, and a broken Keystore must not keep a rider in a ride. |
+| `errands.json` | What the server still has to hear about rides that this phone has already forgotten: "left" or "arrived", each with the ride ID, the account and the number of the place, or the encrypted request to join while there is no number. Not encrypted: without the account's sign-in it is worth nothing, and a broken Keystore must not keep a rider in a ride. |
 
 - The AES key is in the Android Keystore under `ridehud.group.ride.v1` and never leaves it.
 - `load()` has four results: no ride, the ride, `Unreadable` and `TryLater`.

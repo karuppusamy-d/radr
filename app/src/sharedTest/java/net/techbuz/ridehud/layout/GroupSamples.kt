@@ -172,7 +172,7 @@ internal object GroupSamples {
         page("invite", none.copy(ride = leading, showsInvite = true))
         page("join", none.copy(join = join))
         page("join: live positions", none.copy(join = join.copy(step = JoinStep.Ready(invitation(hasLivePositions = true), showsPositions = true))))
-        page("join: riding, other phone", none.copy(join = join.copy(step = JoinStep.Ready(Invitation(invite, preview, RidePhase.RIDING, 1)), failure = RideFailure.OnOtherPhone(null))))
+        page("join: riding, other phone", none.copy(join = join.copy(step = JoinStep.Ready(Invitation(invite, preview, RidePhase.RIDING, 1)), failure = RideFailure.OnOtherPhone(null, null))))
         page("join: opening", none.copy(join = join.copy(step = JoinStep.Loading)))
         page("join: asking", none.copy(join = join.copy(isAsking = true)))
         for (why in listOf(RideFailure.SignInAgain, RideFailure.Gone, RideFailure.RideFull, RideFailure.InAnotherRide, RideFailure.NoSignal, RideFailure.InviteNeedsUpdate)) page("join: $why", cannotJoin(why))

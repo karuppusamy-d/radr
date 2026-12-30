@@ -503,9 +503,10 @@ class GroupRideViewModel internal constructor(
     fun askToJoin(leaveOtherPhone: Boolean = false) {
         val draft = _ui.value.join ?: return
         val step = (draft.step as? JoinStep.Ready)?.takeIf { draft.canAsk } ?: return
+        val otherPlace = (draft.failure as? RideFailure.OnOtherPhone)?.number?.takeIf { leaveOtherPhone }
         changeJoin { it.copy(isAsking = true, failure = null) }
         viewModelScope.launch {
-            val why = (rides.join(step.invitation, draft.riderName, leaveOtherPhone, agreesToPositions = step.showsPositions) as? RideResult.Failed)?.why ?: return@launch
+            val why = (rides.join(step.invitation, draft.riderName, otherPlace, agreesToPositions = step.showsPositions) as? RideResult.Failed)?.why ?: return@launch
             if (rides.state.value !is GroupRideState.None) return@launch
             // Another invite may have been opened since.
             if (_ui.value.join?.run { isAsking && this.link == draft.link } != true) return@launch

@@ -177,9 +177,9 @@ internal class GroupRideRepository(
         }
     }
 
-    // With [leaveOtherPhone] the account first gives up the place that [RideFailure.OnOtherPhone] told about.
+    // With [otherPlace] the account first gives up the place that [RideFailure.OnOtherPhone] told about.
     // [agreesToPositions] only when the rider was told that the others see where they are. Without it this phone never says so, whatever ride it is.
-    suspend fun join(invitation: Invitation, name: String, leaveOtherPhone: Boolean = false, agreesToPositions: Boolean = false): RideResult<Unit> = starting(
+    suspend fun join(invitation: Invitation, name: String, otherPlace: Int? = null, agreesToPositions: Boolean = false): RideResult<Unit> = starting(
         again = { ride ->
             // The stored request goes out as it is, but the rider agreed only to what every page said.
             if (ride.id == invitation.invite.rideId && !agreesToPositions) change(ride.place) { it.copy(ride = it.ride.copy(agreesToPositions = false)) }
@@ -195,7 +195,7 @@ internal class GroupRideRepository(
         val invite = invitation.invite
         // Sent later, it would take the rider out of the ride again.
         if (model.value.errands.any { it.rideId == invite.rideId && it.account == account }) sendErrands()?.let { return@starting it }
-        if (leaveOtherPhone) (ask { it.post(invite.rideId, LEAVE) } as? RideResult.Failed)?.let { return@starting it.why }
+        if (otherPlace != null) (ask { it.post(invite.rideId, LEAVE, RideCommand.leaving(otherPlace)) } as? RideResult.Failed)?.let { return@starting it.why }
         val pair = RiderKeyPair.generate()
         val request = invite.sealJoinRequest(JoinRequest(ownName, pair.publicKey)) ?: return@starting RideFailure.NameNotAllowed
         begin(
@@ -511,9 +511,10 @@ internal class GroupRideRepository(
         val ride = live.ride
         var errands = model.value.errands
         if (tellServer) {
-            val hasArrived = ride.outbox.any { it.kind == RideCommand.Kind.OWN_STATE && it.state == RideMemberState.ARRIVED }
-            val kinds = if (hasArrived) listOf(RideErrand.Kind.ARRIVED, RideErrand.Kind.LEAVE) else listOf(RideErrand.Kind.LEAVE)
-            errands = errands + kinds.map { RideErrand(it, ride.id, ride.account, RideClock.at(null, time)) }
+            val arrival = ride.outbox.firstOrNull { it.kind == RideCommand.Kind.OWN_STATE && it.state == RideMemberState.ARRIVED }
+            val leaving = RideCommand.leaving(ride.ownNumber ?: 0.takeIf { ride.role == RideRole.LEADER }, ride.joinRequest)
+            fun errand(kind: RideErrand.Kind, body: String) = RideErrand(kind, ride.id, ride.account, RideClock.at(null, time), body)
+            errands = errands + listOfNotNull(arrival?.let { errand(RideErrand.Kind.ARRIVED, it.body.orEmpty()) }, errand(RideErrand.Kind.LEAVE, leaving))
             // Before the ride is deleted, so that a stop of the app in between forgets neither.
             store.saveErrands(errands)
         }
@@ -672,7 +673,7 @@ internal class GroupRideRepository(
             awaitLoaded()
             locked {
                 val live = model.value.live ?: return@locked
-                val command = RideCommand.ownState(state)
+                val command = RideCommand.ownState(live.ride.ownNumber ?: return@locked, state)
                 if (command in live.ride.outbox) return@locked
                 val ride = live.ride.copy(outbox = live.ride.outbox + command)
                 store.save(ride)
@@ -837,10 +838,8 @@ internal class GroupRideRepository(
             val now = model.value
             val errand = now.errands.firstOrNull { now.canSendErrands && it.account == now.account?.subject } ?: return null
             if (errand.since.ageMs(time) < MAX_RIDE_MS) {
-                val answer = when (errand.kind) {
-                    RideErrand.Kind.LEAVE -> ask { it.post(errand.rideId, LEAVE) }
-                    RideErrand.Kind.ARRIVED -> RideCommand.ownState(RideMemberState.ARRIVED).let { command -> ask { it.post(errand.rideId, command.path, command.body.orEmpty()) } }
-                }
+                val path = if (errand.kind == RideErrand.Kind.LEAVE) LEAVE else RideCommand.OWN_STATE
+                val answer = ask { it.post(errand.rideId, path, errand.body) }
                 // Any other refusal means that there is nothing left to tell.
                 if (answer is RideResult.Failed && answer.why.isOpen) return answer.why
             }
