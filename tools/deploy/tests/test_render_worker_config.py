@@ -111,6 +111,18 @@ class RenderWorkerConfigTests(unittest.TestCase):
         classes = [name for migration in staging["migrations"] for name in migration["new_sqlite_classes"]]
         self.assertEqual(classes, [binding["class_name"] for binding in staging["durable_objects"]["bindings"]])
 
+    def test_stored_logs_leave_out_the_request_address(self) -> None:
+        # Left out, Cloudflare stores the full address of every request, and a search has its words and position in there.
+        for environment in ("staging", "production"):
+            self.assertEqual(rwc.load_template(environment).get("observability"), {
+                "enabled": True,
+                "redact_query_string": True,
+                "logs": {"enabled": True, "invocation_logs": False},
+                "traces": {"enabled": False},
+            })
+        cfg, _ = rwc.render_config(environment="staging", env=_staging_env())
+        self.assertEqual(cfg["observability"], rwc.load_template("staging")["observability"])
+
     def test_group_rides_stay_off_unless_the_environment_turns_them_on(self) -> None:
         for environment in ("staging", "production"):
             self.assertEqual(rwc.load_template(environment)["vars"]["RIDES_ENABLED"], "false")
@@ -201,6 +213,7 @@ class RenderWorkerConfigTests(unittest.TestCase):
 
         cfg, host = rwc.render_config(environment="production", env=prod_env, git_ref="refs/heads/main")
         self.assertEqual(cfg["name"], "production")
+        self.assertEqual(cfg["observability"], rwc.load_template("production")["observability"])
         self.assertEqual(cfg["vars"]["R2_PREFIX"], "")
         self.assertEqual(host, "api.example.com")
 

@@ -58,6 +58,10 @@ The Worker [checks Firebase ID tokens](https://firebase.google.com/docs/auth/adm
 
 After both checks succeed, `ProductionAttestationVerifier` returns `riderVerified: true` and `subjectId` equal to `firebase:<projectId>:<uid>`, preserving UID case. The existing SHA-256 subject hash selects the quota object across devices and token refreshes. Old app-wide or nonce-based counters cannot be attributed to individual riders. The Worker verifies signed tokens locally and does not query account revocation status on each request. Deploy the client and Worker contract together because app-only requests now fail with HTTP 401. The [Play Billing integration](play-billing.md) requires an explicitly verified rider for checkout and receipts and compares the Play account binding to the verified subject hash.
 
+### What Cloudflare stores
+
+Workers Logs is on by default for a new Worker, and then [stores the full address and the headers of every request](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) for up to 7 days. The address of a search has its words and a position in it. `observability` in `wrangler.staging.json` and `wrangler.toml` therefore turns these invocation logs and traces off, and removes the query from addresses in all other entries. What stays are the log lines the Worker writes itself (`src/privacy.ts`). The [privacy policy](privacy-policy.md) promises this, so a test in `tools/deploy/tests` keeps the setting. It takes effect with the next deploy of the Worker.
+
 ### Non-Secret Environment Variables (`[vars]` in `wrangler.toml`)
 
 | Variable | Default | Description |

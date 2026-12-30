@@ -253,6 +253,7 @@ See `docs/play-store-release.md`.
 - [ ] The backend with `POST /v1/account/delete` is on staging since 2026-12-30. Deploy it to production before the app that calls it, and try the deletion on staging with a password account and a Google account. Also send the token of a deleted account to `accounts:delete` once more: a second try counts as done only when Firebase answers `USER_NOT_FOUND`.
 - [x] Deploy the invite page Worker with `/delete-account` and enter `https://ridehud.techbuz.net/delete-account` in the Data safety form of Play Console.
 - [ ] Deploy the page with `/privacy`, enter `https://ridehud.techbuz.net/privacy` in Play Console, and submit the Data safety form, which is saved as a draft (`docs/privacy-policy.md`).
+- [ ] Deploy the backend to staging again before the privacy policy goes live, so that Cloudflare stops storing the addresses of requests (`observability` in `backend/worker/wrangler.staging.json`). Then make one online search that works and one that fails, and look in Workers Logs that no entry shows their words or position.
 - [ ] Declare the location foreground service, with its video, in Play Console.
 - [ ] Run the closed test Google requires before production: at least 12 testers, opted in for 14 days in a row. Internal testing does not count.
 - [ ] Deploy the production backend and build the public release with the production backend URL and Firebase values, never by promoting a staging bundle. `api.ridehud.techbuz.net` did not resolve on 2026-12-29.
