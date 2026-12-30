@@ -11,7 +11,8 @@ data class StoreOffer(
     val basePlanId: String? = null,
 )
 
-enum class PurchaseStatus { IDLE, LAUNCHED, PENDING, VERIFIED, CANCELED, FAILED }
+// FAILED means that Play did not complete a checkout, UNVERIFIED that a purchase exists which could not be checked.
+enum class PurchaseStatus { IDLE, LAUNCHED, PENDING, VERIFIED, UNVERIFIED, CANCELED, FAILED }
 
 interface PurchaseController {
     val status: StateFlow<PurchaseStatus>

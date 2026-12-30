@@ -554,7 +554,7 @@
     <string name="upgrade_canceled">Compra cancelada.</string>
     <string name="upgrade_not_verified">No se pudo verificar tu compra. Prueba a restaurar las compras.</string>
     <string name="upgrade_prices_failed">No se pudieron cargar los precios. Prueba a actualizarlos.</string>
-    <string name="upgrade_checkout_failed">No se pudo iniciar la compra. Actualiza los precios e inténtalo de nuevo.</string>
+    <string name="upgrade_checkout_failed">La compra no se ha completado. Actualiza los precios e inténtalo de nuevo.</string>
     <string name="upgrade_restore_failed">No se pudieron restaurar las compras. Inténtalo más tarde.</string>
     <string name="upgrade_restore_unverified">Google Play encontró una compra, pero no se pudo verificar para esta cuenta.</string>
     <string name="upgrade_restore_none">No se encontraron compras activas.</string>

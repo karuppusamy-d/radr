@@ -546,7 +546,7 @@
     <string name="upgrade_canceled">購入をキャンセルしました。</string>
     <string name="upgrade_not_verified">購入を確認できませんでした。購入の復元をお試しください。</string>
     <string name="upgrade_prices_failed">価格を読み込めませんでした。価格を更新してください。</string>
-    <string name="upgrade_checkout_failed">購入を開始できませんでした。価格を更新して、もう一度お試しください。</string>
+    <string name="upgrade_checkout_failed">購入は完了しませんでした。価格を更新して、もう一度お試しください。</string>
     <string name="upgrade_restore_failed">購入を復元できませんでした。後でもう一度お試しください。</string>
     <string name="upgrade_restore_unverified">Google Playで購入が見つかりましたが、このアカウントでは確認できませんでした。</string>
     <string name="upgrade_restore_none">有効な購入は見つかりませんでした。</string>

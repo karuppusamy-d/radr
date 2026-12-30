@@ -550,7 +550,7 @@
     <string name="upgrade_canceled">खरीदारी रद्द की गई।</string>
     <string name="upgrade_not_verified">आपकी खरीदारी सत्यापित नहीं हो सकी। खरीदारी पुनर्स्थापित करके देखें।</string>
     <string name="upgrade_prices_failed">कीमतें लोड नहीं हो सकीं। उन्हें रीफ़्रेश करके देखें।</string>
-    <string name="upgrade_checkout_failed">खरीदारी शुरू नहीं हो सकी। कीमतें रीफ़्रेश करें और फिर कोशिश करें।</string>
+    <string name="upgrade_checkout_failed">खरीदारी पूरी नहीं हुई। कीमतें रीफ़्रेश करें और फिर कोशिश करें।</string>
     <string name="upgrade_restore_failed">खरीदारी पुनर्स्थापित नहीं हो सकी। बाद में फिर कोशिश करें।</string>
     <string name="upgrade_restore_unverified">Google Play को एक खरीदारी मिली, लेकिन इस खाते के लिए उसका सत्यापन नहीं हो सका।</string>
     <string name="upgrade_restore_none">कोई सक्रिय खरीदारी नहीं मिली।</string>

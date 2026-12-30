@@ -66,7 +66,7 @@ private class UpgradeBilling(
     private val local: MutableStateFlow<UpgradeUiState> = MutableStateFlow(UpgradeUiState(onLoadOffers = ::load, onRestore = ::restore))
 
     // The repository keeps its last status, which would greet a rider who opens the plans again much later.
-    private var hidesCanceled = true
+    private var hidesOutcome = true
     val states = combine(local, controller.status, ::render)
         .stateIn(scope, SharingStarted.Eagerly, render(local.value, controller.status.value))
 
@@ -77,15 +77,16 @@ private class UpgradeBilling(
         }
         if (state.busy || state.loading) return state
         val message = when (status) {
-            PurchaseStatus.CANCELED -> R.string.upgrade_canceled.takeUnless { hidesCanceled }
-            PurchaseStatus.FAILED -> R.string.upgrade_not_verified
+            PurchaseStatus.CANCELED -> R.string.upgrade_canceled.takeUnless { hidesOutcome }
+            PurchaseStatus.FAILED -> R.string.upgrade_checkout_failed.takeUnless { hidesOutcome }
+            PurchaseStatus.UNVERIFIED -> R.string.upgrade_not_verified
             else -> null
         }
         return state.copy(messageRes = state.messageRes ?: message)
     }
 
     private fun load() = request(loading = true, failure = R.string.upgrade_prices_failed) {
-        hidesCanceled = true
+        hidesOutcome = true
         val options = controller.offers().getOrThrow().map { offer ->
             lateinit var option: UpgradeOption
             option = UpgradeOption(offer.tier, offer.formattedPrice, offer.billingPeriod) {
@@ -98,7 +99,7 @@ private class UpgradeBilling(
     }
 
     private fun purchase(offer: StoreOffer) = request(failure = R.string.upgrade_checkout_failed) {
-        hidesCanceled = false
+        hidesOutcome = false
         // This only opens Play. The repository unlocks Pro by itself once the purchase is verified.
         controller.checkout(offer).getOrThrow()
     }
@@ -106,7 +107,7 @@ private class UpgradeBilling(
     private fun restore() = request(failure = R.string.upgrade_restore_failed) {
         controller.restore().exceptionOrNull()?.let { throw it }
         val message = when {
-            controller.status.value == PurchaseStatus.FAILED -> R.string.upgrade_restore_unverified
+            controller.status.value == PurchaseStatus.UNVERIFIED -> R.string.upgrade_restore_unverified
             controller.status.value.isWaiting -> null
             repository.state.value.tier == RideHudTier.FREE -> R.string.upgrade_restore_none
             else -> R.string.upgrade_restored

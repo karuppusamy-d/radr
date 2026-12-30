@@ -144,13 +144,23 @@ class PlayUpgradeBillingTest {
     }
 
     @Test
-    fun aFailedPurchaseOffersToRestoreAndUnlocksNothing() = runTest {
+    fun aPurchasePlayRefusedIsForgottenButAPaidOneAsksToBeRestored() = runTest {
         bind()
         load()
         ui.options.first().onPurchase()
         runCurrent()
         report(PurchaseStatus.FAILED)
         assertFalse(ui.busy)
+        assertEquals(R.string.upgrade_checkout_failed, ui.messageRes)
+        load()
+        assertNull(ui.messageRes)
+        ui.options.first().onPurchase()
+        runCurrent()
+        receipts = listOf(Receipt("pro", PRO_SUBSCRIPTION, "paid", false))
+        ownsReceipts = false
+        report(PurchaseStatus.IDLE)
+        assertEquals(R.string.upgrade_not_verified, ui.messageRes)
+        load()
         assertEquals(R.string.upgrade_not_verified, ui.messageRes)
         assertEquals(FREE, repo.state.value.tier)
         assertTrue(ui.onRestore != null)
@@ -166,6 +176,9 @@ class PlayUpgradeBillingTest {
         assertFalse(ui.busy)
         assertEquals(R.string.upgrade_checkout_failed, ui.messageRes)
         assertEquals(FREE, repo.state.value.tier)
+        failCheckout = false
+        load()
+        assertNull(ui.messageRes)
     }
 
     @Test
@@ -174,6 +187,8 @@ class PlayUpgradeBillingTest {
         failRestore = true
         restore()
         assertEquals(R.string.upgrade_restore_failed, ui.messageRes)
+        load()
+        assertNull(ui.messageRes)
         failRestore = false
         restore()
         assertEquals(R.string.upgrade_restore_none, ui.messageRes)

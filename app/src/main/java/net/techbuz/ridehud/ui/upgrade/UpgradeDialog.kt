@@ -14,6 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -32,7 +36,15 @@ internal fun UpgradeDialog(
 ) {
     val context = LocalContext.current
     val state = store.forAccess(access)
-    LaunchedEffect(access.billingAvailable, store.onLoadOffers) { state.onLoadOffers?.invoke() }
+    var hasAsked by remember(store.onLoadOffers) { mutableStateOf(false) }
+    // Loading is not possible while a checkout is open, as after a rotation, so ask once it is.
+    LaunchedEffect(store.onLoadOffers, state.onLoadOffers != null) {
+        if (hasAsked) return@LaunchedEffect
+        state.onLoadOffers?.let {
+            hasAsked = true
+            it()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.brand_ridehud_pro)) },

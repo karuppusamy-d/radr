@@ -550,7 +550,7 @@
     <string name="upgrade_canceled">கொள்முதல் ரத்து செய்யப்பட்டது.</string>
     <string name="upgrade_not_verified">உங்கள் கொள்முதலைச் சரிபார்க்க முடியவில்லை. கொள்முதல்களை மீட்டெடுத்துப் பாருங்கள்.</string>
     <string name="upgrade_prices_failed">விலைகளை ஏற்ற முடியவில்லை. அவற்றைப் புதுப்பித்துப் பாருங்கள்.</string>
-    <string name="upgrade_checkout_failed">கொள்முதலைத் தொடங்க முடியவில்லை. விலைகளைப் புதுப்பித்து மீண்டும் முயலவும்.</string>
+    <string name="upgrade_checkout_failed">கொள்முதல் நிறைவடையவில்லை. விலைகளைப் புதுப்பித்து மீண்டும் முயலவும்.</string>
     <string name="upgrade_restore_failed">கொள்முதல்களை மீட்டெடுக்க முடியவில்லை. பிறகு மீண்டும் முயலவும்.</string>
     <string name="upgrade_restore_unverified">Google Play ஒரு கொள்முதலைக் கண்டறிந்தது, ஆனால் இந்தக் கணக்கிற்கு அதைச் சரிபார்க்க முடியவில்லை.</string>
     <string name="upgrade_restore_none">செயலில் உள்ள கொள்முதல்கள் இல்லை.</string>

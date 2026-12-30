@@ -59,7 +59,7 @@ class PlayEntitlementRepository internal constructor(
     private val snapshot = MutableStateFlow(Snapshot(null))
     private val mutableStatus = MutableStateFlow(PurchaseStatus.IDLE)
     private var expiry: Job? = null
-    @Volatile private var retry: Job? = null
+    @Volatile private var confirmation: Job? = null
     override val purchases: PurchaseController? get() = if (store == null) null else this
     override val status = mutableStatus.asStateFlow()
 
@@ -93,16 +93,11 @@ class PlayEntitlementRepository internal constructor(
             when (update) {
                 PurchaseStatus.IDLE, PurchaseStatus.PENDING -> {
                     val rider = subject.value
-                    scope.launch {
-                        if (rider == null || subject.value != rider || reconcile(explicit = true, fromUpdate = true).isSuccess) return@launch
-                        if (subject.value != rider) return@launch
-                        retry?.cancel()
-                        retry = scope.launch {
-                            delay(30_000)
-                            if (subject.value == rider && status.value != PurchaseStatus.LAUNCHED && status.value != PurchaseStatus.VERIFIED) restore()
-                        }
-                        // The rider may have paid already, so this is no failure before the second look.
+                    if (rider != null) {
+                        // At once, so nothing can be bought again while the purchase waits to be checked.
                         mutableStatus.value = PurchaseStatus.PENDING
+                        confirmation?.cancel()
+                        confirmation = scope.launch { confirm(rider) }
                     }
                 }
                 else -> mutableStatus.value = update
@@ -113,10 +108,18 @@ class PlayEntitlementRepository internal constructor(
                 mutableStatus.value = PurchaseStatus.IDLE
                 snapshot.value = Snapshot(rider)
                 expiry?.cancel()
-                retry?.cancel()
+                confirmation?.cancel()
                 if (!rider.isNullOrBlank()) refresh()
             }
         }
+    }
+
+    private suspend fun confirm(rider: String) {
+        if (subject.value != rider || reconcile(explicit = true, fromUpdate = true).isSuccess || subject.value != rider) return
+        // The rider may have paid already, so this is no failure before the second look.
+        mutableStatus.value = PurchaseStatus.PENDING
+        delay(30_000)
+        if (subject.value == rider && status.value != PurchaseStatus.VERIFIED) reconcile(explicit = true, fromUpdate = true)
     }
 
     override suspend fun offers(): Result<List<StoreOffer>> = attempt {
@@ -129,10 +132,13 @@ class PlayEntitlementRepository internal constructor(
 
     internal suspend fun checkout(offer: StoreOffer, launch: suspend (String, () -> Boolean) -> Unit): Result<Unit> {
         val rider = subject.value
+        val isOpen = { status.value == PurchaseStatus.LAUNCHED || status.value == PurchaseStatus.PENDING }
+        val refused = { Result.failure<Unit>(IllegalStateException(msg(R.string.billing_checkout_open, "Checkout is already open"))) }
+        // Before the lock too, or this would wait for the purchase being checked and then open another one.
+        if (isOpen()) return refused()
         return lock.withLock {
-            if (status.value == PurchaseStatus.LAUNCHED) {
-                return Result.failure(IllegalStateException(msg(R.string.billing_checkout_open, "Checkout is already open")))
-            }
+            if (isOpen()) return refused()
+            val before = status.value
             attempt {
                 check(store != null && !rider.isNullOrBlank() && rider == subject.value)
                 val owner = sha256Hex(rider)
@@ -143,10 +149,10 @@ class PlayEntitlementRepository internal constructor(
                 try {
                     launch(owner) { subject.value == rider }
                 } catch (cancelled: CancellationException) {
-                    if (subject.value == rider) mutableStatus.value = PurchaseStatus.IDLE
+                    if (subject.value == rider) mutableStatus.value = before
                     throw cancelled
                 }
-            }.onFailure { if (subject.value == rider) mutableStatus.value = PurchaseStatus.FAILED }
+            }.onFailure { if (subject.value == rider) mutableStatus.value = before }
         }
     }
 
@@ -156,8 +162,9 @@ class PlayEntitlementRepository internal constructor(
 
     // Play says nothing if its checkout dies, and buying would then stay blocked until the app is restarted.
     internal suspend fun onReturn() {
-        lock.withLock { if (status.value == PurchaseStatus.LAUNCHED) mutableStatus.value = PurchaseStatus.IDLE }
+        // The app can be back before Play reports the purchase, so look first and give up the checkout only then.
         refresh()
+        lock.withLock { mutableStatus.compareAndSet(PurchaseStatus.LAUNCHED, PurchaseStatus.IDLE) }
     }
 
     private suspend fun reconcile(explicit: Boolean, fromUpdate: Boolean = false): Result<EntitlementState> {
@@ -171,6 +178,7 @@ class PlayEntitlementRepository internal constructor(
                 Result.success(currentState())
             }
         }
+        var hasPurchase = fromUpdate
         return attempt {
             lock.withLock {
                 check(subject.value == rider)
@@ -180,6 +188,7 @@ class PlayEntitlementRepository internal constructor(
                     publish(rider, saved)
                 }
                 val receipts = store.owned()
+                hasPurchase = hasPurchase || receipts.any { !it.pending }
                 check(subject.value == rider)
                 // Play can notify before the purchase appears in inventory. Retry once before treating absence as removal.
                 check(!fromUpdate || receipts.isNotEmpty()) {
@@ -211,20 +220,23 @@ class PlayEntitlementRepository internal constructor(
                 cache.write(owner, active.map { it.saved })
                 check(subject.value == rider)
                 failure?.let { throw it }
-                if (explicit || receipts.any { it.pending } ||
-                    status.value == PurchaseStatus.PENDING || status.value == PurchaseStatus.VERIFIED
-                ) {
+                val awaitsAnswer = when (status.value) {
+                    PurchaseStatus.PENDING, PurchaseStatus.VERIFIED, PurchaseStatus.UNVERIFIED -> true
+                    PurchaseStatus.LAUNCHED -> receipts.isNotEmpty()
+                    else -> false
+                }
+                if (explicit || receipts.any { it.pending } || awaitsAnswer) {
                     mutableStatus.value = when {
                         receipts.any { it.pending } -> PurchaseStatus.PENDING
                         active.isNotEmpty() -> PurchaseStatus.VERIFIED
-                        receipts.isNotEmpty() -> PurchaseStatus.FAILED
-                        !explicit && retry?.isActive == true -> PurchaseStatus.PENDING
+                        receipts.isNotEmpty() -> PurchaseStatus.UNVERIFIED
+                        !explicit && confirmation?.isActive == true -> PurchaseStatus.PENDING
                         else -> PurchaseStatus.IDLE
                     }
                 }
                 currentState()
             }
-        }.onFailure { if (explicit && subject.value == rider) mutableStatus.value = PurchaseStatus.FAILED }
+        }.onFailure { if (explicit && hasPurchase && subject.value == rider) mutableStatus.value = PurchaseStatus.UNVERIFIED }
     }
 
     private fun publish(rider: String, grants: List<Grant>) {

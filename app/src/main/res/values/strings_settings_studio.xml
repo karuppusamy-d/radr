@@ -563,7 +563,7 @@
     <string name="upgrade_canceled">Purchase canceled.</string>
     <string name="upgrade_not_verified">Your purchase could not be verified. Try restoring purchases.</string>
     <string name="upgrade_prices_failed">Could not load prices. Try refreshing them.</string>
-    <string name="upgrade_checkout_failed">Could not start the purchase. Refresh prices and try again.</string>
+    <string name="upgrade_checkout_failed">The purchase did not go through. Refresh prices and try again.</string>
     <string name="upgrade_restore_failed">Could not restore purchases. Try again later.</string>
     <string name="upgrade_restore_unverified">Google Play found a purchase, but it could not be verified for this account.</string>
     <string name="upgrade_restore_none">No active purchases found.</string>

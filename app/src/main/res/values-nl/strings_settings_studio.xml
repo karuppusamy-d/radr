@@ -550,7 +550,7 @@
     <string name="upgrade_canceled">Aankoop geannuleerd.</string>
     <string name="upgrade_not_verified">Je aankoop kon niet worden gecontroleerd. Probeer je aankopen te herstellen.</string>
     <string name="upgrade_prices_failed">Prijzen konden niet worden geladen. Probeer ze te vernieuwen.</string>
-    <string name="upgrade_checkout_failed">De aankoop kon niet worden gestart. Vernieuw de prijzen en probeer het opnieuw.</string>
+    <string name="upgrade_checkout_failed">De aankoop is niet gelukt. Vernieuw de prijzen en probeer het opnieuw.</string>
     <string name="upgrade_restore_failed">Aankopen konden niet worden hersteld. Probeer het later opnieuw.</string>
     <string name="upgrade_restore_unverified">Google Play heeft een aankoop gevonden, maar die kon voor dit account niet worden gecontroleerd.</string>
     <string name="upgrade_restore_none">Geen actieve aankopen gevonden.</string>
