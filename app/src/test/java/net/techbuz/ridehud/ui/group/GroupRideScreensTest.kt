@@ -9,8 +9,11 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -30,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.Lifecycle
@@ -52,6 +57,7 @@ import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.settings.AppSeed
+import net.techbuz.ridehud.domain.group.RiderGap
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.layout.GroupSamples
 import net.techbuz.ridehud.navigation.LinePlace
@@ -77,6 +83,8 @@ class GroupRideScreensTest {
     private val farAway = GeoPoint(14.0, 80.0)
     private var ui by mutableStateOf(GroupSamples.none)
     private var phone by mutableStateOf(GroupSamples.phone)
+    private var seen by mutableStateOf(GroupSeen())
+    private val looks = mutableListOf<MapUse?>()
     private val actions = GroupActions(
         onBack = { calls += "back" },
         onClose = { calls += "close" },
@@ -108,12 +116,13 @@ class GroupRideScreensTest {
         onClearRegroup = { calls += "clear ${it.place.label}" },
         onShowCheckIn = { calls += "check-ins ${it.place.label}" },
         onCheckIn = { calls += "check in ${it.place.label}" },
+        onAllowLocation = { calls += "allow" },
     )
 
     private fun show(ui: GroupUi, on: GroupPhone = GroupSamples.phone, dark: Boolean = true) {
         this.ui = ui
         phone = on
-        compose.setContent { RideHudAppTheme(dark, AppSeed.EMERALD) { GroupRideScreens(this.ui, phone, actions) } }
+        compose.setContent { RideHudAppTheme(dark, AppSeed.EMERALD) { GroupRideScreens(this.ui, phone, actions, routeMap = { _, use, _ -> looks += use }, seen = { seen }) } }
     }
 
     private fun show(ride: GroupRideState, on: GroupPhone = GroupSamples.phone) = show(GroupSamples.none.copy(ride = ride), on)
@@ -162,6 +171,242 @@ class GroupRideScreensTest {
         ui = ui.copy(create = GroupSamples.create)
         press("Create ride")
         assertEquals(listOf("create"), calls)
+    }
+
+    private val withPositions = listOf(
+        "Your name, position, speed and direction", "Only while you ride with the group", "Sharing starts when you tap Start riding", "RideHud cannot read your position", "when a phone sends its position",
+    )
+    private val withoutPositions = listOf("Your name, that you joined", "Only for this ride", "A ride ends 12 hours after its start", "Encrypted", "RideHud's server cannot read the names")
+
+    // The pages have nothing but the draft, and the same value of it goes to the ride. GroupRideViewModelTest has the other half.
+    @Test
+    fun bothPagesSayWhatTheRiderAgreesTo() {
+        show(GroupSamples.none)
+        for (showsPositions in listOf(false, true)) {
+            val pages = listOf(
+                GroupSamples.none.copy(create = GroupSamples.create.copy(showsPositions = showsPositions)),
+                GroupSamples.none.copy(join = GroupSamples.join.copy(step = JoinStep.Ready(GroupSamples.invitation(hasLivePositions = true), showsPositions))),
+            )
+            for (page in pages) {
+                ui = page
+                compose.waitForIdle()
+                val shown = if (showsPositions) withPositions else withoutPositions
+                assertEquals("${page.screen} $showsPositions", shown, (withPositions + withoutPositions).filter(::isShown))
+                assertTrue(isShown("Nobody is watching the ride for you"))
+                assertTrue(isShown("I am 18 or older"))
+                assertTrue(isShown(if (page.create == null) "Riders in this ride see you" else "Riders you let in see you"))
+            }
+        }
+    }
+
+    // Live positions
+
+    private fun showLive(name: String = "positions") {
+        seen = GroupSamples.seen.getValue(name)
+        GroupSamples.screens.getValue(name).let { (ui, on) -> show(ui, on) }
+    }
+
+    // In small steps, because a change that a timer makes is drawn only after the looper has run.
+    private fun pass(ms: Int) {
+        compose.mainClock.autoAdvance = false
+        repeat(ms / 100) {
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+        }
+    }
+
+    private fun top(text: String) = compose.onNodeWithText(text, substring = true).getUnclippedBoundsInRoot().top
+
+    @Test
+    fun theListSaysWhereEveryRiderIsInTheOrderOfTheRoad() {
+        showLive()
+        val rows = listOf(
+            "Asha" to "300 m ahead", "Meera" to "100 m ahead", "Nila (you)" to "Sharing location with 10 riders", "Joel" to "150 m behind", "Kiran" to "300 m behind", "Ravi" to "No update for 2 min",
+            "Anand" to "Off the route, 1.2 km away", "Divya" to "No GPS for 3 min", "Meenakshi" to "No position received yet", "Elan" to "In the ride, not started", "Farah" to "Arrived",
+        )
+        assertEquals("the order", rows.map { it.first }, rows.map { it.first }.sortedBy { top(it) })
+        for ((name, text) in rows) {
+            assertTrue("$name: $text", isShown(text))
+            if (name != "Nila (you)") compose.onNode(hasText(name) and hasText(text)).assertHasClickAction()
+        }
+        seen = seen.copy(live = seen.live?.let { live -> live.copy(riders = live.riders.map { if (it.number == 5) GroupSamples.lost else it }) })
+        assertTrue(isShown("Last heard at "))
+        assertFalse("the gap of an old place only in the details", isShown("1.4 km behind"))
+    }
+
+    @Test
+    fun theListSaysWhyItHasNoDistances() {
+        showLive("positions: no directions")
+        assertEquals(4, compose.onAllNodesWithText("Distance unknown, because this phone has no position on the route").fetchSemanticsNodes().size)
+        assertTrue(isShown("You are not sharing your location"))
+        assertTrue("and what Start riding does", isShown("From then on the riders in this ride see where you are."))
+    }
+
+    @Test
+    fun withoutAConnectionTheListFirstSaysHowOldItIs() {
+        showLive("positions: no signal")
+        assertTrue(top("No signal. Riders as of 4") < top("Asha"))
+        assertTrue(isShown("Location sharing is on, no connection"))
+    }
+
+    // The same marks as the pins on the map. Without live positions there are none to tell apart.
+    @Test
+    fun ridersWithTheSameInitialHaveANumberInTheListToo() {
+        showLive()
+        for (mark in listOf("A1", "A2", "M1", "M2", "J")) assertEquals(mark, 1, compose.onAllNodesWithText(mark, useUnmergedTree = true).fetchSemanticsNodes().size)
+        ui = ui.copy(ride = GroupSamples.live.copy(hasPositions = false))
+        assertEquals(0, compose.onAllNodesWithText("A1", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    // Off the line this rider is the one who has left it.
+    @Test
+    fun aDistanceInAStraightLineSaysWhoLeftTheRoute() {
+        showLive()
+        seen = GroupSeen(seen.live?.copy(riders = listOf(GroupSamples.away.copy(isOnRoute = true), GroupSamples.near[0].copy(gap = RiderGap.Along(0)))))
+        assertTrue(isShown("1.2 km away in a straight line"))
+        assertFalse(isShown("Off the route"))
+        assertTrue(isShown("Next to you"))
+    }
+
+    @Test
+    fun aRiderSeesWhereAnotherOneWasLastAndNothingOfTheLeaders() {
+        showLive("positions: rider")
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(riders = GroupSamples.near.map { if (it.number == 3) GroupSamples.quiet.copy(number = 3) else it }))
+        compose.onNode(SemanticsMatcher("details of Joel") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show the details of Joel" }).assertExists()
+        press("Joel")
+        assertTrue(isShown("Last known place"))
+        assertTrue(isShown("1.4 km behind"))
+        for (text in listOf("Make leader", "Make sweep", "Remove from ride")) assertFalse(isShown(text))
+        compose.onNodeWithText("Show on the map").performClick()
+        assertFalse(isShown("Meera"))
+        val look = looks.last() as MapLook
+        assertEquals(listOf(GroupSamples.quiet.place, GroupSamples.phone.position), look.at)
+        // The rider goes on, and the map stays.
+        seen = GroupSamples.together
+        pass(2_000)
+        assertTrue(isShown("150 m behind"))
+        assertEquals(look, looks.last())
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertTrue(isShown("Meera"))
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun theLeaderHasBothInOneSheet() {
+        showLive()
+        press("Farah")
+        assertFalse("who has arrived is nowhere on the map", isShown("Show on the map"))
+        assertTrue(isShown("Remove from ride"))
+    }
+
+    // Two riders change places while a finger is on the list.
+    @Test
+    fun nothingMovesUnderAFinger() {
+        showLive("positions: rider")
+        assertTrue(top("Asha") < top("Meera"))
+        val list = compose.onNodeWithText("Riders (5)")
+        list.performTouchInput { down(center) }
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(order = listOf(2, 1, 0, 3, 4)))
+        compose.waitForIdle()
+        assertTrue(top("Asha") < top("Meera"))
+        compose.mainClock.autoAdvance = false
+        list.performTouchInput { up() }
+        pass(1_000)
+        assertTrue("and for a moment after", top("Asha") < top("Meera"))
+        pass(1_000)
+        assertTrue(top("Asha") > top("Meera"))
+    }
+
+    // The second tap is over before the page is drawn again, as on a busy phone.
+    @Test
+    fun aQuickSecondTapDoesNotHoldTheListForever() {
+        showLive("positions: rider")
+        val list = compose.onNodeWithText("Riders (5)")
+        list.performTouchInput { down(center); up() }
+        pass(2_000)
+        list.performTouchInput { down(center); up() }
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(order = listOf(2, 1, 0, 3, 4)))
+        pass(3_000)
+        assertTrue(top("Asha") > top("Meera"))
+    }
+
+    // A box around two riders at the same stop would show only a few metres.
+    @Test
+    fun theMapGoesToARiderWhoIsCloseByAlone() = theMapShows(degreesNorth = 0.0001, isThisRiderToo = false)
+
+    // On its side a phone shows about 60 m around a single place, so from there on both must be in the picture.
+    @Test
+    fun theMapShowsBothRidersOnceTheyDoNotFitAroundOne() = theMapShows(degreesNorth = 0.0009, isThisRiderToo = true)
+
+    private fun theMapShows(degreesNorth: Double, isThisRiderToo: Boolean) {
+        showLive("positions: rider")
+        val own = checkNotNull(GroupSamples.phone.position)
+        val near = GroupSamples.near[0].copy(place = own.copy(latitude = own.latitude + degreesNorth))
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(riders = listOf(near) + GroupSamples.near.drop(1)))
+        press("Asha")
+        compose.onNodeWithText("Show on the map").performClick()
+        compose.waitForIdle()
+        assertEquals(listOfNotNull(near.place, own.takeIf { isThisRiderToo }), (looks.last() as MapLook).at)
+    }
+
+    @Test
+    fun aFingerThatStaysDoesNotHideTheNews() {
+        showLive("positions: rider")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Riders (5)").performTouchInput { down(center) }
+        seen = GroupSamples.together.copy(live = GroupSamples.together.live?.copy(order = listOf(2, 1, 0, 3, 4)))
+        pass(9_000)
+        assertTrue(top("Asha") < top("Meera"))
+        pass(2_000)
+        assertTrue(top("Asha") > top("Meera"))
+    }
+
+    @Test
+    fun theLockHidesWhereTheOthersAre() {
+        showLive()
+        press("Asha")
+        compose.onNodeWithText("Show on the map").performClick()
+        val before = looks.size
+        phone = phone.copy(isLocked = true, isMoving = true)
+        compose.waitForIdle()
+        for (text in listOf("Asha", "ahead", "behind", "Sharing", "Last")) assertFalse(text, isShown(text))
+        assertEquals("nor a map", before, looks.size)
+        phone = phone.copy(isLocked = false)
+        assertTrue("the page begins again", isShown("Riders (11)"))
+    }
+
+    @Test
+    fun withoutPreciseLocationThePageSaysSoAndTheRestGoesOn() {
+        showLive()
+        // The permission is withdrawn while the page is open.
+        ui = ui.copy(ride = GroupSamples.live.copy(regroup = GroupSamples.regroup))
+        phone = phone.copy(hasPreciseLocation = false)
+        seen = GroupSeen()
+        press("Allow precise location")
+        assertEquals(listOf("allow"), calls)
+        for (text in listOf("ahead", "Off the route", "No update", "Sharing location")) assertFalse(text, isShown(text))
+        assertTrue(isShown("You are not sharing your location"))
+        for (text in listOf("Meet at", "Regroup stop", "Leave", "Asha")) assertTrue(text, isShown(text))
+        ui = ui.copy(ride = GroupSamples.riding)
+        assertFalse("a ride without live positions", isShown("precise location"))
+    }
+
+    @Test
+    fun aRideWithoutLivePositionsIsAsBefore() {
+        show(GroupSamples.waiting)
+        for (text in listOf("ahead", "behind", "sharing", "location", "position", "see where")) assertFalse(text, isShown(text))
+        assertTrue(isShown("Started riding"))
+        compose.onNodeWithText("Asha").assert(hasNoClickAction())
+    }
+
+    @Test
+    fun leavingSaysThatTheSharingStops() {
+        val (page, on) = GroupSamples.screens.getValue("leave: sharing")
+        show(page, on)
+        assertFalse(isShown("You stop sharing"))
+        seen = GroupSamples.everything
+        assertTrue(isShown("You stop sharing your location at once."))
     }
 
     // Regroup stops
@@ -275,7 +520,7 @@ class GroupRideScreensTest {
         phone = GroupSamples.phone.copy(line = LinePlace(100.0, isOnLine = true))
         var pick: MapPick? = null
         val taps = actions.copy(onMapTap = { _, name, from -> calls += "tap $name from $from" })
-        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, taps, routeMap = { _, given, _ -> pick = given }) } }
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, taps, routeMap = { _, given, _ -> pick = given as MapPick? }) } }
         assertTrue(isShown("Tap a place on the route."))
         compose.runOnIdle { checkNotNull(pick).onTap(GroupSamples.fuel.place.point, "Ridge Road") }
         phone = phone.copy(line = LinePlace(0.0, isOnLine = false, leftAtMeters = 200.0))

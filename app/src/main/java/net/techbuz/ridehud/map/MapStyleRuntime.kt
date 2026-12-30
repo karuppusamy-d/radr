@@ -42,6 +42,7 @@ internal object MapStyleRuntime {
             RideHudMapLayers.SOURCE_RESULTS,
             RideHudMapLayers.SOURCE_SELECTED,
             RideHudMapLayers.SOURCE_RIDER,
+            RideHudMapLayers.SOURCE_RIDER_PINS,
         ).forEach { sourceId ->
             if (style.getSource(sourceId) == null) {
                 style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyList())))
@@ -59,10 +60,11 @@ internal object MapStyleRuntime {
                 ),
             )
         }
-        if (style.getLayer(RideHudMapLayers.ROUTE_CORE) == null) {
-            val core = MapTokenPaint.paintFor(RideHudMapLayers.ROUTE_CORE, tokens)
+        fun addRoute(id: String) {
+            if (style.getLayer(id) != null) return
+            val core = MapTokenPaint.paintFor(id, tokens)
             style.addLayer(
-                LineLayer(RideHudMapLayers.ROUTE_CORE, RideHudMapLayers.SOURCE_ROUTE).withProperties(
+                LineLayer(id, RideHudMapLayers.SOURCE_ROUTE).withProperties(
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                     PropertyFactory.lineColor(core?.color ?: tokens.routeCore.color),
@@ -71,6 +73,16 @@ internal object MapStyleRuntime {
                 ),
             )
         }
+        addRoute(RideHudMapLayers.ROUTE_CORE)
+        if (style.getLayer(RideHudMapLayers.RIDER_PINS) == null) {
+            val image = Expression.get(RideHudMapLayers.PROP_IMAGE)
+            style.addLayer(
+                iconLayer(RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SOURCE_RIDER_PINS, image, Property.ICON_ANCHOR_BOTTOM_LEFT)
+                    .withProperties(PropertyFactory.iconOffset(arrayOf(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP))),
+            )
+        }
+        addRoute(RideHudMapLayers.ROUTE_OVER_PINS)
+        style.getLayer(RideHudMapLayers.ROUTE_OVER_PINS)?.setProperties(PropertyFactory.visibility(Property.NONE))
         if (style.getLayer(RideHudMapLayers.SAVED_PINS) == null) {
             style.addLayer(
                 CircleLayer(RideHudMapLayers.SAVED_PINS, RideHudMapLayers.SOURCE_SAVED_PINS).withProperties(
@@ -160,7 +172,7 @@ internal object MapStyleRuntime {
         for (layer in style.layers) {
             val id = RideHudMapLayers.baseId(layer.id)
             if (id !in RideHudMapLayers.TOKEN_LAYERS) continue
-            val paint = MapTokenPaint.paintFor(id, tokens) ?: continue
+            val paint = MapTokenPaint.paintFor(layer.id, tokens) ?: continue
             when (layer) {
                 is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(paint.color))
                 is FillLayer -> layer.setProperties(

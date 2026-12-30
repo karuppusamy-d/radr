@@ -25,6 +25,8 @@ object RideHudMapLayers {
     const val HAZARDS = "hazards"
     const val LABELS_ROADS = "labels-roads"
     const val LABELS_PLACES = "labels-places"
+    // The other riders of a group ride, below every other marker.
+    const val RIDER_PINS = "rider-pins"
     const val SAVED_PINS = "saved-pins"
     const val STOP_PINS = "stop-pins"
     const val STOP_LETTERS = "stop-letters"
@@ -44,6 +46,7 @@ object RideHudMapLayers {
     const val SOURCE_RESULTS = "ridehud-results"
     const val SOURCE_SELECTED = "ridehud-selected"
     const val SOURCE_RIDER = "ridehud-rider"
+    const val SOURCE_RIDER_PINS = "ridehud-rider-pins"
     const val SOURCE_PMTILES_BOUNDS = "ridehud-pmtiles-bounds"
 
     const val IMAGE_RIDER_ARROW = "ridehud-rider-arrow"
@@ -51,7 +54,9 @@ object RideHudMapLayers {
     const val IMAGE_PLACE_DOT = "ridehud-place-dot"
     const val IMAGE_SELECTED = "ridehud-selected-pin"
     const val IMAGE_STOP_LETTER_PREFIX = "ridehud-stop-"
+    const val IMAGE_RIDER_PIN_PREFIX = "ridehud-rider-pin-"
     const val PROP_LETTER = "letter"
+    const val PROP_IMAGE = "image"
     const val PROP_HEADING = "heading"
     const val PROP_HAS_HEADING = "hasHeading"
 
@@ -63,6 +68,9 @@ object RideHudMapLayers {
 
     // One look can be drawn from several tile sources; the part before the separator names the look.
     fun idFor(baseId: String, sourceTag: String?): String = if (sourceTag == null) baseId else "$baseId$SOURCE_SEPARATOR$sourceTag"
+
+    // The route once more above the pins of the riders, faintly, so none of them hides it and every initial can be read. Drawn only while there are pins.
+    val ROUTE_OVER_PINS: String = idFor(ROUTE_CORE, "pins")
 
     fun baseId(layerId: String): String = layerId.substringBefore(SOURCE_SEPARATOR)
 

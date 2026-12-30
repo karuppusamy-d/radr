@@ -65,7 +65,7 @@ class GroupPlacesTest {
             app.container.savedPins.setHomeOrWork(PinRole.HOME, "Home", GeoPoint(13.0, 80.0))
             app.container.savedPins.add("Tea stall", GeoPoint(13.1, 80.1))
         }
-        val model = GroupRideViewModel.factory(app.container).create(GroupRideViewModel::class.java, CreationExtras.Empty)
+        val model = GroupRideViewModel.factory(app.container, mayLocate = false).create(GroupRideViewModel::class.java, CreationExtras.Empty)
         model.rideTogether(HILLS, null)
         model.pickMeetingPoint(true)
         val deadline = System.nanoTime() + 10_000_000_000

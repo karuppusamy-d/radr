@@ -20,6 +20,7 @@ import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.gpx.GpxDocument
 import net.techbuz.ridehud.data.gpx.GpxWaypoint
 import net.techbuz.ridehud.data.group.RideEnding
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.map.InstalledRegion
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
@@ -108,7 +109,9 @@ import net.techbuz.ridehud.ui.explore.TripDraft
 import net.techbuz.ridehud.ui.explore.TripSummary
 import net.techbuz.ridehud.ui.explore.WhereAmISheet
 import net.techbuz.ridehud.ui.group.GroupActions
+import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupLineCard
+import net.techbuz.ridehud.ui.group.inDimView
 import net.techbuz.ridehud.ui.group.GroupRideScreens
 import net.techbuz.ridehud.ui.group.title
 import net.techbuz.ridehud.ui.ride.BatterySaverPromptDialog
@@ -168,6 +171,9 @@ import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import java.io.File
+import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.RiderFacts
+import net.techbuz.ridehud.ui.group.RiderMapPage
 
 // Robolectric never settles on a text field inside a dialog, so those few screens are checked on a device only.
 internal class Screen(val name: String, val deviceOnly: Boolean = false, val content: @Composable () -> Unit)
@@ -269,9 +275,9 @@ private fun Download(status: RegionDownloadStatus) =
     MapDownloadPromptCard(MapDownloadPrompt.InProgress(RegionDownloadProgress(region.regionId, "Goa", status, 40_000_000, 90_000_000)), true, promptActions)
 
 @Composable
-private fun Saver(layout: BatterySaverLayout, tone: BatterySaverTone, tick: NavTickPayload = tick(), locked: Boolean = true) = BatterySaverRideOverlay(
+private fun Saver(layout: BatterySaverLayout, tone: BatterySaverTone, tick: NavTickPayload = tick(), locked: Boolean = true, line: GroupLine? = null, sharing: RideSharing? = null) = BatterySaverRideOverlay(
     tick, RideHudSettings(batterySaverLayout = layout), tone, accentHex = "#39FF14", attributionLabel = "OpenStreetMap", useRouteOnlyCanvas = true,
-    routeGeometry = route.geometry, rider = null, locked = locked, hiddenDestination = null, onWake = {}, onUnlock = {},
+    routeGeometry = route.geometry, rider = null, locked = locked, hiddenDestination = null, onWake = {}, onUnlock = {}, groupLine = line, sharing = sharing,
 )
 
 private fun regions(status: RegionDownloadStatus?) = OfflineMapsUiState(
@@ -370,6 +376,8 @@ internal val SCREENS: List<Screen> = buildList {
     screen("locked ride sheet") { ActiveNavSheet(tick(), RideHudSettings(), "", {}, "Tea") }
     for (layout in BatterySaverLayout.entries) for (tone in BatterySaverTone.entries) screen("dim view: $layout $tone") { Saver(layout, tone) }
     for (layout in BatterySaverLayout.entries) screen("dim view: $layout arriving") { Saver(layout, BatterySaverTone.DIMMED, tick(type = ManeuverType.ARRIVE), locked = false) }
+    for (layout in BatterySaverLayout.entries) for (line in GroupSamples.lines.mapNotNull { it.inDimView() }.distinct()) screen("dim view: $layout $line") { Saver(layout, BatterySaverTone.DIMMED, locked = false, line = line, sharing = GroupSamples.everything.sharing) }
+    for (layout in BatterySaverLayout.entries) screen("dim view: $layout locked, sharing") { Saver(layout, BatterySaverTone.BRIGHT_TURN, sharing = GroupSamples.everything.sharing) }
     screen("dim view prompt") { BatterySaverPromptDialog(BatterySaverLayout.entries.first(), { _, _ -> }, {}) }
 
     for (tab in SavedTab.entries) screen("saved: $tab") {
@@ -459,9 +467,12 @@ internal val SCREENS: List<Screen> = buildList {
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})
     }
 
-    for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions()) }
+    for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions(), seen = { GroupSamples.seen[name] ?: GroupSeen() }) }
+    for (rider in listOf(GroupSamples.quiet, GroupSamples.lost, GroupSamples.underARoof, GroupSamples.lost.copy(gap = GroupSamples.away.gap, isOnRoute = false))) screen("group: details ${rider.freshness} ${rider.gap}") { RiderFacts(rider, UnitSystem.METRIC) {} }
+    screen("group: last place") { RiderMapPage("Ravi", GroupSamples.quiet, GroupSamples.shared, GroupSamples.phone, PaddingValues(), { _, _, _ -> }) {} }
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
     GroupSamples.lines.forEachIndexed { i, line -> for (units in listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)) screen("group: line $i $units") { GroupLineCard(line, units) } }
+    GroupSamples.lines.forEachIndexed { i, line -> screen("group: line $i, sharing") { GroupLineCard(line, UnitSystem.METRIC, GroupSamples.everything.sharing) } }
     screen("group: trip card") { TripSummary(plan, free, RideHudSettings(), tripActions.copy(onRideTogether = {})) }
     screen("group: template") { TripTemplatePage(templates.first(), pro, true, false, PaddingValues(), templateActions.copy(onRideTogether = {}), {}) }
     for (locked in listOf(false, true)) screen("group: ride menu locked=$locked") { RideBar(tick(), RideHudSettings(), "", true, {}, {}, null, locked, rideMenu.copy(groupText = R.string.group_menu_riders, onLeaveGroup = {})) }

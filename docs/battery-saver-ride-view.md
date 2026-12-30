@@ -28,10 +28,19 @@ When a custom raster tile server or external MapLibre Style JSON basemap is acti
 
 Above the lock screen (`LockedRideScreen`), Battery Saver follows the same privacy rules as the locked ride view: destination names are stripped via `RideHudFormat.publicRoadName`, saved pins and search stay hidden, and the first-ride setup dialog never opens above the keyguard. Tapping anywhere wakes `LockedRideScreen`; the outlined `Unlock` button requests the phone keyguard unlock. With Keep Screen On, the screen also stays on above the lock screen while the phone is in the open; in a pocket its normal timeout applies ([ride-notifications-and-shared-places.md](ride-notifications-and-shared-places.md#screen-and-lock-screen)).
 
+## Group rides
+
+During a [group ride](group-rides-positions.md) the dim view shows one line under the turn, in amber and in all three layouts, and only for these two cases:
+
+- "No signal. Riders as of 4 min ago", or "Not connected. Riders as of 4 min ago"
+- "Regroup at Hill Cafe, 1.9 km", from 2 km before the stop, also in a ride without live positions
+
+Above the lock screen the line is never there, because it can name a place. `BatterySaverRideOverlay` leaves it out when `locked` is true, whatever it is given. While this phone shares its position, a round sign with a pin stands at the top right, also above the lock screen, where the notification says the same. There are no pins of other riders.
+
 ## Files
 
 - Settings and DataStore: `app/src/main/java/net/techbuz/ridehud/data/settings/BatterySaverSettings.kt`, `app/src/main/java/net/techbuz/ridehud/data/settings/RideHudPreferencesRepository.kt`
 - Policy and UI: `app/src/main/java/net/techbuz/ridehud/ui/ride/BatterySaverPolicy.kt`, `app/src/main/java/net/techbuz/ridehud/ui/ride/BatterySaverRideView.kt`, `app/src/main/java/net/techbuz/ridehud/ui/ride/ImmersiveBars.kt`, `app/src/main/java/net/techbuz/ridehud/ui/ride/DimViewBrightness.kt`, `app/src/main/java/net/techbuz/ridehud/ui/ride/PocketSensor.kt`, `app/src/main/java/net/techbuz/ridehud/map/MapLibreHudView.kt` (map movement)
 - Integration: `app/src/main/java/net/techbuz/ridehud/MainActivity.kt`, `app/src/main/java/net/techbuz/ridehud/ui/RideHudApp.kt`, `app/src/main/java/net/techbuz/ridehud/ui/RideHudAppViewModel.kt`, `app/src/main/java/net/techbuz/ridehud/ui/explore/ExploreScreen.kt`, `app/src/main/java/net/techbuz/ridehud/ui/ride/LockedRideScreen.kt`, `app/src/main/java/net/techbuz/ridehud/ui/settings/SettingsScreens.kt`
 - Mockup: `docs/design/battery-saver-ride-view.html`
-- Tests: `app/src/test/java/net/techbuz/ridehud/ui/ride/BatterySaverPolicyTest.kt`, `app/src/test/java/net/techbuz/ridehud/ui/ride/ImmersiveBarsTest.kt`, `app/src/test/java/net/techbuz/ridehud/ui/ride/DimViewBrightnessTest.kt`, `app/src/test/java/net/techbuz/ridehud/map/FollowMotionTest.kt`
+- Tests: `app/src/test/java/net/techbuz/ridehud/ui/ride/BatterySaverPolicyTest.kt`, `app/src/test/java/net/techbuz/ridehud/ui/ride/ImmersiveBarsTest.kt`, `app/src/test/java/net/techbuz/ridehud/ui/ride/DimViewBrightnessTest.kt`, `app/src/test/java/net/techbuz/ridehud/ui/ride/DimViewGroupTest.kt`, `app/src/test/java/net/techbuz/ridehud/map/FollowMotionTest.kt`

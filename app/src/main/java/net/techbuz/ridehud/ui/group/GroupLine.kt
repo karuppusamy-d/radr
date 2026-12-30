@@ -1,11 +1,15 @@
 package net.techbuz.ridehud.ui.group
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -13,9 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +31,7 @@ import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.data.group.GroupLive
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.RideLink
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -53,7 +61,7 @@ private const val MAX_LINE_NAME_CHARS = 24
 
 // [live] is null in a ride without live positions, and then nothing is said about where the others are.
 internal fun GroupRideState.InRide.line(place: LinePlace?, live: GroupLive? = null): GroupLine {
-    live?.staleMinutes?.let { return GroupLine.Old(it, isTrying = link in TRYING) }
+    live?.staleMinutes?.let { return oldLine(it) }
     val stop = regroup?.stopsFor(self?.number)?.firstOrNull { (place?.metersTo(it) ?: 0) >= -AT_STOP_METERS }
     val meters = stop?.let { place?.metersTo(it) }
     return when {
@@ -63,6 +71,11 @@ internal fun GroupRideState.InRide.line(place: LinePlace?, live: GroupLive? = nu
         else -> GroupLine.Riding(riders.count { it.state.isInRide })
     }
 }
+
+// The dim view speaks only when something is off, and at a stop that is close.
+internal fun GroupLine.inDimView(): GroupLine? = takeIf { it is GroupLine.Old || (it is GroupLine.Regroup && it.meters != null && it.meters <= NEAR_METERS) }
+
+internal fun GroupRideState.InRide.oldLine(minutes: Int) = GroupLine.Old(minutes, isTrying = link in TRYING)
 
 private val TRYING = setOf(RideLink.IDLE, RideLink.CONNECTING, RideLink.WAITING, RideLink.ONLINE)
 
@@ -89,15 +102,31 @@ internal fun GroupLine.text(units: UnitSystem): String = when (this) {
 
 // Nothing to tap and nothing that announces itself, because it is there for the whole ride.
 @Composable
-internal fun GroupLineCard(line: GroupLine, units: UnitSystem) {
+internal fun GroupLineCard(line: GroupLine, units: UnitSystem, sharing: RideSharing? = null) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (sharing != null) 8.dp else 10.dp),
         ) {
-            Icon(if (line is GroupLine.Regroup) RideHudIcons.Flag else RideHudIcons.User, contentDescription = null, modifier = Modifier.size(18.dp))
+            // In the place of the icon and as wide with its gap, or the longest texts need a third row.
+            if (sharing != null) SharingSign(sharing) else Icon(if (line is GroupLine.Regroup) RideHudIcons.Flag else RideHudIcons.User, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(line.text(units), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+// Says without words that the others see this rider: full while the phone is connected, and a ring without a connection. It names nobody, so a locked phone may show it.
+@Composable
+internal fun SharingSign(sharing: RideSharing, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, ink: Color = MaterialTheme.colorScheme.onPrimary) {
+    val spoken = sharing.text()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .semantics { contentDescription = spoken }
+            .size(20.dp)
+            .then(if (sharing.isConnected) Modifier.background(color, CircleShape) else Modifier.border(1.5.dp, color, CircleShape)),
+    ) {
+        Icon(RideHudIcons.Pin, contentDescription = null, tint = if (sharing.isConnected) ink else color, modifier = Modifier.size(13.dp))
     }
 }

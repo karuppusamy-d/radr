@@ -27,11 +27,13 @@ import net.techbuz.ridehud.map.RideHudMapLayers.RASTER_BASEMAP
 import net.techbuz.ridehud.map.RideHudMapLayers.RESULT_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.RIDER
 import net.techbuz.ridehud.map.RideHudMapLayers.RIDER_HALO
+import net.techbuz.ridehud.map.RideHudMapLayers.RIDER_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MAJOR
 import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MEDIUM
 import net.techbuz.ridehud.map.RideHudMapLayers.ROADS_MINOR
 import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_CORE
 import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_GLOW
+import net.techbuz.ridehud.map.RideHudMapLayers.ROUTE_OVER_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.SAVED_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_DESTINATION
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_OPENFREEMAP
@@ -40,6 +42,7 @@ import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_PROTOMAPS
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RASTER
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RESULTS
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RIDER
+import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_RIDER_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_ROUTE
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_SAVED_PINS
 import net.techbuz.ridehud.map.RideHudMapLayers.SOURCE_SELECTED
@@ -155,7 +158,7 @@ object OfflineMapStyleBuilder {
                 }
                 vectorSources.forEach { put(it.sourceId, it.json) }
                 if (vectorSources.isNotEmpty()) put(SOURCE_PMTILES_BOUNDS, emptyGeoJsonSource())
-                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_STOPS, SOURCE_DESTINATION, SOURCE_RESULTS, SOURCE_SELECTED, SOURCE_RIDER).forEach {
+                listOf(SOURCE_ROUTE, SOURCE_SAVED_PINS, SOURCE_STOPS, SOURCE_DESTINATION, SOURCE_RESULTS, SOURCE_SELECTED, SOURCE_RIDER, SOURCE_RIDER_PINS).forEach {
                     put(it, emptyGeoJsonSource())
                 }
             }
@@ -221,7 +224,7 @@ object OfflineMapStyleBuilder {
     private val lineOnly = expr("==", expr("geometry-type"), "LineString")
 
     private class LayerLook(val spec: MapRenderSpec, val tokens: ThemeTokens) {
-        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(RideHudMapLayers.baseId(id), tokens)) { "No token paint for $id" }
+        fun paint(id: String) = requireNotNull(MapTokenPaint.paintFor(id, tokens)) { "No token paint for $id" }
         fun visible(id: String) = RideHudMapLayers.isShown(id, spec.overlays) ?: true
     }
 
@@ -555,6 +558,8 @@ object OfflineMapStyleBuilder {
     }
 
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
+        iconLayer(RIDER_PINS, SOURCE_RIDER_PINS, get(RideHudMapLayers.PROP_IMAGE), anchor = "bottom-left", offset = expr(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP)),
+        routeLayer(ROUTE_OVER_PINS, look.paint(ROUTE_OVER_PINS), visible = false),
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },
         layer(STOP_PINS, "circle", true, SOURCE_STOPS) { marker(look.paint(STOP_PINS), radius = 10, strokeWidth = 2.5) },
         iconLayer(STOP_LETTERS, SOURCE_STOPS, expr("concat", RideHudMapLayers.IMAGE_STOP_LETTER_PREFIX, get(RideHudMapLayers.PROP_LETTER)), anchor = "center"),
@@ -589,12 +594,13 @@ object OfflineMapStyleBuilder {
         ) {},
     )
 
-    private fun iconLayer(id: String, source: String, image: JsonElement, anchor: String): JsonObject =
+    private fun iconLayer(id: String, source: String, image: JsonElement, anchor: String, offset: JsonArray? = null): JsonObject =
         layer(
             id, "symbol", true, source,
             layout = {
                 put("icon-image", image)
                 put("icon-anchor", anchor)
+                if (offset != null) put("icon-offset", offset)
                 put("icon-allow-overlap", true)
                 put("icon-ignore-placement", true)
             },
@@ -627,9 +633,9 @@ object OfflineMapStyleBuilder {
         }
     }
 
-    private fun routeLayer(id: String, paint: LayerPaint): JsonObject =
+    private fun routeLayer(id: String, paint: LayerPaint, visible: Boolean = true): JsonObject =
         layer(
-            id, "line", true, SOURCE_ROUTE,
+            id, "line", visible, SOURCE_ROUTE,
             layout = {
                 put("line-cap", "round")
                 put("line-join", "round")

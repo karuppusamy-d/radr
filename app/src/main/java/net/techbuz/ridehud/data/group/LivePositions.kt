@@ -20,7 +20,7 @@ import net.techbuz.ridehud.domain.group.SeenRider
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 
 // Whether the group gets to know where this rider is. There is none while location sharing is off.
-internal data class RideSharing(
+data class RideSharing(
     // Records can go now. A new number means that the phone has connected again. Null without a connection, before the server knows that the rider has started, and while nobody else is in the ride.
     val connection: Int?,
     // Everybody else in the ride.
@@ -38,9 +38,10 @@ internal data class LiveRider(
     // When their phone was last heard, by the clock of this phone, and how many full minutes ago.
     val heardAtMs: Long?,
     val heardMinutesAgo: Int?,
-    // The last known one, and how many full minutes old it is. Without GPS it is older than [heardMinutesAgo].
+    // The last known one, and how many full minutes old it is, with its time by the clock of this phone. Without GPS it is older than [heardMinutesAgo].
     val place: GeoPoint?,
     val placeMinutesAgo: Int?,
+    val placeAtMs: Long?,
     val isOnRoute: Boolean,
     val gap: RiderGap,
 ) {
@@ -202,7 +203,7 @@ class LivePositions internal constructor(private val time: RideTime) {
             sight.riders.zip(riders) { rider, seen ->
                 LiveRider(
                     rider.number, rider.freshness, seen.heardAtMs?.let(ride.clock::onThisPhone), seen.heardAtMs?.let(::minutesSince),
-                    rider.place?.point, rider.place?.let { minutesSince(it.atMs) }, rider.place?.isOnRoute == true, rider.gap,
+                    rider.place?.point, rider.place?.let { minutesSince(it.atMs) }, rider.place?.let { ride.clock.onThisPhone(it.atMs) }, rider.place?.isOnRoute == true, rider.gap,
                 )
             },
             sight.order, sight.together, sight.riding,
@@ -253,4 +254,6 @@ internal val GroupRide.place: Bytes get() = keyPair.publicKey
 internal val GroupRide.present: Set<Int> get() = members.filter { it.state.isInRide }.mapTo(HashSet()) { it.number }
 
 // Both have to be true: the ride was created with live positions, and this rider has agreed to them.
-private val GroupRide.sharesPositions: Boolean get() = agreesToPositions && serverState?.livePositions == true && serverState.state == RidePhase.RIDING
+internal val GroupRide.hasPositions: Boolean get() = agreesToPositions && serverState?.livePositions == true
+
+private val GroupRide.sharesPositions: Boolean get() = hasPositions && serverState?.state == RidePhase.RIDING

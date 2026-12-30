@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.SessionState
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.map.MapLibreHudView
@@ -44,6 +45,7 @@ import net.techbuz.ridehud.ui.explore.ActiveNavSheet
 import net.techbuz.ridehud.ui.explore.AttributionPill
 import net.techbuz.ridehud.ui.explore.NavBanner
 import net.techbuz.ridehud.ui.explore.fullyOfflineRegions
+import net.techbuz.ridehud.ui.group.SharingSign
 import kotlinx.coroutines.delay
 
 // All a locked phone may show: this ride, without search, saved places, account or the destination's name.
@@ -57,6 +59,8 @@ fun LockedRideScreen(
     onExitBatterySaver: () -> Unit = {},
     // The shared route of the group ride, if there is one.
     groupRouteId: String? = null,
+    // Only a sign and never who with or where, as in the notification.
+    sharing: RideSharing? = null,
     onUnlock: () -> Unit,
 ) {
     val settings by app.settings.collectAsStateWithLifecycle()
@@ -148,11 +152,13 @@ fun LockedRideScreen(
                 hiddenDestination = hiddenDestination,
                 onWake = onExitBatterySaver,
                 onUnlock = onUnlock,
+                sharing = sharing,
             )
         } else {
-            Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Until the route is known, there is no telling which road name is really the destination.
                 NavBanner(tick = safeTick, settings = settings, onSearch = null, hiddenDestination = hiddenDestination)
+                if (sharing != null) SharingSign(sharing, Modifier.align(Alignment.End))
             }
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp),

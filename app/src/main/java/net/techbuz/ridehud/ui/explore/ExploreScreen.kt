@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.EntitlementState
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.map.CoverageLevel
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
@@ -119,6 +120,7 @@ import net.techbuz.ridehud.map.MapBearing
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.ui.EditorStop
 import net.techbuz.ridehud.ui.NearbyState
 import net.techbuz.ridehud.ui.PhonePermissionState
@@ -146,6 +148,7 @@ import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.ui.studio.hexColor
 import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupLineCard
+import net.techbuz.ridehud.ui.group.inDimView
 import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import net.techbuz.ridehud.ui.title
 import net.techbuz.ridehud.ui.toSelectedPlace
@@ -225,6 +228,10 @@ data class GroupOnMap(
     val directionsAreShared: Boolean = false,
     // Under the turn card, only while the directions follow the shared route.
     val line: GroupLine? = null,
+    // The other riders. Read by the map itself, because they change with every position.
+    val pins: () -> List<RiderPin> = { emptyList() },
+    // Null while this phone does not share where it is.
+    val sharing: RideSharing? = null,
 )
 
 data class ExploreActions(
@@ -638,6 +645,7 @@ fun ExploreScreen(
             navigating = navigating,
             resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
             selectedPin = place?.point.takeIf { !batterySaver },
+            riderPins = state.group?.pins?.takeIf { !batterySaver } ?: { emptyList() },
             focus = focus,
             northUp = northUp,
             northRequests = northRequests,
@@ -677,6 +685,8 @@ fun ExploreScreen(
                 rider = rider,
                 locked = false,
                 hiddenDestination = null,
+                groupLine = state.group?.line?.inDimView(),
+                sharing = state.group?.sharing,
                 onWake = actions.ride.onExitDim,
             )
             Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp)) { snackbar() }
@@ -692,6 +702,7 @@ fun ExploreScreen(
                             settings = state.settings,
                             onSearch = if (state.isMotionLocked) ::showLockedPrompt else ::openSearch,
                             line = state.group?.line,
+                            sharing = state.group?.sharing,
                         )
                         edited != null && planning -> StopEditor(
                             draft = edited,
@@ -1223,9 +1234,9 @@ internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitlem
 // The lock screen passes no onSearch, and names the destination here so that it is never shown.
 // The turn comes first, so that nothing the group does moves or covers it.
 @Composable
-internal fun TurnAndGroup(tick: NavTickPayload?, settings: RideHudSettings, onSearch: () -> Unit, line: GroupLine?) {
+internal fun TurnAndGroup(tick: NavTickPayload?, settings: RideHudSettings, onSearch: () -> Unit, line: GroupLine?, sharing: RideSharing? = null) {
     NavBanner(tick, settings, onSearch)
-    if (line != null) GroupLineCard(line, settings.unitSystem)
+    if (line != null) GroupLineCard(line, settings.unitSystem, sharing)
 }
 
 @Composable

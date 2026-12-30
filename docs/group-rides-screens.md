@@ -26,7 +26,7 @@ The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is o
 - **The meeting point** has a line of its own that says how far it is from the rider, asks the leader to check that it is not their home, and has a Change button. The choices are the places of the trip, saved places, and a search in the offline maps. Home is left out of the saved places, and a place that is only where the leader was is never offered.
 - **What is missing** stands where the route would be: maps to download, a meeting point, a place that is only where the leader was, a route that is too long, or no route. The route is planned again by itself when a map has arrived. A route from the basic planner can be shared, with a note that the leader should look it over.
 - **See the route** shows the planned route on the map of the app, only to look at: a pin at the meeting point, the letters of the stops and the destination. The list below it takes the height it needs, at most half of the page, and the map gets the rest. `RideHudApp` hands the map in as `routeMap`, so the pages, their tests and the pictures need none.
-- **The consent** says who sees what and for how long, and that nobody is watching the ride. It does not mention positions, because this phase has none.
+- **The consent** says who sees what and for how long, and that nobody is watching the ride. It mentions positions only when this phone asks for them, see [group-rides-positions.md](group-rides-positions.md#consent).
 - **Without the subscription** a page says that leading needs it, and offers the plans, and the ordinary link to the trip unless the trip ends where the leader was. **Without an account** a page asks the rider to sign in and then comes back to the form. Manage maps comes back to it as well, with everything that was typed.
 - **A refusal** goes back to the form with its reason, also when it comes later and the page is closed. An expired sign-in and a missing subscription have their button there.
 
@@ -44,12 +44,12 @@ If the rider has to sign in, the page says so and is there again afterwards. An 
 
 ## The group page
 
-The same page serves the lobby and the ride. It opens from the card on the map and, during directions, from Riders in the ride menu. It shows the riders with role and state. Riders who left are listed apart.
+The same page serves the lobby and the ride. It opens from the card on the map and, during directions, from Riders in the ride menu. It shows the riders with role and state, and in a ride with live positions [where each of them is](group-rides-positions.md#the-rider-list-and-the-details). Riders who left are listed apart.
 
 | Who | Can do |
 |---|---|
 | Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, set and clear regroup stops, end it for everyone |
-| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave |
+| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave. With live positions also open the details of a rider. |
 | Any rider, after `takeOverAtMs` | Lead the ride. Before that time the page names it. The server also decides who may: the sweep first. |
 
 Removing, handing over, starting, ending for everyone, a new link and cancelling a request ask first and say what really happens. A question closes by itself when it no longer fits: the leader sets off or loses the lead, the ride starts, the rider is gone, or nobody else is left.
@@ -101,7 +101,7 @@ The card on the map says that an invite or a form is waiting. During directions 
 
 ## Texts
 
-All texts are in `strings_group.xml` in the 10 languages. They say what the phone knows and never why, and promise no help. `GroupRideTextsTest` fails when an ending or a failure has no sentence of its own, and when an English text mentions positions or help.
+All texts are in `strings_group.xml` in the 10 languages. They say what the phone knows and never why, and promise no help. `GroupRideTextsTest` fails when an ending or a failure has no sentence of its own, when an English text promises help, says why a rider is silent, or mentions positions without being one of the `group_live_` texts, which only riders with live positions see.
 
 ## Tests
 

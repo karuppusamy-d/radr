@@ -37,23 +37,23 @@ import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.explore.SheetButton
 import net.techbuz.ridehud.ui.saved.SavedPage
 
-// Every page of the group ride, over whatever the app shows. Nothing is drawn while no page is open.
+// Every page of the group ride, over whatever the app shows. Nothing is drawn while no page is open. Only the page of the ride reads [seen], so that a new position draws nothing else again.
 @Composable
-internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, routeMap: RouteMap = { _, _, _ -> }, snackbar: @Composable () -> Unit = {}) {
+internal fun GroupRideScreens(ui: GroupUi, phone: GroupPhone, actions: GroupActions, modifier: Modifier = Modifier, routeMap: RouteMap = { _, _, _ -> }, seen: () -> GroupSeen = { GroupSeen() }, snackbar: @Composable () -> Unit = {}) {
     val screen = ui.screen
     if (screen != GroupScreen.NONE) {
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Box {
-                if (phone.isLocked) LockedPage(ui, actions) else OpenPage(screen, ui, phone, actions, routeMap)
+                if (phone.isLocked) LockedPage(ui, actions) else OpenPage(screen, ui, phone, actions, routeMap, seen)
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { snackbar() }
             }
         }
     }
-    if (ui.asksToLeave && (ui.ride is GroupRideState.InRide || ui.ride is GroupRideState.Asked)) LeaveGroupSheet(ui.ride, ui.isBusy, phone, actions)
+    if (ui.asksToLeave && (ui.ride is GroupRideState.InRide || ui.ride is GroupRideState.Asked)) LeaveGroupSheet(ui.ride, ui.isBusy, phone, actions, isSharing = seen().sharing != null)
 }
 
 @Composable
-private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, actions: GroupActions, routeMap: RouteMap) {
+private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, actions: GroupActions, routeMap: RouteMap, seen: () -> GroupSeen) {
     val padding = WindowInsets.navigationBars.asPaddingValues()
     val ride = ui.ride
     when (screen) {
@@ -66,7 +66,7 @@ private fun OpenPage(screen: GroupScreen, ui: GroupUi, phone: GroupPhone, action
             button = stringResource(R.string.group_sign_in), onButton = actions.onSignIn,
         )
         GroupScreen.WAITING -> if (ride is GroupRideState.Asked) WaitingScreen(ride, ui, actions, padding)
-        GroupScreen.RIDE -> if (ride is GroupRideState.InRide) RidePage(ride, ui, phone, actions, padding)
+        GroupScreen.RIDE -> if (ride is GroupRideState.InRide) RidePage(ride, ui, phone, actions, padding, routeMap, seen())
         GroupScreen.INVITE -> (ride as? GroupRideState.InRide)?.inviteLink?.let { InviteScreen(it, ui, actions, padding) }
         GroupScreen.REGROUP -> if (ride is GroupRideState.InRide) RegroupScreen(ride, ui, phone, actions, padding, routeMap)
         GroupScreen.CHECK_IN -> if (ride is GroupRideState.InRide) CheckInScreen(ride, ui, phone, actions, padding)

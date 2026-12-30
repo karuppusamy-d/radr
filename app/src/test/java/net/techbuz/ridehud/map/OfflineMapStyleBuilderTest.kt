@@ -79,7 +79,8 @@ class OfflineMapStyleBuilderTest {
                 RideHudMapLayers.ROADS_MINOR, RideHudMapLayers.ROADS_MEDIUM, RideHudMapLayers.ROADS_MAJOR,
                 RideHudMapLayers.BIKE_LANES, RideHudMapLayers.PMTILES_BOUNDS, RideHudMapLayers.ROUTE_GLOW, RideHudMapLayers.ROUTE_CORE,
                 RideHudMapLayers.BUILDINGS_FLAT, RideHudMapLayers.POIS, RideHudMapLayers.HAZARDS,
-                RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.PLACE_NAMES, RideHudMapLayers.POI_NAMES, RideHudMapLayers.LABELS_PLACES, RideHudMapLayers.SAVED_PINS,
+                RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.PLACE_NAMES, RideHudMapLayers.POI_NAMES, RideHudMapLayers.LABELS_PLACES,
+                RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SAVED_PINS,
                 RideHudMapLayers.STOP_PINS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.RESULT_PINS, RideHudMapLayers.SELECTED_PIN,
                 RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER,
             ),
@@ -279,7 +280,7 @@ class OfflineMapStyleBuilderTest {
         // Land is the background colour, and OpenFreeMap carries no hazard points to draw.
         assertEquals(
             RideHudMapLayers.TOKEN_LAYERS.toSet() - setOf(RideHudMapLayers.EARTH, RideHudMapLayers.HAZARDS, RideHudMapLayers.BUILDINGS_3D),
-            bases - setOf(RideHudMapLayers.POIS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.RIDER),
+            bases - setOf(RideHudMapLayers.POIS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.RIDER_PINS, RideHudMapLayers.RIDER),
         )
     }
 
@@ -503,6 +504,24 @@ class OfflineMapStyleBuilderTest {
         assertEquals(true, shown("place-names@ofm", MapOverlay.LABELS))
         assertNull("no switch may hide the route", shown(RideHudMapLayers.ROUTE_CORE))
         assertNull(shown(RideHudMapLayers.SELECTED_PIN))
+    }
+
+    @Test
+    fun ridersOfTheGroupHideNeitherTheRouteNorTheRider() {
+        for (json in listOf(style(spec()), style(spec(), file = null), style(spec(camera3d = true)), style(spec(), glyphs = null))) {
+            val ids = json.layerIds()
+            val pins = ids.indexOf(RideHudMapLayers.RIDER_PINS)
+            assertTrue("above the roads and names", ids.indexOf(RideHudMapLayers.ROUTE_CORE) in 0..<pins && ids.indexOf(RideHudMapLayers.LABELS_PLACES) < pins)
+            assertEquals("the route is right above them", pins + 1, ids.indexOf(RideHudMapLayers.ROUTE_OVER_PINS))
+            for (marker in listOf(RideHudMapLayers.STOP_PINS, RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER)) assertTrue(marker, ids.indexOf(marker) > pins)
+            assertTrue(json.getValue("sources").jsonObject.containsKey(RideHudMapLayers.SOURCE_RIDER_PINS))
+            val over = json.layer(RideHudMapLayers.ROUTE_OVER_PINS)
+            assertEquals("a map without a group is as before", "none", over.visibility())
+            for (same in listOf("line-color", "line-width")) assertEquals(json.layer(RideHudMapLayers.ROUTE_CORE).paint(same), over.paint(same))
+            assertTrue("faint", over.paint("line-opacity").jsonPrimitive.content.toFloat() in 0.2f..0.4f)
+            assertEquals("true", json.layer(RideHudMapLayers.RIDER_PINS).layout("icon-allow-overlap").jsonPrimitive.content)
+        }
+        assertFalse(RideHudMapLayers.RIDER_PINS in RideHudMapLayers.TAP_LAYERS)
     }
 
     @Test

@@ -81,6 +81,14 @@ class GroupLineTest {
     }
 
     @Test
+    fun `the dim view speaks only when something is off or a stop is close`() {
+        val near = GroupLine.Regroup(cafe.place, 2_000)
+        val old = GroupLine.Old(4, isTrying = true)
+        for (line in listOf(near, GroupLine.Regroup(cafe.place, 20), old, old.copy(isTrying = false))) assertEquals(line, line.inDimView())
+        for (line in listOf(GroupLine.Regroup(cafe.place, 2_001), GroupLine.Regroup(cafe.place, null), GroupLine.Together(6), GroupLine.Riding(6))) assertEquals(null, line.inDimView())
+    }
+
+    @Test
     fun `without a stop it says how many are in the ride`() {
         assertEquals(GroupLine.Riding(4), ride.copy(regroup = GroupRegroup(emptyList(), null)).line(placeBefore(0)))
         assertEquals(GroupLine.Riding(4), ride.copy(phase = RidePhase.LOBBY, regroup = null).line(null))
