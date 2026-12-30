@@ -8,7 +8,8 @@ The page, the Data safety form in Play Console and the app must say the same. Ch
 
 - sends data to another company, or sends new data to the server
 - keeps something longer, or stops deleting it
-- turns on the cloud sync, or live positions in group rides
+- turns on the cloud sync
+- turns on `RIDEHUD_GROUP_POSITIONS_ENABLED`. The policy does not cover live positions in group rides yet. The [facts for it](group-rides-positions.md#facts-for-the-privacy-policy-and-the-data-safety-form) are collected
 - adds analytics, crash reports or ads
 
 The [table of what is deleted](account-deletion.md#on-the-backend) and the [account deletion page](../web/delete-account/index.html) belong to it as well.
