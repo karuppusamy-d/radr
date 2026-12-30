@@ -97,6 +97,9 @@ export type MemberAction =
   | { action: "lead" }
   | { action: "role"; role: "sweep" | "rider" };
 
+// Which place a phone means. One that never got the answer to its request to join knows only the request.
+export type NamedPlace = { number: number } | { request: string };
+
 export interface RideView {
   state: "lobby" | "riding";
   livePositions: boolean;
@@ -338,10 +341,13 @@ export class RideRoom extends DurableObject<Env> {
     });
   }
 
-  setOwnState(subject: string, state: "started" | "arrived"): Promise<RideAnswer<null>> {
+  setOwnState(subject: string, number: number, state: "started" | "arrived"): Promise<RideAnswer<null>> {
     return this.answer(async () => {
       const ride = this.load();
-      const member = riderIn(ride, subject);
+      const member = placeInRide(ride, subject);
+      // Sent late by a phone whose place is gone. The account has a newer one now, on another phone.
+      if (member.number !== number) return null;
+      if (isPending(member)) refuse("NOT_ACCEPTED");
       if (ride.state !== "riding") refuse("RIDE_NOT_STARTED");
       // A late repeat of "started" must not undo "arrived".
       if (member.state === state || member.state === "arrived") return null;
@@ -353,11 +359,12 @@ export class RideRoom extends DurableObject<Env> {
     });
   }
 
-  leave(subject: string): Promise<RideAnswer<null>> {
+  leave(subject: string, named: NamedPlace): Promise<RideAnswer<null>> {
     return this.answer(async () => {
       const ride = this.load();
       const place = placeOf(ride, subject);
       if (!place) refuse("RIDE_NOT_FOUND");
+      if ("number" in named ? place.number !== named.number : place.request !== named.request) return null;
       if (!isActive(place) && !isPending(place)) return null;
 
       const wasLeader = place.role === "leader";

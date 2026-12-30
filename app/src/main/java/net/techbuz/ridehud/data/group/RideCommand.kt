@@ -32,6 +32,8 @@ internal data class RideCommand(
     override fun toString(): String = "RideCommand($kind)"
 
     companion object {
+        const val OWN_STATE = "me"
+
         fun create(invite: RideInvite, preview: ByteArray, hasLivePositions: Boolean = false) = RideCommand(
             Kind.CREATE, "",
             json {
@@ -93,8 +95,19 @@ internal data class RideCommand(
 
         val route = RideCommand(Kind.ROUTE, "route")
 
-        fun ownState(state: RideMemberState) =
-            RideCommand(Kind.OWN_STATE, "me", json { put("state", if (state == RideMemberState.ARRIVED) "arrived" else "started") }, state = state)
+        fun ownState(number: Int, state: RideMemberState) = RideCommand(
+            Kind.OWN_STATE, OWN_STATE,
+            json {
+                put("number", number)
+                put("state", if (state == RideMemberState.ARRIVED) "arrived" else "started")
+            },
+            state = state,
+        )
+
+        // Not a command, because the phone forgets the ride first. Without an answer to the request to join there is no number yet.
+        fun leaving(number: Int?, request: RideSecret? = null): String = json {
+            if (number != null) put("number", number) else request?.let { put("request", it.toByteArray()) }
+        }
 
         private fun item(key: Int, sealed: ByteArray) = json {
             put("key", key)
@@ -115,6 +128,8 @@ internal data class RideErrand(
     @Serializable(RideIdText::class) val rideId: RideId,
     val account: String,
     val since: RideClock,
+    // Names the place on this phone. The account may have another one by the time it is sent.
+    val body: String = "",
 ) {
     enum class Kind { ARRIVED, LEAVE }
 

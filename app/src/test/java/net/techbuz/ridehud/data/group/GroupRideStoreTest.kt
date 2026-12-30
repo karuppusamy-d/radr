@@ -91,10 +91,10 @@ class GroupRideStoreTest {
         members = listOf(RideServerMember(3, RideRole.SWEEP, RideMemberState.STARTED, 4)),
         outbox = listOf(
             RideCommand.accept(4, 1, byteArrayOf(1), Roster(route.key, listOf(RosterRider(3, "Ravi", pair.publicKey))), byteArrayOf(2)),
-            RideCommand.newLink(RideInvite.create(rideId), byteArrayOf(3)), RideCommand.route, RideCommand.ownState(RideMemberState.ARRIVED),
+            RideCommand.newLink(RideInvite.create(rideId), byteArrayOf(3)), RideCommand.route, RideCommand.ownState(3, RideMemberState.ARRIVED),
         ),
     )
-    private val errands = RideErrand.Kind.entries.map { RideErrand(it, rideId, "firebase:demo:rider", RideClock(null, 900, 50, 3)) }
+    private val errands = RideErrand.Kind.entries.map { RideErrand(it, rideId, "firebase:demo:rider", RideClock(null, 900, 50, 3), RideCommand.leaving(3)) }
 
     private fun assertSame(expected: GroupRide, stored: StoredRide) = assertEquals(expected, (stored as StoredRide.Loaded).ride)
 

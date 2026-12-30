@@ -505,11 +505,15 @@ class NavigationServiceTest {
     fun `without precise location the group gets nothing more`() {
         val group = shareRide()
         rideTo(100)
+        assertEquals("Sharing location with 5 riders", ongoingNote)
         shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-        // Also when Android sends no more positions.
+        // Also when Android sends no more positions, and the notification says so within moments.
+        idleFor(1_000)
+        assertFalse(ongoingNote.orEmpty().contains("haring"))
         idleFor(60_000)
         assertNull(group.positions.sharing.value)
+        assertFalse(ongoingNote.orEmpty().contains("haring"))
         assertEquals(1, group.out.size)
     }
 

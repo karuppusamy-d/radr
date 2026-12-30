@@ -469,7 +469,7 @@ class GroupRideViewModelTest {
         val new = Screens("Joel", party.phone("JoelNew", account = "Joel"))
         new.open(checkNotNull(nila.phone.inRide.inviteLink))
         new.ask()
-        assertEquals(RideFailure.OnOtherPhone(RideMemberState.JOINED), new.ui.join?.failure)
+        assertEquals(RideFailure.OnOtherPhone(1, RideMemberState.JOINED), new.ui.join?.failure)
         assertTrue(old.phone.state is GroupRideState.InRide)
         new.model.askToJoin(leaveOtherPhone = true)
         assertEquals(GroupScreen.WAITING, new.screen)

@@ -93,8 +93,8 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 if (request.json().text("state") == "ended") room.end() else room.start()
             }
             "invite" -> room.replaceInvite(account, request.json())
-            "me" -> room.report(account, request.json().text("state"))
-            "leave" -> room.leave(account)
+            "me" -> room.report(account, request.json().text("number").toInt(), request.json().text("state"))
+            "leave" -> room.leave(account, request.json())
             "items" -> {
                 if (request.method != "PUT") throw Refused(405, "METHOD_NOT_ALLOWED")
                 room.putItem(account, path[1], request.json())
@@ -315,8 +315,10 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             }
         }
 
-        fun report(account: String, new: String) {
-            val member = rider(account)
+        fun report(account: String, number: Int, new: String) {
+            val member = placeInRide(account)
+            if (member.number != number) return
+            rider(account)
             if (state != "riding") throw Refused(409, "RIDE_NOT_STARTED")
             if (member.state == new || member.state == "arrived") return
             member.state = new
@@ -324,8 +326,9 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             endIfDone()
         }
 
-        fun leave(account: String) {
+        fun leave(account: String, named: JsonObject) {
             val place = place(account) ?: throw Refused(404, "RIDE_NOT_FOUND")
+            if (if ("number" in named) place.number != named.text("number").toInt() else place.request != named.text("request")) return
             if (!place.isActive && !place.isPending) return
             val wasLeader = place.role == "leader"
             takeOut(place, "left")

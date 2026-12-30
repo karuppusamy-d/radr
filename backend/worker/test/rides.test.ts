@@ -744,6 +744,47 @@ describe("riding", () => {
     expect((await ride.hello(ride.leader)).you).toMatchObject({ role: "leader", state: "arrived" });
   });
 
+  it("hears a late report or goodbye only for the place it names", async () => {
+    const ride = await server.ride();
+    const old = await ride.add();
+    await ride.start();
+    await ride.leave(old.phone);
+    const place = async () => (await ride.hello(ride.leader)).members.at(-1);
+    // The same account, now from another phone. The old one had no signal and only now sends what it had stored.
+    const waiting = await ride.ask(old.phone);
+    for (const named of [{ number: old.number }, { request: old.request }]) expect(code(await ride.leave(old.phone, named))).toEqual(ok);
+    expect(await place()).toMatchObject({ number: waiting.number, state: "pending" });
+    await ride.member(waiting.number, ride.acceptBody());
+    for (const named of [{ number: old.number }, { request: old.request }]) expect(code(await ride.leave(old.phone, named))).toEqual(ok);
+    for (const state of ["started", "arrived"]) expect(code(await ride.me(old.phone, state, old.number))).toEqual(ok);
+    expect(await place()).toMatchObject({ number: waiting.number, state: "joined" });
+    // The number of somebody else is no better.
+    expect(code(await ride.leave(old.phone, { number: 0 }))).toEqual(ok);
+    expect(code(await ride.me(old.phone, "arrived", 0))).toEqual(ok);
+    expect((await ride.hello(ride.leader)).members.map((m: any) => m.state)).toEqual(["joined", "left", "joined"]);
+    expect(code(await ride.leave(old.phone, { number: waiting.number }))).toEqual(ok);
+    expect(await place()).toMatchObject({ number: waiting.number, state: "left" });
+  });
+
+  it("lets a phone that never got its number take back its request", async () => {
+    const ride = await server.ride();
+    for (const isAccepted of [false, true]) {
+      const guest = await ride.ask();
+      if (isAccepted) await ride.member(guest.number, ride.acceptBody());
+      expect(code(await ride.leave(guest.phone, { request: guest.request }))).toEqual(ok);
+      expect(code(await guest.phone.get(`${ride.path}/route`))).toEqual([404, "RIDE_NOT_FOUND"]);
+    }
+  });
+
+  it("refuses a report or a goodbye that names no place", async () => {
+    const ride = await server.ride();
+    await ride.start();
+    for (const place of [{}, { number: "0" }, { number: 256 }, { request: "not base64!" }]) {
+      expect(code(await ride.leave(ride.leader, place))).toEqual([400, "INVALID_REQUEST"]);
+      expect(code(await ride.leader.post(`${ride.path}/me`, { state: "arrived", ...place }))).toEqual([400, "INVALID_REQUEST"]);
+    }
+  });
+
   it("stores the route up to its limit, tells the riders, and locks it at the start", async () => {
     const ride = await server.ride();
     const rider = await ride.add();

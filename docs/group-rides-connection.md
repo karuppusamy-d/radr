@@ -71,7 +71,7 @@ All of them can be called from any thread, and everything that changes something
 | Function | Notes |
 |---|---|
 | `preview(link)` | Opens an invite and answers an `Invitation` with the preview, the free places, whether the ride has started and whether it has live positions. Changes nothing. |
-| `join(invitation, name, leaveOtherPhone, agreesToPositions)` | Asks the leader. After `OnOtherPhone`, ask the rider, and then call it again with `leaveOtherPhone = true`: this gives up the place of the other phone. While the request is not confirmed, the same call sends it again with the name of the first time, and `agreesToPositions` then stays true only when both calls had it; afterwards the answer is `InThisRide`. |
+| `join(invitation, name, otherPlace, agreesToPositions)` | Asks the leader. After `OnOtherPhone`, ask the rider, and then call it again with the `number` of that answer as `otherPlace`: this gives up the place of the other phone. While the request is not confirmed, the same call sends it again with the name of the first time, and `agreesToPositions` then stays true only when both calls had it; afterwards the answer is `InThisRide`. |
 | `plan(trip, meetingPoint)` | Plans the shared route on this phone and sends nothing. Answers `Ready` (its ride says with `usesBasicRouter` when the basic planner found the route), `TooLong` or `NotPlanned` with [the planner's answer](group-rides-route.md#planning). Show the route and its meeting point before going on. |
 | `create(planned, rideName, name, agreesToPositions)` | Creates the ride and uploads the route. Without an answer the state is already `InRide` with `isCreated = false`, the phone goes on trying, `retry()` tries at once and `leave()` gives up. A second `create` is `InAnotherRide`. |
 | `accept(number)`, `decline(number)` | For a guest |
@@ -104,7 +104,7 @@ Names are cleaned before they are sealed: control and direction characters go, s
 | `NotAnInvite`, `InviteNeedsUpdate` | The link is damaged or from somewhere else; RideHud needs an update to read it |
 | `Gone` | The ride has ended, or its link was replaced |
 | `Removed`, `Declined` | The leader does not want this account in the ride. After `Declined` a new link works, after `Removed` nothing does. |
-| `OnOtherPhone(state)` | The account is in this ride on another phone, or its request waits there |
+| `OnOtherPhone(number, state)` | The account is in this ride on another phone, or its request waits there |
 | `RideFull`, `RequestsFull`, `JoinLimit` | 20 riders; 20 requests wait; the account or the ride has used up its requests |
 | `InAnotherRide`, `InThisRide`, `NoRide` | About this phone. A phone is in one ride at a time. |
 | `NotLeader`, `NotAccepted`, `NotStarted`, `HandOverFirst` | As they say. The leader has to hand over before they can be removed. |
@@ -132,12 +132,12 @@ Names are cleaned before they are sealed: control and direction characters go, s
 - **Check-ins after a key change.** The phone encrypts its own check-in again with every new key and sends it, or riders who come later could not open it. A regroup stop or check-in that the server refuses because of an old key waits up to 5 seconds for the new one.
 - **A stop that is done stays done.** Before the leader's phone lets a rider in, it writes down up to where the regroup stops are done, because the new rider has not checked in there.
 - **Time.** Rides end by the server's time, counted on with the clock that runs since the phone was switched on. A wrong date does not matter unless the phone is also restarted without a signal. The phone looks at the clock while the app is hidden too.
-- **Leaving and arriving without a signal.** The ride is forgotten at once. What the server still has to hear is kept in `errands.json` and sent when there is a signal and the same account is signed in, also after a restart and also when the phone is in another ride by then. It is sent only while the app's process runs.
+- **Leaving and arriving without a signal.** The ride is forgotten at once. What the server still has to hear is kept in `errands.json` and sent when there is a signal and the same account is signed in, also after a restart and also when the phone is in another ride by then. It names the place that this phone had, so a late "left" or "arrived" does not touch a new place of the same account on another phone ([why](group-rides-server.md#which-place-a-late-request-means)). It is sent only while the app's process runs.
 - **Signing out** leaves the ride first and waits at most 3 seconds for the server. A ride of another account is never shown or continued. The app cannot delete an account yet; when it can, it has to call `leaveBeforeSignOut()` first.
 
 ## Known limits
 
-- The request to leave does not say which place it means. If a phone could not send it, and the same account has meanwhile joined the same ride again on another phone, the late request takes that new place away. A late "arrived" marks the new place as arrived in the same way, and that is final. On the same phone they are always sent before the account joins again.
+- When an old phone gets a signal again after the same account has taken its place over on another phone, it closes the connection of the new phone once. The new phone then says that the ride is open on another phone until the rider taps to connect again.
 - The other riders see somebody who left without a signal in the ride until that phone has a signal and the app runs again.
 - A phone on which the app is closed keeps the keys, names and route of a ride that is over until the app is started again. They are then deleted before anything is shown.
 - A dishonest server can keep a ride in the lobby for longer than a week, or make all rides longer with a wrong clock. It cannot move a start that the phone knows.

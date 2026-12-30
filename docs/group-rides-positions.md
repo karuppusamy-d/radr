@@ -51,7 +51,7 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 
 - **Along and on or off the route** come from the `GroupProgress` that [`GroupWay`](group-rides-regroup.md) already runs, never from the route of the directions, which may be a way back to the line.
 - **Leaving stops the sending first**, before anything is stored or told to the server, so it also works without a signal.
-- **Precise location is checked before each record.** An approximate location counts as none.
+- **Precise location is checked before each record.** An approximate location counts as none. When it is gone, the sharing ends within a second, and the notification no longer says that it is on.
 - **The time in a record is the server's**, worked out from the time since the phone was switched on. A wrong or changed clock on the phone makes no difference.
 - After Android kills the app, nothing goes out until the rider opens it and taps Resume.
 

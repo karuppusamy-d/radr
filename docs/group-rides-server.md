@@ -46,6 +46,12 @@ Every command may be sent again after a lost answer, with the same body, and the
 - A command can end the ride: `state` with `ended`, but also a `leave`, `remove` or `arrived` that [leaves nobody to wait for](#when-a-ride-ends). Its repeat then gets 404 `RIDE_NOT_FOUND`. Treat that as success.
 - Send the commands of one phone one after the other. The server cannot know that an old `PUT` overtook a newer one.
 
+### Which place a late request means
+
+`leave` and `me` can wait on a phone without a signal for hours. Until then the same account may have left and joined again on another phone, and that gave it a new place with a new number. So both name the place they mean. When it is not the account's present one, the answer is 204 and nothing changes. A body that names no place gets 400 `INVALID_REQUEST`.
+
+The other requests do not name a place. An old phone that opens the [live connection](#the-live-connection) still closes the one of the new phone with 4003.
+
 ## Member states
 
 | State | Meaning |
@@ -157,11 +163,11 @@ The old link stops working at once. Riders in the ride are not affected. **Waiti
 
 ### `POST /v1/rides/:id/me`
 
-`{ "state": "started" }` or `{ "state": "arrived" }`, for the caller only. Before the start: 409 `RIDE_NOT_STARTED`. `arrived` is final; a late `started` is ignored. `arrived` without `started` before it is allowed.
+`{ "number": 3, "state": "started" }` or `"arrived"`. `number` is the caller's own [place](#which-place-a-late-request-means). Before the start: 409 `RIDE_NOT_STARTED`. `arrived` is final; a late `started` is ignored. `arrived` without `started` before it is allowed.
 
 ### `POST /v1/rides/:id/leave`
 
-No body. Leaves the ride or cancels a request. If the leader leaves, the sweep becomes leader, or else the rider who was accepted first.
+`{ "number": 3 }`, or `{ "request": "<as sent in join>" }` from a phone that never got the answer with its number. Leaves the ride or cancels a request, but only the [place](#which-place-a-late-request-means) that the body names. If the leader leaves, the sweep becomes leader, or else the rider who was accepted first.
 
 ### `PUT` and `GET /v1/rides/:id/route`
 

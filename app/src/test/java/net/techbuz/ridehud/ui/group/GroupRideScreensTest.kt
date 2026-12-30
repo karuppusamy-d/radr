@@ -604,7 +604,7 @@ class GroupRideScreensTest {
         show(GroupSamples.none.copy(join = GroupSamples.join))
         assertTrue(isShown("Led by Asha"))
         press("Ask to join")
-        ui = ui.copy(join = GroupSamples.join.copy(failure = RideFailure.OnOtherPhone(null)))
+        ui = ui.copy(join = GroupSamples.join.copy(failure = RideFailure.OnOtherPhone(null, null)))
         compose.onNodeWithText("Ask to join").assertDoesNotExist()
         press("Use this phone instead")
         ui = ui.copy(join = GroupSamples.join.copy(step = JoinStep.Failed(RideFailure.SignInAgain)))

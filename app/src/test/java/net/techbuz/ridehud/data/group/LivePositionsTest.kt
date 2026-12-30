@@ -348,7 +348,7 @@ class LivePositionsTest {
         allRide()
         val newPhone = party.phone("RaviNew", account = "Ravi").also { it.agreesToPositions = true }
         val link = checkNotNull(nila.inRide.inviteLink)
-        newPhone.rides.join((newPhone.rides.preview(link) as RideResult.Done).value, "Ravi", leaveOtherPhone = true, agreesToPositions = true).isDone()
+        newPhone.rides.join((newPhone.rides.preview(link) as RideResult.Done).value, "Ravi", otherPlace = 1, agreesToPositions = true).isDone()
         party.settle()
         assertNull(ravi.positions.sharing.value)
         assertFalse(ravi.positions.send(positionAt(1)))
