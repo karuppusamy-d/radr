@@ -731,6 +731,19 @@ class GroupRideRepositoryTest {
     }
 
     @Test
+    fun givingUpAPlaceThatIsGoneMeanwhileTouchesNoOther() = rideTest {
+        val link = nila.lead()
+        nila.letIn(ravi)
+        val new = party.takeOver(link)
+        // The rider was asked about place 1 and took a while to answer.
+        val third = party.phone("RaviThird", account = "Ravi")
+        val invitation = (third.rides.preview(link) as RideResult.Done).value
+        assertEquals(RideFailure.OnOtherPhone(2, RideMemberState.PENDING), third.rides.join(invitation, "Ravi", otherPlace = 1).why)
+        assertEquals(listOf("joined", "left", "pending"), room.members.map { it.state })
+        assertTrue(new.state is GroupRideState.Asked)
+    }
+
+    @Test
     fun aRequestWithoutAnAnswerIsTakenBackAloneByItself() = rideTest {
         val link = nila.lead()
         val invitation = (ravi.rides.preview(link) as RideResult.Done).value

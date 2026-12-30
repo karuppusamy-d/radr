@@ -104,7 +104,7 @@ Names are cleaned before they are sealed: control and direction characters go, s
 | `NotAnInvite`, `InviteNeedsUpdate` | The link is damaged or from somewhere else; RideHud needs an update to read it |
 | `Gone` | The ride has ended, or its link was replaced |
 | `Removed`, `Declined` | The leader does not want this account in the ride. After `Declined` a new link works, after `Removed` nothing does. |
-| `OnOtherPhone(state)` | The account is in this ride on another phone, or its request waits there |
+| `OnOtherPhone(number, state)` | The account is in this ride on another phone, or its request waits there |
 | `RideFull`, `RequestsFull`, `JoinLimit` | 20 riders; 20 requests wait; the account or the ride has used up its requests |
 | `InAnotherRide`, `InThisRide`, `NoRide` | About this phone. A phone is in one ride at a time. |
 | `NotLeader`, `NotAccepted`, `NotStarted`, `HandOverFirst` | As they say. The leader has to hand over before they can be removed. |
