@@ -20,6 +20,18 @@ PRO_RATE_LIMIT_PER_MIN = "60"
 ANDROID_PACKAGE_NAME = "net.techbuz.ridehud"
 RIDES_ENABLED = "false"
 
+# Without this Cloudflare stores the address of every request, and a search has its words and position in there.
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
+
 # Private Cloudflare R2 bucket storing catalog.json and regional packs.
 [[r2_buckets]]
 binding = "REGION_BUCKET"

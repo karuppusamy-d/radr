@@ -22,6 +22,7 @@ RideHud is an offline-first navigation HUD for motorcycle and bicycle riders on 
 | [`tools/region-builder/`](tools/region-builder/) | Dockerized pipeline that builds regional map, routing and search packs ([docs](docs/region-builder-pipeline.md)) |
 | [`web/invite/`](web/invite/) | Static page behind group ride invite links, served by a small Worker ([docs](docs/group-rides-invite-page.md)) |
 | [`web/delete-account/`](web/delete-account/) | Static page that tells riders how to delete their account, served by the same Worker ([docs](docs/account-deletion.md)) |
+| [`web/privacy/`](web/privacy/) | Privacy policy, served by the same Worker ([docs](docs/privacy-policy.md)) |
 | [`docs/`](docs/) | Architecture, product guidelines and feature documentation |
 
 ## Building

@@ -255,6 +255,7 @@
     <string name="attribution_privacy_title">개인정보 보호 약속</string>
     <string name="attribution_privacy_body_1">제3자 분석 또는 크래시 리포트 SDK를 전혀 사용하지 않습니다. 오프라인 내비게이션과 워치 사이드카는 계정 없이 기기 내에서만 동작합니다. 위치 정보는 앱이 열려 있거나 포그라운드 서비스에서 라이드 또는 워치 자유 주행이 실행 중일 때만 사용하며, 백그라운드 위치는 요청하지 않습니다.</string>
     <string name="attribution_privacy_body_2">다운로드된 지역 외부에서는 OpenFreeMap에서 지도 타일을 불러옵니다. 이 과정에서 IP 주소와 화면의 지도 영역 정보가 전달될 수 있습니다. 다운로드된 지역 내부의 지도 타일은 외부에 요청하지 않습니다.</string>
+    <string name="privacy_policy">개인정보 처리방침</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">계정으로 돌아가기</string>

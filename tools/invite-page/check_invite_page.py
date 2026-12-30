@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "web/invite/index.html"
 # An address each page answers at.
-PAGES = {"/j/1check": PAGE, "/delete-account": ROOT / "web/delete-account/index.html"}
+PAGES = {"/j/1check": PAGE, "/delete-account": ROOT / "web/delete-account/index.html", "/privacy": ROOT / "web/privacy/index.html"}
 ASSET_LINKS = ROOT / "web/invite/.well-known/assetlinks.template.json"
 
 # Everything else is refused, so that a new kind of request does not need a new rule here.
@@ -27,6 +27,12 @@ META_NAMES = {"referrer", "robots", "viewport", "color-scheme"}
 LINKS = {
     "https://play.google.com/store/apps/details?id=net.techbuz.ridehud",
     "mailto:support@techbuz.net?subject=Delete%20my%20RideHud%20account",
+    "mailto:support@techbuz.net",
+    "https://ridehud.techbuz.net/delete-account",
+    "https://policies.google.com/privacy",
+    "https://www.cloudflare.com/privacypolicy/",
+    "https://stadiamaps.com/privacy-policy/",
+    "https://openfreemap.org/privacy/",
 }
 
 
