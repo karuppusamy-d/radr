@@ -11,7 +11,8 @@ data class StoreOffer(
     val basePlanId: String? = null,
 )
 
-enum class PurchaseStatus { IDLE, LAUNCHED, PENDING, VERIFIED, CANCELED, FAILED }
+// FAILED means that Play did not complete a checkout, UNVERIFIED that a purchase exists which could not be checked.
+enum class PurchaseStatus { IDLE, LAUNCHED, PENDING, VERIFIED, UNVERIFIED, CANCELED, FAILED }
 
 interface PurchaseController {
     val status: StateFlow<PurchaseStatus>
@@ -20,4 +21,7 @@ interface PurchaseController {
     // A successful launch opens Play checkout. Only verified repository state unlocks features.
     suspend fun purchase(activity: Activity, offer: StoreOffer): Result<Unit>
     suspend fun restore(): Result<EntitlementState>
+
+    // Once the rider has seen that a checkout was canceled or failed. A purchase that waits or is unverified is kept.
+    fun forgetOutcome()
 }

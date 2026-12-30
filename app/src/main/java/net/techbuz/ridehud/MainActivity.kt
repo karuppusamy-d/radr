@@ -52,6 +52,7 @@ import net.techbuz.ridehud.ui.ride.rememberDimViewBrightness
 import net.techbuz.ridehud.ui.ride.rememberInTheOpen
 import net.techbuz.ridehud.ui.ride.setSystemBarsHidden
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
+import net.techbuz.ridehud.ui.upgrade.rememberUpgradeUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
                             app = appViewModel,
                             library = libraryViewModel,
                             group = groupRideViewModel,
+                            upgrade = rememberUpgradeUiState(this@MainActivity, appContainer.entitlements, appContainer.proxySubject),
                             isDarkTheme = isDarkTheme,
                             systemDarkTheme = systemDark,
                             batterySaverActive = batterySaverActive,

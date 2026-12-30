@@ -48,6 +48,8 @@ class UpgradeUiStateTest {
         assertEquals(store.options, store.forAccess(free).options)
         assertEquals(listOf(monthly, yearly), store.forAccess(lifetime).options)
         assertTrue(store.forAccess(subscription).options.isEmpty())
+        assertNull(store.forAccess(subscription).onLoadOffers)
+        assertTrue(store.forAccess(subscription).onRestore != null)
     }
 
     @Test
@@ -71,21 +73,28 @@ class UpgradeUiStateTest {
             store.forAccess(free.copy(channel = DistributionChannel.FOSS)),
             store.forAccess(free.copy(billingAvailable = false)),
             store.copy(loading = true).forAccess(free),
-            store.copy(busy = true, message = "Pending").forAccess(free),
+            store.copy(busy = true, messageRes = R.string.upgrade_payment_pending).forAccess(free),
             UpgradeUiState().forAccess(free),
         )
         for (state in states) {
             assertTrue(state.options.isEmpty())
             assertNull(state.onRestore)
             assertNull(state.onLoadOffers)
-            assertTrue(!state.message.isNullOrBlank() || state.messageRes != null)
+            assertTrue(state.messageRes != null)
         }
         assertEquals(R.string.upgrade_store_unavailable, states[0].messageRes)
         assertEquals(R.string.upgrade_store_unavailable, states[1].messageRes)
         assertEquals(R.string.upgrade_checking_prices, states[2].messageRes)
-        assertEquals("Pending", states[3].message)
-        assertNull(states[3].messageRes)
+        assertEquals(R.string.upgrade_payment_pending, states[3].messageRes)
         assertEquals(R.string.upgrade_prices_unavailable, states[4].messageRes)
         assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun aMessageIsKeptOverTheOneAboutMissingPrices() {
+        val state = store.copy(options = emptyList(), messageRes = R.string.upgrade_prices_failed).forAccess(free)
+        assertEquals(R.string.upgrade_prices_failed, state.messageRes)
+        assertEquals(R.string.upgrade_canceled, store.copy(messageRes = R.string.upgrade_canceled).forAccess(free).messageRes)
+        assertNull(store.forAccess(free).messageRes)
     }
 }

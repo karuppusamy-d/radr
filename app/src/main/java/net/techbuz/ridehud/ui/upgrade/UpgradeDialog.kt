@@ -14,6 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -32,10 +36,21 @@ internal fun UpgradeDialog(
 ) {
     val context = LocalContext.current
     val state = store.forAccess(access)
-    val messageText = state.message ?: state.messageRes?.let { stringResource(it) }
-    LaunchedEffect(access.billingAvailable) { state.onLoadOffers?.invoke() }
+    var hasAsked by remember(store.onLoadOffers) { mutableStateOf(false) }
+    // Loading is not possible while a checkout is open, as after a rotation, so ask once it is.
+    LaunchedEffect(store.onLoadOffers, state.onLoadOffers != null) {
+        if (hasAsked) return@LaunchedEffect
+        state.onLoadOffers?.let {
+            hasAsked = true
+            it()
+        }
+    }
+    val close = {
+        store.onClose()
+        onDismiss()
+    }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = close,
         title = { Text(stringResource(R.string.brand_ridehud_pro)) },
         text = {
             Column(
@@ -46,7 +61,7 @@ internal fun UpgradeDialog(
                     stringResource(R.string.upgrade_current_plan, stringResource(access.tier.planNameRes())),
                     color = MaterialTheme.colorScheme.primary,
                 )
-                messageText?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                state.messageRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(
                     pluralStringResource(
                         R.plurals.upgrade_free_summary,
@@ -73,10 +88,8 @@ internal fun UpgradeDialog(
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.options.isEmpty() && access.tier != RideHudTier.PRO_SUBSCRIPTION) {
-                    state.onLoadOffers?.let {
-                        TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
-                    }
+                state.onLoadOffers?.let {
+                    TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
                 }
                 state.onRestore?.let {
                     OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
@@ -85,6 +98,6 @@ internal fun UpgradeDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_close)) } },
     )
 }

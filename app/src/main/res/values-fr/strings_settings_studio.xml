@@ -550,6 +550,16 @@
     <string name="upgrade_checking_prices">Vérification des prix\u2026</string>
     <string name="upgrade_waiting_for_play">En attente de Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prix indisponibles. Vous pouvez continuer à rouler hors ligne.</string>
+    <string name="upgrade_sign_in">Connectez-vous avec un compte vérifié pour acheter Pro ou restaurer un achat. Vous pouvez continuer à rouler sans compte.</string>
+    <string name="upgrade_payment_pending">Google Play n\'a pas encore confirmé votre achat. Pro sera activé dès que ce sera fait.</string>
+    <string name="upgrade_canceled">Achat annulé.</string>
+    <string name="upgrade_not_verified">Votre achat n\'a pas pu être vérifié. Essayez de restaurer les achats.</string>
+    <string name="upgrade_prices_failed">Impossible de charger les prix. Essayez de les actualiser.</string>
+    <string name="upgrade_checkout_failed">L\'achat n\'a pas abouti. Actualisez les prix et réessayez.</string>
+    <string name="upgrade_restore_failed">Impossible de restaurer les achats. Réessayez plus tard.</string>
+    <string name="upgrade_restore_unverified">Google Play a trouvé un achat, mais il n\'a pas pu être vérifié pour ce compte.</string>
+    <string name="upgrade_restore_none">Aucun achat actif trouvé.</string>
+    <string name="upgrade_restored">Achats restaurés.</string>
     <string name="upgrade_terms_once">%1$s en une fois</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">%1$s par jour</item>

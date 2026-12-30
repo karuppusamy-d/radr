@@ -13,7 +13,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -42,12 +44,14 @@ class PlayEntitlementRepositoryTest {
     private var receipts = listOf<Receipt>()
     private var storeOffline = false
     private var queries = 0
+    private var beforeOwned: suspend () -> Unit = {}
     private val tokens = mutableListOf<String?>()
     private val store = object : PlayStore {
         override var onUpdate: (PurchaseStatus) -> Unit = {}
         override suspend fun offers() = listOf(offer)
         override suspend fun owned(): List<Receipt> {
             queries++
+            beforeOwned()
             if (storeOffline) throw IOException()
             return receipts
         }
@@ -119,7 +123,7 @@ class PlayEntitlementRepositoryTest {
         verify = { _, _ -> throw IOException() }
         store.onUpdate(PurchaseStatus.IDLE)
         runCurrent()
-        assertEquals(PurchaseStatus.FAILED, repo.status.value)
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
         assertFalse(repo.state.value.isPro)
         verify = normal
         advanceTimeBy(30_000)
@@ -163,6 +167,197 @@ class PlayEntitlementRepositoryTest {
         advanceTimeBy(60_000)
         runCurrent()
         assertEquals(afterRetry, queries)
+    }
+
+    @Test
+    fun aPaidPurchaseStaysPendingUntilTheSecondLookAndFailsOnlyThen() = runTest {
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.IDLE)
+        runCurrent()
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
+        // The app comes back to the front right after paying, while Play still lists nothing.
+        repo.onReturn()
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
+        storeOffline = true
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        storeOffline = false
+        receipts = listOf(life)
+        repo.onReturn()
+        assertEquals(PRO_LIFETIME, repo.state.value.tier)
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun aPaidPurchaseThatPlayNeverListsIsNotForgotten() = runTest {
+        val repo = repository()
+        runCurrent()
+        val seen = mutableListOf<PurchaseStatus>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.status.collect { seen += it } }
+        store.onUpdate(PurchaseStatus.IDLE)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(listOf(PurchaseStatus.IDLE, PurchaseStatus.PENDING, PurchaseStatus.UNVERIFIED), seen)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        repo.restore().getOrThrow()
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+    }
+
+    @Test
+    fun aSlowReturnFromAnOldCheckoutLeavesANewerOneOpen() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        val list = CompletableDeferred<Unit>()
+        beforeOwned = { list.await() }
+        backgroundScope.launch { repo.onReturn() }
+        runCurrent()
+        store.onUpdate(PurchaseStatus.CANCELED)
+        backgroundScope.launch { repo.checkout(offer) { _, _ -> }.getOrThrow() }
+        runCurrent()
+        list.complete(Unit)
+        runCurrent()
+        assertEquals(PurchaseStatus.LAUNCHED, repo.status.value)
+    }
+
+    @Test
+    fun aPurchaseThatPlayCalledFailedIsStillFound() = runTest {
+        receipts = listOf(life)
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.FAILED)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.FAILED, repo.status.value)
+        receipts = listOf(life, sub)
+        repo.onReturn()
+        assertEquals(PRO_SUBSCRIPTION, repo.state.value.tier)
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun returningBeforePlayReportsThePurchaseNeverFreesTheButtonsInBetween() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        receipts = listOf(sub)
+        val answer = CompletableDeferred<Decision>()
+        verify = { _, _ -> answer.await() }
+        backgroundScope.launch { repo.onReturn() }
+        runCurrent()
+        assertEquals(PurchaseStatus.LAUNCHED, repo.status.value)
+        store.onUpdate(PurchaseStatus.IDLE)
+        runCurrent()
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
+        assertTrue(repo.checkout(offer) { _, _ -> error("A second checkout opened") }.isFailure)
+        answer.complete(Decision(owner, PRO_SUBSCRIPTION, 10))
+        runCurrent()
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun aRefreshThatStillSeesNothingLeavesAReportedPurchasePending() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        val list = CompletableDeferred<Unit>()
+        beforeOwned = { list.await() }
+        backgroundScope.launch { repo.onReturn() }
+        runCurrent()
+        store.onUpdate(PurchaseStatus.IDLE)
+        val seen = mutableListOf<PurchaseStatus>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.status.collect { seen += it } }
+        beforeOwned = { receipts = listOf(life) }
+        list.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(PurchaseStatus.PENDING, PurchaseStatus.VERIFIED), seen)
+    }
+
+    @Test
+    fun aSubscriptionThatEndsIsNotCalledUnverified() = runTest {
+        receipts = listOf(sub)
+        val repo = repository()
+        runCurrent()
+        assertEquals(PRO_SUBSCRIPTION, repo.restore().getOrThrow().tier)
+        // Play still lists it at the second it ends, and the server already says Free.
+        verify = { _, _ -> Decision(owner, FREE) }
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(FREE, repo.state.value.tier)
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+    }
+
+    @Test
+    fun aFailedRestoreDoesNotDoubtAPurchaseThatIsVerified() = runTest {
+        receipts = listOf(life)
+        val repo = repository()
+        runCurrent()
+        repo.restore().getOrThrow()
+        verify = { _, _ -> throw IOException() }
+        assertTrue(repo.restore().isFailure)
+        assertEquals(PRO_LIFETIME, repo.state.value.tier)
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun anUnansweredCheckoutDoesNotForgetAPaidPurchase() = runTest {
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.IDLE)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun aNewPurchaseTheServerCannotCheckOnReturnIsUnverified() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        receipts = listOf(sub)
+        verify = { _, _ -> throw IOException() }
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun onlyAPurchaseThatExistsCanBeUnverified() = runTest {
+        val repo = repository()
+        runCurrent()
+        assertTrue(repo.checkout(offer) { _, _ -> throw IOException() }.isFailure)
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+        storeOffline = true
+        assertTrue(repo.restore().isFailure)
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+        storeOffline = false
+        receipts = listOf(life)
+        verify = { _, _ -> throw IOException() }
+        assertTrue(repo.restore().isFailure)
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        assertTrue(repo.checkout(offer) { _, _ -> }.isFailure)
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun returningFromACheckoutPlayNeverAnsweredAllowsAnother() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        assertTrue(repo.checkout(offer) { _, _ -> }.isFailure)
+        storeOffline = true
+        repo.onReturn()
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        store.onUpdate(PurchaseStatus.CANCELED)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.CANCELED, repo.status.value)
     }
 
     @Test
