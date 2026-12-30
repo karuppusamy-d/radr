@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">합류: %1$s</string>
     <string name="group_line_regroup">합류: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">모두 합류: %1$s, %2$s</string>
+    <string name="group_line_no_signal">신호 없음. %1$s 전 그룹 상황</string>
+    <string name="group_line_not_connected">연결 안 됨. %1$s 전 그룹 상황</string>
+    <string name="group_line_both_together">둘 다 함께 있음</string>
+    <string name="group_sharing_on">위치 공유 켜짐</string>
+    <string name="group_sharing_no_connection">위치 공유 켜짐, 연결 없음</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="other">시도 횟수가 너무 많습니다. %1$d분 기다리세요.</item>
     </plurals>
@@ -271,5 +276,11 @@
     </plurals>
     <plurals name="group_line_riding">
         <item quantity="other">그룹 라이드, %1$d명</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="other">%1$d명 모두 함께 있음</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="other">%1$d명과 위치 공유 중</item>
     </plurals>
 </resources>

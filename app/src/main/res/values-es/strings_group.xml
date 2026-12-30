@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">Reagruparse en %1$s</string>
     <string name="group_line_regroup">Reagruparse en %1$s, a %2$s</string>
     <string name="group_line_regroup_ahead">Todos se reagrupan en %1$s, a %2$s</string>
+    <string name="group_line_no_signal">Sin señal. Grupo visto hace %1$s</string>
+    <string name="group_line_not_connected">Sin conexión. Grupo visto hace %1$s</string>
+    <string name="group_line_both_together">Los dos juntos</string>
+    <string name="group_sharing_on">Ubicación compartida</string>
+    <string name="group_sharing_no_connection">Ubicación compartida, sin conexión</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Demasiados intentos. Espera %1$d minuto.</item>
         <item quantity="many">Demasiados intentos. Espera %1$d minutos.</item>
@@ -279,5 +284,15 @@
         <item quantity="one">Viaje en grupo, %1$d participante</item>
         <item quantity="many">Viaje en grupo, %1$d participantes</item>
         <item quantity="other">Viaje en grupo, %1$d participantes</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Todo el grupo junto: %1$d</item>
+        <item quantity="many">Todo el grupo junto: %1$d</item>
+        <item quantity="other">Todo el grupo junto: %1$d</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Ubicación compartida con %1$d participante</item>
+        <item quantity="many">Ubicación compartida con %1$d participantes</item>
+        <item quantity="other">Ubicación compartida con %1$d participantes</item>
     </plurals>
 </resources>

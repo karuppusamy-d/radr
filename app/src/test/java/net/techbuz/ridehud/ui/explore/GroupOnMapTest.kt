@@ -64,6 +64,7 @@ class GroupOnMapTest {
             compose.waitForIdle()
             assertEquals(alone, turn())
         }
+        line = GroupLine.Riding(1)
         val text = compose.onNodeWithText("Group ride, 1 rider")
         assertTrue(text.getUnclippedBoundsInRoot().top >= alone.bottom)
         text.assertHasNoClickAction()

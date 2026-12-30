@@ -21,7 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.core.protocol.UnitSystem
+import net.techbuz.ridehud.data.group.GroupLive
 import net.techbuz.ridehud.data.group.GroupRideState
+import net.techbuz.ridehud.data.group.RideLink
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.RideHudFormat
@@ -33,6 +35,11 @@ sealed interface GroupLine {
     data class Regroup(val place: RouteStop, val meters: Int?) : GroupLine
 
     data class Riding(val riders: Int) : GroupLine
+
+    // This phone has no connection, and what it knows of the others is [minutes] old. [isTrying] when it goes on by itself as soon as it can.
+    data class Old(val minutes: Int, val isTrying: Boolean) : GroupLine
+
+    data class Together(val riders: Int) : GroupLine
 }
 
 // From here on the line speaks to this rider: the stop is close.
@@ -44,14 +51,29 @@ internal const val AT_STOP_METERS = 50
 // More than this is not read while riding, and could take a third row.
 private const val MAX_LINE_NAME_CHARS = 24
 
-internal fun GroupRideState.InRide.line(place: LinePlace?): GroupLine {
+// [live] is null in a ride without live positions, and then nothing is said about where the others are.
+internal fun GroupRideState.InRide.line(place: LinePlace?, live: GroupLive? = null): GroupLine {
+    live?.staleMinutes?.let { return GroupLine.Old(it, isTrying = link in TRYING) }
     val stop = regroup?.stopsFor(self?.number)?.firstOrNull { (place?.metersTo(it) ?: 0) >= -AT_STOP_METERS }
-    return if (stop == null) GroupLine.Riding(riders.count { it.state.isInRide }) else GroupLine.Regroup(stop.place, place?.metersTo(stop))
+    val meters = stop?.let { place?.metersTo(it) }
+    return when {
+        stop != null && (meters == null || meters <= NEAR_METERS) -> GroupLine.Regroup(stop.place, meters)
+        live?.isAllTogether == true -> GroupLine.Together(live.riding)
+        stop != null -> GroupLine.Regroup(stop.place, meters)
+        else -> GroupLine.Riding(riders.count { it.state.isInRide })
+    }
 }
+
+private val TRYING = setOf(RideLink.IDLE, RideLink.CONNECTING, RideLink.WAITING, RideLink.ONLINE)
 
 @Composable
 internal fun GroupLine.text(units: UnitSystem): String = when (this) {
     is GroupLine.Riding -> pluralStringResource(R.plurals.group_line_riding, riders, riders)
+    is GroupLine.Old -> {
+        val age = RideHudFormat.duration(LocalContext.current, minutes).replace(' ', '\u00A0')
+        stringResource(if (isTrying) R.string.group_line_no_signal else R.string.group_line_not_connected, age)
+    }
+    is GroupLine.Together -> if (riders == 2) stringResource(R.string.group_line_both_together) else pluralStringResource(R.plurals.group_line_all_together, riders, riders)
     is GroupLine.Regroup -> {
         val full = placeName(place)
         val name = if (full.codePointCount(0, full.length) <= MAX_LINE_NAME_CHARS) full else full.takeChars(MAX_LINE_NAME_CHARS - 1).trimEnd() + "\u2026"
@@ -74,7 +96,7 @@ internal fun GroupLineCard(line: GroupLine, units: UnitSystem) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(if (line is GroupLine.Riding) RideHudIcons.User else RideHudIcons.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(if (line is GroupLine.Regroup) RideHudIcons.Flag else RideHudIcons.User, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(line.text(units), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

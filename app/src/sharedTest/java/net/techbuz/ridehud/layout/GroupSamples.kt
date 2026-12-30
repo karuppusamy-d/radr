@@ -87,6 +87,7 @@ internal object GroupSamples {
     val lines = listOf(
         GroupLine.Regroup(cafe, 1_900), GroupLine.Regroup(cafe, 4_000), GroupLine.Regroup(cafe, null), GroupLine.Regroup(fuel.place, 1_900),
         GroupLine.Regroup(RouteStop(cafe.point, "The old tea stall behind the temple tank"), 104_000), GroupLine.Riding(6), GroupLine.Riding(1),
+        GroupLine.Old(4, isTrying = true), GroupLine.Old(674, isTrying = true), GroupLine.Old(674, isTrying = false), GroupLine.Together(2), GroupLine.Together(20),
     )
 
     val preview = RidePreview("Sunday hills", "Asha", 24_300, 0)

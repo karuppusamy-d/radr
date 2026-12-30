@@ -241,7 +241,7 @@ Binary messages of 79 bytes, in both directions, with the same bytes. [group-rid
 
 A record goes to everyone else in the ride at once. The sender does not get it back. The server closes the connection with 1003 when the ride has no live positions, or the message has another length, another version or another member's number.
 
-It also does that when a phone floods the ride. The limit is one record every 3 seconds, and 40 at once, counting dropped ones too. Below it nothing is dropped for being too fast: a phone that writes a record every 10 seconds into a dead connection has up to 27 waiting before it [notices](#the-live-connection), and the newest of them is the one that counts.
+It also does that when a phone floods the ride. The limit is one record every 3 seconds, and 40 at once, counting dropped ones too. Below it nothing is dropped for being too fast: a phone that writes a record every 10 seconds into a dead connection has up to about 10 waiting before it [notices](#the-live-connection), and the newest of them is the one that counts.
 
 It drops a record **without an answer** when:
 

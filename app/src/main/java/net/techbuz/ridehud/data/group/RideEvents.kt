@@ -16,6 +16,8 @@ internal sealed interface RideEvent {
         val members: List<Member> = emptyList(),
         val keys: List<Box> = emptyList(),
         val items: List<Item> = emptyList(),
+        // Of the other riders, only in a ride with live positions.
+        val positions: List<String> = emptyList(),
     ) : RideEvent
 
     @Serializable

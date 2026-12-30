@@ -14,10 +14,12 @@ import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.Buffer
+import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -155,8 +157,12 @@ class RideServerClientTest {
         }
     }
 
-    private suspend fun connect(onEvent: suspend (RideEvent) -> Boolean = { true }) =
-        withTimeout(20_000) { RideConnection(client(), MutableStateFlow(NetworkState(true))).run(invite.rideId, onEvent) }
+    private suspend fun connect(onRecord: (ByteArray) -> Unit = {}, onLine: (RecordLine) -> Unit = {}, onEvent: suspend (RideEvent) -> Boolean = { true }) = withTimeout(20_000) {
+        RideConnection(client(), MutableStateFlow(NetworkState(true)), MutableStateFlow(true)).run(invite.rideId, onRecord) { event, line ->
+            onLine(line)
+            onEvent(event)
+        }
+    }
 
     @Test
     fun aRefusedConnectionSaysWhy() = runBlocking {
@@ -203,6 +209,35 @@ class RideServerClientTest {
         val end = connect { events.add(it) }
         assertEquals(4002, (end as ConnectionEnd.Closed).code)
         assertEquals(listOf("Hello", "RouteChanged"), events.map { it.javaClass.simpleName })
+    }
+
+    @Test
+    fun recordsGoBothWaysAsTheyAre() = runBlocking {
+        val sent = CompletableDeferred<ByteString>()
+        fun record(first: Int) = ByteArray(79) { (first + it).toByte() }
+        val room = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
+                webSocket.send(record(9).toByteString())
+                webSocket.send(hello)
+                webSocket.send(record(1).toByteString())
+                webSocket.send(record(1).copyOf(78).toByteString())
+            }
+
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                sent.complete(bytes)
+                webSocket.close(4002, "ended")
+            }
+        }
+        server.enqueue(MockResponse.Builder().webSocketUpgrade(room).build())
+        val received = mutableListOf<ByteArray>()
+        var line: RecordLine? = null
+        connect(onRecord = { received += it }, onLine = {
+            line = it
+            assertTrue(it.send(record(5)))
+        })
+        assertEquals("not the one before the hello", listOf(record(1).toList()), received.map { it.toList() })
+        assertEquals(record(5).toByteString(), withTimeout(10_000) { sent.await() })
+        assertFalse("a closed connection takes nothing", checkNotNull(line).send(record(6)))
     }
 
     @Test

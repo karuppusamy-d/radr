@@ -6,8 +6,11 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Looper
+import android.os.SystemClock
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.RideHudApplication
+import net.techbuz.ridehud.data.group.LivePositions
+import net.techbuz.ridehud.data.group.SharedRide
 import net.techbuz.ridehud.data.navigation.ActiveRouteStore
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
@@ -62,6 +65,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,7 +91,9 @@ class FakeGps : LocationProvider {
     private val fixes = MutableSharedFlow<LocationFix>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     override suspend fun lastKnownLocation(): LocationFix? = fixes.replayCache.lastOrNull()
-    override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = fixes
+    override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = fixes.also { requests += intervalMs }
+
+    val requests = CopyOnWriteArrayList<Long>()
 
     fun at(point: GeoPoint, speedMps: Double = 10.0) {
         fixes.tryEmit(LocationFix(point, 5.0, speedMps, null, System.currentTimeMillis()))
@@ -161,6 +167,7 @@ class FakeOnlinePlaces : Geocoder {
 class FakeGroupDirections : GroupDirections {
     val told = CopyOnWriteArrayList<String>()
     @Volatile var plan: GroupPlan? = null
+    @Volatile override var positions: LivePositions? = null
 
     override fun plan(routeId: String): GroupPlan? = plan?.takeIf { it.shared.route.routeId == routeId }
     override fun onStarted(routeId: String) { told += "started $routeId" }
@@ -356,6 +363,185 @@ class NavigationServiceTest {
         await("the ride to end") { !NavigationService.isRunning.value }
         assertNull(groupRouteId())
         assertEquals("the rider can start again", listOf("started group-1"), app.group.told)
+    }
+
+    // Live positions
+
+    private val shared = sharedRoute(road(0 to 0, 0 to 3_000))
+    private val ongoingLines get() = ongoing?.extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.lines()
+    private val ongoingNote get() = ongoing?.extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+
+    // A ride with 5 others that sees where this rider is.
+    private fun shareRide(isLive: Boolean = true): SharedRide {
+        val group = SharedRide(shared, SystemClock::elapsedRealtime)
+        app.group.plan = GroupPlan(shared, isRiding = true, stops = emptyList())
+        app.group.positions = group.positions
+        group.know(group.ride.copy(agreesToPositions = isLive))
+        group.connect()
+        startRide(shared.route)
+        return group
+    }
+
+    private fun rideTo(north: Int, speedMps: Double = 10.0) {
+        app.gps.at(at(0, north), speedMps)
+        await("the rider to be at $north") { NavigationService.liveTick.value?.latitude?.let { abs(it - at(0, north).latitude) < 1e-5 } == true }
+        idleFor(1_000)
+    }
+
+    @Test
+    fun `the notification says that the group sees this rider, from the start until they leave`() {
+        val group = shareRide()
+        assertEquals("before the first position", "Location sharing is on", ongoingNote)
+        assertEquals(listOf("End ride", "Leave group"), ongoing?.buttons)
+        rideTo(100)
+        assertEquals(1, group.out.size)
+        assertEquals("Sharing location with 5 riders", ongoingNote)
+        assertEquals("Sharing location with 5 riders", ongoingLines?.first())
+        assertTrue("Ending the ride also leaves the group." in ongoingLines.orEmpty())
+
+        group.disconnect()
+        idleFor(1_000)
+        assertEquals("Location sharing is on, no connection", ongoingNote)
+        assertEquals(listOf("End ride", "Leave group"), ongoing?.buttons)
+        rideTo(200)
+        assertEquals("Location sharing is on, no connection", ongoingNote)
+        assertEquals(1, group.out.size)
+
+        group.connect()
+        idleFor(1_000)
+        assertEquals("Sharing location with 5 riders", ongoingNote)
+        assertEquals(2, group.out.size)
+        group.knowOthers(1)
+        idleFor(1_000)
+        assertEquals("Sharing location with 1 rider", ongoingNote)
+        group.knowOthers(0)
+        idleFor(1_000)
+        assertEquals("nobody to send to, but the next one who joins gets it", "Location sharing is on", ongoingNote)
+        group.know()
+
+        tap("Leave group")
+        assertEquals(listOf("End ride"), ongoing?.buttons)
+        assertNull(ongoingLines)
+        assertFalse(ongoingNote.orEmpty().contains("haring"))
+    }
+
+    @Test
+    fun `a new language stays when only the sharing changes`() {
+        val group = shareRide()
+        val english = ongoing?.title
+        RuntimeEnvironment.setQualifiers("+de")
+        controller.get().onConfigurationChanged(app.resources.configuration)
+        val german = ongoing?.title
+        assertNotEquals(english, german)
+        group.disconnect()
+        idleFor(1_000)
+        assertEquals(german, ongoing?.title)
+    }
+
+    @Test
+    fun `Leave group works at speed and without a signal, and the directions go on`() {
+        val group = shareRide()
+        rideTo(100, speedMps = 30.0)
+        group.disconnect()
+        tap("Leave group")
+        assertEquals(listOf("started ${shared.route.routeId}", "ended ${shared.route.routeId}"), app.group.told)
+        assertNull(group.positions.sharing.value)
+        assertTrue(NavigationService.isRunning.value)
+        val sent = group.out.size
+        group.connect()
+        rideTo(400, speedMps = 30.0)
+        idleFor(60_000)
+        assertEquals(sent, group.out.size)
+        // The place in the group is already given up.
+        tap("End ride")
+        await("the ride to end") { !NavigationService.isRunning.value }
+        assertEquals(2, app.group.told.size)
+    }
+
+    @Test
+    fun `End ride tells the group nothing more, and at the destination one last thing`() {
+        for (arrives in listOf(false, true)) {
+            app.group.told.clear()
+            val group = shareRide()
+            rideTo(100)
+            if (arrives) {
+                for (north in 200..3_000 step 100) rideTo(north)
+                await("the arrival") { NavigationService.liveTick.value?.state == SessionState.ARRIVED }
+                idleFor(1_000)
+                assertFalse("End ride does not leave the group here", ongoingLines.orEmpty().any { it.contains("leaves the group") })
+                assertEquals(listOf("End ride", "Leave group"), ongoing?.buttons)
+            }
+            val sent = group.out.size
+            tap("End ride")
+            assertNull(group.positions.sharing.value)
+            assertEquals(if (arrives) sent + 1 else sent, group.out.size)
+            assertEquals(arrives, group.out.last().position.hasArrived)
+            assertEquals(if (arrives) "arrived" else "ended", app.group.told.last().substringBefore(' '))
+            await("the ride to end") { !NavigationService.isRunning.value }
+        }
+    }
+
+    @Test
+    fun `the notification stops saying it when the leader ends the ride`() {
+        val group = shareRide()
+        rideTo(100)
+        assertEquals("Sharing location with 5 riders", ongoingNote)
+        group.know(null)
+        idleFor(1_000)
+        assertEquals(listOf("End ride"), ongoing?.buttons)
+        assertFalse(ongoingNote.orEmpty().contains("haring"))
+    }
+
+    @Test
+    fun `planning another place keeps the place in the group and shares nothing`() {
+        val group = shareRide()
+        rideTo(100)
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_STOP).putExtra(NavigationService.EXTRA_STAYS_IN_GROUP, true))
+        assertNull(group.positions.sharing.value)
+        assertEquals(1, app.group.told.size)
+    }
+
+    @Test
+    fun `without precise location the group gets nothing more`() {
+        val group = shareRide()
+        rideTo(100)
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        // Also when Android sends no more positions.
+        idleFor(60_000)
+        assertNull(group.positions.sharing.value)
+        assertEquals(1, group.out.size)
+    }
+
+    @Test
+    fun `a late Leave group tap starts nothing`() {
+        deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_LEAVE_GROUP))
+        assertTrue(stopped)
+        assertNull(ongoing)
+        assertEquals(emptyList<String>(), app.group.told)
+    }
+
+    @Test
+    fun `a rider who shares nothing notices nothing`() {
+        fun shown() = ongoing?.run { listOf(title, ongoingNote, ongoingLines, buttons, extras.getString(Notification.EXTRA_TEMPLATE), extras.getInt(Notification.EXTRA_PROGRESS)) }
+        val rides = listOf<() -> Unit>(
+            { startRide(shared.route.copy(groupRouteId = null)) },
+            { startRide(shared.route) },
+            { shareRide(isLive = false) },
+        ).map { start ->
+            val requests = app.gps.requests.size
+            // The fake one repeats its last position to a new listener.
+            app.gps.at(at(0, 50))
+            start()
+            val steps = listOf(50, 100, 200).map { north -> rideTo(north).let { shown() } }
+            tap("End ride")
+            await("the ride to end") { !NavigationService.isRunning.value }
+            steps to app.gps.requests.drop(requests)
+        }
+        assertEquals(rides[0], rides[1])
+        assertEquals(rides[0], rides[2])
+        assertEquals(listOf(1_000L), rides[0].second)
+        assertEquals(listOf("End ride"), rides[0].first[1]?.get(3))
     }
 
     @Test

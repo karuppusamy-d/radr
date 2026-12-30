@@ -48,6 +48,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -91,6 +93,9 @@ class NavigationService : Service() {
     @Volatile private var shownContent: NavNotificationContent? = null
     @Volatile private var voiceMuted = false
 
+    // Without what the group adds, and also while the rider has swiped the notification away.
+    @Volatile private var latestContent: NavNotificationContent? = null
+
     // Shown instead of the generic off-route text so the next tick does not hide the reroute state.
     @Volatile private var rerouteNote: String? = null
     @Volatile private var rerouteNoteText: UiText? = null
@@ -102,6 +107,8 @@ class NavigationService : Service() {
 
     // Set while the directions are the shared route of a group ride.
     private var groupRouteId: String? = null
+    private var groupSender: GroupPositionSender? = null
+    private var groupSharingJob: Job? = null
 
     private fun localized(): Context = AppLocales.localizedContext(this)
 
@@ -154,7 +161,7 @@ class NavigationService : Service() {
         notifications = RideNotifications(localizedCtx).also { it.ensureChannels() }
         voiceGuidance?.updateLocale(AppLocales.effectiveLocale(localizedCtx))
         refreshForLocale(localizedCtx)
-        if (shownContent == null) return
+        if (latestContent == null) return
         val latest = _liveTick.value
         val active = _activeRoute.value
         val refreshed = when {
@@ -165,7 +172,9 @@ class NavigationService : Service() {
             }
             else -> NavNotificationFormatter.starting(localizedCtx)
         }
-        postOngoing(refreshed)
+        latestContent = refreshed
+        // One that the rider has swiped away stays away.
+        if (shownContent != null) postOngoing(refreshed)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -178,6 +187,10 @@ class NavigationService : Service() {
                     _isFreeRoam.value -> stopNavigationAndSelf(clearSavedRoute = false)
                     else -> endRide(coordinator, leavesGroup = !intent.getBooleanExtra(EXTRA_STAYS_IN_GROUP, false))
                 }
+                return START_NOT_STICKY
+            }
+            ACTION_LEAVE_GROUP -> {
+                if (_isRunning.value) leaveGroup() else stopSelf(startId)
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE_VOICE, ACTION_NOTIFICATION_DISMISSED -> {
@@ -328,8 +341,11 @@ class NavigationService : Service() {
         // Only real GPS rides go into the ride log; replays are simulations.
         if (useLiveGps) rideRecorder.start(route.riderProfile, route.destinationLabel)
         val container = applicationContext.appContainer
+        val sender = route.groupRouteId?.takeIf { useLiveGps }?.let { id ->
+            container.groupDirections.positions?.let { GroupPositionSender(it, id, { container.groupDirections.plan(id) }, SystemClock::elapsedRealtime, ::hasFineLocationPermission) }
+        }
         val locationProvider = if (useLiveGps) {
-            container.liveLocations
+            sender?.listenTo(container.liveLocations) ?: container.liveLocations
         } else {
             ReplayLocationProvider(
                 fixes = ReplayNavigationEngine.fixesAlongRoute(route),
@@ -395,8 +411,10 @@ class NavigationService : Service() {
         rerouteNote = null
         rerouteNoteText = null
         // Replays follow their own line, so only live rides can leave the route.
-        rerouter = if (useLiveGps) rerouterFor(newCoordinator, engine, route, sid) else null
+        rerouter = if (useLiveGps) rerouterFor(newCoordinator, engine, route, sid, sender) else null
         rerouteJob = rerouter?.let { mainScope.launch { it.follow() } }
+        groupSender = sender
+        groupSharingJob = sender?.let { mainScope.launch { shareWithGroup(it) } }
 
         tickCollectorJob?.cancel()
         tickCollectorJob = mainScope.launch {
@@ -551,11 +569,35 @@ class NavigationService : Service() {
         }
     }
 
+    private suspend fun shareWithGroup(sender: GroupPositionSender) = coroutineScope {
+        launch { sender.follow() }
+        // Between two ticks too, because the notification must never say that nobody is told while they are.
+        sender.sharing.dropWhile { it == null }.collect { latestContent?.let(::updateNotification) }
+    }
+
+    // First of all, so that nothing goes out any more, whatever the rest has to wait for.
+    private fun stopSharing() {
+        groupSharingJob?.cancel()
+        groupSharingJob = null
+        groupSender?.stop()
+        groupSender = null
+    }
+
+    // At any speed and without a signal. The directions go on.
+    private fun leaveGroup() {
+        stopSharing()
+        groupRouteId?.let(applicationContext.appContainer.groupDirections::onEnded)
+        groupRouteId = null
+        latestContent?.let(::updateNotification)
+    }
+
     // Arriving and "End ride" on the phone, in the notification or on the watch. Only those two end the rider's part in a group ride.
     // Whoever has arrived has done so, however the directions end after that.
     private fun endRide(session: NavigationSessionCoordinator?, leavesGroup: Boolean = true) {
         ride.whileCurrent(session) {
             val directions = applicationContext.appContainer.groupDirections
+            if (arrival.isRunning) groupSender?.arrive()
+            stopSharing()
             when {
                 arrival.isRunning -> groupRouteId?.let(directions::onArrived)
                 leavesGroup -> groupRouteId?.let(directions::onEnded)
@@ -622,12 +664,14 @@ class NavigationService : Service() {
         engine: ReplayNavigationEngine,
         route: NavigationRoute,
         sessionId: String,
+        sender: GroupPositionSender?,
     ): RideRerouter {
         val container = applicationContext.appContainer
         val group = route.groupRouteId?.let { id ->
             GroupWay(container.routingProvider, { container.groupDirections.plan(id) }, route, activeRouteStore.loadGroupWay(id) ?: SavedGroupWay(id), save = activeRouteStore::saveGroupWay)
         }
         if (group != null) engine.hasRiddenHalf = group::hasRiddenHalf
+        sender?.way = group
         return RideRerouter(
             routing = container.routingProvider,
             group = group,
@@ -664,6 +708,7 @@ class NavigationService : Service() {
 
     private fun startForegroundNavigation(content: NavNotificationContent) {
         shownContent = content
+        latestContent = content
         val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
         } else {
@@ -674,7 +719,8 @@ class NavigationService : Service() {
     }
 
     private fun updateNotification(content: NavNotificationContent) {
-        if (notificationGate.shouldPost(content)) postOngoing(content)
+        latestContent = content
+        if (notificationGate.shouldPost(withSharing(content))) postOngoing(content)
     }
 
     private fun postOngoing(content: NavNotificationContent) {
@@ -682,8 +728,11 @@ class NavigationService : Service() {
         notifications.post(buildOngoing(content))
     }
 
+    private fun withSharing(content: NavNotificationContent) =
+        NavNotificationFormatter.withSharing(localized(), content, groupSender?.sharing?.value, hasArrived = arrival.isRunning)
+
     private fun buildOngoing(content: NavNotificationContent) =
-        notifications.ongoing(content, voiceState(), promote = !content.isFreeRoam && notificationGate.mayPromote)
+        notifications.ongoing(withSharing(content), voiceState(), promote = !content.isFreeRoam && notificationGate.mayPromote)
 
     private fun voiceState(): Boolean? = if (voiceGuidance != null) voiceMuted else null
 
@@ -701,6 +750,7 @@ class NavigationService : Service() {
         _nextStop.value = null
         _rideLeft.value = null
         _passengerUnlocked.value = false
+        stopSharing()
         groupRouteId = null
     }
 
@@ -713,6 +763,7 @@ class NavigationService : Service() {
         rerouteNote = null
         rerouteNoteText = null
         shownContent = null
+        latestContent = null
         _activeRoute.value = null
         coordinator?.shutdown()
         coordinator = null
@@ -767,6 +818,7 @@ class NavigationService : Service() {
         const val ACTION_START_LIVE = "net.techbuz.ridehud.action.START_LIVE"
         const val ACTION_START_FREE_ROAM = "net.techbuz.ridehud.action.START_FREE_ROAM"
         const val ACTION_STOP = "net.techbuz.ridehud.action.STOP"
+        const val ACTION_LEAVE_GROUP = "net.techbuz.ridehud.action.LEAVE_GROUP"
         const val ACTION_SKIP_STOP = "net.techbuz.ridehud.action.SKIP_STOP"
         const val ACTION_ADD_STOP = "net.techbuz.ridehud.action.ADD_STOP"
         const val ACTION_STOP_FREE_ROAM = "net.techbuz.ridehud.action.STOP_FREE_ROAM"

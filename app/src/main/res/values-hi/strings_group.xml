@@ -260,6 +260,11 @@
     <string name="group_line_regroup_here">इकट्ठा हों: %1$s</string>
     <string name="group_line_regroup">इकट्ठा हों: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">सब यहाँ इकट्ठा होंगे: %1$s, %2$s</string>
+    <string name="group_line_no_signal">सिग्नल नहीं। समूह की जानकारी %1$s पहले की</string>
+    <string name="group_line_not_connected">कनेक्शन नहीं। समूह की जानकारी %1$s पहले की</string>
+    <string name="group_line_both_together">दोनों साथ हैं</string>
+    <string name="group_sharing_on">लोकेशन शेयरिंग चालू है</string>
+    <string name="group_sharing_no_connection">लोकेशन शेयरिंग चालू है, कनेक्शन नहीं</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
         <item quantity="other">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
@@ -275,5 +280,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">समूह की सवारी, %1$d राइडर</item>
         <item quantity="other">समूह की सवारी, %1$d राइडर</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">सभी %1$d साथ हैं</item>
+        <item quantity="other">सभी %1$d साथ हैं</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
+        <item quantity="other">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
     </plurals>
 </resources>

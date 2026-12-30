@@ -1,6 +1,6 @@
 # Group rides: keys and encrypted formats
 
-This page gives every byte that phones in a group ride exchange or keep, so that it can be checked, or built again on another platform, without reading Kotlin. It describes pull requests 2 and 6 of [the plan](group-rides-plan.md#encryption-and-keys). The app does not send or read [position records](#position-records) yet. [group-rides-server.md](group-rides-server.md) says how the encrypted fields travel.
+This page gives every byte that phones in a group ride exchange or keep, so that it can be checked, or built again on another platform, without reading Kotlin. It describes pull requests 2 and 6 of [the plan](group-rides-plan.md#encryption-and-keys). [group-rides-positions.md](group-rides-positions.md) says when the app sends a [position record](#position-records). [group-rides-server.md](group-rides-server.md) says how the encrypted fields travel.
 
 The code is in [`data/group/`](../app/src/main/java/net/techbuz/ridehud/data/group/), and all cryptography comes from [Google Tink](https://github.com/tink-crypto/tink-java) (`tink-android`, Apache 2.0). [`group-ride-vectors-v1.json`](../app/src/test/resources/group-ride-vectors-v1.json) holds an example of everything below. It was made by a separate implementation of this page with PyNaCl and pyca/cryptography, not by the app.
 
@@ -164,7 +164,7 @@ A phone keeps the newest record of each rider, in memory only, and refuses:
 
 | File | Content |
 |---|---|
-| `ride.bin` | JSON with the ride ID, the account it belongs to, the server's time when the phone last heard it, role, own number, private key, invite secret, preview, the join request as it was sent, ride keys, roster, regroup stop, each rider's check-in with its key number, the name and server version of the route file, the server's last state, and the commands the server has not answered yet with their exact bytes. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
+| `ride.bin` | JSON with the ride ID, the account it belongs to, the server's time when the phone last heard it, role, own number, private key, invite secret, preview, the join request as it was sent, ride keys, roster, regroup stop, each rider's check-in with its key number, the name and server version of the route file, whether this rider has agreed to live positions, the server's last state, and the commands the server has not answered yet with their exact bytes. Encrypted with AES-256-GCM: IV (12), ciphertext, tag (16), with `group-ride/v1 store` as associated data. |
 | `route-<SHA-256 of the file>` | The route package as the server has it, still encrypted with the route key |
 | `errands.json` | What the server still has to hear about rides that this phone has already forgotten: "left" or "arrived", each with the ride ID and the account. Not encrypted: without the account's sign-in it is worth nothing, and a broken Keystore must not keep a rider in a ride. |
 

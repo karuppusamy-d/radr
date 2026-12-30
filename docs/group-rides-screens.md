@@ -68,9 +68,10 @@ Start riding starts the ordinary directions on the shared route from the visible
 | They arrive | `reportArrived`. Ending them in the 30 seconds after arriving is an arrival too, whether with End ride or to plan another place. |
 | Leave group and end directions | The app leaves the group itself and then ends the directions, so it also works after arriving |
 | End ride, in the app, the notification, on the lock screen or the watch | The rider leaves the group. A leader hands over. |
+| Leave group in the notification, which is there only while sharing | The rider leaves the group and the directions go on. |
 | The rider ends them to plan another place, or the location permission is gone | Nothing. The rider stays in the group and can start again. |
 
-**A limit until phase 2.** The question in the app says that End ride also leaves the group. The buttons in the notification, on the lock screen and on the watch do the same without saying so, because the plan gives the notification its group text in phase 2. Directions to the meeting point are ordinary directions and do nothing to the group.
+**End ride says that it also leaves the group** in the question in the app and in the second step on the lock screen, and in the notification while this rider [shares their position](group-rides-positions.md#the-notification-while-sharing). The button in the notification of a rider who shares nothing and the one on the watch do the same without saying so. The watch would need a new field in the protocol. Directions to the meeting point are ordinary directions and do nothing to the group.
 
 A shared route keeps the ride style it was planned with, also for a guest without RideHud Pro.
 

@@ -1,6 +1,7 @@
 package net.techbuz.ridehud.layout
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +73,7 @@ import net.techbuz.ridehud.ui.TripRole
 import net.techbuz.ridehud.ui.WatchLinkStatus
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.explore.ActiveNavSheet
+import net.techbuz.ridehud.ui.explore.EndRideButton
 import net.techbuz.ridehud.ui.explore.FreeRoamChip
 import net.techbuz.ridehud.ui.explore.GroupOnMap
 import net.techbuz.ridehud.ui.explore.GroupRideCard
@@ -364,6 +366,7 @@ internal val SCREENS: List<Screen> = buildList {
     listOf(true, false).forEach { follow ->
         screen("locked ride actions, follow $follow") { Box(Modifier.padding(horizontal = 12.dp)) { LockedRideActions(follow, "OpenMapTiles, OpenStreetMap", {}, {}, {}) } }
     }
+    screen("locked ride sheet: end a group ride") { Column { EndRideButton(isAsking = true, leavesGroup = true) {} } }
     screen("locked ride sheet") { ActiveNavSheet(tick(), RideHudSettings(), "", {}, "Tea") }
     for (layout in BatterySaverLayout.entries) for (tone in BatterySaverTone.entries) screen("dim view: $layout $tone") { Saver(layout, tone) }
     for (layout in BatterySaverLayout.entries) screen("dim view: $layout arriving") { Saver(layout, BatterySaverTone.DIMMED, tick(type = ManeuverType.ARRIVE), locked = false) }

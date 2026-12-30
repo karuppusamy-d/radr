@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.data.group
 
+import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -7,7 +8,6 @@ import kotlin.math.roundToInt
 private const val RECORD_VERSION: Byte = 1
 private const val HEADER_BYTES = 7
 private const val BODY_BYTES = 32
-private const val RECORD_BYTES = HEADER_BYTES + RideCrypto.AEAD_OVERHEAD + BODY_BYTES
 
 private const val DEGREE_STEPS = 1e7
 private const val HEADING_STEPS = 256
@@ -92,6 +92,8 @@ internal class PositionRecord private constructor(val key: Int, val member: Int,
     override fun toString(): String = "PositionRecord($member)"
 
     companion object {
+        const val BYTES = HEADER_BYTES + RideCrypto.AEAD_OVERHEAD + BODY_BYTES
+
         fun seal(keys: RideKeys, member: Int, atMs: Long, position: RiderPosition): ByteArray? {
             val seconds = atMs / 1000
             if (member !in 0..RideServerLimits.MAX_NUMBER || seconds !in 0..MAX_SECONDS) return null
@@ -102,32 +104,39 @@ internal class PositionRecord private constructor(val key: Int, val member: Int,
 
         // Null for everything that this phone has no key for or that is not exactly a record.
         fun open(keys: RideKeys, record: ByteArray): PositionRecord? {
-            if (record.size != RECORD_BYTES || record[0] != RECORD_VERSION) return null
+            if (record.size != BYTES || record[0] != RECORD_VERSION) return null
             val header = ByteBuffer.wrap(record, 1, HEADER_BYTES - 1)
             val key = header.readByte()
             val member = header.readByte()
             val seconds = header.getInt().toLong() and MAX_SECONDS
-            val body = keys.openPosition(key, record.copyOf(HEADER_BYTES), record.copyOfRange(HEADER_BYTES, RECORD_BYTES)) ?: return null
+            val body = keys.openPosition(key, record.copyOf(HEADER_BYTES), record.copyOfRange(HEADER_BYTES, BYTES)) ?: return null
             return PositionRecord(key, member, seconds * 1000, RiderPosition.decode(body) ?: return null)
         }
     }
 }
 
-// The newest record of every rider. Only in memory, because nothing about where somebody was may stay on a phone.
-internal class RidePositions private constructor(private val byMember: Map<Int, PositionRecord>) {
+// The last minute of every rider. Only in memory, because nothing about where somebody was may stay on a phone.
+internal class RidePositions private constructor(private val byMember: Map<Int, List<PositionRecord>>) {
     constructor() : this(emptyMap())
 
-    operator fun get(member: Int): PositionRecord? = byMember[member]
+    operator fun get(member: Int): PositionRecord? = byMember[member]?.last()
+
+    // The newest last.
+    fun track(member: Int): List<PositionRecord> = byMember[member].orEmpty()
 
     // Null when nothing changes. A record from the future would block all later ones of that rider.
     // One under an older key than before could come from a removed rider, who still has that key.
     fun receive(keys: RideKeys, record: ByteArray, serverNowMs: Long): RidePositions? {
         val opened = PositionRecord.open(keys, record) ?: return null
-        val held = byMember[opened.member]
+        val held = this[opened.member]
         if (opened.atMs > serverNowMs + MAX_AHEAD_MS) return null
         if (held != null && (opened.atMs <= held.atMs || opened.key < held.key)) return null
-        return RidePositions(byMember + (opened.member to opened))
+        val track = track(opened.member).filter { opened.atMs - it.atMs <= GroupRideRules.TRACK_MS } + opened
+        return RidePositions(byMember + (opened.member to track))
     }
+
+    // Whoever leaves the ride takes their place with them.
+    fun only(members: Set<Int>): RidePositions = if (members.containsAll(byMember.keys)) this else RidePositions(byMember.filterKeys { it in members })
 
     override fun toString(): String = "RidePositions(${byMember.size})"
 }
