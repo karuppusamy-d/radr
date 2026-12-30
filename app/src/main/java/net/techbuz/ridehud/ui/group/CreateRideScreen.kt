@@ -68,7 +68,7 @@ internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: Gr
             RidePlan.TooLong -> ChangeTrip(R.string.group_plan_too_long, actions)
             is RidePlan.NotPlanned -> WhatIsMissing(plan.plan, draft.meetingPoint, phone, actions)
         }
-        Consent(isLeader = true, draft.isAdult, actions.onAdult, !draft.isCreating)
+        Consent(isLeader = true, draft.showsPositions, draft.isAdult, actions.onAdult, !draft.isCreating)
         draft.failure?.let { RefusedNote(it, phone, actions) }
         if (draft.isCreating) {
             GroupProgress(stringResource(R.string.group_creating))
@@ -111,10 +111,15 @@ private fun MeetingPointRow(place: RouteStop, phone: GroupPhone, actions: GroupA
 }
 
 // What a tap on the map of the shared route does, and the place it has chosen.
-internal class MapPick(val chosen: GeoPoint?, val onTap: (GeoPoint, name: String?) -> Unit)
+internal class MapPick(val chosen: GeoPoint?, val onTap: (GeoPoint, name: String?) -> Unit) : MapUse
 
-// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map. Without a [MapPick] it is only to look at.
-internal typealias RouteMap = @Composable (SharedRoute, MapPick?, Modifier) -> Unit
+// The places that the map shows when it opens. It also has the pins of the riders and of this one.
+internal class MapLook(val at: List<GeoPoint>) : MapUse
+
+internal sealed interface MapUse
+
+// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map. Without a [MapUse] it shows the planned route.
+internal typealias RouteMap = @Composable (SharedRoute, MapUse?, Modifier) -> Unit
 
 // Only to look at, so that the leader knows what the group will get.
 @OptIn(ExperimentalMaterial3Api::class)

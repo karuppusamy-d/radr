@@ -115,6 +115,19 @@ class GroupRideStoreTest {
     }
 
     @Test
+    fun aRideOfAnOlderVersionHasNoAgreementToLivePositions() = runTest {
+        store().save(riding.copy(agreesToPositions = true))
+        assertTrue((store().load() as StoredRide.Loaded).ride.agreesToPositions)
+        val file = File(dir, GroupRideStore.RIDE_FILE)
+        val text = checkNotNull(keystore.decrypt(file.readBytes())).decodeToString()
+        val older = text.replace(",\"agreesToPositions\":true", "")
+        assertTrue(older.length < text.length)
+        file.writeBytes(keystore.encrypt(older.encodeToByteArray()))
+        assertSame(riding, store().load())
+        assertFalse(riding.agreesToPositions)
+    }
+
+    @Test
     fun nothingIsReadableOnDisk() = runTest {
         store().save(riding)
         val texts = dir.listFiles().orEmpty().map { it.name + it.readText(Charsets.ISO_8859_1) }

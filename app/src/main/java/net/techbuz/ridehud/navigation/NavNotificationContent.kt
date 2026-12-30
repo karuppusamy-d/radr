@@ -3,6 +3,7 @@ package net.techbuz.ridehud.navigation
 import android.content.Context
 import androidx.annotation.DrawableRes
 import net.techbuz.ridehud.R
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
@@ -56,6 +57,8 @@ data class NavNotificationContent(
     // Changes with the next turn or ride state, which is when a dismissed notification may return.
     val stageKey: String,
     val isFreeRoam: Boolean = false,
+    // The lines below the title when it is opened. Only while the group gets to know where the rider is, and then there is a button to leave it.
+    val groupLines: List<String>? = null,
 )
 
 object NavNotificationFormatter {
@@ -71,6 +74,25 @@ object NavNotificationFormatter {
             text = localized.getString(R.string.notif_free_roam_text),
             stageKey = "free-roam",
             isFreeRoam = true,
+        )
+    }
+
+    // Says that the group sees where the rider is, from the first moment in which it can until it no longer does, also while there is no connection. No names, places or distances of others.
+    internal fun withSharing(context: Context, content: NavNotificationContent, sharing: RideSharing?, hasArrived: Boolean): NavNotificationContent {
+        if (sharing == null || content.isFreeRoam) return content
+        val localized = AppLocales.localizedContext(context)
+        val text = when {
+            !sharing.isConnected -> localized.getString(R.string.group_sharing_no_connection)
+            sharing.isSending -> localized.resources.getQuantityString(R.plurals.group_sharing_with, sharing.riders, sharing.riders)
+            else -> localized.getString(R.string.group_sharing_on)
+        }
+        // At the destination End ride counts as arrived.
+        val end = if (hasArrived) null else localized.getString(R.string.group_end_ride_leaves)
+        return content.copy(
+            subText = text,
+            stageKey = "${content.stageKey}:shared",
+            // The header cuts long texts, so the opened notification begins with the whole sentence. The last lines are lost first when Android gives it little room.
+            groupLines = listOfNotNull(text, content.text, end, content.subText),
         )
     }
 

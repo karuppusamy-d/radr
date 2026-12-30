@@ -177,14 +177,17 @@ internal class RideParty(private val test: TestScope, private val folder: File) 
 
         suspend fun stored(): GroupRide? = (store().load() as? StoredRide.Loaded)?.ride
 
+        // Whether this rider was told that the others see where they are. No page says so yet.
+        var agreesToPositions = false
+
         suspend fun lead(trip: SharedTrip = HILLS): String {
-            rides.create((rides.plan(trip) as RidePlan.Ready).ride, "Sunday hills", name).isDone()
+            rides.create((rides.plan(trip) as RidePlan.Ready).ride, "Sunday hills", name, agreesToPositions).isDone()
             settle()
             return checkNotNull(inRide.inviteLink)
         }
 
         suspend fun ask(link: String) {
-            rides.join((rides.preview(link) as RideResult.Done).value, name).isDone()
+            rides.join((rides.preview(link) as RideResult.Done).value, name, agreesToPositions = agreesToPositions).isDone()
             settle()
         }
 

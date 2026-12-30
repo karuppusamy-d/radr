@@ -260,6 +260,36 @@
     <string name="group_line_regroup_here">Sammeln: %1$s</string>
     <string name="group_line_regroup">Sammeln: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">Alle sammeln sich: %1$s, %2$s</string>
+    <string name="group_line_no_signal">Kein Signal. Gruppe wie vor %1$s</string>
+    <string name="group_line_not_connected">Nicht verbunden. Gruppe wie vor %1$s</string>
+    <string name="group_line_both_together">Beide zusammen</string>
+    <string name="group_sharing_on">Standort wird geteilt</string>
+    <string name="group_sharing_no_connection">Standort wird geteilt, keine Verbindung</string>
+    <string name="group_live_consent_what">Deinen Namen, deine Position, Geschwindigkeit und Richtung, und wann du beitrittst, losfährst, dich meldest, ankommst oder aussteigst. Du siehst dasselbe von allen, die es auch teilen.</string>
+    <string name="group_live_consent_time">Nur während du mit der Gruppe fährst</string>
+    <string name="group_live_consent_time_body">Das Teilen beginnt, wenn du auf Losfahren tippst. Es endet, wenn du ankommst, wenn du aussteigst oder wenn die Fahrt endet, spätestens 12 Stunden nach ihrem Start. Eine Fahrt wird gelöscht, wenn sie endet.</string>
+    <string name="group_live_consent_server">RideHud kann deine Position nicht lesen</string>
+    <string name="group_live_consent_server_body">Sie wird auf deinem Handy verschlüsselt und auf den Handys der anderen in dieser Fahrt geöffnet. Der Server kann weder sie noch die Namen, den Namen der Fahrt oder die Route lesen. Er weiß, welche Konten dabei sind, wann sie losfahren, sich melden und ankommen, und wann ein Handy seine Position sendet. Er behält pro Person nur die neueste, weiterhin verschlüsselt. Auf dem Server wird keine Strecke gespeichert.</string>
+    <string name="group_live_ahead">%1$s vor dir</string>
+    <string name="group_live_behind">%1$s hinter dir</string>
+    <string name="group_live_beside">Bei dir</string>
+    <string name="group_live_off_route">Neben der Route, %1$s entfernt</string>
+    <string name="group_live_straight">%1$s entfernt, Luftlinie</string>
+    <string name="group_live_no_update">Seit %1$s nichts Neues</string>
+    <string name="group_live_last_heard">Zuletzt gehört um %1$s</string>
+    <string name="group_live_no_gps">Kein GPS</string>
+    <string name="group_live_no_gps_for">Seit %1$s kein GPS</string>
+    <string name="group_live_no_position">Noch keine Position empfangen</string>
+    <string name="group_live_no_own_position">Abstand unbekannt, weil dieses Handy keine Position auf der Route hat</string>
+    <string name="group_live_place">Letzter bekannter Ort</string>
+    <string name="group_live_place_at">Von %1$s</string>
+    <string name="group_live_show_on_map">Auf der Karte zeigen</string>
+    <string name="group_live_cd_details">Details zu %1$s zeigen</string>
+    <string name="group_live_not_sharing">Du teilst deinen Standort nicht</string>
+    <string name="group_live_start_note">Ab dann sehen alle in dieser Fahrt, wo du bist.</string>
+    <string name="group_live_leave">Dein Standort wird sofort nicht mehr geteilt.</string>
+    <string name="group_live_no_precise">RideHud darf deinen genauen Standort nicht nutzen. Darum teilst du keine Position und siehst nicht, wo die anderen sind. Route, Sammelstopps und Melden funktionieren weiter.</string>
+    <string name="group_live_allow_precise">Genauen Standort erlauben</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Zu viele Versuche. Warte %1$d Minute.</item>
         <item quantity="other">Zu viele Versuche. Warte %1$d Minuten.</item>
@@ -275,5 +305,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">Gruppenfahrt, %1$d Person</item>
         <item quantity="other">Gruppenfahrt, %1$d Personen</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Alle %1$d zusammen</item>
+        <item quantity="other">Alle %1$d zusammen</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Standort wird mit %1$d Person geteilt</item>
+        <item quantity="other">Standort wird mit %1$d Personen geteilt</item>
     </plurals>
 </resources>

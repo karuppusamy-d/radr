@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -22,6 +24,7 @@ import net.techbuz.ridehud.data.entitlement.DistributionChannel
 import net.techbuz.ridehud.data.entitlement.EntitlementState
 import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.navigation.PersistedActiveRoute
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.layout.GroupSamples
 import net.techbuz.ridehud.offline.valhalla.RideStyle
@@ -64,9 +67,32 @@ class GroupOnMapTest {
             compose.waitForIdle()
             assertEquals(alone, turn())
         }
+        line = GroupLine.Riding(1)
         val text = compose.onNodeWithText("Group ride, 1 rider")
         assertTrue(text.getUnclippedBoundsInRoot().top >= alone.bottom)
         text.assertHasNoClickAction()
+    }
+
+    // Seen without reading, and told to TalkBack in the words of the notification. No notification is needed for it.
+    @Test
+    fun theLineShowsThatThisRiderShares() {
+        val sharing = checkNotNull(GroupSamples.everything.sharing)
+        var now by mutableStateOf<RideSharing?>(null)
+        compose.setContent { Column(Modifier.width(360.dp)) { TurnAndGroup(null, RideHudSettings(), {}, GroupLine.Riding(6), now) } }
+        fun signs() = compose.onAllNodesWithContentDescription("haring", substring = true).fetchSemanticsNodes().size
+        assertEquals("a rider who shares nothing", 0, signs())
+        for ((state, text) in listOf(
+            sharing to "Sharing location with 10 riders",
+            sharing.copy(isSending = false) to "Location sharing is on",
+            sharing.copy(isConnected = false) to "Location sharing is on, no connection",
+        )) {
+            now = state
+            compose.onNodeWithContentDescription(text).assertIsDisplayed()
+            compose.onNodeWithText("Group ride, 6 riders").assertIsDisplayed()
+        }
+        now = null
+        compose.waitForIdle()
+        assertEquals(0, signs())
     }
 
     @Test

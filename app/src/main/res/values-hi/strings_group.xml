@@ -260,6 +260,36 @@
     <string name="group_line_regroup_here">इकट्ठा हों: %1$s</string>
     <string name="group_line_regroup">इकट्ठा हों: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">सब यहाँ इकट्ठा होंगे: %1$s, %2$s</string>
+    <string name="group_line_no_signal">सिग्नल नहीं। समूह की जानकारी %1$s पहले की</string>
+    <string name="group_line_not_connected">कनेक्शन नहीं। समूह की जानकारी %1$s पहले की</string>
+    <string name="group_line_both_together">दोनों साथ हैं</string>
+    <string name="group_sharing_on">लोकेशन शेयरिंग चालू है</string>
+    <string name="group_sharing_no_connection">लोकेशन शेयरिंग चालू है, कनेक्शन नहीं</string>
+    <string name="group_live_consent_what">आपका नाम, आपकी जगह, गति और दिशा, और आप कब जुड़ते, निकलते, चेक-इन करते, पहुँचते या सवारी छोड़ते हैं। जो राइडर यह शेयर करते हैं, उनकी यही जानकारी आपको भी दिखती है।</string>
+    <string name="group_live_consent_time">सिर्फ़ समूह के साथ सवारी के दौरान</string>
+    <string name="group_live_consent_time_body">जब आप सवारी पर निकलें पर टैप करते हैं, तब शेयरिंग शुरू होती है। आपके पहुँचने, सवारी छोड़ने या सवारी समाप्त होने पर यह बंद हो जाती है, यानी सवारी शुरू होने के ज़्यादा से ज़्यादा 12 घंटे बाद। समाप्त होने पर सवारी हटा दी जाती है।</string>
+    <string name="group_live_consent_server">RideHud आपकी जगह नहीं पढ़ सकता</string>
+    <string name="group_live_consent_server_body">यह आपके फ़ोन पर एन्क्रिप्ट होती है और इस सवारी में शामिल लोगों के फ़ोन पर खुलती है। सर्वर न इसे पढ़ सकता है, न नाम, सवारी का नाम या रूट। वह जानता है कि कौन से खाते सवारी में हैं, वे कब निकले, चेक-इन किया और पहुँचे, और किसी फ़ोन ने अपनी जगह कब भेजी। वह हर राइडर की सिर्फ़ सबसे नई जगह रखता है, वह भी एन्क्रिप्ट की हुई। सर्वर कोई ट्रैक नहीं रखता।</string>
+    <string name="group_live_ahead">%1$s आगे</string>
+    <string name="group_live_behind">%1$s पीछे</string>
+    <string name="group_live_beside">आपके पास</string>
+    <string name="group_live_off_route">रूट से बाहर, %1$s दूर</string>
+    <string name="group_live_straight">सीधी रेखा में %1$s दूर</string>
+    <string name="group_live_no_update">%1$s से कोई अपडेट नहीं</string>
+    <string name="group_live_last_heard">आख़िरी जानकारी: %1$s</string>
+    <string name="group_live_no_gps">GPS नहीं</string>
+    <string name="group_live_no_gps_for">%1$s से GPS नहीं</string>
+    <string name="group_live_no_position">अभी तक कोई जगह नहीं मिली</string>
+    <string name="group_live_no_own_position">दूरी पता नहीं, क्योंकि इस फ़ोन की रूट पर कोई जगह नहीं है</string>
+    <string name="group_live_place">आख़िरी ज्ञात जगह</string>
+    <string name="group_live_place_at">समय: %1$s</string>
+    <string name="group_live_show_on_map">मैप पर दिखाएँ</string>
+    <string name="group_live_cd_details">%1$s का विवरण दिखाएँ</string>
+    <string name="group_live_not_sharing">आप अपनी लोकेशन शेयर नहीं कर रहे हैं</string>
+    <string name="group_live_start_note">उसके बाद इस सवारी में शामिल लोग देख सकेंगे कि आप कहाँ हैं।</string>
+    <string name="group_live_leave">आपकी लोकेशन शेयरिंग तुरंत बंद हो जाती है।</string>
+    <string name="group_live_no_precise">RideHud को आपकी सटीक लोकेशन इस्तेमाल करने की अनुमति नहीं है। इसलिए आपकी जगह शेयर नहीं होती और आपको दूसरों की जगह नहीं दिखती। रूट, इकट्ठा होने की जगहें और चेक-इन फिर भी काम करते हैं।</string>
+    <string name="group_live_allow_precise">सटीक लोकेशन की अनुमति दें</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
         <item quantity="other">बहुत बार कोशिश हुई। %1$d मिनट रुकें।</item>
@@ -275,5 +305,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">समूह की सवारी, %1$d राइडर</item>
         <item quantity="other">समूह की सवारी, %1$d राइडर</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">सभी %1$d साथ हैं</item>
+        <item quantity="other">सभी %1$d साथ हैं</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
+        <item quantity="other">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
     </plurals>
 </resources>

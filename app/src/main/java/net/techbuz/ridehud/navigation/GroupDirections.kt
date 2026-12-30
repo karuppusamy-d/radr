@@ -7,6 +7,7 @@ import net.techbuz.ridehud.data.group.GroupRideRepository
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.LivePositions
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
 
@@ -16,11 +17,14 @@ interface GroupDirections {
 
     fun onArrived(routeId: String)
 
-    // Ended by the rider before they arrived.
+    // The rider gives up their place: they ended the directions before they arrived, or left the group.
     fun onEnded(routeId: String)
 
     // Null when the rider is not in that ride, or the phone is still reading it.
     fun plan(routeId: String): GroupPlan? = null
+
+    // Null where nobody can share a position.
+    val positions: LivePositions? get() = null
 }
 
 internal class GroupRideDirections(private val rides: GroupRideRepository, private val scope: CoroutineScope) : GroupDirections {
@@ -30,6 +34,8 @@ internal class GroupRideDirections(private val rides: GroupRideRepository, priva
     override fun onArrived(routeId: String) = inRide(routeId) { if (it?.state != RideMemberState.ARRIVED) rides.reportArrived() }
 
     override fun onEnded(routeId: String) = inRide(routeId) { rides.leave() }
+
+    override val positions: LivePositions get() = rides.positions
 
     override fun plan(routeId: String): GroupPlan? {
         val ride = rides.state.value as? GroupRideState.InRide

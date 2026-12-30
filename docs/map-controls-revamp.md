@@ -64,7 +64,7 @@ The share sheet sends a place or a trip as names plus a Google Maps link, which 
 
 - **Traffic, Terrain and Satellite.** RideHud has no data source for them. The old Traffic and Terrain switches drew nothing and are gone.
 - **Photos, ratings, opening hours, phone numbers.** Not in the region packs.
-- **Live location sharing.** Needs a server that holds rider positions, so it needs its own privacy decision.
+- **Live location sharing outside of a group ride.** Inside one, riders who agreed to it see each other on the map while they ride, end to end encrypted and behind a switch that is off. The decision is in [group-rides-plan.md](group-rides-plan.md), and how it works in [group-rides-positions.md](group-rides-positions.md).
 - **Alternative routes on the map.** The routing interface returns one route. Ride styles cover part of this.
 
 ## Where the code is

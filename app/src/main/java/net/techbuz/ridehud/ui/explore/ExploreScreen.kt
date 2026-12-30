@@ -76,9 +76,11 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.entitlement.EntitlementState
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.map.CoverageLevel
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.map.download.MapDownloadPrompt
@@ -117,6 +120,7 @@ import net.techbuz.ridehud.map.MapBearing
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.ui.EditorStop
 import net.techbuz.ridehud.ui.NearbyState
 import net.techbuz.ridehud.ui.PhonePermissionState
@@ -144,6 +148,7 @@ import net.techbuz.ridehud.ui.studio.WatchPresence
 import net.techbuz.ridehud.ui.studio.hexColor
 import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupLineCard
+import net.techbuz.ridehud.ui.group.inDimView
 import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import net.techbuz.ridehud.ui.title
 import net.techbuz.ridehud.ui.toSelectedPlace
@@ -223,6 +228,10 @@ data class GroupOnMap(
     val directionsAreShared: Boolean = false,
     // Under the turn card, only while the directions follow the shared route.
     val line: GroupLine? = null,
+    // The other riders. Read by the map itself, because they change with every position.
+    val pins: () -> List<RiderPin> = { emptyList() },
+    // Null while this phone does not share where it is.
+    val sharing: RideSharing? = null,
 )
 
 data class ExploreActions(
@@ -636,6 +645,7 @@ fun ExploreScreen(
             navigating = navigating,
             resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
             selectedPin = place?.point.takeIf { !batterySaver },
+            riderPins = state.group?.pins?.takeIf { !batterySaver } ?: { emptyList() },
             focus = focus,
             northUp = northUp,
             northRequests = northRequests,
@@ -675,6 +685,8 @@ fun ExploreScreen(
                 rider = rider,
                 locked = false,
                 hiddenDestination = null,
+                groupLine = state.group?.line?.inDimView(),
+                sharing = state.group?.sharing,
                 onWake = actions.ride.onExitDim,
             )
             Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 120.dp)) { snackbar() }
@@ -690,6 +702,7 @@ fun ExploreScreen(
                             settings = state.settings,
                             onSearch = if (state.isMotionLocked) ::showLockedPrompt else ::openSearch,
                             line = state.group?.line,
+                            sharing = state.group?.sharing,
                         )
                         edited != null && planning -> StopEditor(
                             draft = edited,
@@ -1221,9 +1234,9 @@ internal fun RecoverySnackbar(route: PersistedActiveRoute, entitlement: Entitlem
 // The lock screen passes no onSearch, and names the destination here so that it is never shown.
 // The turn comes first, so that nothing the group does moves or covers it.
 @Composable
-internal fun TurnAndGroup(tick: NavTickPayload?, settings: RideHudSettings, onSearch: () -> Unit, line: GroupLine?) {
+internal fun TurnAndGroup(tick: NavTickPayload?, settings: RideHudSettings, onSearch: () -> Unit, line: GroupLine?, sharing: RideSharing? = null) {
     NavBanner(tick, settings, onSearch)
-    if (line != null) GroupLineCard(line, settings.unitSystem)
+    if (line != null) GroupLineCard(line, settings.unitSystem, sharing)
 }
 
 @Composable
@@ -1342,6 +1355,7 @@ internal fun ActiveNavSheet(
     onEndRide: () -> Unit,
     nextStop: String? = null,
     onSkipStop: () -> Unit = {},
+    leavesGroup: Boolean = false,
 ) {
     val context = LocalContext.current
     // The screen stays on during a ride, so one stray touch in a pocket must not end it.
@@ -1367,12 +1381,21 @@ internal fun ActiveNavSheet(
                 Text(stringResource(R.string.ride_next_stop, nextStop), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Button(
-            onClick = { if (confirmEnd) onEndRide() else confirmEnd = true },
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(if (confirmEnd) R.string.ride_action_end_confirm else R.string.ride_action_end_ride)) }
+        EndRideButton(isAsking = confirmEnd, leavesGroup = leavesGroup) { if (confirmEnd) onEndRide() else confirmEnd = true }
     }
+}
+
+// The second step says what else the tap does. It is read out, because the button has kept its place.
+@Composable
+internal fun EndRideButton(isAsking: Boolean, leavesGroup: Boolean, onClick: () -> Unit) {
+    if (isAsking && leavesGroup) {
+        Text(stringResource(R.string.group_end_ride_leaves), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(if (isAsking) R.string.ride_action_end_confirm else R.string.ride_action_end_ride)) }
 }
 
 @Composable

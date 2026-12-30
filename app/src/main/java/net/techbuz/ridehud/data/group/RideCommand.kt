@@ -32,12 +32,13 @@ internal data class RideCommand(
     override fun toString(): String = "RideCommand($kind)"
 
     companion object {
-        fun create(invite: RideInvite, preview: ByteArray) = RideCommand(
+        fun create(invite: RideInvite, preview: ByteArray, hasLivePositions: Boolean = false) = RideCommand(
             Kind.CREATE, "",
             json {
                 put("id", invite.rideId.text)
                 put("joinTokenHash", invite.joinTokenHash)
                 put("preview", preview)
+                if (hasLivePositions) put("livePositions", true)
             },
         )
 

@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,6 +32,7 @@ import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.TOWN
+import net.techbuz.ridehud.data.group.positionAt
 import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -69,7 +71,7 @@ class GroupRideViewModelTest {
         val nila = Screens("Nila")
 
         // The app of one phone, with everything around the group pages in the hands of the test.
-        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name)) {
+        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name), asksForPositions: Boolean = false, mayLocate: Boolean = false) {
             val invites = MutableStateFlow<String?>(null)
             val mayLead = MutableStateFlow(true)
             val maps = MutableStateFlow(0)
@@ -82,6 +84,8 @@ class GroupRideViewModelTest {
                     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { maps.value > 0 }
                     override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = listOf(shared.regroupStopAt(fromMeters + 500, "Fuel"))
                 },
+                asksForPositions,
+                mayLocate,
                 { test.testScheduler.currentTime },
             )
             val messages = mutableListOf<GroupMessage>()
@@ -139,6 +143,93 @@ class GroupRideViewModelTest {
             nila.model.letIn(nila.phone.inRide.guests.single().number)
             party.settle()
         }
+    }
+
+    @Test
+    fun `with the switch off no page asks for live positions, so no phone sends or gets any`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        nila.phone.rides.start()
+        for (rider in listOf(nila, ravi)) {
+            rider.phone.rides.reportStarted()
+            rider.phone.rides.positions.begin(checkNotNull(rider.phone.inRide.sharedRouteId))
+        }
+        party.later(60_000)
+        assertFalse(party.server.rooms.values.single().hasLivePositions)
+        for (rider in listOf(nila, ravi)) {
+            assertEquals(RideMemberState.STARTED, rider.phone.inRide.self?.state)
+            assertEquals(false, rider.phone.stored()?.agreesToPositions)
+            assertNull(rider.phone.rides.positions.sharing.value)
+            assertFalse(rider.phone.rides.positions.send(positionAt(1)))
+            assertEquals(0, rider.phone.socket.records.size)
+        }
+    }
+
+    // What a page shows and what the ride gets, for every pair of a leader and a rider with the switch on or off.
+    @Test
+    fun `a rider agrees to live positions only on a page that shows them`() {
+        for (leaderAsks in listOf(false, true)) for (riderAsks in listOf(false, true)) ridesTest {
+            val case = "leader $leaderAsks, rider $riderAsks"
+            val asha = Screens("Asha$leaderAsks$riderAsks", asksForPositions = leaderAsks)
+            asha.model.rideTogether(HILLS, "Hills")
+            assertEquals(case, leaderAsks, asha.ui.create?.showsPositions)
+            asha.model.setAdult(true)
+            asha.model.create()
+            party.settle()
+            assertEquals(case, leaderAsks, party.server.rooms.values.single().hasLivePositions)
+            assertEquals(case, leaderAsks, asha.phone.stored()?.agreesToPositions)
+
+            val ravi = Screens("Ravi$leaderAsks$riderAsks", asksForPositions = riderAsks)
+            ravi.open(checkNotNull(asha.phone.inRide.inviteLink))
+            assertEquals(case, leaderAsks && riderAsks, (ravi.ui.join?.step as JoinStep.Ready).showsPositions)
+            ravi.ask()
+            assertEquals(case, leaderAsks && riderAsks, ravi.phone.stored()?.agreesToPositions)
+        }
+    }
+
+    // Sharing goes both ways, and the phone can lose the permission at any time.
+    @Test
+    fun `without the precise location no page gets a position`() = ridesTest {
+        val asha = Screens("Asha", asksForPositions = true)
+        val ravi = Screens("Ravi", asksForPositions = true)
+        asha.createRide()
+        ravi.open(checkNotNull(asha.phone.inRide.inviteLink))
+        ravi.ask()
+        asha.model.letIn(1)
+        party.settle()
+        asha.phone.rides.start()
+        for (rider in listOf(asha, ravi)) {
+            rider.phone.rides.reportStarted()
+            rider.phone.rides.positions.begin(checkNotNull(rider.phone.inRide.sharedRouteId))
+        }
+        val seen = mutableListOf<GroupSeen>()
+        scope.launch { asha.model.seen.toList(seen) }
+        party.later(1_000)
+        ravi.phone.rides.positions.send(positionAt(500))
+        party.later(1_000)
+        assertEquals("before the app has said that it may", listOf(GroupSeen()), seen)
+        asha.model.onPreciseLocation(true)
+        party.settle()
+        assertEquals(positionAt(500).point.latitude, checkNotNull(seen.last().live?.riders?.single()?.place).latitude, 1e-6)
+        assertNotNull(seen.last().sharing)
+        asha.model.onPreciseLocation(false)
+        party.settle()
+        assertEquals(GroupSeen(), seen.last())
+        assertTrue(asha.phone.inRide.hasPositions)
+    }
+
+    // Android can make the activity again above the lock screen, where the full app is not shown and says nothing.
+    @Test
+    fun `the locked screen knows at once that this phone shares`() = ridesTest {
+        val asha = Screens("Asha", asksForPositions = true)
+        asha.createRide()
+        asha.phone.rides.start()
+        asha.phone.rides.reportStarted()
+        asha.phone.rides.positions.begin(checkNotNull(asha.phone.inRide.sharedRouteId))
+        party.settle()
+        val again = Screens("Asha again", asha.phone, mayLocate = true)
+        assertNotNull(again.model.seen.first().sharing)
     }
 
     // Creating
@@ -790,7 +881,7 @@ class GroupRideViewModelTest {
         assertEquals(RideEnding.ENDED, joel.phone.ending)
         for (phone in listOf(joel.phone, party.phone("Ravi"))) {
             val invites = MutableStateFlow(link.takeIf { phone != joel.phone })
-            val model = GroupRideViewModel(phone.rides, invites, MutableStateFlow(true), MutableStateFlow(0), { "Me" }, NoPlaces, { test.testScheduler.currentTime })
+            val model = GroupRideViewModel(phone.rides, invites, MutableStateFlow(true), MutableStateFlow(0), { "Me" }, NoPlaces, now = { test.testScheduler.currentTime })
             party.settle()
             assertFalse(model.ui.value.isOpen)
             model.onMotion(RiderMotion(50, hasDirections = true, isLocked = true, canLock = true))

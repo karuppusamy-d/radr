@@ -32,12 +32,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.settings.AppThemeMode
 import net.techbuz.ridehud.i18n.AppLocales
 import net.techbuz.ridehud.ui.LibraryViewModel
 import net.techbuz.ridehud.ui.RideHudApp
 import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
+import net.techbuz.ridehud.ui.group.sharedRouteId
+import net.techbuz.ridehud.ui.readPhonePermissionState
 import net.techbuz.ridehud.ui.ride.ActivityLockWindow
 import net.techbuz.ridehud.ui.ride.BatterySaverPolicy
 import net.techbuz.ridehud.ui.ride.BatterySaverTone
@@ -51,14 +54,16 @@ import net.techbuz.ridehud.ui.ride.setSystemBarsHidden
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private val appViewModel: RideHudAppViewModel by viewModels()
     private val libraryViewModel: LibraryViewModel by viewModels()
-    private val groupRideViewModel: GroupRideViewModel by viewModels { GroupRideViewModel.factory(appContainer) }
+    private val groupRideViewModel: GroupRideViewModel by viewModels { GroupRideViewModel.factory(appContainer, readPhonePermissionState(this).fineLocationGranted) }
 
     private lateinit var lockScreen: RideLockScreenController
     // Re-computed from fresh system brightness in onStart so screen-off/wake never applies a stale dim cap.
@@ -204,6 +209,8 @@ class MainActivity : ComponentActivity() {
             val screens = rememberSaveableStateHolder()
             RideHudAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
+                    val group by groupRideViewModel.ui.collectAsStateWithLifecycle()
+                    val sharing by remember { groupRideViewModel.seen.map { it.sharing }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
                     LockedRideScreen(
                         app = appViewModel,
                         batterySaverActive = batterySaverActive,
@@ -211,6 +218,8 @@ class MainActivity : ComponentActivity() {
                         brightLatch = brightLatch,
                         onEnterBatterySaver = appViewModel::enterBatterySaver,
                         onExitBatterySaver = appViewModel::exitBatterySaver,
+                        groupRouteId = (group.ride as? GroupRideState.InRide)?.sharedRouteId,
+                        sharing = sharing,
                         onUnlock = lockScreen::requestUnlock,
                     )
                 } else {

@@ -39,6 +39,8 @@ internal data class GroupRide(
     val members: List<RideServerMember> = emptyList(),
     // In the order in which they have to be sent.
     val outbox: List<RideCommand> = emptyList(),
+    // Whether this rider was told that the others see their position during this ride, and agreed.
+    val agreesToPositions: Boolean = false,
 ) {
     override fun toString(): String = "GroupRide($role)"
 }
@@ -65,6 +67,8 @@ internal class StoredGroupRide(
     val serverState: RideServerState? = null,
     val members: List<RideServerMember> = emptyList(),
     val outbox: List<RideCommand> = emptyList(),
+    // Missing in what an earlier version stored, and nobody had agreed there.
+    val agreesToPositions: Boolean = false,
 ) {
     // Null when the parts do not fit together, which means another version wrote them.
     fun toRide(sealedRoute: RideSecret?): GroupRide? {
@@ -73,7 +77,7 @@ internal class StoredGroupRide(
         val route = sealedRoute?.let { HeldRoute(routeVersion, it) }
         return GroupRide(
             id, account, clock, role, keyPair, inviteSecret, preview, ownNumber, joinRequest, rideKeys, roster, regroup, checkIns, route, serverState,
-            members, outbox,
+            members, outbox, agreesToPositions,
         )
     }
 
@@ -101,6 +105,7 @@ internal class StoredGroupRide(
             serverState = ride.serverState,
             members = ride.members,
             outbox = ride.outbox,
+            agreesToPositions = ride.agreesToPositions,
         )
     }
 }

@@ -90,6 +90,8 @@ internal data class CreateDraft(
     val meetingPoint: RouteStop?,
     // Null while the phone is planning.
     val plan: RidePlan? = null,
+    // Whether the page says that the others see where the leader is. Creating the ride agrees to exactly that, so nothing else decides it.
+    val showsPositions: Boolean = false,
     val isAdult: Boolean = false,
     val isCreating: Boolean = false,
     val failure: RideFailure? = null,
@@ -126,7 +128,8 @@ internal data class JoinDraft(
 internal sealed interface JoinStep {
     data object Loading : JoinStep
 
-    class Ready(val invitation: Invitation) : JoinStep
+    // [showsPositions] as in [CreateDraft].
+    class Ready(val invitation: Invitation, val showsPositions: Boolean = false) : JoinStep
 
     class Failed(val why: RideFailure) : JoinStep
 }

@@ -260,6 +260,36 @@
     <string name="group_line_regroup_here">Regroupement : %1$s</string>
     <string name="group_line_regroup">Regroupement : %1$s, dans %2$s</string>
     <string name="group_line_regroup_ahead">Tout le monde se regroupe : %1$s, dans %2$s</string>
+    <string name="group_line_no_signal">Pas de réseau. Groupe vu il y a %1$s</string>
+    <string name="group_line_not_connected">Non connecté. Groupe vu il y a %1$s</string>
+    <string name="group_line_both_together">Tous les deux ensemble</string>
+    <string name="group_sharing_on">Partage de position activé</string>
+    <string name="group_sharing_no_connection">Partage de position activé, pas de connexion</string>
+    <string name="group_live_consent_what">Votre nom, votre position, votre vitesse et votre direction, et quand vous rejoignez la sortie, partez, vous signalez, arrivez ou la quittez. Vous voyez la même chose de chaque participant qui partage aussi.</string>
+    <string name="group_live_consent_time">Seulement pendant que vous roulez avec le groupe</string>
+    <string name="group_live_consent_time_body">Le partage commence quand vous touchez Prendre la route. Il s\'arrête quand vous arrivez, quand vous quittez la sortie ou quand elle se termine, au plus tard 12 heures après son départ. Une sortie est supprimée quand elle se termine.</string>
+    <string name="group_live_consent_server">RideHud ne peut pas lire votre position</string>
+    <string name="group_live_consent_server_body">Elle est chiffrée sur votre téléphone et déchiffrée sur ceux des participants à cette sortie. Le serveur ne peut lire ni la position, ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent, quand ils partent, se signalent et arrivent, et quand un téléphone envoie sa position. Il ne garde que la plus récente de chacun, toujours chiffrée. Le serveur ne conserve aucun tracé.</string>
+    <string name="group_live_ahead">%1$s devant vous</string>
+    <string name="group_live_behind">%1$s derrière vous</string>
+    <string name="group_live_beside">À côté de vous</string>
+    <string name="group_live_off_route">Hors de l\'itinéraire, à %1$s</string>
+    <string name="group_live_straight">À %1$s à vol d\'oiseau</string>
+    <string name="group_live_no_update">Pas de nouvelles depuis %1$s</string>
+    <string name="group_live_last_heard">Dernières nouvelles à %1$s</string>
+    <string name="group_live_no_gps">Pas de GPS</string>
+    <string name="group_live_no_gps_for">Pas de GPS depuis %1$s</string>
+    <string name="group_live_no_position">Aucune position reçue pour l\'instant</string>
+    <string name="group_live_no_own_position">Distance inconnue, car ce téléphone n\'a pas de position sur l\'itinéraire</string>
+    <string name="group_live_place">Dernier lieu connu</string>
+    <string name="group_live_place_at">À %1$s</string>
+    <string name="group_live_show_on_map">Voir sur la carte</string>
+    <string name="group_live_cd_details">Voir les détails de %1$s</string>
+    <string name="group_live_not_sharing">Vous ne partagez pas votre position</string>
+    <string name="group_live_start_note">À partir de là, les participants à cette sortie voient où vous êtes.</string>
+    <string name="group_live_leave">Vous arrêtez aussitôt de partager votre position.</string>
+    <string name="group_live_no_precise">RideHud n\'a pas accès à votre position précise. Vous ne partagez donc aucune position et ne voyez pas où sont les autres. L\'itinéraire, les points de regroupement et le signalement restent disponibles.</string>
+    <string name="group_live_allow_precise">Autoriser la position précise</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Trop d\'essais. Attendez %1$d minute.</item>
         <item quantity="many">Trop d\'essais. Attendez %1$d minutes.</item>
@@ -279,5 +309,15 @@
         <item quantity="one">Sortie en groupe, %1$d participant</item>
         <item quantity="many">Sortie en groupe, %1$d participants</item>
         <item quantity="other">Sortie en groupe, %1$d participants</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Groupe au complet : %1$d</item>
+        <item quantity="many">Groupe au complet : %1$d</item>
+        <item quantity="other">Groupe au complet : %1$d</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Position partagée avec %1$d participant</item>
+        <item quantity="many">Position partagée avec %1$d participants</item>
+        <item quantity="other">Position partagée avec %1$d participants</item>
     </plurals>
 </resources>

@@ -260,6 +260,36 @@
     <string name="group_line_regroup_here">கூடும் இடம்: %1$s</string>
     <string name="group_line_regroup">கூடும் இடம்: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">அனைவரும் கூடும் இடம்: %1$s, %2$s</string>
+    <string name="group_line_no_signal">சிக்னல் இல்லை. குழு நிலை: %1$s முன்பு</string>
+    <string name="group_line_not_connected">இணைப்பு இல்லை. குழு நிலை: %1$s முன்பு</string>
+    <string name="group_line_both_together">இருவரும் ஒன்றாக</string>
+    <string name="group_sharing_on">இருப்பிடப் பகிர்வு இயக்கத்தில்</string>
+    <string name="group_sharing_no_connection">இருப்பிடப் பகிர்வு (இணைப்பில்லை)</string>
+    <string name="group_live_consent_what">உங்கள் பெயர், இருப்பிடம், வேகம், திசை, மேலும் நீங்கள் சேரும், புறப்படும், செக்-இன் செய்யும், வந்து சேரும் அல்லது விலகும் நேரம். இதைப் பகிரும் மற்ற ரைடர்களின் அதே விவரங்களை நீங்களும் பார்ப்பீர்கள்.</string>
+    <string name="group_live_consent_time">குழுவுடன் பயணிக்கும்போது மட்டும்</string>
+    <string name="group_live_consent_time_body">பயணிக்கத் தொடங்கு என்பதைத் தட்டும்போது பகிர்வு தொடங்கும். நீங்கள் வந்து சேரும்போது, விலகும்போது அல்லது பயணம் முடியும்போது அது நிற்கும்; பயணம் தொடங்கிய 12 மணிநேரத்திற்குள் முடிவடையும். முடிந்ததும் பயணம் நீக்கப்படும்.</string>
+    <string name="group_live_consent_server">உங்கள் இருப்பிடத்தை RideHud படிக்க முடியாது</string>
+    <string name="group_live_consent_server_body">அது உங்கள் ஃபோனில் குறியாக்கம் செய்யப்பட்டு, இந்தப் பயணத்தில் உள்ளவர்களின் ஃபோன்களில் திறக்கப்படும். அதையும், பெயர்கள், பயணத்தின் பெயர், வழித்தடம் ஆகியவற்றையும் சேவையகத்தால் படிக்க முடியாது. எந்தக் கணக்குகள் பயணத்தில் உள்ளன, அவை எப்போது புறப்பட்டன, செக்-இன் செய்தன, வந்து சேர்ந்தன, ஒரு ஃபோன் எப்போது இருப்பிடத்தை அனுப்பியது என்பது அதற்குத் தெரியும். ஒவ்வொருவரின் சமீபத்திய இருப்பிடத்தை மட்டும், குறியாக்கம் செய்தபடியே வைத்திருக்கும். பயணித்த தடம் சேவையகத்தில் சேமிக்கப்படாது.</string>
+    <string name="group_live_ahead">%1$s முன்னால்</string>
+    <string name="group_live_behind">%1$s பின்னால்</string>
+    <string name="group_live_beside">உங்கள் அருகில்</string>
+    <string name="group_live_off_route">வழித்தடத்திற்கு வெளியே, %1$s தொலைவில்</string>
+    <string name="group_live_straight">நேர்கோட்டில் %1$s தொலைவில்</string>
+    <string name="group_live_no_update">%1$s ஆக புதிய தகவல் இல்லை</string>
+    <string name="group_live_last_heard">கடைசியாகத் தகவல் வந்தது: %1$s</string>
+    <string name="group_live_no_gps">GPS இல்லை</string>
+    <string name="group_live_no_gps_for">%1$s ஆக GPS இல்லை</string>
+    <string name="group_live_no_position">இன்னும் இருப்பிடம் வரவில்லை</string>
+    <string name="group_live_no_own_position">இந்த ஃபோனுக்கு வழித்தடத்தில் இருப்பிடம் இல்லாததால் தொலைவு தெரியாது</string>
+    <string name="group_live_place">கடைசியாகத் தெரிந்த இடம்</string>
+    <string name="group_live_place_at">நேரம்: %1$s</string>
+    <string name="group_live_show_on_map">வரைபடத்தில் காட்டு</string>
+    <string name="group_live_cd_details">%1$s விவரங்களைக் காட்டு</string>
+    <string name="group_live_not_sharing">உங்கள் இருப்பிடம் பகிரப்படவில்லை</string>
+    <string name="group_live_start_note">அப்போதிலிருந்து நீங்கள் எங்கே இருக்கிறீர்கள் என்பதை இந்தப் பயணத்தில் உள்ளவர்கள் பார்ப்பார்கள்.</string>
+    <string name="group_live_leave">உங்கள் இருப்பிடப் பகிர்வு உடனே நின்றுவிடும்.</string>
+    <string name="group_live_no_precise">உங்கள் துல்லியமான இருப்பிடத்தைப் பயன்படுத்த RideHud-க்கு அனுமதி இல்லை. எனவே உங்கள் இருப்பிடம் பகிரப்படாது, மற்றவர்கள் எங்கே இருக்கிறார்கள் என்பதும் தெரியாது. வழித்தடம், மீண்டும் கூடும் இடங்கள், செக்-இன் ஆகியவை தொடர்ந்து வேலை செய்யும்.</string>
+    <string name="group_live_allow_precise">துல்லியமான இருப்பிடத்தை அனுமதி</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடம் காத்திருக்கவும்.</item>
         <item quantity="other">பல முறை முயன்றுவிட்டீர்கள். %1$d நிமிடங்கள் காத்திருக்கவும்.</item>
@@ -275,5 +305,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">குழுப் பயணம், %1$d ரைடர்</item>
         <item quantity="other">குழுப் பயணம், %1$d ரைடர்கள்</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">%1$d பேரும் ஒன்றாக</item>
+        <item quantity="other">%1$d பேரும் ஒன்றாக</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">%1$d ரைடருடன் இருப்பிடப் பகிர்வு</item>
+        <item quantity="other">%1$d ரைடர்களுடன் இருப்பிடப் பகிர்வு</item>
     </plurals>
 </resources>

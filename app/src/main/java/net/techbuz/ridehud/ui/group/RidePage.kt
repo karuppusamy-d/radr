@@ -24,6 +24,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,10 +42,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.techbuz.ridehud.R
+import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.data.group.GroupGuest
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.GroupRouteState
+import net.techbuz.ridehud.data.group.LiveRider
 import net.techbuz.ridehud.data.group.RideLink
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
@@ -79,18 +82,31 @@ private sealed interface Question {
 
 // The lobby, and the same page while the group rides.
 @Composable
-internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues) {
+internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues, routeMap: RouteMap = { _, _, _ -> }, seen: GroupSeen = GroupSeen()) {
     val context = LocalContext.current
     var chosen by remember { mutableStateOf<Int?>(null) }
     var question by remember { mutableStateOf<Question?>(null) }
-    val inRide = ride.riders.filter { it.state != RideMemberState.LEFT && it.state != RideMemberState.REMOVED }
-    val rider = ride.riders.firstOrNull { it.number == chosen && ride.isLeader && it.state != RideMemberState.REMOVED }
+    var onMap by remember { mutableStateOf(false) }
+    val hold = rememberHold()
+    val now = hold.keep(seen)
+    val inRide = ride.riders.filter { it.state != RideMemberState.LEFT && it.state != RideMemberState.REMOVED }.inOrderOf(now.live)
+    // Numbered only where pins on the map have to be told apart.
+    val marks = if (ride.hasPositions) ride.riders.marks() else ride.riders.associate { it.number to it.name?.initial() }
+    val places = now.live?.riders.orEmpty().associateBy { it.number }
+    val rider = ride.riders.firstOrNull { it.number == chosen && (if (ride.isLeader) it.state != RideMemberState.REMOVED else it.number in places) }
+    val shared = (ride.route as? GroupRouteState.Ready)?.shared
+    val shown = places[rider?.number]?.takeIf { onMap && it.shownPlace != null }
     val asked = question?.takeIf { it.fits(ride) }
     // What no longer fits closes for good, and does not come back when it would fit again.
     LaunchedEffect(chosen, rider == null) { if (rider == null) chosen = null }
     LaunchedEffect(question, asked == null) { if (asked == null) question = null }
+    LaunchedEffect(onMap, shown == null) { if (shown == null) onMap = false }
 
-    SavedPage(ride.rideName.ifEmpty { stringResource(R.string.group_ride_together) }, actions.onBack, contentPadding) {
+    if (rider != null && shown != null && shared != null) {
+        RiderMapPage(rider.shownName(context), shown, shared, phone, contentPadding, routeMap) { onMap = false }
+        return
+    }
+    SavedPage(ride.rideName.ifEmpty { stringResource(R.string.group_ride_together) }, actions.onBack, contentPadding, hold.modifier) {
         (ui.failure ?: ride.refusal)?.let { GroupNote(it.text(context), RideHudIcons.Alert, isWarning = true, action = stringResource(R.string.common_ok), onAction = actions.onDismissFailure) }
         ConnectionNote(ride.link, actions)
         if (!ride.isCreated) {
@@ -99,6 +115,9 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
             GroupNote(stringResource(R.string.group_still_sending), action = stringResource(R.string.group_send_now).takeUnless { ui.isBusy }, onAction = actions.onRetry)
         }
         if (ride.isKeyMissing) GroupNote(stringResource(R.string.group_key_missing), RideHudIcons.Key, isWarning = true)
+        if (ride.hasPositions && !phone.hasPreciseLocation && ride.self?.state != RideMemberState.ARRIVED) {
+            GroupNote(stringResource(R.string.group_live_no_precise), RideHudIcons.Pin, isWarning = true, action = stringResource(R.string.group_live_allow_precise), onAction = actions.onAllowLocation)
+        }
         Text(phaseText(ride), style = MaterialTheme.typography.bodyLarge)
         if (ride.isLeader && ride.guests.isNotEmpty()) Requests(ride.guests, ui.isBusy, actions)
         TakeOver(ride, ui, phone, actions)
@@ -106,10 +125,12 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
         MainButtons(ride, ui, phone, actions) { question = Question.StartForAll }
         SharedRoutePart(ride, ui, phone, actions)
         SectionHeading(stringResource(R.string.group_riders, RideHudFormat.formatInt(inRide.size, AppLocales.effectiveLocale(context))))
+        // Without a connection everything below is as old as this.
+        now.live?.staleMinutes?.let { Text(ride.oldLine(it).text(phone.units), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
         SurfaceGroup {
             inRide.forEachIndexed { i, rider ->
                 if (i > 0) GroupDivider()
-                RiderRow(rider, onOpen = { chosen = rider.number }.takeIf { ride.isLeader && !rider.isSelf })
+                key(rider.number) { RiderRow(rider, marks[rider.number], stateOf(rider, ride, now, phone), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { !rider.isSelf && (ride.isLeader || rider.number in places) }) }
             }
         }
         // Somebody who left could still read what comes later, until the leader removes them.
@@ -119,7 +140,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
             SurfaceGroup {
                 gone.forEachIndexed { i, rider ->
                     if (i > 0) GroupDivider()
-                    RiderRow(rider, onOpen = { chosen = rider.number }.takeIf { ride.isLeader })
+                    RiderRow(rider, marks[rider.number], stringResource(rider.state.label), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { ride.isLeader })
                 }
             }
         }
@@ -128,9 +149,25 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
     }
 
     if (rider != null) {
-        RiderSheet(rider, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, ui.isBusy, onAsk = { question = it }, actions = actions, onDismiss = { chosen = null })
+        val place = places[rider.number]
+        RiderSheet(
+            rider, place, phone.units, ride.isLeader, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, ui.isBusy, onAsk = { question = it }, actions = actions,
+            onShowOnMap = { onMap = true }.takeIf { place?.shownPlace != null && shared != null }, onDismiss = { chosen = null },
+        )
     }
     Questions(asked, ride, actions) { question = null }
+}
+
+// Where a rider is when this phone knows it, and otherwise what they have done. For this rider, what the others get to know.
+@Composable
+private fun stateOf(rider: GroupRider, ride: GroupRideState.InRide, seen: GroupSeen, phone: GroupPhone): String {
+    val state = stringResource(rider.state.label)
+    return when {
+        !rider.isSelf -> seen.live?.riders?.firstOrNull { it.number == rider.number }?.status(LocalContext.current, phone.units) ?: state
+        seen.sharing != null -> seen.sharing.text()
+        ride.hasPositions && ride.phase == RidePhase.RIDING -> state + "\n" + stringResource(R.string.group_live_not_sharing)
+        else -> state
+    }
 }
 
 private fun Question.fits(ride: GroupRideState.InRide): Boolean {
@@ -175,7 +212,7 @@ private fun Requests(guests: List<GroupGuest>, isBusy: Boolean, actions: GroupAc
             if (i > 0) GroupDivider()
             val name = guest.name ?: stringResource(R.string.group_request_unreadable)
             Column {
-                RideHudListItem(title = name, leading = { Initial(guest.name) })
+                RideHudListItem(title = name, leading = { Initial(guest.name?.initial()) })
                 FitRow(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), mainActionLast = true) {
                     Named(R.string.group_decline, R.string.group_cd_decline, name, primary = false, enabled = !isBusy) { actions.onDecline(guest.number) }
                     if (guest.name != null) Named(R.string.group_let_in, R.string.group_cd_let_in, name, primary = true, enabled = !isBusy) { actions.onLetIn(guest.number) }
@@ -227,6 +264,7 @@ private fun MainButtons(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPh
     val own = ride.self?.state
     if (ride.phase == RidePhase.RIDING && route != null && phone.directionsRouteId != route.routeId && (own == RideMemberState.JOINED || own == RideMemberState.STARTED)) {
         SheetButton(stringResource(if (own == RideMemberState.STARTED) R.string.group_continue_riding else R.string.group_start_riding), RideHudIcons.Navigation, actions.onStartRiding, Modifier.fillMaxWidth())
+        if (ride.hasPositions && phone.hasPreciseLocation) Text(stringResource(R.string.group_live_start_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (!ride.isLeader || !ride.isCreated) return
     if (ui.isBusy) {
@@ -288,13 +326,13 @@ private fun RouteRows(shared: SharedRoute, inLobby: Boolean, phone: GroupPhone, 
 }
 
 @Composable
-internal fun Initial(name: String?) = AvatarBadge(name?.trim()?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }, Modifier.clearAndSetSemantics {})
+internal fun Initial(mark: String?) = AvatarBadge(mark, Modifier.clearAndSetSemantics {})
 
 @Composable
-private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
+private fun RiderRow(rider: GroupRider, mark: String?, state: String, isManaged: Boolean, onOpen: (() -> Unit)?) {
     val context = LocalContext.current
     val name = rider.shownName(context)
-    val manage = stringResource(R.string.group_cd_manage, name)
+    val manage = stringResource(if (isManaged) R.string.group_cd_manage else R.string.group_live_cd_details, name)
     RideHudListItem(
         title = if (rider.isSelf) stringResource(R.string.group_you, name) else name,
         modifier = if (onOpen == null) Modifier else Modifier.semantics {
@@ -303,8 +341,8 @@ private fun RiderRow(rider: GroupRider, onOpen: (() -> Unit)?) {
                 true
             }
         },
-        subtitle = stringResource(rider.state.label),
-        leading = { Initial(rider.name) },
+        subtitle = state,
+        leading = { Initial(mark) },
         onClick = onOpen,
         trailing = when (rider.role) {
             RideRole.RIDER -> null
@@ -326,11 +364,11 @@ internal fun RoleBadge(role: RideRole) = when (role) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GroupSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun GroupSheet(title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(),
+            modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(),
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             content()
@@ -339,8 +377,24 @@ internal fun GroupSheet(title: String, onDismiss: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun RiderSheet(rider: GroupRider, sweep: GroupRider?, isBusy: Boolean, onAsk: (Question) -> Unit, actions: GroupActions, onDismiss: () -> Unit) {
-    GroupSheet(rider.shownName(LocalContext.current), onDismiss) { RiderActions(rider, sweep, isBusy, onAsk, actions, onDismiss) }
+private fun RiderSheet(
+    rider: GroupRider,
+    place: LiveRider?,
+    units: UnitSystem,
+    isManaged: Boolean,
+    sweep: GroupRider?,
+    isBusy: Boolean,
+    onAsk: (Question) -> Unit,
+    actions: GroupActions,
+    onShowOnMap: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    val hold = rememberHold()
+    val now = hold.keep(place)
+    GroupSheet(rider.shownName(LocalContext.current), onDismiss, hold.modifier) {
+        if (now != null) RiderFacts(now, units, onShowOnMap)
+        if (isManaged) RiderActions(rider, sweep, isBusy, onAsk, actions, onDismiss)
+    }
 }
 
 @Composable
@@ -393,8 +447,9 @@ private fun Questions(question: Question?, ride: GroupRideState.InRide, actions:
 
 // Also shown over the map while riding, so it names nobody and asks for nothing but one tap.
 @Composable
-internal fun LeaveGroupSheet(ride: GroupRideState, isBusy: Boolean, phone: GroupPhone, actions: GroupActions) {
+internal fun LeaveGroupSheet(ride: GroupRideState, isBusy: Boolean, phone: GroupPhone, actions: GroupActions, isSharing: Boolean = false) {
     GroupSheet(stringResource(if (ride is GroupRideState.Asked) R.string.group_cancel_title else R.string.group_leave_title), { actions.onAskToLeave(false) }) {
+        if (isSharing) Text(stringResource(R.string.group_live_leave), style = MaterialTheme.typography.bodyLarge)
         LeaveChoices(ride, isBusy, phone, actions)
     }
 }

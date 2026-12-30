@@ -260,6 +260,36 @@
     <string name="group_line_regroup_here">Hergroeperen: %1$s</string>
     <string name="group_line_regroup">Hergroeperen: %1$s, %2$s</string>
     <string name="group_line_regroup_ahead">Iedereen hergroepeert: %1$s, %2$s</string>
+    <string name="group_line_no_signal">Geen signaal. Groep van %1$s geleden</string>
+    <string name="group_line_not_connected">Niet verbonden. Groep van %1$s geleden</string>
+    <string name="group_line_both_together">Allebei bij elkaar</string>
+    <string name="group_sharing_on">Locatie delen staat aan</string>
+    <string name="group_sharing_no_connection">Locatie delen staat aan, geen verbinding</string>
+    <string name="group_live_consent_what">Je naam, positie, snelheid en richting, en wanneer je meedoet, vertrekt, je meldt, aankomt of stopt. Jij ziet hetzelfde van elke rijder die dit ook deelt.</string>
+    <string name="group_live_consent_time">Alleen terwijl je met de groep rijdt</string>
+    <string name="group_live_consent_time_body">Het delen begint als je op Gaan rijden tikt. Het stopt als je aankomt, als je de groep verlaat of als de rit eindigt, uiterlijk 12 uur na de start. Een rit wordt verwijderd als hij eindigt.</string>
+    <string name="group_live_consent_server">RideHud kan je positie niet lezen</string>
+    <string name="group_live_consent_server_body">Hij wordt op je telefoon versleuteld en geopend op de telefoons van de rijders in deze rit. De server kan hem niet lezen, en ook de namen, de naam van de rit en de route niet. Hij weet welke accounts meedoen, wanneer ze vertrekken, zich melden en aankomen, en wanneer een telefoon zijn positie stuurt. Hij bewaart per rijder alleen de nieuwste, nog steeds versleuteld. De server bewaart geen spoor.</string>
+    <string name="group_live_ahead">%1$s voor je</string>
+    <string name="group_live_behind">%1$s achter je</string>
+    <string name="group_live_beside">Naast je</string>
+    <string name="group_live_off_route">Van de route af, %1$s verderop</string>
+    <string name="group_live_straight">%1$s verderop, hemelsbreed</string>
+    <string name="group_live_no_update">Al %1$s geen update</string>
+    <string name="group_live_last_heard">Laatst gehoord om %1$s</string>
+    <string name="group_live_no_gps">Geen GPS</string>
+    <string name="group_live_no_gps_for">Al %1$s geen GPS</string>
+    <string name="group_live_no_position">Nog geen positie ontvangen</string>
+    <string name="group_live_no_own_position">Afstand onbekend, omdat deze telefoon geen positie op de route heeft</string>
+    <string name="group_live_place">Laatst bekende plek</string>
+    <string name="group_live_place_at">Van %1$s</string>
+    <string name="group_live_show_on_map">Toon op de kaart</string>
+    <string name="group_live_cd_details">Toon de details van %1$s</string>
+    <string name="group_live_not_sharing">Je deelt je locatie niet</string>
+    <string name="group_live_start_note">Vanaf dan zien de rijders in deze rit waar je bent.</string>
+    <string name="group_live_leave">Je stopt meteen met het delen van je locatie.</string>
+    <string name="group_live_no_precise">RideHud mag je exacte locatie niet gebruiken. Daarom deel je geen positie en zie je niet waar de anderen zijn. De route, hergroepeerstops en melden werken gewoon.</string>
+    <string name="group_live_allow_precise">Exacte locatie toestaan</string>
     <plurals name="group_fail_too_many_requests">
         <item quantity="one">Te veel pogingen. Wacht %1$d minuut.</item>
         <item quantity="other">Te veel pogingen. Wacht %1$d minuten.</item>
@@ -275,5 +305,13 @@
     <plurals name="group_line_riding">
         <item quantity="one">Groepsrit, %1$d rijder</item>
         <item quantity="other">Groepsrit, %1$d rijders</item>
+    </plurals>
+    <plurals name="group_line_all_together">
+        <item quantity="one">Alle %1$d bij elkaar</item>
+        <item quantity="other">Alle %1$d bij elkaar</item>
+    </plurals>
+    <plurals name="group_sharing_with">
+        <item quantity="one">Locatie gedeeld met %1$d rijder</item>
+        <item quantity="other">Locatie gedeeld met %1$d rijders</item>
     </plurals>
 </resources>

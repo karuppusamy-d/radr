@@ -9,7 +9,6 @@ import net.techbuz.ridehud.data.group.RideLink
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.i18n.AppLanguage
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -86,13 +85,22 @@ class GroupRideTextsTest {
         assertTrue("Not checked in yet" in texts)
     }
 
-    // Decided in the plan: nobody watches the ride, and this phase has no positions.
-    @Test
-    fun noTextMentionsPositionsOrPromisesHelp() {
+    private fun textsWith(words: String, among: (String) -> Boolean): List<Pair<String, String>> {
         val context = RuntimeEnvironment.getApplication()
-        val texts = R.string::class.java.fields.filter { it.name.startsWith("group_") }.map { it.name to context.getString(it.getInt(null)) }
+        val texts = R.string::class.java.fields.filter { it.name.startsWith("group_") && among(it.name) }.map { it.name to context.getString(it.getInt(null)) }
         assertTrue(texts.size > 150)
-        val words = Regex("position|live|track|pin|safe |rescue|emergency|help", RegexOption.IGNORE_CASE)
-        assertFalse(texts.filter { words.containsMatchIn(it.second) }.joinToString(), texts.any { words.containsMatchIn(it.second) })
+        return texts.filter { Regex(words, RegexOption.IGNORE_CASE).containsMatchIn(it.second) }
     }
+
+    // Decided in the plan: nobody watches the ride.
+    @Test
+    fun noTextPromisesHelp() = assertEquals(emptyList<Any>(), textsWith("safe |rescue|emergency|help|watch over|look after") { true })
+
+    // The phone knows since when it has heard nothing, and never why.
+    @Test
+    fun noTextSaysWhyARiderIsSilent() = assertEquals(emptyList<Any>(), textsWith("is lost|has stopped$|broke|crash|fell|accident|behind us") { true })
+
+    // Riders in a ride without live positions notice nothing of them.
+    @Test
+    fun onlyTheTextsForLivePositionsMentionThem() = assertEquals(emptyList<Any>(), textsWith("position|live|track|pin") { !it.startsWith("group_live_") })
 }

@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,7 @@ import net.techbuz.ridehud.ui.group.RiderMotionEffect
 import net.techbuz.ridehud.ui.group.actions
 import net.techbuz.ridehud.ui.group.cardText
 import net.techbuz.ridehud.ui.group.line
+import net.techbuz.ridehud.ui.group.pins
 import net.techbuz.ridehud.ui.group.menuText
 import net.techbuz.ridehud.ui.group.riderSpeedKmh
 import net.techbuz.ridehud.ui.group.sharedRouteId
@@ -151,6 +153,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.MapLook
+import net.techbuz.ridehud.ui.group.MapPick
 
 enum class RideHudTab(@StringRes val titleRes: Int, val icon: ImageVector) {
     EXPLORE(R.string.tab_explore, RideHudIcons.Map),
@@ -602,6 +608,9 @@ fun RideHudApp(
     val rideLeft by NavigationService.rideLeft.collectAsStateWithLifecycle()
     val groupRide = groupState as? GroupRideState.InRide
     val groupShared = (groupRide?.route as? GroupRouteState.Ready)?.shared
+    // Not read here, because it changes with every position and would draw the whole screen again.
+    val groupSeen = remember(group) { group.seen }.collectAsStateWithLifecycle(GroupSeen())
+    LaunchedEffect(permissionState.fineLocationGranted) { group.onPreciseLocation(permissionState.fineLocationGranted) }
     val groupPlace = remember(groupShared, groupRide?.regroup, groupDirectionsId, rideRoute, rideLeft, currentFix) {
         val route = rideRoute
         when {
@@ -611,6 +620,11 @@ fun RideHudApp(
             else -> currentFix?.let { groupShared.placeOf(it.point) }
         }
     }
+    val groupLine by remember(groupRide, groupPlace, groupDirectionsId != null) {
+        derivedStateOf { groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace, groupSeen.value.live) }
+    }
+    val groupSharing by remember(groupSeen) { derivedStateOf { groupSeen.value.sharing } }
+    val groupPins = remember(groupRide, context) { { groupRide?.pins(groupSeen.value.live, context).orEmpty() } }
     val rideTogether: ((SharedTrip, String?) -> Unit)? = if (groupUi.isAvailable) {
         { trip, name -> if (app.mayUseControls()) group.rideTogether(trip, name) }
     } else {
@@ -682,7 +696,8 @@ fun RideHudApp(
                         onExploreTab = tab == RideHudTab.EXPLORE,
                         group = groupUi.cardText?.let {
                             GroupOnMap(it, groupUi.menuText ?: it, canLeave = groupState is GroupRideState.InRide || groupState is GroupRideState.Asked, directionsAreShared = groupDirectionsId != null,
-                                line = groupRide?.takeIf { groupDirectionsId != null }?.line(groupPlace))
+                                line = groupLine, pins = groupPins.takeIf { groupDirectionsId != null } ?: { emptyList() },
+                                sharing = groupSharing)
                         },
                     ),
                     actions = ExploreActions(
@@ -1074,6 +1089,7 @@ fun RideHudApp(
                 regions = regionCatalog.regions.filter { entry -> regions.none { it.regionId == entry.regionId } },
                 loadingRegions = regionDownloads.values.filter { it.isActive }.mapTo(HashSet()) { it.regionId },
                 sellsPlans = play,
+                hasPreciseLocation = permissionState.fineLocationGranted,
             ),
             actions = group.actions().copy(
                 onDownloadMap = { downloadRegions(listOf(it)) },
@@ -1108,8 +1124,11 @@ fun RideHudApp(
                 },
                 onLeaveAndEndRide = { group.leaveAndEndDirections(app::stopRide) },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
+                onAllowLocation = ::requestLocationPermission,
             ),
-            routeMap = { shared, pick, modifier ->
+            seen = { groupSeen.value },
+            routeMap = { shared, use, modifier ->
+                val pick = use as? MapPick
                 Box(modifier) {
                     MapLibreHudView(
                         regionFiles = regionFiles,
@@ -1118,10 +1137,12 @@ fun RideHudApp(
                         destinationPin = shared.route.geometry.last(),
                         savedPins = emptyList(),
                         stopPins = shared.route.stops.map { it.point },
-                        selectedPin = if (pick == null) shared.meetingPoint.point else pick.chosen,
+                        selectedPin = if (use == null) shared.meetingPoint.point else pick?.chosen,
                         onMapClick = pick?.let { { tap -> it.onTap(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName) } },
-                        rider = null,
+                        rider = if (use is MapLook) currentFix?.let { RiderMarker(it.point, it.bearingDegrees) } else null,
+                        riderPins = groupPins.takeIf { use is MapLook } ?: { emptyList() },
                         followRider = false,
+                        focus = (use as? MapLook)?.at.orEmpty(),
                         cameraPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
                         onMapLongClick = {},
                         httpClient = app.mapHttpClient,

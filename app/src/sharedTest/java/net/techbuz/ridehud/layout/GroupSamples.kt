@@ -3,11 +3,13 @@ package net.techbuz.ridehud.layout
 import com.google.crypto.tink.util.Bytes
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.data.group.GroupGuest
+import net.techbuz.ridehud.data.group.GroupLive
 import net.techbuz.ridehud.data.group.GroupRegroup
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRider
 import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.Invitation
+import net.techbuz.ridehud.data.group.LiveRider
 import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideEnding
@@ -20,6 +22,7 @@ import net.techbuz.ridehud.data.group.RidePhase
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RidePreview
 import net.techbuz.ridehud.data.group.RideRole
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
@@ -28,6 +31,10 @@ import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.BundledRegionCatalog
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.domain.group.Freshness
+import net.techbuz.ridehud.domain.group.NoGap
+import net.techbuz.ridehud.domain.group.RiderGap
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.navigation.LinePlace
@@ -35,6 +42,7 @@ import net.techbuz.ridehud.offline.valhalla.RideStyle
 import net.techbuz.ridehud.ui.group.CreateDraft
 import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupPhone
+import net.techbuz.ridehud.ui.group.GroupSeen
 import net.techbuz.ridehud.ui.group.GroupUi
 import net.techbuz.ridehud.ui.group.JoinDraft
 import net.techbuz.ridehud.ui.group.JoinStep
@@ -83,17 +91,55 @@ internal object GroupSamples {
     )
     private val setting = GroupUi(riding.copy(regroup = regroup), isOpen = true, isSignedIn = true, mayLead = true, regroup = RegroupDraft(places = listOf(fuel)))
 
+    // Nila is this phone. The others show everything that a list can say about a rider.
+    private val names = listOf("Nila", "Asha", "Meera", "Joel", "Kiran", "Ravi", "Anand", "Divya", "Elan", "Farah", "Meenakshi")
+    val live = leading.copy(
+        phase = RidePhase.RIDING, endsAtMs = NOW + 43_200_000, guests = emptyList(), hasPositions = true,
+        riders = names.mapIndexed { i, name ->
+            val role = if (i == 0) RideRole.LEADER else if (i == 4) RideRole.SWEEP else RideRole.RIDER
+            GroupRider(i, name, role, if (i == 8) RideMemberState.JOINED else RideMemberState.STARTED, isSelf = i == 0)
+        },
+    )
+    private val end = line.geometry.last()
+    private fun place(share: Double) = GeoPoint(gate.point.latitude + (end.latitude - gate.point.latitude) * share, gate.point.longitude + (end.longitude - gate.point.longitude) * share)
+    fun liveRider(number: Int, gap: RiderGap, share: Double = 0.5, freshness: Freshness? = Freshness.LIVE, heardMinutesAgo: Int = 0, placeMinutesAgo: Int = heardMinutesAgo, isOnRoute: Boolean = true) =
+        LiveRider(number, freshness, NOW - heardMinutesAgo * 60_000L, heardMinutesAgo, place(share), placeMinutesAgo, NOW - placeMinutesAgo * 60_000L, isOnRoute, gap)
+    val near = listOf(
+        liveRider(1, RiderGap.Along(300), 0.62), liveRider(2, RiderGap.Along(100), 0.55), liveRider(3, RiderGap.Along(-150), 0.44), liveRider(4, RiderGap.Along(-300), 0.38),
+    )
+    val quiet = liveRider(5, RiderGap.Along(-1_400), 0.12, Freshness.NO_UPDATE, heardMinutesAgo = 2)
+    val lost = quiet.copy(freshness = Freshness.LOST_CONTACT, heardAtMs = NOW - 480_000, heardMinutesAgo = 8, placeAtMs = NOW - 480_000, placeMinutesAgo = 8)
+    val away = liveRider(6, RiderGap.Straight(1_200), 0.7, isOnRoute = false)
+    val underARoof = liveRider(7, RiderGap.None(NoGap.NO_GPS), 0.3, placeMinutesAgo = 3)
+    private val notStarted = LiveRider(8, null, null, null, null, null, null, false, RiderGap.None(NoGap.NOT_STARTED))
+    private val arrived = liveRider(9, RiderGap.None(NoGap.ARRIVED), 1.0, freshness = null)
+    private val unheard = notStarted.copy(number = 10, gap = RiderGap.None(NoGap.NO_POSITION))
+    private val sharing = RideSharing(connection = 1, riders = 10, isConnected = true, isSending = true)
+    val everything = GroupSeen(GroupLive(true, near + quiet + away + underARoof + notStarted + arrived + unheard, listOf(1, 2, 0, 3, 4, 5), together = 5, riding = 8, isAllTogether = false, staleMinutes = null), sharing)
+    val together = GroupSeen(GroupLive(true, near, listOf(1, 2, 0, 3, 4), together = 5, riding = 5, isAllTogether = true, staleMinutes = null), sharing.copy(riders = 4))
+
+    // What the pages below see besides the ride itself, by their name.
+    val seen: Map<String, GroupSeen> = mapOf(
+        "positions" to everything,
+        "positions: rider" to together,
+        "positions: no signal" to everything.copy(live = everything.live?.copy(isConnected = false, staleMinutes = 4), sharing = sharing.copy(connection = null, isConnected = false, isSending = false)),
+        "positions: no directions" to GroupSeen(together.live?.copy(riders = near.map { it.copy(gap = RiderGap.None(NoGap.NO_OWN_POSITION)) })),
+        "leave: sharing" to everything,
+    )
+
     // What the line under the turn card can say, also with a name that is too long for it.
     val lines = listOf(
         GroupLine.Regroup(cafe, 1_900), GroupLine.Regroup(cafe, 4_000), GroupLine.Regroup(cafe, null), GroupLine.Regroup(fuel.place, 1_900),
         GroupLine.Regroup(RouteStop(cafe.point, "The old tea stall behind the temple tank"), 104_000), GroupLine.Riding(6), GroupLine.Riding(1),
+        GroupLine.Old(4, isTrying = true), GroupLine.Old(674, isTrying = true), GroupLine.Old(674, isTrying = false), GroupLine.Together(2), GroupLine.Together(20),
     )
 
     val preview = RidePreview("Sunday hills", "Asha", 24_300, 0)
     val asked = GroupRideState.Asked(preview, isSent = true, RideLink.ONLINE)
     val ready = RidePlan.Ready(PlannedRide(shared, ByteArray(0)))
     val create = CreateDraft(trip, "Sunday hills", "Asha", gate, ready, isAdult = true)
-    val join = JoinDraft(link, "Joel", JoinStep.Ready(Invitation(invite, preview, RidePhase.LOBBY, freePlaces = 17)), isAdult = true)
+    fun invitation(phase: RidePhase = RidePhase.LOBBY, hasLivePositions: Boolean = false) = Invitation(invite, preview, phase, freePlaces = 17, hasLivePositions)
+    val join = JoinDraft(link, "Joel", JoinStep.Ready(invitation()), isAdult = true)
     val phone = GroupPhone(position = line.geometry[1], regions = regions, sellsPlans = true, now = { NOW })
 
     val none = GroupUi(GroupRideState.None(), isOpen = true, isSignedIn = true, mayLead = true)
@@ -107,6 +153,7 @@ internal object GroupSamples {
         fun page(name: String, ui: GroupUi, on: GroupPhone = phone) = put(name, ui to on)
         fun ride(name: String, ride: GroupRideState, on: GroupPhone = phone) = page(name, none.copy(ride = ride), on)
         page("create", none.copy(create = create))
+        page("create: live positions", none.copy(create = create.copy(showsPositions = true)))
         page("create: planning", none.copy(create = create.copy(plan = null)))
         page("create: basic router, refused", none.copy(create = create.copy(plan = RidePlan.Ready(PlannedRide(shared, ByteArray(0), usesBasicRouter = true)), failure = RideFailure.NoSignal)))
         page("create: route", none.copy(create = create.copy(showsRoute = true)))
@@ -124,6 +171,7 @@ internal object GroupSamples {
         page("sign in", none.copy(create = create, isSignedIn = false))
         page("invite", none.copy(ride = leading, showsInvite = true))
         page("join", none.copy(join = join))
+        page("join: live positions", none.copy(join = join.copy(step = JoinStep.Ready(invitation(hasLivePositions = true), showsPositions = true))))
         page("join: riding, other phone", none.copy(join = join.copy(step = JoinStep.Ready(Invitation(invite, preview, RidePhase.RIDING, 1)), failure = RideFailure.OnOtherPhone(null))))
         page("join: opening", none.copy(join = join.copy(step = JoinStep.Loading)))
         page("join: asking", none.copy(join = join.copy(isAsking = true)))
@@ -141,6 +189,13 @@ internal object GroupSamples {
         page("riding: maps missing", none.copy(ride = leaderAway.copy(takeOverAtMs = null), routeGaps = gaps))
         ride("riding: regroup stop", riding.copy(regroup = regroup.copy(everyoneAt = pump, checkedIn = mapOf(1 to NOW - 60_000), isChangeWaiting = true), link = RideLink.WAITING), phone.copy(line = LinePlace(-1_000.0, isOnLine = true), position = line.geometry[0]))
         ride("riding: at the regroup stop", waiting.copy(regroup = regroup))
+        val onTheWay = phone.copy(directionsRouteId = "group-1-ab")
+        ride("positions", live, onTheWay)
+        ride("positions: rider", live.copy(riders = live.riders.take(5).map { it.copy(role = if (it.isSelf) RideRole.RIDER else it.role) }), onTheWay)
+        ride("positions: no signal", live.copy(link = RideLink.WAITING), onTheWay)
+        ride("positions: no directions", live.copy(riders = live.riders.take(5)))
+        ride("positions: no precise location", live, phone.copy(hasPreciseLocation = false))
+        page("leave: sharing", none.copy(ride = live, isOpen = false, asksToLeave = true), phone.copy(directionsRouteId = "group-1-ab"))
         page("regroup", setting.copy(regroup = setting.regroup?.copy(chosen = fuel)), phone.copy(line = LinePlace(-2_400.0, isOnLine = true)))
         page("regroup: place not known", setting.copy(regroup = RegroupDraft(), failure = RideFailure.StorageFailed))
         page("regroup: moving", setting, phone.copy(isMoving = true))

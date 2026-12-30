@@ -64,18 +64,20 @@ A known limit: a rider who turns for home on the shared line before the end of a
 
 ## The line while riding
 
-While the directions follow the shared route, one line stands under the turn card. [`GroupLine`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupLine.kt) has the cases of [the plan](group-rides-plan.md#on-the-phone) that need no live position, in its order:
+While the directions follow the shared route, one line stands under the turn card. [`GroupLine`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupLine.kt) has these cases of [the plan](group-rides-plan.md#on-the-phone). The first one that is true counts:
 
 | When | Line |
 |---|---|
+| Live positions, and this phone has had no connection long enough that they are old | "No signal. Riders as of 4 min ago", or "Not connected. Riders as of 4 min ago" when the phone does not try again by itself |
 | The next stop where this rider has to go is at most 2 km away | "Regroup at Hill Cafe, 1.9 km" |
-| It is further away | "Everyone regroups at Hill Cafe, 4.0 km" |
 | It is less than 50 m away, up to 50 m behind the rider, or the phone does not know the distance | "Regroup at Hill Cafe" |
+| Live positions, and everybody in the ride who has not arrived is [together](group-rides-positions.md#freshness-gaps-and-order) | "All 6 together" |
+| The next stop is further away | "Everyone regroups at Hill Cafe, 4.0 km" |
 | No stop is left | "Group ride, 6 riders" |
 
-A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop, or goes to a stop the rider has added before it is back on the line. The line names no rider and never tells anyone that they are behind.
+A rider who has checked in, or has ridden more than 50 m past the stop, sees the next one. The distance is the way that is really left, also on a way back to the line. It is left out when that way skips the stop, or goes to a stop the rider has added before it is back on the line. The line names no rider and never tells anyone that they are behind. The first and the "together" case need [live positions](group-rides-positions.md#consent).
 
-The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. The dim view, the locked view, the notification and the watch show nothing of it.
+The turn card comes first and is measured without the line, so nothing about the group moves or covers a turn, a warning or the speed. The line cannot be tapped, does not announce itself, and shortens a name after 24 characters so that the distance stays in view. While this phone shares its position, [a sign](group-rides-positions.md#the-sign-that-this-phone-shares) stands in the place of the icon. The [dim view](battery-saver-ride-view.md#group-rides) has the first case, and a regroup stop within 2 km, on an unlocked phone only. The locked view, the notification and the watch show nothing of the line. What the notification says while sharing is in [group-rides-positions.md](group-rides-positions.md#the-notification-while-sharing).
 
 ## Screens
 

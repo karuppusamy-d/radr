@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import net.techbuz.ridehud.R
+import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.RideHudSettings
@@ -86,6 +87,9 @@ import net.techbuz.ridehud.ui.components.FitRow
 import net.techbuz.ridehud.ui.components.GlanceText
 import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.components.TileGrid
+import net.techbuz.ridehud.ui.group.GroupLine
+import net.techbuz.ridehud.ui.group.SharingSign
+import net.techbuz.ridehud.ui.group.text
 import net.techbuz.ridehud.ui.i18n.shortLabelRes
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
@@ -287,6 +291,9 @@ fun BatterySaverRideOverlay(
     hiddenDestination: String?,
     onWake: () -> Unit,
     onUnlock: (() -> Unit)? = null,
+    // Can have a place in it, so a locked phone never shows it.
+    groupLine: GroupLine? = null,
+    sharing: RideSharing? = null,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onWake)
@@ -310,6 +317,7 @@ fun BatterySaverRideOverlay(
     val progress = remember(tick, settings.riderProfile, tone, brightLatch) {
         BatterySaverPolicy.turnProgress(tick, settings.riderProfile, tone, brightLatch)
     }
+    val groupText = groupLine?.takeUnless { locked }?.text(settings.unitSystem)
     val wakeInteraction = remember { MutableInteractionSource() }
 
     // Full-screen tap target wakes the ride view; the Unlock button sits inside the layout above the footer so it never overlaps at large font scales.
@@ -340,6 +348,8 @@ fun BatterySaverRideOverlay(
                 onUnlock = onUnlock,
                 shiftX = shiftX,
                 shiftY = shiftY,
+                groupText = groupText,
+                sharing = sharing,
             )
             BatterySaverLayout.TURN_ONLY -> TurnOnlyLayout(
                 tick = tick,
@@ -350,6 +360,8 @@ fun BatterySaverRideOverlay(
                 onUnlock = onUnlock,
                 shiftX = shiftX,
                 shiftY = shiftY,
+                groupText = groupText,
+                sharing = sharing,
             )
             BatterySaverLayout.CORRIDOR_STRIP -> CorridorStripLayout(
                 tick = tick,
@@ -364,6 +376,8 @@ fun BatterySaverRideOverlay(
                 onUnlock = onUnlock,
                 shiftX = shiftX,
                 shiftY = shiftY,
+                groupText = groupText,
+                sharing = sharing,
             )
         }
     }
@@ -384,6 +398,8 @@ private fun WireframeMapLayout(
     onUnlock: (() -> Unit)?,
     shiftX: Dp,
     shiftY: Dp,
+    groupText: String?,
+    sharing: RideSharing?,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -439,6 +455,7 @@ private fun WireframeMapLayout(
                     )
                 }
             }
+            if (groupText != null) SaverGroupLine(groupText, Modifier.padding(top = 10.dp))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -451,13 +468,7 @@ private fun WireframeMapLayout(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (locked) {
-                LockedPill(
-                    color = colors.labelText,
-                    borderColor = colors.divider,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = shiftX, y = shiftY).padding(top = 8.dp, end = 18.dp),
-                )
-            }
+            SaverSigns(locked, sharing, colors, Modifier.align(Alignment.TopEnd).offset(x = shiftX, y = shiftY).padding(top = 8.dp, end = 18.dp))
         }
 
         // Kept outside the weighted map area so short landscape or large font scales never clip credit or Unlock.
@@ -487,6 +498,8 @@ private fun TurnOnlyLayout(
     onUnlock: (() -> Unit)?,
     shiftX: Dp,
     shiftY: Dp,
+    groupText: String?,
+    sharing: RideSharing?,
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Box(
@@ -496,13 +509,7 @@ private fun TurnOnlyLayout(
                 .offset(x = shiftX, y = shiftY)
                 .padding(horizontal = 18.dp, vertical = 8.dp),
         ) {
-            if (locked) {
-                LockedPill(
-                    color = colors.labelText,
-                    borderColor = colors.divider,
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
-            }
+            SaverSigns(locked, sharing, colors, Modifier.align(Alignment.CenterEnd))
         }
         Column(
             modifier = Modifier
@@ -544,6 +551,7 @@ private fun TurnOnlyLayout(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (groupText != null) SaverGroupLine(groupText, Modifier.padding(top = 18.dp), TextAlign.Center)
         }
         if (locked && onUnlock != null) {
             Box(
@@ -574,6 +582,8 @@ private fun CorridorStripLayout(
     onUnlock: (() -> Unit)?,
     shiftX: Dp,
     shiftY: Dp,
+    groupText: String?,
+    sharing: RideSharing?,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -633,6 +643,7 @@ private fun CorridorStripLayout(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             )
+            if (groupText != null) SaverGroupLine(groupText, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), TextAlign.Center)
         }
 
         // Pure black side masks frame a narrow center strip over the live wireframe map so outer pixels stay off.
@@ -658,13 +669,7 @@ private fun CorridorStripLayout(
                 }
                 Box(modifier = Modifier.weight(0.22f).fillMaxHeight().background(Color.Black))
             }
-            if (locked) {
-                LockedPill(
-                    color = colors.labelText,
-                    borderColor = colors.divider,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = shiftX, y = shiftY).padding(top = 6.dp, end = 14.dp),
-                )
-            }
+            SaverSigns(locked, sharing, colors, Modifier.align(Alignment.TopEnd).offset(x = shiftX, y = shiftY).padding(top = 6.dp, end = 14.dp))
         }
 
         MapCreditAndUnlockRow(
@@ -798,6 +803,19 @@ private fun SaverFooter(copy: SaverCopy, colors: SaverColors, shiftX: Dp, shiftY
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+// Amber in every tone, because the turn above it uses the accent.
+@Composable
+private fun SaverGroupLine(text: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Start) =
+    Text(text, modifier, color = Color(SidecarColors.toArgb(BatterySaverPolicy.WARN_COLOR_HEX)), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = textAlign)
+
+@Composable
+private fun SaverSigns(locked: Boolean, sharing: RideSharing?, colors: SaverColors, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sharing != null) SharingSign(sharing, color = colors.accent, ink = Color.Black)
+        if (locked) LockedPill(color = colors.labelText, borderColor = colors.divider)
     }
 }
 

@@ -20,6 +20,8 @@ data class LocationFix(
     val speedMetersPerSecond: Double,
     val bearingDegrees: Double?,
     val timestampEpochMs: Long,
+    // When it was taken, by the clock that runs since the phone was switched on. Null when the source does not say.
+    val elapsedMs: Long? = null,
 )
 
 interface LocationProvider {

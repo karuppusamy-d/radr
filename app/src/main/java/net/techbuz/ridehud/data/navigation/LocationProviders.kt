@@ -99,6 +99,7 @@ class FusedLocationProviderAdapter(
         speedMetersPerSecond = speed.toDouble(),
         bearingDegrees = if (hasBearing()) bearing.toDouble() else null,
         timestampEpochMs = time,
+        elapsedMs = elapsedRealtimeNanos / 1_000_000,
     )
 }
 
