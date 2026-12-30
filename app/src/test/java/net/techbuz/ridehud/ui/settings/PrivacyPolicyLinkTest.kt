@@ -3,10 +3,14 @@ package net.techbuz.ridehud.ui.settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import net.techbuz.ridehud.data.settings.AppSeed
+import net.techbuz.ridehud.layout.SCREENS
+import net.techbuz.ridehud.layout.ScreenHost
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -37,5 +41,16 @@ class PrivacyPolicyLinkTest {
         }
         compose.onNodeWithText("Privacy policy").performClick()
         compose.runOnIdle { assertEquals(listOf("https://ridehud.techbuz.net/privacy"), opened) }
+    }
+
+    @Test
+    fun signInShowsTheLink() = assertShown("welcome")
+
+    @Test
+    fun settingsShowTheLink() = assertShown("settings: attribution")
+
+    private fun assertShown(screen: String) {
+        compose.setContent { ScreenHost(SCREENS.single { it.name == screen }) }
+        compose.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed()
     }
 }

@@ -19,9 +19,10 @@ The [table of what is deleted](account-deletion.md#on-the-backend) and the [acco
 | Statement | Source |
 |---|---|
 | Online maps come from OpenFreeMap, straight to the phone | `data/map/online/OpenFreeMapTiles.kt` |
+| OpenStreetMap or OpenTopoMap, when the rider chooses them | `CURATED_TILE_SERVER_PRESETS` in `data/settings/MapLayerModels.kt` |
 | Routes and searches go to Stadia Maps without anything that names the rider | `backend/worker/src/handlers/stadia.ts` |
 | Claimed maps and request counts, under a hash of the account ID | `backend/worker/src/subject-quota.ts` |
-| Logs without searches, places or positions | `backend/worker/src/privacy.ts` |
+| Logs without searches, places or positions | `backend/worker/src/privacy.ts`, and `observability` in `wrangler.staging.json` and `wrangler.toml`: [Cloudflare stores the address of every request](backend-proxy.md#what-cloudflare-stores) unless it is told not to |
 | Logs are kept for 7 days at most | The [longest time of Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). Do not send logs anywhere else |
 | A purchase check is kept for an hour at most | `ENTITLEMENT_CACHE_TTL_SECONDS` in `backend/worker/src/billing.ts` |
 | What the server knows about a group ride | [Group rides server](group-rides-server.md#what-the-server-keeps) |
@@ -34,13 +35,13 @@ These are the answers in Play Console. Everything is encrypted in transit, nothi
 
 | Data type | Shared | Needed or optional | Purpose |
 |---|---|---|---|
-| Approximate location | Yes, with OpenFreeMap | Needed | App functionality |
+| Approximate location | Yes, with OpenFreeMap, or the map server the rider chooses | Needed | App functionality |
 | Precise location | No | Optional | App functionality |
 | Name, email address | No | Optional | Account management |
 | User IDs | No | Optional | App functionality, account management |
 | Purchase history | No | Optional | App functionality |
 | In-app search history | No | Optional | App functionality |
-| Other actions (claimed maps, request counts) | No | Optional | App functionality |
+| Other actions (claimed maps, request counts, membership, role and times in a group ride) | No | Optional | App functionality |
 | Device or other IDs (Play Integrity) | No | Optional | Fraud prevention, security and compliance |
 
 Google, Cloudflare and Stadia Maps work on our behalf, which the form does not count as sharing. Content of group rides is end-to-end encrypted, which it does not count as collected.
