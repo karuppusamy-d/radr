@@ -5,14 +5,11 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import net.techbuz.ridehud.BuildConfig
-import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,11 +50,6 @@ internal class FileGrants(private val directory: File) : OfflineGrants {
 }
 
 object EntitlementRepositoryFactory {
-    fun create(context: Context): EntitlementRepository = create(
-        context, MutableStateFlow(null), BackendProxyAuthProvider { BackendProxyAuthHeaders() },
-        CoroutineScope(SupervisorJob() + Dispatchers.Default),
-    )
-
     fun create(
         context: Context,
         subject: StateFlow<String?>,
@@ -81,7 +73,7 @@ object EntitlementRepositoryFactory {
                 private var firstResume = true
 
                 override fun onResume(owner: LifecycleOwner) {
-                    if (!firstResume) scope.launch { repository.refresh() }
+                    if (!firstResume) scope.launch { repository.onReturn() }
                     firstResume = false
                 }
             })

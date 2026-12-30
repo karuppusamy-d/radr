@@ -541,6 +541,16 @@
     <string name="upgrade_checking_prices">価格を確認中\u2026</string>
     <string name="upgrade_waiting_for_play">Google Play待機中\u2026</string>
     <string name="upgrade_prices_unavailable">価格を取得できません。オフライン走行はそのまま続けられます。</string>
+    <string name="upgrade_sign_in">Proの購入や購入の復元には、認証済みアカウントでサインインしてください。アカウントがなくても走行は続けられます。</string>
+    <string name="upgrade_payment_pending">Google Playがまだ購入を確認していません。確認され次第、Proが有効になります。</string>
+    <string name="upgrade_canceled">購入をキャンセルしました。</string>
+    <string name="upgrade_not_verified">購入を確認できませんでした。購入の復元をお試しください。</string>
+    <string name="upgrade_prices_failed">価格を読み込めませんでした。価格を更新してください。</string>
+    <string name="upgrade_checkout_failed">購入を開始できませんでした。価格を更新して、もう一度お試しください。</string>
+    <string name="upgrade_restore_failed">購入を復元できませんでした。後でもう一度お試しください。</string>
+    <string name="upgrade_restore_unverified">Google Playで購入が見つかりましたが、このアカウントでは確認できませんでした。</string>
+    <string name="upgrade_restore_none">有効な購入は見つかりませんでした。</string>
+    <string name="upgrade_restored">購入を復元しました。</string>
     <string name="upgrade_terms_once">%1$s（買い切り）</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="other">%1$s / %2$d日</item>

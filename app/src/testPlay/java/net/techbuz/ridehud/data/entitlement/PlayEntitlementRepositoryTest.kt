@@ -119,7 +119,7 @@ class PlayEntitlementRepositoryTest {
         verify = { _, _ -> throw IOException() }
         store.onUpdate(PurchaseStatus.IDLE)
         runCurrent()
-        assertEquals(PurchaseStatus.FAILED, repo.status.value)
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
         assertFalse(repo.state.value.isPro)
         verify = normal
         advanceTimeBy(30_000)
@@ -163,6 +163,37 @@ class PlayEntitlementRepositoryTest {
         advanceTimeBy(60_000)
         runCurrent()
         assertEquals(afterRetry, queries)
+    }
+
+    @Test
+    fun aPaidPurchaseStaysPendingUntilTheSecondLookAndFailsOnlyThen() = runTest {
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.IDLE)
+        runCurrent()
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
+        // The app comes back to the front right after paying, while Play still lists nothing.
+        repo.onReturn()
+        assertEquals(PurchaseStatus.PENDING, repo.status.value)
+        storeOffline = true
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(PurchaseStatus.FAILED, repo.status.value)
+    }
+
+    @Test
+    fun returningFromACheckoutPlayNeverAnsweredAllowsAnother() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        assertTrue(repo.checkout(offer) { _, _ -> }.isFailure)
+        storeOffline = true
+        repo.onReturn()
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        store.onUpdate(PurchaseStatus.CANCELED)
+        repo.onReturn()
+        assertEquals(PurchaseStatus.CANCELED, repo.status.value)
     }
 
     @Test

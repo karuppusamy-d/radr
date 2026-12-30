@@ -94,13 +94,15 @@ class PlayEntitlementRepository internal constructor(
                 PurchaseStatus.IDLE, PurchaseStatus.PENDING -> {
                     val rider = subject.value
                     scope.launch {
-                        if (rider != null && subject.value == rider && reconcile(explicit = true, fromUpdate = true).isFailure) {
-                            retry?.cancel()
-                            retry = scope.launch {
-                                delay(30_000)
-                                if (subject.value == rider && status.value == PurchaseStatus.FAILED) restore()
-                            }
+                        if (rider == null || subject.value != rider || reconcile(explicit = true, fromUpdate = true).isSuccess) return@launch
+                        if (subject.value != rider) return@launch
+                        retry?.cancel()
+                        retry = scope.launch {
+                            delay(30_000)
+                            if (subject.value == rider && status.value != PurchaseStatus.LAUNCHED && status.value != PurchaseStatus.VERIFIED) restore()
                         }
+                        // The rider may have paid already, so this is no failure before the second look.
+                        mutableStatus.value = PurchaseStatus.PENDING
                     }
                 }
                 else -> mutableStatus.value = update
@@ -151,6 +153,12 @@ class PlayEntitlementRepository internal constructor(
     override suspend fun restore(): Result<EntitlementState> = reconcile(explicit = true)
 
     override suspend fun refresh(): Result<EntitlementState> = reconcile(explicit = false)
+
+    // Play says nothing if its checkout dies, and buying would then stay blocked until the app is restarted.
+    internal suspend fun onReturn() {
+        lock.withLock { if (status.value == PurchaseStatus.LAUNCHED) mutableStatus.value = PurchaseStatus.IDLE }
+        refresh()
+    }
 
     private suspend fun reconcile(explicit: Boolean, fromUpdate: Boolean = false): Result<EntitlementState> {
         val rider = subject.value
@@ -210,6 +218,7 @@ class PlayEntitlementRepository internal constructor(
                         receipts.any { it.pending } -> PurchaseStatus.PENDING
                         active.isNotEmpty() -> PurchaseStatus.VERIFIED
                         receipts.isNotEmpty() -> PurchaseStatus.FAILED
+                        !explicit && retry?.isActive == true -> PurchaseStatus.PENDING
                         else -> PurchaseStatus.IDLE
                     }
                 }

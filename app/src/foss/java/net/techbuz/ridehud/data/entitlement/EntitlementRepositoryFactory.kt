@@ -30,6 +30,4 @@ object EntitlementRepositoryFactory {
         authProvider: BackendProxyAuthProvider,
         scope: CoroutineScope,
     ): EntitlementRepository = FossEntitlementRepository()
-
-    fun create(@Suppress("UNUSED_PARAMETER") context: Context): EntitlementRepository = FossEntitlementRepository()
 }

@@ -32,8 +32,7 @@ internal fun UpgradeDialog(
 ) {
     val context = LocalContext.current
     val state = store.forAccess(access)
-    val messageText = state.message ?: state.messageRes?.let { stringResource(it) }
-    LaunchedEffect(access.billingAvailable) { state.onLoadOffers?.invoke() }
+    LaunchedEffect(access.billingAvailable, store.onLoadOffers) { state.onLoadOffers?.invoke() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.brand_ridehud_pro)) },
@@ -46,7 +45,7 @@ internal fun UpgradeDialog(
                     stringResource(R.string.upgrade_current_plan, stringResource(access.tier.planNameRes())),
                     color = MaterialTheme.colorScheme.primary,
                 )
-                messageText?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                state.messageRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(
                     pluralStringResource(
                         R.plurals.upgrade_free_summary,
@@ -73,7 +72,7 @@ internal fun UpgradeDialog(
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.options.isEmpty() && access.tier != RideHudTier.PRO_SUBSCRIPTION) {
+                if (access.tier != RideHudTier.PRO_SUBSCRIPTION) {
                     state.onLoadOffers?.let {
                         TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
                     }

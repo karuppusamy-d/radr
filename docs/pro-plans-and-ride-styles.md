@@ -31,11 +31,11 @@ Both Valhalla paths send the [same typed preferences](../offline-valhalla/src/ma
 
 ## Play integration
 
-[UpgradeUiState](../app/src/main/java/net/techbuz/ridehud/ui/upgrade/UpgradeUiState.kt) is the input to `RideHudApp(upgrade = ...)`. Until the M6B controller is connected, Play shows an unavailable message with no purchase or restore action. FOSS never needs the controller.
+[MainActivity](../app/src/main/java/net/techbuz/ridehud/MainActivity.kt) gives the plan dialog its state from [UpgradeBilling](../app/src/main/java/net/techbuz/ridehud/ui/upgrade/UpgradeBilling.kt), which turns `EntitlementRepository.purchases` into prices, buttons and messages. FOSS builds and Play builds without product IDs have no controller, so they show that purchases are unavailable. A rider who is not signed in with a verified account is asked to sign in. See [Play billing](play-billing.md) for the product IDs, the checks and test purchases.
 
-- Bind `EntitlementRepository.purchases` at the activity UI boundary. A null controller uses the default empty state. Provide `onLoadOffers` to fetch `offers()` on opening the dialog or refreshing prices. Set `loading` while fetching and clear stale options on failure.
-- For each returned `StoreOffer`, use `UpgradeOption(offer.tier, offer.formattedPrice, offer.billingPeriod)` with an action that launches `purchase(activity, offer)` on the exact offer, preserving its product and base plan. The UI accepts one-time Lifetime offers and subscriptions with a single positive ISO day, week, month or year interval. It hides incomplete prices, unsupported periods and already owned benefits.
-- Provide `onRestore` for `restore()` even if pricing is unavailable. Use `busy` during launch and restore and for `LAUNCHED` or `PENDING` status. Show rider-safe pending, cancellation or failure text through `message`. Release busy state after cancellation, failure or verification. Successful launch alone cannot change access. Only `EntitlementRepository.state` and `hasAccess` grant benefits.
+- Opening the dialog or **Refresh prices** loads the offers and drops the old ones first. Each button buys its exact offer, including the base plan, and a button of an older list does nothing. The dialog accepts one-time Lifetime offers and subscriptions with a single positive ISO day, week, month or year interval. It hides incomplete prices, unsupported periods and already owned benefits.
+- Nothing can be tapped while a request runs, while Play's checkout is open or while a payment is pending. A canceled or failed purchase frees the buttons again, and **Restore purchases** works even without prices. Another rider or a recreated activity starts afresh.
+- Opening checkout, a pending payment or a restore alone never unlock anything. Only `EntitlementRepository.state` and `hasAccess` grant benefits. A restore says whether it found nothing, failed, or found a purchase that cannot be verified for this account, which is what a purchase of another RideHud account looks like.
 
 ## Local checks
 

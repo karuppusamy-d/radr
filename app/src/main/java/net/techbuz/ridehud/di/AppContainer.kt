@@ -34,7 +34,6 @@ import net.techbuz.ridehud.data.map.online.OpenFreeMapTiles
 import net.techbuz.ridehud.data.map.routing.PmtilesRoutingProvider
 import net.techbuz.ridehud.data.map.search.InstalledPlacesSearch
 import net.techbuz.ridehud.data.map.search.PmtilesPlaceSearch
-import net.techbuz.ridehud.data.navigation.BackendProxyAuthHeaders
 import net.techbuz.ridehud.data.navigation.BackendProxyAuthProvider
 import net.techbuz.ridehud.data.navigation.BackendProxyConfig
 import net.techbuz.ridehud.data.navigation.ChainedOfflineGeocoder
@@ -100,9 +99,6 @@ internal fun BackendProxyConfig.createRegionCatalogClient(context: Context? = nu
         context = context,
     )
 
-// M6B replaces this fallback with the repository member after checking the receipt owner.
-private fun EntitlementRepository.purchaseHeaders(expectedSubject: String) = BackendProxyAuthHeaders()
-
 // Manual DI root shared by the activity, view model, and NavigationService (one instance per process).
 class AppContainer(
     context: Context,
@@ -159,7 +155,7 @@ class AppContainer(
         ?: BackendProxyAuthProvider {
             throw IOException(AppLocales.localizedContext(appContext).getString(R.string.proxy_online_unavailable))
         }
-    val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext)
+    val entitlements: EntitlementRepository = EntitlementRepositoryFactory.create(appContext, proxySubject, proxyAuth, appScope)
     val tripTemplates = TripTemplateStore(appContext) { entitlements.state.value }
     val onlineTrial = OnlineTrial(
         store = PreferencesUsedUpTrialStore(lazy { appContext.getSharedPreferences("online_trial", Context.MODE_PRIVATE) }),
