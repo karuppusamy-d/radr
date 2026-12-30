@@ -48,6 +48,8 @@ class UpgradeUiStateTest {
         assertEquals(store.options, store.forAccess(free).options)
         assertEquals(listOf(monthly, yearly), store.forAccess(lifetime).options)
         assertTrue(store.forAccess(subscription).options.isEmpty())
+        assertNull(store.forAccess(subscription).onLoadOffers)
+        assertTrue(store.forAccess(subscription).onRestore != null)
     }
 
     @Test

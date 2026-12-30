@@ -278,6 +278,56 @@ class PlayEntitlementRepositoryTest {
     }
 
     @Test
+    fun aSubscriptionThatEndsIsNotCalledUnverified() = runTest {
+        receipts = listOf(sub)
+        val repo = repository()
+        runCurrent()
+        assertEquals(PRO_SUBSCRIPTION, repo.restore().getOrThrow().tier)
+        // Play still lists it at the second it ends, and the server already says Free.
+        verify = { _, _ -> Decision(owner, FREE) }
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(FREE, repo.state.value.tier)
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+    }
+
+    @Test
+    fun aFailedRestoreDoesNotDoubtAPurchaseThatIsVerified() = runTest {
+        receipts = listOf(life)
+        val repo = repository()
+        runCurrent()
+        repo.restore().getOrThrow()
+        verify = { _, _ -> throw IOException() }
+        assertTrue(repo.restore().isFailure)
+        assertEquals(PRO_LIFETIME, repo.state.value.tier)
+        assertEquals(PurchaseStatus.VERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun anUnansweredCheckoutDoesNotForgetAPaidPurchase() = runTest {
+        val repo = repository()
+        runCurrent()
+        store.onUpdate(PurchaseStatus.IDLE)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+    }
+
+    @Test
+    fun aNewPurchaseTheServerCannotCheckOnReturnIsUnverified() = runTest {
+        val repo = repository()
+        runCurrent()
+        repo.checkout(offer) { _, _ -> }.getOrThrow()
+        receipts = listOf(sub)
+        verify = { _, _ -> throw IOException() }
+        repo.onReturn()
+        assertEquals(PurchaseStatus.UNVERIFIED, repo.status.value)
+    }
+
+    @Test
     fun onlyAPurchaseThatExistsCanBeUnverified() = runTest {
         val repo = repository()
         runCurrent()

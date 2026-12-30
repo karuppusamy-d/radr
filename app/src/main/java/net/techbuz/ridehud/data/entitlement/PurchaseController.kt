@@ -21,4 +21,7 @@ interface PurchaseController {
     // A successful launch opens Play checkout. Only verified repository state unlocks features.
     suspend fun purchase(activity: Activity, offer: StoreOffer): Result<Unit>
     suspend fun restore(): Result<EntitlementState>
+
+    // Once the rider has seen that a checkout was canceled or failed. A purchase that waits or is unverified is kept.
+    fun forgetOutcome()
 }

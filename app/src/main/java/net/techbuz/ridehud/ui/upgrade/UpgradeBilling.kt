@@ -63,10 +63,7 @@ private class UpgradeBilling(
     private val isCurrentRider: () -> Boolean,
     private val checkout: suspend PurchaseController.(StoreOffer) -> Result<Unit>,
 ) {
-    private val local: MutableStateFlow<UpgradeUiState> = MutableStateFlow(UpgradeUiState(onLoadOffers = ::load, onRestore = ::restore))
-
-    // The repository keeps its last status, which would greet a rider who opens the plans again much later.
-    private var hidesOutcome = !controller.status.value.isWaiting
+    private val local: MutableStateFlow<UpgradeUiState> = MutableStateFlow(UpgradeUiState(onLoadOffers = ::load, onRestore = ::restore, onClose = ::close))
     private var hasLoaded = false
     val states = combine(local, controller.status, ::render)
         .stateIn(scope, SharingStarted.Eagerly, render(local.value, controller.status.value))
@@ -78,8 +75,8 @@ private class UpgradeBilling(
         }
         if (state.busy || state.loading) return state
         val message = when (status) {
-            PurchaseStatus.CANCELED -> R.string.upgrade_canceled.takeUnless { hidesOutcome }
-            PurchaseStatus.FAILED -> R.string.upgrade_checkout_failed.takeUnless { hidesOutcome }
+            PurchaseStatus.CANCELED -> R.string.upgrade_canceled
+            PurchaseStatus.FAILED -> R.string.upgrade_checkout_failed
             PurchaseStatus.UNVERIFIED -> R.string.upgrade_not_verified
             else -> null
         }
@@ -87,8 +84,8 @@ private class UpgradeBilling(
     }
 
     private fun load() = request(loading = true, failure = R.string.upgrade_prices_failed) {
-        // After a rotation the first load comes right after the outcome, which the rider has not seen yet.
-        hidesOutcome = hidesOutcome || hasLoaded
+        // After a rotation the first load can come right after the outcome, which the rider has not seen yet.
+        if (hasLoaded) controller.forgetOutcome()
         hasLoaded = true
         val options = controller.offers().getOrThrow().map { offer ->
             lateinit var option: UpgradeOption
@@ -102,7 +99,6 @@ private class UpgradeBilling(
     }
 
     private fun purchase(offer: StoreOffer) = request(failure = R.string.upgrade_checkout_failed) {
-        hidesOutcome = false
         // This only opens Play. The repository unlocks Pro by itself once the purchase is verified.
         controller.checkout(offer).getOrThrow()
     }
@@ -116,6 +112,11 @@ private class UpgradeBilling(
             else -> R.string.upgrade_restored
         }
         local.value = local.value.copy(messageRes = message)
+    }
+
+    private fun close() {
+        controller.forgetOutcome()
+        local.value = local.value.copy(messageRes = null)
     }
 
     // Marked as busy before anything is launched, so a double tap cannot open two checkouts.

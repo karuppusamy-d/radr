@@ -162,6 +162,33 @@ class PlayUpgradeBillingTest {
     }
 
     @Test
+    fun anOutcomeThatCameBeforeTheScreenWasRebuiltIsShownOnce() = runTest {
+        bind()
+        load()
+        ui.options.first().onPurchase()
+        runCurrent()
+        report(PurchaseStatus.CANCELED)
+        open()
+        load()
+        assertEquals(R.string.upgrade_canceled, ui.messageRes)
+        states.value.onClose()
+        runCurrent()
+        open()
+        load()
+        assertNull(ui.messageRes)
+    }
+
+    @Test
+    fun closingTheDialogForgetsTheLastAnswer() = runTest {
+        bind()
+        restore()
+        assertEquals(R.string.upgrade_restore_none, ui.messageRes)
+        states.value.onClose()
+        runCurrent()
+        assertEquals(R.string.upgrade_prices_unavailable, ui.messageRes)
+    }
+
+    @Test
     fun aPurchasePlayRefusedIsForgottenButAPaidOneAsksToBeRestored() = runTest {
         bind()
         load()

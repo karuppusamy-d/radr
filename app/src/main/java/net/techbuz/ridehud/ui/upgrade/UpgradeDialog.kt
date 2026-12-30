@@ -45,8 +45,12 @@ internal fun UpgradeDialog(
             it()
         }
     }
+    val close = {
+        store.onClose()
+        onDismiss()
+    }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = close,
         title = { Text(stringResource(R.string.brand_ridehud_pro)) },
         text = {
             Column(
@@ -84,10 +88,8 @@ internal fun UpgradeDialog(
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (access.tier != RideHudTier.PRO_SUBSCRIPTION) {
-                    state.onLoadOffers?.let {
-                        TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
-                    }
+                state.onLoadOffers?.let {
+                    TextButton(onClick = it) { Text(stringResource(R.string.upgrade_refresh_prices)) }
                 }
                 state.onRestore?.let {
                     OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
@@ -96,6 +98,6 @@ internal fun UpgradeDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_close)) } },
     )
 }

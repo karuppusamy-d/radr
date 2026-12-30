@@ -68,6 +68,7 @@ data class UpgradeUiState(
     @StringRes val messageRes: Int? = null,
     val onLoadOffers: (() -> Unit)? = null,
     val onRestore: (() -> Unit)? = null,
+    val onClose: () -> Unit = {},
 ) {
     internal fun forAccess(access: EntitlementState): UpgradeUiState {
         if (access.channel != DistributionChannel.PLAY || !access.billingAvailable) {
@@ -90,6 +91,8 @@ data class UpgradeUiState(
         val missing = eligible.isEmpty() && !access.hasAccess(ProFeature.ONLINE_STADIA_ROUTING)
         return copy(
             options = eligible,
+            // Nothing is left to buy with the subscription, so its prices are not needed.
+            onLoadOffers = onLoadOffers.takeUnless { access.tier == RideHudTier.PRO_SUBSCRIPTION },
             messageRes = messageRes ?: R.string.upgrade_prices_unavailable.takeIf { missing },
         )
     }

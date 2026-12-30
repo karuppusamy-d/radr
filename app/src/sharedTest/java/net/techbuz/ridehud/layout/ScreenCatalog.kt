@@ -466,7 +466,7 @@ internal val SCREENS: List<Screen> = buildList {
         val options = listOf(UpgradeOption(RideHudTier.PRO_LIFETIME, "$29.99", null) {}, UpgradeOption(RideHudTier.PRO_SUBSCRIPTION, "$19.99", "P1Y") {})
         UpgradeDialog(free, UpgradeUiState(options, onLoadOffers = {}, onRestore = {}), {})
     }
-    for (text in listOf(R.string.upgrade_sign_in, R.string.upgrade_payment_pending, R.string.upgrade_restore_unverified)) screen("plans: $text") { UpgradeDialog(free, UpgradeUiState(messageRes = text), {}) }
+    for ((name, text) in listOf("sign in" to R.string.upgrade_sign_in, "pending" to R.string.upgrade_payment_pending, "unverified" to R.string.upgrade_restore_unverified)) screen("plans: $name") { UpgradeDialog(free, UpgradeUiState(messageRes = text), {}) }
 
     for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions(), seen = { GroupSamples.seen[name] ?: GroupSeen() }) }
     for (rider in listOf(GroupSamples.quiet, GroupSamples.lost, GroupSamples.underARoof, GroupSamples.lost.copy(gap = GroupSamples.away.gap, isOnRoute = false))) screen("group: details ${rider.freshness} ${rider.gap}") { RiderFacts(rider, UnitSystem.METRIC) {} }
