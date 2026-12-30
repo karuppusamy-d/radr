@@ -257,6 +257,7 @@
     <string name="attribution_privacy_title">Compromiso de privacidad</string>
     <string name="attribution_privacy_body_1">Cero SDK de analítica o informes de fallos de terceros. La navegación sin conexión y el HUD del reloj funcionan por completo en tus dispositivos sin cuenta. La ubicación solo se usa mientras la app está abierta o cuando hay una ruta o sesión de mapa libre activa en primer plano; RideHud nunca solicita ubicación en segundo plano.</string>
     <string name="attribution_privacy_body_2">Fuera de tus regiones descargadas, las teselas del mapa se cargan desde OpenFreeMap, que puede ver tu dirección IP y la zona mostrada. Nunca se solicitan las teselas situadas por completo dentro de una región descargada.</string>
+    <string name="privacy_policy">Política de privacidad</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Volver a la cuenta</string>

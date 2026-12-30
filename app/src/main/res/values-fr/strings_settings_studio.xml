@@ -257,6 +257,7 @@
     <string name="attribution_privacy_title">Engagement de confidentialité</string>
     <string name="attribution_privacy_body_1">Zéro SDK tiers d\'analyse ou de rapport de plantage. La navigation hors ligne et le relais montre fonctionnent entièrement sur vos appareils sans compte. La position n\'est utilisée que lorsque l\'application est ouverte ou pendant une session de trajet ou de carte libre montre au premier plan ; RideHud ne demande jamais la localisation en arrière-plan.</string>
     <string name="attribution_privacy_body_2">Hors de vos régions téléchargées, les tuiles sont chargées depuis OpenFreeMap, qui peut voir votre adresse IP et la zone affichée. Les tuiles entièrement contenues dans une région téléchargée ne sont jamais demandées.</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Retour au compte</string>

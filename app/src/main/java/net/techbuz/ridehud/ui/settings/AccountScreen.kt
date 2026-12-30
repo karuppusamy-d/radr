@@ -519,6 +519,8 @@ fun AuthGateScreen(
                     )
                 }
 
+                SurfaceGroup { PrivacyPolicyLink() }
+
                 Spacer(Modifier.height(8.dp))
             }
         }

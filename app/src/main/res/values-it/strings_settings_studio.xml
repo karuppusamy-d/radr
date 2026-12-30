@@ -257,6 +257,7 @@
     <string name="attribution_privacy_title">Impegno per la privacy</string>
     <string name="attribution_privacy_body_1">Zero SDK di analisi o segnalazione crash di terze parti. La navigazione offline e il Sidecar dell\'orologio girano interamente sui tuoi dispositivi senza account. La posizione viene usata solo ad app aperta o durante un percorso o sessione mappa libera nel servizio in primo piano; RideHud non richiede mai la posizione in background.</string>
     <string name="attribution_privacy_body_2">Fuori dalle regioni scaricate, i tile mappa vengono caricati da OpenFreeMap, che può vedere il tuo indirizzo IP e l\'area visibile sullo schermo. I tile interamente compresi in una regione scaricata non vengono mai richiesti.</string>
+    <string name="privacy_policy">Informativa sulla privacy</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Torna all\'account</string>

@@ -256,6 +256,7 @@
     <string name="attribution_privacy_title">Datenschutzversprechen</string>
     <string name="attribution_privacy_body_1">Keine Drittanbieter-SDKs für Analyse oder Absturzberichte. Offline-Navigation und Watch-Sidecar laufen vollständig ohne Konto auf deinen Geräten. Der Standort wird nur genutzt, während die App geöffnet ist oder eine Fahrt bzw. Watch Freie Fahrt im Vordergrunddienst läuft; RideHud fragt niemals Hintergrundstandort ab.</string>
     <string name="attribution_privacy_body_2">Außerhalb deiner heruntergeladenen Regionen werden Kartenkacheln von OpenFreeMap geladen. Dort können deine IP-Adresse und der sichtbare Kartenausschnitt gesehen werden. Kacheln vollständig innerhalb einer heruntergeladenen Region werden niemals angefragt.</string>
+    <string name="privacy_policy">Datenschutzerklärung</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Zurück zum Konto</string>

@@ -256,6 +256,7 @@
     <string name="attribution_privacy_title">Privacybelofte</string>
     <string name="attribution_privacy_body_1">Geen analyse- of crashrapportage-SDK\'s van derden. Offline navigatie en de horloge-sidecar draaien volledig op je apparaten zonder account. Locatie wordt alleen gebruikt terwijl de app open is of tijdens een actieve rit of Vrij rijden-sessie in de voorgrondservice; RideHud vraagt nooit achtergrondlocatie aan.</string>
     <string name="attribution_privacy_body_2">Buiten je gedownloade regio\'s worden kaarttegels geladen van OpenFreeMap. OpenFreeMap kan je IP-adres en het zichtbare kaartgebied zien. Kaarttegels die volledig binnen een gedownloade regio vallen, worden nooit opgevraagd.</string>
+    <string name="privacy_policy">Privacybeleid</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Terug naar account</string>

@@ -830,5 +830,7 @@ private fun AttributionScreen(settings: RideHudSettings) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        GroupDivider()
+        PrivacyPolicyLink()
     }
 }

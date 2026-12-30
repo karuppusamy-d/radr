@@ -255,6 +255,7 @@
     <string name="attribution_privacy_title">プライバシーへの取り組み</string>
     <string name="attribution_privacy_body_1">サードパーティの解析SDKやクラッシュ報告SDKは一切使用していません。オフラインナビとウォッチ連携はアカウント不要で端末内のみで動作します。位置情報はアプリ表示中、またはライド・ウォッチ フリーロームのフォアグラウンド実行中のみ使用し、バックグラウンド位置情報は決して要求しません。</string>
     <string name="attribution_privacy_body_2">ダウンロード済み地域の外では、OpenFreeMapから地図タイルを読み込みます。OpenFreeMapにはIPアドレスと表示中の地図範囲が伝わります。ダウンロード済み地域に完全に収まるタイルはリクエストされません。</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">アカウントへ戻る</string>

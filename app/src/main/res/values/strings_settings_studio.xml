@@ -263,6 +263,7 @@
     <string name="attribution_privacy_title">Privacy Commitment</string>
     <string name="attribution_privacy_body_1">Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; RideHud never requests background location.</string>
     <string name="attribution_privacy_body_2">Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Map tiles that lie fully inside a downloaded region are never requested.</string>
+    <string name="privacy_policy">Privacy policy</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Back to Account</string>
