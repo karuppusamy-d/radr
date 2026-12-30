@@ -1,6 +1,7 @@
 import assetLinks from "../../../web/invite/.well-known/assetlinks.template.json";
 import deleteAccountPage from "../../../web/delete-account/index.html";
 import invitePage from "../../../web/invite/index.html";
+import privacyPage from "../../../web/privacy/index.html";
 
 // A Worker of its own: it has no access to riders, rides or secrets. See docs/group-rides-invite-page.md.
 interface InviteEnv {
@@ -29,8 +30,9 @@ function html(page: string): Response {
 
 function respond(pathname: string, env: InviteEnv): Response {
   if (pathname.startsWith("/j/")) return html(invitePage);
-  // Google Play links to this one from the store page.
+  // Google Play links to both from the store page, and the app to the second.
   if (pathname === "/delete-account") return html(deleteAccountPage);
+  if (pathname === "/privacy") return html(privacyPage);
   if (pathname === "/.well-known/assetlinks.json" && env.APP_CERT_SHA256) {
     const links = assetLinks.map((link) => ({
       ...link,

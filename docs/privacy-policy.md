@@ -1,0 +1,45 @@
+# Privacy policy
+
+[`web/privacy/index.html`](../web/privacy/index.html) is the privacy policy. The [invite page Worker](group-rides-invite-page.md) serves it at `https://ridehud.techbuz.net/privacy`. Google Play asks for this address under **App content > Privacy policy**, and wants a link inside the app too. The link is in **Settings > Attribution & Privacy** and on the first sign-in screen ([`PrivacyPolicyLink.kt`](../app/src/main/java/net/techbuz/ridehud/ui/settings/PrivacyPolicyLink.kt)).
+
+## Keep three things equal
+
+The page, the Data safety form in Play Console and the app must say the same. Change all of them, and the date on the page, **before** a release that:
+
+- sends data to another company, or sends new data to the server
+- keeps something longer, or stops deleting it
+- turns on the cloud sync, or live positions in group rides
+- adds analytics, crash reports or ads
+
+The [table of what is deleted](account-deletion.md#on-the-backend) and the [account deletion page](../web/delete-account/index.html) belong to it as well.
+
+## Where each statement comes from
+
+| Statement | Source |
+|---|---|
+| Online maps come from OpenFreeMap, straight to the phone | `data/map/online/OpenFreeMapTiles.kt` |
+| Routes and searches go to Stadia Maps without anything that names the rider | `backend/worker/src/handlers/stadia.ts` |
+| Claimed maps and request counts, under a hash of the account ID | `backend/worker/src/subject-quota.ts` |
+| Logs without searches, places or positions | `backend/worker/src/privacy.ts` |
+| Logs are kept for 7 days at most | The [longest time of Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). Do not send logs anywhere else |
+| A purchase check is kept for an hour at most | `ENTITLEMENT_CACHE_TTL_SECONDS` in `backend/worker/src/billing.ts` |
+| What the server knows about a group ride | [Group rides server](group-rides-server.md#what-the-server-keeps) |
+| The Android backup leaves out the sign-in and the group ride | `app/src/main/res/xml/data_extraction_rules.xml` |
+| What Google keeps about sign-ins, and for how long | [Privacy and security in Firebase](https://firebase.google.com/support/privacy) |
+
+## Data safety form
+
+These are the answers in Play Console. Everything is encrypted in transit, nothing is processed only ephemerally, and accounts are made with a password or with Google.
+
+| Data type | Shared | Needed or optional | Purpose |
+|---|---|---|---|
+| Approximate location | Yes, with OpenFreeMap | Needed | App functionality |
+| Precise location | No | Optional | App functionality |
+| Name, email address | No | Optional | Account management |
+| User IDs | No | Optional | App functionality, account management |
+| Purchase history | No | Optional | App functionality |
+| In-app search history | No | Optional | App functionality |
+| Other actions (claimed maps, request counts) | No | Optional | App functionality |
+| Device or other IDs (Play Integrity) | No | Optional | Fraud prevention, security and compliance |
+
+Google, Cloudflare and Stadia Maps work on our behalf, which the form does not count as sharing. Content of group rides is end-to-end encrypted, which it does not count as collected.

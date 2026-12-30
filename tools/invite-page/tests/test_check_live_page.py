@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_live_page as live  # noqa: E402
 
 PAGE = live.PAGES["/j/1check"].read_bytes()
-DELETE_PAGE = live.PAGES["/delete-account"].read_bytes()
 CERTS = "AB:01,CD:02"
 LINKS = b'[{"target": {"sha256_cert_fingerprints": ["AB:01", "CD:02"]}}]'
 
@@ -17,7 +16,7 @@ LINKS = b'[{"target": {"sha256_cert_fingerprints": ["AB:01", "CD:02"]}}]'
 class LivePageTest(unittest.TestCase):
     def setUp(self):
         self.page = (200, {}, PAGE)
-        self.delete_page = (200, {}, DELETE_PAGE)
+        self.other_pages = {path: (200, {}, page.read_bytes()) for path, page in live.PAGES.items() if path != "/j/1check"}
         self.links = [(200, {}, LINKS)]
         test = self
 
@@ -25,8 +24,8 @@ class LivePageTest(unittest.TestCase):
             def do_GET(self):
                 if self.path == "/j/1check":
                     status, headers, body = test.page
-                elif self.path == "/delete-account":
-                    status, headers, body = test.delete_page
+                elif self.path in test.other_pages:
+                    status, headers, body = test.other_pages[self.path]
                 elif self.path == "/j/other":
                     status, headers, body = 200, {}, PAGE
                 else:
@@ -69,11 +68,15 @@ class LivePageTest(unittest.TestCase):
                 self.assertEqual(1, len(problems))
                 self.assertIn(message, problems[0])
 
-    def test_the_page_about_deleting_an_account_is_checked_too(self):
-        self.delete_page = (404, {}, b"")
-        self.assertEqual(["/delete-account answers 404"], live.live_problems(self.base, CERTS)[0])
-        self.delete_page = (200, {}, PAGE)
-        self.assertEqual(["/delete-account differs from web/delete-account/index.html"], live.live_problems(self.base, CERTS)[0])
+    def test_the_other_pages_are_checked_too(self):
+        self.assertEqual({"/delete-account", "/privacy"}, set(self.other_pages))
+        for path, right in list(self.other_pages.items()):
+            with self.subTest(path):
+                self.other_pages[path] = (404, {}, b"")
+                self.assertEqual([f"{path} answers 404"], live.live_problems(self.base, CERTS)[0])
+                self.other_pages[path] = (200, {}, PAGE)
+                self.assertEqual([f"{path} differs from web{path}/index.html"], live.live_problems(self.base, CERTS)[0])
+                self.other_pages[path] = right
 
     def test_error_reports_to_cloudflare_are_only_a_warning(self):
         self.page = (200, {"NEL": "{}"}, PAGE)
