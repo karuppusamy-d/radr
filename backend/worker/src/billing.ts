@@ -16,6 +16,8 @@ import {
 
 const DEFAULT_ENTITLEMENT_CACHE_TTL = 300;
 const MIN_KV_TTL_SECONDS = 60;
+// The app asks again after this, so an account taken off the list loses Pro within a day.
+const GIVEN_PLAN_SECONDS = 24 * 60 * 60;
 
 interface CachedEntitlement {
   tier: RideHudTier;
@@ -178,8 +180,8 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
   }
 }
 
-// Only a staging deploy sets this list. A receipt goes first, so testers can still test buying.
-function isTester(subjectHash: string, attestation: AttestationResult, env: Env): boolean {
+// Staging testers and the account for Google's reviewers. A receipt goes first, so testers can still test buying.
+function hasProWithoutPurchase(subjectHash: string, attestation: AttestationResult, env: Env): boolean {
   return attestation.riderVerified === true && (env.TESTER_SUBJECT_HASHES ?? "").split(",").includes(subjectHash);
 }
 
@@ -212,7 +214,9 @@ export async function authenticateAndResolveEntitlement(
     throw new HttpError(401, "RIDER_REQUIRED", "Verified rider required");
   }
   if (rawType && !purchaseType) throw new HttpError(400, "INVALID_TYPE", "Invalid purchase type");
-  if (refresh && !purchaseToken && (!productId || !purchaseType ||
+  // With no product either, the app only asks which plan the rider has.
+  const isCheckout = refresh && !purchaseToken && (productId !== undefined || rawType !== undefined);
+  if (isCheckout && (!productId || !purchaseType ||
       !configuredProduct(env, productId, purchaseType) ||
       !env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || !env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim())) {
     throw billingUnavailable();
@@ -220,10 +224,12 @@ export async function authenticateAndResolveEntitlement(
 
   // Avoid extra Play Billing calls when no receipt token is attached.
   if (!purchaseToken) {
+    const isGiven = hasProWithoutPurchase(subjectHash, attestation, env);
     return {
       subjectId: attestation.subjectId,
       subjectHash,
-      tier: isTester(subjectHash, attestation, env) ? "PRO_SUBSCRIPTION" : "FREE",
+      tier: isGiven ? "PRO_SUBSCRIPTION" : "FREE",
+      expiresAtEpochSec: isGiven ? Math.floor(nowMs / 1000) + GIVEN_PLAN_SECONDS : undefined,
       attestationProvider: attestation.provider,
       entitlementCached: false,
     };
