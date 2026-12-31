@@ -29,6 +29,7 @@ An account whose email address was never confirmed cannot sign in, so it can onl
 | Claimed maps and request counts | Deleted at once from the app, or at most 365 days after the last request when the account was deleted by hand |
 | Cached purchase check | Expires by itself, within an hour at most |
 | Group ride | The rider leaves it. The ride deletes itself when it ends |
+| Cloudflare's recovery copy of `SubjectQuota` and `RideRoom` | May stay for up to 30 days after the deletion ([point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It holds no readable name or email address, and the content of a group ride is encrypted |
 | Google Play purchases | Kept by Google. A purchase is bound to the deleted account and cannot move to a new one. A subscription has to be canceled in Google Play |
 
 ## On the web

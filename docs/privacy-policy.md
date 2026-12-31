@@ -9,7 +9,7 @@ The page, the Data safety form in Play Console and the app must say the same. Ch
 - sends data to another company, or sends new data to the server
 - keeps something longer, or stops deleting it
 - turns on the cloud sync
-- turns on `RIDEHUD_GROUP_POSITIONS_ENABLED`. The policy does not cover live positions in group rides yet. The [facts for it](group-rides-positions.md#facts-for-the-privacy-policy-and-the-data-safety-form) are collected
+- changes what a group ride shares, with whom or for how long
 - adds analytics, crash reports or ads
 
 The [table of what is deleted](account-deletion.md#on-the-backend) and the [account deletion page](../web/delete-account/index.html) belong to it as well.
@@ -26,6 +26,8 @@ The [table of what is deleted](account-deletion.md#on-the-backend) and the [acco
 | Logs are kept for 7 days at most | The [longest time of Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). Do not send logs anywhere else |
 | A purchase check is kept for an hour at most | `ENTITLEMENT_CACHE_TTL_SECONDS` in `backend/worker/src/billing.ts` |
 | What the server knows about a group ride | [Group rides server](group-rides-server.md#what-the-server-keeps) |
+| Cloudflare can keep a recovery copy for up to 30 days | [Point-in-time recovery of SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), which `SubjectQuota` and `RideRoom` use. Cloudflare does not say whether `deleteAll` clears it, so the policy says that it may stay |
+| What live positions share, when, and how long they are kept | [Facts about live positions](group-rides-positions.md#facts-for-the-privacy-policy-and-the-data-safety-form). The policy covers them also for builds without `RIDEHUD_GROUP_POSITIONS_ENABLED`, where nothing is sent |
 | The Android backup leaves out the sign-in and the group ride | `app/src/main/res/xml/data_extraction_rules.xml` |
 | What Google keeps about sign-ins, and for how long | [Privacy and security in Firebase](https://firebase.google.com/support/privacy) |
 
@@ -45,3 +47,16 @@ These are the answers in Play Console. Everything is encrypted in transit, nothi
 | Device or other IDs (Play Integrity) | No | Optional | Fraud prevention, security and compliance |
 
 Google, Cloudflare and Stadia Maps work on our behalf, which the form does not count as sharing. Content of group rides is end-to-end encrypted, which it does not count as collected.
+
+Live positions change none of these answers. [Google](https://support.google.com/googleplay/android-developer/answer/10787469) does not count data as collected when only sender and recipient can read it, nor as shared when the rider starts it and expects it. RideHud shows what is shared before the rider creates or joins the ride, and sends nothing before the rider taps Start riding. The times of the records are part of "Other actions".
+
+## Other forms that depend on group rides
+
+| Form | With group rides and live positions | With live positions off |
+|---|---|---|
+| Content ratings: shares the current and precise location with other users | Yes | No |
+| Content ratings: user content sharing (names and the ride name) | Yes | Yes |
+| Location permissions | Navigation and live tracking | The same |
+| Foreground service, type location | Navigation and user-initiated location sharing, with a video of each | Navigation, with a video |
+
+The names of the uses come from Google's pages on [precise location](https://support.google.com/googleplay/android-developer/answer/17033915) and [foreground services](https://support.google.com/googleplay/android-developer/answer/13392821).

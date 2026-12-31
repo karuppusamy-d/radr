@@ -46,7 +46,7 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 | Has had no position better than 50 m for 10 seconds | The last good one every 30 seconds, marked "no GPS" and with its age. Nothing if there never was one. |
 | Stops, sets off, or loses or finds GPS | One after 10 seconds at the latest |
 | Is back on the connection | The newest one at once, and only that one |
-| Arrives | One last record with the arrived flag, then nothing |
+| Arrives | The same as before for 30 seconds, and then until the rider has stopped (`ArrivalCountdown`). Then one last record with the arrived flag, and nothing more |
 | Leaves, ends the ride, or no longer allows precise location | Nothing from that moment |
 
 - **Along and on or off the route** come from the `GroupProgress` that [`GroupWay`](group-rides-regroup.md) already runs, never from the route of the directions, which may be a way back to the line.
@@ -183,7 +183,7 @@ These are facts about the code, for whoever writes those texts. They cover rides
 
 **What leaves the phone**
 
-- A position record every 10 seconds while riding and every 30 seconds while standing, from Start riding until the rider leaves, arrives, ends the ride, or takes the precise location away.
+- A position record every 10 seconds while riding and every 30 seconds while standing, from Start riding until the rider leaves, ends the ride, takes the precise location away, or has arrived. After arriving it goes on for 30 seconds, and then until the rider has stopped.
 - Encrypted in it: latitude and longitude, distance along the shared route and away from it, speed, heading, accuracy, whether the rider is on the route, has no GPS, stands or has arrived, and the age of the GPS position.
 - Readable in it: format version, key number, the rider's number in the ride, and the time it was sent.
 - For the ride itself, encrypted: the names riders typed, the ride name, the shared route with its places, regroup stops and check-ins.
