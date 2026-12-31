@@ -29,21 +29,22 @@ li { margin-bottom: .5rem; }
 <p class="name">RideHud</p>
 <h1>Privacy policy</h1>
 <p>This policy explains what the RideHud app for Android phones and Wear OS watches does with your data. Techbuz in India makes RideHud and is responsible for your data. Write to <a href="mailto:support@techbuz.net" rel="noreferrer">support@techbuz.net</a> with any question about privacy.</p>
-<p>Valid from 30 December 2026.</p>
+<p>Valid from 31 December 2026.</p>
 
-<p class="note">In short: RideHud works without an account, and your places, trips and rides stay on your phone. There are no ads and no analytics, and we do not sell data. Online maps, online routes and online search need to know the area you are in.</p>
+<p class="note">In short: RideHud works without an account, and your places, trips and rides stay on your phone. There are no ads and no analytics, and we do not sell data. Online maps, online routes and online search need to know the area you are in. In a group ride with live positions, the riders in it see where you are once you tap Start riding. We cannot read the positions your phone sends them.</p>
 
 <h2>What stays on your phone and watch</h2>
 <p>Saved places, trips, ride history, downloaded maps, themes and settings stay on your phone and your own watch. We never receive them. Turn-by-turn directions with downloaded maps are worked out on the phone.</p>
 <p>If backup is on in Android, Google may keep a copy of the app's data in your Google Account. Your sign-in and your group ride are left out of it.</p>
 
 <h2>How RideHud uses your location</h2>
-<p>RideHud uses your precise location to show where you are, to plan routes and to guide you. It does so while the app is open, and during a ride or a free ride on the watch, also when the screen is off. A notification is there all that time. RideHud does not ask for location in the background.</p>
+<p>RideHud uses your precise location to show where you are, to plan routes, to guide you and, in a group ride with live positions, to show your group where you are. It does so while the app is open, and during a ride or a free ride on the watch, also when the screen is off. During a ride a notification shows it, if you allow notifications and do not swipe it away. RideHud does not ask for location in the background.</p>
 <p>Your location leaves your phone only in these cases:</p>
 <ul>
 <li><strong>Online maps.</strong> Outside the maps you have downloaded, the app loads the map area on your screen from OpenFreeMap. While you ride, that is roughly where you are.</li>
 <li><strong>Online routes.</strong> When you are signed in and a route cannot be planned on the phone, the start, the stops and the destination go through our server to Stadia Maps. The start is often your exact position.</li>
 <li><strong>Online search.</strong> When you are signed in and search online, the words you type and a point on the map go the same way, so that places nearby come first.</li>
+<li><strong>Group rides with live positions.</strong> When you have created or joined such a ride and tapped Start riding, your phone sends your precise position to the riders in your group. It is end-to-end encrypted, so our server passes it on but cannot read it. See "Group rides" below.</li>
 </ul>
 
 <h2>What we receive when you have an account</h2>
@@ -57,7 +58,15 @@ li { margin-bottom: .5rem; }
 </ul>
 
 <h2>Group rides</h2>
-<p>The riders in a group ride see your name, and when you join, start, check in at a stop, arrive or leave. Names, the name of the ride, the route and its stops are end-to-end encrypted: our server passes them on but cannot read them. It knows which accounts are in a ride, their role, when the ride was created and started, and when each rider joins, starts, checks in, arrives or leaves.</p>
+<p>A group ride is for people who have the invite and whom the leader lets in. They see your name, and when you join, start, check in at a stop, arrive or leave. Before the leader lets them in, people with the invite can already see the name of the ride, the name of its leader, the length of the route and whether the ride has started. The leader sees the name of everyone who asks to join.</p>
+<p>A group ride can have live positions. Before you create or join such a ride, RideHud shows you what is shared, with whom and for how long. By creating or joining it you agree. If you do not want to share your position, do not create or join it.</p>
+<ul>
+<li><strong>What is shared with the riders:</strong> your precise position, speed and direction, how far along the route you are, and whether you ride, stand still, are off the route or have no GPS. You see the same of every rider who shares it too.</li>
+<li><strong>When:</strong> from the moment you tap Start riding until you have arrived, you leave, the leader removes you or the ride ends, at most 12 hours after its start. When you arrive, it goes on for 30 seconds, and then until you have stopped. Your phone sends a position about every 10 seconds, or every 30 seconds while you stand still, also when the screen is off. Without GPS it sends your last good position. A sign on the ride screen shows it all that time, and so does a notification if you allow notifications and do not swipe it away.</li>
+<li><strong>How to stop:</strong> tap Leave group in the notification or in the ride, or end your ride. Your phone then stops sending at once, also without a connection. But without a connection our server and the other riders do not know yet that you left. They keep your last position until RideHud is open with a connection again, or the ride ends, and positions sent just before you left may still arrive.</li>
+</ul>
+<p>Names, the name of the ride, the route, its stops and all positions are end-to-end encrypted: our server passes them on, but cannot read them. It keeps the names, the route and the stops until the ride ends, and of the positions only the newest one of each rider. It knows which accounts are in a ride, their role, when the ride was created and started, when each rider joins, starts, checks in, arrives or leaves, and when a phone sends a position. From those times it can tell whether a rider rides or stands still, but not where.</p>
+<p>The other riders are people you ride with, not RideHud. We cannot stop them from remembering or taking a picture of what they see.</p>
 
 <h2>What RideHud does not do</h2>
 <p>RideHud has no ads, no analytics and no crash reporting service. We do not sell your data, and we do not use it to build a profile of you.</p>
@@ -78,7 +87,9 @@ li { margin-bottom: .5rem; }
 <li>The list of free maps and the request counts are deleted together with your account in the app, and in any case one year after your last online request.</li>
 <li>The result of a purchase check is kept for one hour at most. Google Play keeps its own records of purchases.</li>
 <li>A group ride is deleted when it ends, and in any case within 8 days after it was created.</li>
-<li>Searches and routes are not stored on our server.</li>
+<li>Of the live positions our server keeps only the newest one of each rider, encrypted, until it hears that you left, the leader removes you or the ride ends. The phones of the other riders keep your newest position and those of the minute before it, until they hear the same or RideHud is closed there. They never save them. Your own ride history on your phone stays until you delete it.</li>
+<li>Online searches and online routes are not stored on our server.</li>
+<li>Cloudflare runs our server and can keep a recovery copy of what was stored there for up to 30 days after it was deleted. In that copy, too, the names, routes and positions of group rides are encrypted.</li>
 <li>Technical logs are kept for 7 days at most.</li>
 <li>Emails to us are kept as long as we need them to answer and to show that we did.</li>
 </ul>
@@ -89,13 +100,14 @@ li { margin-bottom: .5rem; }
 <h2>Your choices and rights</h2>
 <ul>
 <li>Use RideHud without an account, and download maps so that fewer online maps are loaded.</li>
-<li>Take back the location permission in the Android settings. Navigation then no longer works.</li>
+<li>Take back the location permission in the Android settings. Navigation then no longer works, and no position is sent to a group.</li>
+<li>Leave a group ride at any time.</li>
 <li>Delete your account in the app under Settings, or by email. The page <a href="https://ridehud.techbuz.net/delete-account" rel="noreferrer">Delete your RideHud account</a> explains both.</li>
 <li>Remove what is on your phone and watch by uninstalling RideHud.</li>
 <li>Ask us for a copy of your data, for a correction or for deletion, object to its use, or make a complaint, at support@techbuz.net. We answer within 30 days.</li>
 </ul>
 <p>If you are not happy with our answer, you can complain to the data protection authority of your country. In India this is the Data Protection Board.</p>
-<p>We use account, server and purchase data to give you what you asked for. We use the check of the app, the request counts and the logs because we have a legitimate interest in protecting the server. Android asks for your consent before RideHud can use your location.</p>
+<p>We use account, server and purchase data to give you what you asked for. We use the check of the app, the request counts and the logs because we have a legitimate interest in protecting the server. Android asks for your consent before RideHud can use your location, and before every group ride with live positions RideHud shows what is shared, and you agree by creating or joining the ride. You can take that back at any time by leaving the ride.</p>
 
 <h2>Children</h2>
 <p>RideHud is not made for children. An account is for people aged 18 or older. If a child has made one, write to us and we will delete it.</p>
