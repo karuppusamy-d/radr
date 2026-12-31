@@ -36,6 +36,7 @@ import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.TOWN
+import net.techbuz.ridehud.data.group.json
 import net.techbuz.ridehud.data.group.positionAt
 import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
@@ -422,6 +423,40 @@ class GroupRideViewModelTest {
         nila.model.block(1)
         party.settle()
         assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+        assertEquals("and the key they had before they left is replaced", 1, party.server.rooms.values.single().key)
+        assertEquals(RideMemberState.REMOVED, nila.phone.inRide.riders.single { it.number == 1 }.state)
+    }
+
+    @Test
+    fun `a guest whom the leader's phone has not heard of yet is declined too`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        ravi.model.leave()
+        party.settle()
+        nila.phone.radio.isDeaf = true
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        assertEquals(0, nila.phone.inRide.guests.size)
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+        assertNull(nila.ui.failure)
+    }
+
+    @Test
+    fun `a guest who cancels while they are being blocked is no failure`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        party.server.refuseWith = { request ->
+            if ("\"block\"" in request.text) party.server.rooms.values.single().leave("Ravi", json("number" to 1))
+            null
+        }
+        nila.model.block(1)
+        assertEquals(listOf(setOf(1), null), nila.ui.run { listOf(blocked, failure) })
+        assertEquals(0, nila.phone.inRide.guests.size)
     }
 
     @Test

@@ -376,20 +376,28 @@ internal class GroupRideRepository(
         val answer = commanding { place -> sendBlock(place, number) { now = it } }
         if (answer is RideResult.Failed) return@inApp answer
         val isLeader = model.value.live?.ride?.role == RideRole.LEADER
-        RideResult.Done(Blocked(setOfNotNull(number, now), if (isLeader) part(now ?: number) else null))
+        RideResult.Done(Blocked(setOfNotNull(number, now), if (isLeader) part(number, now) else null))
     }
 
-    private suspend fun part(number: Int): RideFailure? {
-        val live = model.value.live ?: return null
-        if (live.guests.any { it.number == number }) {
-            val why = (decline(number) as? RideResult.Failed)?.why
-            // They have taken their request back.
-            return why.takeUnless { it is RideFailure.WrongMemberState && it.state != RideMemberState.JOINED }
+    // Somebody who left and came back has two numbers.
+    private suspend fun part(old: Int, now: Int?): RideFailure? {
+        if (now != null && now != old) {
+            val wasRider = memberState(now) != null
+            val why = part(now)
+            // Without the removal of a rider the key of the ride is still the one they had before they left.
+            if (why != null || wasRider) return why
         }
-        val state = live.ride.members.firstOrNull { it.number == number }?.state
-        if (state == RideMemberState.REMOVED || state == RideMemberState.DECLINED) return null
-        return (remove(number) as? RideResult.Failed)?.why
+        return part(old)
     }
+
+    // A number without a state is a guest, also one this phone has not heard of yet, because riders are let in from here.
+    private suspend fun part(number: Int): RideFailure? = when (memberState(number)) {
+        null -> (decline(number) as? RideResult.Failed)?.why.takeUnless { it is RideFailure.WrongMemberState && it.state?.isInRide != true }
+        RideMemberState.REMOVED, RideMemberState.DECLINED -> null
+        else -> (remove(number) as? RideResult.Failed)?.why
+    }
+
+    private fun memberState(number: Int): RideMemberState? = model.value.live?.ride?.members?.firstOrNull { it.number == number }?.state
 
     private suspend fun sendBlock(place: Bytes, number: Int, onNumber: (Int?) -> Unit): RideFailure? {
         whyStuck(place)?.let { return it }

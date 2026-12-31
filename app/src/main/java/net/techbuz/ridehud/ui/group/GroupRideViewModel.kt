@@ -42,7 +42,6 @@ import net.techbuz.ridehud.data.group.MAX_OFF_LINE_METERS
 import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.group.RideFailure
-import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePlan
 import net.techbuz.ridehud.data.group.RideResult
 import net.techbuz.ridehud.data.group.SharedRoute
