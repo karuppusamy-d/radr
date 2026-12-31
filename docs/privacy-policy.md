@@ -22,6 +22,7 @@ The [table of what is deleted](account-deletion.md#on-the-backend) and the [acco
 | OpenStreetMap or OpenTopoMap, when the rider chooses them | `CURATED_TILE_SERVER_PRESETS` in `data/settings/MapLayerModels.kt` |
 | Routes and searches go to Stadia Maps without anything that names the rider | `backend/worker/src/handlers/stadia.ts` |
 | Claimed maps and request counts, under a hash of the account ID | `backend/worker/src/subject-quota.ts` |
+| Blocked accounts, under a hash of the account ID | [Blocking](group-rides-server.md#blocking) |
 | Logs without searches, places or positions | `backend/worker/src/privacy.ts`, and `observability` in `wrangler.staging.json` and `wrangler.toml`: [Cloudflare stores the address of every request](backend-proxy.md#what-cloudflare-stores) unless it is told not to |
 | Logs are kept for 7 days at most | The [longest time of Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). Do not send logs anywhere else |
 | A purchase check is kept for an hour at most | `ENTITLEMENT_CACHE_TTL_SECONDS` in `backend/worker/src/billing.ts` |
@@ -43,7 +44,7 @@ These are the answers in Play Console. Everything is encrypted in transit, nothi
 | User IDs | No | Optional | App functionality, account management |
 | Purchase history | No | Optional | App functionality |
 | In-app search history | No | Optional | App functionality |
-| Other actions (claimed maps, request counts, membership, role and times in a group ride) | No | Optional | App functionality |
+| Other actions (claimed maps, request counts, membership, role and times in a group ride, blocked accounts) | No | Optional | App functionality |
 | Device or other IDs (Play Integrity) | No | Optional | Fraud prevention, security and compliance |
 
 Google, Cloudflare and Stadia Maps work on our behalf, which the form does not count as sharing. Content of group rides is end-to-end encrypted, which it does not count as collected.
@@ -56,6 +57,7 @@ Live positions change none of these answers. [Google](https://support.google.com
 |---|---|---|
 | Content ratings: shares the current and precise location with other users | Yes | No |
 | Content ratings: user content sharing (names and the ride name) | Yes | Yes |
+| Content ratings: users can report a user or content, and can block a user | Yes, from the first build that has both | The same |
 | Location permissions | Navigation and live tracking | The same |
 | Foreground service, type location | Navigation and user-initiated location sharing, with a video of each | Navigation, with a video |
 

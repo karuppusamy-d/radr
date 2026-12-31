@@ -69,7 +69,7 @@ class LivePageTest(unittest.TestCase):
                 self.assertIn(message, problems[0])
 
     def test_the_other_pages_are_checked_too(self):
-        self.assertEqual({"/delete-account", "/privacy"}, set(self.other_pages))
+        self.assertEqual({"/delete-account", "/privacy", "/terms"}, set(self.other_pages))
         for path, right in list(self.other_pages.items()):
             with self.subTest(path):
                 self.other_pages[path] = (404, {}, b"")

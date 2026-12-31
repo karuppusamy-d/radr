@@ -37,7 +37,7 @@ describe("the invite page", () => {
     }
   });
 
-  it.each(["delete-account", "privacy"])("serves the page %s the same way", async (name) => {
+  it.each(["delete-account", "privacy", "terms"])("serves the page %s the same way", async (name) => {
     const response = await get(`/${name}`);
     expect([response.status, await response.text()]).toEqual([200, read(`web/${name}/index.html`)]);
     expect(response.headers.get("content-security-policy")).toMatch(/^default-src 'none'; style-src 'sha256-[^']+'.*; frame-ancestors 'none'$/);
@@ -62,7 +62,7 @@ describe("the invite page", () => {
   });
 
   it("has nothing else and only answers reads", async () => {
-    for (const path of ["/", "/j", "/index.html", "/.well-known/assetlinks.template.json", "/v1/rides", "/delete-account/", "/privacy/"]) expect((await get(path)).status).toBe(404);
+    for (const path of ["/", "/j", "/index.html", "/.well-known/assetlinks.template.json", "/v1/rides", "/delete-account/", "/privacy/", "/terms/"]) expect((await get(path)).status).toBe(404);
     const head = await get("/j/1A", { method: "HEAD" });
     expect([head.status, await head.text(), head.headers.get("content-type")]).toEqual([200, "", "text/html; charset=utf-8"]);
     const post = await get("/j/1A", { method: "POST" });
