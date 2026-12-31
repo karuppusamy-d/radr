@@ -60,5 +60,6 @@ Live positions change none of these answers. [Google](https://support.google.com
 | Content ratings: users can report a user or content, and can block a user | Yes, from the first build that has both | The same |
 | Location permissions | Navigation and live tracking | The same |
 | Foreground service, type location | Navigation and user-initiated location sharing, with a video of each | Navigation, with a video |
+| Foreground service, type data sync (watch) | Network processing, Other, with a video of live directions on the watch | The same |
 
-The names of the uses come from Google's pages on [precise location](https://support.google.com/googleplay/android-developer/answer/17033915) and [foreground services](https://support.google.com/googleplay/android-developer/answer/13392821).
+The names of the uses come from Google's pages on [precise location](https://support.google.com/googleplay/android-developer/answer/17033915) and [foreground services](https://support.google.com/googleplay/android-developer/answer/13392821). The form in Play Console words some of them differently, for example "Network processing" where the page says "Network transfer".

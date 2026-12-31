@@ -264,7 +264,7 @@ See `docs/play-store-release.md`.
 - [ ] Deploy the page with `/privacy`, enter `https://ridehud.techbuz.net/privacy` in Play Console, and submit the Data safety form, which is saved as a draft (`docs/privacy-policy.md`).
 - [ ] Deploy the backend to staging again before the privacy policy goes live, so that Cloudflare stops storing the addresses of requests (`observability` in `backend/worker/wrangler.staging.json`). Then make one online search that works and one that fails, and look in Workers Logs that no entry shows their words or position.
 - [ ] Before the closed test: build `0.1.1-rc.2`, deploy the backend to staging, and check that the account for Google's reviewers has Pro on a phone whose Play account has not bought it. Before the public release: create the same account in the production Firebase project and set `REVIEW_ACCOUNTS` there (`docs/play-store-release.md`).
-- [ ] Declare the location foreground service, with its video, in Play Console.
+- [x] Declare the location foreground service, with its video, in Play Console. Submitted on 2026-12-31, together with the data sync service of the watch (`docs/privacy-policy.md`, "Other forms that depend on group rides").
 - [ ] Run the closed test Google requires before production: at least 12 testers, opted in for 14 days in a row. Internal testing does not count.
 - [ ] Deploy the production backend and build the public release with the production backend URL and Firebase values, never by promoting a staging bundle. `api.ridehud.techbuz.net` did not resolve on 2026-12-29.
 - [ ] Make the 1024 x 500 feature graphic and the phone and watch screenshots, and update the listing text to the RideHud name.
