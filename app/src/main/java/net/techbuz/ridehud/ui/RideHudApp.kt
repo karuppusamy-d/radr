@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
+import net.techbuz.ridehud.data.account.FirebaseAuthRestClient
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.SharedTrip
@@ -96,6 +97,8 @@ import net.techbuz.ridehud.ui.explore.RideCommands
 import net.techbuz.ridehud.ui.explore.ShareActions
 import net.techbuz.ridehud.ui.explore.SharedRequest
 import net.techbuz.ridehud.ui.explore.TripCommands
+import net.techbuz.ridehud.ui.group.BlockedRidersRow
+import net.techbuz.ridehud.ui.group.BlockedRidersSheet
 import net.techbuz.ridehud.ui.group.GroupErrand
 import net.techbuz.ridehud.ui.group.GroupPhone
 import net.techbuz.ridehud.ui.group.GroupRideScreens
@@ -985,6 +988,7 @@ fun RideHudApp(
                                         onAutoSync = library::setAutoSync,
                                         onScope = library::setScope,
                                     ),
+                                    groupContent = { if (groupUi.isAvailable) BlockedRidersRow(group::openBlockedRiders) },
                                 )
                             },
                             offlineMapsContent = {
@@ -1125,6 +1129,9 @@ fun RideHudApp(
                     app.planRouteTo(it.point, it.label.ifBlank { null }, startNow = true)
                 },
                 onLeaveAndEndRide = { group.leaveAndEndDirections(app::stopRide) },
+                onReport = { reference, name ->
+                    if (!reportRider(context, name, reference)) app.notify(resources.getString(R.string.group_report_no_mail, FirebaseAuthRestClient.SUPPORT_EMAIL))
+                },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
                 onAllowLocation = ::requestLocationPermission,
             ),
@@ -1163,6 +1170,9 @@ fun RideHudApp(
             snackbar = { SnackbarHost(snackbar) },
         )
     }
+
+    val blockedRiders by group.blockedRiders.collectAsStateWithLifecycle()
+    blockedRiders?.let { BlockedRidersSheet(it, group::unblock, group::openBlockedRiders, group::closeBlockedRiders) }
 
     if (shareChecks != null) {
         IncomingLocationHandler(

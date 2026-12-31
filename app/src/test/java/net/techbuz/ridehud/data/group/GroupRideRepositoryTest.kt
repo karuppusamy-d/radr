@@ -2296,4 +2296,76 @@ class GroupRideRepositoryTest {
         ravi.socket.receive(changed(hello, "members" to members.reversed()))
         assertEquals(listOf(0, 1, 2), ravi.inRide.riders.map { it.number })
     }
+
+    // Blocking
+
+    private suspend fun TestPhone.names() = (rides.blocks() as RideResult.Done).value.map { it.name }
+
+    @Test
+    fun aBlockedRiderKeepsTheNameOnThisPhoneOnly() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        ravi.rides.block(2).isDone()
+        party.later(MINUTE)
+        ravi.rides.block(0).isDone()
+        assertEquals("the newest first", listOf("Nila", "Meera"), ravi.names())
+        assertEquals("nobody else has the list", emptyList<String?>(), meera.names() + nila.names())
+        for (sent in server.received.filter { "block" in it.text }) assertFalse(sent.text, "Meera" in sent.text || "Nila" in sent.text)
+        ravi.rides.leave()
+        party.settle()
+        ravi.restart()
+        assertEquals("also after the ride and a restart", listOf("Nila", "Meera"), ravi.names())
+        val otherPhone = party.phone("Ravi's tablet", account = "Ravi")
+        assertEquals("the server has no names", listOf(null, null), otherPhone.names())
+        val id = (ravi.rides.blocks() as RideResult.Done).value.first().id
+        ravi.rides.unblock(id).isDone()
+        assertEquals(listOf("Meera"), ravi.names())
+        assertEquals(listOf("Meera"), ravi.store().loadBlocked().map { it.name })
+    }
+
+    @Test
+    fun theNameIsKeptWhenTheAnswerToABlockIsLost() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.radio.losesAnswerTo = { it.startsWith("POST /members") }
+        assertTrue(nila.rides.block(1) is RideResult.Failed)
+        nila.radio.losesAnswerTo = { false }
+        assertEquals(listOf("Ravi"), nila.names())
+    }
+
+    @Test
+    fun namesOfBlocksThatAreGoneAreDeletedButNotThoseOfAnotherAccount() = rideTest {
+        nila.lead()
+        nila.letIn(ravi, meera)
+        server.refuseWith = { request -> FakeRideServer.Refused(409, "BLOCK_LIMIT").takeIf { "block" in request.text } }
+        assertEquals(RideFailure.BlockLimit, (nila.rides.block(1) as RideResult.Failed).why)
+        server.refuseWith = null
+        nila.rides.block(2).isDone()
+        nila.store().saveBlocked(nila.store().loadBlocked() + BlockedName("x", "somebody else", "Joel"))
+        assertEquals(listOf("Meera"), nila.names())
+        assertEquals("the block of Ravi was refused", listOf("Meera", "Joel"), nila.store().loadBlocked().map { it.name })
+    }
+
+    @Test
+    fun aDeletedAccountLeavesNoNames() = rideTest {
+        nila.lead()
+        nila.letIn(ravi)
+        nila.rides.block(1).isDone()
+        nila.rides.forgetBlockedNames()
+        assertEquals(emptyList<BlockedName>(), nila.store().loadBlocked())
+    }
+
+    @Test
+    fun theBlocksNeedAnAccount() = rideTest {
+        nila.signIn(null)
+        assertEquals(RideFailure.SignInAgain, (nila.rides.blocks() as RideResult.Failed).why)
+        assertEquals(RideFailure.SignInAgain, (nila.rides.unblock("a") as RideResult.Failed).why)
+        assertEquals(emptyList<Any>(), server.received)
+    }
+
+    @Test
+    fun aReportNamesTheRideOfTheServer() = rideTest {
+        nila.lead()
+        assertEquals(room.id, nila.inRide.rideId)
+    }
 }

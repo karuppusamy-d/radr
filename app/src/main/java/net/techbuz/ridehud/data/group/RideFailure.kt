@@ -82,6 +82,14 @@ internal sealed interface RideFailure {
 
     data object NameNotAllowed : RideFailure
 
+    // Somebody this account has blocked is in the ride.
+    data object HasBlocked : RideFailure
+
+    // The guest and one of the riders are apart. The server does not say who has blocked whom.
+    data object RiderBlocked : RideFailure
+
+    data object BlockLimit : RideFailure
+
     // The phone could not store the ride, so nothing was sent.
     data object StorageFailed : RideFailure
 

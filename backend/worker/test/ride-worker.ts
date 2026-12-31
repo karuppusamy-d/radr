@@ -25,6 +25,11 @@ export class SubjectQuota extends ProductionSubjectQuota {
     this.ctx.storage.kv.put("regions", {});
   }
 
+  // One place left in the list of blocked riders.
+  seedBlocks() {
+    for (let i = 0; i < 199; i++) this.ctx.storage.kv.put(`blocked:${i}`, { id: String(i), atMs: 0 });
+  }
+
   async runAlarm() {
     await this.ctx.storage.deleteAlarm();
     await this.alarm();
@@ -106,6 +111,7 @@ export default {
     if (command === "crash") await env.RIDE_ROOM.getByName(value!).crashBetweenDeletions();
     if (command === "quota") return Response.json(await env.SUBJECT_QUOTA.getByName(value!).inspect());
     if (command === "quota-old") await env.SUBJECT_QUOTA.getByName(value!).seedOld();
+    if (command === "quota-blocks") await env.SUBJECT_QUOTA.getByName(value!).seedBlocks();
     if (command === "quota-alarm") await env.SUBJECT_QUOTA.getByName(value!).runAlarm();
     if (command === "quota-erase") await env.SUBJECT_QUOTA.getByName(value!).erase();
     return Response.json(null);

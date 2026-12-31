@@ -165,6 +165,21 @@ class RideServerClientTest {
     }
 
     @Test
+    fun blocksBelongToTheAccountAndNotToARide() = runBlocking {
+        val id = RideId.random().text
+        answer(200, """{"blocks":[{"id":"$id","atMs":5,"later":1}]}""")
+        val block = (client().blocks() as RideResult.Done).value.blocks.single()
+        assertEquals(id to 5L, block.id to block.atMs)
+        answer(204)
+        client().unblock(id).isDone()
+        assertEquals(listOf("GET /v1/blocks", "DELETE /v1/blocks/$id"), List(2) { server.takeRequest().let { "${it.method} ${it.target}" } })
+        for ((code, why) in mapOf("RIDE_HAS_BLOCKED" to RideFailure.HasBlocked, "RIDER_BLOCKED" to RideFailure.RiderBlocked, "BLOCK_LIMIT" to RideFailure.BlockLimit)) {
+            answer(409, error(code))
+            assertEquals(why, (client().preview(invite) as RideResult.Failed).why)
+        }
+    }
+
+    @Test
     fun aRefusedConnectionSaysWhy() = runBlocking {
         answer(403, error("RIDE_REMOVED"))
         assertEquals(RideFailure.Removed, (connect() as ConnectionEnd.Refused).why)

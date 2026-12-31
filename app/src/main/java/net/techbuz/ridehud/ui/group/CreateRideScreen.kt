@@ -63,11 +63,12 @@ internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: Gr
             RidePlan.TooLong -> ChangeTrip(R.string.group_plan_too_long, actions)
             is RidePlan.NotPlanned -> WhatIsMissing(plan.plan, draft.meetingPoint, phone, actions)
         }
-        Consent(isLeader = true, draft.showsPositions, draft.isAdult, actions.onAdult, !draft.isCreating)
+        Consent(isLeader = true, draft.showsPositions, draft.isAdult, draft.terms, !draft.isCreating, actions)
         draft.failure?.let { RefusedNote(it, phone, actions) }
         if (draft.isCreating) {
             GroupProgress(stringResource(R.string.group_creating))
         } else {
+            AgreesByButton(isLeader = true, draft.showsPositions)
             SheetButton(stringResource(R.string.group_create), null, actions.onCreate, Modifier.fillMaxWidth(), enabled = draft.canCreate)
         }
     }

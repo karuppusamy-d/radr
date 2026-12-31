@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">위치 공유 켜짐, 연결 없음</string>
     <string name="group_live_consent_what">이름, 위치, 속도, 진행 방향과 참가, 출발, 체크인, 도착, 나가기 시각입니다. 똑같이 공유하는 라이더의 정보는 나에게도 보입니다.</string>
     <string name="group_live_consent_time">그룹과 함께 달리는 동안만</string>
-    <string name="group_live_consent_time_body">\'라이딩 시작\'을 탭하면 공유가 시작됩니다. 도착하거나, 나가거나, 라이드가 종료되면(시작 후 늦어도 12시간) 공유가 끝납니다. 라이드는 종료되면 삭제됩니다.</string>
+    <string name="group_live_consent_time_body">\'라이딩 시작\'을 탭하면 공유가 시작됩니다. 도착해서 멈춘 뒤 잠시 후, 나가거나, 라이드가 종료되면(시작 후 늦어도 12시간) 공유가 끝납니다. 라이드는 종료되면 삭제됩니다.</string>
     <string name="group_live_consent_server">RideHud는 내 위치를 읽을 수 없습니다</string>
     <string name="group_live_consent_server_body">위치는 내 휴대폰에서 암호화되고 이 라이드 참가자의 휴대폰에서 열립니다. 서버는 위치는 물론 이름, 라이드 이름, 경로도 읽을 수 없습니다. 어떤 계정이 참가했고 언제 출발하고 체크인하고 도착했는지, 휴대폰이 언제 위치를 보냈는지는 알 수 있습니다. 라이더마다 가장 최근 위치만 암호화된 채로 보관합니다. 서버에 이동 기록은 남지 않습니다.</string>
     <string name="group_live_ahead">%1$s 앞</string>
@@ -316,4 +316,33 @@
     <plurals name="group_sharing_with">
         <item quantity="other">%1$d명과 위치 공유 중</item>
     </plurals>
+    <string name="group_terms_read">이용약관</string>
+    <string name="group_terms_accept">이용약관에 동의합니다</string>
+    <string name="group_live_agree_create">이 라이드를 만들면 라이드에 참가한 라이더에게 내 실시간 위치를 공유하는 데 동의하게 됩니다.</string>
+    <string name="group_live_agree_join">참가를 요청하면 이 라이드의 라이더에게 내 실시간 위치를 공유하는 데 동의하게 됩니다.</string>
+    <string name="group_report">라이더 신고</string>
+    <string name="group_report_body">RideHud 지원팀에 보낼 이메일을 엽니다. 상대방에게는 알리지 않습니다.</string>
+    <string name="group_report_first">이 라이더를 신고하려면 먼저 신고하세요. 그 후에는 목록에 표시되지 않습니다.</string>
+    <string name="group_report_mail">무슨 일이 있었나요?\n\n\n\n라이더: %1$s\n이 줄은 지우지 마세요: %2$s</string>
+    <string name="group_report_no_mail">이메일 앱이 없습니다. %1$s(으)로 보내 주세요.</string>
+    <string name="group_block">라이더 차단</string>
+    <string name="group_block_short">앞으로 같은 그룹 라이드에 참가하지 않습니다</string>
+    <string name="group_block_title">%1$s님을 차단할까요?</string>
+    <string name="group_block_body">앞으로 서로의 그룹 라이드에 참가할 수 없습니다. RideHud는 차단한 사실을 상대방에게 알리지 않습니다. 설정의 계정 페이지에서 해제할 수 있습니다.</string>
+    <string name="group_block_body_leader">이 라이더는 이 라이드에서도 내보내집니다.</string>
+    <string name="group_block_body_guest">참가 요청도 거절됩니다.</string>
+    <string name="group_block_body_rider">이 라이드에서는 둘 중 한 명이 나갈 때까지 서로 볼 수 있습니다.</string>
+    <string name="group_blocked_note">%1$s님을 차단했습니다.</string>
+    <string name="group_blocked_title">차단한 라이더</string>
+    <string name="group_blocked_body">같은 그룹 라이드에 참가하지 않습니다</string>
+    <string name="group_blocked_loading">목록을 가져오는 중</string>
+    <string name="group_blocked_none">차단한 사람이 없습니다.</string>
+    <string name="group_blocked_unnamed">이름 없는 라이더</string>
+    <string name="group_blocked_on">차단한 시각: %1$s</string>
+    <string name="group_unblock">차단 해제</string>
+    <string name="group_unblock_title">%1$s님의 차단을 해제할까요?</string>
+    <string name="group_unblock_body">다시 같은 그룹 라이드에 참가할 수 있습니다. 이 라이더는 함께 라이드에 있을 때만 다시 차단할 수 있습니다.</string>
+    <string name="group_fail_has_blocked">이 라이드에 내가 차단한 사람이 있습니다. 참가하려면 먼저 계정 페이지에서 차단을 해제하세요.</string>
+    <string name="group_fail_rider_blocked">이 게스트는 참가 중인 라이더 중 한 명과 같은 라이드에 있을 수 없습니다. 요청을 거절할 수만 있습니다.</string>
+    <string name="group_fail_block_limit">차단할 수 있는 최대 인원에 도달했습니다. 먼저 계정 페이지에서 다른 사람의 차단을 해제하세요.</string>
 </resources>

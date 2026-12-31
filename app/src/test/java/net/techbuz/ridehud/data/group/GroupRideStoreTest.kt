@@ -330,6 +330,18 @@ class GroupRideStoreTest {
     }
 
     @Test
+    fun theNamesOfBlockedRidersStayAfterTheRide() = runTest {
+        val names = listOf(BlockedName("a", "me", "Ravi"))
+        assertTrue(store().saveBlocked(names))
+        store().save(riding)
+        assertTrue(store().delete())
+        assertEquals(names, store().loadBlocked())
+        assertEquals(listOf(GroupRideStore.BLOCKED_FILE), dir.list()?.toList())
+        assertTrue(store().saveBlocked(emptyList()))
+        assertEquals(emptyList<BlockedName>(), store().loadBlocked())
+    }
+
+    @Test
     fun deleteRemovesTheFilesEvenWhenTheKeystoreFails() = runTest {
         store().save(riding)
         keystore.failure = ProviderException()

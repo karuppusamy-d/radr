@@ -108,6 +108,8 @@ import net.techbuz.ridehud.ui.explore.TripCard
 import net.techbuz.ridehud.ui.explore.TripDraft
 import net.techbuz.ridehud.ui.explore.TripSummary
 import net.techbuz.ridehud.ui.explore.WhereAmISheet
+import net.techbuz.ridehud.ui.group.BlockedRidersRow
+import net.techbuz.ridehud.ui.group.BlockedRidersSheet
 import net.techbuz.ridehud.ui.group.GroupActions
 import net.techbuz.ridehud.ui.group.GroupLine
 import net.techbuz.ridehud.ui.group.GroupLineCard
@@ -174,6 +176,7 @@ import java.io.File
 import net.techbuz.ridehud.ui.group.GroupSeen
 import net.techbuz.ridehud.ui.group.RiderFacts
 import net.techbuz.ridehud.ui.group.RiderMapPage
+import net.techbuz.ridehud.ui.group.SafetyActions
 
 // Robolectric never settles on a text field inside a dialog, so those few screens are checked on a device only.
 internal class Screen(val name: String, val deviceOnly: Boolean = false, val content: @Composable () -> Unit)
@@ -241,7 +244,7 @@ private fun Settings(sub: SettingsSub?, settings: RideHudSettings = RideHudSetti
 
 @Composable
 private fun Account(account: AccountState, verification: PendingEmailVerification? = null, reset: PasswordResetUiState = PasswordResetUiState()) = Settings(SettingsSub.ACCOUNT) {
-    AccountScreen(account, verification, reset, SyncScope.entries.associateWith { "3" }, null, true, false, accountActions)
+    AccountScreen(account, verification, reset, SyncScope.entries.associateWith { "3" }, null, true, false, accountActions, groupContent = { BlockedRidersRow {} })
 }
 
 @Composable
@@ -470,6 +473,8 @@ internal val SCREENS: List<Screen> = buildList {
 
     for ((name, sample) in GroupSamples.screens) screen("group: $name") { GroupRideScreens(sample.first, sample.second, GroupActions(), seen = { GroupSamples.seen[name] ?: GroupSeen() }) }
     for (rider in listOf(GroupSamples.quiet, GroupSamples.lost, GroupSamples.underARoof, GroupSamples.lost.copy(gap = GroupSamples.away.gap, isOnRoute = false))) screen("group: details ${rider.freshness} ${rider.gap}") { RiderFacts(rider, UnitSystem.METRIC) {} }
+    for (isBlocked in listOf(false, true)) screen("group: report and block, blocked=$isBlocked") { SafetyActions(isBlocked, isBusy = false, {}, {}) {} }
+    for ((name, list) in GroupSamples.blockedLists) screen("group: blocked $name") { BlockedRidersSheet(list, {}, {}) {} }
     screen("group: last place") { RiderMapPage("Ravi", GroupSamples.quiet, GroupSamples.shared, GroupSamples.phone, PaddingValues(), { _, _, _ -> }) {} }
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
     GroupSamples.lines.forEachIndexed { i, line -> for (units in listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)) screen("group: line $i $units") { GroupLineCard(line, units) } }

@@ -42,6 +42,14 @@ internal class Invitation(val invite: RideInvite, val preview: RidePreview, val 
     override fun toString(): String = "Invitation"
 }
 
+// What a block did in this ride. [numbers] are the rows of the rider, and [notParted] is why a leader still has them in the ride.
+internal class Blocked(val numbers: Set<Int>, val notParted: RideFailure?)
+
+// Somebody this account has blocked. The name is null when another phone did it.
+internal class BlockedRider(val id: String, val name: String?, val atMs: Long) {
+    override fun toString(): String = "BlockedRider"
+}
+
 // The route as the group will get it, for the leader to look at before anything is sent.
 internal class PlannedRide(val shared: SharedRoute, val packed: ByteArray, val usesBasicRouter: Boolean = false) {
     override fun toString(): String = "PlannedRide"
@@ -361,6 +369,78 @@ internal class GroupRideRepository(
         put(live, changed)
     }
 
+    // The two are no longer let into the same ride. In this one only a leader can part them, so that follows here, also when the page is closed by then.
+    // Needs a connection, because only the server knows the account behind a number.
+    suspend fun block(number: Int): RideResult<Blocked> = inApp {
+        var now: Int? = null
+        val answer = commanding { place -> sendBlock(place, number) { now = it } }
+        if (answer is RideResult.Failed) return@inApp answer
+        val isLeader = model.value.live?.ride?.role == RideRole.LEADER
+        RideResult.Done(Blocked(setOfNotNull(number, now), if (isLeader) part(number, now) else null))
+    }
+
+    // Somebody who left and came back has two numbers.
+    private suspend fun part(old: Int, now: Int?): RideFailure? {
+        if (now != null && now != old) {
+            val wasRider = memberState(now) != null
+            val why = part(now)
+            // Without the removal of a rider the key of the ride is still the one they had before they left.
+            if (why != null || wasRider) return why
+        }
+        return part(old)
+    }
+
+    // A number without a state is a guest, also one this phone has not heard of yet, because riders are let in from here.
+    private suspend fun part(number: Int): RideFailure? = when (memberState(number)) {
+        null -> (decline(number) as? RideResult.Failed)?.why.takeUnless { it is RideFailure.WrongMemberState && it.state?.isInRide != true }
+        RideMemberState.REMOVED, RideMemberState.DECLINED -> null
+        else -> (remove(number) as? RideResult.Failed)?.why
+    }
+
+    private fun memberState(number: Int): RideMemberState? = model.value.live?.ride?.members?.firstOrNull { it.number == number }?.state
+
+    private suspend fun sendBlock(place: Bytes, number: Int, onNumber: (Int?) -> Unit): RideFailure? {
+        whyStuck(place)?.let { return it }
+        val live = liveAt(place) ?: return RideFailure.NoRide
+        val name = live.guests.firstOrNull { it.number == number }?.request?.name ?: live.ride.roster?.riders?.firstOrNull { it.number == number }?.name
+        val id = RideId.random().text
+        // First, because without an answer the server may still have done it.
+        if (name != null) locked { store.saveBlocked(store.loadBlocked() + BlockedName(id, live.ride.account, name)) }
+        return when (val answer = ask { it.block(live.ride.id, number, id) }) {
+            is RideResult.Done -> null.also { onNumber(answer.value.number) }
+            is RideResult.Failed -> answer.why.also { why -> endingFor(why, live.ride)?.let { finish(place, it) } }
+        }
+    }
+
+    // Everybody this account has blocked, the newest first.
+    suspend fun blocks(): RideResult<List<BlockedRider>> = asAccount { account ->
+        when (val answer = ask { it.blocks() }) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                val blocks = answer.value.blocks
+                val ids = blocks.mapTo(HashSet()) { it.id }
+                val names = locked {
+                    val stored = store.loadBlocked()
+                    // Taken back on another phone, or never done.
+                    val kept = stored.filter { it.account != account || it.id in ids }
+                    if (kept.size < stored.size) store.saveBlocked(kept)
+                    kept.associate { it.id to it.name }
+                }
+                RideResult.Done(blocks.map { BlockedRider(it.id, names[it.id], it.atMs) })
+            }
+        }
+    }
+
+    suspend fun unblock(id: String): RideResult<Unit> = asAccount {
+        when (val answer = ask { it.unblock(id) }) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                locked { store.saveBlocked(store.loadBlocked().filter { it.id != id }) }
+                done
+            }
+        }
+    }
+
     // Leaves the ride or cancels a request, at once and also without a signal. The server hears of it when it can.
     suspend fun leave() {
         positions.end()
@@ -555,6 +635,15 @@ internal class GroupRideRepository(
 
     private suspend fun owned(whyNot: suspend () -> RideFailure?, work: suspend () -> RideFailure?): RideResult<Unit> =
         inApp { whyNot() ?: sending.withLock { work() } }?.let { RideResult.Failed(it) } ?: done
+
+    // After an account was deleted. For every account, because by now nobody can say which one it was.
+    suspend fun forgetBlockedNames() = inApp { locked { store.saveBlocked(emptyList()) } }
+
+    // Without a ride. In line with the commands, so that a list cannot miss a block that is just being made.
+    private suspend fun <T> asAccount(work: suspend (account: String) -> RideResult<T>): RideResult<T> = inApp {
+        whyNotReady()?.let { return@inApp RideResult.Failed(it) }
+        sending.withLock { model.value.account?.takeIf { it.hasSession }?.let { work(it.subject) } ?: RideResult.Failed(RideFailure.SignInAgain) }
+    }
 
     private suspend fun starting(
         again: suspend (GroupRide) -> RideFailure? = { RideFailure.InAnotherRide },

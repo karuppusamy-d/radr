@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">Condivisione della posizione attiva, nessuna connessione</string>
     <string name="group_live_consent_what">Il tuo nome, la tua posizione, la velocità e la direzione, e quando ti unisci, parti, ti segnali, arrivi o lasci il giro. Tu vedi lo stesso di chi condivide a sua volta.</string>
     <string name="group_live_consent_time">Solo mentre viaggi con il gruppo</string>
-    <string name="group_live_consent_time_body">La condivisione inizia quando tocchi Parti. Finisce quando arrivi, quando lasci il giro o quando il giro termina, al massimo 12 ore dopo la partenza. Un giro viene eliminato quando termina.</string>
+    <string name="group_live_consent_time_body">La condivisione inizia quando tocchi Parti. Finisce poco dopo il tuo arrivo, quando ti sei fermato, oppure quando lasci il giro o il giro termina, al massimo 12 ore dopo la partenza. Un giro viene eliminato quando termina.</string>
     <string name="group_live_consent_server">RideHud non può leggere la tua posizione</string>
     <string name="group_live_consent_server_body">Viene crittografata sul tuo telefono e aperta sui telefoni dei partecipanti a questo giro. Il server non può leggerla, e nemmeno i nomi, il nome del giro o il percorso. Sa quali account partecipano, quando partono, si segnalano e arrivano, e quando un telefono invia la posizione. Conserva solo la più recente di ciascuno, sempre crittografata. Il server non conserva alcun tracciato.</string>
     <string name="group_live_ahead">%1$s più avanti</string>
@@ -328,4 +328,33 @@
         <item quantity="many">Posizione condivisa con %1$d partecipanti</item>
         <item quantity="other">Posizione condivisa con %1$d partecipanti</item>
     </plurals>
+    <string name="group_terms_read">Condizioni d\'uso</string>
+    <string name="group_terms_accept">Accetto le condizioni d\'uso</string>
+    <string name="group_live_agree_create">Creando questo giro, accetti di condividere la tua posizione in tempo reale con chi vi partecipa.</string>
+    <string name="group_live_agree_join">Chiedendo di partecipare, accetti di condividere la tua posizione in tempo reale con chi partecipa a questo giro.</string>
+    <string name="group_report">Segnala questa persona</string>
+    <string name="group_report_body">Apre un\'email all\'assistenza RideHud. La persona non ne viene informata.</string>
+    <string name="group_report_first">Se vuoi segnalare questa persona, fallo prima. Dopo non sarà più nel tuo elenco.</string>
+    <string name="group_report_mail">Che cosa è successo?\n\n\n\nPersona: %1$s\nNon cancellare questa riga: %2$s</string>
+    <string name="group_report_no_mail">Nessuna app di posta trovata. Scrivi a %1$s.</string>
+    <string name="group_block">Blocca questa persona</string>
+    <string name="group_block_short">Non condividerete più giri di gruppo</string>
+    <string name="group_block_title">Bloccare %1$s?</string>
+    <string name="group_block_body">Non potrete più partecipare l\'uno ai giri di gruppo dell\'altro. RideHud non informa questa persona del blocco. Puoi annullarlo nelle impostazioni, nella pagina del tuo account.</string>
+    <string name="group_block_body_leader">Questa persona viene anche rimossa da questo giro.</string>
+    <string name="group_block_body_guest">Viene anche rifiutata la richiesta di partecipare.</string>
+    <string name="group_block_body_rider">In questo giro vi vedete ancora finché uno dei due non lo lascia.</string>
+    <string name="group_blocked_note">Hai bloccato %1$s.</string>
+    <string name="group_blocked_title">Persone bloccate</string>
+    <string name="group_blocked_body">Non condividi giri di gruppo con loro</string>
+    <string name="group_blocked_loading">Caricamento dell\'elenco</string>
+    <string name="group_blocked_none">Non hai bloccato nessuno.</string>
+    <string name="group_blocked_unnamed">Persona senza nome</string>
+    <string name="group_blocked_on">Blocco: %1$s</string>
+    <string name="group_unblock">Sblocca</string>
+    <string name="group_unblock_title">Sbloccare %1$s?</string>
+    <string name="group_unblock_body">Potrete di nuovo partecipare agli stessi giri di gruppo. Puoi bloccare di nuovo questa persona solo durante un giro in comune.</string>
+    <string name="group_fail_has_blocked">In questo giro c\'è qualcuno che hai bloccato. Per partecipare, sbloccalo prima nella pagina del tuo account.</string>
+    <string name="group_fail_rider_blocked">Questa persona non può stare nello stesso giro di uno dei partecipanti. Puoi solo rifiutare la richiesta.</string>
+    <string name="group_fail_block_limit">Hai bloccato il numero massimo di persone. Sblocca prima qualcuno nella pagina del tuo account.</string>
 </resources>

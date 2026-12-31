@@ -13,6 +13,7 @@ The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is o
 | [`GroupRideScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupRideScreens.kt) | The pages. They take `GroupUi`, `GroupPhone` (units, lock, position, maps) and `GroupActions`, so tests and previews need no server. |
 | [`RegroupScreens`](../app/src/main/java/net/techbuz/ridehud/ui/group/RegroupScreens.kt), [`GroupLine`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupLine.kt) | Regroup stops, the check-in, and the line under the turn card |
 | [`RiderHalt`](../app/src/main/java/net/techbuz/ridehud/ui/group/RiderHalt.kt) | Decides when a rider has really stopped |
+| [`BlockedRidersSheet`](../app/src/main/java/net/techbuz/ridehud/ui/group/BlockedRidersSheet.kt) | The list of blocked riders, on the page of the account |
 | [`GroupRideTexts`](../app/src/main/java/net/techbuz/ridehud/ui/group/GroupRideTexts.kt) | One sentence for each ending, failure and state of the connection |
 | [`GroupDirections`](../app/src/main/java/net/techbuz/ridehud/navigation/GroupDirections.kt) | Tells the group what the directions on the shared route do: started, arrived, ended |
 | [`GroupInviteActivity`](../app/src/main/java/net/techbuz/ridehud/GroupInviteActivity.kt) | Receives an invite link |
@@ -27,6 +28,7 @@ The feature is hidden. While the build switch `RIDEHUD_GROUP_RIDES_ENABLED` is o
 - **What is missing** stands where the route would be: maps to download, a meeting point, a place that is only where the leader was, a route that is too long, or no route. The route is planned again by itself when a map has arrived. A route from the basic planner can be shared, with a note that the leader should look it over.
 - **See the route** shows the planned route on the map of the app, only to look at: a pin at the meeting point, the letters of the stops and the destination. The list below it takes the height it needs, at most half of the page, and the map gets the rest. `RideHudApp` hands the map in as `routeMap`, so the pages, their tests and the pictures need none.
 - **The consent** says who sees what and for how long, and that nobody is watching the ride. It mentions positions only when this phone asks for them, see [group-rides-positions.md](group-rides-positions.md#consent).
+- **The terms of use** have a link in the consent, and before the first ride a box to tick. See [Terms of use](#terms-of-use).
 - **Without the subscription** a page says that leading needs it, and offers the plans, and the ordinary link to the trip unless the trip ends where the leader was. **Without an account** a page asks the rider to sign in and then comes back to the form. Manage maps comes back to it as well, with everything that was typed.
 - **A refusal** goes back to the form with its reason, also when it comes later and the page is closed. An expired sign-in and a missing subscription have their button there.
 
@@ -48,8 +50,8 @@ The same page serves the lobby and the ride. It opens from the card on the map a
 
 | Who | Can do |
 |---|---|
-| Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, set and clear regroup stops, end it for everyone |
-| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave. With live positions also open the details of a rider. |
+| Leader | Let in or decline requests, remove, make or take back the sweep, hand over, invite, start the ride, set and clear regroup stops, end it for everyone. [Report or block](#report-and-block) a waiting guest. |
+| Any rider | Directions to the meeting point before the start, Start riding after it, check in at a regroup stop, leave. Open the details of another rider, also of one who has left, to [report or block](#report-and-block) them, and with live positions to see where they are. |
 | Any rider, after `takeOverAtMs` | Lead the ride. Before that time the page names it. The server also decides who may: the sweep first. |
 
 Removing, handing over, starting, ending for everyone, a new link and cancelling a request ask first and say what really happens. A question closes by itself when it no longer fits: the leader sets off or loses the lead, the ride starts, the rider is gone, or nobody else is left.
@@ -57,6 +59,27 @@ Removing, handing over, starting, ending for everyone, a new link and cancelling
 The buttons of the leader are off while a command is being sent. A command that was not done says so on the page, or in one line on the map when the page is closed.
 
 The leave sheet has one first choice, to leave and keep the directions. The ways that end something are in the error colour, and in the ride menu Leave group is the first row. The page also shows no signal, an expired sign-in, the ride being open on another phone, the server switch, something not yet sent, a missing key and a refused command.
+
+## Terms of use
+
+The page is [`web/terms/index.html`](../web/terms/index.html), served at `https://ridehud.techbuz.net/terms` by the [invite page Worker](group-rides-invite-page.md). It says in short words what is not allowed in names and in a ride, what happens after a report, and that a group ride is no safety service. It is separate from the privacy policy, and each links to the other.
+
+The forms for creating and for joining link to it. Until it is accepted on this phone they also have a second box, "I accept the terms of use", and their button is off without it. Ticking the box stores nothing. Create ride or Ask to join stores the version of the terms (`RideHudPreferencesRepository.acceptGroupTerms`), and after that the box is gone from both forms. It is stored per phone and not per account, so another phone asks again.
+
+**When the terms change** in a way that riders must accept, raise `GROUP_TERMS_VERSION` and the date on the page. Every rider is then asked once more, before their next ride.
+
+## Report and block
+
+The sheet of another rider ends with two rows, for every rider and in every kind of ride. Google Play asks for both and wants them clearly apart, so each does only what its name says: a report blocks nobody, and a block reports nobody. Neither tells the other rider.
+
+- **Report rider** opens an email to support in the rider's own email app (`reportRider` in [`ShareOut.kt`](../app/src/main/java/net/techbuz/ridehud/ui/ShareOut.kt)). It asks what happened and names the rider, the ID of the ride with the rider's number in it, and the version of the app. The rider can change everything before sending it. The server never learns names, so only the ride and the number lead to an account, and only while the ride exists. Without an email app the address is shown.
+- **Block rider** asks first and needs a signal. From then on the two are never let into the same group ride, [whichever of them comes second](group-rides-server.md#blocking). What it means in this ride is one more sentence in the question. When a leader blocks, the phone also removes the rider or declines the guest, under the new number if they left and came back. Afterwards the leader has no row to report them from, so the question says to report first, and so does the one for removing. For everyone else nothing changes in this ride, and a note on the page says so and offers Leave group.
+
+A leader who lets in a guest who is blocked by a rider, or has blocked one, hears that the guest cannot be in the ride with one of the riders. It does not say which one.
+
+A rider who left and came back also has an old row under the riders who left. The phone cannot tell that it is their own, so it offers both there too, and the server refuses to block oneself.
+
+**The list of blocked riders** is in the settings, on the page of the account, because blocks belong to the account and not to a ride. Unblock asks first, because a rider can block somebody only while they are in a ride together. The names are only on the phone that blocked, so another phone shows a date and "Rider without a name". An invite to a ride with somebody blocked says so and leads to that page. Who was blocked reads that the ride is gone.
 
 ## Directions
 
@@ -109,7 +132,8 @@ All texts are in `strings_group.xml` in the 10 languages. They say what the phon
 |---|---|
 | `GroupRideViewModelTest` | Creating, joining, leading, leaving and every way back, what waits while moving, and late refusals, against the fake server |
 | `RiderHaltTest` | What counts as a halt, with speeds and times, and what the speed reads without a position |
-| `GroupRideScreensTest` | The pages as leader and rider, the lock while moving, TalkBack labels, that a decoder reads the QR code in both themes, and that nothing personal is saved or printed |
+| `GroupRideScreensTest` | The pages as leader and rider, the terms and the consent, report and block, the lock while moving, TalkBack labels, that a decoder reads the QR code in both themes, and that nothing personal is saved or printed |
+| `ReportRiderTest`, `GroupTermsTest` | The email to support, and that new terms are asked for again |
 | `GroupDirectionsTest`, `NavigationServiceTest` | What the directions tell the group |
 | `GroupOnMapTest` | Leave group and what waits in the ride menu, and Resume for a shared route after a restart |
 | `GroupInviteActivityTest` | The link, and that only the Play build with the switch on claims it. CI runs it once more with `-PRIDEHUD_GROUP_RIDES_ENABLED=true`. |

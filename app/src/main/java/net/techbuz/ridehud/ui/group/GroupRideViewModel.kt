@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -74,6 +75,9 @@ class GroupRideViewModel internal constructor(
     installedMaps: Flow<Any?>,
     private val accountName: suspend () -> String?,
     private val places: GroupPlaces,
+    // Whether the terms of use have been accepted on this phone, and how to note that they are.
+    private val hasAcceptedTerms: Flow<Boolean>,
+    private val acceptTerms: suspend () -> Unit,
     // Whether this build asks for live positions and agrees to them.
     private val asksForPositions: Boolean = false,
     // Precise location, when this is made: the locked screen can come first, and it never calls [onPreciseLocation].
@@ -105,6 +109,10 @@ class GroupRideViewModel internal constructor(
     private var naming: Job? = null
     private var looking: Job? = null
 
+    // Null while the page is closed.
+    private val _blockedRiders = MutableStateFlow<BlockedRiders?>(null)
+    internal val blockedRiders: StateFlow<BlockedRiders?> = _blockedRiders.asStateFlow()
+
     private val halt = RiderHalt()
     private var halting: Job? = null
     private var isLocked = false
@@ -128,6 +136,7 @@ class GroupRideViewModel internal constructor(
     init {
         viewModelScope.launch { mayLead.collect { may -> _ui.update { it.copy(mayLead = may) } } }
         viewModelScope.launch { rides.isSignedIn.collect(::onSignedIn) }
+        viewModelScope.launch { hasAcceptedTerms.filter { it }.collect { noteTerms() } }
         viewModelScope.launch {
             knowsMotion.await()
             rides.state.collect(::show)
@@ -171,7 +180,10 @@ class GroupRideViewModel internal constructor(
                 created?.let { _created.tryEmit(it.trip) }
                 if (ride.refusal != null && ride.refusal != (before.ride as? GroupRideState.InRide)?.refusal && !showsFailures) say(R.string.group_command_failed, ride.refusal)
             }
-            is GroupRideState.None -> ride.ending?.let { onEnding(it, ride.refusal) }
+            is GroupRideState.None -> {
+                _ui.update { it.copy(blocked = emptySet()) }
+                ride.ending?.let { onEnding(it, ride.refusal) }
+            }
             else -> Unit
         }
     }
@@ -409,6 +421,7 @@ class GroupRideViewModel internal constructor(
         viewModelScope.launch {
             val own = ownName()
             changeCreate { if (it.riderName.isEmpty()) it.copy(riderName = own) else it }
+            lookAtTerms()
         }
     }
 
@@ -426,6 +439,18 @@ class GroupRideViewModel internal constructor(
     fun setAdult(isAdult: Boolean) = _ui.update {
         if (it.join != null) it.copy(join = it.join.copy(isAdult = isAdult)) else it.copy(create = it.create?.copy(isAdult = isAdult))
     }
+
+    fun setTerms(isTicked: Boolean) = _ui.update {
+        val terms = if (isTicked) Terms.TICKED else Terms.ASKED
+        if (it.join != null) it.copy(join = it.join.copy(terms = terms)) else it.copy(create = it.create?.copy(terms = terms))
+    }
+
+    private suspend fun lookAtTerms() {
+        if (hasAcceptedTerms.first()) noteTerms()
+    }
+
+    // For both forms, because the rider accepts them for every ride.
+    private fun noteTerms() = _ui.update { it.copy(join = it.join?.copy(terms = Terms.ACCEPTED), create = it.create?.copy(terms = Terms.ACCEPTED)) }
 
     private fun plan() {
         planning?.cancel()
@@ -590,6 +615,7 @@ class GroupRideViewModel internal constructor(
         val ready = (draft.plan as? RidePlan.Ready)?.takeIf { draft.canCreate } ?: return
         changeCreate { it.copy(isCreating = true, failure = null) }
         viewModelScope.launch {
+            acceptTerms()
             val result = rides.create(ready.ride, draft.rideName, draft.riderName, agreesToPositions = draft.showsPositions)
             // Once the ride is stored, its own state says how it goes on.
             if (result is RideResult.Failed && rides.state.value is GroupRideState.None && _ui.value.create?.isCreating == true) {
@@ -609,6 +635,7 @@ class GroupRideViewModel internal constructor(
         knowsMotion.await()
         previewing?.cancel()
         _ui.update { it.copy(away = null, showsInvite = false, join = JoinDraft(link, own)) }
+        lookAtTerms()
         // The rider has just tapped the link, so only the lock makes it wait.
         if (!isLocked && (!canLock || halt.msLeft(now()) == 0L)) return openPage()
         close()
@@ -642,6 +669,7 @@ class GroupRideViewModel internal constructor(
         val otherPlace = (draft.failure as? RideFailure.OnOtherPhone)?.number?.takeIf { leaveOtherPhone }
         changeJoin { it.copy(isAsking = true, failure = null) }
         viewModelScope.launch {
+            acceptTerms()
             val why = (rides.join(step.invitation, draft.riderName, otherPlace, agreesToPositions = step.showsPositions) as? RideResult.Failed)?.why ?: return@launch
             if (rides.state.value !is GroupRideState.None) return@launch
             // Another invite may have been opened since.
@@ -719,6 +747,45 @@ class GroupRideViewModel internal constructor(
         }
     }
 
+    // Blocking
+
+    fun block(number: Int) = command {
+        when (val answer = rides.block(number)) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                _ui.update { it.copy(blocked = it.blocked + answer.value.numbers) }
+                answer.value.notParted?.let { RideResult.Failed(it) } ?: RideResult.Done(Unit)
+            }
+        }
+    }
+
+    fun openBlockedRiders() {
+        _blockedRiders.value = BlockedRiders()
+        viewModelScope.launch { lookUpBlocked() }
+    }
+
+    fun closeBlockedRiders() {
+        _blockedRiders.value = null
+    }
+
+    fun unblock(id: String) {
+        _blockedRiders.update { it?.copy(isBusy = true, failure = null) }
+        viewModelScope.launch {
+            val answer = rides.unblock(id)
+            if (answer is RideResult.Failed) _blockedRiders.update { it?.copy(isBusy = false, failure = answer.why) } else lookUpBlocked()
+        }
+    }
+
+    private suspend fun lookUpBlocked() {
+        val answer = rides.blocks()
+        _blockedRiders.update {
+            when (answer) {
+                is RideResult.Failed -> it?.copy(isBusy = false, failure = answer.why)
+                is RideResult.Done -> it?.copy(riders = answer.value, isBusy = false, failure = null)
+            }
+        }
+    }
+
     // Commands of the leader
 
     fun letIn(number: Int) = command { rides.accept(number) }
@@ -787,6 +854,8 @@ class GroupRideViewModel internal constructor(
                     installedMaps = container.installedRegions.regions,
                     accountName = { container.account.state.first().displayName },
                     places = AppPlaces(container),
+                    hasAcceptedTerms = container.settingsRepository.settings.map { it.groupTermsAccepted }.distinctUntilChanged(),
+                    acceptTerms = container.settingsRepository::acceptGroupTerms,
                     asksForPositions = BuildConfig.GROUP_POSITIONS_ENABLED,
                     mayLocate = mayLocate,
                 )
@@ -801,6 +870,7 @@ internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onRideName = ::setRideName,
     onRiderName = ::setRiderName,
     onAdult = ::setAdult,
+    onTerms = ::setTerms,
     onPickMeetingPoint = ::pickMeetingPoint,
     onMeetingPosition = ::meetNear,
     onSearch = ::searchMeetingPoint,
@@ -819,6 +889,7 @@ internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onLetIn = ::letIn,
     onDecline = ::decline,
     onRemove = ::remove,
+    onBlock = ::block,
     onSweep = ::setSweep,
     onHandOver = ::handOver,
     onTakeOver = ::takeOver,
@@ -929,4 +1000,4 @@ internal fun String.takeChars(max: Int): String = if (codePointCount(0, length) 
 
 // These cannot be solved on the join screen, so it makes room for the reason.
 private val RideFailure.endsInvite: Boolean
-    get() = this in setOf(RideFailure.Gone, RideFailure.Declined, RideFailure.Removed, RideFailure.RideFull, RideFailure.RequestsFull, RideFailure.JoinLimit, RideFailure.SwitchedOff)
+    get() = this in setOf(RideFailure.Gone, RideFailure.Declined, RideFailure.Removed, RideFailure.RideFull, RideFailure.RequestsFull, RideFailure.JoinLimit, RideFailure.HasBlocked, RideFailure.SwitchedOff)

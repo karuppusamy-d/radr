@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">Ubicación compartida, sin conexión</string>
     <string name="group_live_consent_what">Tu nombre, tu posición, tu velocidad y tu dirección, y cuándo te unes, sales, avisas, llegas o dejas el viaje. Tú ves lo mismo de quienes también lo comparten.</string>
     <string name="group_live_consent_time">Solo mientras ruedas con el grupo</string>
-    <string name="group_live_consent_time_body">Empiezas a compartir cuando tocas Empezar a rodar. Dejas de compartir cuando llegas, cuando dejas el viaje o cuando este termina, como máximo 12 horas después de empezar. Un viaje se borra cuando termina.</string>
+    <string name="group_live_consent_time_body">Empiezas a compartir cuando tocas Empezar a rodar. Dejas de compartir poco después de llegar, en cuanto te hayas detenido, o cuando dejas el viaje o este termina, como máximo 12 horas después de empezar. Un viaje se borra cuando termina.</string>
     <string name="group_live_consent_server">RideHud no puede leer tu posición</string>
     <string name="group_live_consent_server_body">Se cifra en tu teléfono y se abre en los teléfonos de las personas de este viaje. El servidor no puede leerla, ni tampoco los nombres, el nombre del viaje o la ruta. Sabe qué cuentas participan, cuándo salen, avisan y llegan, y cuándo un teléfono envía su posición. Guarda solo la más reciente de cada persona, siempre cifrada. El servidor no guarda ningún recorrido.</string>
     <string name="group_live_ahead">%1$s por delante</string>
@@ -328,4 +328,33 @@
         <item quantity="many">Ubicación compartida con %1$d participantes</item>
         <item quantity="other">Ubicación compartida con %1$d participantes</item>
     </plurals>
+    <string name="group_terms_read">Condiciones de uso</string>
+    <string name="group_terms_accept">Acepto las condiciones de uso</string>
+    <string name="group_live_agree_create">Al crear este viaje, aceptas compartir tu posición en directo con quienes participan en él.</string>
+    <string name="group_live_agree_join">Al pedir unirte, aceptas compartir tu posición en directo con quienes participan en este viaje.</string>
+    <string name="group_report">Denunciar a esta persona</string>
+    <string name="group_report_body">Abre un correo para el soporte de RideHud. La persona no se entera.</string>
+    <string name="group_report_first">Si quieres denunciar a esta persona, hazlo antes. Después ya no estará en tu lista.</string>
+    <string name="group_report_mail">¿Qué ha pasado?\n\n\n\nPersona: %1$s\nPor favor, no borres esta línea: %2$s</string>
+    <string name="group_report_no_mail">No hay ninguna app de correo. Escribe a %1$s.</string>
+    <string name="group_block">Bloquear a esta persona</string>
+    <string name="group_block_short">No compartiréis más viajes en grupo</string>
+    <string name="group_block_title">¿Bloquear a %1$s?</string>
+    <string name="group_block_body">Ya no podréis uniros a los viajes en grupo de la otra persona. RideHud no le avisa del bloqueo. Puedes quitarlo en los ajustes, en la página de tu cuenta.</string>
+    <string name="group_block_body_leader">También se le quita de este viaje.</string>
+    <string name="group_block_body_guest">También se rechaza la petición de unirse.</string>
+    <string name="group_block_body_rider">En este viaje os seguiréis viendo hasta que una de las dos personas lo deje.</string>
+    <string name="group_blocked_note">Has bloqueado a %1$s.</string>
+    <string name="group_blocked_title">Personas bloqueadas</string>
+    <string name="group_blocked_body">No compartes viajes en grupo con ellas</string>
+    <string name="group_blocked_loading">Cargando la lista</string>
+    <string name="group_blocked_none">No has bloqueado a nadie.</string>
+    <string name="group_blocked_unnamed">Persona sin nombre</string>
+    <string name="group_blocked_on">Bloqueo: %1$s</string>
+    <string name="group_unblock">Desbloquear</string>
+    <string name="group_unblock_title">¿Desbloquear a %1$s?</string>
+    <string name="group_unblock_body">Podréis volver a coincidir en los viajes en grupo. Solo puedes volver a bloquear a esta persona mientras compartís un viaje.</string>
+    <string name="group_fail_has_blocked">En este viaje hay alguien a quien has bloqueado. Para unirte, desbloquéalo antes en la página de tu cuenta.</string>
+    <string name="group_fail_rider_blocked">Esta persona no puede compartir viaje con alguien que ya participa. Solo puedes rechazar la petición.</string>
+    <string name="group_fail_block_limit">Has bloqueado al máximo de personas. Desbloquea antes a alguien en la página de tu cuenta.</string>
 </resources>

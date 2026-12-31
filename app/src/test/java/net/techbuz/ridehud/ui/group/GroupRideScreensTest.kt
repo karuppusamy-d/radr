@@ -23,12 +23,14 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -123,6 +125,9 @@ class GroupRideScreensTest {
         onShowCheckIn = { calls += "check-ins ${it.place.label}" },
         onCheckIn = { calls += "check in ${it.place.label}" },
         onAllowLocation = { calls += "allow" },
+        onTerms = { calls += "terms $it" },
+        onReport = { reference, name -> calls += "report $reference $name" },
+        onBlock = { calls += "block $it" },
     )
 
     private fun show(ui: GroupUi, on: GroupPhone = GroupSamples.phone, dark: Boolean = true) {
@@ -177,6 +182,53 @@ class GroupRideScreensTest {
         ui = ui.copy(create = GroupSamples.create)
         press("Create ride")
         assertEquals(listOf("create"), calls)
+    }
+
+    @Test
+    fun theTermsAreAcceptedOnceBeforeTheFirstRide() {
+        val ready = GroupSamples.none.copy(create = GroupSamples.create.copy(terms = Terms.ASKED))
+        show(ready)
+        compose.onNodeWithText("Create ride").assertIsNotEnabled()
+        press("I accept the terms of use")
+        ui = ready.copy(create = ready.create?.copy(terms = Terms.TICKED))
+        press("Create ride")
+        val guest = GroupSamples.join.copy(terms = Terms.ASKED)
+        ui = GroupSamples.none.copy(join = guest)
+        compose.onNodeWithText("Ask to join").assertIsNotEnabled()
+        press("I accept the terms of use")
+        ui = GroupSamples.none.copy(join = guest.copy(terms = Terms.TICKED))
+        press("Ask to join")
+        assertEquals(listOf("terms true", "create", "terms true", "ask false"), calls)
+        for (page in listOf(GroupSamples.none.copy(create = GroupSamples.create), GroupSamples.none.copy(join = GroupSamples.join))) {
+            ui = page
+            assertFalse(isShown("I accept the terms of use"))
+            assertTrue("they can still be read", isShown("Terms of use"))
+        }
+    }
+
+    // Google wants the agreement where the rider gives it, and not in a text further up.
+    @Test
+    fun theButtonThatSharesThePositionSaysSoRightAboveIt() {
+        fun agrees(line: String, button: String) = assertTrue("$button below $line", top(line) < top(button) && top(line) > top("I am 18 or older"))
+        val create = GroupSamples.create.copy(showsPositions = true)
+        val joinLine = "By asking to join, you agree to share your live position"
+        val join = GroupSamples.join.copy(step = JoinStep.Ready(GroupSamples.invitation(hasLivePositions = true), showsPositions = true))
+        show(GroupSamples.none.copy(create = create))
+        agrees("By creating this ride, you agree to share your live position", "Create ride")
+        ui = GroupSamples.none.copy(join = join)
+        agrees(joinLine, "Ask to join")
+        ui = GroupSamples.none.copy(join = join.copy(failure = RideFailure.OnOtherPhone(null, null)))
+        agrees(joinLine, "Use this phone instead")
+        for (page in listOf(GroupSamples.none.copy(create = GroupSamples.create), GroupSamples.none.copy(join = GroupSamples.join))) {
+            ui = page
+            assertFalse("nothing is shared", isShown("you agree"))
+        }
+    }
+
+    @Test
+    fun sharingEndsOnlyAfterTheArrivalAndThePageSaysSo() {
+        show(GroupSamples.screens.getValue("create: live positions").first)
+        assertTrue(isShown("It ends shortly after you arrive, once you have stopped"))
     }
 
     private val withPositions = listOf(
@@ -401,9 +453,12 @@ class GroupRideScreensTest {
     @Test
     fun aRideWithoutLivePositionsIsAsBefore() {
         show(GroupSamples.waiting)
-        for (text in listOf("ahead", "behind", "sharing", "location", "position", "see where")) assertFalse(text, isShown(text))
+        val words = listOf("ahead", "behind", "sharing", "location", "position", "see where", "Show on the map")
+        for (text in words) assertFalse(text, isShown(text))
         assertTrue(isShown("Started riding"))
-        compose.onNodeWithText("Asha").assert(hasNoClickAction())
+        press("Asha")
+        assertTrue(isShown("Report rider"))
+        for (text in words) assertFalse("the sheet: $text", isShown(text))
     }
 
     @Test
@@ -655,8 +710,96 @@ class GroupRideScreensTest {
         press("Joel")
         compose.onNodeWithText("Remove from ride").performClick()
         assertTrue(isShown("cannot join this ride again"))
+        assertTrue(isShown("To report this rider, do that first."))
         compose.onNodeWithText("Remove from ride").performClick()
         assertEquals(listOf("sweep 2 true", "hand over 2", "sweep 1 false", "remove 2"), calls)
+    }
+
+    // Reporting and blocking
+
+    @Test
+    fun everyRiderCanReportAndBlockEveryOtherOne() {
+        show(GroupSamples.joined)
+        press("Kiran")
+        for (text in listOf("Make leader", "Remove from ride")) assertFalse(text, isShown(text))
+        compose.onNodeWithText("Report rider").performClick()
+        assertEquals("a report blocks nobody", listOf("report ride/1 Kiran"), calls)
+        press("Kiran")
+        compose.onNodeWithText("Block rider").performClick()
+        assertEquals("asked first", 1, calls.size)
+        assertTrue(isShown("Block Kiran?"))
+        assertTrue(isShown("You can no longer join each other's group rides."))
+        assertTrue(isShown("In this ride you still see each other until one of you leaves."))
+        assertFalse("the row stays", isShown("do that first"))
+        compose.onNodeWithText("Block rider").performClick()
+        assertEquals("a block reports nobody", listOf("report ride/1 Kiran", "block 1"), calls)
+        compose.onNodeWithText("Joel (you)").assert(hasNoClickAction())
+    }
+
+    @Test
+    fun aRiderWhoHasLeftCanBeReportedAndBlocked() {
+        show(GroupSamples.joined.copy(riders = GroupSamples.joined.riders + GroupSamples.gone))
+        press("Ravi")
+        assertTrue(isShown("Report rider"))
+        compose.onNodeWithText("Block rider").performClick()
+        assertTrue(isShown("Block Ravi?"))
+    }
+
+    @Test
+    fun theLeaderIsToldThatTheTwoAreParted() {
+        show(GroupSamples.leading)
+        press("Joel")
+        compose.onNodeWithText("Block rider").performClick()
+        assertTrue(isShown("This rider is also removed from this ride."))
+        assertTrue("they are gone from the list then", isShown("To report this rider, do that first."))
+        compose.onNodeWithText("Block rider").performClick()
+        press("Meera")
+        compose.onNodeWithText("Report rider").performClick()
+        press("Meera")
+        compose.onNodeWithText("Block rider").performClick()
+        assertTrue(isShown("The request to join is also declined."))
+        assertTrue(isShown("To report this rider, do that first."))
+        compose.onNodeWithText("Block rider").performClick()
+        assertEquals(listOf("block 2", "report ride/5 Meera", "block 5"), calls)
+    }
+
+    @Test
+    fun whoIsBlockedIsNotOfferedAgainAndTheRiderCanLeave() {
+        show(GroupSamples.screens.getValue("lobby: rider, blocked").first)
+        assertTrue(isShown("You have blocked Kiran."))
+        compose.onAllNodesWithText("Leave group")[0].performScrollTo().performClick()
+        assertEquals(listOf("leave? true"), calls)
+        press("Kiran")
+        assertTrue(isShown("Report rider"))
+        assertFalse(isShown("Block rider"))
+        ui = GroupSamples.none.copy(ride = GroupSamples.joined.copy(riders = GroupSamples.joined.riders.map { if (it.number == 1) it.copy(state = RideMemberState.LEFT) else it }), blocked = setOf(1))
+        assertFalse("nothing is left to do", isShown("You have blocked"))
+    }
+
+    @Test
+    fun aRideWithSomebodyBlockedLeadsToTheList() {
+        show(GroupSamples.none.copy(join = GroupSamples.join.copy(step = JoinStep.Failed(RideFailure.HasBlocked))))
+        assertTrue(isShown("Somebody you have blocked is in this ride."))
+        press("Blocked riders")
+        assertEquals(listOf("sign in"), calls)
+    }
+
+    @Test
+    fun aBlockIsTakenBackAfterAQuestion() {
+        var list by mutableStateOf(GroupSamples.blockedLists.getValue("nobody"))
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { BlockedRidersSheet(list, { calls += "unblock $it" }, { calls += "again" }) { calls += "close" } } }
+        assertTrue(isShown("You have not blocked anybody."))
+        list = GroupSamples.blockedLists.getValue("riders")
+        assertFalse(isShown("You have not blocked anybody."))
+        assertTrue(isShown("Rider without a name"))
+        compose.onNode(hasText("Ravi")).performClick()
+        assertTrue(isShown("Unblock Ravi?"))
+        assertEquals(emptyList<String>(), calls)
+        compose.onAllNodesWithText("Unblock").filterToOne(hasNoClickAction().not() and hasText("Ravi").not()).performClick()
+        list = GroupSamples.blockedLists.getValue("not taken back")
+        assertTrue("the list stays", isShown("Ravi"))
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("unblock a", "again"), calls)
     }
 
     // A removed rider has no name any more, and someone who left can still be removed for good.
@@ -920,13 +1063,18 @@ class GroupRideScreensTest {
 
     // The arrow itself has no text, but it moves the badge away from the edge.
     @Test
-    fun theRowOfTheSweepShowsTheLeaderThatItOpens() {
-        fun badgeEnd() = compose.onNodeWithText("Sweep", useUnmergedTree = true).getUnclippedBoundsInRoot().right
-        show(GroupSamples.joined)
-        val withoutArrow = badgeEnd()
-        ui = GroupSamples.none.copy(ride = GroupSamples.leading)
-        compose.waitForIdle()
-        assertTrue(badgeEnd() <= withoutArrow - 18.dp)
+    fun theRowsOfTheLeaderAndTheSweepShowThatTheyOpen() {
+        fun badgeEnd(role: String) = compose.onAllNodesWithText(role, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot().right
+        fun seenBy(number: Int) = GroupSamples.none.copy(ride = GroupSamples.joined.copy(riders = GroupSamples.joined.riders.map { it.copy(isSelf = it.number == number) }))
+        show(GroupSamples.none)
+        for ((role, number) in listOf("Leader" to 0, "Sweep" to 1)) {
+            ui = seenBy(number)
+            compose.waitForIdle()
+            val withoutArrow = badgeEnd(role)
+            ui = seenBy(2)
+            compose.waitForIdle()
+            assertTrue(role, badgeEnd(role) <= withoutArrow - 18.dp)
+        }
     }
 
     @Test
@@ -997,7 +1145,7 @@ class GroupRideScreensTest {
             compose.waitForIdle()
             assertFalse("$question comes back", isShown(question))
         }
-        closes("This is Kiran now", joelIs(RideMemberState.REMOVED), notLeading) { press("Joel") }
+        closes("This is Kiran now", joelIs(RideMemberState.REMOVED)) { press("Joel") }
         closes("Make Joel the leader?", joelIs(RideMemberState.LEFT), joelIs(RideMemberState.REMOVED), notLeading) {
             press("Joel")
             compose.onNodeWithText("Make leader").performClick()
@@ -1006,8 +1154,21 @@ class GroupRideScreensTest {
             press("Joel")
             compose.onNodeWithText("Remove from ride").performClick()
         }
+        closes("Block Joel?", joelIs(RideMemberState.REMOVED)) {
+            press("Joel")
+            compose.onNodeWithText("Block rider").performClick()
+        }
         closes("Each rider then starts", lobby.copy(phase = RidePhase.RIDING), notLeading) { press("Start ride") }
         assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun whoLosesTheLeadKeepsOnlyWhatEveryRiderHas() {
+        show(GroupSamples.leading)
+        press("Joel")
+        ui = ui.copy(ride = GroupSamples.leading.copy(riders = GroupSamples.leading.riders.map { if (it.isSelf) it.copy(role = RideRole.RIDER) else it }))
+        for (text in listOf("Make sweep", "Make leader", "Remove from ride")) assertFalse(text, isShown(text))
+        for (text in listOf("Report rider", "Block rider")) assertTrue(text, isShown(text))
     }
 
     @Test

@@ -36,6 +36,16 @@ internal class RideCreatedAnswer(val number: Int, val ride: RideServerState)
 @Serializable
 internal class RideJoinedAnswer(val number: Int, val state: RideMemberState)
 
+// The number that the blocked account has in the ride now. Another one than before when it left and came back, and null when it is gone.
+@Serializable
+internal class BlockAnswer(val number: Int? = null)
+
+@Serializable
+internal class BlocksAnswer(val blocks: List<Block>) {
+    @Serializable
+    class Block(val id: String, val atMs: Long)
+}
+
 // The requests of docs/group-rides-server.md. It keeps nothing and repeats nothing; [GroupRideRepository] decides what to send and when.
 internal class RideServerClient(
     private val baseUrl: String,
@@ -50,7 +60,7 @@ internal class RideServerClient(
         call(invite.rideId, "preview", joinToken = invite.joinToken).parse(RideInviteAnswer.serializer())
 
     suspend fun send(ride: GroupRide, command: RideCommand): RideResult<ByteArray> = when (command.kind) {
-        RideCommand.Kind.CREATE -> call(null, "", "POST", command.json(), auth = leaderAuth)
+        RideCommand.Kind.CREATE -> call(null, "rides", "POST", command.json(), auth = leaderAuth)
         RideCommand.Kind.JOIN -> {
             val invite = RideInvite.of(ride.id, ride.inviteSecret)
             call(ride.id, command.path, "POST", command.json(), joinToken = invite?.joinToken)
@@ -65,6 +75,13 @@ internal class RideServerClient(
 
     suspend fun post(rideId: RideId, path: String, body: String = ""): RideResult<ByteArray> =
         call(rideId, path, "POST", if (body.isEmpty()) ByteArray(0).toRequestBody() else body.toRequestBody(JSON))
+
+    suspend fun block(rideId: RideId, number: Int, id: String): RideResult<BlockAnswer> =
+        post(rideId, "members/$number", """{"action":"block","id":"$id"}""").parse(BlockAnswer.serializer())
+
+    suspend fun blocks(): RideResult<BlocksAnswer> = call(null, BLOCKS).parse(BlocksAnswer.serializer())
+
+    suspend fun unblock(id: String): RideResult<ByteArray> = call(null, "$BLOCKS/$id", "DELETE")
 
     // As the server has it, still encrypted.
     suspend fun route(rideId: RideId): RideResult<HeldRoute> {
@@ -134,11 +151,12 @@ internal class RideServerClient(
         RideResult.Failed(if (isOnline()) RideFailure.NotVerified else RideFailure.NoSignal)
     }
 
-    private fun address(rideId: RideId?, path: String) = "$baseUrl/v1/rides" + if (rideId == null) "" else "/${rideId.text}/$path"
+    private fun address(rideId: RideId?, path: String) = "$baseUrl/v1/" + if (rideId == null) path else "rides/${rideId.text}/$path"
 
     private fun RideCommand.json(): RequestBody = body.orEmpty().toRequestBody(JSON)
 
     companion object {
+        private const val BLOCKS = "blocks"
         private const val TIMEOUT_SECONDS = 30L
         private const val ROUTE_TIMEOUT_SECONDS = 120L
         private const val MAX_ANSWER_BYTES = 64 * 1024
@@ -219,6 +237,9 @@ internal fun Response.failure(): RideFailure {
         "SWEEP_PRESENT" -> RideFailure.SweepPresent
         "HAND_OVER_FIRST" -> RideFailure.HandOverFirst
         "WRONG_MEMBER_STATE" -> RideFailure.WrongMemberState(state())
+        "RIDE_HAS_BLOCKED" -> RideFailure.HasBlocked
+        "RIDER_BLOCKED" -> RideFailure.RiderBlocked
+        "BLOCK_LIMIT" -> RideFailure.BlockLimit
         "KEY_MISMATCH", "KEY_CHANGE_INCOMPLETE" -> RideFailure.OutOfDate
         else -> RideFailure.Failed(mayRepeat = code >= 500)
     }

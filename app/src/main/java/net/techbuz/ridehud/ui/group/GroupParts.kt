@@ -59,6 +59,7 @@ import net.techbuz.ridehud.ui.components.RideHudListItem
 import net.techbuz.ridehud.ui.components.SectionHeading
 import net.techbuz.ridehud.ui.components.SurfaceGroup
 import net.techbuz.ridehud.ui.explore.SheetButton
+import net.techbuz.ridehud.ui.settings.TermsOfUseLink
 import net.techbuz.ridehud.ui.theme.LocalRideHudColors
 import kotlin.math.roundToInt
 
@@ -89,6 +90,7 @@ internal data class GroupActions(
     val onRideName: (String) -> Unit = {},
     val onRiderName: (String) -> Unit = {},
     val onAdult: (Boolean) -> Unit = {},
+    val onTerms: (Boolean) -> Unit = {},
     val onPickMeetingPoint: (position: GeoPoint?) -> Unit = {},
     val onMeetingPosition: (GeoPoint) -> Unit = {},
     val onSearch: (String) -> Unit = {},
@@ -114,6 +116,8 @@ internal data class GroupActions(
     val onLetIn: (Int) -> Unit = {},
     val onDecline: (Int) -> Unit = {},
     val onRemove: (Int) -> Unit = {},
+    val onReport: (reference: String, name: String) -> Unit = { _, _ -> },
+    val onBlock: (Int) -> Unit = {},
     val onSweep: (number: Int, isSweep: Boolean) -> Unit = { _, _ -> },
     val onHandOver: (Int) -> Unit = {},
     val onTakeOver: () -> Unit = {},
@@ -202,7 +206,7 @@ internal fun NameField(label: String, name: String, onName: (String) -> Unit, en
 
 // Who sees what, for how long, and that nobody watches. The same before creating and before asking. [showsPositions] has to be the value that the ride gets.
 @Composable
-internal fun Consent(isLeader: Boolean, showsPositions: Boolean, isAdult: Boolean, onAdult: (Boolean) -> Unit, enabled: Boolean) {
+internal fun Consent(isLeader: Boolean, showsPositions: Boolean, isAdult: Boolean, terms: Terms, enabled: Boolean, actions: GroupActions) {
     SectionHeading(stringResource(R.string.group_consent_title))
     SurfaceGroup {
         RideHudListItem(
@@ -225,15 +229,32 @@ internal fun Consent(isLeader: Boolean, showsPositions: Boolean, isAdult: Boolea
     }
     GroupNote(stringResource(R.string.group_not_a_safety_service), RideHudIcons.Alert, isWarning = true, isFixed = true)
     SurfaceGroup {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().toggleable(isAdult, enabled = enabled, role = Role.Checkbox, onValueChange = onAdult).heightIn(min = 56.dp).padding(horizontal = 14.dp),
-        ) {
-            Checkbox(checked = isAdult, onCheckedChange = null, enabled = enabled)
-            Text(stringResource(R.string.group_adult), style = MaterialTheme.typography.bodyLarge)
+        TickRow(stringResource(R.string.group_adult), isAdult, enabled, actions.onAdult)
+        GroupDivider()
+        TermsOfUseLink()
+        if (terms != Terms.ACCEPTED) {
+            GroupDivider()
+            TickRow(stringResource(R.string.group_terms_accept), terms == Terms.TICKED, enabled, actions.onTerms)
         }
     }
+}
+
+@Composable
+private fun TickRow(text: String, isTicked: Boolean, enabled: Boolean, onTick: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().toggleable(isTicked, enabled = enabled, role = Role.Checkbox, onValueChange = onTick).heightIn(min = 56.dp).padding(horizontal = 14.dp),
+    ) {
+        Checkbox(checked = isTicked, onCheckedChange = null, enabled = enabled)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+// Right above the button, because pressing it is the agreement.
+@Composable
+internal fun AgreesByButton(isLeader: Boolean, showsPositions: Boolean) {
+    if (showsPositions) Text(stringResource(if (isLeader) R.string.group_live_agree_create else R.string.group_live_agree_join), style = MaterialTheme.typography.bodyMedium)
 }
 
 // The regions that would close the gaps. Which of several fits, only the rider knows.

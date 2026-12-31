@@ -29,6 +29,7 @@ Leading needs `ProFeature.GROUP_RIDE_LEADING`, which the subscription has and Li
 
 In `InRide`:
 
+- `rideId` is the ID that the server knows the ride by. Only a report shows it.
 - `isCreated` is false until the server has confirmed a new ride. There is no invite link before that. A screen goes on when it turns true and does not wait for `create` to return, because the route may still be on its way, for up to two minutes on a weak signal.
 - `riders` has everyone who was ever accepted. Those with the state `LEFT` or `REMOVED` stay in the list, and a removed rider has no name. `guests` are the requests that wait, and only the leader has any.
 - `takeOverAtMs` and `endsAtMs` are times of this phone's own clock, also when that clock is wrong. `takeOverAtMs` is null while the leader is connected. It is only the time: the screen also has to know that the rider has stopped.
@@ -76,6 +77,8 @@ All of them can be called from any thread, and everything that changes something
 | `create(planned, rideName, name, agreesToPositions)` | Creates the ride and uploads the route. Without an answer the state is already `InRide` with `isCreated = false`, the phone goes on trying, `retry()` tries at once and `leave()` gives up. A second `create` is `InAnotherRide`. |
 | `accept(number)`, `decline(number)` | For a guest |
 | `remove(number)` | Also for a rider who has left but could still read the ride. Changes the ride key. |
+| `block(number)` | For every rider. Keeps this account and the one behind `number` out of the same rides from now on. When the leader does it, `remove` or `decline` follows, also when the page is closed by then. `Done` has the numbers of the rider in this ride, and in `notParted` why a leader still has them in it. Needs a connection and is never stored, only the name is. |
+| `blocks()`, `unblock(id)` | The [blocks](group-rides-server.md#blocking) of the account, newest first, and taking one back. They need an account and no ride. |
 | `setSweep(number, isSweep)` | The ride has one sweep, so the one before becomes a rider |
 | `handOver(number)`, `takeOver()` | Taking over works in a started ride when the leader has been away for 15 minutes |
 | `makeNewLink()` | The old link stops working and waiting requests are cancelled |
@@ -105,6 +108,9 @@ Names are cleaned before they are sealed: control and direction characters go, s
 | `Gone` | The ride has ended, or its link was replaced |
 | `Removed`, `Declined` | The leader does not want this account in the ride. After `Declined` a new link works, after `Removed` nothing does. |
 | `OnOtherPhone(number, state)` | The account is in this ride on another phone, or its request waits there |
+| `HasBlocked` | From `preview` and `join`: somebody this account has blocked is in the ride |
+| `RiderBlocked` | From `accept`: the guest and one of the riders are kept apart. The guest can only be declined. |
+| `BlockLimit` | From `block`: the account has blocked 200 others |
 | `RideFull`, `RequestsFull`, `JoinLimit` | 20 riders; 20 requests wait; the account or the ride has used up its requests |
 | `InAnotherRide`, `InThisRide`, `NoRide` | About this phone. A phone is in one ride at a time. |
 | `NotLeader`, `NotAccepted`, `NotStarted`, `HandOverFirst` | As they say. The leader has to hand over before they can be removed. |
@@ -122,7 +128,7 @@ Names are cleaned before they are sealed: control and direction characters go, s
 
 - After an open failure of `accept`, `remove` or `makeNewLink` the command is stored. The phone repeats it by itself with the same bytes, also after a restart, and calling the function again repeats it too. If the phone is just sending it by itself, the call waits and answers what became of it, so a second tap on `makeNewLink` makes no second link. Only one of them can wait at a time, because the bytes of the next one build on it; that is what `NotStored` says.
 - For `create` and `join` the state tells: once it is `InRide` or `Asked`, the ride or request is stored and repeated in the same way. While it is `None`, nothing was stored. `SwitchedOff` always ends in `None`, or the ride would appear by itself on the day the server is turned on. If an earlier try may have reached the server, the phone tells it to take the ride or request back.
-- `decline`, `setSweep`, `handOver`, `takeOver`, `start` and `endForEveryone` are never stored. The rider tries again.
+- `decline`, `block`, `unblock`, `setSweep`, `handOver`, `takeOver`, `start` and `endForEveryone` are never stored. The rider tries again.
 
 ## What the phone does by itself
 
@@ -133,6 +139,7 @@ Names are cleaned before they are sealed: control and direction characters go, s
 - **A stop that is done stays done.** Before the leader's phone lets a rider in, it writes down up to where the regroup stops are done, because the new rider has not checked in there.
 - **Time.** Rides end by the server's time, counted on with the clock that runs since the phone was switched on. A wrong date does not matter unless the phone is also restarted without a signal. The phone looks at the clock while the app is hidden too.
 - **Leaving and arriving without a signal.** The ride is forgotten at once. What the server still has to hear is kept in `errands.json` and sent when there is a signal and the same account is signed in, also after a restart and also when the phone is in another ride by then. It names the place that this phone had, so a late "left" or "arrived" does not touch a new place of the same account on another phone ([why](group-rides-server.md#which-place-a-late-request-means)). It is sent only while the app's process runs.
+- **Names of blocked riders.** The server has only the ID of a block, so the phone keeps the name for it in `blocked.json`, next to the ride and out of every backup. The file stays when a ride ends. The name is written before the server is asked, because a lost answer can still mean that it was done, and `blocks()` deletes the names of this account that the server has no block for. Deleting the account deletes the file (`forgetBlockedNames`).
 - **Signing out** leaves the ride first and waits at most 3 seconds for the server. A ride of another account is never shown or continued. The app cannot delete an account yet; when it can, it has to call `leaveBeforeSignOut()` first.
 
 ## Known limits

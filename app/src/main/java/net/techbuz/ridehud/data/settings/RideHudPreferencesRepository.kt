@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -17,6 +18,7 @@ import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.util.Locale
 
 internal val Context.rideHudDataStore: DataStore<Preferences> by preferencesDataStore(name = "ridehud_settings")
@@ -28,6 +30,8 @@ data class RideHudSettings(
     val hapticsEnabled: Boolean = true,
     val ttsEnabled: Boolean = false,
     val safetyNoticeAccepted: Boolean = false,
+    // The terms of use for group rides, in their newest version.
+    val groupTermsAccepted: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.AUTO,
     val darkTheme: Boolean = true,
     val seed: AppSeed = AppSeed.EMERALD,
@@ -96,6 +100,7 @@ class RideHudPreferencesRepository(
             hapticsEnabled = prefs[KEY_HAPTICS] ?: true,
             ttsEnabled = prefs[KEY_TTS] ?: false,
             safetyNoticeAccepted = prefs[KEY_SAFETY_ACCEPTED] ?: false,
+            groupTermsAccepted = (prefs[KEY_GROUP_TERMS] ?: 0) >= GROUP_TERMS_VERSION,
             themeMode = enumOrNull<AppThemeMode>(prefs[KEY_THEME_MODE])
                 ?: prefs[KEY_DARK]?.let { if (it) AppThemeMode.DARK else AppThemeMode.LIGHT }
                 ?: AppThemeMode.AUTO,
@@ -340,6 +345,14 @@ class RideHudPreferencesRepository(
         dataStore.edit { it[KEY_SAFETY_ACCEPTED] = accepted }
     }
 
+    suspend fun acceptGroupTerms() {
+        try {
+            dataStore.edit { it[KEY_GROUP_TERMS] = GROUP_TERMS_VERSION }
+        } catch (_: IOException) {
+            // A full phone asks again with the next ride.
+        }
+    }
+
     private companion object {
         val KEY_THEME = stringPreferencesKey("theme_id")
         val KEY_UNITS = stringPreferencesKey("unit_system")
@@ -347,6 +360,10 @@ class RideHudPreferencesRepository(
         val KEY_HAPTICS = booleanPreferencesKey("haptics_enabled")
         val KEY_TTS = booleanPreferencesKey("tts_enabled")
         val KEY_SAFETY_ACCEPTED = booleanPreferencesKey("safety_notice_accepted")
+        val KEY_GROUP_TERMS = intPreferencesKey("group_terms_version")
+
+        // One more after an important change to web/terms/index.html, and every rider is asked again.
+        const val GROUP_TERMS_VERSION = 1
         val KEY_THEME_MODE = stringPreferencesKey("app_theme_mode")
         val KEY_DARK = booleanPreferencesKey("app_dark_theme")
         val KEY_SEED = stringPreferencesKey("app_seed")

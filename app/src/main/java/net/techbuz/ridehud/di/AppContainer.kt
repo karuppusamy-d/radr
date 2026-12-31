@@ -148,6 +148,7 @@ class AppContainer(
         proxySession = proxySession,
         context = appContext,
         beforeSignOut = ::leaveGroupRide,
+        afterDeletion = { groupRides.forgetBlockedNames() },
     )
     val proxySubject: StateFlow<String?> = (proxySession?.subjects ?: flowOf(null))
         .stateIn(appScope, SharingStarted.Eagerly, null)

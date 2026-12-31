@@ -7,6 +7,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.CAFE
 import net.techbuz.ridehud.data.group.FakeRideServer
+import net.techbuz.ridehud.data.group.GroupGuest
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.HILLS
 import net.techbuz.ridehud.data.group.LAKE
@@ -24,6 +26,7 @@ import net.techbuz.ridehud.data.group.MAX_RIDER_NAME_CHARS
 import net.techbuz.ridehud.data.group.RegroupStop
 import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.group.RideFailure
+import net.techbuz.ridehud.data.group.RideId
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RideParty
 import net.techbuz.ridehud.data.group.RidePhase
@@ -33,6 +36,7 @@ import net.techbuz.ridehud.data.group.SharedRoute
 import net.techbuz.ridehud.data.group.SharedRoutePlan
 import net.techbuz.ridehud.data.group.SharedTrip
 import net.techbuz.ridehud.data.group.TOWN
+import net.techbuz.ridehud.data.group.json
 import net.techbuz.ridehud.data.group.positionAt
 import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
@@ -76,7 +80,7 @@ class GroupRideViewModelTest {
         val nila = Screens("Nila")
 
         // The app of one phone, with everything around the group pages in the hands of the test.
-        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name), asksForPositions: Boolean = false, mayLocate: Boolean = false) {
+        inner class Screens(val name: String, val phone: RideParty.TestPhone = party.phone(name), asksForPositions: Boolean = false, mayLocate: Boolean = false, hasTerms: Boolean = true) {
             val invites = MutableStateFlow<String?>(null)
             val mayLead = MutableStateFlow(true)
             val maps = MutableStateFlow(0)
@@ -88,6 +92,9 @@ class GroupRideViewModelTest {
             var saved = listOf(CLUB)
             val asked = mutableListOf<Pair<String, List<GeoPoint>>>()
             val covered = MutableStateFlow(true)
+
+            // What the phone keeps, so it is also there for a second model.
+            val terms = MutableStateFlow(hasTerms)
             val model = GroupRideViewModel(
                 phone.rides, invites, mayLead, maps, { " $name " },
                 object : GroupPlaces {
@@ -103,6 +110,8 @@ class GroupRideViewModelTest {
                     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { maps.value > 0 }
                     override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = listOf(shared.regroupStopAt(fromMeters + 500, "Fuel"))
                 },
+                terms,
+                { terms.value = true },
                 asksForPositions,
                 mayLocate,
                 { test.testScheduler.currentTime },
@@ -277,6 +286,275 @@ class GroupRideViewModelTest {
         assertEquals(GroupScreen.RIDE, nila.screen)
         nila.model.back()
         assertEquals(GroupScreen.NONE, nila.screen)
+    }
+
+    // The terms
+
+    @Test
+    fun `the terms are accepted once, by the first ride that is created`() = ridesTest {
+        val asha = Screens("Asha", hasTerms = false)
+        asha.plan(HILLS, "Hills")
+        asha.model.setAdult(true)
+        assertEquals(listOf(Terms.ASKED, false), asha.ui.create?.run { listOf(terms, canCreate) })
+        asha.model.create()
+        assertEquals("nothing without the terms", GroupRideState.None(), asha.phone.state)
+        asha.model.setTerms(true)
+        assertEquals(listOf(Terms.TICKED, true), asha.ui.create?.run { listOf(terms, canCreate) })
+        assertFalse("a box that is ticked is not an answer yet", asha.terms.value)
+        asha.model.create()
+        assertTrue(asha.ui.let { asha.terms.value })
+        asha.model.endForEveryone()
+        party.settle()
+        asha.plan(HILLS, "Hills")
+        assertEquals("not asked again", Terms.ACCEPTED, asha.ui.create?.terms)
+    }
+
+    @Test
+    fun `nobody asks to join without the terms`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi", hasTerms = false)
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        assertEquals(GroupRideState.None(), ravi.phone.state)
+        ravi.model.setTerms(true)
+        ravi.model.setTerms(false)
+        ravi.ask()
+        assertEquals("the box can be cleared again", listOf(GroupRideState.None(), false), listOf(ravi.phone.state, ravi.terms.value))
+        ravi.model.setTerms(true)
+        ravi.ask()
+        assertTrue(ravi.phone.state is GroupRideState.Asked)
+        assertTrue(ravi.terms.value)
+    }
+
+    @Test
+    fun `terms accepted in one form are accepted in the other`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi", hasTerms = false)
+        ravi.plan(HILLS, "Hills")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.model.setTerms(true)
+        assertEquals("only the form that is on the page", listOf(Terms.TICKED, Terms.ASKED), ravi.ui.run { listOf(join?.terms, create?.terms) })
+        ravi.terms.value = true
+        assertEquals(listOf(Terms.ACCEPTED, Terms.ACCEPTED), ravi.ui.run { listOf(join?.terms, create?.terms) })
+    }
+
+    // Blocking
+
+    @Test
+    fun `a leader who blocks a rider also removes them`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.REMOVED, ravi.phone.ending)
+        assertEquals(setOf(1), nila.ui.blocked)
+        assertEquals(listOf("Nila" to "Ravi"), party.server.blocks.map { it.own to it.other })
+        assertEquals(emptyList<GroupMessage>(), nila.messages)
+    }
+
+    @Test
+    fun `a leader who blocks a rider at the door also declines them`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+        assertEquals(1, party.server.blocks.size)
+        assertEquals(emptyList<GroupGuest>(), nila.phone.inRide.guests)
+    }
+
+    @Test
+    fun `a rider who blocks another one parts nobody`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        val meera = Screens("Meera")
+        letIn(ravi)
+        letIn(meera)
+        ravi.model.block(2)
+        party.settle()
+        assertEquals(setOf(2), ravi.ui.blocked)
+        assertEquals(listOf("Ravi" to "Meera"), party.server.blocks.map { it.own to it.other })
+        assertEquals(3, nila.phone.inRide.riders.count { it.state == RideMemberState.JOINED })
+        assertEquals("nobody hears of it", emptyList<GroupMessage>(), meera.messages + nila.messages)
+        ravi.model.leave()
+        party.settle()
+        assertEquals("the numbers belong to the ride", emptySet<Int>(), ravi.ui.blocked)
+    }
+
+    @Test
+    fun `a rider who is still blocked nowhere stays in the ride`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "BLOCK_LIMIT").takeIf { "\"block\"" in request.text } }
+        nila.model.block(1)
+        assertEquals(RideFailure.BlockLimit, nila.ui.failure)
+        assertEquals(emptySet<Int>(), nila.ui.blocked)
+        assertTrue(ravi.phone.state is GroupRideState.InRide)
+    }
+
+    // The server removes nobody under an old number, and the old row still has the name.
+    @Test
+    fun `a rider who has left and come back is parted under the new number`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        ravi.model.leave()
+        party.settle()
+        letIn(ravi)
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.REMOVED, ravi.phone.ending)
+        assertEquals(listOf(setOf(1, 2), null), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `a rider who is back at the door is declined under the new number`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        ravi.model.leave()
+        party.settle()
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+        assertEquals("and the key they had before they left is replaced", 1, party.server.rooms.values.single().key)
+        assertEquals(RideMemberState.REMOVED, nila.phone.inRide.riders.single { it.number == 1 }.state)
+    }
+
+    @Test
+    fun `a guest whom the leader's phone has not heard of yet is declined too`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        ravi.model.leave()
+        party.settle()
+        nila.phone.radio.isDeaf = true
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        assertEquals(0, nila.phone.inRide.guests.size)
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+        assertNull(nila.ui.failure)
+    }
+
+    @Test
+    fun `a guest who cancels while they are being blocked is no failure`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        party.server.refuseWith = { request ->
+            if ("\"block\"" in request.text) party.server.rooms.values.single().leave("Ravi", json("number" to 1))
+            null
+        }
+        nila.model.block(1)
+        assertEquals(listOf(setOf(1), null), nila.ui.run { listOf(blocked, failure) })
+        assertEquals(0, nila.phone.inRide.guests.size)
+    }
+
+    @Test
+    fun `the leader hears when a blocked rider is still in the ride`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to "joined")).takeIf { "\"remove\"" in request.text } }
+        nila.model.block(1)
+        assertEquals(listOf(setOf(1), RideFailure.WrongMemberState(RideMemberState.JOINED)), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `a guest who has just gone needs no answer`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to "left")).takeIf { "\"decline\"" in request.text } }
+        nila.model.block(1)
+        assertEquals(listOf(setOf(1), null), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `the rider is removed also when the page is closed before the answer`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        nila.model.block(1)
+        nila.model.viewModelScope.launch { }.invokeOnCompletion { nila.model.viewModelScope.cancel() }
+        party.settle()
+        assertEquals(1, party.server.blocks.size)
+        assertEquals(RideEnding.REMOVED, ravi.phone.ending)
+    }
+
+    @Test
+    fun `the list of blocked riders is looked up, and a block can be taken back`() = ridesTest {
+        nila.createRide()
+        letIn(Screens("Ravi"))
+        assertNull(nila.model.blockedRiders.value)
+        nila.model.block(1)
+        party.settle()
+        nila.phone.loseSignal()
+        nila.model.openBlockedRiders()
+        party.settle()
+        assertEquals(listOf(null, false, RideFailure.NoSignal), nila.model.blockedRiders.value?.run { listOf(riders, isBusy, failure) })
+        nila.phone.findSignal()
+        nila.model.openBlockedRiders()
+        party.settle()
+        val blocked = checkNotNull(nila.model.blockedRiders.value?.riders).single()
+        assertEquals("Ravi", blocked.name)
+        nila.phone.loseSignal()
+        nila.model.unblock(blocked.id)
+        assertTrue(checkNotNull(nila.model.blockedRiders.value).isBusy)
+        party.settle()
+        assertEquals("the list stays", listOf(1, false, RideFailure.NoSignal), nila.model.blockedRiders.value?.run { listOf(riders?.size, isBusy, failure) })
+        nila.phone.findSignal()
+        nila.model.unblock(blocked.id)
+        party.settle()
+        assertEquals(listOf(0, false, null), nila.model.blockedRiders.value?.run { listOf(riders?.size, isBusy, failure) })
+        assertEquals(0, party.server.blocks.size)
+        nila.model.closeBlockedRiders()
+        assertNull(nila.model.blockedRiders.value)
+    }
+
+    @Test
+    fun `an invite to a ride with somebody blocked says so, and works after the block is taken back`() = ridesTest {
+        nila.createRide()
+        val link = checkNotNull(nila.phone.inRide.inviteLink)
+        val ravi = Screens("Ravi")
+        party.server.blocks += FakeRideServer.Block("Ravi", "Nila", RideId.random().text, 0)
+        ravi.open(link)
+        assertEquals(RideFailure.HasBlocked, ravi.joinFailure)
+        party.server.blocks.clear()
+        ravi.model.lookAtInvite()
+        assertTrue(ravi.ui.join?.step is JoinStep.Ready)
+        party.server.blocks += FakeRideServer.Block("Ravi", "Nila", RideId.random().text, 0)
+        ravi.ask()
+        assertEquals("the same page when it was blocked in the meantime", RideFailure.HasBlocked, ravi.joinFailure)
+        party.server.blocks.clear()
+        party.server.blocks += FakeRideServer.Block("Nila", "Ravi", RideId.random().text, 0)
+        ravi.model.lookAtInvite()
+        assertEquals("who was blocked learns nothing", RideFailure.Gone, ravi.joinFailure)
+    }
+
+    // Two riders who are apart can ask at the same time, before either is in the ride.
+    @Test
+    fun `the leader hears that a rider cannot be let in`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        val meera = Screens("Meera")
+        meera.open(checkNotNull(nila.phone.inRide.inviteLink))
+        meera.ask()
+        party.server.blocks += FakeRideServer.Block("Meera", "Ravi", RideId.random().text, 0)
+        nila.model.letIn(2)
+        assertEquals(RideFailure.RiderBlocked, nila.ui.failure)
+        assertEquals("the leader decides", 1, nila.phone.inRide.guests.size)
     }
 
     @Test
@@ -1096,7 +1374,7 @@ class GroupRideViewModelTest {
         assertEquals(RideEnding.ENDED, joel.phone.ending)
         for (phone in listOf(joel.phone, party.phone("Ravi"))) {
             val invites = MutableStateFlow(link.takeIf { phone != joel.phone })
-            val model = GroupRideViewModel(phone.rides, invites, MutableStateFlow(true), MutableStateFlow(0), { "Me" }, NoPlaces, now = { test.testScheduler.currentTime })
+            val model = GroupRideViewModel(phone.rides, invites, MutableStateFlow(true), MutableStateFlow(0), { "Me" }, NoPlaces, flowOf(true), {}, now = { test.testScheduler.currentTime })
             party.settle()
             assertFalse(model.ui.value.isOpen)
             model.onMotion(RiderMotion(50, hasDirections = true, isLocked = true, canLock = true))
