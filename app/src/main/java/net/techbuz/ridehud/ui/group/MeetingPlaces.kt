@@ -12,6 +12,7 @@ import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.RouteLine
 import net.techbuz.ridehud.domain.navigation.DROPPED_PIN
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.Geocoder
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.domain.navigation.samePlace
@@ -31,6 +32,9 @@ internal data class MeetingPlace(val place: RouteStop, val detail: String? = nul
     val point: GeoPoint get() = place.point
 
     fun isSame(other: MeetingPlace) = samePlace(point, place.label, other.point, other.place.label)
+
+    // Closer than [isSame], because the pump across the road can have the same name and is another place to meet.
+    fun isAt(other: MeetingPlace) = isSame(other) && ReplayNavigationEngine.haversineMeters(point, other.point) <= SAME_ROW_METERS
 
     override fun toString(): String = "MeetingPlace"
 }
@@ -69,7 +73,7 @@ internal data class MeetingDraft(
     val rows: List<MeetingPlace> get() = onTrip + suggested.orEmpty() + saved
 
     fun with(place: MeetingPlace): MeetingDraft {
-        val row = rows.firstOrNull { it.isSame(place) }
+        val row = rows.firstOrNull { it.isAt(place) }
         return copy(chosen = row ?: place, added = if (row == null) place else added)
     }
 
@@ -129,15 +133,26 @@ private suspend fun NearbyPlaces.closest(category: String, kind: String, point: 
         val found = around(category, kind, point, limit).getOrDefault(emptyList()).mapNotNull { place -> place.point?.let { place to ReplayNavigationEngine.haversineMeters(point, it) } }
         val near = found.filter { (place, meters) -> meters <= MAX_AWAY_METERS && !place.point!!.isCloseTo(avoid) }
         // In a city centre more than the first answer can be too close to the leader.
-        if (near.size >= PER_TYPE || found.size < limit || limit >= LAST_LIMIT || found.any { it.second > MAX_AWAY_METERS }) return near
+        if (near.firstDifferent().size >= PER_TYPE || found.size < limit || limit >= LAST_LIMIT || found.any { it.second > MAX_AWAY_METERS }) return near
         limit *= 4
     }
 }
 
 private suspend fun suggested(find: suspend (category: String, kind: String) -> List<Pair<SearchResult, Double>>): List<MeetingPlace> =
     MeetingType.entries.flatMap { type ->
-        type.kinds.flatMap { find(type.category, it) }.sortedBy { it.second }.take(PER_TYPE).map { (place, meters) -> place.toMeetingPlace(type) to meters }
+        type.kinds.flatMap { find(type.category, it) }.sortedBy { it.second }.firstDifferent().map { (place, meters) -> place.toMeetingPlace(type) to meters }
     }.sortedBy { it.second }.map { it.first }.withoutTwins()
+
+// Two pumps with one name on both sides of a road are shown as one, and must not take the place of the next pump.
+private fun List<Pair<SearchResult, Double>>.firstDifferent(): List<Pair<SearchResult, Double>> = fold(emptyList()) { kept, next ->
+    if (kept.size == PER_TYPE || kept.any { samePlace(it.first.point!!, it.first.title, next.first.point!!, next.first.title) }) kept else kept + next
+}
+
+// Every place that [onPhone] finds, also those with the same name. [merged] is the search of the main map, which measures from [near] and helps out with older maps.
+internal suspend fun meetingPlacesNamed(query: String, near: GeoPoint, onPhone: Geocoder, merged: Geocoder): List<MeetingPlace> =
+    onPhone.search(query, near).getOrDefault(emptyList())
+        .ifEmpty { merged.search(query, near).getOrDefault(emptyList()).map { it.copy(subtitle = "") } }
+        .mapNotNull { place -> place.point?.let { MeetingPlace(RouteStop(it, place.title), place.subtitle.ifBlank { null }) } }
 
 private fun SearchResult.toMeetingPlace(type: MeetingType) = MeetingPlace(RouteStop(checkNotNull(point), title), subtitle.ifBlank { null }, type)
 
@@ -148,6 +163,7 @@ internal fun MapTap.toMeetingPlace(context: Context): MeetingPlace {
 }
 
 private const val PER_TYPE = 2
+private const val SAME_ROW_METERS = 30.0
 private const val CLOSE_METERS = 500.0
 private const val MAX_AWAY_METERS = 15_000.0
 private const val STEP_METERS = 100.0

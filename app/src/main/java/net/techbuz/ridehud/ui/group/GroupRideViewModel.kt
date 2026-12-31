@@ -51,6 +51,7 @@ import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.group.canRegroupAt
 import net.techbuz.ridehud.data.group.alongCm
 import net.techbuz.ridehud.data.group.regroupStopsNear
+import net.techbuz.ridehud.data.group.isAtHome
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.NearbyPlaces
@@ -453,7 +454,7 @@ class GroupRideViewModel internal constructor(
         changeCreate { it.copy(meeting = if (now == null) open else open.with(now)) }
         suggestPlaces()
         viewModelScope.launch {
-            val saved = places.saved().map { MeetingPlace(it) }
+            val saved = places.saved().filter { !it.point.isAtHome(draft.home) }.map { MeetingPlace(it) }
             changeMeeting { open -> open.copy(saved = saved.without(open.onTrip), suggested = open.suggested?.without(saved)).settled() }
             checkMaps()
         }
@@ -477,7 +478,7 @@ class GroupRideViewModel internal constructor(
     private fun MeetingDraft.settled(): MeetingDraft {
         // A new look at the suggestions can also drop the one that is chosen.
         val lost = chosen?.takeIf { it != added && it !in rows } ?: added ?: return this
-        val row = rows.firstOrNull { it.isSame(lost) } ?: return copy(added = lost)
+        val row = rows.firstOrNull { it.isAt(lost) } ?: return copy(added = lost)
         return copy(added = null, chosen = if (chosen == lost) row else chosen)
     }
 
@@ -487,9 +488,10 @@ class GroupRideViewModel internal constructor(
         val open = draft.meeting ?: return
         changeMeeting { it.copy(suggested = null) }
         suggesting = viewModelScope.launch {
-            val gap = places.gapAt(draft.meetingArea(open.position))
             val avoid = draft.privatePlaces(open.position)
             val around = draft.suggestsAround(open.position)
+            // A map is offered only where it would bring suggestions.
+            val gap = if (draft.preview.size >= 2 || around != null) places.gapAt(draft.meetingArea(open.position)) else null
             val found = when {
                 gap != null -> emptyList()
                 draft.preview.size >= 2 -> places.publicPlacesAlong(draft.preview, avoid)
@@ -551,7 +553,8 @@ class GroupRideViewModel internal constructor(
         val open = _ui.value.create?.meeting ?: return
         val pin = tap.place?.takeIf { it.source == TapSource.RESULT }?.let { pin -> open.suggested?.minByOrNull { ReplayNavigationEngine.haversineMeters(it.point, pin.point) } }
         val place = pin ?: places.named(tap)
-        changeMeeting { it.with(place).copy(mayMoveMap = false) }
+        // The place is in view already, so this only tells a map that opens again, for example after a rotation, where to look.
+        changeMeeting { it.with(place).run { copy(aim = aim.copy(at = listOf(place.point)), mayMoveMap = false) } }
         checkMaps()
         if (_ui.value.create?.meeting?.added != place) return
         naming = viewModelScope.launch {
@@ -872,13 +875,7 @@ private class AppPlaces(private val container: AppContainer) : GroupPlaces {
     // Home stays out, so that nobody sends it to a group with one wrong tap.
     override suspend fun saved(): List<RouteStop> = container.savedPins.pins.first().filter { it.role != PinRole.HOME }.map { RouteStop(it.point, it.label) }
 
-    // The search of the main map merges places with the same name and puts the distance from [near] into their text, so it only helps out with older maps.
-    override suspend fun search(query: String, near: GeoPoint): List<MeetingPlace> {
-        val found = container.placesOnPhone.search(query, near).getOrDefault(emptyList()).ifEmpty {
-            container.geocoder.search(query, near).getOrDefault(emptyList()).map { it.copy(subtitle = "") }
-        }
-        return found.mapNotNull { place -> place.point?.let { MeetingPlace(RouteStop(it, place.title), place.subtitle.ifBlank { null }) } }
-    }
+    override suspend fun search(query: String, near: GeoPoint) = meetingPlacesNamed(query, near, container.placesOnPhone, container.geocoder)
 
     override suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>) = container.nearbyPlaces.meetingPlacesAlong(line, avoid)
 

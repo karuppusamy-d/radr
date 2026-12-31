@@ -8,6 +8,8 @@ import net.techbuz.ridehud.data.navigation.NearbyPlaces
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.pins.PinRole
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.Geocoder
+import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.map.TapSource
 import net.techbuz.ridehud.map.TappedPlace
@@ -136,6 +138,27 @@ class GroupPlacesTest {
         val names = further.map { it.name }
         assertEquals("along the route", names, runBlocking { region.nearby.meetingPlacesAlong(road(0 to 0, 0 to 5_000), listOf(at(0, 0))) }.map { it.place.label })
         assertEquals("around the leader", names, runBlocking { region.nearby.meetingPlacesAround(at(0, 0), listOf(at(0, 0))) }.map { it.place.label })
+    }
+
+    // Often the same company on both sides of a highway.
+    @Test
+    fun `two pumps with one name side by side are one suggestion, and the next pump is the other`() {
+        val region = Region(listOf(place("fuel", "fuel", -50, 2_000, "Fuel station"), place("fuel", "fuel", 50, 2_020, "Fuel station"), place("fuel", "fuel", 50, 4_000), place("fuel", "fuel", 50, 6_000)))
+        val expected = listOf("Fuel station", "fuel 50,4000")
+        assertEquals("along the route", expected, runBlocking { region.nearby.meetingPlacesAlong(road(0 to 0, 0 to 9_000), listOf(at(0, 0))) }.map { it.place.label })
+        assertEquals("around the leader", expected, runBlocking { region.nearby.meetingPlacesAround(at(0, 0), listOf(at(0, 0))) }.map { it.place.label })
+    }
+
+    @Test
+    fun `the search shows every place with the name, and the merged one only without places on the phone`() {
+        class Answers(vararg val found: SearchResult) : Geocoder {
+            override suspend fun search(query: String, focusPoint: GeoPoint?) = Result.success(found.toList())
+        }
+        val stalls = Answers(SearchResult("1", "Tea stall", "Cafe, Old Town", at(0, 0)), SearchResult("2", "Tea stall", "Cafe, New Town", at(0, 5_000)))
+        val merged = Answers(SearchResult("3", "Tea stall", "12 km away", at(0, 0)))
+        fun found(onPhone: Geocoder) = runBlocking { meetingPlacesNamed("Tea stall", at(0, 0), onPhone, merged) }.map { it.point to it.detail }
+        assertEquals(listOf(at(0, 0) to "Cafe, Old Town", at(0, 5_000) to "Cafe, New Town"), found(stalls))
+        assertEquals("its distance is from another place", listOf(at(0, 0) to null), found(Answers()))
     }
 
     @Test

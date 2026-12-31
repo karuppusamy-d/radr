@@ -85,13 +85,14 @@ class GroupRideViewModelTest {
             // What the maps on this phone answer, and what they were asked for.
             var home: GeoPoint? = null
             var nearby = listOf(PUMP, STALL)
+            var saved = listOf(CLUB)
             val asked = mutableListOf<Pair<String, List<GeoPoint>>>()
             val covered = MutableStateFlow(true)
             val model = GroupRideViewModel(
                 phone.rides, invites, mayLead, maps, { " $name " },
                 object : GroupPlaces {
                     override suspend fun home() = home
-                    override suspend fun saved() = listOf(CLUB)
+                    override suspend fun saved() = saved
                     override suspend fun search(query: String, near: GeoPoint) = listOf(MeetingPlace(RouteStop(GeoPoint(13.05, 80.1), query), "Cafe")).also { searches += query to near }
                     override suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>) = nearby.also { asked += "along" to avoid }
                     override suspend fun publicPlacesAround(point: GeoPoint, avoid: List<GeoPoint>) = nearby.also { asked += "around ${point.latitude}" to avoid }
@@ -343,7 +344,7 @@ class GroupRideViewModelTest {
         nila.model.chooseMeetingPlace(STALL)
         assertEquals("also again, after the map was moved", request?.plus(1), nila.meeting?.aim?.request)
         nila.model.tapMeetingMap(MapTap(GeoPoint(13.01, 80.01)))
-        assertEquals("a tap on the map never moves it", listOf(STALL.point), nila.meeting?.aim?.at)
+        assertEquals("a map that opens again shows the place that was tapped", MapAim(listOf(GeoPoint(13.01, 80.01)), checkNotNull(request) + 1), nila.meeting?.aim)
     }
 
     @Test
@@ -364,6 +365,32 @@ class GroupRideViewModelTest {
         assertEquals("it stays in the list", listOf(STALL, gate), nila.meeting?.run { listOf(chosen, added?.place) })
         nila.model.back()
         assertEquals("Back changes nothing", listOf(null, null), nila.ui.create?.run { listOf(meeting, meetingPoint) })
+    }
+
+    @Test
+    fun `the pump across the road is not taken for the one with the same name`() = ridesTest {
+        nila.plan(HILLS.copy(start = null, stops = emptyList()))
+        nila.model.pickMeetingPoint(ME)
+        nila.ui
+        fun tapNorthOfThePump(degrees: Double) = PUMP.place.copy(point = GeoPoint(PUMP.point.latitude + degrees, PUMP.point.longitude)).also {
+            nila.model.tapMeetingMap(MapTap(it.point, TappedPlace(TapSource.POI, it.point, it.label)))
+        }
+        val across = tapNorthOfThePump(0.0005)
+        assertEquals(listOf(across, across), nila.meeting?.run { listOf(chosen?.place, added?.place) })
+        party.later(200)
+        nila.maps.value += 1
+        assertEquals("also when the suggestions come again", across, nila.meeting?.chosen?.place)
+        tapNorthOfThePump(0.0001)
+        assertEquals("the sign of the same pump", PUMP, nila.meeting?.chosen)
+    }
+
+    @Test
+    fun `a saved place at Home is not offered`() = ridesTest {
+        nila.home = ME
+        nila.saved = listOf(CLUB, RouteStop(GeoPoint(ME.latitude + 0.001, ME.longitude), "My street"))
+        nila.plan(HILLS)
+        nila.model.pickMeetingPoint(null)
+        assertEquals(listOf(CLUB), nila.meeting?.saved?.map { it.place })
     }
 
     // The name of a tap comes at once and its area later, when the leader can have chosen something else.
@@ -439,6 +466,15 @@ class GroupRideViewModelTest {
         assertNull(nila.meeting?.gap)
         assertEquals(listOf(PUMP, STALL), nila.meeting?.suggested)
         assertEquals(emptySet<GeoPoint>(), nila.meeting?.unmapped)
+    }
+
+    @Test
+    fun `no map is offered for suggestions that will not come`() = ridesTest {
+        nila.covered.value = false
+        nila.plan(HILLS)
+        nila.model.pickMeetingPoint(ME)
+        assertEquals(listOf(null, emptyList<MeetingPlace>()), nila.meeting?.run { listOf(gap, suggested) })
+        assertEquals("the rows say it themselves", setOf(TOWN.point, CAFE.point, CLUB.point), nila.meeting?.unmapped)
     }
 
     @Test

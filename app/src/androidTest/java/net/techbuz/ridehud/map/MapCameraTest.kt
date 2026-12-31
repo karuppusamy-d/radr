@@ -10,13 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -104,8 +104,10 @@ class MapCameraTest {
         assertEquals("the same zoom", before.north - before.south, checkNotNull(view).let { it.north - it.south }, 0.002)
         compose.runOnIdle { focus = box(start) }
         await("the box again") { box(start).all(::shows) }
+        // The leader drags the map away, and then taps the same row again.
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input swipe 300 700 900 1500 400").close()
+        await("the map moved away") { !box(start).all(::shows) }
         compose.runOnIdle { requests += 1 }
-        Thread.sleep(1_000)
-        assertTrue(box(start).all(::shows))
+        await("the box once more") { box(start).all(::shows) }
     }
 }
