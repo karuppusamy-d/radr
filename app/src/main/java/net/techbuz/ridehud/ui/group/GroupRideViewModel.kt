@@ -51,13 +51,18 @@ import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.group.canRegroupAt
 import net.techbuz.ridehud.data.group.alongCm
 import net.techbuz.ridehud.data.group.regroupStopsNear
+import net.techbuz.ridehud.data.group.isAtHome
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.navigation.NearbyPlace
 import net.techbuz.ridehud.data.navigation.NearbyPlaces
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.pins.PinRole
 import net.techbuz.ridehud.di.AppContainer
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.i18n.AppLocales
+import net.techbuz.ridehud.map.MapTap
+import net.techbuz.ridehud.map.TapSource
 
 // The screens of a group ride. Nothing here is saved by Android: names, places and the invite link live only in memory, so a killed app asks for the link again.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -95,6 +100,9 @@ class GroupRideViewModel internal constructor(
     private var planning: Job? = null
     private var previewing: Job? = null
     private var searching: Job? = null
+    private var suggesting: Job? = null
+    private var checkingMaps: Job? = null
+    private var naming: Job? = null
     private var looking: Job? = null
 
     private val halt = RiderHalt()
@@ -126,7 +134,13 @@ class GroupRideViewModel internal constructor(
         }
         viewModelScope.launch { invites.filterNotNull().collect(::openInvite) }
         viewModelScope.launch {
-            installedMaps.collect { if (((_ui.value.create?.plan as? RidePlan.NotPlanned)?.plan) is SharedRoutePlan.MissingMaps) plan() }
+            installedMaps.collect {
+                if (((_ui.value.create?.plan as? RidePlan.NotPlanned)?.plan) is SharedRoutePlan.MissingMaps) plan()
+                if (_ui.value.create?.meeting != null) {
+                    suggestPlaces()
+                    checkMaps()
+                }
+            }
         }
         viewModelScope.launch {
             val lines = rides.state.map { ((it as? GroupRideState.InRide)?.route as? GroupRouteState.Ready)?.shared?.route?.geometry }.distinctUntilChanged()
@@ -306,7 +320,8 @@ class GroupRideViewModel internal constructor(
                 dismissEnding()
             }
             GroupScreen.CREATE -> when {
-                now.create?.isPicking == true -> pickMeetingPoint(false)
+                now.create?.meeting?.query != null -> closeSearch()
+                now.create?.meeting != null -> closeMeetingPoint()
                 now.create?.showsRoute == true -> showRoute(false)
                 else -> closeForm()
             }
@@ -320,7 +335,7 @@ class GroupRideViewModel internal constructor(
     private fun closeForm() {
         if (_ui.value.create?.isCreating == true) return _ui.update { it.copy(isOpen = false) }
         planning?.cancel()
-        searching?.cancel()
+        stopLookingForPlaces()
         _ui.update { it.copy(create = null, isOpen = false) }
     }
 
@@ -371,7 +386,8 @@ class GroupRideViewModel internal constructor(
 
     // Creating
 
-    internal fun rideTogether(trip: SharedTrip, name: String?) {
+    // [preview] is the line of this trip on the map, if it is planned there.
+    internal fun rideTogether(trip: SharedTrip, name: String?, preview: List<GeoPoint> = emptyList()) {
         val ride = _ui.value.ride
         waits = false
         if (ride is GroupRideState.InRide || ride is GroupRideState.Asked) {
@@ -379,9 +395,17 @@ class GroupRideViewModel internal constructor(
             return
         }
         _ui.update {
-            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = trip.defaultMeetingPoint, showsPositions = asksForPositions))
+            it.copy(isOpen = true, away = null, join = null, create = CreateDraft(trip, name?.let { cleanName(it, MAX_RIDE_NAME_CHARS) }.orEmpty(), meetingPoint = null, preview = preview, showsPositions = asksForPositions))
         }
-        plan()
+        planning?.cancel()
+        stopLookingForPlaces()
+        planning = viewModelScope.launch {
+            // Before the form names a place, because it could be this one.
+            val home = places.home()
+            ensureActive()
+            changeCreate { it.copy(home = home, meetingPoint = trip.defaultMeetingPoint(home)) }
+            plan()
+        }
         viewModelScope.launch {
             val own = ownName()
             changeCreate { if (it.riderName.isEmpty()) it.copy(riderName = own) else it }
@@ -418,36 +442,148 @@ class GroupRideViewModel internal constructor(
 
     fun showRoute(shows: Boolean) = changeCreate { it.copy(showsRoute = shows) }
 
-    fun pickMeetingPoint(isPicking: Boolean) {
-        searching?.cancel()
-        changeCreate { it.copy(isPicking = isPicking, query = "", found = null) }
-        if (isPicking) {
-            viewModelScope.launch {
-                val saved = places.saved()
-                changeCreate { it.copy(saved = saved) }
+    // The meeting point
+
+    // [position] is where the leader is, if the phone knows it.
+    fun pickMeetingPoint(position: GeoPoint?) {
+        stopLookingForPlaces()
+        val draft = _ui.value.create ?: return
+        val now = draft.meetingPoint?.let { MeetingPlace(it) }
+        val onTrip = draft.trip.meetingPoints(draft.home).map { MeetingPlace(it) }.withoutTwins()
+        val open = MeetingDraft(onTrip = onTrip, position = position, mayMoveMap = now == null, aim = MapAim((now?.point ?: draft.meetingArea(position)).surroundings()))
+        changeCreate { it.copy(meeting = if (now == null) open else open.with(now)) }
+        suggestPlaces()
+        viewModelScope.launch {
+            val saved = places.saved().filter { !it.point.isAtHome(draft.home) }.map { MeetingPlace(it) }
+            changeMeeting { open -> open.copy(saved = saved.without(open.onTrip), suggested = open.suggested?.without(saved)).settled() }
+            checkMaps()
+        }
+        checkMaps()
+    }
+
+    // The first position after the page has opened. A later one changes nothing under the finger of the leader.
+    fun meetNear(position: GeoPoint) {
+        val draft = _ui.value.create ?: return
+        val open = draft.meeting?.takeIf { it.position == null } ?: return
+        val movesMap = open.mayMoveMap && draft.meetingArea(position) != draft.meetingArea(null)
+        changeMeeting { it.copy(position = position, aim = if (movesMap) it.aim.moveTo(draft.meetingArea(position).surroundings()) else it.aim) }
+        suggestPlaces()
+    }
+
+    private fun changeMeeting(change: (MeetingDraft) -> MeetingDraft) = changeCreate { it.copy(meeting = it.meeting?.let(change)) }
+
+    private fun List<MeetingPlace>.without(others: List<MeetingPlace>) = withoutTwins().filter { place -> others.none { it.isSame(place) } }
+
+    // A place from the map or the meeting point until now can turn up in a list that comes later.
+    private fun MeetingDraft.settled(): MeetingDraft {
+        // A new look at the suggestions can also drop the one that is chosen.
+        val lost = chosen?.takeIf { it != added && it !in rows } ?: added ?: return this
+        val row = rows.firstOrNull { it.isAt(lost) } ?: return copy(added = lost)
+        return copy(added = null, chosen = if (chosen == lost) row else chosen)
+    }
+
+    private fun suggestPlaces() {
+        suggesting?.cancel()
+        val draft = _ui.value.create ?: return
+        val open = draft.meeting ?: return
+        changeMeeting { it.copy(suggested = null) }
+        suggesting = viewModelScope.launch {
+            val avoid = draft.privatePlaces(open.position)
+            val around = draft.suggestsAround(open.position)
+            // A map is offered only where it would bring suggestions.
+            val gap = if (draft.preview.size >= 2 || around != null) places.gapAt(draft.meetingArea(open.position)) else null
+            val found = when {
+                gap != null -> emptyList()
+                draft.preview.size >= 2 -> places.publicPlacesAlong(draft.preview, avoid)
+                around != null -> places.publicPlacesAround(around, avoid)
+                else -> emptyList()
             }
+            ensureActive()
+            changeMeeting { now ->
+                val shown = found.without(now.onTrip + now.saved)
+                val movesMap = now.mayMoveMap && shown.isNotEmpty()
+                now.copy(
+                    suggested = shown, gap = gap, mayMoveMap = now.mayMoveMap && !movesMap,
+                    aim = if (movesMap) now.aim.moveTo(shown.map { it.point } + draft.meetingArea(now.position)) else now.aim,
+                ).settled()
+            }
+        }
+    }
+
+    // The suggestions come from the maps, so only the other places can be without one.
+    private fun checkMaps() {
+        checkingMaps?.cancel()
+        checkingMaps = viewModelScope.launch {
+            val open = _ui.value.create?.meeting ?: return@launch
+            val unmapped = places.unmapped((listOfNotNull(open.added) + open.onTrip + open.saved).map { it.point })
+            ensureActive()
+            changeMeeting { it.copy(unmapped = unmapped) }
         }
     }
 
     // Only the maps on this phone, because the route has to run inside them anyway.
     fun searchMeetingPoint(query: String) {
         searching?.cancel()
-        changeCreate { it.copy(query = query, found = null) }
+        changeMeeting { it.copy(query = query, found = null) }
+        val draft = _ui.value.create ?: return
         if (query.isBlank()) return
-        val near = _ui.value.create?.trip?.destination?.point ?: return
+        val near = draft.meetingArea(draft.meeting?.position)
         searching = viewModelScope.launch {
             delay(SEARCH_PAUSE_MS)
             val found = places.search(query.trim(), near)
             ensureActive()
-            changeCreate { it.copy(found = found) }
+            changeMeeting { it.copy(found = found) }
         }
     }
 
+    private fun closeSearch() {
+        searching?.cancel()
+        changeMeeting { it.copy(query = null, found = null) }
+    }
+
+    // From a list or the search. The map goes there if it does not show the place.
+    internal fun chooseMeetingPlace(place: MeetingPlace) {
+        closeSearch()
+        changeMeeting { it.with(place).run { copy(aim = aim.moveTo(listOf(place.point)), mayMoveMap = false) } }
+        checkMaps()
+    }
+
+    internal fun tapMeetingMap(tap: MapTap) {
+        naming?.cancel()
+        val open = _ui.value.create?.meeting ?: return
+        val pin = tap.place?.takeIf { it.source == TapSource.RESULT }?.let { pin -> open.suggested?.minByOrNull { ReplayNavigationEngine.haversineMeters(it.point, pin.point) } }
+        val place = pin ?: places.named(tap)
+        // The place is in view already, so this only tells a map that opens again, for example after a rotation, where to look.
+        changeMeeting { it.with(place).run { copy(aim = aim.copy(at = listOf(place.point)), mayMoveMap = false) } }
+        checkMaps()
+        if (_ui.value.create?.meeting?.added != place) return
+        naming = viewModelScope.launch {
+            val named = places.withArea(place)
+            ensureActive()
+            changeMeeting { if (it.added == place) it.copy(added = named, chosen = if (it.chosen == place) named else it.chosen) else it }
+        }
+    }
+
+    fun onMeetingMapMoved() = changeMeeting { it.copy(mayMoveMap = false) }
+
+    fun meetHere() {
+        val draft = _ui.value.create ?: return
+        val place = draft.meeting?.chosen?.place ?: return
+        if (place == draft.meetingPoint) closeMeetingPoint() else setMeetingPoint(place)
+    }
+
     internal fun setMeetingPoint(place: RouteStop) {
-        pickMeetingPoint(false)
+        closeMeetingPoint()
         changeCreate { it.copy(meetingPoint = place) }
         plan()
     }
+
+    private fun closeMeetingPoint() {
+        stopLookingForPlaces()
+        changeCreate { it.copy(meeting = null) }
+    }
+
+    private fun stopLookingForPlaces() = listOf(searching, suggesting, checkingMaps, naming).forEach { it?.cancel() }
 
     fun create() {
         val draft = _ui.value.create ?: return
@@ -666,8 +802,12 @@ internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onRiderName = ::setRiderName,
     onAdult = ::setAdult,
     onPickMeetingPoint = ::pickMeetingPoint,
+    onMeetingPosition = ::meetNear,
     onSearch = ::searchMeetingPoint,
-    onMeetingPoint = ::setMeetingPoint,
+    onMeetingPlace = ::chooseMeetingPlace,
+    onMeetingTap = ::tapMeetingMap,
+    onMeetingMapMoved = ::onMeetingMapMoved,
+    onMeetHere = ::meetHere,
     onPlanAgain = ::planAgain,
     onShowRoute = ::showRoute,
     onCreate = ::create,
@@ -700,11 +840,28 @@ internal fun GroupRideViewModel.actions(): GroupActions = GroupActions(
     onGiveUp = ::giveUpStoredRide,
 )
 
-// Where a meeting point or a regroup stop can come from, and which part of a line has no map on this phone.
+// Where a meeting point or a regroup stop can come from, and what has no map on this phone. All of it comes from the phone itself.
 internal interface GroupPlaces {
+    suspend fun home(): GeoPoint?
+
     suspend fun saved(): List<RouteStop>
 
-    suspend fun search(query: String, near: GeoPoint): List<RouteStop>
+    suspend fun search(query: String, near: GeoPoint): List<MeetingPlace>
+
+    // Public places in the first part of the ride, none of them close to [avoid].
+    suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>): List<MeetingPlace>
+
+    suspend fun publicPlacesAround(point: GeoPoint, avoid: List<GeoPoint>): List<MeetingPlace>
+
+    // What the map knows about the thing under the finger.
+    fun named(tap: MapTap): MeetingPlace
+
+    suspend fun withArea(place: MeetingPlace): MeetingPlace
+
+    // Null when this phone has a map there.
+    suspend fun gapAt(point: GeoPoint): LineMapGaps?
+
+    suspend fun unmapped(points: List<GeoPoint>): Set<GeoPoint>
 
     suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps
 
@@ -713,11 +870,36 @@ internal interface GroupPlaces {
 }
 
 private class AppPlaces(private val container: AppContainer) : GroupPlaces {
+    override suspend fun home(): GeoPoint? = container.savedPins.pins.first().firstOrNull { it.role == PinRole.HOME }?.point
+
     // Home stays out, so that nobody sends it to a group with one wrong tap.
     override suspend fun saved(): List<RouteStop> = container.savedPins.pins.first().filter { it.role != PinRole.HOME }.map { RouteStop(it.point, it.label) }
 
-    override suspend fun search(query: String, near: GeoPoint): List<RouteStop> =
-        container.geocoder.search(query, near).getOrDefault(emptyList()).mapNotNull { found -> found.point?.let { RouteStop(it, found.title) } }
+    override suspend fun search(query: String, near: GeoPoint) = meetingPlacesNamed(query, near, container.placesOnPhone, container.geocoder)
+
+    override suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>) = container.nearbyPlaces.meetingPlacesAlong(line, avoid)
+
+    override suspend fun publicPlacesAround(point: GeoPoint, avoid: List<GeoPoint>) = container.nearbyPlaces.meetingPlacesAround(point, avoid)
+
+    override fun named(tap: MapTap): MeetingPlace = tap.toMeetingPlace(container.appContext)
+
+    override suspend fun withArea(place: MeetingPlace): MeetingPlace {
+        val area = container.placeAreas(place.point) ?: return place
+        if (area == place.place.label || area == place.detail) return place
+        val detail = place.detail?.let { AppLocales.localizedContext(container.appContext).getString(R.string.place_subtitle_context_pair, it, area) } ?: area
+        return place.copy(detail = detail)
+    }
+
+    override suspend fun gapAt(point: GeoPoint): LineMapGaps? = withContext(Dispatchers.IO) {
+        LineMapGaps.atPlaces(listOf(point), container.mapCoverage::covers).takeIf { it.gaps.isNotEmpty() }
+    }
+
+    override suspend fun unmapped(points: List<GeoPoint>): Set<GeoPoint> = withContext(Dispatchers.IO) {
+        points.filterTo(HashSet()) {
+            ensureActive()
+            !container.mapCoverage.covers(it)
+        }
+    }
 
     override suspend fun gapsAlong(line: List<GeoPoint>): LineMapGaps = withContext(Dispatchers.IO) {
         LineMapGaps.along(line) {

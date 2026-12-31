@@ -71,6 +71,7 @@ import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.data.share.OutgoingShare
 import net.techbuz.ridehud.data.share.SharedLocation
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RiderSafetyPolicy
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.on
@@ -155,6 +156,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import net.techbuz.ridehud.map.RiderMarker
 import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.MapChoice
 import net.techbuz.ridehud.ui.group.MapLook
 import net.techbuz.ridehud.ui.group.MapPick
 
@@ -625,8 +627,8 @@ fun RideHudApp(
     }
     val groupSharing by remember(groupSeen) { derivedStateOf { groupSeen.value.sharing } }
     val groupPins = remember(groupRide, context) { { groupRide?.pins(groupSeen.value.live, context).orEmpty() } }
-    val rideTogether: ((SharedTrip, String?) -> Unit)? = if (groupUi.isAvailable) {
-        { trip, name -> if (app.mayUseControls()) group.rideTogether(trip, name) }
+    val rideTogether: ((SharedTrip, String?, List<GeoPoint>) -> Unit)? = if (groupUi.isAvailable) {
+        { trip, name, line -> if (app.mayUseControls()) group.rideTogether(trip, name, line) }
     } else {
         null
     }
@@ -739,7 +741,7 @@ fun RideHudApp(
                             templateNeedsPro = play && !mayAddTemplate,
                             onStart = { live -> plan.route?.let { startWithPermission(it, live) } },
                             onRideTogether = rideTogether?.let { share ->
-                                { plan.toSharedTrip()?.let { share(it, plan.label?.takeUnless(::isDroppedPinLabel)) } }
+                                { plan.toSharedTrip()?.let { share(it, plan.label?.takeUnless(::isDroppedPinLabel), plan.route?.takeUnless { plan.isRouting }?.geometry.orEmpty()) } }
                             },
                         ),
                         ride = RideCommands(
@@ -847,7 +849,7 @@ fun RideHudApp(
                                     onDelete = { if (app.mayUseControls()) library.removeTemplate(it) },
                                     onOpenPlans = openPlans,
                                     onRideTogether = rideTogether?.let { share ->
-                                        { template -> share(template.request(entitlement, settings.riderProfile) { SharedPoint(it).title() }.toSharedTrip(), template.name) }
+                                        { template -> share(template.request(entitlement, settings.riderProfile) { SharedPoint(it).title() }.toSharedTrip(), template.name, emptyList()) }
                                     },
                                 ),
                                 packing = PackingActions(
@@ -1129,20 +1131,26 @@ fun RideHudApp(
             seen = { groupSeen.value },
             routeMap = { shared, use, modifier ->
                 val pick = use as? MapPick
+                val choice = use as? MapChoice
+                val route = shared?.route
                 Box(modifier) {
                     MapLibreHudView(
                         regionFiles = regionFiles,
-                        spec = mapSpec,
-                        routeGeometry = shared.route.geometry,
-                        destinationPin = shared.route.geometry.last(),
+                        spec = if (choice == null) mapSpec else mapSpec.copy(camera3d = false),
+                        routeGeometry = choice?.line ?: route?.geometry.orEmpty(),
+                        destinationPin = route?.geometry?.last(),
                         savedPins = emptyList(),
-                        stopPins = shared.route.stops.map { it.point },
-                        selectedPin = if (use == null) shared.meetingPoint.point else pick?.chosen,
-                        onMapClick = pick?.let { { tap -> it.onTap(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName) } },
-                        rider = if (use is MapLook) currentFix?.let { RiderMarker(it.point, it.bearingDegrees) } else null,
+                        stopPins = route?.stops.orEmpty().map { it.point },
+                        resultPins = choice?.pins.orEmpty(),
+                        selectedPin = if (use == null) shared?.meetingPoint?.point else choice?.chosen ?: pick?.chosen,
+                        onMapClick = choice?.onTap ?: pick?.let { { tap -> it.onTap(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName) } },
+                        onUserPannedMap = { choice?.onMoved?.invoke() },
+                        rider = if (use is MapLook || choice != null) currentFix?.let { RiderMarker(it.point, it.bearingDegrees) } else null,
                         riderPins = groupPins.takeIf { use is MapLook } ?: { emptyList() },
                         followRider = false,
-                        focus = (use as? MapLook)?.at.orEmpty(),
+                        focus = choice?.aim?.at ?: (use as? MapLook)?.at.orEmpty(),
+                        focusRequests = choice?.aim?.request ?: 0,
+                        keepsView = choice != null,
                         cameraPadding = PaddingValues(top = 24.dp, bottom = 24.dp),
                         onMapLongClick = {},
                         httpClient = app.mapHttpClient,

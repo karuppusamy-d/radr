@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -24,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.PlannedRide
 import net.techbuz.ridehud.data.group.RidePlan
@@ -43,14 +39,13 @@ import net.techbuz.ridehud.ui.explore.DestinationBadge
 import net.techbuz.ridehud.ui.explore.LetterBadge
 import net.techbuz.ridehud.ui.explore.SheetButton
 import net.techbuz.ridehud.ui.explore.StartBadge
-import net.techbuz.ridehud.ui.saved.EmptyText
 import net.techbuz.ridehud.ui.saved.SavedPage
 import kotlin.math.roundToInt
 
 @Composable
 internal fun CreateRideScreen(draft: CreateDraft, phone: GroupPhone, actions: GroupActions, contentPadding: PaddingValues, routeMap: RouteMap) {
-    if (draft.isPicking) {
-        MeetingPointPage(draft, actions, contentPadding)
+    draft.meeting?.let {
+        MeetingPointPage(draft, it, phone, actions, contentPadding, routeMap)
         return
     }
     val planned = (draft.plan as? RidePlan.Ready)?.ride?.shared
@@ -106,7 +101,7 @@ private fun MeetingPointRow(place: RouteStop, phone: GroupPhone, actions: GroupA
         title = stringResource(R.string.group_meet_at, placeName(place)),
         subtitle = listOfNotNull(distanceFromRider(place, phone), stringResource(R.string.group_meet_at_body)).joinToString("\n"),
         leading = { StartBadge() },
-        trailing = { TextButton(onClick = { actions.onPickMeetingPoint(true) }, enabled = enabled) { Text(stringResource(R.string.group_change)) } },
+        trailing = { TextButton(onClick = { actions.onPickMeetingPoint(phone.position) }, enabled = enabled) { Text(stringResource(R.string.group_change)) } },
     )
 }
 
@@ -118,8 +113,8 @@ internal class MapLook(val at: List<GeoPoint>) : MapUse
 
 internal sealed interface MapUse
 
-// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map. Without a [MapUse] it shows the planned route.
-internal typealias RouteMap = @Composable (SharedRoute, MapUse?, Modifier) -> Unit
+// Draws a shared route on the map of the app. The pages only know where it goes, so tests and previews need no map. Without a [MapUse] it shows the planned route. There is no route yet while the leader chooses the meeting point.
+internal typealias RouteMap = @Composable (SharedRoute?, MapUse?, Modifier) -> Unit
 
 // Only to look at, so that the leader knows what the group will get.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,7 +156,7 @@ private fun WhatIsMissing(plan: SharedRoutePlan, meetingPoint: RouteStop?, phone
         SharedRoutePlan.NeedsMeetingPoint -> GroupNote(
             stringResource(R.string.group_plan_needs_meeting_point),
             action = stringResource(R.string.group_meeting_point_choose),
-            onAction = { actions.onPickMeetingPoint(true) },
+            onAction = { actions.onPickMeetingPoint(phone.position) },
         )
         SharedRoutePlan.UsesOwnPosition -> ChangeTrip(R.string.group_plan_own_position, actions)
         is SharedRoutePlan.MissingMaps -> {
@@ -185,43 +180,3 @@ private fun WhatIsMissing(plan: SharedRoutePlan, meetingPoint: RouteStop?, phone
 @Composable
 private fun ChangeTrip(text: Int, actions: GroupActions) =
     GroupNote(stringResource(text), RideHudIcons.Alert, isWarning = true, action = stringResource(R.string.group_change_trip), onAction = actions.onBack)
-
-@Composable
-private fun MeetingPointPage(draft: CreateDraft, actions: GroupActions, contentPadding: PaddingValues) {
-    SavedPage(stringResource(R.string.group_meeting_point_title), actions.onBack, contentPadding) {
-        Text(stringResource(R.string.group_meeting_point_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(
-            value = draft.query,
-            onValueChange = actions.onSearch,
-            label = { Text(stringResource(R.string.group_meeting_point_search)) },
-            leadingIcon = { Icon(RideHudIcons.Search, contentDescription = null) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (draft.query.isNotBlank()) {
-            when (val found = draft.found) {
-                null -> GroupProgress(stringResource(R.string.group_meeting_point_searching))
-                else -> SurfaceGroup {
-                    if (found.isEmpty()) EmptyText(stringResource(R.string.group_meeting_point_not_found)) else Places(found, actions)
-                }
-            }
-            return@SavedPage
-        }
-        val onTrip = draft.trip.meetingPoints
-        if (onTrip.isNotEmpty()) {
-            SectionHeading(stringResource(R.string.group_meeting_point_trip))
-            SurfaceGroup { Places(onTrip, actions) }
-        }
-        if (draft.saved.isNotEmpty()) {
-            SectionHeading(stringResource(R.string.group_meeting_point_saved))
-            SurfaceGroup { Places(draft.saved, actions) }
-        }
-    }
-}
-
-@Composable
-private fun Places(places: List<RouteStop>, actions: GroupActions) = places.forEachIndexed { i, place ->
-    if (i > 0) GroupDivider()
-    RideHudListItem(title = placeName(place), leadingIcon = RideHudIcons.Pin, onClick = { actions.onMeetingPoint(place) })
-}

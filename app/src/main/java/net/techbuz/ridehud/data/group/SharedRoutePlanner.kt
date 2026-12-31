@@ -3,6 +3,7 @@ package net.techbuz.ridehud.data.group
 import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.navigation.FallbackRoutingProvider
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.domain.navigation.RouteAvoid
@@ -28,7 +29,10 @@ internal data class SharedTrip(
     val ownPositions: Set<GeoPoint>,
 ) {
     // Null when the leader has to pick one.
-    val defaultMeetingPoint: RouteStop? get() = listOfNotNull(start, stops.firstOrNull()).firstOrNull { it.point !in ownPositions }
+    val defaultMeetingPoint: RouteStop? get() = defaultMeetingPoint(home = null)
+
+    // [home] is the saved Home. A trip can begin there, for example one that was reversed.
+    fun defaultMeetingPoint(home: GeoPoint?): RouteStop? = listOfNotNull(start, stops.firstOrNull()).firstOrNull { it.point !in ownPositions && !it.point.isAtHome(home) }
 
     // Riders are already at the meeting point when the ride starts. When it is a stop, the way to it is not part of the ride either.
     fun stopsFrom(meetingPoint: RouteStop): List<RouteStop> {
@@ -41,6 +45,11 @@ internal data class SharedTrip(
 
     override fun toString(): String = "SharedTrip(${stops.size} stops)"
 }
+
+// The pin of Home can be on the building, and the start of a trip on the road in front of it.
+internal fun GeoPoint.isAtHome(home: GeoPoint?): Boolean = home != null && ReplayNavigationEngine.haversineMeters(home, this) <= HOME_REACH_METERS
+
+private const val HOME_REACH_METERS = 150.0
 
 internal sealed interface SharedRoutePlan {
     // The only thing that can become a package, so a route from the leader's own position cannot. [NavigationRoute.source] says which router found it.

@@ -12,6 +12,7 @@ import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.share.OutgoingShare
 import net.techbuz.ridehud.data.share.SharedPoint
 import net.techbuz.ridehud.data.trips.TemplateRequest
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 
 // A page of the settings that the rider went to from a group page, and comes back from.
@@ -95,13 +96,14 @@ internal data class CreateDraft(
     val isAdult: Boolean = false,
     val isCreating: Boolean = false,
     val failure: RideFailure? = null,
-    val isPicking: Boolean = false,
+    // Set while the leader chooses the meeting point.
+    val meeting: MeetingDraft? = null,
+    // The saved Home, which is never offered.
+    val home: GeoPoint? = null,
+    // The line of the planned trip on the map, which can start where the leader is. Only the phone uses it.
+    val preview: List<GeoPoint> = emptyList(),
     // The planned route on a map, before anybody gets it.
     val showsRoute: Boolean = false,
-    val saved: List<RouteStop> = emptyList(),
-    val query: String = "",
-    // Null before anything was searched, and while a search runs.
-    val found: List<RouteStop>? = null,
     // Has already opened by itself at a halt.
     val hasOpened: Boolean = false,
 ) {
@@ -133,10 +135,6 @@ internal sealed interface JoinStep {
 
     class Failed(val why: RideFailure) : JoinStep
 }
-
-// Places of the trip itself where a group could meet. A place that is only where the leader was is never one.
-internal val SharedTrip.meetingPoints: List<RouteStop>
-    get() = (listOfNotNull(start) + stops).filter { it.point !in ownPositions }.distinct()
 
 internal val GroupRideState.InRide.sharedRouteId: String? get() = (route as? GroupRouteState.Ready)?.shared?.route?.routeId
 

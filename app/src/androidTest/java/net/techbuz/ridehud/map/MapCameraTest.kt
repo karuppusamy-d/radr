@@ -10,11 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import net.techbuz.ridehud.data.map.MapBounds
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,13 +29,14 @@ class MapCameraTest {
     private var focus by mutableStateOf(emptyList<GeoPoint>())
     private var follow by mutableStateOf(false)
     private var recenters by mutableIntStateOf(0)
+    private var requests by mutableIntStateOf(0)
     private var sheet by mutableStateOf<Dp>(40.dp)
 
     @Volatile private var view: MapBounds? = null
 
     private fun shows(point: GeoPoint) = view?.let { point.latitude in it.south..it.north && point.longitude in it.west..it.east } == true
 
-    private fun open(navigating: Boolean) {
+    private fun open(navigating: Boolean, keepsView: Boolean = false, opensOn: GeoPoint = rider) {
         compose.setContent {
             MapLibreHudView(
                 regionFiles = null,
@@ -49,10 +52,12 @@ class MapCameraTest {
                 recenterRequests = recenters,
                 navigating = navigating,
                 focus = focus,
+                focusRequests = requests,
+                keepsView = keepsView,
                 onViewport = { bounds, _ -> view = bounds },
             )
         }
-        await("the rider") { shows(rider) }
+        await("where it opens") { shows(opensOn) }
     }
 
     private fun await(what: String, condition: () -> Boolean) = compose.waitUntil(what, 10_000) { condition() }
@@ -81,5 +86,28 @@ class MapCameraTest {
         // Longer than the camera needs to glide back to the place.
         Thread.sleep(1_500)
         compose.runOnIdle { check(shows(rider)) { "The map left the rider for $view" } }
+    }
+
+    @Test
+    fun aMapToChooseOnMovesOnlyToAPlaceThatItDoesNotShow() {
+        val start = GeoPoint(13.2, 80.0)
+        fun box(at: GeoPoint) = listOf(GeoPoint(at.latitude - 0.01, at.longitude - 0.02), GeoPoint(at.latitude + 0.01, at.longitude + 0.02))
+        focus = box(start)
+        open(navigating = false, keepsView = true, opensOn = start)
+        await("all of the box") { box(start).all(::shows) }
+        val before = checkNotNull(view)
+        compose.runOnIdle { focus = listOf(GeoPoint(start.latitude + 0.005, start.longitude)) }
+        Thread.sleep(1_500)
+        assertEquals("already in view", before, view)
+        compose.runOnIdle { focus = listOf(cafe) }
+        await("the place") { shows(cafe) && !shows(start) }
+        assertEquals("the same zoom", before.north - before.south, checkNotNull(view).let { it.north - it.south }, 0.002)
+        compose.runOnIdle { focus = box(start) }
+        await("the box again") { box(start).all(::shows) }
+        // The leader drags the map away, and then taps the same row again.
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input swipe 300 700 900 1500 400").close()
+        await("the map moved away") { !box(start).all(::shows) }
+        compose.runOnIdle { requests += 1 }
+        await("the box once more") { box(start).all(::shows) }
     }
 }

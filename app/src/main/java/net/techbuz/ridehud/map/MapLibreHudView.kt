@@ -104,6 +104,7 @@ private class CameraMemory(var handledRecenter: Int, var handledNorth: Int, var 
     var restingOn: Resting? = null
     var focused = false
     var focusedOn: List<GeoPoint>? = null
+    var handledFocus = 0
     // The padding and tilt of the last follow move, which steps need to already be in place.
     var followFraming: Pair<CameraInsets, Double>? = null
     var midStep = false
@@ -175,6 +176,10 @@ fun MapLibreHudView(
     riderPins: () -> List<RiderPin> = { emptyList() },
     // Moves the map to these places when they change: one is centred, several are fitted.
     focus: List<GeoPoint> = emptyList(),
+    // Raised to look at the same places again.
+    focusRequests: Int = 0,
+    // For a map to choose on: a single place in [focus] keeps the zoom, and moves nothing while it can be seen.
+    keepsView: Boolean = false,
     northUp: Boolean = false,
     northRequests: Int = 0,
     overviewRequests: Int = 0,
@@ -491,7 +496,7 @@ fun MapLibreHudView(
     LaunchedEffect(map, rider != null, region) {
         val readyMap = map ?: return@LaunchedEffect
         val upgradeToRider = memory.placedOnRegionOnly && rider != null
-        if ((memory.cameraPlaced && !upgradeToRider) || following || routeGeometry.size >= 2) return@LaunchedEffect
+        if ((memory.cameraPlaced && !upgradeToRider) || following || routeGeometry.size >= 2 || (keepsView && focus.isNotEmpty())) return@LaunchedEffect
         val currentRider = rider
         val currentRegion = region
         val target = readyMap.cameraPosition.target
@@ -514,7 +519,7 @@ fun MapLibreHudView(
 
     // The sheet that opens with a place gets its height a moment later, so the insets move the place again.
     // A ride stops following only after the place opens, so that change has to bring the map to it too.
-    LaunchedEffect(map, focus, insets, following) {
+    LaunchedEffect(map, focus, focusRequests, insets, following) {
         val readyMap = map ?: return@LaunchedEffect
         if (focus.isEmpty()) {
             // Closing a place shows the whole route again.
@@ -527,15 +532,23 @@ fun MapLibreHudView(
             memory.focusedOn = null
             return@LaunchedEffect
         }
-        val moved = memory.focusedOn == focus && memory.restingOn != Resting.FOCUS
+        val moved = memory.focusedOn == focus && memory.handledFocus == focusRequests && memory.restingOn != Resting.FOCUS
         if (following || moved) return@LaunchedEffect
         memory.focused = true
         memory.focusedOn = focus
+        memory.handledFocus = focusRequests
         memory.restingOn = Resting.FOCUS
+        // A map that opens on its places has no other view to come from.
+        val opens = keepsView && !memory.cameraPlaced
         memory.cameraPlaced = true
         memory.placedOnRegionOnly = false
         val single = focus.singleOrNull()
-        if (single != null) focusOn(readyMap, single, insets) else fitPoints(readyMap, focus, tilt, insets, fitMarginPx, animate = true)
+        when {
+            single == null -> fitPoints(readyMap, focus, tilt, insets, fitMarginPx, animate = !opens)
+            !keepsView || opens -> focusOn(readyMap, single, insets)
+            !readyMap.projection.visibleRegion.latLngBounds.contains(LatLng(single.latitude, single.longitude)) ->
+                readyMap.easeCamera(CameraUpdateFactory.newLatLng(LatLng(single.latitude, single.longitude)), CAMERA_EASE_MS)
+        }
     }
 
     LaunchedEffect(map, northRequests) {

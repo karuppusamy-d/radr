@@ -76,21 +76,35 @@ class NearbyPlaces(
         )
     }
 
+    // Around any point and without the distance to it, for a list that sorts and measures by itself. Closest first.
+    suspend fun around(category: String, kind: String, point: GeoPoint, limit: Int): Result<List<SearchResult>> {
+        val ctx = localized()
+        val units = unitSystemProvider()
+        return nearest(LatLon(point.latitude, point.longitude), category, kind, limit).map { places -> places.map { toSearchResult(ctx, it.copy(distanceMeters = null), units) } }
+    }
+
+    suspend fun findAlong(place: NearbyPlace, route: List<GeoPoint>): Result<List<NearbyResult>> =
+        along(place.category, place.kind, route).fold(
+            onSuccess = { Result.success(it) },
+            onFailure = { Result.failure(NearbyPlacesException(problem(localized(), place, it), it)) },
+        )
+
     // Places beside the road come in the order the rider reaches them, so a long route cannot push out the next pump. The others follow, closest to the route first.
-    suspend fun findAlong(place: NearbyPlace, route: List<GeoPoint>): Result<List<NearbyResult>> = withContext(Dispatchers.Default) {
+    // [isWanted] comes before the limit, so places that are left out make room for others.
+    suspend fun along(category: String, kind: String, route: List<GeoPoint>, isWanted: (NearbyResult) -> Boolean = { true }): Result<List<NearbyResult>> = withContext(Dispatchers.Default) {
         val ctx = localized()
         val units = unitSystemProvider()
         val line = RouteLine(route)
-        val answers = if (route.isEmpty()) emptyList() else answersAlong(line) { nearest(LatLon(it.latitude, it.longitude), place.category, place.kind, LIMIT) }
+        val answers = if (route.isEmpty()) emptyList() else answersAlong(line) { nearest(LatLon(it.latitude, it.longitude), category, kind, LIMIT) }
         val failure = answers.firstNotNullOfOrNull { it.exceptionOrNull() }
         if (answers.isEmpty() || (failure != null && answers.all { it.isFailure })) {
-            return@withContext Result.failure(NearbyPlacesException(problem(ctx, place, failure ?: IllegalStateException("No route")), failure))
+            return@withContext Result.failure(failure ?: IllegalStateException("No route"))
         }
         val found = answers.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.name to it.location }
             // The distance in each answer is from the sample point, which means nothing to the rider.
             .map { NearbyResult(toSearchResult(ctx, it.copy(distanceMeters = null), units), line.offsetOf(GeoPoint(it.location.latitude, it.location.longitude))) }
-            .filter { it.offset!!.offMeters <= MAX_OFF_ROUTE_METERS }
+            .filter { it.offset!!.offMeters <= MAX_OFF_ROUTE_METERS && isWanted(it) }
             .sortedWith(compareBy({ (it.offset!!.offMeters - BESIDE_ROUTE_METERS).coerceAtLeast(0.0) }, { it.offset!!.alongMeters }))
             .take(LIMIT)
             // Row ids repeat between answers, and the list on screen needs unique keys.
