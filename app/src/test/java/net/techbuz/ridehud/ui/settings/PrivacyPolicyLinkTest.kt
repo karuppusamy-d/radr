@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.ui.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -36,11 +37,17 @@ class PrivacyPolicyLinkTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalUriHandler provides noBrowser) {
-                RideHudAppTheme(dark = true, seed = AppSeed.EMERALD) { PrivacyPolicyLink() }
+                RideHudAppTheme(dark = true, seed = AppSeed.EMERALD) {
+                    Column {
+                        PrivacyPolicyLink()
+                        TermsOfUseLink()
+                    }
+                }
             }
         }
         compose.onNodeWithText("Privacy policy").performClick()
-        compose.runOnIdle { assertEquals(listOf("https://ridehud.techbuz.net/privacy"), opened) }
+        compose.onNodeWithText("Terms of use").performClick()
+        compose.runOnIdle { assertEquals(listOf("https://ridehud.techbuz.net/privacy", "https://ridehud.techbuz.net/terms"), opened) }
     }
 
     @Test

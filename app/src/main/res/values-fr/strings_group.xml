@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">Partage de position activé, pas de connexion</string>
     <string name="group_live_consent_what">Votre nom, votre position, votre vitesse et votre direction, et quand vous rejoignez la sortie, partez, vous signalez, arrivez ou la quittez. Vous voyez la même chose de chaque participant qui partage aussi.</string>
     <string name="group_live_consent_time">Seulement pendant que vous roulez avec le groupe</string>
-    <string name="group_live_consent_time_body">Le partage commence quand vous touchez Prendre la route. Il s\'arrête quand vous arrivez, quand vous quittez la sortie ou quand elle se termine, au plus tard 12 heures après son départ. Une sortie est supprimée quand elle se termine.</string>
+    <string name="group_live_consent_time_body">Le partage commence quand vous touchez Prendre la route. Il s\'arrête peu après votre arrivée, une fois que vous êtes à l\'arrêt, ou quand vous quittez la sortie ou qu\'elle se termine, au plus tard 12 heures après son départ. Une sortie est supprimée quand elle se termine.</string>
     <string name="group_live_consent_server">RideHud ne peut pas lire votre position</string>
     <string name="group_live_consent_server_body">Elle est chiffrée sur votre téléphone et déchiffrée sur ceux des participants à cette sortie. Le serveur ne peut lire ni la position, ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent, quand ils partent, se signalent et arrivent, et quand un téléphone envoie sa position. Il ne garde que la plus récente de chacun, toujours chiffrée. Le serveur ne conserve aucun tracé.</string>
     <string name="group_live_ahead">%1$s devant vous</string>
@@ -328,4 +328,32 @@
         <item quantity="many">Position partagée avec %1$d participants</item>
         <item quantity="other">Position partagée avec %1$d participants</item>
     </plurals>
+    <string name="group_terms_read">Conditions d\'utilisation</string>
+    <string name="group_terms_accept">J\'accepte les conditions d\'utilisation</string>
+    <string name="group_live_agree_create">En créant cette sortie, vous acceptez de partager votre position en direct avec ses participants.</string>
+    <string name="group_live_agree_join">En demandant à rejoindre la sortie, vous acceptez de partager votre position en direct avec ses participants.</string>
+    <string name="group_report">Signaler ce participant</string>
+    <string name="group_report_body">Ouvre un e-mail à l\'assistance RideHud. La personne n\'en est pas informée.</string>
+    <string name="group_report_mail">Que s\'est-il passé ?\n\n\n\nParticipant : %1$s\nMerci de laisser cette ligne : %2$s</string>
+    <string name="group_report_no_mail">Aucune application d\'e-mail trouvée. Écrivez à %1$s.</string>
+    <string name="group_block">Bloquer ce participant</string>
+    <string name="group_block_short">Vous ne partagez plus aucune sortie en groupe</string>
+    <string name="group_block_title">Bloquer %1$s ?</string>
+    <string name="group_block_body">Aucun de vous ne peut plus rejoindre les sorties en groupe de l\'autre. RideHud n\'informe pas cette personne du blocage. Vous pouvez l\'annuler dans les paramètres, sur la page de votre compte.</string>
+    <string name="group_block_body_leader">Cette personne est aussi retirée de cette sortie.</string>
+    <string name="group_block_body_guest">La demande de participation est aussi refusée.</string>
+    <string name="group_block_body_rider">Dans cette sortie, vous vous voyez encore jusqu\'à ce que l\'un de vous la quitte.</string>
+    <string name="group_blocked_note">Vous avez bloqué %1$s.</string>
+    <string name="group_blocked_title">Participants bloqués</string>
+    <string name="group_blocked_body">Vous ne partagez aucune sortie en groupe avec eux</string>
+    <string name="group_blocked_loading">Chargement de la liste</string>
+    <string name="group_blocked_none">Vous n\'avez bloqué personne.</string>
+    <string name="group_blocked_unnamed">Participant sans nom</string>
+    <string name="group_blocked_on">Blocage : %1$s</string>
+    <string name="group_unblock">Débloquer</string>
+    <string name="group_unblock_title">Débloquer %1$s ?</string>
+    <string name="group_unblock_body">Vous pourrez de nouveau participer aux mêmes sorties en groupe. Vous ne pourrez bloquer à nouveau cette personne que pendant une sortie commune.</string>
+    <string name="group_fail_has_blocked">Une personne que vous avez bloquée participe à cette sortie. Pour la rejoindre, débloquez d\'abord cette personne sur la page de votre compte.</string>
+    <string name="group_fail_rider_blocked">Cette personne ne peut pas être dans la même sortie que l\'un des participants. Vous pouvez seulement refuser la demande.</string>
+    <string name="group_fail_block_limit">Vous avez bloqué le nombre maximal de personnes. Débloquez d\'abord quelqu\'un sur la page de votre compte.</string>
 </resources>

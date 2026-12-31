@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">Locatie delen staat aan, geen verbinding</string>
     <string name="group_live_consent_what">Je naam, positie, snelheid en richting, en wanneer je meedoet, vertrekt, je meldt, aankomt of stopt. Jij ziet hetzelfde van elke rijder die dit ook deelt.</string>
     <string name="group_live_consent_time">Alleen terwijl je met de groep rijdt</string>
-    <string name="group_live_consent_time_body">Het delen begint als je op Gaan rijden tikt. Het stopt als je aankomt, als je de groep verlaat of als de rit eindigt, uiterlijk 12 uur na de start. Een rit wordt verwijderd als hij eindigt.</string>
+    <string name="group_live_consent_time_body">Het delen begint als je op Gaan rijden tikt. Het stopt kort nadat je bent aangekomen, zodra je stilstaat, of als je de groep verlaat of de rit eindigt, uiterlijk 12 uur na de start. Een rit wordt verwijderd als hij eindigt.</string>
     <string name="group_live_consent_server">RideHud kan je positie niet lezen</string>
     <string name="group_live_consent_server_body">Hij wordt op je telefoon versleuteld en geopend op de telefoons van de rijders in deze rit. De server kan hem niet lezen, en ook de namen, de naam van de rit en de route niet. Hij weet welke accounts meedoen, wanneer ze vertrekken, zich melden en aankomen, en wanneer een telefoon zijn positie stuurt. Hij bewaart per rijder alleen de nieuwste, nog steeds versleuteld. De server bewaart geen spoor.</string>
     <string name="group_live_ahead">%1$s voor je</string>
@@ -322,4 +322,32 @@
         <item quantity="one">Locatie gedeeld met %1$d rijder</item>
         <item quantity="other">Locatie gedeeld met %1$d rijders</item>
     </plurals>
+    <string name="group_terms_read">Gebruiksvoorwaarden</string>
+    <string name="group_terms_accept">Ik ga akkoord met de gebruiksvoorwaarden</string>
+    <string name="group_live_agree_create">Door deze rit aan te maken, ga je ermee akkoord dat je je live positie deelt met de rijders in deze rit.</string>
+    <string name="group_live_agree_join">Door te vragen om mee te doen, ga je ermee akkoord dat je je live positie deelt met de rijders in deze rit.</string>
+    <string name="group_report">Rijder melden</string>
+    <string name="group_report_body">Opent een e-mail aan de RideHud-support. De rijder krijgt hier geen bericht van.</string>
+    <string name="group_report_mail">Wat is er gebeurd?\n\n\n\nRijder: %1$s\nLaat deze regel staan: %2$s</string>
+    <string name="group_report_no_mail">Geen e-mailapp gevonden. Schrijf naar %1$s.</string>
+    <string name="group_block">Rijder blokkeren</string>
+    <string name="group_block_short">Jullie delen geen groepsritten meer</string>
+    <string name="group_block_title">%1$s blokkeren?</string>
+    <string name="group_block_body">Jullie kunnen niet meer meedoen aan elkaars groepsritten. RideHud vertelt deze rijder niets over de blokkering. Je kunt die opheffen in de instellingen, op de pagina van je account.</string>
+    <string name="group_block_body_leader">Deze rijder wordt ook uit deze rit verwijderd.</string>
+    <string name="group_block_body_guest">Het verzoek om mee te doen wordt ook geweigerd.</string>
+    <string name="group_block_body_rider">In deze rit zien jullie elkaar nog tot een van jullie de groep verlaat.</string>
+    <string name="group_blocked_note">Je hebt %1$s geblokkeerd.</string>
+    <string name="group_blocked_title">Geblokkeerde rijders</string>
+    <string name="group_blocked_body">Met hen deel je geen groepsritten</string>
+    <string name="group_blocked_loading">Lijst ophalen</string>
+    <string name="group_blocked_none">Je hebt niemand geblokkeerd.</string>
+    <string name="group_blocked_unnamed">Rijder zonder naam</string>
+    <string name="group_blocked_on">Geblokkeerd op %1$s</string>
+    <string name="group_unblock">Blokkering opheffen</string>
+    <string name="group_unblock_title">Blokkering van %1$s opheffen?</string>
+    <string name="group_unblock_body">Jullie kunnen weer aan dezelfde groepsritten meedoen. Je kunt deze rijder alleen opnieuw blokkeren tijdens een gezamenlijke rit.</string>
+    <string name="group_fail_has_blocked">Iemand die je hebt geblokkeerd, doet mee aan deze rit. Hef de blokkering eerst op via de pagina van je account om mee te doen.</string>
+    <string name="group_fail_rider_blocked">Deze gast kan niet in dezelfde rit zijn als een van de rijders. Je kunt het verzoek alleen weigeren.</string>
+    <string name="group_fail_block_limit">Je hebt het maximale aantal rijders geblokkeerd. Hef eerst een blokkering op via de pagina van je account.</string>
 </resources>

@@ -42,6 +42,11 @@ internal class Invitation(val invite: RideInvite, val preview: RidePreview, val 
     override fun toString(): String = "Invitation"
 }
 
+// Somebody this account has blocked. The name is null when another phone did it.
+internal class BlockedRider(val id: String, val name: String?, val atMs: Long) {
+    override fun toString(): String = "BlockedRider"
+}
+
 // The route as the group will get it, for the leader to look at before anything is sent.
 internal class PlannedRide(val shared: SharedRoute, val packed: ByteArray, val usesBasicRouter: Boolean = false) {
     override fun toString(): String = "PlannedRide"
@@ -361,6 +366,46 @@ internal class GroupRideRepository(
         put(live, changed)
     }
 
+    // The two are no longer let into the same ride. In this one nothing changes. Needs a connection, because only the server knows the account behind a number.
+    suspend fun block(number: Int): RideResult<Unit> = commanding { place ->
+        whyStuck(place)?.let { return@commanding it }
+        val live = liveAt(place) ?: return@commanding RideFailure.NoRide
+        val name = live.guests.firstOrNull { it.number == number }?.request?.name ?: live.ride.roster?.riders?.firstOrNull { it.number == number }?.name
+        val id = RideId.random().text
+        // First, because without an answer the server may still have done it.
+        if (name != null) locked { store.saveBlocked(store.loadBlocked() + BlockedName(id, live.ride.account, name)) }
+        post(place, "members/$number", """{"action":"block","id":"$id"}""")
+    }
+
+    // Everybody this account has blocked, the newest first.
+    suspend fun blocks(): RideResult<List<BlockedRider>> = asAccount { account ->
+        when (val answer = ask { it.blocks() }) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                val blocks = answer.value.blocks
+                val ids = blocks.mapTo(HashSet()) { it.id }
+                val names = locked {
+                    val stored = store.loadBlocked()
+                    // Taken back on another phone, or never done.
+                    val kept = stored.filter { it.account != account || it.id in ids }
+                    if (kept.size < stored.size) store.saveBlocked(kept)
+                    kept.associate { it.id to it.name }
+                }
+                RideResult.Done(blocks.map { BlockedRider(it.id, names[it.id], it.atMs) })
+            }
+        }
+    }
+
+    suspend fun unblock(id: String): RideResult<Unit> = asAccount {
+        when (val answer = ask { it.unblock(id) }) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                locked { store.saveBlocked(store.loadBlocked().filter { it.id != id }) }
+                done
+            }
+        }
+    }
+
     // Leaves the ride or cancels a request, at once and also without a signal. The server hears of it when it can.
     suspend fun leave() {
         positions.end()
@@ -555,6 +600,15 @@ internal class GroupRideRepository(
 
     private suspend fun owned(whyNot: suspend () -> RideFailure?, work: suspend () -> RideFailure?): RideResult<Unit> =
         inApp { whyNot() ?: sending.withLock { work() } }?.let { RideResult.Failed(it) } ?: done
+
+    // After an account was deleted. For every account, because by now nobody can say which one it was.
+    suspend fun forgetBlockedNames() = inApp { locked { store.saveBlocked(emptyList()) } }
+
+    // Without a ride. In line with the commands, so that a list cannot miss a block that is just being made.
+    private suspend fun <T> asAccount(work: suspend (account: String) -> RideResult<T>): RideResult<T> = inApp {
+        whyNotReady()?.let { return@inApp RideResult.Failed(it) }
+        sending.withLock { model.value.account?.takeIf { it.hasSession }?.let { work(it.subject) } ?: RideResult.Failed(RideFailure.SignInAgain) }
+    }
 
     private suspend fun starting(
         again: suspend (GroupRide) -> RideFailure? = { RideFailure.InAnotherRide },

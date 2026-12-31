@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">लोकेशन शेयरिंग चालू है, कनेक्शन नहीं</string>
     <string name="group_live_consent_what">आपका नाम, आपकी जगह, गति और दिशा, और आप कब जुड़ते, निकलते, चेक-इन करते, पहुँचते या सवारी छोड़ते हैं। जो राइडर यह शेयर करते हैं, उनकी यही जानकारी आपको भी दिखती है।</string>
     <string name="group_live_consent_time">सिर्फ़ समूह के साथ सवारी के दौरान</string>
-    <string name="group_live_consent_time_body">जब आप सवारी पर निकलें पर टैप करते हैं, तब शेयरिंग शुरू होती है। आपके पहुँचने, सवारी छोड़ने या सवारी समाप्त होने पर यह बंद हो जाती है, यानी सवारी शुरू होने के ज़्यादा से ज़्यादा 12 घंटे बाद। समाप्त होने पर सवारी हटा दी जाती है।</string>
+    <string name="group_live_consent_time_body">जब आप सवारी पर निकलें पर टैप करते हैं, तब शेयरिंग शुरू होती है। पहुँचने के थोड़ी देर बाद, आपके रुक जाने पर, या सवारी छोड़ने या सवारी समाप्त होने पर यह बंद हो जाती है, यानी सवारी शुरू होने के ज़्यादा से ज़्यादा 12 घंटे बाद। समाप्त होने पर सवारी हटा दी जाती है।</string>
     <string name="group_live_consent_server">RideHud आपकी जगह नहीं पढ़ सकता</string>
     <string name="group_live_consent_server_body">यह आपके फ़ोन पर एन्क्रिप्ट होती है और इस सवारी में शामिल लोगों के फ़ोन पर खुलती है। सर्वर न इसे पढ़ सकता है, न नाम, सवारी का नाम या रूट। वह जानता है कि कौन से खाते सवारी में हैं, वे कब निकले, चेक-इन किया और पहुँचे, और किसी फ़ोन ने अपनी जगह कब भेजी। वह हर राइडर की सिर्फ़ सबसे नई जगह रखता है, वह भी एन्क्रिप्ट की हुई। सर्वर कोई ट्रैक नहीं रखता।</string>
     <string name="group_live_ahead">%1$s आगे</string>
@@ -322,4 +322,32 @@
         <item quantity="one">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
         <item quantity="other">%1$d राइडर के साथ लोकेशन शेयर हो रही है</item>
     </plurals>
+    <string name="group_terms_read">उपयोग की शर्तें</string>
+    <string name="group_terms_accept">मैं उपयोग की शर्तें स्वीकार करता/करती हूँ</string>
+    <string name="group_live_agree_create">यह सवारी बनाकर आप इसके राइडर्स के साथ अपनी लाइव जगह शेयर करने के लिए सहमत होते हैं।</string>
+    <string name="group_live_agree_join">जुड़ने का अनुरोध करके आप इस सवारी के राइडर्स के साथ अपनी लाइव जगह शेयर करने के लिए सहमत होते हैं।</string>
+    <string name="group_report">राइडर की रिपोर्ट करें</string>
+    <string name="group_report_body">RideHud सहायता टीम के लिए ईमेल खुलता है। राइडर को यह नहीं बताया जाता।</string>
+    <string name="group_report_mail">क्या हुआ?\n\n\n\nराइडर: %1$s\nकृपया यह पंक्ति न हटाएँ: %2$s</string>
+    <string name="group_report_no_mail">कोई ईमेल ऐप नहीं मिला। %1$s पर लिखें।</string>
+    <string name="group_block">राइडर को ब्लॉक करें</string>
+    <string name="group_block_short">आप दोनों अब किसी समूह की सवारी में साथ नहीं होंगे</string>
+    <string name="group_block_title">%1$s को ब्लॉक करें?</string>
+    <string name="group_block_body">अब आप दोनों एक-दूसरे की समूह सवारियों में नहीं जुड़ सकते। RideHud इस राइडर को ब्लॉक के बारे में नहीं बताता। इसे आप सेटिंग्स में अपने खाते के पेज पर हटा सकते हैं।</string>
+    <string name="group_block_body_leader">इस राइडर को इस सवारी से भी हटाया जाएगा।</string>
+    <string name="group_block_body_guest">जुड़ने का अनुरोध भी अस्वीकार किया जाएगा।</string>
+    <string name="group_block_body_rider">इस सवारी में आप एक-दूसरे को तब तक देखेंगे, जब तक दोनों में से कोई इसे छोड़ न दे।</string>
+    <string name="group_blocked_note">आपने %1$s को ब्लॉक किया है।</string>
+    <string name="group_blocked_title">ब्लॉक किए गए राइडर</string>
+    <string name="group_blocked_body">इनके साथ आप किसी समूह की सवारी में नहीं होते</string>
+    <string name="group_blocked_loading">सूची लाई जा रही है</string>
+    <string name="group_blocked_none">आपने किसी को ब्लॉक नहीं किया है।</string>
+    <string name="group_blocked_unnamed">बिना नाम का राइडर</string>
+    <string name="group_blocked_on">ब्लॉक किया: %1$s</string>
+    <string name="group_unblock">अनब्लॉक करें</string>
+    <string name="group_unblock_title">%1$s को अनब्लॉक करें?</string>
+    <string name="group_unblock_body">आप फिर से एक ही समूह की सवारी में हो सकते हैं। इस राइडर को दोबारा सिर्फ़ साथ की सवारी के दौरान ब्लॉक किया जा सकता है।</string>
+    <string name="group_fail_has_blocked">इस सवारी में कोई ऐसा राइडर है जिसे आपने ब्लॉक किया है। जुड़ने के लिए पहले अपने खाते के पेज पर उसे अनब्लॉक करें।</string>
+    <string name="group_fail_rider_blocked">यह मेहमान सवारी के किसी राइडर के साथ एक ही सवारी में नहीं हो सकता। आप सिर्फ़ अनुरोध अस्वीकार कर सकते हैं।</string>
+    <string name="group_fail_block_limit">आप और राइडर ब्लॉक नहीं कर सकते। पहले अपने खाते के पेज पर किसी को अनब्लॉक करें।</string>
 </resources>

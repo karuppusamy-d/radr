@@ -219,6 +219,7 @@ class LocalFirstAccountRepository(
     private val context: Context? = null,
     // Whatever needs the session once more, such as leaving a group ride. It has to end by itself soon.
     private val beforeSignOut: suspend () -> Unit = {},
+    private val afterDeletion: suspend () -> Unit = {},
 ) : AccountRepository {
     constructor(
         context: Context,
@@ -571,6 +572,7 @@ class LocalFirstAccountRepository(
             FirebaseAuthResponse.AccountDeleted -> {
                 _pendingVerification.value = null
                 dataStore.edit { prefs -> if (prefs[KEY_UID] == uid) forgetAccount(prefs) }
+                afterDeletion()
                 AccountResult.Info(msg(R.string.account_deleted, "Your account is deleted."))
             }
             is FirebaseAuthResponse.NotConfigured -> AccountResult.NotConfigured(response.message)

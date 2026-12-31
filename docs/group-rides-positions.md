@@ -9,7 +9,7 @@ A phone sends its position only when both of these are true:
 - **The ride has live positions.** The leader's phone asks the server for them in `create`, only when the leader agreed, and the server never changes it afterwards.
 - **This rider agreed to live positions for this ride.** `create` and `join` take that as `agreesToPositions`, and it is stored with the ride. It is `false` for every ride that an earlier version stored.
 
-**What is shown is what is agreed.** The page for creating and the page for joining both have the text about positions and the box for being 18 or older. There is no second choice, because joining is the agreement: a rider who does not want to share does not join. Which text a page shows is one value, `showsPositions` in `CreateDraft` and in `JoinStep.Ready`, and `GroupRideViewModel` passes the same value on as `agreesToPositions`.
+**What is shown is what is agreed.** The page for creating and the page for joining both have the text about positions and the box for being 18 or older. Right above the button a line says that pressing it is the agreement to share the live position. There is no second choice: a rider who does not want to share does not join. The text also says that sharing ends shortly after arriving, once the rider has stopped, and not at the moment of arriving. Which text a page shows is one value, `showsPositions` in `CreateDraft` and in `JoinStep.Ready`, and `GroupRideViewModel` passes the same value on as `agreesToPositions`.
 
 | `RIDEHUD_GROUP_POSITIONS_ENABLED` | The ride | The page shows | `agreesToPositions` |
 |---|---|---|---|

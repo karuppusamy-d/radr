@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import net.techbuz.ridehud.core.protocol.SidecarJson
 import java.io.File
@@ -49,6 +51,12 @@ internal interface RideStoreCipher {
 internal fun meansLost(e: GeneralSecurityException): Boolean =
     e is AEADBadTagException || e is KeyPermanentlyInvalidatedException || (e is UnrecoverableKeyException && e.cause == null)
 
+// The name of somebody whom [account] has blocked. The server only has the [id], which this phone made.
+@Serializable
+internal data class BlockedName(val id: String, val account: String, val name: String) {
+    override fun toString(): String = "BlockedName"
+}
+
 // One group ride at a time, encrypted, and kept out of backups by backup_rules.xml and data_extraction_rules.xml.
 // One instance per app: the lock that keeps two calls from using the same files belongs to the instance.
 internal class GroupRideStore(
@@ -61,6 +69,7 @@ internal class GroupRideStore(
     private val mutex = Mutex()
     private val rideFile = File(dir, RIDE_FILE)
     private val errandsFile = File(dir, ERRANDS_FILE)
+    private val blockedFile = File(dir, BLOCKED_FILE)
 
     suspend fun load(): StoredRide = locked {
         if (!rideFile.exists()) return@locked StoredRide.None
@@ -97,7 +106,7 @@ internal class GroupRideStore(
                 writeAtomically(routeFile, route)
             }
             writeAtomically(rideFile, sealed)
-            setOfNotNull(rideFile, routeFile, errandsFile)
+            setOfNotNull(rideFile, routeFile, errandsFile, blockedFile)
         }
         if (kept == null) newRoute?.delete() else dir.listFiles()?.forEach { if (it !in kept) it.delete() }
         kept != null
@@ -106,25 +115,33 @@ internal class GroupRideStore(
     // Without its key a file is unreadable, even if the phone's storage still holds the old blocks.
     suspend fun delete(): Boolean = locked {
         val keyDeleted = attempt { cipher.deleteKey() } != null
-        val filesDeleted = dir.listFiles().orEmpty().filter { it != errandsFile }.map { it.deleteRecursively() }.all { it }
-        // Fails while there are errands, which belong to rides that are already gone.
+        val filesDeleted = dir.listFiles().orEmpty().filter { it != errandsFile && it != blockedFile }.map { it.deleteRecursively() }.all { it }
+        // Fails while there are errands or names, which stay after the ride.
         dir.delete()
         filesDeleted && keyDeleted
     }
 
-    suspend fun loadErrands(): List<RideErrand> = locked {
-        attempt { if (errandsFile.exists()) SidecarJson.json.decodeFromString(errandsFormat, errandsFile.readText()) else null }.orEmpty()
+    suspend fun loadErrands(): List<RideErrand> = loadList(errandsFile, errandsFormat)
+
+    suspend fun saveErrands(errands: List<RideErrand>): Boolean = saveList(errandsFile, errandsFormat, errands)
+
+    suspend fun loadBlocked(): List<BlockedName> = loadList(blockedFile, blockedFormat)
+
+    suspend fun saveBlocked(names: List<BlockedName>): Boolean = saveList(blockedFile, blockedFormat, names)
+
+    private suspend fun <T> loadList(file: File, format: KSerializer<List<T>>): List<T> = locked {
+        attempt { if (file.exists()) SidecarJson.json.decodeFromString(format, file.readText()) else null }.orEmpty()
     }
 
-    suspend fun saveErrands(errands: List<RideErrand>): Boolean = locked {
+    private suspend fun <T> saveList(file: File, format: KSerializer<List<T>>, list: List<T>): Boolean = locked {
         attempt {
-            if (errands.isEmpty()) {
-                if (errandsFile.exists() && !errandsFile.delete()) throw IOException("Cannot delete ${errandsFile.name}")
+            if (list.isEmpty()) {
+                if (file.exists() && !file.delete()) throw IOException("Cannot delete ${file.name}")
                 // Only when nothing else is in it.
                 dir.delete()
             } else {
                 if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create ${dir.name}")
-                writeAtomically(errandsFile, SidecarJson.json.encodeToString(errandsFormat, errands).toByteArray())
+                writeAtomically(file, SidecarJson.json.encodeToString(format, list).toByteArray())
             }
         } != null
     }
@@ -175,7 +192,9 @@ internal class GroupRideStore(
         const val DIR_NAME = "group-ride"
         const val RIDE_FILE = "ride.bin"
         const val ERRANDS_FILE = "errands.json"
+        const val BLOCKED_FILE = "blocked.json"
         private val errandsFormat = ListSerializer(RideErrand.serializer())
+        private val blockedFormat = ListSerializer(BlockedName.serializer())
         private const val MAX_RIDE_FILE_BYTES = 1L shl 20
     }
 }

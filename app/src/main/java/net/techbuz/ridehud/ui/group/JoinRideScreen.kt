@@ -54,8 +54,10 @@ private fun Invited(draft: JoinDraft, step: JoinStep.Ready, phone: GroupPhone, a
         )
     }
     NameField(stringResource(R.string.group_your_name), draft.riderName, actions.onRiderName, !draft.isAsking, last = true)
-    Consent(isLeader = false, step.showsPositions, draft.isAdult, actions.onAdult, !draft.isAsking)
+    Consent(isLeader = false, step.showsPositions, draft.isAdult, draft.terms, !draft.isAsking, actions)
     val isElsewhere = draft.failure is RideFailure.OnOtherPhone
+    // The way in from the other phone has its button in the note.
+    if (isElsewhere) AgreesByButton(isLeader = false, step.showsPositions)
     when (val why = draft.failure) {
         null -> Unit
         is RideFailure.OnOtherPhone -> GroupNote(
@@ -70,6 +72,7 @@ private fun Invited(draft: JoinDraft, step: JoinStep.Ready, phone: GroupPhone, a
     if (draft.isAsking) {
         GroupProgress(stringResource(R.string.group_join_asking))
     } else if (!isElsewhere || !draft.canAsk) {
+        if (!isElsewhere) AgreesByButton(isLeader = false, step.showsPositions)
         SheetButton(stringResource(R.string.group_join_ask), null, { actions.onAskToJoin(false) }, Modifier.fillMaxWidth(), enabled = draft.canAsk)
     }
 }
@@ -89,6 +92,10 @@ private fun CannotJoin(why: RideFailure, actions: GroupActions) {
     when {
         why == RideFailure.SignInAgain -> SheetButton(stringResource(R.string.group_sign_in), RideHudIcons.User, actions.onSignIn, Modifier.fillMaxWidth())
         why == RideFailure.InAnotherRide -> SheetButton(stringResource(R.string.group_open_ride), null, actions.onOpenRide, Modifier.fillMaxWidth())
+        why == RideFailure.HasBlocked -> {
+            SheetButton(stringResource(R.string.group_blocked_title), RideHudIcons.User, actions.onSignIn, Modifier.fillMaxWidth())
+            SheetButton(stringResource(R.string.group_try_again), RideHudIcons.Refresh, actions.onLookAgain, Modifier.fillMaxWidth(), primary = false)
+        }
         why.isOpen || why == RideFailure.RideFull || why == RideFailure.RequestsFull || why == RideFailure.StorageBusy || why == RideFailure.StorageFailed ->
             SheetButton(stringResource(R.string.group_try_again), RideHudIcons.Refresh, actions.onLookAgain, Modifier.fillMaxWidth())
     }

@@ -46,6 +46,8 @@ internal sealed interface GroupRideState {
         val regroup: GroupRegroup? = null,
         // The ride has live positions, and this rider has agreed to them.
         val hasPositions: Boolean = false,
+        // For a report to support, together with the number of a rider. It lets nobody in.
+        val rideId: String = "",
     ) : GroupRideState {
         val self: GroupRider? get() = riders.firstOrNull { it.isSelf }
         val isLeader: Boolean get() = self?.role == RideRole.LEADER
@@ -159,6 +161,7 @@ internal fun LiveRide.toState(link: RideLink, route: GroupRouteState, refusal: R
         refusal = refusal,
         regroup = (route as? GroupRouteState.Ready)?.let { ready -> ride.regroupOn(ready.shared, riders.associate { it.number to it.state }) },
         hasPositions = ride.hasPositions,
+        rideId = ride.id.text,
     )
 }
 

@@ -4,8 +4,14 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import net.techbuz.ridehud.BuildConfig
+import net.techbuz.ridehud.R
+import net.techbuz.ridehud.data.account.FirebaseAuthRestClient
 import net.techbuz.ridehud.data.share.OutgoingShare
+import net.techbuz.ridehud.i18n.AppLocales
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -20,6 +26,19 @@ internal fun shareText(context: Context, title: String, text: String): Boolean =
     Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text),
     title,
 )
+
+// The rider reads and changes the email before it goes. [reference] is the ride and the number in it, because support cannot read names.
+internal fun reportRider(context: Context, name: String, reference: String): Boolean {
+    val localized = AppLocales.localizedContext(context)
+    val subject = Uri.encode(localized.getString(R.string.group_report))
+    val body = Uri.encode(localized.getString(R.string.group_report_mail, name, "$reference, ${BuildConfig.VERSION_NAME}"))
+    return try {
+        context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${FirebaseAuthRestClient.SUPPORT_EMAIL}?subject=$subject&body=$body".toUri()))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+}
 
 internal suspend fun shareGpx(context: Context, trip: OutgoingShare.Trip): Boolean {
     val file = try {

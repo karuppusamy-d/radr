@@ -136,6 +136,8 @@ fun AccountScreen(
     statusIsInfo: Boolean,
     busy: Boolean,
     actions: AccountActions,
+    // What group rides add to a signed-in account.
+    groupContent: @Composable () -> Unit = {},
 ) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     // A later sign-in must not open this again.
@@ -273,6 +275,7 @@ fun AccountScreen(
     }
 
     if (account.uid != null) {
+        groupContent()
         SurfaceGroup {
             RideHudListItem(
                 title = stringResource(R.string.account_delete_title),

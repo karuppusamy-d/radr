@@ -67,6 +67,7 @@ class DeleteAccountTest {
             newStore(),
             firebaseAuth = FirebaseAuthRestClient(apiKey = "key", googleWebClientId = "web", httpClient = http, deleteAccountUrl = url),
             beforeSignOut = { events += "left ride" },
+            afterDeletion = { events += "names forgotten" },
         )
         assertEquals(AccountResult.Success, account.signInWithEmailPassword("rider@example.com", "secret1"))
         events.clear()
@@ -85,7 +86,7 @@ class DeleteAccountTest {
 
         assertEquals(AccountResult.Info("Your account is deleted."), account.deleteAccount("secret1"))
 
-        assertEquals(listOf("accounts:signInWithPassword", "accounts:lookup", "left ride", "delete"), events)
+        assertEquals(listOf("accounts:signInWithPassword", "accounts:lookup", "left ride", "delete", "names forgotten"), events)
         assertEquals(listOf(Triple(deleteUrl, "Bearer fresh", """{"apiKey":"key"}""")), deletions)
         val state = account.state.first()
         assertFalse(state.isSignedIn)

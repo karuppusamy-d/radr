@@ -48,6 +48,10 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
     val received = mutableListOf<Received>()
     val rooms = HashMap<String, Room>()
 
+    class Block(val own: String, val other: String, val id: String, val atMs: Long)
+
+    val blocks = mutableListOf<Block>()
+
     class Refused(val status: Int, val code: String, val details: Map<String, Any?> = emptyMap(), val retryAfter: Int? = null) : Exception(code)
 
     fun commands(kind: String) = received.filter { it.command.startsWith(kind) }
@@ -58,7 +62,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         return try {
             if (!isOn) throw Refused(404, "NOT_FOUND")
             refuseWith?.invoke(request)?.let { throw it }
-            if (parts.isEmpty()) create(request) else handle(room(parts[0]), parts.drop(1), request)
+            if (request.path.startsWith("/v1/blocks")) blocks(request) else if (parts.isEmpty()) create(request) else handle(room(parts[0]), parts.drop(1), request)
         } catch (e: Refused) {
             val error = json("error" to json("code" to e.code, "message" to e.code, "requestId" to "r", "details" to JsonObject(e.details.mapValues { element(it.value) })))
             Response.Builder().code(e.status).body(error.toString().toResponseBody()).apply { e.retryAfter?.let { header("Retry-After", "$it") } }
@@ -78,12 +82,20 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
         return ok(json("number" to 0, "ride" to room.view()))
     }
 
+    private fun blocks(request: Received): Response.Builder {
+        val own = blocks.filter { it.own == request.account }
+        if (request.method == "GET") return ok(json("blocks" to JsonArray(own.sortedByDescending { it.atMs }.map { json("id" to it.id, "atMs" to it.atMs) })))
+        blocks.removeAll(own.filter { it.id == request.path.substringAfterLast("/") })
+        return ok()
+    }
+
     private fun handle(room: Room, path: List<String>, request: Received): Response.Builder {
         val account = request.account
         when (path[0]) {
             "preview" -> {
                 room.checkToken(request)
                 room.checkNotBlocked(room.place(account))
+                if (room.place(account)?.isActive != true) room.checkApart(account)
                 return ok(json("preview" to room.preview, "state" to room.state, "livePositions" to room.hasLivePositions, "freePlaces" to 20 - room.active.size))
             }
             "join" -> return ok(room.join(account, request))
@@ -165,6 +177,18 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             if (place?.state == "declined") throw Refused(403, "RIDE_DECLINED")
         }
 
+        // Only the rider's own block is named.
+        fun checkApart(account: String) {
+            if (active.any { m -> blocks.any { it.own == account && it.other == m.account } }) throw Refused(409, "RIDE_HAS_BLOCKED")
+            if (active.any { m -> blocks.any { it.own == m.account && it.other == account } }) throw Refused(404, "RIDE_NOT_FOUND")
+        }
+
+        private fun block(caller: Member, target: Member?, id: String) {
+            if (target == null || target.account == caller.account || (target.joinedAtMs == null && caller.role != "leader")) throw Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to null))
+            blocks.removeAll { it.own == caller.account && it.other == target.account }
+            blocks += Block(caller.account, target.account, id, nowMs())
+        }
+
         fun placeInRide(account: String): Member {
             val place = place(account)
             checkNotBlocked(place)
@@ -189,6 +213,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 checkToken(request)
                 if (inRide) throw Refused(409, "ALREADY_IN_RIDE", mapOf("number" to place.number, "state" to place.state))
                 checkNotBlocked(place)
+                checkApart(account)
                 if (active.size >= 20) throw Refused(409, "RIDE_FULL")
                 if (members.count { it.isPending } >= 20) throw Refused(409, "REQUESTS_FULL")
                 if (members.size > 255 || members.count { it.account == account } >= 10) throw Refused(409, "JOIN_LIMIT")
@@ -205,6 +230,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             val target = members.firstOrNull { it.number == number }
             val wrongState = Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to target?.state))
             val action = body.text("action")
+            if (action == "block") return block(caller, target, body.text("id"))
             if (action == "role" && body.text("role") == "leader") {
                 if (target?.role == "leader") return
                 if (caller.role != "leader") {
@@ -221,6 +247,7 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                     if (target.isActive) return
                     if (!target.isPending) throw wrongState
                     if (active.size >= 20) throw Refused(409, "RIDE_FULL")
+                    if (active.any { m -> blocks.any { setOf(it.own, it.other) == setOf(m.account, target.account) } }) throw Refused(409, "RIDER_BLOCKED")
                     checkKey(body, key)
                     target.state = "joined"
                     target.joinedAtMs = nowMs()

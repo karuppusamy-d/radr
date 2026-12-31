@@ -275,7 +275,7 @@
     <string name="group_sharing_no_connection">Standort wird geteilt, keine Verbindung</string>
     <string name="group_live_consent_what">Deinen Namen, deine Position, Geschwindigkeit und Richtung, und wann du beitrittst, losfährst, dich meldest, ankommst oder aussteigst. Du siehst dasselbe von allen, die es auch teilen.</string>
     <string name="group_live_consent_time">Nur während du mit der Gruppe fährst</string>
-    <string name="group_live_consent_time_body">Das Teilen beginnt, wenn du auf Losfahren tippst. Es endet, wenn du ankommst, wenn du aussteigst oder wenn die Fahrt endet, spätestens 12 Stunden nach ihrem Start. Eine Fahrt wird gelöscht, wenn sie endet.</string>
+    <string name="group_live_consent_time_body">Das Teilen beginnt, wenn du auf Losfahren tippst. Es endet kurz nach deiner Ankunft, sobald du angehalten hast, oder wenn du aussteigst oder die Fahrt endet, spätestens 12 Stunden nach ihrem Start. Eine Fahrt wird gelöscht, wenn sie endet.</string>
     <string name="group_live_consent_server">RideHud kann deine Position nicht lesen</string>
     <string name="group_live_consent_server_body">Sie wird auf deinem Handy verschlüsselt und auf den Handys der anderen in dieser Fahrt geöffnet. Der Server kann weder sie noch die Namen, den Namen der Fahrt oder die Route lesen. Er weiß, welche Konten dabei sind, wann sie losfahren, sich melden und ankommen, und wann ein Handy seine Position sendet. Er behält pro Person nur die neueste, weiterhin verschlüsselt. Auf dem Server wird keine Strecke gespeichert.</string>
     <string name="group_live_ahead">%1$s vor dir</string>
@@ -322,4 +322,32 @@
         <item quantity="one">Standort wird mit %1$d Person geteilt</item>
         <item quantity="other">Standort wird mit %1$d Personen geteilt</item>
     </plurals>
+    <string name="group_terms_read">Nutzungsbedingungen</string>
+    <string name="group_terms_accept">Ich akzeptiere die Nutzungsbedingungen</string>
+    <string name="group_live_agree_create">Mit dem Erstellen dieser Fahrt stimmst du zu, deine Live-Position mit den Teilnehmenden zu teilen.</string>
+    <string name="group_live_agree_join">Mit der Anfrage stimmst du zu, deine Live-Position mit den Teilnehmenden dieser Fahrt zu teilen.</string>
+    <string name="group_report">Person melden</string>
+    <string name="group_report_body">Öffnet eine E-Mail an den RideHud-Support. Die Person erfährt nichts davon.</string>
+    <string name="group_report_mail">Was ist passiert?\n\n\n\nPerson: %1$s\nBitte diese Zeile stehen lassen: %2$s</string>
+    <string name="group_report_no_mail">Keine E-Mail-App gefunden. Schreib an %1$s.</string>
+    <string name="group_block">Person blockieren</string>
+    <string name="group_block_short">Ihr habt keine gemeinsamen Gruppenfahrten mehr</string>
+    <string name="group_block_title">%1$s blockieren?</string>
+    <string name="group_block_body">Ihr könnt an Gruppenfahrten der anderen Person nicht mehr teilnehmen. RideHud sagt ihr nichts von der Blockierung. Du kannst sie in den Einstellungen auf der Seite deines Kontos aufheben.</string>
+    <string name="group_block_body_leader">Die Person wird auch aus dieser Fahrt entfernt.</string>
+    <string name="group_block_body_guest">Die Anfrage wird auch abgelehnt.</string>
+    <string name="group_block_body_rider">In dieser Fahrt seht ihr euch weiter, bis eine Person sie verlässt.</string>
+    <string name="group_blocked_note">Du hast %1$s blockiert.</string>
+    <string name="group_blocked_title">Blockierte Personen</string>
+    <string name="group_blocked_body">Mit ihnen teilst du keine Gruppenfahrt</string>
+    <string name="group_blocked_loading">Liste wird geladen</string>
+    <string name="group_blocked_none">Du hast niemanden blockiert.</string>
+    <string name="group_blocked_unnamed">Person ohne Namen</string>
+    <string name="group_blocked_on">Blockiert am %1$s</string>
+    <string name="group_unblock">Blockierung aufheben</string>
+    <string name="group_unblock_title">Blockierung von %1$s aufheben?</string>
+    <string name="group_unblock_body">Ihr könnt wieder an denselben Gruppenfahrten teilnehmen. Erneut blockieren kannst du diese Person nur während einer gemeinsamen Fahrt.</string>
+    <string name="group_fail_has_blocked">In dieser Fahrt ist jemand, den du blockiert hast. Um mitzufahren, hebe die Blockierung zuerst auf der Seite deines Kontos auf.</string>
+    <string name="group_fail_rider_blocked">Dieser Gast kann nicht in derselben Fahrt sein wie eine der teilnehmenden Personen. Du kannst die Anfrage nur ablehnen.</string>
+    <string name="group_fail_block_limit">Du hast so viele Personen blockiert wie möglich. Hebe zuerst auf der Seite deines Kontos eine Blockierung auf.</string>
 </resources>

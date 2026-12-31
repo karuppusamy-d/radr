@@ -11,7 +11,7 @@ Riders can delete their account in the app and, without the app, by email. Googl
 1. Sign in again. An unlocked phone is then not enough to delete an account, and Firebase accepts the deletion only soon after a sign-in. With Google, the address must be the one of the account before Firebase is asked, because Firebase would create a new account for an address it does not know.
 2. Leave the current group ride, which needs the account. This is not undone when a later step fails.
 3. Delete the account. The Play build asks the backend. Builds without a backend, such as FOSS, ask Firebase directly.
-4. Forget the sign-in on the phone. Maps, places, trips and settings stay, because they belong to the phone and not to the account.
+4. Forget the sign-in on the phone and the names of [blocked riders](group-rides-connection.md#what-the-phone-does-by-itself). Maps, places, trips and settings stay, because they belong to the phone and not to the account.
 
 When the connection drops or the server fails, the app tries once more. If that fails too, the rider stays signed in and sees the support address.
 
@@ -19,7 +19,7 @@ An account whose email address was never confirmed cannot sign in, so it can onl
 
 ## On the backend
 
-[`POST /v1/account/delete`](backend-proxy.md#post-v1accountdelete) deletes the account at Firebase first and then erases the rider's `SubjectQuota` object, with the free maps claimed and the request counts. In this order a failure never leaves an account that has lost its data. An account that is already gone counts as deleted, so a second try finishes the work.
+[`POST /v1/account/delete`](backend-proxy.md#post-v1accountdelete) deletes the account at Firebase first and then erases the rider's `SubjectQuota` object, with the free maps claimed, the request counts and the [blocks](group-rides-server.md#blocking). Before that it takes its notes out of the objects of the accounts it blocked or was blocked by. In this order a failure never leaves an account that has lost its data. An account that is already gone counts as deleted, so a second try finishes the work.
 
 `SubjectQuota` also erases itself after 365 days without a request. This covers accounts that were deleted in the Firebase console.
 
@@ -27,6 +27,7 @@ An account whose email address was never confirmed cannot sign in, so it can onl
 |---|---|
 | Name, email address and password at Firebase | Deleted at once. Google removes them from its systems and backups [within 180 days](https://firebase.google.com/support/privacy) |
 | Claimed maps and request counts | Deleted at once from the app, or at most 365 days after the last request when the account was deleted by hand |
+| Blocks, in both directions and with both accounts | The same |
 | Cached purchase check | Expires by itself, within an hour at most |
 | Group ride | The rider leaves it. The ride deletes itself when it ends |
 | Cloudflare's recovery copy of `SubjectQuota` and `RideRoom` | May stay for up to 30 days after the deletion ([point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)). It holds no readable name or email address, and the content of a group ride is encrypted |

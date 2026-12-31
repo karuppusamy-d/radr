@@ -39,6 +39,8 @@ internal data class GroupUi(
     // Why the last command did not work.
     val failure: RideFailure? = null,
     val asksToLeave: Boolean = false,
+    // The numbers of the riders that this rider has blocked during this ride.
+    val blocked: Set<Int> = emptySet(),
     // Where the shared route has no map on this phone.
     val routeGaps: LineMapGaps? = null,
 ) {
@@ -84,6 +86,9 @@ internal data class RegroupDraft(
     override fun toString(): String = "RegroupDraft"
 }
 
+// Every rider accepts the terms of use once on this phone, with their first ride.
+internal enum class Terms { ASKED, TICKED, ACCEPTED }
+
 internal data class CreateDraft(
     val trip: SharedTrip,
     val rideName: String,
@@ -94,6 +99,7 @@ internal data class CreateDraft(
     // Whether the page says that the others see where the leader is. Creating the ride agrees to exactly that, so nothing else decides it.
     val showsPositions: Boolean = false,
     val isAdult: Boolean = false,
+    val terms: Terms = Terms.ASKED,
     val isCreating: Boolean = false,
     val failure: RideFailure? = null,
     // Set while the leader chooses the meeting point.
@@ -107,7 +113,7 @@ internal data class CreateDraft(
     // Has already opened by itself at a halt.
     val hasOpened: Boolean = false,
 ) {
-    val canCreate: Boolean get() = plan is RidePlan.Ready && isAdult && !isCreating && rideName.isNotBlank() && riderName.isNotBlank()
+    val canCreate: Boolean get() = plan is RidePlan.Ready && isAdult && terms != Terms.ASKED && !isCreating && rideName.isNotBlank() && riderName.isNotBlank()
 
     override fun toString(): String = "CreateDraft"
 }
@@ -117,12 +123,13 @@ internal data class JoinDraft(
     val riderName: String = "",
     val step: JoinStep = JoinStep.Loading,
     val isAdult: Boolean = false,
+    val terms: Terms = Terms.ASKED,
     val isAsking: Boolean = false,
     val failure: RideFailure? = null,
     // Has already opened by itself at a halt.
     val hasOpened: Boolean = false,
 ) {
-    val canAsk: Boolean get() = step is JoinStep.Ready && isAdult && !isAsking && riderName.isNotBlank()
+    val canAsk: Boolean get() = step is JoinStep.Ready && isAdult && terms != Terms.ASKED && !isAsking && riderName.isNotBlank()
 
     override fun toString(): String = "JoinDraft"
 }

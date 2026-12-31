@@ -277,7 +277,7 @@
     <string name="group_sharing_no_connection">Location sharing is on, no connection</string>
     <string name="group_live_consent_what">Your name, position, speed and direction, and when you join, start, check in, arrive or leave. You see the same of every rider who shares it too.</string>
     <string name="group_live_consent_time">Only while you ride with the group</string>
-    <string name="group_live_consent_time_body">Sharing starts when you tap Start riding. It ends when you arrive, when you leave or when the ride ends, at most 12 hours after its start. A ride is deleted when it ends.</string>
+    <string name="group_live_consent_time_body">Sharing starts when you tap Start riding. It ends shortly after you arrive, once you have stopped, or when you leave or the ride ends, at most 12 hours after its start. A ride is deleted when it ends.</string>
     <string name="group_live_consent_server">RideHud cannot read your position</string>
     <string name="group_live_consent_server_body">It is encrypted on your phone and opened on the phones of the riders in this ride. The server cannot read it, nor the names, the ride name or the route. It knows which accounts are in the ride, when they start, check in and arrive, and when a phone sends its position. It keeps only the newest one of each rider, still encrypted. The server keeps no track.</string>
     <string name="group_live_ahead">%1$s ahead</string>
@@ -324,4 +324,32 @@
         <item quantity="one">Sharing location with %1$d rider</item>
         <item quantity="other">Sharing location with %1$d riders</item>
     </plurals>
+    <string name="group_terms_read">Terms of use</string>
+    <string name="group_terms_accept">I accept the terms of use</string>
+    <string name="group_live_agree_create">By creating this ride, you agree to share your live position with its riders.</string>
+    <string name="group_live_agree_join">By asking to join, you agree to share your live position with the riders in this ride.</string>
+    <string name="group_report">Report rider</string>
+    <string name="group_report_body">Opens an email to RideHud support. The rider is not told.</string>
+    <string name="group_report_mail">What happened?\n\n\n\nRider: %1$s\nPlease keep this line: %2$s</string>
+    <string name="group_report_no_mail">No email app found. Write to %1$s.</string>
+    <string name="group_block">Block rider</string>
+    <string name="group_block_short">You two share no more group rides</string>
+    <string name="group_block_title">Block %1$s?</string>
+    <string name="group_block_body">You can no longer join each other\'s group rides. RideHud does not tell this rider about the block. You can take it back in the settings, on the page of your account.</string>
+    <string name="group_block_body_leader">This rider is also removed from this ride.</string>
+    <string name="group_block_body_guest">The request to join is also declined.</string>
+    <string name="group_block_body_rider">In this ride you still see each other until one of you leaves.</string>
+    <string name="group_blocked_note">You have blocked %1$s.</string>
+    <string name="group_blocked_title">Blocked riders</string>
+    <string name="group_blocked_body">You and they never share a group ride</string>
+    <string name="group_blocked_loading">Getting the list</string>
+    <string name="group_blocked_none">You have not blocked anybody.</string>
+    <string name="group_blocked_unnamed">Rider without a name</string>
+    <string name="group_blocked_on">Blocked on %1$s</string>
+    <string name="group_unblock">Unblock</string>
+    <string name="group_unblock_title">Unblock %1$s?</string>
+    <string name="group_unblock_body">You can be in the same group rides again. You can block this rider again only while you are in a ride together.</string>
+    <string name="group_fail_has_blocked">Somebody you have blocked is in this ride. To join it, unblock them first on the page of your account.</string>
+    <string name="group_fail_rider_blocked">This guest cannot be in the same ride as one of the riders. You can only decline the request.</string>
+    <string name="group_fail_block_limit">You have blocked as many riders as possible. Unblock somebody first on the page of your account.</string>
 </resources>
