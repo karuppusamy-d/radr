@@ -328,6 +328,7 @@
     <string name="group_live_agree_join">जुड़ने का अनुरोध करके आप इस सवारी के राइडर्स के साथ अपनी लाइव जगह शेयर करने के लिए सहमत होते हैं।</string>
     <string name="group_report">राइडर की रिपोर्ट करें</string>
     <string name="group_report_body">RideHud सहायता टीम के लिए ईमेल खुलता है। राइडर को यह नहीं बताया जाता।</string>
+    <string name="group_report_first">अगर इस राइडर की रिपोर्ट करनी है, तो पहले वह करें। उसके बाद वह आपकी सूची में नहीं रहेगा।</string>
     <string name="group_report_mail">क्या हुआ?\n\n\n\nराइडर: %1$s\nकृपया यह पंक्ति न हटाएँ: %2$s</string>
     <string name="group_report_no_mail">कोई ईमेल ऐप नहीं मिला। %1$s पर लिखें।</string>
     <string name="group_block">राइडर को ब्लॉक करें</string>

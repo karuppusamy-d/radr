@@ -319,8 +319,9 @@ export class RideRoom extends DurableObject<Env> {
     });
   }
 
-  // The account behind a member number, for a rider who blocks it. Only the leader knows of those who were never let in.
-  accountOf(subject: string, number: number): Promise<RideAnswer<string>> {
+  // The account behind a member number, for a rider who blocks it, and the number it has now if it left and came back.
+  // Only the leader knows of those who were never let in.
+  accountOf(subject: string, number: number): Promise<RideAnswer<{ account: string; now: number | null }>> {
     return this.answer(() => {
       const ride = this.load();
       const caller = riderIn(ride, subject);
@@ -328,7 +329,8 @@ export class RideRoom extends DurableObject<Env> {
       if (!target || target.subject === subject || (target.joinedAt === null && caller.role !== "leader")) {
         refuse("WRONG_MEMBER_STATE", { state: null });
       }
-      return target.subject;
+      const now = ride.members.find((m) => m.subject === target.subject && (isActive(m) || (isPending(m) && caller.role === "leader")));
+      return { account: target.subject, now: now?.number ?? null };
     });
   }
 

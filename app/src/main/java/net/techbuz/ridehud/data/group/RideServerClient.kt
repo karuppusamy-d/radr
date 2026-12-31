@@ -36,6 +36,10 @@ internal class RideCreatedAnswer(val number: Int, val ride: RideServerState)
 @Serializable
 internal class RideJoinedAnswer(val number: Int, val state: RideMemberState)
 
+// The number that the blocked account has in the ride now. Another one than before when it left and came back, and null when it is gone.
+@Serializable
+internal class BlockAnswer(val number: Int? = null)
+
 @Serializable
 internal class BlocksAnswer(val blocks: List<Block>) {
     @Serializable
@@ -71,6 +75,9 @@ internal class RideServerClient(
 
     suspend fun post(rideId: RideId, path: String, body: String = ""): RideResult<ByteArray> =
         call(rideId, path, "POST", if (body.isEmpty()) ByteArray(0).toRequestBody() else body.toRequestBody(JSON))
+
+    suspend fun block(rideId: RideId, number: Int, id: String): RideResult<BlockAnswer> =
+        post(rideId, "members/$number", """{"action":"block","id":"$id"}""").parse(BlockAnswer.serializer())
 
     suspend fun blocks(): RideResult<BlocksAnswer> = call(null, BLOCKS).parse(BlocksAnswer.serializer())
 

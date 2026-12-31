@@ -328,6 +328,7 @@
     <string name="group_live_agree_join">Door te vragen om mee te doen, ga je ermee akkoord dat je je live positie deelt met de rijders in deze rit.</string>
     <string name="group_report">Rijder melden</string>
     <string name="group_report_body">Opent een e-mail aan de RideHud-support. De rijder krijgt hier geen bericht van.</string>
+    <string name="group_report_first">Wil je deze rijder melden, doe dat dan eerst. Daarna staat de rijder niet meer in je lijst.</string>
     <string name="group_report_mail">Wat is er gebeurd?\n\n\n\nRijder: %1$s\nLaat deze regel staan: %2$s</string>
     <string name="group_report_no_mail">Geen e-mailapp gevonden. Schrijf naar %1$s.</string>
     <string name="group_block">Rijder blokkeren</string>

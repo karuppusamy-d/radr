@@ -200,7 +200,7 @@ Two accounts of which one has blocked the other are never let into the same ride
 | The one who was blocked | `preview` and `join` answer 404 `RIDE_NOT_FOUND`, the same as for a ride that is gone, so the answer does not name a block |
 | Either, when both waited before the leader let one in | `accept` answers 409 `RIDER_BLOCKED` to the leader |
 
-A block changes nothing in the ride both are in already, and the other account gets no event. The phone of a leader therefore sends `remove` or `decline` as well. Everyone else has to leave the ride.
+A block changes nothing in the ride both are in already, and the other account gets no event. The phone of a leader therefore sends `remove` or `decline` as well. Everyone else has to leave the ride. The answer is `{ "number": 4 }`, the number the account has in the ride now, or `null`. It is another one than `:n` when the rider left and came back, and `remove` works only with the new one. A waiting guest is named only to the leader.
 
 `POST /v1/rides/:id/members/:n` with `block` is the only way to block, because a phone never learns the account behind a rider. The target is somebody who was accepted into the ride at some time, also one who has left or was removed. A leader can block a waiting guest too. Anything else is 409 `WRONG_MEMBER_STATE`. Beyond 200 accounts it is 409 `BLOCK_LIMIT`. Blocking the same account again only replaces the `id`.
 

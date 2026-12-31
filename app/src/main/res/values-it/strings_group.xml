@@ -334,6 +334,7 @@
     <string name="group_live_agree_join">Chiedendo di partecipare, accetti di condividere la tua posizione in tempo reale con chi partecipa a questo giro.</string>
     <string name="group_report">Segnala questa persona</string>
     <string name="group_report_body">Apre un\'email all\'assistenza RideHud. La persona non ne viene informata.</string>
+    <string name="group_report_first">Se vuoi segnalare questa persona, fallo prima. Dopo non sarà più nel tuo elenco.</string>
     <string name="group_report_mail">Che cosa è successo?\n\n\n\nPersona: %1$s\nNon cancellare questa riga: %2$s</string>
     <string name="group_report_no_mail">Nessuna app di posta trovata. Scrivi a %1$s.</string>
     <string name="group_block">Blocca questa persona</string>

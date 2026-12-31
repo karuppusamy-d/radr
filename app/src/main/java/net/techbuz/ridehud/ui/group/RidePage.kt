@@ -162,12 +162,12 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
     if (rider != null) {
         val place = places[rider.number]
         RiderSheet(
-            rider, place, phone.units, ride.isLeader, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, rider.number in ui.blocked, ui.isBusy, onAsk = { question = it }, actions = actions,
+            rider, place, phone.units, ride.isLeader, sweep = inRide.firstOrNull { it.role == RideRole.SWEEP }, rider.number in ui.blocked, ui.isBusy, onAsk = { question = it }, onReport = { actions.onReport("${ride.rideId}/${rider.number}", it) }, actions = actions,
             onShowOnMap = { onMap = true }.takeIf { place?.shownPlace != null && shared != null }, onDismiss = { chosen = null },
         )
     } else if (guest != null) {
         val name = guest.name ?: stringResource(R.string.group_request_unreadable)
-        GroupSheet(name, { chosen = null }) { SafetyActions(guest.number in ui.blocked, ui.isBusy, { actions.onReport(guest.number, name) }, { question = Question.Block(guest.number) }) { chosen = null } }
+        GroupSheet(name, { chosen = null }) { SafetyActions(guest.number in ui.blocked, ui.isBusy, { actions.onReport("${ride.rideId}/${guest.number}", name) }, { question = Question.Block(guest.number) }) { chosen = null } }
     }
     Questions(asked, ride, actions) { question = null }
 }
@@ -413,6 +413,7 @@ private fun RiderSheet(
     isBlocked: Boolean,
     isBusy: Boolean,
     onAsk: (Question) -> Unit,
+    onReport: (name: String) -> Unit,
     actions: GroupActions,
     onShowOnMap: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -423,7 +424,7 @@ private fun RiderSheet(
     GroupSheet(name, onDismiss, hold.modifier) {
         if (now != null) RiderFacts(now, units, onShowOnMap)
         if (isManaged) RiderActions(rider, sweep, isBusy, onAsk, actions, onDismiss)
-        SafetyActions(isBlocked, isBusy, { actions.onReport(rider.number, name) }, { onAsk(Question.Block(rider.number)) }, onDismiss)
+        SafetyActions(isBlocked, isBusy, { onReport(name) }, { onAsk(Question.Block(rider.number)) }, onDismiss)
     }
 }
 
@@ -492,7 +493,7 @@ private fun Questions(question: Question?, ride: GroupRideState.InRide, actions:
             stringResource(R.string.group_start_title), stringResource(R.string.group_start_body), stringResource(R.string.group_start_ride), stringResource(R.string.map_prompt_action_not_now), onDone, actions.onStartForAll,
         )
         is Question.Remove -> Confirm(
-            stringResource(R.string.group_remove_title, nameOf(question.number)), stringResource(R.string.group_remove_body), stringResource(R.string.group_remove), stringResource(R.string.group_keep_in_ride), onDone,
+            stringResource(R.string.group_remove_title, nameOf(question.number)), stringResource(R.string.group_remove_body) + "\n\n" + stringResource(R.string.group_report_first), stringResource(R.string.group_remove), stringResource(R.string.group_keep_in_ride), onDone,
         ) { actions.onRemove(question.number) }
         is Question.HandOver -> Confirm(
             stringResource(R.string.group_hand_over_title, nameOf(question.number)), stringResource(R.string.group_hand_over_body), stringResource(R.string.group_make_leader), stringResource(R.string.common_cancel), onDone,
@@ -503,8 +504,9 @@ private fun Questions(question: Question?, ride: GroupRideState.InRide, actions:
                 ride.isLeader -> R.string.group_block_body_leader
                 else -> R.string.group_block_body_rider
             }
+            val body = listOfNotNull(R.string.group_block_body, now, R.string.group_report_first.takeIf { ride.isLeader })
             Confirm(
-                stringResource(R.string.group_block_title, nameOf(question.number)), stringResource(R.string.group_block_body) + "\n\n" + stringResource(now), stringResource(R.string.group_block),
+                stringResource(R.string.group_block_title, nameOf(question.number)), body.map { stringResource(it) }.joinToString("\n\n"), stringResource(R.string.group_block),
                 stringResource(R.string.common_cancel), onDone,
             ) { actions.onBlock(question.number) }
         }

@@ -328,6 +328,7 @@
     <string name="group_live_agree_join">Mit der Anfrage stimmst du zu, deine Live-Position mit den Teilnehmenden dieser Fahrt zu teilen.</string>
     <string name="group_report">Person melden</string>
     <string name="group_report_body">Öffnet eine E-Mail an den RideHud-Support. Die Person erfährt nichts davon.</string>
+    <string name="group_report_first">Wenn du die Person melden willst, tu das zuerst. Danach steht sie nicht mehr in deiner Liste.</string>
     <string name="group_report_mail">Was ist passiert?\n\n\n\nPerson: %1$s\nBitte diese Zeile stehen lassen: %2$s</string>
     <string name="group_report_no_mail">Keine E-Mail-App gefunden. Schreib an %1$s.</string>
     <string name="group_block">Person blockieren</string>

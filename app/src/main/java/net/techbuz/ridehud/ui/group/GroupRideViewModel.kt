@@ -750,19 +750,14 @@ class GroupRideViewModel internal constructor(
 
     // Blocking
 
-    // It reaches only the rides to come. In this one the leader can part the two, and everyone else has to leave.
     fun block(number: Int) = command {
-        val answer = rides.block(number)
-        if (answer is RideResult.Failed) return@command answer
-        _ui.update { it.copy(blocked = it.blocked + number) }
-        val ride = (rides.state.value as? GroupRideState.InRide)?.takeIf { it.isLeader } ?: return@command answer
-        val parted = when {
-            ride.guests.any { it.number == number } -> rides.decline(number)
-            ride.riders.any { it.number == number && it.state != RideMemberState.REMOVED } -> rides.remove(number)
-            else -> answer
+        when (val answer = rides.block(number)) {
+            is RideResult.Failed -> answer
+            is RideResult.Done -> {
+                _ui.update { it.copy(blocked = it.blocked + answer.value.numbers) }
+                answer.value.notParted?.let { RideResult.Failed(it) } ?: RideResult.Done(Unit)
+            }
         }
-        // They have gone by themselves.
-        if (parted is RideResult.Failed && parted.why is RideFailure.WrongMemberState) answer else parted
     }
 
     fun openBlockedRiders() {

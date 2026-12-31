@@ -81,7 +81,7 @@ internal object GroupSamples {
     val invite = RideInvite.create(RideId.random())
     val link = invite.link(RideInvite.HOST)
     val leading = GroupRideState.InRide(
-        rideName = "Sunday hills", isCreated = true, phase = RidePhase.LOBBY, riders = listOf(asha, kiran, joel, gone, removed),
+        rideId = "ride", rideName = "Sunday hills", isCreated = true, phase = RidePhase.LOBBY, riders = listOf(asha, kiran, joel, gone, removed),
         guests = listOf(GroupGuest(5, "Meera"), GroupGuest(6, null)), inviteLink = link, route = GroupRouteState.Ready(shared),
         takeOverAtMs = null, endsAtMs = null, isSending = false, isKeyMissing = false, link = RideLink.ONLINE,
     )

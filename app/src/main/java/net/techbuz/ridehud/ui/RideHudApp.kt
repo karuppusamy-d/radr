@@ -1129,9 +1129,8 @@ fun RideHudApp(
                     app.planRouteTo(it.point, it.label.ifBlank { null }, startNow = true)
                 },
                 onLeaveAndEndRide = { group.leaveAndEndDirections(app::stopRide) },
-                onReport = { number, name ->
-                    val rideId = (groupState as? GroupRideState.InRide)?.rideId
-                    if (!reportRider(context, name, "$rideId/$number")) app.notify(resources.getString(R.string.group_report_no_mail, FirebaseAuthRestClient.SUPPORT_EMAIL))
+                onReport = { reference, name ->
+                    if (!reportRider(context, name, reference)) app.notify(resources.getString(R.string.group_report_no_mail, FirebaseAuthRestClient.SUPPORT_EMAIL))
                 },
                 onPassenger = { if (isNavigating) app.setPassengerUnlocked(true) else groupPassenger = true },
                 onAllowLocation = ::requestLocationPermission,

@@ -328,6 +328,7 @@
     <string name="group_live_agree_join">சேர அனுமதி கேட்பதன் மூலம், இந்தப் பயணத்தில் உள்ள ரைடர்களுடன் உங்கள் நேரலை இருப்பிடத்தைப் பகிர ஒப்புக்கொள்கிறீர்கள்.</string>
     <string name="group_report">ரைடரைப் புகாரளி</string>
     <string name="group_report_body">RideHud ஆதரவுக் குழுவுக்கான மின்னஞ்சலைத் திறக்கும். அந்த ரைடருக்குத் தெரிவிக்கப்படாது.</string>
+    <string name="group_report_first">இவரைப் புகாரளிக்க விரும்பினால், அதை முதலில் செய்யுங்கள். அதன் பிறகு இவர் உங்கள் பட்டியலில் இருக்க மாட்டார்.</string>
     <string name="group_report_mail">என்ன நடந்தது?\n\n\n\nரைடர்: %1$s\nஇந்த வரியை நீக்க வேண்டாம்: %2$s</string>
     <string name="group_report_no_mail">மின்னஞ்சல் ஆப் இல்லை. %1$s முகவரிக்கு எழுதவும்.</string>
     <string name="group_block">ரைடரைத் தடு</string>

@@ -99,7 +99,11 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
                 return ok(json("preview" to room.preview, "state" to room.state, "livePositions" to room.hasLivePositions, "freePlaces" to 20 - room.active.size))
             }
             "join" -> return ok(room.join(account, request))
-            "members" -> room.act(account, path[1].toInt(), request.json())
+            "members" -> {
+                val body = request.json()
+                if (body.text("action") == "block") return ok(json("number" to room.block(account, path[1].toInt(), body.text("id"))))
+                room.act(account, path[1].toInt(), body)
+            }
             "state" -> {
                 room.leader(account)
                 if (request.json().text("state") == "ended") room.end() else room.start()
@@ -183,10 +187,13 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             if (active.any { m -> blocks.any { it.own == m.account && it.other == account } }) throw Refused(404, "RIDE_NOT_FOUND")
         }
 
-        private fun block(caller: Member, target: Member?, id: String) {
+        fun block(account: String, number: Int, id: String): Int? {
+            val caller = rider(account)
+            val target = members.firstOrNull { it.number == number }
             if (target == null || target.account == caller.account || (target.joinedAtMs == null && caller.role != "leader")) throw Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to null))
             blocks.removeAll { it.own == caller.account && it.other == target.account }
             blocks += Block(caller.account, target.account, id, nowMs())
+            return members.firstOrNull { it.account == target.account && (it.isActive || (it.isPending && caller.role == "leader")) }?.number
         }
 
         fun placeInRide(account: String): Member {
@@ -230,7 +237,6 @@ internal class FakeRideServer(private val nowMs: () -> Long) {
             val target = members.firstOrNull { it.number == number }
             val wrongState = Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to target?.state))
             val action = body.text("action")
-            if (action == "block") return block(caller, target, body.text("id"))
             if (action == "role" && body.text("role") == "leader") {
                 if (target?.role == "leader") return
                 if (caller.role != "leader") {

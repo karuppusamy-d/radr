@@ -534,6 +534,7 @@ describe("removing a rider", () => {
 
 describe("blocking a rider", () => {
   const id = () => sealed(16);
+  const done = [200, undefined];
   const block = (ride: Ride, number: number, by: Phone, body: object = {}) => ride.member(number, { action: "block", id: id(), ...body }, by);
   const preview = (ride: Ride, phone: Phone) => phone.get(`${ride.path}/preview`, ride.invited());
   const blocks = async (phone: Phone) => (await phone.get("/v1/blocks")).body.blocks;
@@ -547,7 +548,7 @@ describe("blocking a rider", () => {
     const [blocker, blocked] = [server.phone("blocker", "subscription"), server.phone("blocked", "subscription")];
     await ride.add(blocker);
     const { number } = await ride.add(blocked);
-    expect(code(await block(ride, number, blocker, { id: blockId }))).toEqual(ok);
+    expect(code(await block(ride, number, blocker, { id: blockId }))).toEqual(done);
     await ride.end();
     return { blocker, blocked };
   }
@@ -584,7 +585,7 @@ describe("blocking a rider", () => {
     const [one, two] = [await ride.add(), await ride.add()];
     const live = await two.phone.live(ride);
     await live.next("hello");
-    expect(code(await block(ride, two.number, one.phone))).toEqual(ok);
+    expect(code(await block(ride, two.number, one.phone))).toEqual(done);
     expect(await live.drain()).toEqual([]);
     expect(code(await preview(ride, two.phone))[0]).toBe(200);
     await ride.leave(two.phone);
@@ -601,11 +602,26 @@ describe("blocking a rider", () => {
     expect(code(await block(ride, 0, waiting.phone))).toEqual([403, "NOT_ACCEPTED"]);
     expect(code(await block(ride, 0, server.phone()))).toEqual(gone);
     for (const bad of [undefined, 5, "short"]) expect(code(await block(ride, 0, rider.phone, { id: bad }))).toEqual([400, "INVALID_REQUEST"]);
-    expect(code(await block(ride, waiting.number, ride.leader))).toEqual(ok);
+    expect(code(await block(ride, waiting.number, ride.leader))).toEqual(done);
     await ride.leave(rider.phone);
-    expect(code(await block(ride, rider.number, ride.leader))).toEqual(ok);
+    expect(code(await block(ride, rider.number, ride.leader))).toEqual(done);
     expect(await blocks(ride.leader)).toHaveLength(2);
     expect(await blocks(rider.phone)).toEqual([]);
+  });
+
+  // Under the old number the server refuses to remove somebody who is back, so the leader's phone has to know the new one.
+  it("says which number the account has now", async () => {
+    const ride = await server.ride();
+    const [rider, back] = [await ride.add(), await ride.add()];
+    const numberAfter = async (by: Phone) => (await block(ride, back.number, by)).body.number;
+    expect(await numberAfter(rider.phone)).toBe(back.number);
+    await ride.leave(back.phone);
+    expect(await numberAfter(ride.leader)).toBeNull();
+    for (const { id: own } of await blocks(ride.leader)) await ride.leader.call("DELETE", `/v1/blocks/${own}`);
+    for (const { id: own } of await blocks(rider.phone)) await rider.phone.call("DELETE", `/v1/blocks/${own}`);
+    const { number } = await ride.ask(back.phone);
+    expect(await numberAfter(rider.phone)).toBeNull();
+    expect(await numberAfter(ride.leader)).toBe(number);
   });
 
   it("is listed without the account, once for each person, and can be taken back", async () => {
@@ -628,7 +644,7 @@ describe("blocking a rider", () => {
     const { number } = await ride.add(blocked);
 
     const [second, third] = [id(), id()];
-    for (const again of [second, third]) expect(code(await block(ride, number, blocker, { id: again }))).toEqual(ok);
+    for (const again of [second, third]) expect(code(await block(ride, number, blocker, { id: again }))).toEqual(done);
     expect((await blocks(blocker)).map((b: any) => b.id)).toEqual([third]);
   });
 
@@ -637,10 +653,10 @@ describe("blocking a rider", () => {
     const { number } = await ride.add();
     const other = await ride.add();
     await quota(ride.leader, "quota-blocks");
-    expect(code(await block(ride, number, ride.leader))).toEqual(ok);
+    expect(code(await block(ride, number, ride.leader))).toEqual(done);
     expect(code(await block(ride, other.number, ride.leader))).toEqual([409, "BLOCK_LIMIT"]);
     expect(await notes(other.phone)).toEqual([]);
-    expect(code(await block(ride, number, ride.leader))).toEqual(ok);
+    expect(code(await block(ride, number, ride.leader))).toEqual(done);
   });
 
   it("leaves no note with the other account when one is deleted", async () => {
@@ -656,7 +672,7 @@ describe("blocking a rider", () => {
     const ride = await server.ride();
     const { phone, number } = await ride.add();
     await quota(phone, "quota-erase");
-    expect(code(await block(ride, number, ride.leader))).toEqual(ok);
+    expect(code(await block(ride, number, ride.leader))).toEqual(done);
     expect((await quota(phone)).alarm).toEqual(expect.any(Number));
     await server.clock(366 * DAY);
     await quota(phone, "quota-alarm");

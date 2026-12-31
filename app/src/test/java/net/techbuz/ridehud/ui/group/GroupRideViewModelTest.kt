@@ -395,15 +395,66 @@ class GroupRideViewModelTest {
         assertTrue(ravi.phone.state is GroupRideState.InRide)
     }
 
-    // The two act at the same moment, and a rider who has left and come back has another number.
+    // The server removes nobody under an old number, and the old row still has the name.
     @Test
-    fun `a block counts also when the rider is out of the ride already`() = ridesTest {
+    fun `a rider who has left and come back is parted under the new number`() = ridesTest {
         nila.createRide()
         val ravi = Screens("Ravi")
         letIn(ravi)
-        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to "left")).takeIf { "\"remove\"" in request.text } }
+        ravi.model.leave()
+        party.settle()
+        letIn(ravi)
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.REMOVED, ravi.phone.ending)
+        assertEquals(listOf(setOf(1, 2), null), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `a rider who is back at the door is declined under the new number`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        ravi.model.leave()
+        party.settle()
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        nila.model.block(1)
+        party.settle()
+        assertEquals(RideEnding.DECLINED, ravi.phone.ending)
+    }
+
+    @Test
+    fun `the leader hears when a blocked rider is still in the ride`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to "joined")).takeIf { "\"remove\"" in request.text } }
+        nila.model.block(1)
+        assertEquals(listOf(setOf(1), RideFailure.WrongMemberState(RideMemberState.JOINED)), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `a guest who has just gone needs no answer`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        ravi.open(checkNotNull(nila.phone.inRide.inviteLink))
+        ravi.ask()
+        party.server.refuseWith = { request -> FakeRideServer.Refused(409, "WRONG_MEMBER_STATE", mapOf("state" to "left")).takeIf { "\"decline\"" in request.text } }
         nila.model.block(1)
         assertEquals(listOf(setOf(1), null), nila.ui.run { listOf(blocked, failure) })
+    }
+
+    @Test
+    fun `the rider is removed also when the page is closed before the answer`() = ridesTest {
+        nila.createRide()
+        val ravi = Screens("Ravi")
+        letIn(ravi)
+        nila.model.block(1)
+        nila.model.viewModelScope.launch { }.invokeOnCompletion { nila.model.viewModelScope.cancel() }
+        party.settle()
+        assertEquals(1, party.server.blocks.size)
+        assertEquals(RideEnding.REMOVED, ravi.phone.ending)
     }
 
     @Test

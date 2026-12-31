@@ -322,6 +322,7 @@
     <string name="group_live_agree_join">참가를 요청하면 이 라이드의 라이더에게 내 실시간 위치를 공유하는 데 동의하게 됩니다.</string>
     <string name="group_report">라이더 신고</string>
     <string name="group_report_body">RideHud 지원팀에 보낼 이메일을 엽니다. 상대방에게는 알리지 않습니다.</string>
+    <string name="group_report_first">이 라이더를 신고하려면 먼저 신고하세요. 그 후에는 목록에 표시되지 않습니다.</string>
     <string name="group_report_mail">무슨 일이 있었나요?\n\n\n\n라이더: %1$s\n이 줄은 지우지 마세요: %2$s</string>
     <string name="group_report_no_mail">이메일 앱이 없습니다. %1$s(으)로 보내 주세요.</string>
     <string name="group_block">라이더 차단</string>

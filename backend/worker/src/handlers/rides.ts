@@ -240,10 +240,12 @@ export async function handleRide(
       if (!MEMBER_PATTERN.test(route.target!)) throw invalid("Unknown member number");
       const number = byteNumber(Number(route.target), "Member number");
       const action = memberAction(await readBody());
-      if (action.action !== "block") unwrap(await room.act(subject, number, action));
-      else if (!await account.block(subject, unwrap(await room.accountOf(subject, number)), action.id, nowMs)) {
-        throw refused({ code: "BLOCK_LIMIT" });
+      if (action.action === "block") {
+        const target = unwrap(await room.accountOf(subject, number));
+        if (!await account.block(subject, target.account, action.id, nowMs)) throw refused({ code: "BLOCK_LIMIT" });
+        return Response.json({ number: target.now });
       }
+      unwrap(await room.act(subject, number, action));
       break;
     }
     case "/v1/rides/:id/state":

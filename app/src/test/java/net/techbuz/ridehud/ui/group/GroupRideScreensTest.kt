@@ -126,7 +126,7 @@ class GroupRideScreensTest {
         onCheckIn = { calls += "check in ${it.place.label}" },
         onAllowLocation = { calls += "allow" },
         onTerms = { calls += "terms $it" },
-        onReport = { number, name -> calls += "report $number $name" },
+        onReport = { reference, name -> calls += "report $reference $name" },
         onBlock = { calls += "block $it" },
     )
 
@@ -710,6 +710,7 @@ class GroupRideScreensTest {
         press("Joel")
         compose.onNodeWithText("Remove from ride").performClick()
         assertTrue(isShown("cannot join this ride again"))
+        assertTrue(isShown("To report this rider, do that first."))
         compose.onNodeWithText("Remove from ride").performClick()
         assertEquals(listOf("sweep 2 true", "hand over 2", "sweep 1 false", "remove 2"), calls)
     }
@@ -722,15 +723,16 @@ class GroupRideScreensTest {
         press("Kiran")
         for (text in listOf("Make leader", "Remove from ride")) assertFalse(text, isShown(text))
         compose.onNodeWithText("Report rider").performClick()
-        assertEquals("a report blocks nobody", listOf("report 1 Kiran"), calls)
+        assertEquals("a report blocks nobody", listOf("report ride/1 Kiran"), calls)
         press("Kiran")
         compose.onNodeWithText("Block rider").performClick()
         assertEquals("asked first", 1, calls.size)
         assertTrue(isShown("Block Kiran?"))
         assertTrue(isShown("You can no longer join each other's group rides."))
         assertTrue(isShown("In this ride you still see each other until one of you leaves."))
+        assertFalse("the row stays", isShown("do that first"))
         compose.onNodeWithText("Block rider").performClick()
-        assertEquals("a block reports nobody", listOf("report 1 Kiran", "block 1"), calls)
+        assertEquals("a block reports nobody", listOf("report ride/1 Kiran", "block 1"), calls)
         compose.onNodeWithText("Joel (you)").assert(hasNoClickAction())
     }
 
@@ -749,14 +751,16 @@ class GroupRideScreensTest {
         press("Joel")
         compose.onNodeWithText("Block rider").performClick()
         assertTrue(isShown("This rider is also removed from this ride."))
+        assertTrue("they are gone from the list then", isShown("To report this rider, do that first."))
         compose.onNodeWithText("Block rider").performClick()
         press("Meera")
         compose.onNodeWithText("Report rider").performClick()
         press("Meera")
         compose.onNodeWithText("Block rider").performClick()
         assertTrue(isShown("The request to join is also declined."))
+        assertTrue(isShown("To report this rider, do that first."))
         compose.onNodeWithText("Block rider").performClick()
-        assertEquals(listOf("block 2", "report 5 Meera", "block 5"), calls)
+        assertEquals(listOf("block 2", "report ride/5 Meera", "block 5"), calls)
     }
 
     @Test

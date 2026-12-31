@@ -116,7 +116,7 @@ internal data class GroupActions(
     val onLetIn: (Int) -> Unit = {},
     val onDecline: (Int) -> Unit = {},
     val onRemove: (Int) -> Unit = {},
-    val onReport: (number: Int, name: String) -> Unit = { _, _ -> },
+    val onReport: (reference: String, name: String) -> Unit = { _, _ -> },
     val onBlock: (Int) -> Unit = {},
     val onSweep: (number: Int, isSweep: Boolean) -> Unit = { _, _ -> },
     val onHandOver: (Int) -> Unit = {},

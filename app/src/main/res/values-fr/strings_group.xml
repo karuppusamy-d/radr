@@ -334,6 +334,7 @@
     <string name="group_live_agree_join">En demandant à rejoindre la sortie, vous acceptez de partager votre position en direct avec ses participants.</string>
     <string name="group_report">Signaler ce participant</string>
     <string name="group_report_body">Ouvre un e-mail à l\'assistance RideHud. La personne n\'en est pas informée.</string>
+    <string name="group_report_first">Pour signaler cette personne, faites-le d\'abord. Ensuite, elle ne sera plus dans votre liste.</string>
     <string name="group_report_mail">Que s\'est-il passé ?\n\n\n\nParticipant : %1$s\nMerci de laisser cette ligne : %2$s</string>
     <string name="group_report_no_mail">Aucune application d\'e-mail trouvée. Écrivez à %1$s.</string>
     <string name="group_block">Bloquer ce participant</string>

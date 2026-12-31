@@ -334,6 +334,7 @@
     <string name="group_live_agree_join">Al pedir unirte, aceptas compartir tu posición en directo con quienes participan en este viaje.</string>
     <string name="group_report">Denunciar a esta persona</string>
     <string name="group_report_body">Abre un correo para el soporte de RideHud. La persona no se entera.</string>
+    <string name="group_report_first">Si quieres denunciar a esta persona, hazlo antes. Después ya no estará en tu lista.</string>
     <string name="group_report_mail">¿Qué ha pasado?\n\n\n\nPersona: %1$s\nPor favor, no borres esta línea: %2$s</string>
     <string name="group_report_no_mail">No hay ninguna app de correo. Escribe a %1$s.</string>
     <string name="group_block">Bloquear a esta persona</string>

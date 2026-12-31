@@ -77,7 +77,7 @@ All of them can be called from any thread, and everything that changes something
 | `create(planned, rideName, name, agreesToPositions)` | Creates the ride and uploads the route. Without an answer the state is already `InRide` with `isCreated = false`, the phone goes on trying, `retry()` tries at once and `leave()` gives up. A second `create` is `InAnotherRide`. |
 | `accept(number)`, `decline(number)` | For a guest |
 | `remove(number)` | Also for a rider who has left but could still read the ride. Changes the ride key. |
-| `block(number)` | For every rider. Keeps this account and the one behind `number` out of the same rides from now on, and changes nothing in this one. Needs a connection and is never stored, only the name is. |
+| `block(number)` | For every rider. Keeps this account and the one behind `number` out of the same rides from now on. When the leader does it, `remove` or `decline` follows, also when the page is closed by then. `Done` has the numbers of the rider in this ride, and in `notParted` why a leader still has them in it. Needs a connection and is never stored, only the name is. |
 | `blocks()`, `unblock(id)` | The [blocks](group-rides-server.md#blocking) of the account, newest first, and taking one back. They need an account and no ride. |
 | `setSweep(number, isSweep)` | The ride has one sweep, so the one before becomes a rider |
 | `handOver(number)`, `takeOver()` | Taking over works in a started ride when the leader has been away for 15 minutes |

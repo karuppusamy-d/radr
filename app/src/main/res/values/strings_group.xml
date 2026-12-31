@@ -330,6 +330,7 @@
     <string name="group_live_agree_join">By asking to join, you agree to share your live position with the riders in this ride.</string>
     <string name="group_report">Report rider</string>
     <string name="group_report_body">Opens an email to RideHud support. The rider is not told.</string>
+    <string name="group_report_first">To report this rider, do that first. Afterwards they are no longer in your list.</string>
     <string name="group_report_mail">What happened?\n\n\n\nRider: %1$s\nPlease keep this line: %2$s</string>
     <string name="group_report_no_mail">No email app found. Write to %1$s.</string>
     <string name="group_block">Block rider</string>
