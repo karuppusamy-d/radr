@@ -28,6 +28,11 @@ internal interface OfflineGrants {
     suspend fun write(owner: String, grants: List<SavedGrant>)
 }
 
+private const val PLAN_CHECK_SECONDS = 60 * 60
+
+// Takes the place of a receipt digest, which is never empty.
+private const val NO_RECEIPT = ""
+
 private class Grant(val saved: SavedGrant, val receipt: Receipt? = null) {
     val decision get() = saved.decision
 
@@ -63,6 +68,9 @@ class PlayEntitlementRepository internal constructor(
     private var expiry: Job? = null
     @Volatile private var confirmation: Job? = null
     @Volatile private var lastCheckout: Checkout? = null
+
+    // Rider and time of the last answer. Only used under the lock.
+    private var planAnswer: Pair<String, Long>? = null
     override val purchases: PurchaseController? get() = if (store == null) null else this
     override val status = mutableStatus.asStateFlow()
 
@@ -236,8 +244,9 @@ class PlayEntitlementRepository internal constructor(
                 val active = verified.filter { it.active(now()) }
                 val known = snapshot.value.grants.map { it.saved.receiptDigest }
                 val hasNew = active.any { it.saved.receiptDigest !in known }
-                publish(rider, active)
-                cache.write(owner, active.map { it.saved })
+                val grants = active.ifEmpty { listOfNotNull(givenPlan(rider, owner, explicit)) }
+                publish(rider, grants)
+                cache.write(owner, grants.map { it.saved })
                 check(subject.value == rider)
                 failure?.let { throw it }
                 val awaitsAnswer = when (status.value) {
@@ -266,6 +275,17 @@ class PlayEntitlementRepository internal constructor(
             val awaitsAnswer = explicit || status.value == PurchaseStatus.LAUNCHED
             if (awaitsAnswer && hasPurchase && subject.value == rider) mutableStatus.value = ifFailed
         }
+    }
+
+    // The server gives some accounts Pro without a purchase, such as the one Google's reviewers sign in with.
+    private suspend fun givenPlan(rider: String, owner: String, explicit: Boolean): Grant? {
+        val old = snapshot.value.grants.firstOrNull { it.saved.receiptDigest == NO_RECEIPT && it.active(now()) }
+        val isFresh = planAnswer?.let { (of, at) -> of == rider && now() - at < PLAN_CHECK_SECONDS } == true
+        if (isFresh && !explicit) return old
+        // An outage takes nothing away, and is no failure for a rider who only looks for a purchase.
+        val plan = attempt { backend.plan(rider).also { check(it.subjectHash == owner) } }.getOrElse { return old }
+        planAnswer = rider to now()
+        return Grant(SavedGrant(plan, NO_RECEIPT)).takeIf { it.active(now()) }
     }
 
     private fun publish(rider: String, grants: List<Grant>) {

@@ -70,9 +70,9 @@ For the deeper download checks (resume, new builds, quotas), continue with [Trac
 
 ## Give a tester the subscription
 
-Some features, such as leading a [group ride](group-rides-server.md), need the subscription, and both the server and the app check it. `TESTER_ACCOUNTS` in the GitHub `staging` Environment lists accounts that the staging server treats as subscribed. A production deploy stops when that list is set.
+Some features need the subscription, and both the server and the app check it. `TESTER_ACCOUNTS` in the GitHub `staging` Environment lists accounts that have it without a purchase. A production deploy stops when that list is set.
 
-The list does not unlock the app. Without a real purchase the app still asks a listed tester to subscribe and sends no request, so leading a ride from the phone also needs a test build with Pro unlocked. No build switch for that exists yet. Group rides must be on in both places too: `RIDES_ENABLED` in the `staging` Environment and `-PRIDEHUD_GROUP_RIDES_ENABLED=true` in the build.
+The app [asks the server for this plan](play-billing.md#pro-without-a-purchase), so a listed tester has Pro in the app too. It needs a Play build with at least one product ID, and `0.1.1-rc.1` cannot do it yet. Leading a [group ride](group-rides-server.md) also needs `RIDES_ENABLED` in the `staging` Environment and `-PRIDEHUD_GROUP_RIDES_ENABLED=true` in the build.
 
 1. Let the tester sign in once in the app, so the account exists.
 2. In the Firebase console, open **Authentication > Users** and copy the **User UID**. An email address is refused.
@@ -88,9 +88,9 @@ The list does not unlock the app. Without a real purchase the app still asks a l
    gh workflow run deploy-worker.yml -f environment=staging -f dry_run=false
    ```
 
-The job summary shows how many `testers` there are, not who they are. The public log can show part of a hash, but never a UID.
+The app shows Pro after the next start, or at once after **Restore**. The job summary shows how many `testers` there are, with the review account, not who they are. The public log can show part of a hash, but never a UID.
 
-To remove everyone, run `gh secret delete TESTER_ACCOUNTS -e staging` and repeat step 4. A purchase receipt goes before the list, so a tester who bought something in Google Play gets what that receipt proves.
+To remove everyone, run `gh secret delete TESTER_ACCOUNTS -e staging` and repeat step 4. The app keeps Pro for up to a day. A purchase receipt goes before the list, so a tester who bought something in Google Play gets what that receipt proves.
 
 ## Common problems
 

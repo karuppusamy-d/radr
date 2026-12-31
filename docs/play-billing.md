@@ -23,6 +23,10 @@ All routes share a per-rider limit on uncached receipt checks. Before calling Pu
 
 The response contains `subjectHash`, `tier` and, for a subscription, `expiresAtEpochSec`. A subscription takes priority over Lifetime Offline until expiry. Offline restarts can reuse previously verified decisions for the same subject from private no-backup storage. A subscription ends at its verified expiry even offline. Lifetime Offline has no local time limit. A successful empty Play query clears saved access. The client replaces the grant file atomically. Each decision includes a SHA-256 digest of the receipt token so an outage can preserve only the matching receipt. Purchase tokens stay in memory and are reacquired from Play. Remote revocations require connectivity. Ordinary proxy requests can use a previously verified tier until the shorter of its paid expiry and the configured cache lifetime.
 
+## Pro without a purchase
+
+Staging testers and the [account for Google's reviewers](play-store-release.md#the-account-for-googles-reviewers) have the subscription without buying it. When a signed-in rider has no valid purchase, the app posts to `/v1/entitlement` with no product and no receipt. The Worker answers `PRO_SUBSCRIPTION` for 24 hours if the account is listed, and `FREE` otherwise. The app asks at every start and restore, and at most once an hour when it comes back to the front. It stores the answer like a verified purchase, so Pro survives an outage until those 24 hours are over. A purchase always goes first. An older Worker refuses the question with 503, and the rider then stays Free.
+
 ## Make a test purchase
 
 A Google account on a license testing list of the Play Console buys with test cards and is never charged. It can also use a debug build installed over USB, because only the package name has to match.

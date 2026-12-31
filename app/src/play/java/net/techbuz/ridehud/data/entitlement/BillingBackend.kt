@@ -32,8 +32,11 @@ internal fun Receipt.headers() = BackendProxyAuthHeaders(
 @Serializable
 internal data class Decision(val subjectHash: String, val tier: RideHudTier, val expiresAtEpochSec: Long? = null)
 
-internal fun interface BillingBackend {
+internal interface BillingBackend {
     suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?): Decision
+
+    // The plan this account has without a purchase.
+    suspend fun plan(subject: String): Decision
 }
 
 internal class WorkerBillingBackend(
@@ -49,10 +52,21 @@ internal class WorkerBillingBackend(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?): Decision {
+        return ask(subject, playProductId = productId, playPurchaseType = tier.purchaseType(), playPurchaseToken = token)
+    }
+
+    override suspend fun plan(subject: String): Decision = ask(subject)
+
+    private suspend fun ask(
+        subject: String,
+        playProductId: String? = null,
+        playPurchaseType: String? = null,
+        playPurchaseToken: String? = null,
+    ): Decision {
         val headers = auth.getHeaders().copy(
-            playProductId = productId,
-            playPurchaseType = tier.purchaseType(),
-            playPurchaseToken = token,
+            playProductId = playProductId,
+            playPurchaseType = playPurchaseType,
+            playPurchaseToken = playPurchaseToken,
         )
         val request = Request.Builder().url(endpoint).post(ByteArray(0).toRequestBody())
         headers.toHeaderMap().forEach { (name, value) -> request.header(name, value) }

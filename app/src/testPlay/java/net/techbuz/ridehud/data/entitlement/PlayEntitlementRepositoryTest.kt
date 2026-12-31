@@ -67,6 +67,9 @@ class PlayEntitlementRepositoryTest {
             else -> Decision(sha256Hex(rider), FREE)
         }
     }
+    private var planRequests = 0
+    private var serverPlan: suspend (String) -> Decision = { Decision(sha256Hex(it), FREE) }
+    private val given: suspend (String) -> Decision = { Decision(sha256Hex(it), PRO_SUBSCRIPTION, 100_000) }
     private val savedLifetime = SavedGrant(Decision(owner, PRO_LIFETIME), sha256Hex(life.token))
     private val savedSubscription = SavedGrant(Decision(owner, PRO_SUBSCRIPTION, 10), sha256Hex(sub.token))
     private val saved = mutableMapOf<String, List<SavedGrant>>()
@@ -78,9 +81,16 @@ class PlayEntitlementRepositoryTest {
     }
 
     private fun TestScope.repository() = PlayEntitlementRepository(
-        subject, backgroundScope, store, BillingBackend { rider, _, _, token ->
-            tokens += token
-            verify(rider, token)
+        subject, backgroundScope, store, object : BillingBackend {
+            override suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?): Decision {
+                tokens += token
+                return verify(subject, token)
+            }
+
+            override suspend fun plan(subject: String): Decision {
+                planRequests++
+                return serverPlan(subject)
+            }
         }, cache,
         now = { testScheduler.currentTime / 1000 },
     )
@@ -560,6 +570,72 @@ class PlayEntitlementRepositoryTest {
     }
 
     @Test
+    fun anAccountTheServerGivesProHasItWithoutAPurchase() = runTest {
+        serverPlan = given
+        val repo = repository()
+        runCurrent()
+        assertTrue(repo.state.value.hasAccess(ProFeature.THEME_STUDIO))
+        // The server knows the account, and a made-up receipt would only be refused.
+        assertEquals(BackendProxyAuthHeaders(), repo.purchaseHeaders(alice))
+        assertEquals(PRO_SUBSCRIPTION, repo.restore().getOrThrow().tier)
+        assertEquals(PurchaseStatus.IDLE, repo.status.value)
+        serverPlan = { Decision(sha256Hex(it), FREE) }
+        assertEquals(FREE, repo.restore().getOrThrow().tier)
+        assertTrue(saved[owner].orEmpty().isEmpty())
+    }
+
+    @Test
+    fun aPurchaseGoesBeforeThePlanOfTheServer() = runTest {
+        serverPlan = given
+        receipts = listOf(life)
+        val repo = repository()
+        runCurrent()
+        assertEquals(PRO_LIFETIME, repo.state.value.tier)
+        assertEquals(0, planRequests)
+    }
+
+    @Test
+    fun theGivenPlanLastsThroughAnOutageButNotForeverOrForAnotherRider() = runTest {
+        serverPlan = given
+        repository()
+        runCurrent()
+        serverPlan = { throw IOException() }
+        val restarted = repository()
+        runCurrent()
+        assertTrue(restarted.state.value.isPro)
+        subject.value = bob
+        runCurrent()
+        assertFalse(restarted.state.value.isPro)
+        subject.value = alice
+        runCurrent()
+        assertTrue(restarted.state.value.isPro)
+        advanceTimeBy(100_001_000)
+        runCurrent()
+        assertFalse(restarted.state.value.isPro)
+    }
+
+    @Test
+    fun aPlanForAnotherAccountUnlocksNothing() = runTest {
+        serverPlan = { Decision(sha256Hex(bob), PRO_SUBSCRIPTION, 100_000) }
+        val repo = repository()
+        runCurrent()
+        assertFalse(repo.state.value.isPro)
+    }
+
+    @Test
+    fun comingBackToTheAppAsksForThePlanAtMostOnceAnHour() = runTest {
+        serverPlan = given
+        val repo = repository()
+        runCurrent()
+        repeat(3) { repo.onReturn() }
+        assertEquals(1, planRequests)
+        assertTrue(repo.state.value.isPro)
+        advanceTimeBy(3_601_000)
+        repo.onReturn()
+        assertEquals(2, planRequests)
+    }
+
+    @Test
     fun offlineFileRoundTripsAndClears() = runTest {
         val grants = FileGrants(files.root)
         val decisions = listOf(savedLifetime, savedSubscription)
@@ -592,8 +668,13 @@ class PlayEntitlementRepositoryTest {
             assertEquals("annual", request.header("X-Play-Product-Id"))
             assertEquals("subscription", request.header("X-Play-Purchase-Type"))
         }
+        worker.plan(alice)
+        val names = requests.last().headers.names()
+        assertTrue(names.none { it.startsWith("X-Play-P") })
+        assertEquals("fresh-3", requests.last().header("X-Firebase-AppCheck"))
         subject.value = bob
+        assertTrue(runCatching { worker.plan(alice) }.isFailure)
         assertTrue(runCatching { worker.verify(alice, "annual", PRO_SUBSCRIPTION, "test") }.isFailure)
-        assertEquals(2, requests.size)
+        assertEquals(3, requests.size)
     }
 }
