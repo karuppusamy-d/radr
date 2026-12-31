@@ -52,7 +52,7 @@ async function setup(type: "subscription" | "inapp", initial: object) {
         "X-Play-Product-Id": type === "subscription" ? "annual" : "offline",
       },
     }), env);
-  return { state, fetcher, logger, call, env };
+  return { state, fetcher, logger, api, call, env };
 }
 
 describe("verified rider billing", () => {
@@ -123,6 +123,23 @@ describe("verified rider billing", () => {
     // Without a verified sign-in the ID can be chosen by the caller.
     state.riderVerified = undefined;
     expect(await tier(rider)).toBe("FREE");
+  });
+
+  it("tells a rider the plan they have without a purchase, for a day and without any product", async () => {
+    const { env, state, api, fetcher } = await setup("inapp", lifetime);
+    delete env.PLAY_PRO_LIFETIME_IDS;
+    const plan = (subject = rider) => api.fetch(new Request("https://proxy.ridehud.test/v1/entitlement", {
+      method: "POST", headers: { "test-subject": subject },
+    }), env);
+    expect(await (await plan()).json()).toEqual({ subjectHash: owner, tier: "FREE" });
+    env.TESTER_SUBJECT_HASHES = owner;
+    expect(await (await plan()).json()).toEqual({
+      subjectHash: owner, tier: "PRO_SUBSCRIPTION", expiresAtEpochSec: now / 1000 + 86_400,
+    });
+    expect(await (await plan("firebase:project:RiderB")).json()).toMatchObject({ tier: "FREE" });
+    state.riderVerified = undefined;
+    expect((await plan()).status).toBe(401);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   for (const type of ["subscription", "inapp"] as const) {

@@ -17,6 +17,7 @@ import net.techbuz.ridehud.data.entitlement.PlayStore
 import net.techbuz.ridehud.data.entitlement.ProFeature
 import net.techbuz.ridehud.data.entitlement.PurchaseStatus
 import net.techbuz.ridehud.data.entitlement.Receipt
+import net.techbuz.ridehud.data.entitlement.RideHudTier
 import net.techbuz.ridehud.data.entitlement.RideHudTier.FREE
 import net.techbuz.ridehud.data.entitlement.RideHudTier.PRO_LIFETIME
 import net.techbuz.ridehud.data.entitlement.RideHudTier.PRO_SUBSCRIPTION
@@ -64,7 +65,12 @@ class PlayUpgradeBillingTest {
     private fun TestScope.bind(isConfigured: Boolean = true) {
         repo = PlayEntitlementRepository(
             subject, backgroundScope, store.takeIf { isConfigured },
-            BillingBackend { rider, _, tier, token -> Decision(sha256Hex(rider), if (token == null || !ownsReceipts) FREE else tier, 1000) },
+            object : BillingBackend {
+                override suspend fun verify(subject: String, productId: String, tier: RideHudTier, token: String?) =
+                    Decision(sha256Hex(subject), if (token == null || !ownsReceipts) FREE else tier, 1000)
+
+                override suspend fun plan(subject: String) = Decision(sha256Hex(subject), FREE)
+            },
             cache, now = { 1 },
         )
         runCurrent()

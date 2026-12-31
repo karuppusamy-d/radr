@@ -80,7 +80,7 @@ Workers Logs is on by default for a new Worker, and then [stores the full addres
 | `PRO_RATE_LIMIT_PER_MIN` | `"60"` | Per-minute rate limit for Pro subjects. |
 | `ANDROID_PACKAGE_NAME` | `net.techbuz.ridehud` | Android package name verified against Play Integrity and Play Billing APIs. |
 | `RIDES_ENABLED` | `"false"` | Turns on [group rides](group-rides-server.md). Only the exact value `true` does; otherwise their paths answer like unknown ones. |
-| `TESTER_SUBJECT_HASHES` | Not set | Comma-separated subject hashes of the [staging testers](test-against-staging.md#give-a-tester-the-subscription), who count as `PRO_SUBSCRIPTION` when a request has no receipt. The staging deploy makes it from `TESTER_ACCOUNTS`; a production deploy refuses that list. |
+| `TESTER_SUBJECT_HASHES` | Not set | Comma-separated subject hashes of the accounts that count as `PRO_SUBSCRIPTION` when a request has no receipt: [staging testers](test-against-staging.md#give-a-tester-the-subscription) and the [account for Google's reviewers](play-store-release.md#the-account-for-googles-reviewers). The deploy makes it from `TESTER_ACCOUNTS`, which production refuses, and `REVIEW_ACCOUNTS`. |
 
 ### Production Secrets (`wrangler secret put`)
 

@@ -23,6 +23,7 @@ FIREBASE_APP_ID_RE = re.compile(r"^1:([0-9]+):android:[0-9a-f]+$")
 WORKER_DIR = Path(__file__).resolve().parents[2] / "backend" / "worker"
 TEMPLATES = {"staging": "wrangler.staging.json", "production": "wrangler.toml"}
 
+MAX_REVIEW_ACCOUNTS = 2
 ADDRESS_VARS = ("WORKER_CUSTOM_DOMAIN", "WORKER_ROUTE_PATTERN", "WORKERS_DEV_SUBDOMAIN")
 OPTIONAL_VARS = (
     "STADIA_API_BASE_URL",
@@ -110,15 +111,25 @@ def _project_id(env: dict[str, str]) -> str:
     return project_id
 
 
-def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
-    accounts = {item for item in re.split(r"[\s,]+", _env_val(env, "TESTER_ACCOUNTS")) if item}
-    if not accounts:
-        return []
-    if environment != "staging":
-        raise ConfigError("TESTER_ACCOUNTS gives the subscription away and is only allowed in staging")
+def _accounts(env: dict[str, str], key: str) -> set[str]:
+    accounts = {item for item in re.split(r"[\s,]+", _env_val(env, key)) if item}
     # The value is a secret, so the message must not repeat it.
     if not all(FIREBASE_UID_RE.fullmatch(account) for account in accounts):
-        raise ConfigError("TESTER_ACCOUNTS must list Firebase user UIDs separated by commas, not email addresses")
+        raise ConfigError(f"{key} must list Firebase user UIDs separated by commas, not email addresses")
+    return accounts
+
+
+def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
+    testers = _accounts(env, "TESTER_ACCOUNTS")
+    if testers and environment != "staging":
+        raise ConfigError("TESTER_ACCOUNTS gives the subscription away and is only allowed in staging")
+    # Google must be able to open the paid features in production too. The limit keeps this from becoming a tester list.
+    reviewers = _accounts(env, "REVIEW_ACCOUNTS")
+    if len(reviewers) > MAX_REVIEW_ACCOUNTS:
+        raise ConfigError(f"REVIEW_ACCOUNTS is for Google's reviewers and may list at most {MAX_REVIEW_ACCOUNTS} accounts")
+    accounts = testers | reviewers
+    if not accounts:
+        return []
     project_id = _project_id(env)
     # Must equal the Worker's subjectHash (attestation.ts and billing.ts).
     return sorted(hashlib.sha256(f"firebase:{project_id}:{account}".encode()).hexdigest() for account in accounts)

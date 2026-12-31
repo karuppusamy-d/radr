@@ -61,4 +61,19 @@ The open tasks are in [todo/progress.md](../todo/progress.md) under "Google Play
 - [Closed testing](https://support.google.com/googleplay/android-developer/answer/14151465): a personal developer account created after 13 November 2023 needs at least 12 testers, opted in for 14 days in a row, before it can apply for production.
 - [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111): an app that creates accounts must offer deletion inside the app and on a web page. Both are described in [account deletion](account-deletion.md).
 - [Privacy policy](https://support.google.com/googleplay/android-developer/answer/10144311) and [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469): needed from the closed test on. The address and the answers are in [privacy policy](privacy-policy.md).
+- [Sign-in details](https://support.google.com/googleplay/android-developer/answer/15748846): Google must be able to open everything, also the paid features. See [below](#the-account-for-googles-reviewers).
 - [Store images](https://support.google.com/googleplay/android-developer/answer/9866151): a 512 x 512 icon ([branding/google-play.png](../branding/google-play.png)), a 1024 x 500 feature graphic without transparency, at least two phone screenshots, and a square watch screenshot of at least 384 x 384 without a device frame.
+
+### The account for Google's reviewers
+
+Reviewers sign in with an account of ours, on a phone whose Google account has bought nothing, so a purchase of ours does not reach them.
+
+1. Create a RideHud account with an email and password, not with Google, in the Firebase project of the build that is reviewed. Confirm the email. Staging and production each need their own.
+2. Enter it in Play Console under **App content > Sign-in details**. Keep the password working, or Google may reject the app.
+3. Save its **User UID** from **Firebase console > Authentication > Users**, then deploy the backend. The list takes at most two accounts:
+
+   ```bash
+   gh secret set REVIEW_ACCOUNTS -e production
+   ```
+
+4. Sign in with it on a phone whose Play account has not bought Pro, and check that Pro is on.

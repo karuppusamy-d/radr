@@ -167,6 +167,22 @@ class RenderWorkerConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(rwc.ConfigError, "only allowed in staging"):
             rwc.render_config(environment="production", env=env, git_ref="refs/heads/main")
 
+    def test_a_review_account_reaches_both_environments_as_a_hash(self) -> None:
+        rider = "b692542bba8480e0114ab80f837c408b0d6b3e3e6a386c757245a895e290591a"
+        production = _staging_env(
+            WORKER_NAME="production", R2_BUCKET_NAME="ridehud-packs", R2_PREFIX="",
+            WORKER_CUSTOM_DOMAIN="api.example.com", FIREBASE_PROJECT_ID="project", REVIEW_ACCOUNTS="RiderA",
+        )
+        cfg, _ = rwc.render_config(environment="production", env=production, git_ref="refs/heads/main")
+        self.assertEqual(cfg["vars"]["TESTER_SUBJECT_HASHES"], rider)
+        staging = _staging_env(FIREBASE_PROJECT_ID="project", TESTER_ACCOUNTS="RiderA,RiderB", REVIEW_ACCOUNTS="RiderA")
+        cfg, _ = rwc.render_config(environment="staging", env=staging)
+        self.assertEqual(len(cfg["vars"]["TESTER_SUBJECT_HASHES"].split(",")), 2)
+
+    def test_the_review_list_stays_too_short_to_give_pro_away(self) -> None:
+        with self.assertRaisesRegex(rwc.ConfigError, "at most 2"):
+            rwc.render_config(environment="staging", env=_staging_env(REVIEW_ACCOUNTS="RiderA,RiderB,RiderC"))
+
     def test_resource_names_default_to_the_template_and_must_match_it(self) -> None:
         cfg, _ = rwc.render_config(environment="staging", env=_staging_env(WORKER_NAME="", R2_BUCKET_NAME="", R2_PREFIX=""))
         self.assertEqual(cfg["name"], "staging")

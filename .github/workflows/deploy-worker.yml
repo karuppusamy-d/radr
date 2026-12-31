@@ -131,6 +131,7 @@ jobs:
           PLAY_PRO_SUBSCRIPTION_IDS: ${{ secrets.PLAY_PRO_SUBSCRIPTION_IDS }}
           PLAY_PRO_LIFETIME_IDS: ${{ secrets.PLAY_PRO_LIFETIME_IDS }}
           TESTER_ACCOUNTS: ${{ secrets.TESTER_ACCOUNTS }}
+          REVIEW_ACCOUNTS: ${{ secrets.REVIEW_ACCOUNTS }}
         run: |
           args=(
             --environment "$TARGET_ENV"
