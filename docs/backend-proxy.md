@@ -51,7 +51,7 @@ Use the existing [private R2 bucket](../tools/region-builder/infra/r2/README.md)
 |---|---|---|
 | `REGION_BUCKET` | R2 Bucket | Private `ridehud-packs` bucket holding M2 catalogs and immutable builds under `packs/<region_id>/<build_id>/`. |
 | `ENTITLEMENT_KV` | KV Namespace | Short-TTL cache for verified Play Billing tiers (`ent:v2:<subjectHash>:<receiptDigest>`), separate Firebase Auth and App Check JWKS, and Google OAuth2 service account tokens. |
-| `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds, per-minute counters and new group rides per day. |
+| `SUBJECT_QUOTA` | SQLite Durable Object | One `SubjectQuota` per subject hash serializes Free claims, monthly Stadia trial reservations, refunds, per-minute counters, new group rides per day and [blocked accounts](group-rides-server.md#blocking). |
 | `RIDE_ROOM` | SQLite Durable Object | One `RideRoom` per group ride, deleted when the ride ends. See [group rides server interface](group-rides-server.md). |
 
 The Worker [checks Firebase ID tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) against Google's Secure Token signing keys. It checks the project issuer and audience, UID, issuance, authentication and expiry times, verified email and sign-in provider (password or Google, single tenant). It [verifies App Check](https://firebase.google.com/docs/app-check/custom-resource-backend) against a separate key set, project number and exact Android app ID. Raw Play Integrity verification remains available alongside a Firebase ID token. A package name, app ID, nonce or client-supplied user ID alone cannot establish a rider.
@@ -249,7 +249,7 @@ See [account deletion](account-deletion.md) for the whole flow.
 
 ### Group rides
 
-The paths under `/v1/rides` are off by default and have their own page: [group rides server interface](group-rides-server.md).
+The paths under `/v1/rides` and `/v1/blocks` are off by default and have their own page: [group rides server interface](group-rides-server.md).
 
 ## Android Client Proxy Seam
 

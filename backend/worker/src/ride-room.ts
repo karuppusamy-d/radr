@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { base64UrlEncodeBytes } from "./crypto.js";
+import type { Apart } from "./subject-quota.js";
 import { MAX_RIDE_NUMBER, type Env } from "./types.js";
 
 const MAX_RIDERS = 20;
@@ -29,7 +30,8 @@ export type RideErrorCode =
   | "RIDE_EXISTS" | "RIDE_FULL" | "REQUESTS_FULL" | "JOIN_LIMIT" | "ALREADY_IN_RIDE"
   | "WRONG_MEMBER_STATE" | "HAND_OVER_FIRST" | "LEADER_PRESENT" | "SWEEP_PRESENT"
   | "KEY_MISMATCH" | "KEY_CHANGE_INCOMPLETE"
-  | "RIDE_NOT_STARTED" | "ROUTE_MISSING" | "ROUTE_LOCKED";
+  | "RIDE_NOT_STARTED" | "ROUTE_MISSING" | "ROUTE_LOCKED"
+  | "RIDE_HAS_BLOCKED" | "RIDER_BLOCKED" | "BLOCK_LIMIT";
 
 export interface RideRefusal {
   code: RideErrorCode;
@@ -100,6 +102,8 @@ export type MemberAction =
 // Which place a phone means. One that never got the answer to its request to join knows only the request.
 export type NamedPlace = { number: number } | { request: string };
 
+const NOBODY: Apart = { blocked: [], blockedBy: [] };
+
 export interface RideView {
   state: "lobby" | "riding";
   livePositions: boolean;
@@ -159,6 +163,13 @@ function checkToken(ride: Ride, tokenHash: Uint8Array): void {
   if (!crypto.subtle.timingSafeEqual(ride.tokenHash, tokenHash)) refuse("RIDE_NOT_FOUND");
 }
 
+// Only the rider's own block is named. Somebody blocked learns no more than from a ride that does not exist.
+function checkApart(ride: Ride, { blocked, blockedBy }: Apart): void {
+  const riders = activeOf(ride).map((m) => m.subject);
+  if (riders.some((subject) => blocked.includes(subject))) refuse("RIDE_HAS_BLOCKED");
+  if (riders.some((subject) => blockedBy.includes(subject))) refuse("RIDE_NOT_FOUND");
+}
+
 function memberView(m: Member) {
   return {
     number: m.number, role: m.role, state: m.state, joinedAtMs: m.joinedAt,
@@ -212,10 +223,13 @@ export class RideRoom extends DurableObject<Env> {
   }
 
   preview(subject: string, tokenHash: Uint8Array) {
-    return this.answer(() => {
+    return this.answer(async () => {
+      const apart = await this.apartOf(subject);
       const ride = this.load();
       checkToken(ride, tokenHash);
-      checkNotBlocked(placeOf(ride, subject));
+      const place = placeOf(ride, subject);
+      checkNotBlocked(place);
+      if (!place || !isActive(place)) checkApart(ride, apart);
       return {
         preview: ride.preview, state: ride.state, livePositions: ride.livePositions,
         freePlaces: MAX_RIDERS - activeOf(ride).length,
@@ -224,7 +238,8 @@ export class RideRoom extends DurableObject<Env> {
   }
 
   join(subject: string, tokenHash: Uint8Array, request: string): Promise<RideAnswer<{ number: number; state: MemberState }>> {
-    return this.answer(() => {
+    return this.answer(async () => {
+      const apart = await this.apartOf(subject);
       const ride = this.load();
       const place = placeOf(ride, subject);
       const inRide = place !== undefined && (isActive(place) || isPending(place));
@@ -233,6 +248,7 @@ export class RideRoom extends DurableObject<Env> {
       checkToken(ride, tokenHash);
       if (inRide) refuse("ALREADY_IN_RIDE", { number: place.number, state: place.state });
       checkNotBlocked(place);
+      checkApart(ride, apart);
       if (activeOf(ride).length >= MAX_RIDERS) refuse("RIDE_FULL");
       if (ride.members.filter(isPending).length >= MAX_REQUESTS) refuse("REQUESTS_FULL");
       const number = ride.members.length;
@@ -251,6 +267,9 @@ export class RideRoom extends DurableObject<Env> {
 
   act(subject: string, number: number, action: MemberAction): Promise<RideAnswer<null>> {
     return this.answer(async () => {
+      // Two riders who are apart can both wait, so it counts again when the leader lets one in.
+      const guest = action.action === "accept" ? this.stored()?.members.find((m) => m.number === number && isPending(m)) : undefined;
+      const { blocked, blockedBy } = guest ? await this.apartOf(guest.subject) : NOBODY;
       const ride = this.load();
       const caller = riderIn(ride, subject);
       const target = ride.members.find((m) => m.number === number);
@@ -273,6 +292,7 @@ export class RideRoom extends DurableObject<Env> {
         case "accept":
           if (isActive(target)) return null;
           if (!isPending(target)) return wrongState();
+          if (activeOf(ride).some((m) => blocked.includes(m.subject) || blockedBy.includes(m.subject))) refuse("RIDER_BLOCKED");
           this.accept(ride, target, action);
           return null;
         case "decline":
@@ -296,6 +316,19 @@ export class RideRoom extends DurableObject<Env> {
           await this.remove(ride, target, action);
           return null;
       }
+    });
+  }
+
+  // The account behind a member number, for a rider who blocks it. Only the leader knows of those who were never let in.
+  accountOf(subject: string, number: number): Promise<RideAnswer<string>> {
+    return this.answer(() => {
+      const ride = this.load();
+      const caller = riderIn(ride, subject);
+      const target = ride.members.find((m) => m.number === number);
+      if (!target || target.subject === subject || (target.joinedAt === null && caller.role !== "leader")) {
+        refuse("WRONG_MEMBER_STATE", { state: null });
+      }
+      return target.subject;
     });
   }
 
@@ -491,6 +524,11 @@ export class RideRoom extends DurableObject<Env> {
       if (err instanceof Refused) return { refused: err.refusal };
       throw err;
     }
+  }
+
+  // Asked before the ride is read, so that reading, checking and writing it stay in one turn.
+  private apartOf(subject: string): Promise<Apart> {
+    return this.env.SUBJECT_QUOTA.getByName(subject).apart();
   }
 
   private stored(): Ride | undefined {

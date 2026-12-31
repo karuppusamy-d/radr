@@ -26,6 +26,7 @@ Group rides are off. They are on only when the variable `RIDES_ENABLED` is exact
 | Member number | 0 to 255. The creator is 0, and each request to join takes the next one. Never used twice in a ride. In a path it has no leading zeros. |
 | Key number | 0 to 255. A new ride has key 0, and each removal adds 1. |
 | Riders in a ride | 20 with the leader |
+| Blocked accounts | 200 per account |
 | Requests waiting at a time | 20. They take no places. |
 | Requests to join in total | 255 per ride, 10 per account in one ride |
 | New rides | 10 per account and day (UTC). Repeats do not count. |
@@ -117,14 +118,15 @@ The same `request` again returns the same number with the current state, which m
 | 409 `RIDE_FULL` | 20 riders |
 | 409 `REQUESTS_FULL` | 20 requests are waiting |
 | 409 `JOIN_LIMIT` | The ride or this account has used up its requests |
+| 409 `RIDE_HAS_BLOCKED` | Somebody whom this account has [blocked](#blocking) is in the ride. `preview` answers it too. |
 
 ### `POST /v1/rides/:id/members/:n`
 
-What happens depends on `action`. All of them are for the leader, except taking over.
+What happens depends on `action`. All of them are for the leader, except taking over and blocking.
 
 **Accept:** `{ "action": "accept", "key": 0, "box": "<ride key for this rider>", "items": { "roster": "<encrypted>" } }`
 
-`key` is the current key number. `items.roster` is required (400 without it), so that a rider is never in the ride without being in the roster. `items` may also carry `invite` and `regroup`. Errors: 409 `RIDE_FULL`, 409 `KEY_MISMATCH`.
+`key` is the current key number. `items.roster` is required (400 without it), so that a rider is never in the ride without being in the roster. `items` may also carry `invite` and `regroup`. Errors: 409 `RIDE_FULL`, 409 `KEY_MISMATCH`, 409 `RIDER_BLOCKED` when the guest and somebody in the ride are [apart](#blocking). The answer does not say who.
 
 **Decline:** `{ "action": "decline" }`
 
@@ -142,6 +144,8 @@ What happens depends on `action`. All of them are for the leader, except taking 
 **Hand over:** `{ "action": "role", "role": "leader" }`. The old leader stays as a rider.
 
 **Take over:** the same body, sent by a rider with their own number. It works only during the ride, when the server has had no connection from the leader for 15 minutes. While a sweep is connected, only the sweep can do it. The server cannot see whether the rider has stopped; the phone checks that. In the lobby it is refused with 409 `RIDE_NOT_STARTED`, and time the leader was away there does not count after the start. Handing over works in the lobby too.
+
+**Block:** `{ "action": "block", "id": "<16 random bytes>" }`, from any rider in the ride. See [Blocking](#blocking).
 
 | Error | Meaning |
 |---|---|
@@ -185,6 +189,32 @@ The old link stops working at once. Riders in the ride are not affected. **Waiti
 | `checkin` | Any rider in the ride | One per member, always stored under the caller's own number, deleted when they leave |
 
 `key` must be the current key number, otherwise 409 `KEY_MISMATCH` with `details: { key }`: open the newer box and send the item again with that key. There is no delete. To clear the regroup stop, send an item that says so inside.
+
+## Blocking
+
+Two accounts of which one has blocked the other are never let into the same ride. It does not matter which of them comes second.
+
+| Who comes second | Answer |
+|---|---|
+| The one who blocked | `preview` and `join` answer 409 `RIDE_HAS_BLOCKED` |
+| The one who was blocked | `preview` and `join` answer 404 `RIDE_NOT_FOUND`, the same as for a ride that is gone, so the answer does not name a block |
+| Either, when both waited before the leader let one in | `accept` answers 409 `RIDER_BLOCKED` to the leader |
+
+A block changes nothing in the ride both are in already, and the other account gets no event. The phone of a leader therefore sends `remove` or `decline` as well. Everyone else has to leave the ride.
+
+`POST /v1/rides/:id/members/:n` with `block` is the only way to block, because a phone never learns the account behind a rider. The target is somebody who was accepted into the ride at some time, also one who has left or was removed. A leader can block a waiting guest too. Anything else is 409 `WRONG_MEMBER_STATE`. Beyond 200 accounts it is 409 `BLOCK_LIMIT`. Blocking the same account again only replaces the `id`.
+
+`GET /v1/blocks` lists the caller's blocks, newest first. The phone keeps the names, under the `id` it made, because the server has none:
+
+```json
+{ "blocks": [{ "id": "<16 bytes>", "atMs": 1798417849342 }] }
+```
+
+`DELETE /v1/blocks/:id` takes one back. An unknown `id` gets 204 as well.
+
+Blocks belong to accounts, not to people. Somebody who makes a new account is not recognized, and the leader still decides whom to let in.
+
+The notes are in the [`SubjectQuota`](../backend/worker/src/subject-quota.ts) objects of **both** accounts, as account hashes. The room asks only for the one of the account that wants to come in. The own list is written first and taken back last, so when the second object fails, the block shows in the list and the rider can try again. Both notes go when either account is deleted, or after 365 days without a request from it.
 
 ## The live connection
 
@@ -280,7 +310,7 @@ Act on the close message when it arrives (`onClosing` in OkHttp) and close from 
 
 ## What the server keeps
 
-Until the ride ends: the account hash, number, role, state and times of each member, the hash of the join token, and the encrypted preview, requests, key boxes, items, route and newest position record of each member. Nothing about a ride is written anywhere else, except two counters per account (requests this minute, new rides today). Logs show the path as `/v1/rides/:id/...` and never the ride ID, a token, a member number or a body. As for every request, they hold the first 8 characters of the account hash.
+Until the ride ends: the account hash, number, role, state and times of each member, the hash of the join token, and the encrypted preview, requests, key boxes, items, route and newest position record of each member. Nothing about a ride is written anywhere else, except two counters per account (requests this minute, new rides today). [Blocks](#blocking) stay after the ride, with the two account hashes and the time, but not the ride. Logs show the path as `/v1/rides/:id/...` and never the ride ID, a token, a member number or a body. As for every request, they hold the first 8 characters of the account hash.
 
 ## How the room works
 

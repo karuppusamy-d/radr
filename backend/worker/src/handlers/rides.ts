@@ -14,7 +14,7 @@ const MAX_BOX_BYTES = 512;
 const MAX_ITEM_BYTES = { roster: 16 * 1024, invite: 1024, regroup: 1024, checkin: 1024 };
 
 // 16 bytes in base64url. The last character holds two bits, so each ID has exactly one spelling.
-const RIDE_ID_PATTERN = /^[A-Za-z0-9_-]{21}[AQgw]$/;
+const ID_PATTERN = /^[A-Za-z0-9_-]{21}[AQgw]$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const MEMBER_PATTERN = /^(0|[1-9]\d{0,2})$/;
 
@@ -37,6 +37,8 @@ const RIDE_ROUTES: Array<[RegExp, string, string[]]> = [
   [/^\/v1\/rides\/([^/]+)\/route$/, "/v1/rides/:id/route", ["GET", "PUT"]],
   [/^\/v1\/rides\/([^/]+)\/items\/([^/]+)$/, "/v1/rides/:id/items/:kind", ["PUT"]],
   [/^\/v1\/rides\/([^/]+)\/live$/, "/v1/rides/:id/live", ["GET"]],
+  [/^\/v1\/blocks$/, "/v1/blocks", ["GET"]],
+  [/^\/v1\/blocks\/([^/]+)$/, "/v1/blocks/:id", ["DELETE"]],
 ];
 
 export function matchRideRoute(pathname: string): RideRoute | null {
@@ -67,6 +69,9 @@ const REFUSALS: Record<RideErrorCode, [number, string]> = {
   RIDE_NOT_STARTED: [409, "The leader has not started the ride"],
   ROUTE_MISSING: [409, "The route has not been uploaded yet"],
   ROUTE_LOCKED: [409, "The route cannot change after the start"],
+  RIDE_HAS_BLOCKED: [409, "An account that this one has blocked is in the ride"],
+  RIDER_BLOCKED: [409, "This rider cannot be in a ride with one of the riders"],
+  BLOCK_LIMIT: [409, "This account cannot block more accounts"],
 };
 
 function refused({ code, details }: RideRefusal): HttpError {
@@ -127,9 +132,11 @@ function sharedItems(value: unknown): SharedItems {
   return items;
 }
 
-function memberAction(body: Record<string, unknown>): MemberAction {
-  const action = oneOf(body.action, ["accept", "decline", "remove", "role"], "action");
+function memberAction(body: Record<string, unknown>): MemberAction | { action: "block"; id: string } {
+  const action = oneOf(body.action, ["accept", "decline", "remove", "role", "block"], "action");
   switch (action) {
+    case "block":
+      return { action, id: newId(body.id) };
     case "decline":
       return { action };
     case "role": {
@@ -153,6 +160,11 @@ function memberAction(body: Record<string, unknown>): MemberAction {
   }
 }
 
+function newId(value: unknown): string {
+  if (typeof value !== "string" || !ID_PATTERN.test(value)) throw invalid("id must be 16 bytes in base64url without padding");
+  return value;
+}
+
 function namedPlace(body: Record<string, unknown>): NamedPlace {
   if (body.number === undefined && body.request !== undefined) return { request: sealed(body.request, MAX_REQUEST_BYTES, "request") };
   return { number: byteNumber(body.number, "number") };
@@ -166,7 +178,7 @@ async function presentedTokenHash(request: Request): Promise<Uint8Array> {
 }
 
 function roomOf(env: Env, id: unknown) {
-  if (typeof id !== "string" || !RIDE_ID_PATTERN.test(id)) throw refused({ code: "RIDE_NOT_FOUND" });
+  if (typeof id !== "string" || !ID_PATTERN.test(id)) throw refused({ code: "RIDE_NOT_FOUND" });
   return env.RIDE_ROOM.getByName(id);
 }
 
@@ -175,14 +187,12 @@ async function createRide(request: Request, ctx: AuthContext, env: Env, nowMs: n
     throw new HttpError(403, "SUBSCRIPTION_REQUIRED", "Leading a group ride needs the subscription");
   }
   const body = asObject(await parseJsonBodyLimited(request, MAX_BODY_BYTES), "Request body");
-  if (typeof body.id !== "string" || !RIDE_ID_PATTERN.test(body.id)) {
-    throw invalid("id must be 16 bytes in base64url without padding");
-  }
+  const id = newId(body.id);
   const hash = tokenHash(body.joinTokenHash);
   const preview = sealed(body.preview, MAX_PREVIEW_BYTES, "preview");
   const { livePositions = false } = body;
   if (typeof livePositions !== "boolean") throw invalid("livePositions must be true or false");
-  const room = roomOf(env, body.id);
+  const room = roomOf(env, id);
 
   const existing = unwrap(await room.findCreated(ctx.subjectHash));
   if (existing) return Response.json({ number: 0, ride: existing });
@@ -207,8 +217,15 @@ export async function handleRide(
 ): Promise<Response> {
   if (route.pattern === "/v1/rides") return createRide(request, ctx, env, nowMs);
 
-  const room = roomOf(env, route.id);
   const subject = ctx.subjectHash;
+  const account = env.SUBJECT_QUOTA.getByName(subject);
+  if (route.pattern === "/v1/blocks") return Response.json({ blocks: await account.blocks() });
+  if (route.pattern === "/v1/blocks/:id") {
+    await account.unblock(newId(route.id));
+    return new Response(null, { status: 204 });
+  }
+
+  const room = roomOf(env, route.id);
   const readBody = async () => asObject(await parseJsonBodyLimited(request, MAX_BODY_BYTES), "Request body");
 
   switch (route.pattern) {
@@ -222,7 +239,11 @@ export async function handleRide(
     case "/v1/rides/:id/members/:n": {
       if (!MEMBER_PATTERN.test(route.target!)) throw invalid("Unknown member number");
       const number = byteNumber(Number(route.target), "Member number");
-      unwrap(await room.act(subject, number, memberAction(await readBody())));
+      const action = memberAction(await readBody());
+      if (action.action !== "block") unwrap(await room.act(subject, number, action));
+      else if (!await account.block(subject, unwrap(await room.accountOf(subject, number)), action.id, nowMs)) {
+        throw refused({ code: "BLOCK_LIMIT" });
+      }
       break;
     }
     case "/v1/rides/:id/state":

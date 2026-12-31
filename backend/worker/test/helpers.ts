@@ -216,6 +216,8 @@ export function createTestEnv(
         const kv = {
           get: (key: string) => structuredClone(data.get(key)),
           put: (key: string, value: unknown) => data.set(key, structuredClone(value)),
+          delete: (key: string) => data.delete(key),
+          list: ({ prefix }: { prefix: string }) => [...data].filter(([key]) => key.startsWith(prefix)),
         };
         const storage = {
           kv,
@@ -223,7 +225,7 @@ export function createTestEnv(
           deleteAlarm: async () => {},
           deleteAll: async () => data.clear(),
         };
-        subjects.set(id, new SubjectQuota({ storage } as unknown as DurableObjectState, {}));
+        subjects.set(id, new SubjectQuota({ storage } as unknown as DurableObjectState, { SUBJECT_QUOTA: quotas } as unknown as Env));
       }
       return subjects.get(id)!;
     },
