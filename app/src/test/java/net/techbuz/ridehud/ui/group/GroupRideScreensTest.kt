@@ -60,6 +60,7 @@ import net.techbuz.ridehud.data.settings.AppSeed
 import net.techbuz.ridehud.domain.group.RiderGap
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.layout.GroupSamples
+import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.theme.RideHudAppTheme
 import org.junit.Assert.assertEquals
@@ -89,6 +90,11 @@ class GroupRideScreensTest {
         onBack = { calls += "back" },
         onClose = { calls += "close" },
         onShowRoute = { calls += "route $it" },
+        onPickMeetingPoint = { calls += "choose from $it" },
+        onSearch = { calls += "search '$it'" },
+        onMeetingPlace = { calls += "check ${it.place.label}" },
+        onMeetingTap = { calls += "tap ${it.roadName}" },
+        onMeetHere = { calls += "meet" },
         onOpenPlans = { calls += "plans" },
         onCreate = { calls += "create" },
         onAskToJoin = { calls += "ask $it" },
@@ -817,6 +823,99 @@ class GroupRideScreensTest {
         compose.waitForIdle()
         assertEquals("a long list takes half and scrolls", 400f, map.getUnclippedBoundsInRoot().bottom.value, 1f)
         compose.onNodeWithText("24.3 km").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun showMeeting(name: String, change: (MeetingDraft) -> MeetingDraft = { it }) {
+        val (page, on) = GroupSamples.screens.getValue("create: $name")
+        show(page.copy(create = page.create?.copy(meeting = page.create?.meeting?.let(change))), on)
+    }
+
+    @Test
+    fun aMeetingPointIsCheckedFirstAndTakenWithTheButton() {
+        showMeeting("meeting point, nothing chosen")
+        compose.onNodeWithText("Choose meeting point").assertIsNotEnabled()
+        assertTrue(isShown("Fuel, tea and food along your route"))
+        assertTrue("the type, the area and the distance", isShown("Cafe, Temple Junction - "))
+        press("Station Tea Stall")
+        assertEquals(listOf("check Station Tea Stall"), calls)
+        ui = GroupSamples.screens.getValue("create: meeting point").first
+        compose.onNode(hasText("Station Tea Stall") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("Hilltop Petrol") and isSelectable()).assertIsNotSelected()
+        assertFalse(isShown("close to you or to your home"))
+        compose.onNodeWithText("Meet at Station Tea Stall").assertIsEnabled().performClick()
+        assertEquals("meet", calls.last())
+    }
+
+    @Test
+    fun theMapToChooseOnShowsTheSuggestionsAndSaysWhatIsTapped() {
+        showMeeting("meeting point")
+        val choice = looks.last() as MapChoice
+        assertEquals(GroupSamples.choosing.suggested?.map { it.point }, choice.pins)
+        assertEquals(GroupSamples.tea.point, choice.chosen)
+        assertEquals(GroupSamples.shared.route.geometry, choice.line)
+        compose.runOnIdle { choice.onTap(MapTap(GroupSamples.gate.point, roadName = "Ridge Road")) }
+        assertEquals(listOf("tap Ridge Road"), calls)
+        ui = GroupSamples.screens.getValue("create: meeting point on the map").first
+        assertTrue(isShown("Chosen place"))
+        assertTrue(isShown("No offline map here"))
+        assertTrue("it is where the leader is", isShown("close to you or to your home"))
+        compose.onNodeWithText("Meet at Hill Cafe").assertIsEnabled()
+    }
+
+    @Test
+    fun aPlaceNearHomeIsWarnedAboutAlsoWithoutALocation() {
+        showMeeting("meeting point")
+        ui = ui.copy(create = ui.create?.copy(home = GroupSamples.tea.point))
+        phone = phone.copy(position = null)
+        assertTrue(isShown("close to you or to your home"))
+        assertFalse("no distance", isShown(" km"))
+    }
+
+    @Test
+    fun theSearchOpensWithItsFieldAndCoversThePage() {
+        showMeeting("meeting point")
+        compose.onNodeWithText("Search your offline maps").performClick()
+        assertEquals(listOf("search ''"), calls)
+        ui = GroupSamples.screens.getValue("create: found").first
+        compose.waitForIdle()
+        compose.onNodeWithText("Highway Mess").assertDoesNotExist()
+        compose.onNodeWithText("Meet at Station Tea Stall").assertDoesNotExist()
+        assertEquals("both with the same name", 2, compose.onAllNodesWithText("Station Tea Stall").fetchSemanticsNodes().size)
+        assertTrue(isShown("Cafe, North Gate"))
+        compose.onAllNodesWithText("Station Tea Stall")[1].performClick()
+        assertEquals("check Station Tea Stall", calls.last())
+        ui = GroupSamples.screens.getValue("create: nothing found").first
+        assertTrue(isShown("Nothing found in your offline maps"))
+    }
+
+    @Test
+    fun withoutAMapThePageOffersOne() {
+        showMeeting("meeting point without a map")
+        assertTrue(isShown("Download the map of this area to see places here."))
+        assertTrue(isShown("Manage maps"))
+        assertFalse(isShown("Fuel, tea and food"))
+        assertTrue("the saved places stay", isShown("Lake View"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    fun theMapToChooseOnKeepsItsHeight() {
+        ui = GroupSamples.screens.getValue("create: meeting point, nothing chosen").first
+        compose.setContent { RideHudAppTheme(true, AppSeed.EMERALD) { GroupRideScreens(ui, phone, actions, routeMap = { _, _, modifier -> Box(modifier.testTag("map")) }) } }
+        fun height() = compose.onNodeWithTag("map").getUnclippedBoundsInRoot().height
+        val before = height()
+        assertTrue("$before", before > 200.dp)
+        ui = GroupSamples.screens.getValue("create: meeting point on the map").first
+        assertEquals("also with a warning", before, height())
+        compose.onNodeWithText("Meet at Hill Cafe").assertIsDisplayed()
+    }
+
+    @Test
+    fun theMapToChooseOnIsLeftOutWhenTheListNeedsTheRoom() {
+        assertTrue(meetingMapHeight(740.dp, 1f) != null)
+        assertTrue(meetingMapHeight(640.dp, 1f) != null)
+        assertEquals("very large text on a small phone", null, meetingMapHeight(640.dp, 2f))
+        assertEquals("sideways", null, meetingMapHeight(360.dp, 1f))
     }
 
     // The arrow itself has no text, but it moves the badge away from the edge.

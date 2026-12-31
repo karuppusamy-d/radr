@@ -18,7 +18,7 @@ As everywhere in the app, a gap counts from about 5 km. When no route was found,
 
 ### Meeting point
 
-The shared route starts at the meeting point. The default is the start of the trip, or else its first stop. The leader can pick any other place. When they pick a stop of the trip, that stop and all stops before it are left out of the shared route, because the group does not ride the way to its meeting point. A round trip that meets at its start keeps its stops, also when it passes the start again later.
+The shared route starts at the meeting point. The default is the start of the trip, or else its first stop, but never a place within 150 m of the saved Home. The leader can pick [any other place](group-rides-meeting-point.md). When they pick a stop of the trip, that stop and all stops before it are left out of the shared route, because the group does not ride the way to its meeting point. A round trip that meets at its start keeps its stops, also when it passes the start again later.
 
 The leader's own position is never offered and never sent, because it is often their home. A trip without a start of its own starts from there, and other ways lead to it too: reversing such a trip makes the position its destination, reversing it twice makes it the start, and a template can keep it with "Always start where this trip starts now". `RoutePlanState.ownPositions` and `TemplatePlace.wasPosition` therefore remember which places are only a position. The planner keeps them until the app is closed, also after the trip has left the screen. A route that is restored after a restart does not say what its end was, so its last point counts as a position too.
 

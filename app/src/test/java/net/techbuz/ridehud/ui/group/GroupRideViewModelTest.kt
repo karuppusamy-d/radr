@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -37,12 +38,16 @@ import net.techbuz.ridehud.data.group.regroupStopAt
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
+import net.techbuz.ridehud.map.MapTap
+import net.techbuz.ridehud.map.TapSource
+import net.techbuz.ridehud.map.TappedPlace
 import net.techbuz.ridehud.navigation.GroupRideDirections
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,12 +80,25 @@ class GroupRideViewModelTest {
             val invites = MutableStateFlow<String?>(null)
             val mayLead = MutableStateFlow(true)
             val maps = MutableStateFlow(0)
-            var searches = mutableListOf<String>()
+            val searches = mutableListOf<Pair<String, GeoPoint>>()
+
+            // What the maps on this phone answer, and what they were asked for.
+            var home: GeoPoint? = null
+            var nearby = listOf(PUMP, STALL)
+            val asked = mutableListOf<Pair<String, List<GeoPoint>>>()
+            val covered = MutableStateFlow(true)
             val model = GroupRideViewModel(
                 phone.rides, invites, mayLead, maps, { " $name " },
                 object : GroupPlaces {
-                    override suspend fun saved() = listOf(CAFE)
-                    override suspend fun search(query: String, near: GeoPoint) = listOf(RouteStop(near, query)).also { searches += query }
+                    override suspend fun home() = home
+                    override suspend fun saved() = listOf(CLUB)
+                    override suspend fun search(query: String, near: GeoPoint) = listOf(MeetingPlace(RouteStop(GeoPoint(13.05, 80.1), query), "Cafe")).also { searches += query to near }
+                    override suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>) = nearby.also { asked += "along" to avoid }
+                    override suspend fun publicPlacesAround(point: GeoPoint, avoid: List<GeoPoint>) = nearby.also { asked += "around ${point.latitude}" to avoid }
+                    override fun named(tap: MapTap) = MeetingPlace(RouteStop(tap.place?.point ?: tap.point, tap.place?.name ?: tap.roadName.orEmpty()))
+                    override suspend fun withArea(place: MeetingPlace) = place.copy(detail = "Old Town").also { delay(100) }
+                    override suspend fun gapAt(point: GeoPoint) = LineMapGaps.atPlaces(listOf(point)) { covered.value }.takeIf { it.gaps.isNotEmpty() }
+                    override suspend fun unmapped(points: List<GeoPoint>) = if (covered.value) emptySet() else points.toSet()
                     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { maps.value > 0 }
                     override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = listOf(shared.regroupStopAt(fromMeters + 500, "Fuel"))
                 },
@@ -92,6 +110,7 @@ class GroupRideViewModelTest {
             val created = mutableListOf<SharedTrip>()
             val ui get() = party.settle().let { model.ui.value }
             val screen get() = ui.screen
+            val meeting get() = ui.create?.meeting
             val joinFailure get() = (ui.join?.step as? JoinStep.Failed)?.why
 
             init {
@@ -99,6 +118,12 @@ class GroupRideViewModelTest {
                 scope.launch { model.messages.toList(messages) }
                 scope.launch { model.created.toList(created) }
                 atHome()
+                party.settle()
+            }
+
+            // The form names no place before the phone has looked up the saved Home.
+            fun plan(trip: SharedTrip, name: String? = null, preview: List<GeoPoint> = emptyList()) {
+                model.rideTogether(trip, name, preview)
                 party.settle()
             }
 
@@ -255,19 +280,173 @@ class GroupRideViewModelTest {
 
     @Test
     fun `another meeting point is planned again before anything is sent`() = ridesTest {
-        nila.model.rideTogether(HILLS, null)
-        nila.model.pickMeetingPoint(true)
-        assertEquals(listOf(CAFE), nila.ui.create?.saved)
+        nila.plan(HILLS)
+        nila.model.pickMeetingPoint(null)
+        assertEquals(listOf(CLUB), nila.meeting?.saved?.map { it.place })
         nila.model.searchMeetingPoint("T")
         nila.model.searchMeetingPoint("Tea stall")
         party.later(300)
-        assertEquals("typing on cancels the search before it", listOf("Tea stall"), nila.searches)
-        val tea = checkNotNull(nila.ui.create?.found).single()
-        nila.model.setMeetingPoint(tea)
-        assertEquals(tea, nila.ui.create?.meetingPoint)
-        assertEquals(tea, (nila.ui.create?.plan as RidePlan.Ready).ride.shared.meetingPoint)
-        assertFalse(checkNotNull(nila.ui.create).isPicking)
+        assertEquals("typing on cancels the search before it, and it looks near the start", listOf("Tea stall" to TOWN.point), nila.searches)
+        val tea = checkNotNull(nila.meeting?.found).single()
+        nila.model.chooseMeetingPlace(tea)
+        assertEquals("only looked at", TOWN, nila.ui.create?.meetingPoint)
+        assertEquals(listOf(null, tea, tea, listOf(tea.point)), nila.meeting?.run { listOf(query, chosen, added, aim.at) })
+        nila.model.meetHere()
+        assertEquals(tea.place, nila.ui.create?.meetingPoint)
+        assertEquals(tea.place, (nila.ui.create?.plan as RidePlan.Ready).ride.shared.meetingPoint)
+        assertNull(nila.meeting)
         assertTrue(party.server.received.isEmpty())
+    }
+
+    @Test
+    fun `nothing is chosen for the leader, and places near the start are suggested once the phone knows where it is`() = ridesTest {
+        nila.plan(HILLS.copy(start = null, stops = emptyList()))
+        nila.model.pickMeetingPoint(null)
+        assertEquals("nowhere to look from", emptyList<MeetingPlace>(), nila.meeting?.suggested)
+        assertEquals(LAKE.point.surroundings(), nila.meeting?.aim?.at)
+        nila.model.meetHere()
+        assertNotNull("the button does nothing yet", nila.meeting)
+        nila.model.meetNear(ME)
+        assertEquals("nothing is lost before the maps have answered", listOf(PUMP, STALL), nila.meeting?.suggested)
+        assertEquals(listOf("around ${ME.latitude}" to listOf(ME)), nila.asked)
+        assertNull(nila.meeting?.chosen)
+        assertEquals("the map shows them once", listOf(PUMP.point, STALL.point, ME), nila.meeting?.aim?.at)
+        nila.model.meetNear(TOWN.point)
+        assertEquals("a later position changes nothing", 1, nila.asked.size)
+        assertEquals(ME, nila.meeting?.position)
+    }
+
+    @Test
+    fun `the previewed route is where the suggestions come from, and it stays on this phone`() = ridesTest {
+        nila.plan(HILLS.copy(start = null, stops = emptyList()), preview = listOf(ME, LAKE.point))
+        nila.model.pickMeetingPoint(null)
+        assertEquals("where the route starts is where the leader was", listOf("along" to listOf(ME)), nila.ui.let { nila.asked })
+        nila.model.chooseMeetingPlace(PUMP)
+        nila.model.meetHere()
+        assertEquals(listOf(PUMP.point, LAKE.point), (nila.ui.create?.plan as RidePlan.Ready).ride.shared.route.geometry)
+    }
+
+    // A tap or a drag of the leader wins over everything that comes later.
+    @Test
+    fun `the map stays where the leader has put it`() = ridesTest {
+        val trip = HILLS.copy(start = null, stops = emptyList())
+        nila.plan(trip)
+        nila.model.pickMeetingPoint(null)
+        nila.model.onMeetingMapMoved()
+        val aim = nila.meeting?.aim
+        nila.model.meetNear(ME)
+        assertEquals(listOf(PUMP, STALL), nila.meeting?.suggested)
+        assertEquals(aim, nila.meeting?.aim)
+        nila.model.chooseMeetingPlace(STALL)
+        assertEquals("a row that is tapped is shown", listOf(STALL.point), nila.meeting?.aim?.at)
+        val request = nila.meeting?.aim?.request
+        nila.model.chooseMeetingPlace(STALL)
+        assertEquals("also again, after the map was moved", request?.plus(1), nila.meeting?.aim?.request)
+        nila.model.tapMeetingMap(MapTap(GeoPoint(13.01, 80.01)))
+        assertEquals("a tap on the map never moves it", listOf(STALL.point), nila.meeting?.aim?.at)
+    }
+
+    @Test
+    fun `a tap on the map chooses what is there`() = ridesTest {
+        nila.plan(HILLS.copy(start = null, stops = emptyList()))
+        nila.model.pickMeetingPoint(ME)
+        nila.ui
+        nila.model.tapMeetingMap(MapTap(ME, TappedPlace(TapSource.RESULT, GeoPoint(PUMP.point.latitude + 0.0003, PUMP.point.longitude))))
+        assertEquals("a suggestion, which has a row already", listOf(PUMP, null), nila.meeting?.run { listOf(chosen, added) })
+        nila.model.tapMeetingMap(MapTap(ME, TappedPlace(TapSource.POI, CLUB.point, CLUB.label)))
+        assertEquals("a saved place too", listOf(CLUB, null), nila.meeting?.run { listOf(chosen?.place, added) })
+        val gate = RouteStop(GeoPoint(13.02, 80.03), "Toll Gate")
+        nila.model.tapMeetingMap(MapTap(ME, TappedPlace(TapSource.POI, gate.point, gate.label)))
+        party.later(200)
+        assertEquals(MeetingPlace(gate, "Old Town"), nila.meeting?.chosen)
+        assertEquals("a row of its own, checked with its area", nila.meeting?.chosen, nila.meeting?.added)
+        nila.model.chooseMeetingPlace(STALL)
+        assertEquals("it stays in the list", listOf(STALL, gate), nila.meeting?.run { listOf(chosen, added?.place) })
+        nila.model.back()
+        assertEquals("Back changes nothing", listOf(null, null), nila.ui.create?.run { listOf(meeting, meetingPoint) })
+    }
+
+    // The name of a tap comes at once and its area later, when the leader can have chosen something else.
+    @Test
+    fun `a late area never brings back an earlier choice`() = ridesTest {
+        nila.plan(HILLS.copy(start = null, stops = emptyList()))
+        nila.model.pickMeetingPoint(ME)
+        nila.ui
+        nila.model.tapMeetingMap(MapTap(GeoPoint(13.02, 80.03), roadName = "Lake Road"))
+        nila.model.chooseMeetingPlace(PUMP)
+        party.later(200)
+        assertEquals(PUMP, nila.meeting?.chosen)
+        assertEquals("Old Town", nila.meeting?.added?.detail)
+    }
+
+    @Test
+    fun `Change opens on the meeting point of now, and taking it again plans nothing`() = ridesTest {
+        nila.plan(HILLS)
+        nila.model.pickMeetingPoint(ME)
+        assertEquals("a place of the trip has its row", listOf(TOWN, null), nila.meeting?.run { listOf(chosen?.place, added) })
+        assertEquals(TOWN.point.surroundings(), nila.meeting?.aim?.at)
+        assertEquals("a trip with a start of its own needs no suggestions", emptyList<MeetingPlace>(), nila.meeting?.suggested)
+        nila.model.chooseMeetingPlace(MeetingPlace(RouteStop(GeoPoint(13.02, 80.03), "Toll Gate")))
+        nila.model.meetHere()
+        val plan = nila.ui.create?.plan
+        nila.model.pickMeetingPoint(ME)
+        assertEquals("Toll Gate", nila.meeting?.added?.place?.label)
+        assertEquals(nila.meeting?.added, nila.meeting?.chosen)
+        nila.model.meetHere()
+        assertNull(nila.meeting)
+        assertSame(plan, nila.ui.create?.plan)
+    }
+
+    @Test
+    fun `Back closes the search first`() = ridesTest {
+        nila.plan(HILLS)
+        nila.model.pickMeetingPoint(null)
+        nila.model.searchMeetingPoint("")
+        nila.model.back()
+        assertEquals(listOf(null, TOWN), nila.meeting?.run { listOf(query, chosen?.place) })
+        nila.model.back()
+        assertNull(nila.meeting)
+    }
+
+    // For example a trip to Home that was reversed.
+    @Test
+    fun `Home is never offered, also when the trip starts there`() = ridesTest {
+        nila.home = GeoPoint(TOWN.point.latitude + 0.001, TOWN.point.longitude)
+        nila.model.rideTogether(HILLS.copy(stops = emptyList()), null)
+        assertNull("not for a moment", nila.model.ui.value.create?.meetingPoint)
+        assertNull(nila.ui.create?.meetingPoint)
+        assertEquals(SharedRoutePlan.NeedsMeetingPoint, (nila.ui.create?.plan as RidePlan.NotPlanned).plan)
+        nila.model.pickMeetingPoint(ME)
+        assertEquals(emptyList<MeetingPlace>(), nila.meeting?.onTrip)
+        assertEquals("near the start and not near the leader, who can be far away", listOf("around ${TOWN.point.latitude}" to listOf(ME, nila.home)), nila.asked)
+        nila.model.back()
+        nila.plan(HILLS)
+        assertEquals("the next place of the trip", CAFE, nila.ui.create?.meetingPoint)
+    }
+
+    @Test
+    fun `without a map there is something to download, and the places come with the map`() = ridesTest {
+        nila.covered.value = false
+        nila.plan(HILLS.copy(start = null, stops = emptyList()))
+        nila.model.pickMeetingPoint(ME)
+        assertNotNull(nila.meeting?.gap)
+        assertEquals(emptyList<MeetingPlace>(), nila.meeting?.suggested)
+        assertEquals(setOf(CLUB.point), nila.meeting?.unmapped)
+        nila.model.tapMeetingMap(MapTap(GeoPoint(13.02, 80.03)))
+        assertEquals("it can still be chosen", setOf(CLUB.point, GeoPoint(13.02, 80.03)), nila.meeting?.unmapped)
+        nila.covered.value = true
+        nila.maps.value += 1
+        assertNull(nila.meeting?.gap)
+        assertEquals(listOf(PUMP, STALL), nila.meeting?.suggested)
+        assertEquals(emptySet<GeoPoint>(), nila.meeting?.unmapped)
+    }
+
+    @Test
+    fun `a place that is in two lists is shown once`() = ridesTest {
+        nila.nearby = listOf(PUMP, MeetingPlace(CLUB), MeetingPlace(CAFE))
+        nila.plan(HILLS.copy(start = null))
+        nila.model.pickMeetingPoint(ME)
+        assertEquals(listOf(listOf(CAFE), listOf(PUMP.place), listOf(CLUB)), nila.meeting?.run { listOf(onTrip, suggested.orEmpty(), saved).map { list -> list.map { it.place } } })
     }
 
     @Test
@@ -275,7 +454,7 @@ class GroupRideViewModelTest {
         nila.model.rideTogether(HILLS.copy(start = null, stops = emptyList()), null)
         assertNull(nila.ui.create?.meetingPoint)
         assertEquals(SharedRoutePlan.NeedsMeetingPoint, (nila.ui.create?.plan as RidePlan.NotPlanned).plan)
-        assertEquals("the own position is not offered", listOf(CAFE), HILLS.copy(ownPositions = setOf(TOWN.point)).meetingPoints)
+        assertEquals("the own position is not offered", listOf(CAFE), HILLS.copy(ownPositions = setOf(TOWN.point)).meetingPoints(home = null))
         assertNull(HILLS.copy(ownPositions = setOf(LAKE.point)).toOutgoingShare())
         assertEquals(emptyList<Any>(), HILLS.copy(ownPositions = setOf(CAFE.point)).toOutgoingShare()?.stops)
     }
@@ -590,14 +769,14 @@ class GroupRideViewModelTest {
     @Test
     fun `a page closes when the rider sets off, and what was typed comes back at the next halt`() = ridesTest {
         nila.model.rideTogether(HILLS, "Hills")
-        nila.model.pickMeetingPoint(true)
+        nila.model.pickMeetingPoint(null)
         nila.setOff()
         assertEquals(GroupScreen.NONE, nila.screen)
         assertEquals(listOf(GroupMessage(R.string.group_locked_body)), nila.messages)
         nila.halt()
         assertEquals(GroupScreen.CREATE, nila.screen)
         assertEquals("Hills", nila.ui.create?.rideName)
-        assertTrue(checkNotNull(nila.ui.create).isPicking)
+        assertNotNull(nila.meeting)
         nila.model.back()
         nila.createRide()
         assertEquals(GroupScreen.INVITE, nila.screen)
@@ -1181,7 +1360,7 @@ class GroupRideViewModelTest {
 
     @Test
     fun `the planned route is looked at from the form`() = ridesTest {
-        nila.model.rideTogether(HILLS, "Hills")
+        nila.plan(HILLS, "Hills")
         nila.model.showRoute(true)
         assertTrue(checkNotNull(nila.ui.create).showsRoute)
         nila.model.back()
@@ -1227,7 +1406,7 @@ class GroupRideViewModelTest {
     @Test
     fun `closing drops what was typed`() = ridesTest {
         nila.model.rideTogether(HILLS, "Hills")
-        nila.model.pickMeetingPoint(true)
+        nila.model.pickMeetingPoint(null)
         nila.model.back()
         assertEquals("one step back", GroupScreen.CREATE, nila.screen)
         nila.model.back()
@@ -1429,9 +1608,22 @@ class GroupRideViewModelTest {
     }
 }
 
+// Where the leader is, two suggestions and a saved place, all far from each other.
+private val ME = GeoPoint(13.0, 80.05)
+private val PUMP = MeetingPlace(RouteStop(GeoPoint(13.02, 80.05), "Hilltop Petrol"), "Fuel station, Old Town", MeetingType.FUEL)
+private val STALL = MeetingPlace(RouteStop(GeoPoint(13.04, 80.05), "Tea stall"), "Cafe, Old Town", MeetingType.TEA)
+private val CLUB = RouteStop(GeoPoint(13.0, 80.1), "Riders club")
+
 private object NoPlaces : GroupPlaces {
+    override suspend fun home() = null
     override suspend fun saved() = emptyList<RouteStop>()
-    override suspend fun search(query: String, near: GeoPoint) = emptyList<RouteStop>()
+    override suspend fun search(query: String, near: GeoPoint) = emptyList<MeetingPlace>()
+    override suspend fun publicPlacesAlong(line: List<GeoPoint>, avoid: List<GeoPoint>) = emptyList<MeetingPlace>()
+    override suspend fun publicPlacesAround(point: GeoPoint, avoid: List<GeoPoint>) = emptyList<MeetingPlace>()
+    override fun named(tap: MapTap) = MeetingPlace(RouteStop(tap.point, ""))
+    override suspend fun withArea(place: MeetingPlace) = place
+    override suspend fun gapAt(point: GeoPoint) = null
+    override suspend fun unmapped(points: List<GeoPoint>) = emptySet<GeoPoint>()
     override suspend fun gapsAlong(line: List<GeoPoint>) = LineMapGaps.along(line) { true }
     override suspend fun stopsAlong(shared: SharedRoute, fromMeters: Double) = emptyList<RegroupStop>()
 }

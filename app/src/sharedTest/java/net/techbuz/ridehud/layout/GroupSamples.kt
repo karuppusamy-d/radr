@@ -46,6 +46,9 @@ import net.techbuz.ridehud.ui.group.GroupSeen
 import net.techbuz.ridehud.ui.group.GroupUi
 import net.techbuz.ridehud.ui.group.JoinDraft
 import net.techbuz.ridehud.ui.group.JoinStep
+import net.techbuz.ridehud.ui.group.MeetingDraft
+import net.techbuz.ridehud.ui.group.MeetingPlace
+import net.techbuz.ridehud.ui.group.MeetingType
 import net.techbuz.ridehud.ui.group.RegroupDraft
 
 // Group rides as the screens see them, without a server.
@@ -142,6 +145,19 @@ internal object GroupSamples {
     val join = JoinDraft(link, "Joel", JoinStep.Ready(invitation()), isAdult = true)
     val phone = GroupPhone(position = line.geometry[1], regions = regions, sellsPlans = true, now = { NOW })
 
+    private fun north(km: Int) = GeoPoint(gate.point.latitude + km * 0.009, gate.point.longitude)
+    val tea = MeetingPlace(RouteStop(north(3), "Station Tea Stall"), "Cafe, Temple Junction", MeetingType.TEA)
+    val choosing = MeetingDraft(
+        suggested = listOf(
+            MeetingPlace(RouteStop(north(2), "Hilltop Petrol"), "Fuel station, Old Town", MeetingType.FUEL), tea,
+            MeetingPlace(RouteStop(north(4), "Highway Mess"), "Restaurant, North Gate", MeetingType.MEAL),
+        ),
+        onTrip = listOf(MeetingPlace(gate)), saved = listOf(MeetingPlace(lake)),
+    )
+
+    // Where this phone is, so it also has the warning.
+    val tapped = MeetingPlace(cafe, "Old Town")
+
     val none = GroupUi(GroupRideState.None(), isOpen = true, isSignedIn = true, mayLead = true)
 
     private fun planned(plan: SharedRoutePlan) = none.copy(create = create.copy(plan = RidePlan.NotPlanned(plan), isAdult = false))
@@ -164,9 +180,16 @@ internal object GroupSamples {
         page("create: missing maps", planned(SharedRoutePlan.MissingMaps(gaps, isEstimate = false)))
         page("create: maps loading", planned(SharedRoutePlan.MissingMaps(gaps, isEstimate = true)), phone.copy(loadingRegions = regions.mapTo(HashSet()) { it.regionId }))
         page("create: no route", planned(SharedRoutePlan.NoRoute(IllegalStateException())))
-        page("create: meeting point", none.copy(create = create.copy(isPicking = true, saved = listOf(lake))))
-        page("create: searching", none.copy(create = create.copy(isPicking = true, query = "Tea")))
-        page("create: nothing found", none.copy(create = create.copy(isPicking = true, query = "Tea", found = emptyList())))
+        fun meeting(name: String, meeting: MeetingDraft, on: GroupPhone = phone) = page("create: $name", none.copy(create = create.copy(meetingPoint = null, meeting = meeting, preview = line.geometry)), on)
+        meeting("meeting point", choosing.with(tea))
+        meeting("meeting point, nothing chosen", choosing)
+        meeting("meeting point, looking", MeetingDraft(), phone.copy(position = null))
+        meeting("meeting point on the map", choosing.with(tapped).copy(unmapped = setOf(tapped.point)))
+        meeting("meeting point without a map", choosing.copy(suggested = emptyList(), gap = LineMapGaps.atPlaces(listOf(gate.point)) { false }))
+        meeting("search opened", choosing.copy(query = ""))
+        meeting("searching", choosing.copy(query = "Tea"))
+        meeting("found", choosing.copy(query = "Tea", found = listOf(tea, tea.copy(detail = "Cafe, North Gate"))))
+        meeting("nothing found", choosing.copy(query = "Tea", found = emptyList()))
         page("needs the subscription", none.copy(create = create, mayLead = false))
         page("sign in", none.copy(create = create, isSignedIn = false))
         page("invite", none.copy(ride = leading, showsInvite = true))

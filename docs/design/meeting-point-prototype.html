@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RideHud - Meeting point prototype</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--background,#0c0f14);color:var(--foreground,#e6ebf2);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:left}
+svg{display:block}
+.page{display:grid;grid-template-columns:376px minmax(0,1fr);gap:32px;align-items:start}
+.side h1{font-size:18px;line-height:1.3;margin:0 0 4px}
+.side h2{font-size:14px;margin:18px 0 6px}
+.side p{margin:0 0 8px;color:var(--muted-foreground,#a3adbf);max-width:62ch}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{padding:7px 12px;border-radius:8px;border:1px solid var(--border,#2b3445)}
+.opts button:hover{background:var(--accent,#1a202c);color:var(--accent-foreground,#e6ebf2)}
+.opts button[aria-pressed=true]{background:var(--primary,#e6ebf2);color:var(--primary-foreground,#10141c);border-color:transparent}
+.side :focus-visible{outline:2px solid var(--ring,#6ee79c);outline-offset:2px}
+
+.phone{--sf:#111318;--sc:#1d2027;--hi:#272b33;--on:#e3e5ec;--ov:#a6adbd;--ol:#747b8c;--od:#2e3340;--pr:#6ee79c;--op:#00391b;--pc:#0c522a;--oc:#c7f9d7;--wc:#4a2800;--wo:#ffdcc0;--land:#1a1f27;--rd:#39414f;--mr:#4c5768;--park:#1b3226;--lake:#16344a;--lb:#c3cad6;--rt:#5b86e5;--fu:#f5c542;--er:#ffb4ab;--fs:1;
+position:relative;width:376px;height:792px;border-radius:40px;overflow:hidden;background:var(--sf);color:var(--on);border:6px solid #05070a;box-shadow:0 14px 34px rgba(0,0,0,.35);color-scheme:dark;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column}
+.phone.light{--sf:#fafbfd;--sc:#f1f3f7;--hi:#e4e8ef;--on:#1c2028;--ov:#565e6d;--ol:#7d8594;--od:#dde2eb;--pr:#1f7450;--op:#fff;--pc:#d3ecdf;--oc:#14422f;--wc:#ffe2c8;--wo:#4f2a05;--land:#eef0ea;--rd:#fff;--mr:#fff;--park:#d2e6cd;--lake:#bcdaea;--lb:#3a4350;--rt:#2f62d0;--fu:#b57d00;--er:#b3302f;color-scheme:light}
+.phone.large{--fs:1.45}
+.phone :focus-visible{outline:3px solid var(--pr);outline-offset:-3px}
+.sys{height:34px;padding:10px 24px 0;display:flex;justify-content:space-between;font-size:12px;font-weight:600;flex:none}
+.bar{display:flex;align-items:center;gap:4px;padding:0 8px;min-height:52px;flex:none}
+.bar b{font-size:calc(20px*min(var(--fs),1.2));line-height:1.2;font-weight:600;flex:1}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.find{margin:4px 16px 10px;height:52px;border-radius:26px;background:var(--hi);display:flex;align-items:center;gap:12px;padding:0 6px 0 16px;flex:none;color:var(--ov);font-size:calc(16px*min(var(--fs),1.2));width:auto}
+.find input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;color:var(--on);font-size:inherit}
+.find:focus-within{outline:2px solid var(--pr)}
+.map{flex:0 0 36%;position:relative;overflow:hidden;background:var(--land);cursor:crosshair}
+.map svg.m{position:absolute;inset:0;width:100%;height:100%}
+.map text{font-size:11px;font-weight:600;fill:var(--lb);paint-order:stroke;stroke:var(--land);stroke-width:3px}
+.cred{position:absolute;left:8px;bottom:8px;font-size:10px;font-weight:600;color:#e2e8f0;background:rgba(15,20,28,.78);border-radius:10px;padding:3px 8px}
+.list{flex:1;min-height:0;overflow-y:auto;padding:12px 16px 4px;scrollbar-width:none}
+.list h3{margin:14px 0 2px;font-size:calc(14px*var(--fs));font-weight:600;color:var(--pr)}
+.help{margin:0;font-size:calc(14px*var(--fs));line-height:1.4;color:var(--ov)}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0}
+.row+.row{border-top:1px solid var(--od)}
+.row>span.t{flex:1;min-width:0}
+.row>span.t b{display:block;font-weight:500;font-size:calc(16px*var(--fs));line-height:1.3;overflow-wrap:anywhere}
+.sub{display:block;color:var(--ov);font-size:calc(14px*var(--fs));line-height:1.4}
+.row[aria-checked=true]{background:var(--pc);color:var(--oc);margin:0 -16px;padding:8px 16px;width:calc(100% + 32px)}
+.row[aria-checked=true] .sub{color:inherit;opacity:.85}
+.dot{width:36px;height:36px;border-radius:50%;background:var(--hi);display:grid;place-items:center;flex:none}
+.row[aria-checked=true] .dot{background:var(--pr);color:var(--op)}
+.foot{padding:10px 16px 26px;flex:none;border-top:1px solid var(--od);display:grid;gap:10px}
+.btn{min-height:52px;border-radius:26px;padding:8px 18px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:calc(15px*min(var(--fs),1.3));line-height:1.2;width:100%;text-align:center;background:var(--pr);color:var(--op)}
+.btn.o{background:none;color:var(--on);border:2px solid var(--ol)}
+.btn.t{background:none;color:var(--pr);width:auto;min-height:48px;padding:6px 12px}
+.foot .btn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:15px 18px}
+.btn[disabled]{background:var(--hi);color:var(--ov);cursor:default}
+.note{display:flex;gap:12px;align-items:flex-start;border-radius:16px;padding:12px 14px;font-size:calc(14px*var(--fs));line-height:1.4;background:var(--sc)}
+.note.w{background:var(--wc);color:var(--wo)}
+.note .btn{margin-top:10px}
+.body{flex:1;overflow-y:auto;padding:4px 16px 26px;scrollbar-width:none}
+.body h3{margin:18px 0 8px;font-size:15px;color:var(--pr)}
+.fld{display:block;margin-top:12px;font-size:13px;color:var(--ov)}
+.fld span{display:flex;align-items:center;height:52px;margin-top:4px;border-radius:12px;border:1px solid var(--ol);padding:0 14px;font-size:16px;color:var(--on)}
+.card{background:var(--sc);border-radius:20px;padding:2px 14px}
+.home{position:absolute;left:50%;bottom:7px;width:120px;height:4px;margin-left:-60px;border-radius:4px;background:var(--on);opacity:.7;pointer-events:none}
+.kb{height:236px;background:var(--sc);flex:none;display:grid;place-items:center;color:var(--ov);border-top:1px solid var(--od)}
+.all{display:flex;flex-wrap:wrap;gap:24px}
+.all figure{margin:0}
+.all figcaption{padding:8px 4px;font-weight:600}
+@media (max-width:760px){.page{grid-template-columns:minmax(0,1fr);justify-items:center}.side{width:100%}}
+@media (max-width:400px){.phone{width:100%}}
+</style>
+</head>
+<body>
+<main class="page" id="page">
+<div class="phone" id="phone"></div>
+<section class="side">
+<h1>Choosing where the group meets</h1>
+<p>Try it: open the page, tap a suggested place or anywhere on the map, then confirm. Nothing changes until the button at the bottom is tapped. Places are made up.</p>
+<h2>Jump to</h2><div class="opts" id="jump"></div>
+<h2>Try with</h2><div class="opts" id="with"></div>
+<h2 id="what"></h2><p id="note" aria-live="polite"></p>
+</section>
+</main>
+<script>
+'use strict';
+const $=q=>document.querySelector(q);
+const P={back:'M19 12H5M12 19l-7-7 7-7',close:'M18 6 6 18M6 6l12 12',find:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',check:'M5 12.5l4.5 4.5L19 7.5',pin:'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',cup:'M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 10h1a3 3 0 0 1 0 6h-1M8 3v3M13 3v3',meal:'M4 3v6a3 3 0 0 0 6 0V3M7 3v18M20 21V3c-3 1-5 4-5 8v3h5',fuel:'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M14 11h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-3-3M7 7h4v3H7z',star:'M6 3h12v18l-6-4-6 4z',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.1',warn:'M12 3 2 20h20zM12 10v4M12 17v.1',down:'M12 4v11M7 11l5 5 5-5M5 20h14'};
+const ic=(n,z=20,w=2)=>`<svg aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="${P[n]}"/></svg>`;
+
+// The map is 364 wide and one pixel is 14 m. Everything is measured from the leader's dot.
+const ME={x:70,y:250},M=14;
+const FUEL=[{id:'f1',n:'City Fuels',d:'Fuel station in Old Town',x:150,y:196,i:'fuel'},{id:'f2',n:'Station Tea Stall',d:'Cafe in Temple Junction',x:226,y:148,i:'cup'},{id:'f3',n:'Highway Mess',d:'Restaurant in North Gate',x:304,y:66,i:'meal'}];
+const SAVED=[{id:'s1',n:'Riders club',d:'Saved place',x:118,y:92,i:'star'}];
+const FOUND=[{id:'q1',n:'Clock Tower',d:'Landmark in Old Town',x:182,y:232,i:'pin'},{id:'q2',n:'Clock Tower Cafe',d:'Cafe in Temple Junction',x:252,y:186,i:'pin'},{id:'q3',n:'Clock Tower Road',d:'Street in North Gate',x:322,y:112,i:'pin'}];
+const ROADS=[{n:'Lake Road',p:[[0,176],[118,150],[226,148],[364,176]]},{n:'Market Road',p:[[182,330],[182,232],[150,196],[118,92],[96,0]]},{n:'Station Road',p:[[226,330],[226,148],[250,0]]}];
+const ROUTE=[[70,250],[104,222],[150,196],[226,148],[266,104],[304,66],[340,0]];
+const km=p=>{const m=Math.hypot(p.x-ME.x,p.y-ME.y)*M;return m<1000?Math.round(m/50)*50+' m':(m/1000).toFixed(1)+' km'};
+const near=p=>Math.hypot(p.x-ME.x,p.y-ME.y)*M<500;
+
+const o={view:'form',sel:null,done:null,q:'',light:false,large:false,noloc:false,nomaps:false,loading:false,saved:false};
+const all=()=>[...FUEL,...SAVED,...FOUND];
+const far=(p,s=o)=>s.noloc?'':`<span class="sub">${km(p)} from you in a straight line</span>`;
+const row=(p,s)=>`<button class="row" role="radio" aria-checked="${!!s.sel&&s.sel.id===p.id}" data-p="${p.id}"><span class="dot">${ic(p.i)}</span><span class="t"><b>${p.n}</b><span class="sub">${p.d}</span>${far(p,s)}${s.nomaps&&s.sel&&s.sel.id===p.id?'<span class="sub">No offline map here. You can download it in the next step.</span>':''}</span>${s.sel&&s.sel.id===p.id?ic('check',22,3):''}</button>`;
+const sys=()=>'<div class="sys" aria-hidden="true"><span>09:42</span><span>82%</span></div>';
+const line=(p,c,w)=>`<polyline points="${p.map(a=>a.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+function map(s){
+  const pins=s.nomaps||s.noloc||s.loading?[]:FUEL,p=s.sel;
+  let g=`<path d="M0 0h70l30 60-40 60-60 10z" fill="var(--park)"/><path d="M364 220l-50 10-30 50 20 50h60z" fill="var(--lake)"/>`;
+  g+=ROADS.map(r=>line(r.p,'var(--mr)',9)).join('')+line([[0,290],[70,250],[182,232],[364,204]],'var(--rd)',5)+line([[40,330],[70,250],[118,92]],'var(--rd)',5);
+  if(!s.noloc)g+=line(ROUTE,'var(--rt)',4).replace('/>',' opacity=".55"/>');
+  g+='<text x="12" y="166">Lake Road</text><text x="236" y="26">Station Road</text><text x="192" y="284">Market Road</text>';
+  g+=pins.map(f=>`<circle cx="${f.x}" cy="${f.y}" r="9" fill="var(--fu)" stroke="var(--land)" stroke-width="3"/>`).join('');
+  if(!s.noloc)g+=`<circle cx="${ME.x}" cy="${ME.y}" r="9" fill="#2f7bff" stroke="#fff" stroke-width="3"/><text x="${ME.x+14}" y="${ME.y+18}">You</text>`;
+  if(s.noloc)g+=`<circle cx="226" cy="148" r="12" fill="var(--on)"/><circle cx="226" cy="148" r="4" fill="var(--sf)"/><text x="244" y="140">Lake View Point</text>`;
+  if(p)g+=`<g transform="translate(${p.x-18} ${p.y-38}) scale(1.5)" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" fill="var(--er)" stroke="var(--sf)" stroke-width="1.500"/><circle cx="12" cy="10" r="3" fill="var(--sf)"/></g>`;
+  return `<div class="map" data-map="1"><svg class="m" viewBox="0 0 364 330" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map around you. Every place on it that matters is also in the list below.">${g}</svg><div class="cred">(c) OpenStreetMap contributors</div></div>`}
+function form(s){const p=s.done;
+  const r=p?`<div class="card"><div class="row"><span class="dot">${ic('pin')}</span><span class="t"><b>Meet at ${p.n}</b>${far(p,s)}<span class="sub">Every rider you let in sees this place. Check that it is not your home.</span></span><button class="btn t" data-go="pick">Change</button></div><div class="row"><span class="dot">${ic('check')}</span><span class="t"><b>Lake View Point</b><span class="sub">48 km</span></span><button class="btn t">See the route</button></div></div>`
+  :`<div class="note">${ic('info')}<span style="flex:1">Choose where the group meets. RideHud does not use your home or the place where you are.<button class="btn o" data-go="pick">Choose meeting point</button></span></div>`;
+  return sys()+`<div class="bar"><span class="ib">${ic('back',22)}</span><b>Ride together</b></div><div class="body"><label class="fld">Ride name<span>Lake View Point</span></label><label class="fld">Your name in this ride<span>Nila</span></label><h3>Shared route</h3>${r}<h3>What others see</h3><div class="card"><div class="row"><span class="t"><b>Riders you let in see you</b><span class="sub">Your name, position, speed and direction.</span></span></div></div><div style="height:14px"></div><button class="btn" disabled>Create ride</button></div>`}
+function pick(s){
+  let l=`<p class="help">${s.large?'Choose a public place and not your home.':'Tap the map or pick a public place below, not your home.'} Every rider you let in sees it.</p><div role="radiogroup" aria-label="Meeting point">`;
+  const listed=[...(s.nomaps||s.noloc||s.loading?[]:FUEL),...(s.saved?SAVED:[])];
+  if(s.sel&&!listed.some(p=>p.id===s.sel.id))l+=`<div style="height:8px"></div>`+row(s.sel,s);
+  if(s.nomaps)l+=`<p class="help" style="padding:12px 0 6px;color:var(--on)">Download the map of this area to see places here.</p><div class="card"><div class="row"><span class="dot">${ic('down')}</span><span class="t"><b>Hill District</b><span class="sub">Downloading</span></span></div><button class="row"><span class="dot">${ic('down')}</span><span class="t"><b>Download Lake District</b><span class="sub">86 MB</span></span></button></div><button class="btn o" style="margin-top:10px">Manage offline maps</button>`;
+  else if(s.loading)l+=`<h3>Fuel, tea and food along your route</h3><div class="row" role="status"><span class="dot">${ic('find')}</span><span class="t"><b>Searching</b></span></div>`;
+  else if(!s.noloc)l+=`<h3>Fuel, tea and food along your route</h3>`+FUEL.map(p=>row(p,s)).join('');
+  if(s.saved)l+='<h3>Saved places</h3>'+SAVED.map(p=>row(p,s)).join('');
+  l+='</div>';
+  const warn=[s.sel&&!s.noloc&&near(s.sel)&&'This is close to you or to your home. Choose it only if it is a public place.'].filter(Boolean);
+  const f=s.sel?`<div class="foot">${warn.map(w=>`<div class="note w" role="status">${ic('warn')}<span>${w}</span></div>`).join('')}<button class="btn" data-ok="1">Meet at ${s.sel.n}</button></div>`:'<div class="foot"><button class="btn" disabled>Choose meeting point</button></div>';
+  return sys()+`<div class="bar"><button class="ib" data-go="form" aria-label="Back">${ic('back',22)}</button><b>Where does the group meet?</b></div><button class="find" data-go="search">${ic('find')}<span>Search your offline maps</span></button>${s.large?'':map(s)}<div class="list">${l}</div>${f}`}
+function search(s){
+  const q=s.q.trim().toLowerCase(),hit=q?all().filter(p=>p.n.toLowerCase().includes(q)):[];
+  return sys()+`<div class="bar" style="padding-right:16px"><button class="ib" data-go="pick" aria-label="Back">${ic('back',22)}</button><label class="find" style="flex:1;margin:4px 0"><input id="q" value="${s.q.replace(/[&"<]/g,'')}" placeholder="Search your offline maps" aria-label="Search your offline maps" autocomplete="off">${s.q?`<button class="ib" data-clear="1" aria-label="Clear">${ic('close')}</button>`:''}</label></div><div class="body">${q?(hit.length?hit.map(p=>row(p,{...s,sel:null}).replace('role="radio" aria-checked="false"','')).join(''):'<p class="help" style="padding-top:12px">Nothing found in your offline maps</p>'):''}</div><div class="kb" aria-hidden="true">Keyboard</div>`}
+const V={form,pick,search};
+const html=s=>V[s.view](s)+'<div class="home" aria-hidden="true"></div>';
+const cls=s=>'phone'+(s.light?' light':'')+(s.large?' large':'');
+
+const base={view:'pick',sel:null,done:null,q:'',light:false,large:false,noloc:false,nomaps:false,loading:false,saved:false};
+const J={
+form:['Before',{view:'form'},'The form stays as it is today, with a shorter text.'],
+pick:['Page opens',{},'The map shows the start of the route and not all of it, with up to two fuel stations, two tea shops and two places to eat there. No keyboard, nothing chosen yet, so the button is off. They come from the offline maps on the phone. Places within 500 m of the leader or of the saved Home are left out, because the nearest pump can hint at a home.'],
+loading:['Still searching',{loading:true,saved:true},'The heading and one row hold the place of the suggestions, so little moves when they arrive.'],
+list:['Chosen in the list',{sel:FUEL[1]},'The row is checked, the pin moves there and the button names the place. Tapping another row or the map just moves the choice. The map keeps its size, so it never moves under the finger.'],
+tap:['Chosen on the map',{sel:{id:'t',n:'Lake Road',d:'Chosen on the map, Temple Junction',x:300,y:162,i:'pin'}},'A tap takes the place under the finger, or else the name of the road. It becomes the first row, the list scrolls up to it and TalkBack reads it out.'],
+search:['Search',{view:'search',q:'clock'},'Opens over the whole page, so the keyboard does not squeeze the map. It looks near the start of the trip first, not near the destination, and shows every place with the same name. A result goes back to the map to be checked before it counts.'],
+both:['No map and too close',{nomaps:true,sel:{id:'t',n:'Dropped pin',d:'Chosen on the map',x:92,y:236,i:'pin'}},'The warning about home always stands above the button. The missing map is only a line in the row, because the form offers the download next.'],
+close:['Too close to you',{sel:{id:'t',n:'Market Road',d:'Chosen on the map, Old Town',x:92,y:236,i:'pin'}},'Only a warning, because a leader may already stand at the meeting point.'],
+nomaps:['No offline map',{nomaps:true,saved:true},'The downloads stand where the suggestions would be, and the suggestions appear when a map has arrived. A place without a map says so in its row.'],
+noloc:['No location',{noloc:true,saved:true},'No dot, no distances and no suggestions near the leader. The map opens at the destination, and tapping, search and saved places work.'],
+large:['Very large text',{large:true,sel:FUEL[0]},'When too little room is left for the list, the map is left out. Everything can be done without the map.'],
+done:['After',{view:'form',done:FUEL[1]},'The form shows the place as today. Change opens the page again with this place chosen.']};
+let cur='form';
+function draw(focus){$('#phone').className=cls(o);$('#phone').innerHTML=html(o);
+  document.querySelectorAll('#jump button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===cur));
+  document.querySelectorAll('#with button').forEach(b=>b.setAttribute('aria-pressed',o[b.dataset.w]));
+  $('#what').textContent=cur?J[cur][0]:'';$('#note').textContent=cur?J[cur][2]:'';
+  if(o.view==='search'){const q=$('#q');q.focus({preventScroll:true});q.setSelectionRange(99,99)}else if(focus){const b=$(focus);b&&b.focus({preventScroll:true})}}
+function guess(){return o.view==='form'?(o.done?'done':'form'):o.view==='search'?'search':o.large?'large':o.loading?'loading':o.nomaps?(o.sel&&near(o.sel)?'both':'nomaps'):o.noloc?'noloc':!o.sel?'pick':o.sel.id==='t'?(near(o.sel)?'close':'tap'):'list'}
+$('#jump').innerHTML=Object.entries(J).map(([k,v])=>`<button data-j="${k}">${v[0]}</button>`).join('');
+$('#with').innerHTML=[['light','Light app'],['large','Very large text'],['saved','A saved place'],['noloc','No location'],['nomaps','No offline map']].map(w=>`<button data-w="${w[0]}">${w[1]}</button>`).join('');
+function toSeg(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)}
+function tapped(e,box){const v=box.querySelector('svg.m'),m=v.getScreenCTM(),x=(e.clientX-m.e)/m.a,y=(e.clientY-m.f)/m.d;
+  const hit=(o.nomaps||o.noloc||o.loading?[]:FUEL).find(p=>Math.hypot(p.x-x,p.y-y)<22);if(hit)return hit;
+  const area=x<130?'Old Town':x<250?'Temple Junction':'North Gate';
+  const road=ROADS.map(r=>({n:r.n,d:Math.min(...r.p.slice(1).map((b,i)=>toSeg(x,y,r.p[i],b)))})).sort((a,b)=>a.d-b.d)[0];
+  return{id:'t',n:road.d<16?road.n:'Dropped pin',d:'Chosen on the map, '+area,x,y,i:'pin'}}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'),box=e.target.closest('#phone [data-map]');
+  if(!b&&box){o.sel=tapped(e,box);cur=guess();return draw()}
+  if(!b)return;const d=b.dataset;
+  if(d.j){cur=d.j;Object.assign(o,base,{light:o.light},J[d.j][1]);return draw()}
+  if(d.w){o[d.w]=!o[d.w];cur=guess();return draw()}
+  if(d.clear){o.q='';return draw()}
+  if(d.go){if(d.go==='pick'&&o.view==='form')o.sel=o.done;if(d.go==='search')o.q='';o.view=d.go;cur=guess();return draw('#phone button')}
+  if(d.p){o.sel=o.sel&&o.sel.id===d.p?o.sel:all().find(p=>p.id===d.p);o.view='pick';cur=guess();const y=$('.list')?.scrollTop||0;draw(`[data-p="${d.p}"]`);const l=$('.list');if(l)l.scrollTop=y;return}
+  if(d.ok){o.done=o.sel;o.view='form';cur=guess();return draw('#phone button')}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){o.q=e.target.value;draw()}});
+if(location.hash.startsWith('#all'))document.body.innerHTML='<div class="all">'+Object.entries(J).map(([k,v])=>{const s={...base,light:location.hash==='#all-light',...v[1]};return `<figure><div class="${cls(s)}">${html(s)}</div><figcaption>${v[0]}</figcaption></figure>`}).join('')+'</div>';else draw();
+</script>
+</body>
+</html>

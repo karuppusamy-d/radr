@@ -5,8 +5,12 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import kotlinx.coroutines.runBlocking
 import net.techbuz.ridehud.data.group.HILLS
 import net.techbuz.ridehud.data.navigation.NearbyPlaces
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.pins.PinRole
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.map.MapTap
+import net.techbuz.ridehud.map.TapSource
+import net.techbuz.ridehud.map.TappedPlace
 import net.techbuz.ridehud.navigation.TestRideHudApplication
 import net.techbuz.ridehud.navigation.at
 import net.techbuz.ridehud.navigation.road
@@ -14,6 +18,8 @@ import net.techbuz.ridehud.navigation.sharedRoute
 import net.techbuz.ridehud.offline.valhalla.LatLon
 import net.techbuz.ridehud.offline.valhalla.search.PlaceSearchResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -62,17 +68,95 @@ class GroupPlacesTest {
     fun `home is not offered as a meeting point`() {
         val app = RuntimeEnvironment.getApplication() as TestRideHudApplication
         runBlocking {
-            app.container.savedPins.setHomeOrWork(PinRole.HOME, "Home", GeoPoint(13.0, 80.0))
+            app.container.savedPins.setHomeOrWork(PinRole.HOME, "Home", GeoPoint(13.0005, 80.0))
             app.container.savedPins.add("Tea stall", GeoPoint(13.1, 80.1))
         }
         val model = GroupRideViewModel.factory(app.container, mayLocate = false).create(GroupRideViewModel::class.java, CreationExtras.Empty)
-        model.rideTogether(HILLS, null)
-        model.pickMeetingPoint(true)
-        val deadline = System.nanoTime() + 10_000_000_000
-        while (model.ui.value.create?.saved.isNullOrEmpty() && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
+        fun await(isThere: () -> Boolean) {
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (!isThere() && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
         }
-        assertEquals(listOf("Tea stall"), model.ui.value.create?.saved?.map { it.label })
+        // It starts at Home.
+        model.rideTogether(HILLS, null)
+        await { model.ui.value.create?.meetingPoint != null }
+        assertEquals("Hill Cafe", model.ui.value.create?.meetingPoint?.label)
+        model.pickMeetingPoint(null)
+        await { model.ui.value.create?.meeting?.run { saved.isNotEmpty() && suggested != null } == true }
+        val meeting = checkNotNull(model.ui.value.create?.meeting)
+        assertEquals(listOf("Hill Cafe") to listOf("Tea stall"), meeting.onTrip.map { it.place.label } to meeting.saved.map { it.place.label })
+        assertNotNull("no map is installed", meeting.gap)
+    }
+
+    // What the maps of a region answer: [all] places of a kind, closest first, at most as many as asked for.
+    private class Region(private val all: List<PlaceSearchResult>) {
+        val nearby = NearbyPlaces(
+            nearest = { focus, category, kind, limit ->
+                val here = GeoPoint(focus.latitude, focus.longitude)
+                Result.success(
+                    all.filter { it.category == category && it.kind == kind }.map { it.copy(distanceMeters = ReplayNavigationEngine.haversineMeters(here, GeoPoint(it.location.latitude, it.location.longitude))) }
+                        .sortedBy { it.distanceMeters }.take(limit),
+                )
+            },
+        )
+    }
+
+    private var nextId = 0L
+
+    private fun place(category: String, kind: String, east: Int, north: Int, name: String = "$kind $east,$north") = PlaceSearchResult(
+        id = nextId++, name = name, nameEn = null, category = category, kind = kind, location = at(east, north).let { LatLon(it.latitude, it.longitude) },
+        context = "Old Town", isGenericName = false, importance = 0.0, distanceMeters = null, score = 0.0,
+    )
+
+    @Test
+    fun `fuel, tea and food beside the start of the route are suggested in the order of the ride`() {
+        val region = Region(
+            listOf(
+                place("fuel", "fuel", 50, 300), place("fuel", "fuel", 50, 4_000), place("fuel", "fuel", 400, 4_500), place("fuel", "fuel", 50, 6_000), place("fuel", "fuel", 50, 7_000),
+                place("food", "cafe", -50, 5_000), place("food", "cafe", -50, 16_000),
+                place("food", "restaurant", 50, 9_000), place("food", "fast_food", 50, 3_000), place("food", "fast_food", 50, 10_000), place("food", "ice_cream", 50, 2_000),
+            ),
+        )
+        val found = runBlocking { region.nearby.meetingPlacesAlong(road(0 to 0, 0 to 60_000), listOf(at(0, 0))) }
+        assertEquals(
+            "at most two of each, not far off, not later than 15 km and not where the leader is",
+            listOf("fast_food 50,3000", "fuel 50,4000", "cafe -50,5000", "fuel 50,6000", "restaurant 50,9000"), found.map { it.place.label },
+        )
+        assertEquals(listOf(MeetingType.MEAL, MeetingType.FUEL, MeetingType.TEA, MeetingType.FUEL, MeetingType.MEAL), found.map { it.type })
+        assertFalse("the distance is from a point that means nothing to the leader", found.any { "km" in it.detail.orEmpty() })
+    }
+
+    @Test
+    fun `a street full of cafes at the leader does not hide the ones further on`() {
+        val street = (0 until 400).map { place("food", "cafe", 20, it) }
+        val further = listOf(place("food", "cafe", 20, 900), place("food", "cafe", 20, 1_200))
+        val region = Region(street + further)
+        val names = further.map { it.name }
+        assertEquals("along the route", names, runBlocking { region.nearby.meetingPlacesAlong(road(0 to 0, 0 to 5_000), listOf(at(0, 0))) }.map { it.place.label })
+        assertEquals("around the leader", names, runBlocking { region.nearby.meetingPlacesAround(at(0, 0), listOf(at(0, 0))) }.map { it.place.label })
+    }
+
+    @Test
+    fun `places around the start are the closest ones, but never close to a private place`() {
+        val home = at(0, 3_000)
+        val region = Region(listOf(place("fuel", "fuel", 0, 200), place("fuel", "fuel", 0, 2_800), place("fuel", "fuel", 0, 5_000), place("food", "cafe", 700, 0), place("food", "restaurant", 0, 20_000)))
+        val found = runBlocking { region.nearby.meetingPlacesAround(at(0, 0), listOf(at(0, 0), home)) }
+        assertEquals(listOf("cafe 700,0", "fuel 0,5000"), found.map { it.place.label })
+        assertEquals(emptyList<MeetingPlace>(), runBlocking { region.nearby.meetingPlacesAlong(road(0 to 0, 0 to 400), listOf(at(0, 0))) })
+        val broken = NearbyPlaces(nearest = { _, _, _, _ -> Result.failure(IllegalStateException()) })
+        assertEquals(emptyList<MeetingPlace>(), runBlocking { broken.meetingPlacesAround(at(0, 0), emptyList()) + broken.meetingPlacesAlong(road(0 to 0, 0 to 9_000), emptyList()) })
+    }
+
+    @Test
+    fun `a tap is named by the place, its type, its road or not at all`() {
+        val app = RuntimeEnvironment.getApplication()
+        val here = at(0, 0)
+        fun name(tap: MapTap) = tap.toMeetingPlace(app).run { place.label to detail }
+        assertEquals("City Fuels" to "Fuel station", name(MapTap(here, TappedPlace(TapSource.POI, at(5, 5), "City Fuels", kind = "fuel"), "Lake Road")))
+        assertEquals("Fuel station" to null, name(MapTap(here, TappedPlace(TapSource.POI, at(5, 5), kind = "fuel"), "Lake Road")))
+        assertEquals("Lake Road" to null, name(MapTap(here, roadName = "Lake Road")))
+        assertEquals("Dropped pin" to null, name(MapTap(here)))
     }
 }

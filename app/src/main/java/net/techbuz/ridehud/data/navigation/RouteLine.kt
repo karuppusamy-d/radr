@@ -114,6 +114,10 @@ internal class RouteLine(points: List<GeoPoint>) {
         return listOf(pointAt(from)) + line.filterIndexed { i, _ -> along[i] > from }
     }
 
+    // Not longer than the line itself.
+    fun between(fromMeters: Double, toMeters: Double): List<GeoPoint> =
+        listOf(pointAt(fromMeters)) + line.filterIndexed { i, _ -> along[i] > fromMeters && along[i] < toMeters } + pointAt(toMeters)
+
     fun pointAt(alongMeters: Double): GeoPoint {
         val i = along.firstAtLeast(alongMeters)
         if (i == line.size) return line.last()

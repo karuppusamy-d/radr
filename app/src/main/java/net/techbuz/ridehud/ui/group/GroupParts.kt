@@ -49,6 +49,7 @@ import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.isDroppedPinLabel
+import net.techbuz.ridehud.map.MapTap
 import net.techbuz.ridehud.navigation.LinePlace
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.DialogText
@@ -88,9 +89,13 @@ internal data class GroupActions(
     val onRideName: (String) -> Unit = {},
     val onRiderName: (String) -> Unit = {},
     val onAdult: (Boolean) -> Unit = {},
-    val onPickMeetingPoint: (Boolean) -> Unit = {},
+    val onPickMeetingPoint: (position: GeoPoint?) -> Unit = {},
+    val onMeetingPosition: (GeoPoint) -> Unit = {},
     val onSearch: (String) -> Unit = {},
-    val onMeetingPoint: (RouteStop) -> Unit = {},
+    val onMeetingPlace: (MeetingPlace) -> Unit = {},
+    val onMeetingTap: (MapTap) -> Unit = {},
+    val onMeetingMapMoved: () -> Unit = {},
+    val onMeetHere: () -> Unit = {},
     val onPlanAgain: () -> Unit = {},
     val onShowRoute: (Boolean) -> Unit = {},
     val onCreate: () -> Unit = {},

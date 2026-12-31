@@ -108,7 +108,7 @@ class AppContainer(
     onlinePlaces: Geocoder? = null,
     groupDirections: GroupDirections? = null,
 ) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsRepository = RideHudPreferencesRepository(appContext)
@@ -247,6 +247,12 @@ class AppContainer(
             unitSystemProvider = { latestUnitSystem },
         ),
         fallback = pmtilesPlaces,
+    )
+    // For a list that shows every place by itself, also those with the same name, and measures the distance from somewhere else.
+    val placesOnPhone: Geocoder = SqliteGeocoder(
+        searchPlaces = { query, focus, limit -> installedPlaces.search(query, focus, limit).map { found -> found.map { it.copy(distanceMeters = null) } } },
+        limit = 15,
+        contextProvider = { appContext },
     )
     val placeAreas: suspend (GeoPoint) -> String? = { installedPlaces.areaAt(LatLon(it.latitude, it.longitude)) }
     val nearbyPlaces = NearbyPlaces(

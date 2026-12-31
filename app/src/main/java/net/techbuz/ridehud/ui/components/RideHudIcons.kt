@@ -156,5 +156,7 @@ object RideHudIcons {
     val Motorcycle by lazy { icon("motorcycle", circle(5f, 15.5f, 3.5f), circle(19f, 15.5f, 3.5f), "M5 15.5h6l4-5H8", "M19 15.5L15 6h-3") }
     val Bicycle by lazy { icon("bicycle", circle(5.5f, 16.5f, 3.5f), circle(18.5f, 16.5f, 3.5f), "M5.5 16.5L9 9h6l3.5 7.5", "M9 9l3 7.500L15 9", "M8 6h3", "M15 9l-1-3h3") }
     val Fuel by lazy { icon("fuel", "M5 21V4h9v17", "M3 21h13", "M5 11h9", "M14 8l4 3v6a1.5 1.5 0 0 0 3 0V9l-3-3") }
+    val Cup by lazy { icon("cup", "M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z", "M17 10h1a3 3 0 0 1 0 6h-1", "M8 3v3", "M13 3v3") }
+    val Meal by lazy { icon("meal", "M4 3v6a3 3 0 0 0 6 0V3", "M7 3v18", "M20 21V3c-3 1-5 4-5 8v3h5") }
     val Lock by lazy { icon("lock", "M5 11h14v10H5z", "M7 11V7a5 5 0 0 1 10 0v4") }
 }
