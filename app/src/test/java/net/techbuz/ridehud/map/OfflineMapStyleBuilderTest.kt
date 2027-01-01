@@ -80,7 +80,7 @@ class OfflineMapStyleBuilderTest {
                 RideHudMapLayers.BIKE_LANES, RideHudMapLayers.PMTILES_BOUNDS, RideHudMapLayers.ROUTE_GLOW, RideHudMapLayers.ROUTE_CORE,
                 RideHudMapLayers.BUILDINGS_FLAT, RideHudMapLayers.POIS, RideHudMapLayers.HAZARDS,
                 RideHudMapLayers.LABELS_ROADS, RideHudMapLayers.PLACE_NAMES, RideHudMapLayers.POI_NAMES, RideHudMapLayers.LABELS_PLACES,
-                RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SAVED_PINS,
+                RideHudMapLayers.RIDER_HEADINGS, RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SAVED_PINS,
                 RideHudMapLayers.STOP_PINS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.RESULT_PINS, RideHudMapLayers.SELECTED_PIN,
                 RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER,
             ),
@@ -280,7 +280,7 @@ class OfflineMapStyleBuilderTest {
         // Land is the background colour, and OpenFreeMap carries no hazard points to draw.
         assertEquals(
             RideHudMapLayers.TOKEN_LAYERS.toSet() - setOf(RideHudMapLayers.EARTH, RideHudMapLayers.HAZARDS, RideHudMapLayers.BUILDINGS_3D),
-            bases - setOf(RideHudMapLayers.POIS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.RIDER_PINS, RideHudMapLayers.RIDER),
+            bases - setOf(RideHudMapLayers.POIS, RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.RIDER_HEADINGS, RideHudMapLayers.RIDER_PINS, RideHudMapLayers.RIDER),
         )
     }
 
@@ -512,6 +512,8 @@ class OfflineMapStyleBuilderTest {
             val ids = json.layerIds()
             val pins = ids.indexOf(RideHudMapLayers.RIDER_PINS)
             assertTrue("above the roads and names", ids.indexOf(RideHudMapLayers.ROUTE_CORE) in 0..<pins && ids.indexOf(RideHudMapLayers.LABELS_PLACES) < pins)
+            assertEquals("the tips look out from under the discs", pins - 1, ids.indexOf(RideHudMapLayers.RIDER_HEADINGS))
+            assertEquals("map", json.layer(RideHudMapLayers.RIDER_HEADINGS).layout("icon-rotation-alignment").jsonPrimitive.content)
             assertEquals("the route is right above them", pins + 1, ids.indexOf(RideHudMapLayers.ROUTE_OVER_PINS))
             for (marker in listOf(RideHudMapLayers.STOP_PINS, RideHudMapLayers.DESTINATION_PIN, RideHudMapLayers.RIDER_HALO, RideHudMapLayers.RIDER)) assertTrue(marker, ids.indexOf(marker) > pins)
             assertTrue(json.getValue("sources").jsonObject.containsKey(RideHudMapLayers.SOURCE_RIDER_PINS))

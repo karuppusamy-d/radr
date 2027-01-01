@@ -123,11 +123,11 @@ The group page lists the riders in the order along the line, this rider among th
 
 ## The pins on the map
 
-The map shows the others while the directions of the group ride run, and on the page behind Show on the map. [`RiderPins`](../app/src/main/java/net/techbuz/ridehud/map/RiderPins.kt) draws them, and `pins` in `RiderPlaces` decides who has one.
+The map shows the others while the directions of the group ride run, also above the lock screen and in the dim view, and on the page behind Show on the map. [`RiderPins`](../app/src/main/java/net/techbuz/ridehud/map/RiderPins.kt) draws them, and `pins` in `RiderPlaces` decides who has one.
 
 | What the phone knows | The pin |
 |---|---|
-| Live, on the line or off it | A filled disc |
+| Live, on the line or off it | A filled disc, in the look that this rider chose |
 | Live, without GPS for a minute or more | A filled disc at the last known place, with the age of the place |
 | No update, 45 seconds to 3 minutes | A dashed outline at the last known place, with its age |
 | Lost contact, over 3 minutes | The same with the time instead of the age |
@@ -135,12 +135,24 @@ The map shows the others while the directions of the group ride run, and on the 
 | This phone has no precise location, or the ride no live positions | None |
 
 - **An initial, never a name.** Riders who share an initial have a number after it, "R1" and "R2", in the order in which they joined. The list shows the same marks. A rider without a readable name has the number that the list gives them.
-- **Beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. The pins are below this rider, the stops and the destination, so none of these is ever covered. A road that runs up to the right goes under the disc. There the route is drawn once more above it, but faintly, so that both the route and the initial can be seen. Riders who stand together do cover each other, and then the list tells them apart.
-- **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
+- **Five looks.** [`RiderLook`](../app/src/main/java/net/techbuz/ridehud/data/settings/GroupRideSettings.kt) is under **Settings > Navigation & Rider > Group ride** and behind "Riders on the map" on the page of the ride, each with a picture drawn by the same code as the map. It changes only this phone.
+
+| Look | What it is |
+|---|---|
+| On the road, the default | A dark green disc with a light rim right on the place. Not from the theme, or it would vanish on a route of the same colour. |
+| Pin | The disc beside the place, which leaves the road free |
+| Direction | As On the road, with a tip where the rider is heading. Only for a live rider who moves, because a phone that stands does not know where it points. The initial stays upright, so the tip is a layer of its own, `RIDER_HEADINGS`. |
+| Colors | As On the road, with one of 8 colours by the number of the rider. None is red or amber, which mean a warning. |
+| Dot | Small and without an initial |
+
+- **Pin stands beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. A road that runs up to the right goes under the disc. There the route is drawn once more above it, but faintly, so that both the route and the initial can be seen. The other looks sit on the road, so the route is not drawn over them.
+- **Below this rider, the stops and the destination** in every look, so none of these is ever covered. Riders who stand together do cover each other, and then the list tells them apart.
+- **Colours of Pin** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
 - **A pin is where its rider should be by now.** [`PlaceAhead`](../app/src/main/java/net/techbuz/ridehud/data/group/PlaceAhead.kt) goes on from the last position with its speed, along the shared line or straight on away from it, and the pin takes a second to glide there. This is a guess, so only the pins use it. The list, the gaps and the last known place stay with what was heard.
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
 - **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
-- **The dim view and the locked view have no pins.**
+- **In the dim view** the pins follow "Map movement between turns": they glide with Smooth, and otherwise step at most twice or once a second, because each update draws the whole map. While the map is hidden nothing is worked out. The discs are as dim as the rest, and the initial only as bright as it must be to be read. Near a turn they are bright. Turn-Only has no map, so it shows nobody, and the setting says so. It gives no distances instead: a rider is never told that they are behind. For a map of the rider's own that cannot be made black, `BatterySaverRideView` draws the same images over the route by hand.
+- **On a locked phone** they are the same initials, only on the shared route, and only when Show Ride on Lock Screen is on. That setting says that the group can be seen, and the consent says it to the others. No name, gap or group line is there.
 
 The guess of where a rider should be has these limits:
 

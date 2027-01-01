@@ -11,7 +11,7 @@ import kotlin.math.sin
 // Where a rider should be [ageMs] after the fix, so that their pin does not stay behind them. Only a guess, so nothing but a pin may use it.
 // Null when there is nothing to guess: they stand, have no GPS or have arrived. [line] is null when they ride another version of the route.
 internal fun RiderPosition.ahead(ageMs: Long, line: RouteLine?): GeoPoint? {
-    if (isStanding || hasNoGps || hasArrived || speedKmh <= GroupRideRules.STANDING_KMH) return null
+    if (!isMoving) return null
     if (isOnRoute && line != null) return alongLine(ageMs, line)
     if (speedKmh < GroupRideRules.AHEAD_OFF_LINE_KMH) return null
     val meters = metersIn(ageMs, GroupRideRules.AHEAD_OFF_LINE_MS)
@@ -19,6 +19,9 @@ internal fun RiderPosition.ahead(ageMs: Long, line: RouteLine?): GeoPoint? {
     // A degree of longitude is next to nothing at a pole, and the position comes from another phone.
     return point.moved(north = cos(course) * meters, east = sin(course) * meters).takeIf { it.isOnEarth() }
 }
+
+// Only then a speed and a direction say anything.
+internal val RiderPosition.isMoving: Boolean get() = !isStanding && !hasNoGps && !hasArrived && speedKmh > GroupRideRules.STANDING_KMH
 
 private fun RiderPosition.alongLine(ageMs: Long, line: RouteLine): GeoPoint? {
     // Near the reported distance only, because a line can pass the same place twice.

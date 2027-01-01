@@ -189,13 +189,20 @@
     <string name="settings_keep_screen_on_title">Bildschirm anlassen</string>
     <string name="settings_keep_screen_on_subtitle">Verhindert das Ausschalten während einer Fahrt; verbraucht mehr Akku</string>
     <string name="settings_ride_lock_screen_title">Fahrt auf Sperrbildschirm anzeigen</string>
-    <string name="settings_ride_lock_screen_subtitle">Jeder mit Zugriff aufs Smartphone kann deine Route sehen oder die Fahrt beenden.</string>
+    <string name="settings_ride_lock_screen_subtitle">Jeder mit Zugriff aufs Smartphone kann deine Route und deine Gruppe sehen oder die Fahrt beenden.</string>
     <string name="settings_battery_saver_title">Energiespar-Fahrmodus</string>
     <string name="settings_battery_saver_subtitle">Dimmt bei Inaktivität während der Fahrt auf reines Schwarz und hellt vor Abbiegungen auf. Tippe irgendwo zum Zurückkehren. Optimal auf OLED-Displays.</string>
     <string name="settings_battery_saver_delay_label">Verzögerung vor Dimmen</string>
     <string name="settings_battery_saver_layout_label">Gedimmtes Layout</string>
     <string name="settings_dim_map_motion_label">Kartenbewegung zwischen Abbiegungen</string>
     <string name="settings_dim_map_motion_note">Weniger Aktualisierungen sparen Akku. Vor einer Abbiegung läuft die Karte immer flüssig.</string>
+    <string name="settings_rider_look_title">Mitfahrende auf der Karte</string>
+    <string name="settings_rider_look_note">Du siehst sie auch auf dem Sperrbildschirm und in der gedimmten Ansicht. Das gedimmte Layout „%1$s“ hat keine Karte und zeigt deshalb niemanden.</string>
+    <string name="rider_look_on_road">Auf der Straße</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Richtung</string>
+    <string name="rider_look_colors">Farben</string>
+    <string name="rider_look_dot">Punkt</string>
     <string name="settings_position_rate_title">Wie oft deine Position gesendet wird</string>
     <string name="settings_position_rate_note">Bestimmt, wie flüssig die anderen dich fahren sehen, nicht wie du sie siehst. Seltener spart Daten und Akku. Im Stand ist es alle 30 Sekunden.</string>
 

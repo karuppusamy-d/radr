@@ -13,3 +13,26 @@ enum class PositionRate(val seconds: Int) {
         val DEFAULT = EVERY_2_SECONDS
     }
 }
+
+// How the other riders look on the map of this phone.
+enum class RiderLook {
+    // A green disc right on the route.
+    ON_ROAD,
+
+    // A disc beside the route, which leaves the road free.
+    PIN,
+
+    // As [ON_ROAD], with a tip that shows where they are heading.
+    DIRECTION,
+
+    // As [ON_ROAD], with a colour for each rider.
+    COLORS,
+
+    // Small and without an initial.
+    DOT,
+    ;
+
+    companion object {
+        val DEFAULT = ON_ROAD
+    }
+}

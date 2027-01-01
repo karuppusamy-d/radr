@@ -277,7 +277,7 @@
     <string name="group_live_consent_time">グループと走っている間だけ</string>
     <string name="group_live_consent_time_body">「走行を開始」をタップすると共有が始まります。到着して停止した少し後、退出したとき、またはライドが終了したとき（開始から遅くとも12時間後）に終わります。ライドは終了すると削除されます。</string>
     <string name="group_live_consent_server">RideHudはあなたの位置を読めません</string>
-    <string name="group_live_consent_server_body">位置はあなたのスマートフォンで暗号化され、このライドの参加者のスマートフォンで復号されます。サーバーは、位置も、名前、ライド名、ルートも読めません。どのアカウントが参加し、いつ出発・チェックイン・到着したか、いつ位置が送信されたかはわかります。サーバーに残るのは各ライダーの最新の位置だけで、暗号化されたままです。サーバーに走行の軌跡は保存されません。</string>
+    <string name="group_live_consent_server_body">位置はあなたのスマートフォンで暗号化され、このライドの参加者のスマートフォンで復号されます。サーバーは、位置も、名前、ライド名、ルートも読めません。どのアカウントが参加し、いつ出発・チェックイン・到着したか、いつ位置が送信されたかはわかります。サーバーに残るのは各ライダーの最新の位置だけで、暗号化されたままです。サーバーに走行の軌跡は保存されません。ほかの参加者のマップには、あなたの頭文字が表示されます。相手のスマートフォンのロック画面にも表示されます。</string>
     <string name="group_live_ahead">%1$s先</string>
     <string name="group_live_behind">%1$s後ろ</string>
     <string name="group_live_beside">すぐそば</string>

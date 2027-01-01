@@ -3,7 +3,9 @@ package net.techbuz.ridehud.ui.ride
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.map.RiderPinStyle
 import net.techbuz.ridehud.core.protocol.LayerStyleToken
 import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
@@ -237,6 +239,9 @@ object BatterySaverPolicy {
     // Every option glides near a turn; between turns the rider's choice decides how often the map redraws.
     fun mapMotion(active: Boolean, tone: BatterySaverTone, chosen: DimMapMotion): DimMapMotion =
         if (active && tone == BatterySaverTone.DIMMED) chosen else DimMapMotion.SMOOTH
+
+    fun riderPinStyle(active: Boolean, tone: BatterySaverTone, look: RiderLook): RiderPinStyle =
+        RiderPinStyle(look, if (active && tone == BatterySaverTone.DIMMED) DIM_ACCENT_FACTOR else 1f)
 
     fun burnInOffsetDp(stepIndex: Int): Pair<Float, Float> {
         val index = Math.floorMod(stepIndex, BURN_IN_OFFSETS_DP.size)

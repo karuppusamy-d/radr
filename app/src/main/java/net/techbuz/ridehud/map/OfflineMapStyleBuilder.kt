@@ -558,6 +558,18 @@ object OfflineMapStyleBuilder {
     }
 
     private fun markerLayers(look: LayerLook): List<JsonObject> = listOf(
+        layer(
+            RideHudMapLayers.RIDER_HEADINGS, "symbol", true, SOURCE_RIDER_PINS, filter = expr("has", RideHudMapLayers.PROP_HEADING),
+            layout = {
+                put("icon-image", RideHudMapLayers.IMAGE_RIDER_HEADING)
+                put("icon-rotate", get(RideHudMapLayers.PROP_HEADING))
+                put("icon-rotation-alignment", "map")
+                // Upright like the disc it belongs to, or a tilted map would hide it behind the disc.
+                put("icon-pitch-alignment", "viewport")
+                put("icon-allow-overlap", true)
+                put("icon-ignore-placement", true)
+            },
+        ) {},
         iconLayer(RIDER_PINS, SOURCE_RIDER_PINS, get(RideHudMapLayers.PROP_IMAGE), anchor = "bottom-left", offset = expr(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP)),
         routeLayer(ROUTE_OVER_PINS, look.paint(ROUTE_OVER_PINS), visible = false),
         layer(SAVED_PINS, "circle", true, SOURCE_SAVED_PINS) { marker(look.paint(SAVED_PINS), radius = 5.5, strokeWidth = 1.5) },

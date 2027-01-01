@@ -89,6 +89,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
     var chosen by remember { mutableStateOf<Int?>(null) }
     var question by remember { mutableStateOf<Question?>(null) }
     var onMap by remember { mutableStateOf(false) }
+    var choosesLook by remember { mutableStateOf(false) }
     val hold = rememberHold()
     val now = hold.keep(seen)
     val inRide = ride.riders.filter { it.state != RideMemberState.LEFT && it.state != RideMemberState.REMOVED }.inOrderOf(now.live)
@@ -144,6 +145,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
                 key(rider.number) { RiderRow(rider, marks[rider.number], stateOf(rider, ride, now, phone), ride.isLeader, onOpen = { chosen = rider.number }.takeIf { !rider.isSelf }) }
             }
         }
+        if (ride.hasPositions) SurfaceGroup { RideHudListItem(title = stringResource(R.string.settings_rider_look_title), leadingIcon = RideHudIcons.Map, onClick = { choosesLook = true }) }
         // Somebody who left could still read what comes later, until the leader removes them.
         val gone = ride.riders.filter { it.state == RideMemberState.LEFT }
         if (gone.isNotEmpty()) {
@@ -169,6 +171,7 @@ internal fun RidePage(ride: GroupRideState.InRide, ui: GroupUi, phone: GroupPhon
         val name = guest.name ?: stringResource(R.string.group_request_unreadable)
         GroupSheet(name, { chosen = null }) { SafetyActions(guest.number in ui.blocked, ui.isBusy, { actions.onReport("${ride.rideId}/${guest.number}", name) }, { question = Question.Block(guest.number) }) { chosen = null } }
     }
+    if (choosesLook) GroupSheet(stringResource(R.string.settings_rider_look_title), { choosesLook = false }) { RiderLookChoice(phone.riderLook, actions.onRiderLook); PositionRateChoice(phone.positionRate, actions.onPositionRate) }
     Questions(asked, ride, actions) { question = null }
 }
 

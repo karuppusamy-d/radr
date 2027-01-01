@@ -19,6 +19,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import net.techbuz.ridehud.ui.LibraryViewModel
 import net.techbuz.ridehud.ui.RideHudApp
 import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.group.GroupRideViewModel
+import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.pins
 import net.techbuz.ridehud.ui.group.sharedRouteId
 import net.techbuz.ridehud.ui.readPhonePermissionState
 import net.techbuz.ridehud.ui.ride.ActivityLockWindow
@@ -211,7 +214,10 @@ class MainActivity : ComponentActivity() {
             RideHudAppTheme(dark = isDarkTheme, seed = settings.seed) {
                 if (locked) {
                     val group by groupRideViewModel.ui.collectAsStateWithLifecycle()
-                    val sharing by remember { groupRideViewModel.seen.map { it.sharing }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+                    val seen = groupRideViewModel.seen.collectAsStateWithLifecycle(GroupSeen())
+                    val sharing by remember { derivedStateOf { seen.value.sharing } }
+                    val inRide = group.ride as? GroupRideState.InRide
+                    val riderPins = remember(inRide) { { inRide?.pins(seen.value.live, this@MainActivity).orEmpty() } }
                     LockedRideScreen(
                         app = appViewModel,
                         batterySaverActive = batterySaverActive,
@@ -219,8 +225,9 @@ class MainActivity : ComponentActivity() {
                         brightLatch = brightLatch,
                         onEnterBatterySaver = appViewModel::enterBatterySaver,
                         onExitBatterySaver = appViewModel::exitBatterySaver,
-                        groupRouteId = (group.ride as? GroupRideState.InRide)?.sharedRouteId,
+                        groupRouteId = inRide?.sharedRouteId,
                         sharing = sharing,
+                        riderPins = riderPins,
                         onUnlock = lockScreen::requestUnlock,
                     )
                 } else {

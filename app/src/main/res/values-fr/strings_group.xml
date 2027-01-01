@@ -277,7 +277,7 @@
     <string name="group_live_consent_time">Seulement pendant que vous roulez avec le groupe</string>
     <string name="group_live_consent_time_body">Le partage commence quand vous touchez Prendre la route. Il s\'arrête peu après votre arrivée, une fois que vous êtes à l\'arrêt, ou quand vous quittez la sortie ou qu\'elle se termine, au plus tard 12 heures après son départ. Une sortie est supprimée quand elle se termine.</string>
     <string name="group_live_consent_server">RideHud ne peut pas lire votre position</string>
-    <string name="group_live_consent_server_body">Elle est chiffrée sur votre téléphone et déchiffrée sur ceux des participants à cette sortie. Le serveur ne peut lire ni la position, ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent, quand ils partent, se signalent et arrivent, et quand un téléphone envoie sa position. Il ne garde que la plus récente de chacun, toujours chiffrée. Le serveur ne conserve aucun tracé.</string>
+    <string name="group_live_consent_server_body">Elle est chiffrée sur votre téléphone et déchiffrée sur ceux des participants à cette sortie. Le serveur ne peut lire ni la position, ni les noms, ni le nom de la sortie, ni l\'itinéraire. Il sait quels comptes participent, quand ils partent, se signalent et arrivent, et quand un téléphone envoie sa position. Il ne garde que la plus récente de chacun, toujours chiffrée. Le serveur ne conserve aucun tracé. Sur les cartes des autres, vous apparaissez avec votre initiale, y compris sur l\'écran verrouillé de leur téléphone.</string>
     <string name="group_live_ahead">%1$s devant vous</string>
     <string name="group_live_behind">%1$s derrière vous</string>
     <string name="group_live_beside">À côté de vous</string>

@@ -458,6 +458,9 @@ class LivePositionsTest {
         party.later(30_000)
         assertEquals(Freshness.NO_UPDATE, nila.live.riders[0].freshness)
         assertNull("only the last known place", nila.live.riders[0].ahead)
+        assertEquals("no direction either", listOf(true, false), listOf(first, nila.live.riders[0]).map { it.heading != null })
+        ravi.at(1_200, speedKmh = 1)
+        assertNull("a phone that stands does not know where it points", nila.live.riders[0].heading)
     }
 
     // The server kept it while this phone had no signal.

@@ -64,6 +64,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.RideHudSettings
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.navigation.AudioTestState
 import net.techbuz.ridehud.ui.PhonePermissionState
@@ -82,6 +83,9 @@ import net.techbuz.ridehud.ui.components.SwatchDot
 import net.techbuz.ridehud.ui.components.SyncBadge
 import net.techbuz.ridehud.ui.components.SyncTone
 import net.techbuz.ridehud.ui.components.TextWithTrailing
+import net.techbuz.ridehud.ui.group.ChoiceTitle
+import net.techbuz.ridehud.ui.group.PositionRateChoice
+import net.techbuz.ridehud.ui.group.RiderLookChoice
 import net.techbuz.ridehud.ui.i18n.labelRes
 import net.techbuz.ridehud.ui.i18n.shortLabelRes
 import net.techbuz.ridehud.ui.i18n.titleRes
@@ -154,6 +158,7 @@ data class SettingsActions(
     val onVoiceTest: (Boolean) -> Unit = {},
     // Null without group rides.
     val onPositionRate: ((PositionRate) -> Unit)? = null,
+    val onRiderLook: (RiderLook) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -611,24 +616,12 @@ private fun NavigationSettings(settings: RideHudSettings, voiceTest: AudioTestSt
     actions.onPositionRate?.let { onPositionRate ->
         SectionHeading(stringResource(R.string.group_card_title))
         SurfaceGroup {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_position_rate_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                ChoiceGroup(PositionRate.entries, settings.positionRate, onPositionRate, label = { stringResource(it.labelRes()) })
-                Text(
-                    text = stringResource(R.string.settings_position_rate_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceTitle(stringResource(R.string.settings_rider_look_title))
+                RiderLookChoice(settings.riderLook, actions.onRiderLook)
             }
+            GroupDivider()
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { PositionRateChoice(settings.positionRate, onPositionRate) }
         }
     }
 }

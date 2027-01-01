@@ -189,13 +189,20 @@
     <string name="settings_keep_screen_on_title">Scherm aan houden</string>
     <string name="settings_keep_screen_on_subtitle">Voorkomt dat de telefoon slaapt tijdens een rit; gebruikt meer batterij</string>
     <string name="settings_ride_lock_screen_title">Rit tonen op vergrendelscherm</string>
-    <string name="settings_ride_lock_screen_subtitle">Iedereen die de telefoon vasthoudt, kan je route zien of de rit stoppen.</string>
+    <string name="settings_ride_lock_screen_subtitle">Iedereen die de telefoon vasthoudt, kan je route en je groep zien of de rit stoppen.</string>
     <string name="settings_battery_saver_title">Batterijbesparende ritweergave</string>
     <string name="settings_battery_saver_subtitle">Dimt naar diepzwart bij inactiviteit tijdens een rit en licht op voor afslagen. Tik ergens om terug te keren. Het beste op OLED-schermen.</string>
     <string name="settings_battery_saver_delay_label">Automatisch dimmen na</string>
     <string name="settings_battery_saver_layout_label">Gedimde indeling</string>
     <string name="settings_dim_map_motion_label">Kaartbeweging tussen afslagen</string>
     <string name="settings_dim_map_motion_note">Minder updates verbruiken minder batterij. De kaart beweegt altijd vloeiend vlak bij een afslag.</string>
+    <string name="settings_rider_look_title">Rijders op de kaart</string>
+    <string name="settings_rider_look_note">Je ziet ze ook boven het vergrendelscherm en in de gedimde weergave. De gedimde indeling ‘%1$s’ heeft geen kaart en toont dus niemand.</string>
+    <string name="rider_look_on_road">Op de weg</string>
+    <string name="rider_look_pin">Speld</string>
+    <string name="rider_look_direction">Richting</string>
+    <string name="rider_look_colors">Kleuren</string>
+    <string name="rider_look_dot">Stip</string>
     <string name="settings_position_rate_title">Hoe vaak je positie wordt verstuurd</string>
     <string name="settings_position_rate_note">Bepaalt hoe vloeiend de anderen jou zien rijden, niet hoe jij hen ziet. Minder vaak verbruikt minder data en batterij. Als je stilstaat, is het elke 30 seconden.</string>
 

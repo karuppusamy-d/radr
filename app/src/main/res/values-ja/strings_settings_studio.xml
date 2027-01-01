@@ -188,13 +188,20 @@
     <string name="settings_keep_screen_on_title">画面を常にオン</string>
     <string name="settings_keep_screen_on_subtitle">ライド中のスリープを防止します（電池消費増）</string>
     <string name="settings_ride_lock_screen_title">ロック画面にライドを表示</string>
-    <string name="settings_ride_lock_screen_subtitle">スマホを手に取った誰でもルート閲覧やライド終了ができます。</string>
+    <string name="settings_ride_lock_screen_subtitle">スマホを手に取った誰でもルートとグループの位置の閲覧やライド終了ができます。</string>
     <string name="settings_battery_saver_title">省電力ライド画面</string>
     <string name="settings_battery_saver_subtitle">操作がない間は純黒に減光し、曲がる前に明るくします。画面タップで復帰します。OLED画面で効果的です。</string>
     <string name="settings_battery_saver_delay_label">自動減光までの時間</string>
     <string name="settings_battery_saver_layout_label">減光レイアウト</string>
     <string name="settings_dim_map_motion_label">曲がるまでの地図更新</string>
     <string name="settings_dim_map_motion_note">更新が少ないほど節電できます。交差点付近では常に滑らかに動きます。</string>
+    <string name="settings_rider_look_title">マップ上のライダー</string>
+    <string name="settings_rider_look_note">ロック画面の上と減光画面にも表示されます。減光レイアウト「%1$s」にはマップがないため、ライダーは表示されません。</string>
+    <string name="rider_look_on_road">道の上</string>
+    <string name="rider_look_pin">ピン</string>
+    <string name="rider_look_direction">向き</string>
+    <string name="rider_look_colors">色分け</string>
+    <string name="rider_look_dot">点</string>
     <string name="settings_position_rate_title">自分の位置を送る間隔</string>
     <string name="settings_position_rate_note">ほかの人から見たあなたの動きの滑らかさが変わります。あなたから見たほかの人の動きは変わりません。間隔が長いほど通信量と電池を節約できます。停止中は30秒ごとです。</string>
 

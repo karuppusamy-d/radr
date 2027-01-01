@@ -190,13 +190,20 @@
     <string name="settings_keep_screen_on_title">Garder l\'écran allumé</string>
     <string name="settings_keep_screen_on_subtitle">Empêche la mise en veille pendant un trajet ; consomme plus de batterie</string>
     <string name="settings_ride_lock_screen_title">Afficher le trajet sur l\'écran verrouillé</string>
-    <string name="settings_ride_lock_screen_subtitle">Toute personne tenant le téléphone peut voir votre itinéraire ou terminer le trajet.</string>
+    <string name="settings_ride_lock_screen_subtitle">Toute personne tenant le téléphone peut voir votre itinéraire et où est votre groupe, ou terminer le trajet.</string>
     <string name="settings_battery_saver_title">Vue trajet éco batterie</string>
     <string name="settings_battery_saver_subtitle">Passe en noir pur quand rien ne bouge et s\'éclaire avant les virages. Touchez pour revenir. Idéal sur écran OLED.</string>
     <string name="settings_battery_saver_delay_label">Délai de tamisage</string>
     <string name="settings_battery_saver_layout_label">Disposition tamisée</string>
     <string name="settings_dim_map_motion_label">Mouvement de la carte entre les virages</string>
     <string name="settings_dim_map_motion_note">Moins de mises à jour économise la batterie. La carte reste toujours fluide à l\'approche d\'un virage.</string>
+    <string name="settings_rider_look_title">Participants sur la carte</string>
+    <string name="settings_rider_look_note">Vous les voyez aussi sur l\'écran verrouillé et dans la vue tamisée. La disposition tamisée « %1$s » n\'a pas de carte et ne montre donc personne.</string>
+    <string name="rider_look_on_road">Sur la route</string>
+    <string name="rider_look_pin">Repère</string>
+    <string name="rider_look_direction">Direction</string>
+    <string name="rider_look_colors">Couleurs</string>
+    <string name="rider_look_dot">Point</string>
     <string name="settings_position_rate_title">Fréquence d\'envoi de votre position</string>
     <string name="settings_position_rate_note">Change la fluidité avec laquelle les autres vous voient avancer, pas la façon dont vous les voyez. Moins souvent, c\'est moins de données et de batterie. À l\'arrêt, c\'est toutes les 30 secondes.</string>
 

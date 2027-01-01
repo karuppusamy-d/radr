@@ -190,13 +190,20 @@
     <string name="settings_keep_screen_on_title">Tieni schermo acceso</string>
     <string name="settings_keep_screen_on_subtitle">Impedisce lo spegnimento dello schermo durante la guida; consuma più batteria</string>
     <string name="settings_ride_lock_screen_title">Mostra percorso su schermata di blocco</string>
-    <string name="settings_ride_lock_screen_subtitle">Chiunque abbia in mano il telefono può vedere il percorso o terminarlo.</string>
+    <string name="settings_ride_lock_screen_subtitle">Chiunque abbia in mano il telefono può vedere il percorso e dove si trova il gruppo, o terminarlo.</string>
     <string name="settings_battery_saver_title">Vista guida risparmio batteria</string>
     <string name="settings_battery_saver_subtitle">Attenua su nero puro quando inattivo durante la guida e illumina prima delle svolte. Tocca ovunque per tornare. Ideale su schermi OLED.</string>
     <string name="settings_battery_saver_delay_label">Ritardo attenuazione</string>
     <string name="settings_battery_saver_layout_label">Layout attenuato</string>
     <string name="settings_dim_map_motion_label">Movimento mappa tra le svolte</string>
     <string name="settings_dim_map_motion_note">Meno aggiornamenti riducono il consumo. Vicino a una svolta la mappa resta sempre fluida.</string>
+    <string name="settings_rider_look_title">Partecipanti sulla mappa</string>
+    <string name="settings_rider_look_note">Li vedi anche sulla schermata di blocco e nella vista attenuata. Il layout attenuato «%1$s» non ha la mappa, quindi non mostra nessuno.</string>
+    <string name="rider_look_on_road">Su strada</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Direzione</string>
+    <string name="rider_look_colors">Colori</string>
+    <string name="rider_look_dot">Punto</string>
     <string name="settings_position_rate_title">Ogni quanto viene inviata la tua posizione</string>
     <string name="settings_position_rate_note">Cambia la fluidità con cui gli altri ti vedono muovere, non come tu vedi loro. Meno spesso consuma meno dati e batteria. Da fermo è ogni 30 secondi.</string>
 
