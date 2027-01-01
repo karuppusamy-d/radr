@@ -14,9 +14,9 @@ const TAKEOVER_MS = 15 * 60_000;
 const POSITION_BYTES = 79;
 const POSITION_VERSION = 1;
 const MAX_POSITION_AHEAD_MS = 60_000;
-const POSITION_EVERY_MS = 3000;
-// 40 at once. A phone can write 27 into a dead connection before it notices, and dropping any would lose the newest.
-const POSITION_FLOOD_MS = 40 * POSITION_EVERY_MS;
+const POSITION_EVERY_MS = 1000;
+// 120 at once. A phone that sends every 2 seconds can write about 35 into a dead connection before it notices, and dropping any would lose the newest.
+const POSITION_FLOOD_MS = 120 * POSITION_EVERY_MS;
 
 const CLOSE_LEFT = 1000;
 const CLOSE_UNSUPPORTED = 1003;
@@ -86,7 +86,7 @@ interface KeyBox {
 interface Attachment {
   number: number;
   heardAt: number;
-  // Each position record moves this 3 s on, so it runs ahead of the clock when a phone sends too many.
+  // Each position record moves this 1 s on, so it runs ahead of the clock when a phone sends too many.
   paidUntil: number;
   // Lost with the connection, so it goes into storage before that.
   position?: Uint8Array;
