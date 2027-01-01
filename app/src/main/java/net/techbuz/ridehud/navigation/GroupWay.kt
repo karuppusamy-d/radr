@@ -18,6 +18,8 @@ import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.domain.navigation.joinLegs
 import net.techbuz.ridehud.domain.navigation.withStop
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
@@ -67,8 +69,9 @@ internal class GroupWay(
     private var stopsBehindOn = saved.stopsBehindOn
 
     // For the riders of the group, so that nobody has to measure it twice.
-    var spot: Spot? = null
-        private set
+    val spots: StateFlow<Spot?> get() = _spots
+    val spot: Spot? get() = _spots.value
+    private val _spots = MutableStateFlow<Spot?>(null)
 
     val isActive: Boolean get() = plan() != null
 
@@ -92,7 +95,7 @@ internal class GroupWay(
         // The road back can be the same one, and must not take the rider past the place where everyone waits.
         val goal = if (isAway || latest.isOffRoute) goals(plan).firstOrNull { it.stop != null }?.takeUnless { hasReachedGoal && it.cm == goalCm } else null
         val match = progressOn(plan).locate(here, goal?.let { it.alongMeters + PASSED_METERS } ?: Double.MAX_VALUE)
-        spot = Spot(here, progress?.alongMeters, match?.offMeters, nowMs)
+        _spots.value = Spot(here, progress?.alongMeters, match?.offMeters, nowMs)
         val now = match?.takeIf { it.isForward && it.offMeters <= BACK_ON_LINE_METERS }?.let { onLineAt(it.alongMeters, here, nowMs) }
         onLine = now
         if (now?.isBack == true && now.lastMeters >= plan.middle) hasRiddenHalf = true

@@ -22,6 +22,7 @@ import net.techbuz.ridehud.data.navigation.ReplayLocationProvider
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.ridelog.RideRecorder
+import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioRepository
@@ -110,6 +111,9 @@ class NavigationService : Service() {
     private var groupSender: GroupPositionSender? = null
     private var groupSharingJob: Job? = null
 
+    @Volatile
+    private var positionRate = PositionRate.DEFAULT
+
     private fun localized(): Context = AppLocales.localizedContext(this)
 
     private fun setStatus(text: UiText) {
@@ -144,6 +148,7 @@ class NavigationService : Service() {
         serviceScope.launch {
             preferencesRepository.settings.map { it.unitSystem }.distinctUntilChanged().collect { coordinator?.syncUnits(it) }
         }
+        serviceScope.launch { preferencesRepository.settings.collect { positionRate = it.positionRate } }
         // API 25-32 does not send onConfigurationChanged to services when the in-app language changes.
         serviceScope.launch {
             AppLocales.overrideTag.drop(1).collect { refreshNotificationForLocale() }
@@ -342,7 +347,7 @@ class NavigationService : Service() {
         if (useLiveGps) rideRecorder.start(route.riderProfile, route.destinationLabel)
         val container = applicationContext.appContainer
         val sender = route.groupRouteId?.takeIf { useLiveGps }?.let { id ->
-            container.groupDirections.positions?.let { GroupPositionSender(it, id, { container.groupDirections.plan(id) }, SystemClock::elapsedRealtime, ::hasFineLocationPermission) }
+            container.groupDirections.positions?.let { GroupPositionSender(it, id, { container.groupDirections.plan(id) }, SystemClock::elapsedRealtime, ::hasFineLocationPermission) { positionRate.everyMs } }
         }
         val locationProvider = if (useLiveGps) {
             sender?.listenTo(container.liveLocations) ?: container.liveLocations

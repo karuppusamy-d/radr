@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">滑らか</string>
     <string name="dim_map_motion_10ps">毎秒10回</string>
     <string name="dim_map_motion_1ps">毎秒1回</string>
+    <string name="position_rate_2s">2秒</string>
+    <string name="position_rate_5s">5秒</string>
+    <string name="position_rate_10s">10秒</string>
 
     <string name="sync_scope_saved_pins_routes">保存したピン・ルート</string>
     <string name="sync_scope_themes_layers">カスタムテーマ・マップレイヤー</string>
@@ -192,6 +195,8 @@
     <string name="settings_battery_saver_layout_label">減光レイアウト</string>
     <string name="settings_dim_map_motion_label">曲がるまでの地図更新</string>
     <string name="settings_dim_map_motion_note">更新が少ないほど節電できます。交差点付近では常に滑らかに動きます。</string>
+    <string name="settings_position_rate_title">自分の位置を送る間隔</string>
+    <string name="settings_position_rate_note">ほかの人から見たあなたの動きの滑らかさが変わります。あなたから見たほかの人の動きは変わりません。間隔が長いほど通信量と電池を節約できます。停止中は30秒ごとです。</string>
 
     <string name="settings_watch_disconnected">ウォッチ未接続</string>
     <string name="settings_watch_checking_long">ウォッチを確認中\u2026</string>

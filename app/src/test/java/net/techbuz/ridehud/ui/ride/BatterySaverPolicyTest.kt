@@ -7,6 +7,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DEFAULT_MAP_OVERLAYS
 import net.techbuz.ridehud.data.settings.DimMapMotion
+import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
@@ -285,6 +286,14 @@ class BatterySaverPolicyTest {
         val after = repo.settings.first()
         assertTrue(after.batterySaverPrompted)
         assertEquals(BatterySaverDelay.SECONDS_15, after.batterySaverDelay)
+    }
+
+    @Test
+    fun `positions go out every 2 seconds unless the rider picks another time`() = runTest {
+        val repo = RideHudPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "position_rate.preferences_pb") })
+        assertEquals(2_000L, repo.settings.first().positionRate.everyMs)
+        repo.setPositionRate(PositionRate.EVERY_10_SECONDS)
+        assertEquals(10_000L, repo.settings.first().positionRate.everyMs)
     }
 
     @Test

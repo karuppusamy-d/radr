@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Fluido</string>
     <string name="dim_map_motion_10ps">10 al secondo</string>
     <string name="dim_map_motion_1ps">Una al secondo</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Segnaposti e percorsi salvati</string>
     <string name="sync_scope_themes_layers">Temi personalizzati e livelli mappa</string>
@@ -194,6 +197,8 @@
     <string name="settings_battery_saver_layout_label">Layout attenuato</string>
     <string name="settings_dim_map_motion_label">Movimento mappa tra le svolte</string>
     <string name="settings_dim_map_motion_note">Meno aggiornamenti riducono il consumo. Vicino a una svolta la mappa resta sempre fluida.</string>
+    <string name="settings_position_rate_title">Ogni quanto viene inviata la tua posizione</string>
+    <string name="settings_position_rate_note">Cambia la fluidità con cui gli altri ti vedono muovere, non come tu vedi loro. Meno spesso consuma meno dati e batteria. Da fermo è ogni 30 secondi.</string>
 
     <string name="settings_watch_disconnected">Nessun orologio connesso</string>
     <string name="settings_watch_checking_long">Verifica orologio\u2026</string>

@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 import net.techbuz.ridehud.domain.group.Freshness
 import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.group.GroupSight
@@ -44,6 +46,8 @@ internal data class LiveRider(
     val placeAtMs: Long?,
     val isOnRoute: Boolean,
     val gap: RiderGap,
+    // Only for a pin: where the rider should be [GroupRideRules.GLIDE_MS] from now. Null when [place] is all that is known.
+    val ahead: GeoPoint? = null,
 ) {
     override fun toString(): String = "LiveRider($number)"
 }
@@ -75,6 +79,10 @@ class LivePositions internal constructor(private val time: RideTime) {
     private var ride: GroupRide? = null
     private var shared: SharedRoute? = null
     private var heard = RidePositions()
+
+    // When the newest position of each rider came, by this phone's own count.
+    private val cameMs = HashMap<Int, Long>()
+    private val news = MutableStateFlow(0)
     private var line: Line? = null
     private var lines = 0
     private var hasSent = false
@@ -95,13 +103,15 @@ class LivePositions internal constructor(private val time: RideTime) {
     // Not null from the moment in which this phone may send its position until it no longer does.
     internal val sharing: StateFlow<RideSharing?> = _sharing.asStateFlow()
 
-    // Null in a ride without live positions, and for a rider who has not agreed to them. It looks at the clock each second, but only while somebody collects it.
+    // Null in a ride without live positions, and for a rider who has not agreed to them. It looks when a position comes and each second, but only while somebody collects it.
     @OptIn(ExperimentalCoroutinesApi::class)
     internal val live: Flow<GroupLive?> = _isExpected.flatMapLatest { isExpected ->
         flow {
             while (isExpected) {
+                val seen = news.value
                 emit(look())
-                delay(LOOK_EVERY_MS)
+                delay(LOOK_AT_MOST_EVERY_MS)
+                withTimeoutOrNull(LOOK_EVERY_MS - LOOK_AT_MOST_EVERY_MS) { news.first { it != seen } }
             }
             emit(null)
         }
@@ -135,6 +145,7 @@ class LivePositions internal constructor(private val time: RideTime) {
             heard = RidePositions()
         }
         heard = heard.only(others)
+        cameMs.keys.retainAll(others)
         update()
     }
 
@@ -156,7 +167,10 @@ class LivePositions internal constructor(private val time: RideTime) {
     internal fun receive(record: ByteArray) {
         val ride = ride?.takeIf { it.sharesPositions } ?: return
         val serverNowMs = ride.clock.serverNowMs(time) ?: return
-        heard = heard.receive(ride.keys ?: return, record, serverNowMs)?.only(others) ?: return
+        val before = heard
+        heard = before.receive(ride.keys ?: return, record, serverNowMs)?.only(others) ?: return
+        others.filter { heard[it] !== before[it] }.forEach { cameMs[it] = time.elapsedMs }
+        news.value += 1
     }
 
     // False when it did not go out. Then it is gone, because by the next time there is a newer one.
@@ -204,12 +218,21 @@ class LivePositions internal constructor(private val time: RideTime) {
                 LiveRider(
                     rider.number, rider.freshness, seen.heardAtMs?.let(ride.clock::onThisPhone), seen.heardAtMs?.let(::minutesSince),
                     rider.place?.point, rider.place?.let { minutesSince(it.atMs) }, rider.place?.let { ride.clock.onThisPhone(it.atMs) }, rider.place?.isOnRoute == true, rider.gap,
+                    ahead = heard[rider.number]?.takeIf { rider.freshness == Freshness.LIVE }?.let { aheadOf(it, nowMs) },
                 )
             },
             sight.order, sight.together, sight.riding,
             isAllTogether = sight.riding > 1 && sight.together == sight.riding && ownStage != RiderStage.NOT_STARTED && riders.none { it.stage == RiderStage.NOT_STARTED },
             staleMinutes = newestMs?.takeIf { !isConnected && nowMs - it > GroupRideRules.LIVE_MS }?.let { minutesSince(it).coerceAtLeast(1) },
         )
+    }
+
+    // The time since it came leaves out how long it was on its way, so the server's time counts when that says much more, as after a dead zone.
+    private fun aheadOf(record: PositionRecord, nowMs: Long): GeoPoint? {
+        val fixAgeMs = record.position.fixAgeSeconds * 1000L
+        val sinceMs = cameMs[record.member]?.let { time.elapsedMs - it } ?: 0
+        val ageMs = fixAgeMs + maxOf(sinceMs, nowMs - record.atMs - CLOCK_SLACK_MS)
+        return record.position.ahead(ageMs + GroupRideRules.GLIDE_MS, shared?.takeIf { it.revision == record.position.revision }?.line)
     }
 
     @Synchronized
@@ -235,6 +258,12 @@ class LivePositions internal constructor(private val time: RideTime) {
 
     private companion object {
         const val LOOK_EVERY_MS = 1_000L
+
+        // In a large group a position comes ten times a second.
+        const val LOOK_AT_MOST_EVERY_MS = 250L
+
+        // The time in a record has no parts of a second, and two phones know the server's time only about this well.
+        const val CLOCK_SLACK_MS = 2_000L
     }
 }
 

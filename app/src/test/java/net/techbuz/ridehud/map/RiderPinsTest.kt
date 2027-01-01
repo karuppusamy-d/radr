@@ -5,6 +5,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
@@ -59,19 +60,20 @@ class RiderPinsTest {
         }
     }
 
-    private val asha = RiderPin(GeoPoint(13.01, 80.0), "A")
-    private val ravi = RiderPin(GeoPoint(13.0, 80.0), "R", isOld = true, age = "2 min")
+    private val asha = RiderPin(1, GeoPoint(13.01, 80.0), "A")
+    private val ravi = RiderPin(2, GeoPoint(13.0, 80.0), "R", isOld = true, age = "2 min")
     private var style by mutableStateOf<FakeStyle?>(null)
     private var tokens by mutableStateOf(ThemeCatalog.DEFAULT_PHONE_DARK)
     private var pins by mutableStateOf(emptyList<RiderPin>())
     private var compositions = 0
+    private var glides by mutableStateOf(true)
 
     private fun open(on: FakeStyle?, vararg shown: RiderPin) {
         style = on
         pins = shown.toList()
         compose.setContent {
             SideEffect { compositions += 1 }
-            ShowRiderPins(style, tokens, 2f) { pins }
+            ShowRiderPins(style, tokens, 2f, glides) { pins }
         }
         compose.waitForIdle()
     }
@@ -85,10 +87,49 @@ class RiderPinsTest {
         for (step in 1..5) {
             pins = listOf(asha.copy(point = GeoPoint(13.01 + step / 1000.0, 80.0)), ravi)
             compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1_100)
+            compose.waitForIdle()
         }
         assertEquals(13.015, map.places[0].second, 1e-9)
         assertEquals("not drawn again", 1, compositions)
         for ((name, image) in before) assertSame(image, map.images[name])
+    }
+
+    private fun FakeStyle.move(vararg to: RiderPin, ms: Long): Double {
+        pins = to.toList()
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(ms)
+        return places[0].second
+    }
+
+    private fun RiderPin.north(meters: Int) = copy(point = GeoPoint(13.01 + meters / 111_195.0, 80.0))
+
+    private fun meters(latitude: Double) = (latitude - 13.01) * 111_195
+
+    @Test
+    fun aPinGlidesToItsNextPlaceAndFromWhereItIsToTheOneAfter() {
+        val map = FakeStyle()
+        open(map, asha)
+        compose.mainClock.autoAdvance = false
+        assertEquals(50.0, meters(map.move(asha.north(100), ms = 500)), 15.0)
+        val between = meters(map.places[0].second)
+        // Another position comes before the first one is reached.
+        assertEquals(between, meters(map.move(asha.north(150), ms = 32)), 20.0)
+        assertEquals(150.0, meters(map.move(asha.north(150), ms = 1_100)), 0.1)
+        assertTrue("${map.updates}", map.updates in 14..18)
+    }
+
+    @Test
+    fun aLongWayOrAMapThatRarelyMovesIsOneStep() {
+        val map = FakeStyle()
+        open(map, asha)
+        compose.mainClock.autoAdvance = false
+        assertEquals(400.0, meters(map.move(asha.north(400), ms = 64)), 0.1)
+        glides = false
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(64)
+        assertEquals(500.0, meters(map.move(asha.north(500), ms = 64)), 0.1)
+        assertEquals(3, map.updates)
     }
 
     @Test

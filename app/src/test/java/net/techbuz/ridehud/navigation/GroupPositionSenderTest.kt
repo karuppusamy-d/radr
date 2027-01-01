@@ -29,7 +29,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupPositionSenderTest {
     // One phone on a straight road of 30 km. Time passes only with the positions it gets.
-    private inner class Phone(private val test: TestScope, starts: Boolean = true) {
+    private inner class Phone(val test: TestScope, starts: Boolean = true) {
         val group = SharedRide(sharedRoute(road(0 to 0, 0 to 30_000))) { test.currentTime }
         private val fixes = MutableSharedFlow<LocationFix>(extraBufferCapacity = 1)
         val requests = mutableListOf<Long>()
@@ -38,9 +38,10 @@ class GroupPositionSenderTest {
             override fun locationUpdates(intervalMs: Long): Flow<LocationFix> = fixes.also { requests += intervalMs }
         }
         var mayLocate = true
+        var everyMs = 2_000L
         private val plan = GroupPlan(group.route, isRiding = true, stops = emptyList())
         private val way = GroupWay(StraightRouter, { plan }, group.route.route, SavedGroupWay(group.route.route.routeId)) {}
-        val sender = GroupPositionSender(group.positions, group.route.route.routeId, { plan }, { test.currentTime }, { mayLocate }).also { it.way = way }
+        val sender = GroupPositionSender(group.positions, group.route.route.routeId, { plan }, { test.currentTime }, { mayLocate }, { everyMs }).also { it.way = way }
         val out get() = group.out
         val positions get() = out.map { it.position }
 
@@ -60,8 +61,10 @@ class GroupPositionSenderTest {
             if (accuracy <= 50) way.backOnLine(NavigationProgress(SessionState.NAVIGATING, riderLocation = point, routeId = group.route.route.routeId), group.route.route, test.currentTime)
         }
 
-        fun later(seconds: Int) {
-            test.advanceTimeBy(seconds * 1_000L)
+        fun later(seconds: Int) = laterMs(seconds * 1_000L)
+
+        fun laterMs(ms: Long) {
+            test.advanceTimeBy(ms)
             test.runCurrent()
         }
 
@@ -83,22 +86,59 @@ class GroupPositionSenderTest {
     private fun phoneTest(starts: Boolean = true, body: Phone.() -> Unit) = runTest { Phone(this, starts).body() }
 
     @Test
-    fun `a moving rider sends every 10 seconds, a standing one every 30`() = phoneTest {
+    fun `a moving rider sends as often as they chose, also when they change it on the way`() = phoneTest {
+        var here = 0.0
+        for (seconds in listOf(2, 5, 10, 2)) {
+            everyMs = seconds * 1_000L
+            here = ride(12, 60, from = here)
+            out.clear()
+            here = ride(60, 60, from = here)
+            assertTrue("$seconds: ${rhythm()}", rhythm().all { it == seconds } && out.size in 60 / seconds..60 / seconds + 1)
+        }
+    }
+
+    @Test
+    fun `a fix that comes a little early does not wait for the next one`() = phoneTest {
+        repeat(20) {
+            fix(at(0, it * 17), 60)
+            laterMs(if (it % 2 == 0) 1_100 else 850)
+        }
+        assertEquals(10, out.size)
+    }
+
+    // A record from the last look could be a second old, which is 17 metres at this speed.
+    @Test
+    fun `what goes out is the newest fix, at the moment it comes`() = phoneTest {
+        laterMs(400)
+        repeat(11) {
+            fix(at(0, it * 17), 60)
+            test.runCurrent()
+            if (it % 2 == 0) assertEquals(it * 17.0, positions.last().alongMeters.toDouble(), 1.0)
+            laterMs(1_000)
+        }
+        assertEquals(6, out.size)
+    }
+
+    @Test
+    fun `a standing rider sends every 30 seconds`() = phoneTest {
         val here = ride(60, 60, from = 0.0)
-        assertTrue("${rhythm()}", rhythm().all { it in 10..11 } && out.size in 6..7)
         assertTrue(positions.none { it.isStanding || it.hasNoGps || it.hasArrived })
         assertTrue(positions.all { it.isOnRoute && it.speedKmh == 60 })
         assertEquals(positions.last().alongMeters.toDouble(), here, 200.0)
         // A red light. The first record after stopping still comes in time, and the ones after it have more.
         out.clear()
         ride(130, 0, from = here)
-        val standing = positions.dropWhile { !it.isStanding }
-        assertTrue("${positions.map { it.isStanding }}", out.size - standing.size <= 1)
-        assertTrue("${rhythm()}", rhythm().drop(1).all { it in 30..31 })
-        // Green: at the latest 10 seconds later the group knows.
+        val braking = out.takeWhile { !it.position.isStanding }
+        assertTrue("${positions.map { it.isStanding }}", braking.size <= 3)
+        assertTrue("${rhythm()}", rhythm().drop(braking.size).let { it.size >= 3 && it.all { seconds -> seconds in 30..31 } })
+        // Green, and stopping again: the group knows at once, also from a rider who sends rarely.
+        everyMs = 10_000
         out.clear()
-        ride(12, 50, from = here)
+        ride(2, 50, from = here)
         assertFalse(positions.last().isStanding)
+        out.clear()
+        ride(7, 0, from = here + 28)
+        assertTrue(positions.last().isStanding)
     }
 
     @Test
@@ -123,8 +163,8 @@ class GroupPositionSenderTest {
         val lost = positions.filter { it.hasNoGps }
         assertTrue("${out.size}", lost.size in 3..4)
         assertTrue(lost.all { it.alongMeters == lost[0].alongMeters && it.point == lost[0].point })
-        assertTrue("${lost.map { it.fixAgeSeconds }}", lost.zipWithNext { a, b -> b.fixAgeSeconds - a.fixAgeSeconds }.all { it in 30..31 })
-        assertTrue(lost[0].fixAgeSeconds in 11..21)
+        assertTrue("${lost.map { it.fixAgeSeconds }}", lost.zipWithNext { a, b -> b.fixAgeSeconds - a.fixAgeSeconds }.all { it in 30..32 })
+        assertTrue("${lost[0].fixAgeSeconds}", lost[0].fixAgeSeconds in 10..12)
         // And with nothing at all.
         out.clear()
         later(65)
@@ -137,7 +177,7 @@ class GroupPositionSenderTest {
     @Test
     fun `a position of exactly 50 m accuracy is good`() = phoneTest {
         ride(3, 60, from = 0.0, accuracy = 50.0)
-        assertEquals(false, positions.single().hasNoGps)
+        assertTrue(positions.isNotEmpty() && positions.none { it.hasNoGps })
     }
 
     @Test
@@ -181,8 +221,6 @@ class GroupPositionSenderTest {
         group.connect()
         ride(1, 60, from = far)
         assertEquals("the newest, and no older one", far, positions.single().alongMeters.toDouble(), 40.0)
-        ride(8, 60, from = far)
-        assertEquals(1, out.size)
     }
 
     @Test

@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">부드럽게</string>
     <string name="dim_map_motion_10ps">초당 10회</string>
     <string name="dim_map_motion_1ps">초당 1회</string>
+    <string name="position_rate_2s">2초</string>
+    <string name="position_rate_5s">5초</string>
+    <string name="position_rate_10s">10초</string>
 
     <string name="sync_scope_saved_pins_routes">저장된 핀 및 경로</string>
     <string name="sync_scope_themes_layers">사용자 지정 테마 및 지도 레이어</string>
@@ -192,6 +195,8 @@
     <string name="settings_battery_saver_layout_label">어두운 화면 레이아웃</string>
     <string name="settings_dim_map_motion_label">회전 구간 사이 지도 움직임</string>
     <string name="settings_dim_map_motion_note">업데이트 주기가 길수록 배터리를 절약합니다. 회전 부근에서는 항상 부드럽게 움직입니다.</string>
+    <string name="settings_position_rate_title">내 위치를 보내는 간격</string>
+    <string name="settings_position_rate_note">다른 사람에게 내가 얼마나 부드럽게 움직여 보이는지를 바꿉니다. 내가 보는 다른 사람은 바뀌지 않습니다. 간격이 길수록 데이터와 배터리를 아낍니다. 멈춰 있을 때는 30초마다 보냅니다.</string>
 
     <string name="settings_watch_disconnected">연결된 워치 없음</string>
     <string name="settings_watch_checking_long">워치 확인 중\u2026</string>

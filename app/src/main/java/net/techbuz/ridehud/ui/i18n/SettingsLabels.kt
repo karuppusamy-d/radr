@@ -12,6 +12,7 @@ import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
+import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapLayerPreset
 import net.techbuz.ridehud.data.settings.MapOverlay
@@ -132,6 +133,13 @@ fun DimMapMotion.labelRes(): Int = when (this) {
     DimMapMotion.SMOOTH -> R.string.dim_map_motion_smooth
     DimMapMotion.TEN_PER_SECOND -> R.string.dim_map_motion_10ps
     DimMapMotion.ONCE_PER_SECOND -> R.string.dim_map_motion_1ps
+}
+
+@StringRes
+fun PositionRate.labelRes(): Int = when (this) {
+    PositionRate.EVERY_2_SECONDS -> R.string.position_rate_2s
+    PositionRate.EVERY_5_SECONDS -> R.string.position_rate_5s
+    PositionRate.EVERY_10_SECONDS -> R.string.position_rate_10s
 }
 
 @StringRes

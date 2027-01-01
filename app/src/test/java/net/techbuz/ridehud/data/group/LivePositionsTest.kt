@@ -204,7 +204,7 @@ class LivePositionsTest {
     fun aConnectionInDoubtGetsNoRecord() = positionTest {
         allRide()
         ravi.radio.isDeaf = true
-        party.later(76_000)
+        party.later(51_000)
         // The phone has asked and waits for the answer.
         assertFalse(ravi.positions.send(positionAt(1)))
         party.later(30_000)
@@ -429,13 +429,61 @@ class LivePositionsTest {
         assertTrue(live.isAllTogether)
         assertNull(live.staleMinutes)
         assertEquals(listOf(Freshness.LIVE, Freshness.LIVE), live.riders.map { it.freshness })
+        // The pins stop after a few seconds without a new position.
+        party.later(5_000)
         val before = seen.size
-        party.later(30_000)
+        party.later(25_000)
         assertEquals("nothing new, so nothing is said", before, seen.size)
         party.later(180_000)
         assertEquals(listOf(Freshness.LOST_CONTACT, Freshness.LOST_CONTACT), seen.last()?.riders?.map { it.freshness })
         assertEquals(listOf(3, 3), seen.last()?.riders?.map { it.heardMinutesAgo })
         assertEquals("the ride itself has not changed", states, nila.shown.size)
+    }
+
+    private fun TestPhone.pinAlong() = live.riders[0].ahead?.let { (it.latitude - 13.0) * 111_195 }
+
+    // 72 km/h are 20 m a second, and a pin takes one second to its place.
+    @Test
+    fun aPinGoesOnBetweenTwoPositionsAndNothingElseDoes() = positionTest {
+        allRide()
+        nila.at(1_000, speedKmh = 0)
+        ravi.at(1_200, speedKmh = 72)
+        val first = nila.live.riders[0]
+        assertEquals(1_220.0, checkNotNull(nila.pinAlong()), 2.0)
+        party.later(1_000)
+        assertEquals(1_240.0, checkNotNull(nila.pinAlong()), 2.0)
+        party.later(20_000)
+        assertEquals("not further than four seconds", 1_280.0, checkNotNull(nila.pinAlong()), 2.0)
+        assertEquals("the list stays with what was heard", first.copy(ahead = null), nila.live.riders[0].copy(ahead = null))
+        party.later(30_000)
+        assertEquals(Freshness.NO_UPDATE, nila.live.riders[0].freshness)
+        assertNull("only the last known place", nila.live.riders[0].ahead)
+    }
+
+    // The server kept it while this phone had no signal.
+    @Test
+    fun aPositionThatWasLongOnItsWayIsNotANewOne() = positionTest {
+        allRide()
+        nila.at(1_000)
+        nila.loseSignal()
+        ravi.at(1_200, speedKmh = 72)
+        party.later(20_000)
+        assertNull("not here yet", nila.along(1))
+        nila.findSignal()
+        party.later(100)
+        assertEquals(1_200, nila.along(1))
+        assertEquals("as old as it is", 1_280.0, checkNotNull(nila.pinAlong()), 2.0)
+    }
+
+    @Test
+    fun aPositionIsSeenAsSoonAsItComes() = positionTest {
+        allRide()
+        val seen = mutableListOf<GroupLive?>()
+        backgroundScope.launch { nila.positions.live.collect { seen += it } }
+        party.later(1_300)
+        ravi.at(1_200)
+        party.later(10)
+        assertNotNull("${seen.size}", seen.last()?.riders?.first()?.place)
     }
 
     @Test

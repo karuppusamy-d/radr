@@ -4,8 +4,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withTimeoutOrNull
 import net.techbuz.ridehud.data.group.LivePositions
 import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.group.RiderPosition
@@ -25,6 +27,8 @@ internal class GroupPositionSender(
     private val elapsedMs: () -> Long,
     // Precise location. An approximate one is no position to share.
     private val mayLocate: () -> Boolean,
+    // Read before every record, so that a change counts at once.
+    private val movingEveryMs: () -> Long,
 ) {
     // Since [atMs] at almost no speed and near [point].
     private class Halt(val point: GeoPoint, val atMs: Long)
@@ -41,7 +45,7 @@ internal class GroupPositionSender(
 
     @Volatile
     private var good: Good? = null
-    private var notedMs = -1L
+    private var noted: GroupWay.Spot? = null
 
     // What went out last on this connection.
     private var sentMs: Long? = null
@@ -67,24 +71,34 @@ internal class GroupPositionSender(
             sentKind = null
             while (isOn) {
                 look(isOpen = connection != null)
-                delay(LOOK_EVERY_MS)
+                waitForPlace()
             }
         }
     }
 
+    // A new place goes out as soon as it is there. Without one the clock still matters, for a rider who stands or has lost GPS.
+    private suspend fun waitForPlace() {
+        val way = way ?: return delay(LOOK_EVERY_MS)
+        withTimeoutOrNull(LOOK_EVERY_MS) { way.spots.first { it !== noted } }
+    }
+
     private fun look(isOpen: Boolean) {
+        // Before anything can end this look, or [waitForPlace] would never wait again.
+        val spot = way?.spot?.takeIf { it !== noted }?.also { noted = it }
         if (!mayLocate()) return stop()
-        way?.spot?.takeIf { it.atMs > notedMs }?.let {
-            notedMs = it.atMs
+        spot?.let {
             positions.note(it.point, it.alongMeters ?: 0.0, isOnRoute = it.offMeters != null, fixAgeMs = elapsedMs() - it.atMs)
         }
         if (!isOpen) return
         val nowMs = elapsedMs()
         val good = good ?: return
         val kind = good.kind(nowMs)
-        // Somebody who stops or sets off does not have to wait for the longer time.
-        val everyMs = if (kind != Kind.MOVING && kind == sentKind) GroupRideRules.SEND_RESTING_MS else GroupRideRules.SEND_MOVING_MS
-        if (sentMs?.let { nowMs - it < everyMs } == true) return
+        val everyMs = when {
+            kind != sentKind -> GroupRideRules.SEND_CHANGE_MS
+            kind == Kind.MOVING -> movingEveryMs()
+            else -> GroupRideRules.SEND_RESTING_MS
+        }
+        if (sentMs?.let { nowMs - it < everyMs - GroupRideRules.SEND_EARLY_MS } == true) return
         // What did not go out is not kept. The next look makes a newer one.
         if (!positions.send(good.record(nowMs, kind) ?: return)) return
         sentMs = nowMs
@@ -130,6 +144,7 @@ internal class GroupPositionSender(
     private val LocationFix.speedKmh get() = (speedMetersPerSecond * 3.6).roundToInt()
 
     private companion object {
-        const val LOOK_EVERY_MS = 1_000L
+        // Longer than a fix takes to come, or the place before it would go out just ahead of it.
+        const val LOOK_EVERY_MS = 1_500L
     }
 }

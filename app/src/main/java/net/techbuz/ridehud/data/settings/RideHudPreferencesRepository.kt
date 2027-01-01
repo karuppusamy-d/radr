@@ -55,6 +55,7 @@ data class RideHudSettings(
     val batterySaverLayout: BatterySaverLayout = BatterySaverLayout.WIREFRAME_MAP,
     val batterySaverPrompted: Boolean = false,
     val dimMapMotion: DimMapMotion = DimMapMotion.TEN_PER_SECOND,
+    val positionRate: PositionRate = PositionRate.DEFAULT,
     val developerReplayEnabled: Boolean = false,
     val studioHonorUnlocked: Boolean = false,
     // The rider chose Continue free in the support popup that the free features share.
@@ -130,6 +131,7 @@ class RideHudPreferencesRepository(
             batterySaverLayout = enumOrNull<BatterySaverLayout>(prefs[KEY_BATTERY_SAVER_LAYOUT]) ?: BatterySaverLayout.WIREFRAME_MAP,
             batterySaverPrompted = prefs[KEY_BATTERY_SAVER_PROMPTED] ?: false,
             dimMapMotion = enumOrNull<DimMapMotion>(prefs[KEY_DIM_MAP_MOTION]) ?: DimMapMotion.TEN_PER_SECOND,
+            positionRate = enumOrNull<PositionRate>(prefs[KEY_POSITION_RATE]) ?: PositionRate.DEFAULT,
             developerReplayEnabled = prefs[KEY_DEV_REPLAY] ?: false,
             studioHonorUnlocked = prefs[KEY_STUDIO_HONOR_UNLOCKED] ?: false,
             supportPromptAnswered = prefs[KEY_SUPPORT_PROMPT_ANSWERED] ?: false,
@@ -231,6 +233,10 @@ class RideHudPreferencesRepository(
 
     suspend fun setBatterySaverLayout(layout: BatterySaverLayout) {
         dataStore.edit { it[KEY_BATTERY_SAVER_LAYOUT] = layout.name }
+    }
+
+    suspend fun setPositionRate(rate: PositionRate) {
+        dataStore.edit { it[KEY_POSITION_RATE] = rate.name }
     }
 
     suspend fun setDimMapMotion(motion: DimMapMotion) {
@@ -389,6 +395,7 @@ class RideHudPreferencesRepository(
         val KEY_BATTERY_SAVER_LAYOUT = stringPreferencesKey("battery_saver_layout")
         val KEY_BATTERY_SAVER_PROMPTED = booleanPreferencesKey("battery_saver_prompted")
         val KEY_DIM_MAP_MOTION = stringPreferencesKey("dim_map_motion")
+        val KEY_POSITION_RATE = stringPreferencesKey("group_position_rate")
         val KEY_DEV_REPLAY = booleanPreferencesKey("developer_replay_enabled")
         val KEY_STUDIO_HONOR_UNLOCKED = booleanPreferencesKey("studio_honor_unlocked")
         val KEY_SUPPORT_PROMPT_ANSWERED = booleanPreferencesKey("support_prompt_answered")

@@ -208,6 +208,7 @@ private val recovered = PersistedActiveRoute("s", 1, "r", "Beach", RiderProfile.
 
 private val settingsActions = SettingsActions(
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+    onPositionRate = {},
 )
 private val accountActions = AccountActions({}, { _, _ -> }, { _, _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, { _, _ -> })
 private val savedActions = SavedActions({}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {})

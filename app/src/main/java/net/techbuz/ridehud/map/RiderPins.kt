@@ -11,8 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeTokens
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
+import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.Property
@@ -25,8 +29,8 @@ import kotlin.math.ceil
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-// Another rider of the group ride. [mark] is an initial and never a name. [age] says how old the place is, when that matters.
-data class RiderPin(val point: GeoPoint, val mark: String, val isOld: Boolean = false, val age: String? = null) {
+// Another rider of the group ride. [rider] tells them apart. [mark] is an initial and never a name. [age] says how old the place is, when that matters.
+data class RiderPin(val rider: Int, val point: GeoPoint, val mark: String, val isOld: Boolean = false, val age: String? = null) {
     // Where somebody is must not end up in a log.
     override fun toString(): String = "RiderPin"
 }
@@ -60,22 +64,49 @@ internal class StylePins(private val style: Style) : PinCanvas {
 
 // Reads [pins] in a flow and not in the composition, so a rider who moves changes one source of the map and draws nothing else again.
 @Composable
-internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, pins: () -> List<RiderPin>) {
+internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, glides: Boolean = true, pins: () -> List<RiderPin>) {
     val latest by rememberUpdatedState(pins)
+    val mayGlide by rememberUpdatedState(glides)
     LaunchedEffect(canvas, tokens.hudAccent, tokens.background) {
         if (canvas == null) return@LaunchedEffect
         // Starts empty for new colours too, so every image is drawn again over the one with the same name.
         var drawn = emptySet<String>()
-        snapshotFlow { latest() }.collect { shown ->
-            if (!canvas.isReady) return@collect
+        var places = emptyMap<Int, GeoPoint>()
+        snapshotFlow { latest() }.collectLatest { shown ->
+            if (!canvas.isReady) return@collectLatest
             val looks = shown.associateBy(RiderPinBitmaps::image)
             (looks - drawn).forEach { (image, pin) -> canvas.put(image, RiderPinBitmaps.draw(pin, tokens, density)) }
-            canvas.show(FeatureCollection.fromFeatures(shown.map(::feature)), shown.isNotEmpty())
+            val from = places
+            fun showAt(share: Double) {
+                val now = shown.map { pin -> pin.copy(point = pin.pointAt(share, from[pin.rider])) }
+                places = now.associate { it.rider to it.point }
+                canvas.show(FeatureCollection.fromFeatures(now.map(::feature)), now.isNotEmpty())
+            }
+            val steps = if (mayGlide && shown.any { it.glidesFrom(from[it.rider]) }) GLIDE_STEPS else 1
+            showAt(1.0 / steps)
             // Only after the source stopped using them. An age changes every minute, so they would pile up on a long ride.
             (drawn - looks.keys).forEach(canvas::remove)
             drawn = looks.keys.toSet()
+            for (step in 2..steps) {
+                delay(GroupRideRules.GLIDE_MS / GLIDE_STEPS)
+                if (!canvas.isReady) return@collectLatest
+                showAt(step.toDouble() / steps)
+            }
         }
     }
+}
+
+// Ten times a second looks smooth at the size of a pin, and every time the map draws again.
+private const val GLIDE_STEPS = 10
+
+// Somebody who was not heard for a while is at once where they are now. Nobody has seen them ride there.
+private const val MAX_GLIDE_METERS = 300.0
+
+private fun RiderPin.glidesFrom(before: GeoPoint?) = before != null && before != point && haversineMeters(before, point) <= MAX_GLIDE_METERS
+
+private fun RiderPin.pointAt(share: Double, before: GeoPoint?): GeoPoint {
+    if (before == null || share >= 1.0 || !glidesFrom(before)) return point
+    return GeoPoint(before.latitude + (point.latitude - before.latitude) * share, before.longitude + (point.longitude - before.longitude) * share)
 }
 
 private fun feature(pin: RiderPin): Feature = Feature.fromGeometry(Point.fromLngLat(pin.point.longitude, pin.point.latitude)).apply {

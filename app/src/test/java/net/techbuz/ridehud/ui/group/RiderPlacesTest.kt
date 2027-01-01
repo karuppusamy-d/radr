@@ -9,6 +9,7 @@ import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RideRole
 import net.techbuz.ridehud.domain.group.NoGap
 import net.techbuz.ridehud.domain.group.RiderGap
+import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.layout.GroupSamples
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -49,6 +50,16 @@ class RiderPlacesTest {
         for (why in listOf(NoGap.NOT_STARTED, NoGap.ARRIVED)) assertEquals(null, pinOf(GroupSamples.near[0].copy(freshness = null, gap = RiderGap.None(why))))
         assertEquals("a rider who has left", listOf("A1", "M1", "K"), pins(everything.copy(riders = GroupSamples.near.filter { it.number != 3 })).map { it.mark })
         assertEquals("a ride without live positions, or no precise location", emptyList<Any>(), pins(null))
+    }
+
+    @Test
+    fun aPinIsWhereItsRiderShouldBeByNow() {
+        val rider = GroupSamples.near[0]
+        val ahead = GeoPoint(12.5, 77.5)
+        fun place(of: LiveRider) = pins(everything.copy(riders = listOf(of))).singleOrNull()?.point
+        assertEquals(ahead, place(rider.copy(ahead = ahead)))
+        assertEquals("nothing to guess", rider.place, place(rider.copy(ahead = null)))
+        assertEquals("not riding", null, place(rider.copy(ahead = ahead, freshness = null)))
     }
 
     private fun riders(vararg names: String?) = names.mapIndexed { i, name -> GroupRider(i, name, RideRole.RIDER, RideMemberState.STARTED, isSelf = i == 0) }

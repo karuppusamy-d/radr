@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Fluide</string>
     <string name="dim_map_motion_10ps">10 par seconde</string>
     <string name="dim_map_motion_1ps">1 par seconde</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Repères et itinéraires enregistrés</string>
     <string name="sync_scope_themes_layers">Thèmes personnalisés et calques</string>
@@ -194,6 +197,8 @@
     <string name="settings_battery_saver_layout_label">Disposition tamisée</string>
     <string name="settings_dim_map_motion_label">Mouvement de la carte entre les virages</string>
     <string name="settings_dim_map_motion_note">Moins de mises à jour économise la batterie. La carte reste toujours fluide à l\'approche d\'un virage.</string>
+    <string name="settings_position_rate_title">Fréquence d\'envoi de votre position</string>
+    <string name="settings_position_rate_note">Change la fluidité avec laquelle les autres vous voient avancer, pas la façon dont vous les voyez. Moins souvent, c\'est moins de données et de batterie. À l\'arrêt, c\'est toutes les 30 secondes.</string>
 
     <string name="settings_watch_disconnected">Aucune montre connectée</string>
     <string name="settings_watch_checking_long">Vérification de la montre\u2026</string>
