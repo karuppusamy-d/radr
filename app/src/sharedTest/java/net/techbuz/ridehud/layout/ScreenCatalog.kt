@@ -43,7 +43,9 @@ import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.CustomBasemapConfig
 import net.techbuz.ridehud.data.settings.MapBaseStyle
+import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.RideHudSettings
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.data.settings.ThemeStudioState
 import net.techbuz.ridehud.data.settings.ThemeTarget
 import net.techbuz.ridehud.data.share.OutgoingShare
@@ -174,7 +176,10 @@ import net.techbuz.ridehud.core.protocol.WatchHudStyle
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import java.io.File
 import net.techbuz.ridehud.ui.group.GroupSeen
+import net.techbuz.ridehud.ui.group.GroupSheet
+import net.techbuz.ridehud.ui.group.PositionRateChoice
 import net.techbuz.ridehud.ui.group.RiderFacts
+import net.techbuz.ridehud.ui.group.RiderLookChoice
 import net.techbuz.ridehud.ui.group.RiderMapPage
 import net.techbuz.ridehud.ui.group.SafetyActions
 
@@ -476,6 +481,7 @@ internal val SCREENS: List<Screen> = buildList {
     for (rider in listOf(GroupSamples.quiet, GroupSamples.lost, GroupSamples.underARoof, GroupSamples.lost.copy(gap = GroupSamples.away.gap, isOnRoute = false))) screen("group: details ${rider.freshness} ${rider.gap}") { RiderFacts(rider, UnitSystem.METRIC) {} }
     for (isBlocked in listOf(false, true)) screen("group: report and block, blocked=$isBlocked") { SafetyActions(isBlocked, isBusy = false, {}, {}) {} }
     for ((name, list) in GroupSamples.blockedLists) screen("group: blocked $name") { BlockedRidersSheet(list, {}, {}) {} }
+    screen("group: riders on the map") { GroupSheet("Riders on the map", {}) { RiderLookChoice(RiderLook.ON_ROAD) {}; PositionRateChoice(PositionRate.EVERY_2_SECONDS) {} } }
     screen("group: last place") { RiderMapPage("Ravi", GroupSamples.quiet, GroupSamples.shared, GroupSamples.phone, PaddingValues(), { _, _, _ -> }) {} }
     for (text in listOf(R.string.group_card_waiting, R.string.group_card_requests, R.string.group_card_storage, R.string.group_card_invite, R.string.group_card_form)) screen("group card: $text") { GroupRideCard(GroupOnMap(text), {}) }
     GroupSamples.lines.forEachIndexed { i, line -> for (units in listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL)) screen("group: line $i $units") { GroupLineCard(line, units) } }

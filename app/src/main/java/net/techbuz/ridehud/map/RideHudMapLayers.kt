@@ -27,6 +27,7 @@ object RideHudMapLayers {
     const val LABELS_PLACES = "labels-places"
     // The other riders of a group ride, below every other marker.
     const val RIDER_PINS = "rider-pins"
+    const val RIDER_HEADINGS = "rider-headings"
     const val SAVED_PINS = "saved-pins"
     const val STOP_PINS = "stop-pins"
     const val STOP_LETTERS = "stop-letters"
@@ -54,6 +55,7 @@ object RideHudMapLayers {
     const val IMAGE_PLACE_DOT = "ridehud-place-dot"
     const val IMAGE_SELECTED = "ridehud-selected-pin"
     const val IMAGE_STOP_LETTER_PREFIX = "ridehud-stop-"
+    const val IMAGE_RIDER_HEADING = "ridehud-rider-heading"
     const val IMAGE_RIDER_PIN_PREFIX = "ridehud-rider-pin-"
     const val PROP_LETTER = "letter"
     const val PROP_IMAGE = "image"

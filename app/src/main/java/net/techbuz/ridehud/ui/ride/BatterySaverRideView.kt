@@ -53,11 +53,16 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,13 +77,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.util.Locale
 import net.techbuz.ridehud.R
 import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.RideHudSettings
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.map.RideHudMapLayers
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPin
+import net.techbuz.ridehud.map.RiderPinBitmaps
+import net.techbuz.ridehud.map.RiderPinStyle
 import net.techbuz.ridehud.ui.RideHudFormat
 import net.techbuz.ridehud.ui.components.ButtonLabel
 import net.techbuz.ridehud.ui.components.ChoiceGroup
@@ -96,6 +107,8 @@ import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SidecarColors
+import net.techbuz.ridehud.core.protocol.ThemeCatalog
+import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.core.protocol.arrivesAtStop
 import net.techbuz.ridehud.core.protocol.withSide
 import kotlinx.coroutines.delay
@@ -287,6 +300,9 @@ fun BatterySaverRideOverlay(
     useRouteOnlyCanvas: Boolean,
     routeGeometry: List<GeoPoint>,
     rider: RiderMarker?,
+    // Read only while drawing. The turn-only layout has no map, so it shows nobody.
+    riderPins: () -> List<RiderPin> = { emptyList() },
+    riderPinStyle: RiderPinStyle = RiderPinStyle(),
     locked: Boolean,
     hiddenDestination: String?,
     onWake: () -> Unit,
@@ -344,6 +360,8 @@ fun BatterySaverRideOverlay(
                 useRouteOnlyCanvas = useRouteOnlyCanvas,
                 routeGeometry = routeGeometry,
                 rider = rider,
+                riderPins = riderPins,
+                riderPinStyle = riderPinStyle,
                 locked = locked,
                 onUnlock = onUnlock,
                 shiftX = shiftX,
@@ -372,6 +390,8 @@ fun BatterySaverRideOverlay(
                 useRouteOnlyCanvas = useRouteOnlyCanvas,
                 routeGeometry = routeGeometry,
                 rider = rider,
+                riderPins = riderPins,
+                riderPinStyle = riderPinStyle,
                 locked = locked,
                 onUnlock = onUnlock,
                 shiftX = shiftX,
@@ -394,6 +414,8 @@ private fun WireframeMapLayout(
     useRouteOnlyCanvas: Boolean,
     routeGeometry: List<GeoPoint>,
     rider: RiderMarker?,
+    riderPins: () -> List<RiderPin>,
+    riderPinStyle: RiderPinStyle,
     locked: Boolean,
     onUnlock: (() -> Unit)?,
     shiftX: Dp,
@@ -463,6 +485,8 @@ private fun WireframeMapLayout(
                 PureBlackRouteCanvas(
                     routeGeometry = routeGeometry,
                     rider = rider,
+                    riderPins = riderPins,
+                    riderPinStyle = riderPinStyle,
                     accent = colors.accent,
                     tone = tone,
                     modifier = Modifier.fillMaxSize(),
@@ -578,6 +602,8 @@ private fun CorridorStripLayout(
     useRouteOnlyCanvas: Boolean,
     routeGeometry: List<GeoPoint>,
     rider: RiderMarker?,
+    riderPins: () -> List<RiderPin>,
+    riderPinStyle: RiderPinStyle,
     locked: Boolean,
     onUnlock: (() -> Unit)?,
     shiftX: Dp,
@@ -652,6 +678,8 @@ private fun CorridorStripLayout(
                 PureBlackRouteCanvas(
                     routeGeometry = routeGeometry,
                     rider = rider,
+                    riderPins = riderPins,
+                    riderPinStyle = riderPinStyle,
                     accent = colors.accent,
                     tone = tone,
                     modifier = Modifier.fillMaxSize(),
@@ -840,10 +868,14 @@ private fun LockedPill(color: Color, borderColor: Color, modifier: Modifier = Mo
 private fun PureBlackRouteCanvas(
     routeGeometry: List<GeoPoint>,
     rider: RiderMarker?,
+    riderPins: () -> List<RiderPin>,
+    riderPinStyle: RiderPinStyle,
     accent: Color,
     tone: BatterySaverTone,
     modifier: Modifier = Modifier,
 ) {
+    val onBlack = remember(accent) { ThemeCatalog.DEFAULT_PHONE_DARK.copy(background = "#000000", hudAccent = "#%06X".format(Locale.ROOT, accent.toArgb() and 0xFFFFFF)) }
+    val pinImages = remember(riderPinStyle, onBlack) { HashMap<String, ImageBitmap>() }
     val anchor = rider?.point ?: routeGeometry.firstOrNull()
     val runs = remember(routeGeometry, anchor) {
         if (anchor != null) BatterySaverPolicy.clipRouteNearAnchor(routeGeometry, anchor) else emptyList()
@@ -880,6 +912,11 @@ private fun PureBlackRouteCanvas(
             }
             drawPath(path = path, color = accent, style = routeStroke)
         }
+        drawRiderPins(riderPins(), riderPinStyle, onBlack, pinImages, headingDegrees = rider?.headingDegrees ?: 0.0) { place ->
+            val eastM = (place.longitude - anchor.longitude) * metersPerDegLon
+            val northM = (place.latitude - anchor.latitude) * metersPerDegLat
+            Offset((cx + (eastM * cosH - northM * sinH) * pixelsPerMeter).toFloat(), (cy - (eastM * sinH + northM * cosH) * pixelsPerMeter).toFloat())
+        }
         // Only draw the rider chevron once a real position fix exists so we never fabricate position at route start.
         if (rider != null) {
             val chevron = Path().apply {
@@ -897,6 +934,25 @@ private fun PureBlackRouteCanvas(
                 drawPath(chevron, color = accent, style = Stroke(width = 3.5f, join = StrokeJoin.Round))
             }
         }
+    }
+}
+
+// The same images as on the map. [images] keeps them, because the places change much more often than the looks.
+private fun DrawScope.drawRiderPins(pins: List<RiderPin>, style: RiderPinStyle, tokens: ThemeTokens, images: MutableMap<String, ImageBitmap>, headingDegrees: Double, onScreen: (GeoPoint) -> Offset) {
+    val looks = pins.associateBy { RiderPinBitmaps.image(it, style.look) }
+    // An age changes every minute, so the old ones would pile up on a long ride.
+    images.keys.retainAll(looks.keys + RideHudMapLayers.IMAGE_RIDER_HEADING)
+    val anchor = RiderPinBitmaps.placeDp(style.look) * density
+    for (pin in pins) {
+        val at = onScreen(pin.point)
+        if (at.x !in -size.width..2 * size.width || at.y !in -size.height..2 * size.height) continue
+        val tip = pin.heading?.takeIf { style.look == RiderLook.DIRECTION }
+        if (tip != null) {
+            val image = images.getOrPut(RideHudMapLayers.IMAGE_RIDER_HEADING) { RiderPinBitmaps.drawHeading(style, density).asImageBitmap() }
+            rotate((tip - headingDegrees).toFloat(), at) { drawImage(image, Offset(at.x - image.width / 2f, at.y - image.height / 2f)) }
+        }
+        val image = images.getOrPut(RiderPinBitmaps.image(pin, style.look)) { RiderPinBitmaps.draw(pin, style, tokens, density).asImageBitmap() }
+        drawImage(image, Offset(at.x - anchor, at.y + anchor - image.height))
     }
 }
 

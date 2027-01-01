@@ -39,6 +39,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.ui.RideHudAppViewModel
 import net.techbuz.ridehud.ui.components.RideHudIcons
 import net.techbuz.ridehud.ui.explore.ActiveNavSheet
@@ -61,6 +62,8 @@ fun LockedRideScreen(
     groupRouteId: String? = null,
     // Only a sign and never who with or where, as in the notification.
     sharing: RideSharing? = null,
+    // The others of the group by their initials, which say little to somebody who finds the phone.
+    riderPins: () -> List<RiderPin> = { emptyList() },
     onUnlock: () -> Unit,
 ) {
     val settings by app.settings.collectAsStateWithLifecycle()
@@ -101,6 +104,10 @@ fun LockedRideScreen(
     } else {
         spec
     }
+    // Directions to another place, such as the meeting point, show nobody, as in the unlocked app.
+    val isGroupRoute = groupRouteId != null && route?.groupRouteId == groupRouteId
+    val shownPins = if (isGroupRoute) riderPins else ({ emptyList() })
+    val riderPinStyle = BatterySaverPolicy.riderPinStyle(batterySaverActive, batterySaverTone, settings.riderLook)
     val attribution = settings.basemap.attributionLabel(coverage.fullyOfflineRegions())
     val safeTick = tick.takeIf { route != null }
     val hiddenDestination = route?.destinationLabel.orEmpty()
@@ -125,6 +132,8 @@ fun LockedRideScreen(
             savedPins = emptyList(),
             stopPins = route?.stops.orEmpty().map { it.point },
             rider = rider,
+            riderPins = shownPins,
+            riderPinStyle = riderPinStyle,
             followRider = if (batterySaverActive) true else follow,
             cameraPadding = if (batterySaverActive) PaddingValues(top = 140.dp, bottom = 120.dp) else PaddingValues(top = 150.dp, bottom = 230.dp),
             onMapLongClick = {},
@@ -148,6 +157,8 @@ fun LockedRideScreen(
                 useRouteOnlyCanvas = useRouteOnlyCanvas,
                 routeGeometry = routeGeometry,
                 rider = rider,
+                riderPins = shownPins,
+                riderPinStyle = riderPinStyle,
                 locked = true,
                 hiddenDestination = hiddenDestination,
                 onWake = onExitBatterySaver,
@@ -183,7 +194,7 @@ fun LockedRideScreen(
                     status = "",
                     onEndRide = app::endRide,
                     // At the destination it counts as arrived.
-                    leavesGroup = groupRouteId != null && route?.groupRouteId == groupRouteId && tick?.state != SessionState.ARRIVED,
+                    leavesGroup = isGroupRoute && tick?.state != SessionState.ARRIVED,
                 )
             }
         }

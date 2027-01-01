@@ -46,6 +46,8 @@ import net.techbuz.ridehud.data.group.RideFailure
 import net.techbuz.ridehud.data.map.LineMapGaps
 import net.techbuz.ridehud.data.map.catalog.RegionCatalogEntry
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
+import net.techbuz.ridehud.data.settings.PositionRate
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import net.techbuz.ridehud.domain.navigation.RouteStop
 import net.techbuz.ridehud.domain.navigation.isDroppedPinLabel
@@ -81,6 +83,8 @@ internal data class GroupPhone(
     val sellsPlans: Boolean = false,
     // Without it this phone shares no position and shows none.
     val hasPreciseLocation: Boolean = true,
+    val riderLook: RiderLook = RiderLook.DEFAULT,
+    val positionRate: PositionRate = PositionRate.DEFAULT,
     val now: () -> Long = System::currentTimeMillis,
 )
 
@@ -142,6 +146,8 @@ internal data class GroupActions(
     val onGiveUp: () -> Unit = {},
     val onPassenger: () -> Unit = {},
     val onAllowLocation: () -> Unit = {},
+    val onRiderLook: (RiderLook) -> Unit = {},
+    val onPositionRate: (PositionRate) -> Unit = {},
 )
 
 @Composable

@@ -89,6 +89,8 @@ class GroupRideScreensTest {
     private var seen by mutableStateOf(GroupSeen())
     private val looks = mutableListOf<MapUse?>()
     private val actions = GroupActions(
+        onRiderLook = { calls += "look $it" },
+        onPositionRate = { calls += "rate $it" },
         onBack = { calls += "back" },
         onClose = { calls += "close" },
         onShowRoute = { calls += "route $it" },
@@ -290,6 +292,21 @@ class GroupRideScreensTest {
         seen = seen.copy(live = seen.live?.let { live -> live.copy(riders = live.riders.map { if (it.number == 5) GroupSamples.lost else it }) })
         assertTrue(isShown("Last heard at "))
         assertFalse("the gap of an old place only in the details", isShown("1.4 km behind"))
+    }
+
+    @Test
+    fun howTheOthersLookIsChosenOnThePageOfTheRide() {
+        showLive()
+        press("Riders on the map")
+        compose.waitForIdle()
+        for (text in listOf("Direction", "5 s")) compose.onNodeWithText(text).performScrollTo().performClick()
+        assertEquals(listOf("look DIRECTION", "rate EVERY_5_SECONDS"), calls)
+    }
+
+    @Test
+    fun withoutLivePositionsThereIsNoLookToChoose() {
+        show(GroupSamples.leading)
+        assertFalse(isShown("Riders on the map"))
     }
 
     @Test

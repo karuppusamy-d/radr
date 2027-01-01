@@ -174,6 +174,7 @@ fun MapLibreHudView(
     selectedPin: GeoPoint? = null,
     // The other riders of a group ride. Not a list, because reading it here would compose the whole view with every position.
     riderPins: () -> List<RiderPin> = { emptyList() },
+    riderPinStyle: RiderPinStyle = RiderPinStyle(),
     // Moves the map to these places when they change: one is centred, several are fitted.
     focus: List<GeoPoint> = emptyList(),
     // Raised to look at the same places again.
@@ -414,7 +415,7 @@ fun MapLibreHudView(
     }
     LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
-    ShowRiderPins(remember(style) { style?.let(::StylePins) }, tokens, density.density, glides = !paused && followMotion != DimMapMotion.ONCE_PER_SECOND, riderPins)
+    ShowRiderPins(remember(style) { style?.let(::StylePins) }, tokens, density.density, riderPinStyle, glides = !paused && followMotion != DimMapMotion.ONCE_PER_SECOND, riderPins)
     LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
 
     val insets = with(density) {

@@ -190,13 +190,20 @@
     <string name="settings_keep_screen_on_title">Mantener pantalla encendida</string>
     <string name="settings_keep_screen_on_subtitle">Evita que el teléfono se apague en ruta; consume más batería</string>
     <string name="settings_ride_lock_screen_title">Mostrar ruta en pantalla de bloqueo</string>
-    <string name="settings_ride_lock_screen_subtitle">Cualquiera que coja el teléfono podrá ver tu ruta o terminarla.</string>
+    <string name="settings_ride_lock_screen_subtitle">Cualquiera que coja el teléfono podrá ver tu ruta y dónde está tu grupo, o terminarla.</string>
     <string name="settings_battery_saver_title">Vista de ahorro de batería</string>
     <string name="settings_battery_saver_subtitle">Se oscurece a negro puro cuando no hay actividad y se ilumina antes de cada giro. Toca en cualquier parte para volver. Ideal en pantallas OLED.</string>
     <string name="settings_battery_saver_delay_label">Retardo de atenuación</string>
     <string name="settings_battery_saver_layout_label">Diseño atenuado</string>
     <string name="settings_dim_map_motion_label">Movimiento del mapa entre giros</string>
     <string name="settings_dim_map_motion_note">Menos actualizaciones ahorran batería. El mapa siempre va fluido cerca de un giro.</string>
+    <string name="settings_rider_look_title">Participantes en el mapa</string>
+    <string name="settings_rider_look_note">También los ves en la pantalla de bloqueo y en la vista atenuada. El diseño atenuado «%1$s» no tiene mapa, así que no muestra a nadie.</string>
+    <string name="rider_look_on_road">En la vía</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Dirección</string>
+    <string name="rider_look_colors">Colores</string>
+    <string name="rider_look_dot">Punto</string>
     <string name="settings_position_rate_title">Cada cuánto se envía tu posición</string>
     <string name="settings_position_rate_note">Cambia la fluidez con que los demás te ven avanzar, no cómo los ves tú. Con menos frecuencia ahorras datos y batería. Si estás parado, es cada 30 segundos.</string>
 

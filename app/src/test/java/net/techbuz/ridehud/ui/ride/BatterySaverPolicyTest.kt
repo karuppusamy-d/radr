@@ -8,6 +8,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DEFAULT_MAP_OVERLAYS
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.PositionRate
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
@@ -293,6 +294,9 @@ class BatterySaverPolicyTest {
         val repo = RideHudPreferencesRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "position_rate.preferences_pb") })
         assertEquals(2_000L, repo.settings.first().positionRate.everyMs)
         repo.setPositionRate(PositionRate.EVERY_10_SECONDS)
+        assertEquals(RiderLook.ON_ROAD, repo.settings.first().riderLook)
+        repo.setRiderLook(RiderLook.DOT)
+        assertEquals(RiderLook.DOT, repo.settings.first().riderLook)
         assertEquals(10_000L, repo.settings.first().positionRate.everyMs)
     }
 

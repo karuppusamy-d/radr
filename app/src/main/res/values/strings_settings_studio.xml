@@ -193,13 +193,20 @@
     <string name="settings_keep_screen_on_title">Keep Screen On</string>
     <string name="settings_keep_screen_on_subtitle">Stops the phone sleeping during a ride; uses more battery</string>
     <string name="settings_ride_lock_screen_title">Show Ride on Lock Screen</string>
-    <string name="settings_ride_lock_screen_subtitle">Anyone holding the phone can see your route or end the ride.</string>
+    <string name="settings_ride_lock_screen_subtitle">Anyone holding the phone can see your route and where your group is, or end the ride.</string>
     <string name="settings_battery_saver_title">Battery Saver Ride View</string>
     <string name="settings_battery_saver_subtitle">Dims to pure black when idle during a ride and brightens before turns. Tap anywhere to return. Best on OLED screens.</string>
     <string name="settings_battery_saver_delay_label">Auto-dim delay</string>
     <string name="settings_battery_saver_layout_label">Dimmed layout</string>
     <string name="settings_dim_map_motion_label">Map movement between turns</string>
     <string name="settings_dim_map_motion_note">Fewer updates use less battery. The map always moves smoothly near a turn.</string>
+    <string name="settings_rider_look_title">Riders on the map</string>
+    <string name="settings_rider_look_note">You also see them above the lock screen and in the dim view. The dimmed layout \"%1$s\" has no map, so it shows no riders.</string>
+    <string name="rider_look_on_road">On the road</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Direction</string>
+    <string name="rider_look_colors">Colors</string>
+    <string name="rider_look_dot">Dot</string>
     <string name="settings_position_rate_title">How often your position is sent</string>
     <string name="settings_position_rate_note">Changes how smoothly the others see you move, not how you see them. Less often uses less data and battery. While you stand still, it is every 30 seconds.</string>
 

@@ -189,13 +189,20 @@
     <string name="settings_keep_screen_on_title">திரையை இயக்கத்தில் வைத்திரு</string>
     <string name="settings_keep_screen_on_subtitle">பயணத்தின்போது ஃபோன் தூங்குவதைத் தடுக்கும்; கூடுதல் பேட்டரி செலவாகும்</string>
     <string name="settings_ride_lock_screen_title">பூட்டுத் திரையில் பயணத்தைக் காட்டு</string>
-    <string name="settings_ride_lock_screen_subtitle">ஃபோனை வைத்திருக்கும் எவரும் உங்கள் வழித்தடத்தைப் பார்க்கலாம் அல்லது பயணத்தை முடிக்கலாம்.</string>
+    <string name="settings_ride_lock_screen_subtitle">ஃபோனை வைத்திருக்கும் எவரும் உங்கள் வழித்தடத்தையும் உங்கள் குழு இருக்கும் இடத்தையும் பார்க்கலாம் அல்லது பயணத்தை முடிக்கலாம்.</string>
     <string name="settings_battery_saver_title">பேட்டரி சேமிப்பு பயணக் காட்சி</string>
     <string name="settings_battery_saver_subtitle">பயணத்தின்போது செயலற்ற நிலையில் முழுக் கருப்புக்கு மங்கி, திருப்பங்களுக்கு முன் ஒளிரும். திரும்ப எங்கும் தட்டவும். OLED திரைகளுக்குச் சிறந்தது.</string>
     <string name="settings_battery_saver_delay_label">தானாக மங்கும் தாமதம்</string>
     <string name="settings_battery_saver_layout_label">மங்கிய தளவமைப்பு</string>
     <string name="settings_dim_map_motion_label">திருப்பங்களுக்கு இடையே வரைபட இயக்கம்</string>
     <string name="settings_dim_map_motion_note">குறைவான புதுப்பிப்புகள் குறைந்த பேட்டரியையே பயன்படுத்தும். திருப்பம் அருகில் வரைபடம் எப்போதும் மென்மையாக நகரும்.</string>
+    <string name="settings_rider_look_title">வரைபடத்தில் ரைடர்கள்</string>
+    <string name="settings_rider_look_note">பூட்டுத் திரையின் மேலும் மங்கலான காட்சியிலும் அவர்கள் தெரிவார்கள். மங்கலான \"%1$s\" தளவமைப்பில் வரைபடம் இல்லை, எனவே அதில் யாரும் தெரிய மாட்டார்கள்.</string>
+    <string name="rider_look_on_road">சாலை</string>
+    <string name="rider_look_pin">பின்</string>
+    <string name="rider_look_direction">திசை</string>
+    <string name="rider_look_colors">நிறம்</string>
+    <string name="rider_look_dot">புள்ளி</string>
     <string name="settings_position_rate_title">உங்கள் இருப்பிடம் எவ்வளவு அடிக்கடி அனுப்பப்படும்</string>
     <string name="settings_position_rate_note">மற்றவர்களுக்கு நீங்கள் எவ்வளவு சீராக நகர்வதாகத் தெரியும் என்பதை இது மாற்றும்; அவர்கள் உங்களுக்குத் தெரியும் விதத்தை மாற்றாது. குறைவாக அனுப்பினால் டேட்டாவும் பேட்டரியும் மிச்சமாகும். நீங்கள் நிற்கும்போது 30 வினாடிக்கு ஒருமுறை அனுப்பப்படும்.</string>
 

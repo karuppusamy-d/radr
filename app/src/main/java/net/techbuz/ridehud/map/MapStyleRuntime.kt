@@ -21,6 +21,7 @@ import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.PropertyValue
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
@@ -74,10 +75,21 @@ internal object MapStyleRuntime {
             )
         }
         addRoute(RideHudMapLayers.ROUTE_CORE)
+        if (style.getLayer(RideHudMapLayers.RIDER_HEADINGS) == null) {
+            style.addLayer(
+                iconLayer(RideHudMapLayers.RIDER_HEADINGS, RideHudMapLayers.SOURCE_RIDER_PINS, PropertyFactory.iconImage(RideHudMapLayers.IMAGE_RIDER_HEADING), Property.ICON_ANCHOR_CENTER)
+                    .withProperties(
+                        PropertyFactory.iconRotate(Expression.get(RideHudMapLayers.PROP_HEADING)),
+                        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                        PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                    )
+                    .withFilter(Expression.has(RideHudMapLayers.PROP_HEADING)),
+            )
+        }
         if (style.getLayer(RideHudMapLayers.RIDER_PINS) == null) {
             val image = Expression.get(RideHudMapLayers.PROP_IMAGE)
             style.addLayer(
-                iconLayer(RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SOURCE_RIDER_PINS, image, Property.ICON_ANCHOR_BOTTOM_LEFT)
+                iconLayer(RideHudMapLayers.RIDER_PINS, RideHudMapLayers.SOURCE_RIDER_PINS, PropertyFactory.iconImage(image), Property.ICON_ANCHOR_BOTTOM_LEFT)
                     .withProperties(PropertyFactory.iconOffset(arrayOf(-RiderPinBitmaps.PLACE_DP, RiderPinBitmaps.PLACE_DP))),
             )
         }
@@ -105,7 +117,7 @@ internal object MapStyleRuntime {
         }
         if (style.getLayer(RideHudMapLayers.STOP_LETTERS) == null) {
             val image = Expression.concat(Expression.literal(RideHudMapLayers.IMAGE_STOP_LETTER_PREFIX), Expression.get(RideHudMapLayers.PROP_LETTER))
-            style.addLayer(iconLayer(RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SOURCE_STOPS, image, Property.ICON_ANCHOR_CENTER))
+            style.addLayer(iconLayer(RideHudMapLayers.STOP_LETTERS, RideHudMapLayers.SOURCE_STOPS, PropertyFactory.iconImage(image), Property.ICON_ANCHOR_CENTER))
         }
         if (style.getLayer(RideHudMapLayers.DESTINATION_PIN) == null) {
             style.addLayer(
@@ -128,8 +140,7 @@ internal object MapStyleRuntime {
             )
         }
         if (style.getLayer(RideHudMapLayers.SELECTED_PIN) == null) {
-            val image = Expression.literal(RideHudMapLayers.IMAGE_SELECTED)
-            style.addLayer(iconLayer(RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.SOURCE_SELECTED, image, Property.ICON_ANCHOR_BOTTOM))
+            style.addLayer(iconLayer(RideHudMapLayers.SELECTED_PIN, RideHudMapLayers.SOURCE_SELECTED, PropertyFactory.iconImage(RideHudMapLayers.IMAGE_SELECTED), Property.ICON_ANCHOR_BOTTOM))
         }
         if (style.getLayer(RideHudMapLayers.RIDER_HALO) == null) {
             style.addLayer(
@@ -160,8 +171,9 @@ internal object MapStyleRuntime {
         }
     }
 
-    private fun iconLayer(id: String, source: String, image: Expression, anchor: String) = SymbolLayer(id, source).withProperties(
-        PropertyFactory.iconImage(image),
+    // A fixed image must be given by its name. MapLibre drops one that comes as Expression.literal and draws nothing.
+    private fun iconLayer(id: String, source: String, image: PropertyValue<*>, anchor: String) = SymbolLayer(id, source).withProperties(
+        image,
         PropertyFactory.iconAnchor(anchor),
         PropertyFactory.iconAllowOverlap(true),
         PropertyFactory.iconIgnorePlacement(true),

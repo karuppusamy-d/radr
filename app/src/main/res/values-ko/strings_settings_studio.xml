@@ -188,13 +188,20 @@
     <string name="settings_keep_screen_on_title">화면 항상 켜기</string>
     <string name="settings_keep_screen_on_subtitle">라이드 중 화면 꺼짐 방지 (배터리 소모 증가)</string>
     <string name="settings_ride_lock_screen_title">잠금 화면에 라이드 표시</string>
-    <string name="settings_ride_lock_screen_subtitle">휴대전화를 든 누구나 경로를 보거나 라이드를 종료할 수 있습니다.</string>
+    <string name="settings_ride_lock_screen_subtitle">휴대전화를 든 누구나 경로와 그룹의 위치를 보거나 라이드를 종료할 수 있습니다.</string>
     <string name="settings_battery_saver_title">배터리 절약 라이드 화면</string>
     <string name="settings_battery_saver_subtitle">유휴 상태에서 완전한 검은색으로 어두워지고 회전 전에 밝아집니다. 아무 곳이나 탭하면 돌아옵니다. OLED 화면에 최적입니다.</string>
     <string name="settings_battery_saver_delay_label">자동 어두워짐 지연</string>
     <string name="settings_battery_saver_layout_label">어두운 화면 레이아웃</string>
     <string name="settings_dim_map_motion_label">회전 구간 사이 지도 움직임</string>
     <string name="settings_dim_map_motion_note">업데이트 주기가 길수록 배터리를 절약합니다. 회전 부근에서는 항상 부드럽게 움직입니다.</string>
+    <string name="settings_rider_look_title">지도의 라이더</string>
+    <string name="settings_rider_look_note">잠금 화면 위와 어두운 화면에서도 보입니다. 어두운 레이아웃 \"%1$s\"에는 지도가 없어 라이더가 표시되지 않습니다.</string>
+    <string name="rider_look_on_road">도로 위</string>
+    <string name="rider_look_pin">핀</string>
+    <string name="rider_look_direction">방향</string>
+    <string name="rider_look_colors">색상</string>
+    <string name="rider_look_dot">점</string>
     <string name="settings_position_rate_title">내 위치를 보내는 간격</string>
     <string name="settings_position_rate_note">다른 사람에게 내가 얼마나 부드럽게 움직여 보이는지를 바꿉니다. 내가 보는 다른 사람은 바뀌지 않습니다. 간격이 길수록 데이터와 배터리를 아낍니다. 멈춰 있을 때는 30초마다 보냅니다.</string>
 

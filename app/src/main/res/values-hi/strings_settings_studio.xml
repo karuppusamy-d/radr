@@ -189,13 +189,20 @@
     <string name="settings_keep_screen_on_title">स्क्रीन चालू रखें</string>
     <string name="settings_keep_screen_on_subtitle">सवारी के दौरान फ़ोन को बंद होने से रोकता है; बैटरी अधिक लगती है</string>
     <string name="settings_ride_lock_screen_title">लॉक स्क्रीन पर सवारी दिखाएँ</string>
-    <string name="settings_ride_lock_screen_subtitle">फ़ोन पकड़े कोई भी व्यक्ति आपका रूट देख सकता है या सवारी समाप्त कर सकता है।</string>
+    <string name="settings_ride_lock_screen_subtitle">फ़ोन पकड़े कोई भी व्यक्ति आपका रूट और आपका ग्रुप कहाँ है देख सकता है या सवारी समाप्त कर सकता है।</string>
     <string name="settings_battery_saver_title">बैटरी सेवर सवारी दृश्य</string>
     <string name="settings_battery_saver_subtitle">सवारी के दौरान निष्क्रिय रहने पर स्क्रीन पूरी काली हो जाती है और मोड़ से पहले चमक जाती है। लौटने को कहीं भी टैप करें। OLED स्क्रीन पर सर्वश्रेष्ठ।</string>
     <string name="settings_battery_saver_delay_label">ऑटो-डिम विलंब</string>
     <string name="settings_battery_saver_layout_label">धीमा लेआउट</string>
     <string name="settings_dim_map_motion_label">मोड़ों के बीच नक्शे की हलचल</string>
     <string name="settings_dim_map_motion_note">कम अपडेट से बैटरी बचती है। मोड़ के पास नक्शा हमेशा स्मूद चलता है।</string>
+    <string name="settings_rider_look_title">मैप पर राइडर्स</string>
+    <string name="settings_rider_look_note">वे लॉक स्क्रीन पर और धीमी रोशनी वाले दृश्य में भी दिखते हैं। धीमे लेआउट \"%1$s\" में मैप नहीं है, इसलिए उसमें कोई राइडर नहीं दिखता।</string>
+    <string name="rider_look_on_road">सड़क पर</string>
+    <string name="rider_look_pin">पिन</string>
+    <string name="rider_look_direction">दिशा</string>
+    <string name="rider_look_colors">रंग</string>
+    <string name="rider_look_dot">बिंदु</string>
     <string name="settings_position_rate_title">आपकी जगह कितनी बार भेजी जाए</string>
     <string name="settings_position_rate_note">इससे तय होता है कि दूसरों को आप कितने स्मूद चलते दिखते हैं, न कि वे आपको कैसे दिखते हैं। कम बार भेजने से डेटा और बैटरी बचती है। रुके होने पर यह हर 30 सेकंड में जाती है।</string>
 

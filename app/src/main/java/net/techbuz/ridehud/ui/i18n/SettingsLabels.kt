@@ -13,6 +13,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.PositionRate
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapLayerPreset
 import net.techbuz.ridehud.data.settings.MapOverlay
@@ -140,6 +141,15 @@ fun PositionRate.labelRes(): Int = when (this) {
     PositionRate.EVERY_2_SECONDS -> R.string.position_rate_2s
     PositionRate.EVERY_5_SECONDS -> R.string.position_rate_5s
     PositionRate.EVERY_10_SECONDS -> R.string.position_rate_10s
+}
+
+@StringRes
+fun RiderLook.labelRes(): Int = when (this) {
+    RiderLook.ON_ROAD -> R.string.rider_look_on_road
+    RiderLook.PIN -> R.string.rider_look_pin
+    RiderLook.DIRECTION -> R.string.rider_look_direction
+    RiderLook.COLORS -> R.string.rider_look_colors
+    RiderLook.DOT -> R.string.rider_look_dot
 }
 
 @StringRes

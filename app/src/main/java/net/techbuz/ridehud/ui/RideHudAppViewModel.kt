@@ -46,6 +46,7 @@ import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.PositionRate
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.data.settings.CustomBasemapConfig
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapLayerPreset
@@ -1152,6 +1153,8 @@ class RideHudAppViewModel(application: Application) : AndroidViewModel(applicati
     fun setDimMapMotion(motion: DimMapMotion) = launch { settingsRepo.setDimMapMotion(motion) }
 
     fun setPositionRate(rate: PositionRate) = launch { settingsRepo.setPositionRate(rate) }
+
+    fun setRiderLook(look: RiderLook) = launch { settingsRepo.setRiderLook(look) }
     fun completeBatterySaverPrompt(delay: BatterySaverDelay, layout: BatterySaverLayout) = launch {
         settingsRepo.completeBatterySaverPrompt(delay, layout)
     }

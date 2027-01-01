@@ -580,6 +580,8 @@ fun ExploreScreen(
     } else {
         state.spec
     }
+    val riderPins = state.group?.pins ?: { emptyList() }
+    val riderPinStyle = BatterySaverPolicy.riderPinStyle(batterySaver, state.batterySaverTone, state.settings.riderLook)
     val attributionLabel = state.settings.basemap.attributionLabel(state.viewCoverage.fullyOfflineRegions())
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Sideways, the camera cut-out and the navigation buttons sit beside the map.
@@ -645,7 +647,8 @@ fun ExploreScreen(
             navigating = navigating,
             resultPins = if (batterySaver) emptyList() else nearby?.results.orEmpty().mapNotNull { it.place.point },
             selectedPin = place?.point.takeIf { !batterySaver },
-            riderPins = state.group?.pins?.takeIf { !batterySaver } ?: { emptyList() },
+            riderPins = riderPins,
+            riderPinStyle = riderPinStyle,
             focus = focus,
             northUp = northUp,
             northRequests = northRequests,
@@ -683,6 +686,8 @@ fun ExploreScreen(
                 useRouteOnlyCanvas = useRouteOnlyCanvas,
                 routeGeometry = routeGeometry,
                 rider = rider,
+                riderPins = riderPins,
+                riderPinStyle = riderPinStyle,
                 locked = false,
                 hiddenDestination = null,
                 groupLine = state.group?.line?.inDimView(),

@@ -4,18 +4,26 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.graphics.createBitmap
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
 import org.maplibre.android.maps.Style
@@ -25,15 +33,15 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
-import kotlin.math.ceil
-import kotlin.math.pow
-import kotlin.math.sqrt
 
-// Another rider of the group ride. [rider] tells them apart. [mark] is an initial and never a name. [age] says how old the place is, when that matters.
-data class RiderPin(val rider: Int, val point: GeoPoint, val mark: String, val isOld: Boolean = false, val age: String? = null) {
+// Another rider of the group ride. [rider] tells them apart. [mark] is an initial and never a name. [age] says how old the place is, when that matters. [heading] is null for somebody who is not moving.
+data class RiderPin(val rider: Int, val point: GeoPoint, val mark: String, val isOld: Boolean = false, val age: String? = null, val heading: Double? = null) {
     // Where somebody is must not end up in a log.
     override fun toString(): String = "RiderPin"
 }
+
+// [brightness] is below 1 in the dim view, where nothing may be brighter than the rest.
+data class RiderPinStyle(val look: RiderLook = RiderLook.DEFAULT, val brightness: Float = 1f)
 
 internal class PinColors(val fill: String, val ink: String, val rim: String)
 
@@ -46,7 +54,10 @@ internal interface PinCanvas {
 
     fun remove(image: String)
 
-    fun show(pins: FeatureCollection, areThereAny: Boolean)
+    // How far the place is from the left and the bottom edge of each image.
+    fun anchor(placeDp: Float)
+
+    fun show(pins: FeatureCollection, isUnderRoute: Boolean)
 }
 
 internal class StylePins(private val style: Style) : PinCanvas {
@@ -56,37 +67,48 @@ internal class StylePins(private val style: Style) : PinCanvas {
 
     override fun remove(image: String) = style.removeImage(image)
 
-    override fun show(pins: FeatureCollection, areThereAny: Boolean) {
+    override fun anchor(placeDp: Float) {
+        style.getLayer(RideHudMapLayers.RIDER_PINS)?.setProperties(PropertyFactory.iconOffset(arrayOf(-placeDp, placeDp)))
+    }
+
+    override fun show(pins: FeatureCollection, isUnderRoute: Boolean) {
         style.getSourceAs<GeoJsonSource>(RideHudMapLayers.SOURCE_RIDER_PINS)?.setGeoJson(pins)
-        style.getLayer(RideHudMapLayers.ROUTE_OVER_PINS)?.setProperties(PropertyFactory.visibility(if (areThereAny) Property.VISIBLE else Property.NONE))
+        style.getLayer(RideHudMapLayers.ROUTE_OVER_PINS)?.setProperties(PropertyFactory.visibility(if (isUnderRoute) Property.VISIBLE else Property.NONE))
     }
 }
 
 // Reads [pins] in a flow and not in the composition, so a rider who moves changes one source of the map and draws nothing else again.
 @Composable
-internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, glides: Boolean = true, pins: () -> List<RiderPin>) {
+internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, style: RiderPinStyle = RiderPinStyle(), glides: Boolean = true, pins: () -> List<RiderPin>) {
     val latest by rememberUpdatedState(pins)
     val mayGlide by rememberUpdatedState(glides)
-    LaunchedEffect(canvas, tokens.hudAccent, tokens.background) {
+    val drawn = remember(canvas) { mutableSetOf<String>() }
+    LaunchedEffect(canvas, tokens.hudAccent, tokens.background, style) {
         if (canvas == null) return@LaunchedEffect
-        // Starts empty for new colours too, so every image is drawn again over the one with the same name.
-        var drawn = emptySet<String>()
+        // For new colours and another look every image is drawn again, over the one with the same name.
+        var isNew = true
         var places = emptyMap<Int, GeoPoint>()
         snapshotFlow { latest() }.collectLatest { shown ->
             if (!canvas.isReady) return@collectLatest
-            val looks = shown.associateBy(RiderPinBitmaps::image)
-            (looks - drawn).forEach { (image, pin) -> canvas.put(image, RiderPinBitmaps.draw(pin, tokens, density)) }
+            val looks = shown.associateBy { RiderPinBitmaps.image(it, style.look) }
+            if (isNew) {
+                canvas.anchor(RiderPinBitmaps.placeDp(style.look))
+                if (style.look == RiderLook.DIRECTION) canvas.put(RideHudMapLayers.IMAGE_RIDER_HEADING, RiderPinBitmaps.drawHeading(style, density))
+            }
+            looks.forEach { (image, pin) -> if (isNew || image !in drawn) canvas.put(image, RiderPinBitmaps.draw(pin, style, tokens, density)) }
+            isNew = false
+            drawn += looks.keys
             val from = places
             fun showAt(share: Double) {
                 val now = shown.map { pin -> pin.copy(point = pin.pointAt(share, from[pin.rider])) }
                 places = now.associate { it.rider to it.point }
-                canvas.show(FeatureCollection.fromFeatures(now.map(::feature)), now.isNotEmpty())
+                canvas.show(FeatureCollection.fromFeatures(now.map { feature(it, style.look) }), isUnderRoute = style.look == RiderLook.PIN && now.isNotEmpty())
             }
             val steps = if (mayGlide && shown.any { it.glidesFrom(from[it.rider]) }) GLIDE_STEPS else 1
             showAt(1.0 / steps)
             // Only after the source stopped using them. An age changes every minute, so they would pile up on a long ride.
             (drawn - looks.keys).forEach(canvas::remove)
-            drawn = looks.keys.toSet()
+            drawn.retainAll(looks.keys)
             for (step in 2..steps) {
                 delay(GroupRideRules.GLIDE_MS / GLIDE_STEPS)
                 if (!canvas.isReady) return@collectLatest
@@ -109,58 +131,109 @@ private fun RiderPin.pointAt(share: Double, before: GeoPoint?): GeoPoint {
     return GeoPoint(before.latitude + (point.latitude - before.latitude) * share, before.longitude + (point.longitude - before.longitude) * share)
 }
 
-private fun feature(pin: RiderPin): Feature = Feature.fromGeometry(Point.fromLngLat(pin.point.longitude, pin.point.latitude)).apply {
-    addStringProperty(RideHudMapLayers.PROP_IMAGE, RiderPinBitmaps.image(pin))
+private fun feature(pin: RiderPin, look: RiderLook): Feature = Feature.fromGeometry(Point.fromLngLat(pin.point.longitude, pin.point.latitude)).apply {
+    addStringProperty(RideHudMapLayers.PROP_IMAGE, RiderPinBitmaps.image(pin, look))
+    pin.heading?.takeIf { look == RiderLook.DIRECTION }?.let { addNumberProperty(RideHudMapLayers.PROP_HEADING, it) }
 }
 
-// A disc up and to the right of the place. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place.
+// A disc on the place, or for [RiderLook.PIN] up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place.
 internal object RiderPinBitmaps {
     // The place is this far from the left and the bottom edge of the image, and the disc this far from the place in both directions.
     const val PLACE_DP = 4f
     const val DISC_DP = 25f
     const val RADIUS_DP = 14f
+    private const val DOT_RADIUS_DP = 6f
     private const val RIM_DP = 2f
     private const val PLACE_RADIUS_DP = 3f
     private const val AGE_GAP_DP = 5f
     private const val AGE_SIZE_DP = 13f
 
     // Drawn here like the letters of the stops, because a rider's own basemap may bring no font.
-    fun image(pin: RiderPin): String = "${RideHudMapLayers.IMAGE_RIDER_PIN_PREFIX}${if (pin.isOld) "old" else "live"}-${pin.mark}-${pin.age.orEmpty()}"
+    fun image(pin: RiderPin, look: RiderLook): String =
+        "${RideHudMapLayers.IMAGE_RIDER_PIN_PREFIX}${if (pin.isOld) "old" else "live"}-${if (look == RiderLook.COLORS) colorOf(pin.rider) else 0}-${pin.mark}-${pin.age.orEmpty()}"
 
-    fun colors(isOld: Boolean, tokens: ThemeTokens): PinColors {
-        val fill = if (isOld) tokens.background else tokens.hudAccent
-        val ink = inkOn(fill)
-        // The rim of an old pin is its sign, and the one of a live pin sets it off from a light map.
-        return PinColors(fill, ink, rim = if (isOld) ink else MapTokenPaint.MARKER_STROKE)
+    fun placeDp(look: RiderLook): Float = if (look == RiderLook.PIN) PLACE_DP else radiusDp(look) + RIM_DP
+
+    private fun radiusDp(look: RiderLook) = if (look == RiderLook.DOT) DOT_RADIUS_DP else RADIUS_DP
+
+    private fun colorOf(rider: Int) = rider.mod(RIDER_COLORS.size)
+
+    fun colors(pin: RiderPin, style: RiderPinStyle, tokens: ThemeTokens): PinColors {
+        // The theme of the dim view is dim already.
+        fun of(fill: String, ink: String, rim: String) = PinColors(fill, readable(ink, fill, style.brightness), dimmed(rim, style.brightness))
+        return when {
+            // The rim of an old pin is its sign.
+            pin.isOld -> inkOn(tokens.background).let { of(tokens.background, it, rim = it) }
+            // The rim of a live pin sets it off from a light map.
+            style.look == RiderLook.PIN -> of(tokens.hudAccent, inkOn(tokens.hudAccent), rim = MapTokenPaint.MARKER_STROKE)
+            style.look == RiderLook.COLORS -> of(dimmed(RIDER_COLORS[colorOf(pin.rider)], style.brightness), WHITE, rim = WHITE)
+            // Not from the theme, or it would vanish on a route of the same colour.
+            else -> of(dimmed(DISC, style.brightness), DISC_INK, rim = DISC_RIM)
+        }
     }
 
-    fun draw(pin: RiderPin, tokens: ThemeTokens, density: Float): Bitmap {
-        val colors = colors(pin.isOld, tokens)
-        val agePaint = textPaint(inkOn(tokens.background), AGE_SIZE_DP * density).apply { textAlign = Paint.Align.LEFT }
-        val disc = (PLACE_DP + DISC_DP) * density
-        val radius = RADIUS_DP * density
+    // As dim as the rest, or brighter when it could not be read.
+    private fun readable(ink: String, on: String, brightness: Float): String =
+        (0..9).firstNotNullOfOrNull { step -> dimmed(ink, brightness + (1 - brightness) * step / 10f).takeIf { contrast(it, on) >= READABLE } } ?: ink
+
+    fun ageColor(style: RiderPinStyle, tokens: ThemeTokens): String = dimmed(inkOn(tokens.background), style.brightness)
+
+    private fun dimmed(hex: String, brightness: Float): String {
+        val argb = SidecarColors.toArgb(hex)
+        return listOf(16, 8, 0).joinToString("", "#") { "%02X".format(Locale.ROOT, (((argb ushr it) and 0xFF) * brightness).roundToInt()) }
+    }
+
+    // A tip that looks out at the top of a disc. The map turns it around the middle, and the initial stays upright.
+    fun drawHeading(style: RiderPinStyle, density: Float): Bitmap {
+        val middle = HEADING_DP * density
+        val side = ceil(2 * middle).toInt()
+        val bitmap = createBitmap(side, side)
+        // Both sides touch the round edge of the disc, which hides the rest.
+        val edge = (RADIUS_DP + RIM_DP / 2) * density
+        val up = edge * edge / middle
+        val out = sqrt(edge * edge - up * up)
+        val tip = Path().apply {
+            moveTo(middle, 0f)
+            lineTo(middle + out, middle - up)
+            lineTo(middle - out, middle - up)
+            close()
+        }
+        Canvas(bitmap).drawPath(tip, fillPaint(dimmed(DISC_RIM, style.brightness)))
+        return bitmap
+    }
+
+    fun draw(pin: RiderPin, style: RiderPinStyle, tokens: ThemeTokens, density: Float): Bitmap {
+        val colors = colors(pin, style, tokens)
+        val agePaint = textPaint(ageColor(style, tokens), AGE_SIZE_DP * density).apply { textAlign = Paint.Align.LEFT }
+        val hasStem = style.look == RiderLook.PIN
+        val disc = (placeDp(style.look) + if (hasStem) DISC_DP else 0f) * density
+        val radius = radiusDp(style.look) * density
         val ageX = disc + radius + AGE_GAP_DP * density
         val width = if (pin.age == null) disc + radius + RIM_DP * density else ageX + agePaint.measureText(pin.age) + 3f * density
         val bitmap = createBitmap(ceil(width).toInt(), ceil(disc + radius + RIM_DP * density).toInt())
         val canvas = Canvas(bitmap)
         val middle = radius + RIM_DP * density
-        val place = PLACE_DP * density
-        val placeY = bitmap.height - place
-        // Where the stem meets the disc.
-        val edge = radius / sqrt(2f)
-        // The stem twice, so that it can be seen over a light and over a dark map.
-        canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(inkOn(colors.rim), 3f * density))
-        canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(colors.rim, 1.5f * density))
-        canvas.drawCircle(place, placeY, PLACE_RADIUS_DP * density, fillPaint(colors.rim))
+        if (hasStem) {
+            val place = PLACE_DP * density
+            val placeY = bitmap.height - place
+            // Where the stem meets the disc.
+            val edge = radius / sqrt(2f)
+            // The stem twice, so that it can be seen over a light and over a dark map.
+            canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(inkOn(colors.rim), 3f * density))
+            canvas.drawLine(place, placeY, disc - edge, middle + edge, strokePaint(colors.rim, 1.5f * density))
+            canvas.drawCircle(place, placeY, PLACE_RADIUS_DP * density, fillPaint(colors.rim))
+        }
         canvas.drawCircle(disc, middle, radius, fillPaint(colors.fill))
         val rim = strokePaint(colors.rim, RIM_DP * density)
         if (pin.isOld) rim.pathEffect = DashPathEffect(floatArrayOf(4f * density, 3f * density), 0f)
         canvas.drawCircle(disc, middle, radius, rim)
-        val markPaint = textPaint(colors.ink, (if (pin.mark.length > 1) 12f else 15f) * density)
-        canvas.drawText(pin.mark, disc, middle.centred(markPaint), markPaint)
+        if (style.look != RiderLook.DOT) {
+            val markPaint = textPaint(colors.ink, (if (pin.mark.length > 1) 12f else 15f) * density)
+            canvas.drawText(pin.mark, disc, middle.centred(markPaint), markPaint)
+        }
         if (pin.age != null) {
             canvas.drawText(pin.age, ageX, middle.centred(agePaint), Paint(agePaint).apply {
-                style = Paint.Style.STROKE
+                this.style = Paint.Style.STROKE
                 strokeWidth = 3f * density
                 strokeJoin = Paint.Join.ROUND
                 color = SidecarColors.toArgb(tokens.background)
@@ -199,6 +272,18 @@ internal object RiderPinBitmaps {
         strokeWidth = width
     }
 
+    private const val DISC = "#255430"
+    private const val DISC_RIM = "#8CE6A0"
+    private const val DISC_INK = "#DDF7E3"
+
+    // From the middle of a disc to the end of its tip.
+    private const val HEADING_DP = 25f
+
+    // Dark enough for a white initial, and neither red nor amber, which mean a warning.
+    val RIDER_COLORS = listOf("#2F6FED", "#8E44EC", "#0B7F7F", "#C2338B", "#5E7A12", "#8A5A3B", "#2B3A8C", "#5A6775")
+
+    // As WCAG asks for text.
+    private const val READABLE = 4.5
     private const val WHITE = "#FFFFFF"
     private const val BLACK = "#000000"
 }

@@ -277,7 +277,7 @@
     <string name="group_live_consent_time">Nur während du mit der Gruppe fährst</string>
     <string name="group_live_consent_time_body">Das Teilen beginnt, wenn du auf Losfahren tippst. Es endet kurz nach deiner Ankunft, sobald du angehalten hast, oder wenn du aussteigst oder die Fahrt endet, spätestens 12 Stunden nach ihrem Start. Eine Fahrt wird gelöscht, wenn sie endet.</string>
     <string name="group_live_consent_server">RideHud kann deine Position nicht lesen</string>
-    <string name="group_live_consent_server_body">Sie wird auf deinem Handy verschlüsselt und auf den Handys der anderen in dieser Fahrt geöffnet. Der Server kann weder sie noch die Namen, den Namen der Fahrt oder die Route lesen. Er weiß, welche Konten dabei sind, wann sie losfahren, sich melden und ankommen, und wann ein Handy seine Position sendet. Er behält pro Person nur die neueste, weiterhin verschlüsselt. Auf dem Server wird keine Strecke gespeichert.</string>
+    <string name="group_live_consent_server_body">Sie wird auf deinem Handy verschlüsselt und auf den Handys der anderen in dieser Fahrt geöffnet. Der Server kann weder sie noch die Namen, den Namen der Fahrt oder die Route lesen. Er weiß, welche Konten dabei sind, wann sie losfahren, sich melden und ankommen, und wann ein Handy seine Position sendet. Er behält pro Person nur die neueste, weiterhin verschlüsselt. Auf dem Server wird keine Strecke gespeichert. Auf den Karten der anderen erscheinst du mit deinem Anfangsbuchstaben, auch auf dem Sperrbildschirm ihrer Handys.</string>
     <string name="group_live_ahead">%1$s vor dir</string>
     <string name="group_live_behind">%1$s hinter dir</string>
     <string name="group_live_beside">Bei dir</string>

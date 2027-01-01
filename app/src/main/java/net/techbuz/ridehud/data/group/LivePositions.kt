@@ -48,6 +48,8 @@ internal data class LiveRider(
     val gap: RiderGap,
     // Only for a pin: where the rider should be [GroupRideRules.GLIDE_MS] from now. Null when [place] is all that is known.
     val ahead: GeoPoint? = null,
+    // Null for somebody who is not moving or not live.
+    val heading: Double? = null,
 ) {
     override fun toString(): String = "LiveRider($number)"
 }
@@ -215,10 +217,12 @@ class LivePositions internal constructor(private val time: RideTime) {
         return GroupLive(
             isConnected,
             sight.riders.zip(riders) { rider, seen ->
+                val record = heard[rider.number]?.takeIf { rider.freshness == Freshness.LIVE }
                 LiveRider(
                     rider.number, rider.freshness, seen.heardAtMs?.let(ride.clock::onThisPhone), seen.heardAtMs?.let(::minutesSince),
                     rider.place?.point, rider.place?.let { minutesSince(it.atMs) }, rider.place?.let { ride.clock.onThisPhone(it.atMs) }, rider.place?.isOnRoute == true, rider.gap,
-                    ahead = heard[rider.number]?.takeIf { rider.freshness == Freshness.LIVE }?.let { aheadOf(it, nowMs) },
+                    ahead = record?.let { aheadOf(it, nowMs) },
+                    heading = record?.position?.takeIf { it.isMoving }?.headingDegrees,
                 )
             },
             sight.order, sight.together, sight.riding,

@@ -158,6 +158,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import net.techbuz.ridehud.map.RiderMarker
+import net.techbuz.ridehud.map.RiderPinStyle
 import net.techbuz.ridehud.ui.group.GroupSeen
 import net.techbuz.ridehud.ui.group.MapChoice
 import net.techbuz.ridehud.ui.group.MapLook
@@ -919,6 +920,7 @@ fun RideHudApp(
                                 onBatterySaverLayout = app::setBatterySaverLayout,
                                 onDimMapMotion = app::setDimMapMotion,
                                 onPositionRate = app::setPositionRate.takeIf { groupUi.isAvailable },
+                                onRiderLook = app::setRiderLook,
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->
@@ -1097,8 +1099,12 @@ fun RideHudApp(
                 loadingRegions = regionDownloads.values.filter { it.isActive }.mapTo(HashSet()) { it.regionId },
                 sellsPlans = play,
                 hasPreciseLocation = permissionState.fineLocationGranted,
+                riderLook = settings.riderLook,
+                positionRate = settings.positionRate,
             ),
             actions = group.actions().copy(
+                onRiderLook = app::setRiderLook,
+                onPositionRate = app::setPositionRate,
                 onDownloadMap = { downloadRegions(listOf(it)) },
                 onManageMaps = {
                     openSettings(SettingsSub.OFFLINE_MAPS)
@@ -1155,6 +1161,7 @@ fun RideHudApp(
                         onUserPannedMap = { choice?.onMoved?.invoke() },
                         rider = if (use is MapLook || choice != null) currentFix?.let { RiderMarker(it.point, it.bearingDegrees) } else null,
                         riderPins = groupPins.takeIf { use is MapLook } ?: { emptyList() },
+                        riderPinStyle = RiderPinStyle(settings.riderLook),
                         followRider = false,
                         focus = choice?.aim?.at ?: (use as? MapLook)?.at.orEmpty(),
                         focusRequests = choice?.aim?.request ?: 0,
