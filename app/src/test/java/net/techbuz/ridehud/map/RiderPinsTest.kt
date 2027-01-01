@@ -9,6 +9,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
+import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.MapBaseStyle
 import net.techbuz.ridehud.data.settings.MapRenderSpec
 import net.techbuz.ridehud.data.settings.RiderLook
@@ -79,7 +80,7 @@ class RiderPinsTest {
     private var tokens by mutableStateOf(ThemeCatalog.DEFAULT_PHONE_DARK)
     private var pins by mutableStateOf(emptyList<RiderPin>())
     private var compositions = 0
-    private var glides by mutableStateOf(true)
+    private var motion by mutableStateOf<DimMapMotion?>(DimMapMotion.SMOOTH)
     private var pinStyle by mutableStateOf(RiderPinStyle(RiderLook.PIN))
 
     private fun open(on: FakeStyle?, vararg shown: RiderPin) {
@@ -87,7 +88,7 @@ class RiderPinsTest {
         pins = shown.toList()
         compose.setContent {
             SideEffect { compositions += 1 }
-            ShowRiderPins(style, tokens, 2f, pinStyle, glides) { pins }
+            ShowRiderPins(style, tokens, 2f, pinStyle, motion) { pins }
         }
         compose.waitForIdle()
     }
@@ -134,16 +135,51 @@ class RiderPinsTest {
     }
 
     @Test
-    fun aLongWayOrAMapThatRarelyMovesIsOneStep() {
+    fun aLongWayIsOneStep() {
         val map = FakeStyle()
         open(map, asha)
         compose.mainClock.autoAdvance = false
         assertEquals(400.0, meters(map.move(asha.north(400), ms = 64)), 0.1)
-        glides = false
-        Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(64)
-        assertEquals(500.0, meters(map.move(asha.north(500), ms = 64)), 0.1)
-        assertEquals(3, map.updates)
+        assertEquals(2, map.updates)
+    }
+
+    // Every update draws the whole map again.
+    @Test
+    fun aDimMapIsNotDrawnMoreOftenThanTheRiderChose() {
+        val map = FakeStyle()
+        open(map, asha)
+        compose.mainClock.autoAdvance = false
+        for ((chosen, most) in listOf(DimMapMotion.TEN_PER_SECOND to 2, DimMapMotion.ONCE_PER_SECOND to 1)) {
+            motion = chosen
+            map.move(asha, ms = 1_100)
+            val before = map.updates
+            // As in a large group, where somebody's position comes all the time.
+            for (step in 1..40) map.move(asha.north(step * 5), ms = 250)
+            assertTrue("$chosen: ${map.updates - before} in 10 s", map.updates - before in 10 * most - 1..10 * most + 1)
+            assertEquals("the newest", 200.0, meters(map.move(asha.north(200), ms = 1_100)), 0.1)
+        }
+    }
+
+    @Test
+    fun aMapThatNobodySeesIsLeftAlone() {
+        val map = FakeStyle()
+        motion = null
+        open(map, asha)
+        pins = listOf(asha.north(50))
+        compose.waitForIdle()
+        assertEquals(0, map.updates)
+        motion = DimMapMotion.SMOOTH
+        compose.waitForIdle()
+        assertEquals(50.0, meters(map.places[0].second), 0.1)
+    }
+
+    @Test
+    fun anAgeBesideADotIsNotCut() {
+        // With the tallest and the lowest letters of the ten languages.
+        for (age in listOf("2 \u092e\u093f\u0928\u091f", "2 \u0ba8\u0bbf\u0bae\u0bbf", "2 \u00c5g|")) {
+            val image = RiderPinBitmaps.draw(ravi.copy(age = age), RiderPinStyle(RiderLook.DOT), ThemeCatalog.DEFAULT_PHONE_DARK, 2f)
+            for (x in 0 until image.width) for (y in listOf(0, image.height - 1)) assertEquals("$age at $x, $y", 0, image.getPixel(x, y) ushr 24)
+        }
     }
 
     @Test
@@ -259,7 +295,7 @@ class RiderPinsTest {
             val place = (RiderPinBitmaps.placeDp(look) * density).toInt()
             fun isDrawn(x: Int, y: Int) = image.getPixel(place + x, image.height - place + y) ushr 24 != 0
             // As far to each side, so the place is the middle.
-            val reach = place - 2 * density
+            val reach = if (look == RiderLook.DOT) 5 * density else place - 2 * density
             for ((x, y) in listOf(reach to 0, -reach to 0, 0 to reach, 0 to -reach)) if (!pin.isOld) assertTrue("$look $x, $y", isDrawn(x, y))
             assertTrue("$look", isDrawn(0, place / 2))
         }

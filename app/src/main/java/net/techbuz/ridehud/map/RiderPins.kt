@@ -19,10 +19,13 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
+import net.techbuz.ridehud.data.settings.DimMapMotion
 import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -78,18 +81,18 @@ internal class StylePins(private val style: Style) : PinCanvas {
 }
 
 // Reads [pins] in a flow and not in the composition, so a rider who moves changes one source of the map and draws nothing else again.
+// Every change draws the whole map, so in the dim view [motion] also counts for the pins. Null while nobody can see the map.
 @Composable
-internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, style: RiderPinStyle = RiderPinStyle(), glides: Boolean = true, pins: () -> List<RiderPin>) {
+internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Float, style: RiderPinStyle = RiderPinStyle(), motion: DimMapMotion? = DimMapMotion.SMOOTH, pins: () -> List<RiderPin>) {
     val latest by rememberUpdatedState(pins)
-    val mayGlide by rememberUpdatedState(glides)
     val drawn = remember(canvas) { mutableSetOf<String>() }
-    LaunchedEffect(canvas, tokens.hudAccent, tokens.background, style) {
-        if (canvas == null) return@LaunchedEffect
+    LaunchedEffect(canvas, tokens.hudAccent, tokens.background, style, motion) {
+        if (canvas == null || motion == null) return@LaunchedEffect
         // For new colours and another look every image is drawn again, over the one with the same name.
         var isNew = true
         var places = emptyMap<Int, GeoPoint>()
-        snapshotFlow { latest() }.collectLatest { shown ->
-            if (!canvas.isReady) return@collectLatest
+        suspend fun show(shown: List<RiderPin>) {
+            if (!canvas.isReady) return
             val looks = shown.associateBy { RiderPinBitmaps.image(it, style.look) }
             if (isNew) {
                 canvas.anchor(RiderPinBitmaps.placeDp(style.look))
@@ -104,19 +107,34 @@ internal fun ShowRiderPins(canvas: PinCanvas?, tokens: ThemeTokens, density: Flo
                 places = now.associate { it.rider to it.point }
                 canvas.show(FeatureCollection.fromFeatures(now.map { feature(it, style.look) }), isUnderRoute = style.look == RiderLook.PIN && now.isNotEmpty())
             }
-            val steps = if (mayGlide && shown.any { it.glidesFrom(from[it.rider]) }) GLIDE_STEPS else 1
+            val steps = if (motion == DimMapMotion.SMOOTH && shown.any { it.glidesFrom(from[it.rider]) }) GLIDE_STEPS else 1
             showAt(1.0 / steps)
             // Only after the source stopped using them. An age changes every minute, so they would pile up on a long ride.
             (drawn - looks.keys).forEach(canvas::remove)
             drawn.retainAll(looks.keys)
             for (step in 2..steps) {
                 delay(GroupRideRules.GLIDE_MS / GLIDE_STEPS)
-                if (!canvas.isReady) return@collectLatest
+                if (!canvas.isReady) return
                 showAt(step.toDouble() / steps)
             }
         }
+        val changes = snapshotFlow { latest() }
+        when (motion) {
+            DimMapMotion.SMOOTH -> changes.collectLatest(::show)
+            DimMapMotion.TEN_PER_SECOND -> changes.showEvery(STEP_MS, ::show)
+            DimMapMotion.ONCE_PER_SECOND -> changes.showEvery(1_000, ::show)
+        }
     }
 }
+
+// Always the newest, and nothing in between.
+private suspend fun Flow<List<RiderPin>>.showEvery(ms: Long, show: suspend (List<RiderPin>) -> Unit) = conflate().collect {
+    show(it)
+    delay(ms)
+}
+
+// Between two of these a fast rider moves by less than the width of a disc, and the map, which has its own ten steps a second, draws only twice more.
+private const val STEP_MS = 500L
 
 // Ten times a second looks smooth at the size of a pin, and every time the map draws again.
 private const val GLIDE_STEPS = 10
@@ -144,6 +162,9 @@ internal object RiderPinBitmaps {
     const val RADIUS_DP = 14f
     private const val DOT_RADIUS_DP = 6f
     private const val RIM_DP = 2f
+
+    // Half the height of a dot's image, which has room for its age.
+    private const val DOT_HALF_DP = 11f
     private const val PLACE_RADIUS_DP = 3f
     private const val AGE_GAP_DP = 5f
     private const val AGE_SIZE_DP = 13f
@@ -152,7 +173,9 @@ internal object RiderPinBitmaps {
     fun image(pin: RiderPin, look: RiderLook): String =
         "${RideHudMapLayers.IMAGE_RIDER_PIN_PREFIX}${if (pin.isOld) "old" else "live"}-${if (look == RiderLook.COLORS) colorOf(pin.rider) else 0}-${pin.mark}-${pin.age.orEmpty()}"
 
-    fun placeDp(look: RiderLook): Float = if (look == RiderLook.PIN) PLACE_DP else radiusDp(look) + RIM_DP
+    fun placeDp(look: RiderLook): Float = if (look == RiderLook.PIN) PLACE_DP else halfDp(look)
+
+    private fun halfDp(look: RiderLook) = if (look == RiderLook.DOT) DOT_HALF_DP else RADIUS_DP + RIM_DP
 
     private fun radiusDp(look: RiderLook) = if (look == RiderLook.DOT) DOT_RADIUS_DP else RADIUS_DP
 
@@ -209,10 +232,10 @@ internal object RiderPinBitmaps {
         val disc = (placeDp(style.look) + if (hasStem) DISC_DP else 0f) * density
         val radius = radiusDp(style.look) * density
         val ageX = disc + radius + AGE_GAP_DP * density
-        val width = if (pin.age == null) disc + radius + RIM_DP * density else ageX + agePaint.measureText(pin.age) + 3f * density
-        val bitmap = createBitmap(ceil(width).toInt(), ceil(disc + radius + RIM_DP * density).toInt())
+        val middle = halfDp(style.look) * density
+        val width = if (pin.age == null) disc + middle else ageX + agePaint.measureText(pin.age) + 3f * density
+        val bitmap = createBitmap(ceil(width).toInt(), ceil(disc + middle).toInt())
         val canvas = Canvas(bitmap)
-        val middle = radius + RIM_DP * density
         if (hasStem) {
             val place = PLACE_DP * density
             val placeY = bitmap.height - place

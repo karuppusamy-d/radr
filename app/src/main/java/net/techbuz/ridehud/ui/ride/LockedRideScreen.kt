@@ -37,6 +37,7 @@ import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.data.group.RideSharing
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.domain.navigation.GeoPoint
+import net.techbuz.ridehud.domain.navigation.NavigationRoute
 import net.techbuz.ridehud.map.MapLibreHudView
 import net.techbuz.ridehud.map.RiderMarker
 import net.techbuz.ridehud.map.RiderPin
@@ -48,6 +49,9 @@ import net.techbuz.ridehud.ui.explore.NavBanner
 import net.techbuz.ridehud.ui.explore.fullyOfflineRegions
 import net.techbuz.ridehud.ui.group.SharingSign
 import kotlinx.coroutines.delay
+
+// Directions to another place, such as the meeting point, show nobody, as in the unlocked app.
+internal fun isGroupRoute(groupRouteId: String?, route: NavigationRoute?): Boolean = groupRouteId != null && route?.groupRouteId == groupRouteId
 
 // All a locked phone may show: this ride, without search, saved places, account or the destination's name.
 @Composable
@@ -104,8 +108,7 @@ fun LockedRideScreen(
     } else {
         spec
     }
-    // Directions to another place, such as the meeting point, show nobody, as in the unlocked app.
-    val isGroupRoute = groupRouteId != null && route?.groupRouteId == groupRouteId
+    val isGroupRoute = isGroupRoute(groupRouteId, route)
     val shownPins = if (isGroupRoute) riderPins else ({ emptyList() })
     val riderPinStyle = BatterySaverPolicy.riderPinStyle(batterySaverActive, batterySaverTone, settings.riderLook)
     val attribution = settings.basemap.attributionLabel(coverage.fullyOfflineRegions())

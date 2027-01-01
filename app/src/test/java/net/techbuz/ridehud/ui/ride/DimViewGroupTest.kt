@@ -14,9 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
+import net.techbuz.ridehud.core.protocol.RiderProfile
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeCatalog
+import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.data.settings.RiderLook
@@ -27,6 +29,7 @@ import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.map.RiderPinBitmaps
 import net.techbuz.ridehud.ui.group.GroupLine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -134,5 +137,15 @@ class DimViewGroupTest {
             compose.waitForIdle()
             assertEquals("$each, locked $isLocked", 1, signs())
         }
+    }
+
+    @Test
+    fun aboveTheLockScreenTheOthersAreOnlyOnTheWayOfTheGroup() {
+        val own = ReplayNavigationEngine.sampleRoute(RiderProfile.MOTORCYCLE)
+        assertTrue(isGroupRoute("group-1", own.copy(groupRouteId = "group-1")))
+        assertFalse("to the meeting point", isGroupRoute("group-1", own))
+        assertFalse(isGroupRoute("group-1", own.copy(groupRouteId = "group-2")))
+        assertFalse("in no group", isGroupRoute(null, own))
+        assertFalse(isGroupRoute("group-1", null))
     }
 }
