@@ -387,6 +387,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             isRound = isRound,
             modifier = Modifier.fillMaxSize(),
             riders = { riders.current.map { it.inScene(scene, state.ridersInColors) } },
+            hasStatus = status != null,
         )
         if (!isAmbient) {
             if (progress != null && state.freshness == FreshnessState.LIVE) {

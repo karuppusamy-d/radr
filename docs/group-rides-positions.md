@@ -173,10 +173,10 @@ The radar of a connected watch shows the others while the directions of the grou
 - **The same riders as on the map**, from the same `pins`: the initial, whether the place is old, and where the rider should be by now. No names and no ages go to the watch.
 - **With each tick, right after it**, so the radio wakes once for both: about once a second while riding and every 2.5 seconds while standing. All of them go each time, also when nobody has moved.
 - **Only as a message**, never as a data item, because those are stored on both devices. See [the protocol](specs/sidecar-protocol.md#46-riders-of-a-group-ridehudv1riders).
-- **Nobody stays by mistake.** When this rider leaves, ends the ride or takes the precise location away, the phone says that there is nobody. In case that gets lost, the watch draws everybody as old after 4 seconds without a message and removes them after 7.
+- **Nobody stays by mistake.** When this rider leaves, ends the ride or takes the precise location away, the phone says that there is nobody. In case that gets lost, the watch draws everybody as old after 5.5 seconds without a message, which is two lost ones in a row, and removes them after 7.
 - **The look is the one of the phone**, with one change: Pin is a disc on the road too, because a small screen has no room beside it. An old place is a dashed outline without its age.
-- **The edge shows who is not in the picture**, with a small tip that points to them: only the nearest one ahead and the nearest one behind, or it would be full of discs. Somebody whose place is under the words of the next turn or the speed counts as outside. A live rider comes before one with an old place. There is no distance, because a rider is never told that they are behind.
-- **Riders slide for as long as the map does**, so the screen is not drawn more often than without them.
+- **The edge shows who is not in the picture**, with a small tip that points to them: only the nearest one ahead and the nearest one behind, or it would be full of discs. Somebody whose place is under the words of the next turn, a status or the speed counts as outside. Nobody at the edge is under those words or the N either: the disc moves along the edge to the nearest free place, and its tip still points to the rider. A live rider comes before one with an old place. There is no distance, because a rider is never told that they are behind.
+- **Riders slide for as long as the map does**, so while this rider moves both mostly share their frames. While this rider stands, only riders who move make the screen draw.
 - **Not in always-on**, where Wear OS may draw only once a minute, and not in Turn-Only, which has no map.
 - A watch with an older version does not know the message and shows nobody.
 

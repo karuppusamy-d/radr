@@ -69,6 +69,8 @@ fun ChaseRadarCanvas(
     modifier: Modifier = Modifier,
     // Nobody in always-on, where a place would be old before the screen shows it.
     riders: () -> List<RadarRider> = { emptyList() },
+    // Words below the next turn hide a little more of the map.
+    hasStatus: Boolean = false,
 ) {
     val palette = remember(tokens) { RadarPalette(tokens) }
     val text = rememberTextMeasurer(cacheSize = MAX_MARKS)
@@ -79,7 +81,7 @@ fun ChaseRadarCanvas(
             drawAmbientRadar(scene, ChaseCamera.ambient(size.width, size.height, p.headingDeg, speedKmh), p, scratch)
         } else {
             val camera = ChaseCamera.create(size.width, size.height, p.headingDeg, speedKmh, style)
-            drawInteractiveRadar(scene, camera, p, palette, scratch, showBuildings, showHazards, dimmed, isRound, riders(), text)
+            drawInteractiveRadar(scene, camera, p, palette, scratch, showBuildings, showHazards, dimmed, isRound, riders(), hasStatus, text)
         }
     }
 }
@@ -116,6 +118,7 @@ internal fun DrawScope.drawInteractiveRadar(
     dimmed: Boolean,
     isRound: Boolean,
     riders: List<RadarRider> = emptyList(),
+    hasStatus: Boolean = false,
     text: TextMeasurer? = null,
 ) {
     drawRect(palette.background)
@@ -199,7 +202,7 @@ internal fun DrawScope.drawInteractiveRadar(
     )
     // Over the dark edge, which would hide who is far ahead, and under this rider's own arrow.
     if (text != null && riders.isNotEmpty()) {
-        drawRiders(RadarRiderLayout.place(riders, camera, pose, isRound), pose.headingDeg, palette.background, text, scratch.path)
+        drawRiders(RadarRiderLayout.place(riders, camera, pose, isRound, hasStatus), pose.headingDeg, palette.background, text, scratch.path)
     }
     drawRiderChevron(Offset(camera.pivotX, camera.pivotY), size.width / PROTOTYPE_VIEWPORT, palette.accent, filled = true)
     if (dimmed) drawRect(Black.copy(alpha = 0.35f))

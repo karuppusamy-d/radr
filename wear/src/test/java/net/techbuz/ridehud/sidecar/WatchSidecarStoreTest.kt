@@ -959,7 +959,10 @@ class WatchSidecarStoreTest {
         assertEquals("late, and of another ride", listOf("J", "A"), marks())
 
         // Ticks go on, so only their own age says that they are old.
-        nowMs += 4_500
+        nowMs += 2 * SidecarConstants.HEARTBEAT_INTERVAL_MS + 200
+        store.evaluateFreshness()
+        assertFalse("one message was lost", store.uiState.value.riders.any { it.isOld })
+        nowMs += 800
         store.onNavTick(riding("s-1", 2), fromLiveMessage = true)
         assertTrue(store.uiState.value.riders.all { it.isOld && it.headingDeg == null })
         store.onRiders(riders("s-1", 3, "J", "A"))

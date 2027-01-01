@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -21,8 +22,8 @@ class RadarRidersTest {
         return RadarRider((right * cos(rad) + ahead * sin(rad)).toFloat(), (ahead * cos(rad) - right * sin(rad)).toFloat(), name, isOld = isOld)
     }
 
-    private fun place(style: WatchHudStyle, vararg riders: RadarRider, heading: Float = 0f, isRound: Boolean = true) =
-        RadarRiderLayout.place(riders.toList(), ChaseCamera.create(size, size, heading, 40, style), RadarPose(0f, 0f, heading), isRound)
+    private fun place(style: WatchHudStyle, vararg riders: RadarRider, heading: Float = 0f, isRound: Boolean = true, hasStatus: Boolean = false) =
+        RadarRiderLayout.place(riders.toList(), ChaseCamera.create(size, size, heading, 40, style), RadarPose(0f, 0f, heading), isRound, hasStatus)
 
     private fun List<PlacedRider>.of(name: String) = singleOrNull { it.rider.mark == name }
 
@@ -59,14 +60,18 @@ class RadarRidersTest {
     // The words of the next turn are where somebody 150 m ahead would be.
     @Test
     fun nobodyIsUnderTheWords() {
-        for (style in styles) for (isRound in listOf(true, false)) for (ahead in -400..600 step 10) for (right in -300..300 step 20) {
-            val placed = place(style, rider("A", right, ahead), isRound = isRound).single()
+        for (style in styles) for (isRound in listOf(true, false)) for (hasStatus in listOf(true, false)) for (heading in listOf(0f, 50f, 180f)) for (ahead in -600..600 step 20) for (right in -600..600 step 20) {
+            val placed = place(style, rider("A", right, ahead, heading), heading = heading, isRound = isRound, hasStatus = hasStatus).single()
             val (x, y) = placed.x / size to placed.y / size
             val disc = 0.044f
             val dx = abs(x - 0.5f)
-            val what = "$style $isRound $right $ahead at $x $y"
+            val what = "$style $isRound $hasStatus $heading $right $ahead at $x $y"
             assertTrue(what, if (isRound) hypot(dx, y - 0.5f) <= 0.5f - disc + 0.001f else maxOf(dx, abs(y - 0.5f)) <= 0.5f - disc + 0.001f)
-            if (placed.outDeg == null) assertTrue(what, !(y < 0.3f && dx < 0.37f) && !(y > 0.78f && dx < 0.3f))
+            // How far into the words the disc reaches, which are at their widest.
+            val room = if (placed.outDeg == null) 0.02f else 0.041f
+            fun isClear(top: Float, bottom: Float, half: Float) = hypot((dx - half).coerceAtLeast(0f), maxOf(top - y, y - bottom, 0f)) >= room
+            assertTrue(what, isClear(0.12f, if (hasStatus) 0.41f else 0.3f, 0.37f) && isClear(0.78f, 0.88f, 0.3f))
+            placed.outDeg?.let { assertEquals(what, 0.0, Math.IEEEremainder(it - Math.toDegrees(atan2(right.toDouble(), ahead.toDouble())), 360.0), 0.5) }
         }
     }
 
@@ -77,7 +82,7 @@ class RadarRidersTest {
             val placed = place(WatchHudStyle.CHASE_RADAR_2D, rider("A", (900 * sin(rad)).toInt(), (900 * cos(rad)).toInt(), heading.toFloat()), heading = heading.toFloat(), isRound = isRound).single()
             assertNotNull(placed.outDeg)
             val (x, y) = RadarHudMath.northPipCenter(heading.toFloat(), size, isRound)
-            assertTrue("$isRound $heading $toward", hypot(placed.x - x, placed.y - y) >= (0.044f + 0.032f) * size)
+            assertTrue("$isRound $heading $toward", hypot(placed.x - x, placed.y - y) >= (0.042f + 0.032f) * size - 0.01f)
         }
     }
 

@@ -33,50 +33,52 @@ data class RadarRider(val x: Float, val y: Float, val mark: String?, val color: 
 internal class PlacedRider(val rider: RadarRider, val x: Float, val y: Float, val outDeg: Float?)
 
 internal object RadarRiderLayout {
-    // Of the screen width. A disc here stays between the bar around the edge and the pills.
-    const val RING = 0.42f
+    // All of the screen width. A disc on the ring stays between the bar around the edge and the pills.
+    const val RING = 0.43f
+    const val DISC = 0.042f
+    private const val PIP = 0.032f
 
-    // Where the pills with the next turn and the speed hide the map.
-    private const val TURN_PILL_BOTTOM = 0.30f
-    private const val TURN_PILL_HALF_WIDTH = 0.37f
-    private const val SPEED_PILL_TOP = 0.78f
-    private const val SPEED_PILL_HALF_WIDTH = 0.30f
+    // The pills with the next turn and the speed at their widest, and the one with a status below the turn.
+    private val TURN_PILL = Pill(0.12f, 0.30f, 0.37f)
+    private val STATUS_PILL = Pill(0.30f, 0.41f, 0.37f)
+    private val SPEED_PILL = Pill(0.78f, 0.88f, 0.30f)
 
-    // Keeps a disc on the edge clear of the N.
-    private const val PIP_GAP_RAD = 0.2f
+    private class Pill(val top: Float, val bottom: Float, val halfWidth: Float) {
+        // [x] counts from the middle of the screen.
+        fun isNear(x: Float, y: Float, gap: Float) = hypot((abs(x) - halfWidth).coerceAtLeast(0f), maxOf(top - y, y - bottom, 0f)) < gap
+    }
 
     // Who is in the picture stands at their place. Of the others only the nearest one ahead and the nearest one behind are at the edge, or it would be full of discs. The last one is drawn on top.
-    fun place(riders: List<RadarRider>, camera: ChaseCamera, pose: RadarPose, isRound: Boolean): List<PlacedRider> {
+    fun place(riders: List<RadarRider>, camera: ChaseCamera, pose: RadarPose, isRound: Boolean, hasStatus: Boolean = false): List<PlacedRider> {
+        val pills = listOfNotNull(TURN_PILL, STATUS_PILL.takeIf { hasStatus }, SPEED_PILL)
         val out = FloatArray(2)
         val (inside, outside) = riders.sortedWith(compareBy({ !it.isOld }, { -it.metersFrom(pose) })).map { rider ->
             camera.project(rider.x - pose.x, rider.y - pose.y, 0f, out)
             PlacedRider(rider, out[0], out[1], outDeg = null)
-        }.partition { isInPicture(it.x / camera.widthPx, it.y / camera.heightPx, isRound) }
+        }.partition { isInPicture(it.x / camera.widthPx - 0.5f, it.y / camera.heightPx, pills, isRound) }
         val (ahead, behind) = outside.map { it.rider }.partition { abs(it.bearingFrom(pose)) <= PI / 2 }
-        return listOfNotNull(behind.lastOrNull(), ahead.lastOrNull()).map { atEdge(it, camera, pose, isRound) } + inside
+        return listOfNotNull(behind.lastOrNull(), ahead.lastOrNull()).map { atEdge(it, camera, pose, pills, isRound) } + inside
     }
 
-    private fun isInPicture(x: Float, y: Float, isRound: Boolean): Boolean {
-        val dx = abs(x - 0.5f)
-        val isOnScreen = if (isRound) hypot(dx, y - 0.5f) <= RING else dx <= RING && abs(y - 0.5f) <= RING
-        val isCovered = (y < TURN_PILL_BOTTOM && dx < TURN_PILL_HALF_WIDTH) || (y > SPEED_PILL_TOP && dx < SPEED_PILL_HALF_WIDTH)
-        return isOnScreen && !isCovered
+    // A disc may be half under a pill. Nobody is between the turn and the top, where the N can be.
+    private fun isInPicture(x: Float, y: Float, pills: List<Pill>, isRound: Boolean): Boolean {
+        val isOnScreen = if (isRound) hypot(x, y - 0.5f) <= RING else abs(x) <= RING && abs(y - 0.5f) <= RING
+        return isOnScreen && y > TURN_PILL.top && pills.none { it.isNear(x, y, DISC / 2) }
     }
 
-    private fun atEdge(rider: RadarRider, camera: ChaseCamera, pose: RadarPose, isRound: Boolean): PlacedRider {
+    // On the ring in the direction of the rider, or as near to it as the pills and the N leave room.
+    private fun atEdge(rider: RadarRider, camera: ChaseCamera, pose: RadarPose, pills: List<Pill>, isRound: Boolean): PlacedRider {
         val size = camera.widthPx
         val bearing = rider.bearingFrom(pose)
-        val (x, y) = ring(0f, camera.pivotY / size - 0.5f, sin(bearing), -cos(bearing), isRound)
+        val wanted = ring(0f, camera.pivotY / size - 0.5f, sin(bearing), -cos(bearing), isRound)
         val (pipX, pipY) = RadarHudMath.northPipCenter(pose.headingDeg, size, isRound)
-        val pip = atan2(pipY / size - 0.5f, pipX / size - 0.5f)
-        val offPip = turn(atan2(y, x) - pip)
-        val (freeX, freeY) = if (abs(offPip) >= PIP_GAP_RAD) {
-            x to y
-        } else {
-            val free = pip + if (offPip < 0) -PIP_GAP_RAD else PIP_GAP_RAD
-            ring(0f, 0f, cos(free), sin(free), isRound)
-        }
-        return PlacedRider(rider, (0.5f + freeX) * size, (0.5f + freeY) * size, outDeg = Math.toDegrees(bearing.toDouble()).toFloat())
+        fun isFree(x: Float, y: Float) = hypot(0.5f + x - pipX / size, 0.5f + y - pipY / size) >= DISC + PIP && pills.none { it.isNear(x, 0.5f + y, DISC) }
+        val angle = atan2(wanted.second, wanted.first)
+        val (x, y) = (sequenceOf(wanted) + (1..180).asSequence().flatMap { step -> listOf(step, -step) }.map { step ->
+            val turned = angle + Math.toRadians(step.toDouble()).toFloat()
+            ring(0f, 0f, cos(turned), sin(turned), isRound)
+        }).firstOrNull { isFree(it.first, it.second) } ?: wanted
+        return PlacedRider(rider, (0.5f + x) * size, (0.5f + y) * size, outDeg = Math.toDegrees(bearing.toDouble()).toFloat())
     }
 
     // Where a line from [fromX], [fromY] meets the ring, all measured from the middle of the screen.

@@ -41,6 +41,7 @@ internal class WatchNodeCache(
     private val monotonicClockMs: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     private var cachedNodeId: String? = null
+    private var lastNodeId: String? = null
     private var cachedAtMs: Long = Long.MIN_VALUE
 
     @Synchronized
@@ -54,14 +55,20 @@ internal class WatchNodeCache(
         return nodeId
     }
 
+    // Also an entry that is due to be looked up again, for a message that is worth trying.
+    @Synchronized
+    fun lastKnown(): String? = lastNodeId
+
     @Synchronized
     fun put(nodeId: String) {
         cachedNodeId = nodeId
+        lastNodeId = nodeId
         cachedAtMs = monotonicClockMs()
     }
 
     @Synchronized
     fun invalidate(nodeId: String? = null) {
+        if (nodeId == null || lastNodeId == nodeId) lastNodeId = null
         if (nodeId == null || cachedNodeId == nodeId) {
             cachedNodeId = null
             cachedAtMs = Long.MIN_VALUE
@@ -256,8 +263,8 @@ class WearablePhoneSidecarTransport(
     )
     private val ridersDispatcher = LatestNavTickDispatcher<RidersPayload>(
         scope = transportScope,
-        // The tick just before has looked for the watch. Without one there is nobody to send to.
-        resolveNode = { nodeCache.getIfFresh() },
+        // The ticks look for the watch. This does not wait for that, or the riders would be lost each time it is due.
+        resolveNode = { nodeCache.lastKnown() },
         invalidateNode = { nodeCache.invalidate(it) },
         submitSend = { nodeId, riders -> submitMessage(nodeId, SidecarPaths.RIDERS, SidecarJson.encodeToBytes(riders)) },
         onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.RIDERS}", it) },

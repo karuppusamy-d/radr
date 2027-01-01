@@ -180,7 +180,7 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 - `sid`, `seq`: The session of the ticks, and a count of its own. The watch ignores another session and a `seq` that is not higher than the last one. After a lost message the next tick brings everybody again, so `REQUEST_SYNC` does not carry them.
 - `r`: All the others with a known place, at most 19. An empty list takes them off the watch, and is sent once.
 - `n`: The number of the rider in the ride, which tells them apart. `m`: An initial, never a name; absent for a dot. `hdg`: Only when the rider chose the look with a direction. `old`: The place is old. `col`: One color for each rider, by `n`.
-- The watch draws everybody as old after 4 seconds without a message (`RIDERS_OLD_MS`) and removes them after 7 (`RIDERS_GONE_MS`), also while ticks still come.
+- The watch draws everybody as old after 5.5 seconds without a message (`RIDERS_OLD_MS`) and removes them after 7 (`RIDERS_GONE_MS`), also while ticks still come.
 - Neither side writes a place to a log: the payloads print only their name, and the watch leaves out the error of a message that it cannot read.
 
 ## 5. Heartbeat, Freshness, and Failure State Machine

@@ -16,7 +16,7 @@ import net.techbuz.ridehud.core.protocol.LocalMetricProjection
 import net.techbuz.ridehud.core.protocol.WatchRider
 import kotlin.math.hypot
 
-// Slides the other riders as long as this rider's own pose slides, so that the screen is drawn no more often than without them.
+// Slides the other riders as long as this rider's own pose slides, so that both mostly share their frames.
 internal class RiderGlide {
     private class Slide(val from: Map<Int, WatchRider>, val to: List<WatchRider>, val progress: Float)
 

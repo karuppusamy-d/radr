@@ -421,6 +421,8 @@ class WatchSidecarStore(
         val current = _uiState.value
         val ageMs = nowMs - lastRidersElapsedMs
         val last = lastRiders?.takeIf { it.sessionId == current.activeSessionId && current.sessionState.isActiveSession() && ageMs <= SidecarConstants.RIDERS_GONE_MS }
+        // Only the count is still needed then, and no place is kept.
+        if (last == null) lastRiders = lastRiders?.copy(riders = emptyList())
         val riders = last?.riders.orEmpty().let { all -> if (ageMs > SidecarConstants.RIDERS_OLD_MS) all.map { it.copy(isOld = true, headingDeg = null) } else all }
         _uiState.value = current.copy(riders = riders, ridersInColors = last?.inColors == true)
     }

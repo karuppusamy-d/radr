@@ -451,4 +451,23 @@ class NavigationWakeLockAndTransportTest {
         assertFalse(halfSecond.waitForAccurateLocation)
         assertEquals(0f, halfSecond.minUpdateDistanceMeters)
     }
+
+    // The ticks look the watch up again every 30 seconds, and what goes right behind one must not wait for that or get lost.
+    @Test
+    fun theLastKnownWatchStaysUntilItFails() {
+        var nowMs = 0L
+        val cache = WatchNodeCache(ttlMs = 30_000L, monotonicClockMs = { nowMs })
+        assertNull(cache.lastKnown())
+        cache.put("node-1")
+        nowMs = 40_000L
+        assertNull(cache.getIfFresh())
+        assertEquals("node-1", cache.lastKnown())
+        cache.invalidate("node-other")
+        assertEquals("node-1", cache.lastKnown())
+        cache.invalidate("node-1")
+        assertNull(cache.lastKnown())
+        cache.put("node-2")
+        cache.invalidate()
+        assertNull(cache.lastKnown())
+    }
 }
