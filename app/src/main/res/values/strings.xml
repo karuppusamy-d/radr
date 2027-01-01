@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Radr</string>
+    <string name="app_name" translatable="false">RideHud</string>
     <string name="language_system_default">System default</string>
 
     <!-- Bottom navigation tabs -->
@@ -44,9 +44,9 @@
         <item quantity="other">%1$d lists</item>
     </plurals>
     <string name="app_scope_saved_detail">%1$s in %2$s</string>
-    <string name="app_account_default_name">Radr rider</string>
+    <string name="app_account_default_name">RideHud rider</string>
     <string name="app_account_guest_title">Guest Mode</string>
-    <string name="app_account_signed_out_title">Sign in to Radr</string>
+    <string name="app_account_signed_out_title">Sign in to RideHud</string>
     <string name="app_account_guest_subtitle">Local-first offline riding. Sign in anytime for sync.</string>
     <string name="app_account_signed_out_subtitle">Optional Firebase account for cloud sync &amp; Pro receipts</string>
 
@@ -94,13 +94,13 @@
     <string name="lib_gpx_no_places">That GPX file has no places in it.</string>
     <string name="lib_gpx_exported">Exported %1$s as GPX</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$s is ready to use offline.</string>
     <string name="vm_could_not_open_place">Could not open %1$s. %2$s</string>
     <string name="vm_could_not_add_stop">Could not add %1$s. %2$s</string>
     <string name="vm_new_place">the new place</string>
     <string name="vm_kept_ride">You set off, so your ride goes on.</string>
-    <string name="vm_still_adding_stop">Radr is still adding your last stop. Try again in a moment.</string>
+    <string name="vm_still_adding_stop">RideHud is still adding your last stop. Try again in a moment.</string>
     <string name="vm_finding_route_keep_ride">Finding a route to %1$s. Your ride goes on until then.</string>
     <string name="vm_no_route_keep_ride">No route found to %1$s. Your ride goes on.</string>
     <string name="vm_search_online_fallback">%1$s Showing installed maps only.</string>

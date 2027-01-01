@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.radr.core.hud"
+    namespace = "net.techbuz.ridehud.core.hud"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

@@ -14,7 +14,7 @@
     <string name="common_off">Off</string>
     <string name="common_all">All</string>
     <string name="common_more_options">More options</string>
-    <string name="brand_radr_pro" translatable="false">Radr Pro</string>
+    <string name="brand_ridehud_pro" translatable="false">RideHud Pro</string>
     <string name="badge_pro" translatable="false">PRO</string>
     <string name="unit_km" translatable="false">km</string>
     <string name="unit_mi" translatable="false">mi</string>
@@ -82,6 +82,9 @@
     <string name="dim_map_motion_smooth">Smooth</string>
     <string name="dim_map_motion_10ps">10 a second</string>
     <string name="dim_map_motion_1ps">Once a second</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Saved Pins &amp; Routes</string>
     <string name="sync_scope_themes_layers">Custom Themes &amp; Map Layers</string>
@@ -161,7 +164,7 @@
     <string name="settings_safety_notice_title">Rider Safety Notice</string>
     <string name="settings_safety_notice_subtitle">Review hands-free operating terms</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar &amp; privacy</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">Routing Profile</string>
     <string name="settings_profile_motorcycle_title">Motorcycle</string>
@@ -173,28 +176,45 @@
     <string name="settings_selection_use">Use</string>
     <string name="settings_nav_section_units_audio">Units, Audio &amp; Safety</string>
     <string name="settings_distance_units_title">Distance Units</string>
-    <string name="settings_distance_units_subtitle">Synced live to the watch via /radr/v1/settings</string>
+    <string name="settings_distance_units_subtitle">Synced live to the watch via /ridehud/v1/settings</string>
     <string name="settings_tts_title">Helmet Voice TTS</string>
     <string name="settings_tts_subtitle">Transient audio ducking for Bluetooth helmet intercoms</string>
+    <string name="settings_audio_test_title">Test helmet audio</string>
+    <string name="settings_audio_test_idle">Plays one sample direction before you ride</string>
+    <string name="settings_audio_test_playing">Playing a sample direction...</string>
+    <string name="settings_audio_test_played">Sample played. Heard nothing? Check the volume and the helmet connection.</string>
+    <string name="settings_audio_test_played_english">Sample played in English, because your speech engine has no voice for the app language.</string>
+    <string name="settings_audio_test_unavailable">No working speech engine was found, so directions cannot be spoken. Set one up in the text-to-speech settings of your phone.</string>
+    <string name="settings_audio_test_play">Play</string>
+    <string name="settings_audio_test_parked_only">Test helmet audio while parked, without a ride running.</string>
     <string name="settings_motion_lockout_title">Lock Controls While Riding</string>
     <string name="settings_motion_lockout_subtitle">Lock search, places and map edits during navigation at 8 km/h or more; passengers can unlock for the ride</string>
     <string name="settings_nav_section_screen">Screen During Rides</string>
     <string name="settings_keep_screen_on_title">Keep Screen On</string>
     <string name="settings_keep_screen_on_subtitle">Stops the phone sleeping during a ride; uses more battery</string>
     <string name="settings_ride_lock_screen_title">Show Ride on Lock Screen</string>
-    <string name="settings_ride_lock_screen_subtitle">Anyone holding the phone can see your route or end the ride.</string>
+    <string name="settings_ride_lock_screen_subtitle">Anyone holding the phone can see your route and where your group is, or end the ride.</string>
     <string name="settings_battery_saver_title">Battery Saver Ride View</string>
     <string name="settings_battery_saver_subtitle">Dims to pure black when idle during a ride and brightens before turns. Tap anywhere to return. Best on OLED screens.</string>
     <string name="settings_battery_saver_delay_label">Auto-dim delay</string>
     <string name="settings_battery_saver_layout_label">Dimmed layout</string>
     <string name="settings_dim_map_motion_label">Map movement between turns</string>
     <string name="settings_dim_map_motion_note">Fewer updates use less battery. The map always moves smoothly near a turn.</string>
+    <string name="settings_rider_look_title">Riders on the map</string>
+    <string name="settings_rider_look_note">You also see them above the lock screen and in the dim view. The dimmed layout \"%1$s\" has no map, so it shows no riders.</string>
+    <string name="rider_look_on_road">On the road</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Direction</string>
+    <string name="rider_look_colors">Colors</string>
+    <string name="rider_look_dot">Dot</string>
+    <string name="settings_position_rate_title">How often your position is sent</string>
+    <string name="settings_position_rate_note">Changes how smoothly the others see you move, not how you see them. Less often uses less data and battery. While you stand still, it is every 30 seconds.</string>
 
     <string name="settings_watch_disconnected">No watch connected</string>
     <string name="settings_watch_checking_long">Checking watch\u2026</string>
     <string name="settings_watch_status_confirmed">Connected via Wearable Data Layer v1 (bidirectional prefs)</string>
-    <string name="settings_watch_status_paired">Paired; open Radr on the watch if the HUD stays idle</string>
-    <string name="settings_watch_status_install">Install Radr on a paired Wear OS watch and keep Bluetooth on</string>
+    <string name="settings_watch_status_paired">Paired; open RideHud on the watch if the HUD stays idle</string>
+    <string name="settings_watch_status_install">Install RideHud on a paired Wear OS watch and keep Bluetooth on</string>
     <string name="settings_watch_section_free_roam">Watch Free-Roam Minimap</string>
     <string name="settings_watch_free_roam_title">Show Map Without Navigation</string>
     <string name="settings_watch_free_roam_subtitle">Streams live heading-up road minimap to the watch while idle (runs phone GPS service; uses extra battery)</string>
@@ -253,17 +273,26 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">Active Tile Server: %1$s</string>
     <string name="attribution_privacy_title">Privacy Commitment</string>
-    <string name="attribution_privacy_body_1">Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; Radr never requests background location.</string>
+    <string name="attribution_privacy_body_1">Zero third-party analytics or crash-reporting SDKs. Offline navigation and the watch sidecar run entirely on your devices without an account. Location is only used while the app is open or when a ride or Watch Free-Roam session is active in the foreground service; RideHud never requests background location.</string>
     <string name="attribution_privacy_body_2">Outside your downloaded regions, map tiles load from OpenFreeMap. It can see your IP address and the map area on screen. Map tiles that lie fully inside a downloaded region are never requested.</string>
+    <string name="privacy_policy">Privacy policy</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Back to Account</string>
     <string name="account_back_to_sign_in">Back to Sign In</string>
-    <string name="account_default_rider_name">Radr rider</string>
+    <string name="account_default_rider_name">RideHud rider</string>
     <string name="account_badge_synced_time">Synced: %1$s</string>
     <string name="account_sync_now">Sync Now</string>
     <string name="account_sync">Sync</string>
     <string name="account_sign_out">Sign Out</string>
+    <string name="account_delete_title">Delete account</string>
+    <string name="account_delete_subtitle">Removes your account and its online data</string>
+    <string name="account_delete_heading">Delete your account?</string>
+    <string name="account_delete_body">This deletes the account %1$s and the online data kept for it. It cannot be undone.</string>
+    <string name="account_delete_local">Maps, saved places, trips and rides stay on this phone, and RideHud keeps working without an account. You leave a group ride you are in.</string>
+    <string name="account_delete_purchases">If you have a subscription, cancel it in Google Play first. Purchases stay with the deleted account and cannot be moved to a new one.</string>
+    <string name="account_delete_confirm">To confirm that it is you, sign in once more.</string>
+    <string name="account_delete_google">Confirm with Google and delete</string>
     <string name="account_session_ended">Your online sign-in has ended. Sign in again to use online search, online routes and map downloads. Everything on this phone still works.</string>
     <string name="account_section_sync_controls">Sync Controls</string>
     <string name="account_auto_sync_title">Auto-Sync on Wi-Fi / 5G</string>
@@ -274,12 +303,12 @@
     <string name="account_continue_as_guest">Continue as Guest</string>
     <string name="auth_skip_for_now">Skip for now</string>
     <string name="auth_badge_offline_first">OFFLINE-FIRST RIDER HUD</string>
-    <string name="auth_welcome_title">Welcome to Radr</string>
+    <string name="auth_welcome_title">Welcome to RideHud</string>
     <string name="auth_welcome_subtitle">Offline navigation for motorcycles and bikes with a high-contrast Wear OS sidecar HUD.</string>
     <string name="auth_guest_note">The map, saved places and Watch HUD work without an account. Downloading a region needs one.</string>
     <string name="auth_or_with_email">or with email</string>
     <string name="auth_verify_title">Verify your email</string>
-    <string name="auth_verify_body">Open the verification link in your inbox (or tap it to return straight to Radr). Your account stays locked until your email is verified.</string>
+    <string name="auth_verify_body">Open the verification link in your inbox (or tap it to return straight to RideHud). Your account stays locked until your email is verified.</string>
     <string name="auth_checking">Checking\u2026</string>
     <string name="auth_ive_verified">I\'ve verified my email</string>
     <string name="auth_resend_email">Resend email</string>
@@ -292,15 +321,15 @@
     <string name="auth_reset_set_new_title">Set new password</string>
     <string name="auth_reset_title">Reset your password</string>
     <string name="auth_reset_verified_for">Verified reset for %1$s</string>
-    <string name="auth_reset_complete_in_app">Complete the reset directly inside Radr</string>
-    <string name="auth_reset_email_hint">We\'ll email a reset link you can open right back in Radr</string>
+    <string name="auth_reset_complete_in_app">Complete the reset directly inside RideHud</string>
+    <string name="auth_reset_email_hint">We\'ll email a reset link you can open right back in RideHud</string>
     <string name="auth_email_label">Email address</string>
     <string name="auth_email_placeholder" translatable="false">rider@example.com</string>
     <string name="auth_sending">Sending\u2026</string>
     <string name="auth_send_reset_email">Send reset email</string>
     <string name="auth_have_reset_code">I have a reset link/code</string>
     <string name="auth_reset_code_label">Reset link or code from email</string>
-    <string name="auth_reset_code_placeholder">Open link in Radr or paste here</string>
+    <string name="auth_reset_code_placeholder">Open link in RideHud or paste here</string>
     <string name="auth_check">Check</string>
     <string name="auth_new_password_label">New password</string>
     <string name="auth_password_min_length">At least 6 characters</string>
@@ -326,12 +355,12 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Off. We won\'t ask when you have no offline map</string>
     <string name="offline_suggest_next_reminder">Next reminder %1$s</string>
-    <string name="offline_suggest_ask">Ask when you have no offline map where you are</string>
-    <string name="offline_compare_pro_plans">Compare Radr Pro plans</string>
+    <string name="offline_suggest_ask">Ask when you have no offline map where you are or on your route</string>
+    <string name="offline_compare_pro_plans">Compare RideHud Pro plans</string>
     <string name="offline_section_active_downloads">Active Downloads</string>
     <string name="offline_section_downloaded_regions">Downloaded Regions</string>
-    <string name="offline_downloaded_hint">Radr uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.</string>
-    <string name="offline_empty_state">Nothing downloaded yet, so Radr uses the online map. Download a region below to ride without signal.</string>
+    <string name="offline_downloaded_hint">RideHud uses all of these together. Anywhere else, the map comes from OpenFreeMap when you have signal.</string>
+    <string name="offline_empty_state">Nothing downloaded yet, so RideHud uses the online map. Download a region below to ride without signal.</string>
     <string name="offline_badge_pro_update">Pro Update</string>
     <string name="offline_delete_cd">Delete %1$s</string>
     <string name="offline_import_button">Import .pmtiles Region</string>
@@ -342,7 +371,7 @@
     <string name="offline_storage_title">Offline Storage</string>
     <string name="offline_storage_used_and_free">%1$s used, %2$s free</string>
     <string name="offline_storage_used">%1$s used</string>
-    <string name="offline_quota_unlimited">Radr Pro: Unlimited regional packs</string>
+    <string name="offline_quota_unlimited">RideHud Pro: Unlimited regional packs</string>
     <string name="offline_quota_free">Free plan: %1$d / %2$d regional packs</string>
     <string name="offline_badge_monthly_updates">Monthly Updates</string>
     <string name="offline_badge_quarterly_updates">Quarterly Updates</string>
@@ -438,17 +467,17 @@
         <item quantity="one">You have %1$d saved theme</item>
         <item quantity="other">You have %1$d saved themes</item>
     </plurals>
-    <string name="studio_max_themes_body">That is the most Radr keeps. Delete one you no longer use, or edit one of them instead.</string>
+    <string name="studio_max_themes_body">That is the most RideHud keeps. Delete one you no longer use, or edit one of them instead.</string>
     <string name="studio_back_to_themes">Back to themes</string>
-    <string name="studio_upgrade_title_support">Support Radr Pro</string>
-    <string name="studio_upgrade_body">Making your own colors for the phone map and the watch is part of Radr Pro. Picking any ready-made theme is always free.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro includes:</string>
+    <string name="studio_upgrade_title_support">Support RideHud Pro</string>
+    <string name="studio_upgrade_body">Making your own colors for the phone map and the watch is part of RideHud Pro. Picking any ready-made theme is always free.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro includes:</string>
     <string name="studio_upgrade_bullet_packs">- Unlimited offline regional packs &amp; monthly updates</string>
     <string name="studio_upgrade_bullet_studio">- Full Phone &amp; Watch Theme Studio with custom presets</string>
     <string name="studio_upgrade_bullet_funding">- Funds open-source map hosting &amp; offline routing builds</string>
     <string name="studio_upgrade_no_store">This build has no store. You can use Theme Studio for free.</string>
     <string name="studio_upgrade_honor_note">We believe every rider deserves a safe, readable HUD. Upgrade if you can, or continue without upgrading.</string>
-    <string name="studio_upgrade_cta">Upgrade to Radr Pro</string>
+    <string name="studio_upgrade_cta">Upgrade to RideHud Pro</string>
     <string name="studio_upgrade_continue">Continue without upgrading</string>
 
     <string name="studio_shown_on_radar">Shown on the radar</string>
@@ -482,8 +511,8 @@
     <string name="studio_theme_name_label">Theme name</string>
     <string name="studio_save_replaces_existing">You have a theme with this name. Saving replaces it.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">You have %1$d saved theme, the most Radr keeps. Use an existing name to replace one.</item>
-        <item quantity="other">You have %1$d saved themes, the most Radr keeps. Use an existing name to replace one.</item>
+        <item quantity="one">You have %1$d saved theme, the most RideHud keeps. Use an existing name to replace one.</item>
+        <item quantity="other">You have %1$d saved themes, the most RideHud keeps. Use an existing name to replace one.</item>
     </plurals>
 
     <string name="studio_group_route">Route</string>
@@ -533,7 +562,7 @@
         <item quantity="one">Free includes %1$d regional pack, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
         <item quantity="other">Free includes %1$d regional packs, quarterly updates and standard offline navigation. Guest mode works without an account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
+    <string name="upgrade_lifetime_desc">Unlimited regional packs, monthly updates, Theme Studio, up to 100 trip templates and offline Curvy and Scenic motorcycle routes. Online routing and search still share the Free trial.</string>
     <string name="upgrade_subscription_desc">All offline features plus online routing and search beyond the trial. Renews automatically until canceled in Google Play.</string>
     <string name="upgrade_choose">Choose %1$s</string>
     <string name="upgrade_refresh_prices">Refresh prices</string>
@@ -542,6 +571,16 @@
     <string name="upgrade_checking_prices">Checking prices\u2026</string>
     <string name="upgrade_waiting_for_play">Waiting for Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prices are unavailable. You can keep riding offline.</string>
+    <string name="upgrade_sign_in">Sign in with a verified account to buy Pro or restore a purchase. You can keep riding without one.</string>
+    <string name="upgrade_payment_pending">Google Play has not confirmed your purchase yet. Pro turns on as soon as it does.</string>
+    <string name="upgrade_canceled">Purchase canceled.</string>
+    <string name="upgrade_not_verified">Your purchase could not be verified. Try restoring purchases.</string>
+    <string name="upgrade_prices_failed">Could not load prices. Try refreshing them.</string>
+    <string name="upgrade_checkout_failed">The purchase did not go through. Refresh prices and try again.</string>
+    <string name="upgrade_restore_failed">Could not restore purchases. Try again later.</string>
+    <string name="upgrade_restore_unverified">Google Play found a purchase, but it could not be verified for this account.</string>
+    <string name="upgrade_restore_none">No active purchases found.</string>
+    <string name="upgrade_restored">Purchases restored.</string>
     <string name="upgrade_terms_once">%1$s once</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">%1$s per day</item>

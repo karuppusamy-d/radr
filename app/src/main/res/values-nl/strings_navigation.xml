@@ -117,13 +117,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">Inactief</string>
-    <string name="nav_status_active">Radr-navigatie actief</string>
+    <string name="nav_status_active">RideHud-navigatie actief</string>
     <string name="nav_status_free_roam_active">Vrij rijden-kaart op horloge actief</string>
     <string name="nav_status_perm_required">Exacte locatierechten vereist</string>
     <string name="nav_status_perm_required_free_roam">Exacte locatierechten vereist voor vrij rijden-kaart op horloge</string>
     <string name="nav_status_perm_revoked">Locatierechten ingetrokken</string>
-    <string name="nav_status_open_radr">Open Radr om navigatie te starten</string>
-    <string name="nav_status_open_radr_free_roam">Open Radr om de vrij rijden-kaart op je horloge te starten</string>
+    <string name="nav_status_open_ridehud">Open RideHud om navigatie te starten</string>
+    <string name="nav_status_open_ridehud_free_roam">Open RideHud om de vrij rijden-kaart op je horloge te starten</string>
     <string name="nav_status_waiting_gps_fix">Wachten op GPS-fix (%1$s)</string>
     <string name="nav_status_off_route">Van de route af - %1$s</string>
     <string name="nav_status_looking_for_route">zoeken naar een nieuwe route</string>
@@ -136,7 +136,7 @@
     <string name="nav_notice_rerouting">herberekenen</string>
     <string name="nav_notice_no_new_route">nog geen nieuwe route: %1$s</string>
     <string name="nav_notice_no_route_short">geen route</string>
-    <string name="nav_notice_need_gps_skip_stop">Radr heeft een GPS-fix nodig om een tussenstop over te slaan.</string>
+    <string name="nav_notice_need_gps_skip_stop">RideHud heeft een GPS-fix nodig om een tussenstop over te slaan.</string>
     <string name="nav_notice_skip_stop_failed">Kan %1$s niet overslaan. %2$s</string>
     <string name="nav_notice_no_route_found">Geen route gevonden.</string>
     <string name="nav_notice_already_arrived">Deze rit is al aangekomen.</string>
@@ -145,7 +145,7 @@
         <item quantity="one">Een rit mag maximaal %1$d tussenstop hebben.</item>
         <item quantity="other">Een rit mag maximaal %1$d tussenstops hebben.</item>
     </plurals>
-    <string name="nav_notice_need_gps_add_stop">Radr heeft een GPS-fix nodig om een tussenstop toe te voegen.</string>
+    <string name="nav_notice_need_gps_add_stop">RideHud heeft een GPS-fix nodig om een tussenstop toe te voegen.</string>
     <string name="nav_notice_ride_ended">De rit is afgelopen.</string>
     <string name="nav_notice_add_stop_failed">Kan %1$s niet toevoegen. %2$s</string>
     <string name="nav_added_stop">Toegevoegd als tussenstop %1$s</string>
@@ -178,11 +178,11 @@
     <!-- Incoming GPX -->
     <string name="gpx_default_name">GPX</string>
     <string name="gpx_track_end_suffix">%1$s (einde track)</string>
-    <string name="gpx_summary_inexact">Radr kan de exacte lijn van dit bestand niet volgen. Wel kan het een eigen route plannen naar het eindpunt, %1$s.</string>
-    <string name="gpx_summary_single">Radr kan een route plannen naar %1$s.</string>
+    <string name="gpx_summary_inexact">RideHud kan de exacte lijn van dit bestand niet volgen. Wel kan het een eigen route plannen naar het eindpunt, %1$s.</string>
+    <string name="gpx_summary_single">RideHud kan een route plannen naar %1$s.</string>
     <plurals name="gpx_summary_multi">
-        <item quantity="one">%1$d plaats. Radr kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
-        <item quantity="other">%1$d plaatsen. Radr kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
+        <item quantity="one">%1$d plaats. RideHud kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
+        <item quantity="other">%1$d plaatsen. RideHud kan een eigen route hierlangs plannen, met eindpunt %2$s.</item>
     </plurals>
     <string name="gpx_effect_ends_ride">Daarmee stopt je huidige rit.</string>
     <string name="gpx_effect_uses_trial">Plannen kan een van je gratis online verzoeken van deze maand gebruiken.</string>
@@ -193,8 +193,8 @@
 
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
-        <item quantity="one">Radr plant maximaal %1$d tussenstop, dus de rest is weggelaten.</item>
-        <item quantity="other">Radr plant maximaal %1$d tussenstops, dus de rest is weggelaten.</item>
+        <item quantity="one">RideHud plant maximaal %1$d tussenstop, dus de rest is weggelaten.</item>
+        <item quantity="other">RideHud plant maximaal %1$d tussenstops, dus de rest is weggelaten.</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">%1$d tussenstop is weggelaten, omdat de link niet aangeeft waar deze ligt.</item>
@@ -206,11 +206,11 @@
     </plurals>
     <string name="incoming_shared_location">Gedeelde locatie</string>
     <string name="incoming_short_link_error">Deze korte link verbergt de locatie. Plak in plaats daarvan het adres of de coördinaten.</string>
-    <string name="incoming_unreadable_link_error">Radr kon geen plaats vinden in die link.</string>
+    <string name="incoming_unreadable_link_error">RideHud kon geen plaats vinden in die link.</string>
     <string name="incoming_received_locked">Gedeelde plaats ontvangen. Deze wordt geopend zodra je stopt.</string>
-    <string name="incoming_unreadable_share">Radr kon geen plaats vinden in dat gedeelde item.</string>
+    <string name="incoming_unreadable_share">RideHud kon geen plaats vinden in dat gedeelde item.</string>
     <string name="incoming_short_link_title">Deze link verbergt de locatie</string>
-    <string name="incoming_short_link_body">Alleen de kaartdienst weet waar een korte link naartoe leidt. Kopieer het adres of de coördinaten van de plaats en plak ze in de zoekbalk van Radr.</string>
+    <string name="incoming_short_link_body">Alleen de kaartdienst weet waar een korte link naartoe leidt. Kopieer het adres of de coördinaten van de plaats en plak ze in de zoekbalk van RideHud.</string>
     <string name="incoming_shared_place_title">Gedeelde plaats</string>
     <string name="incoming_effect_ends_ride">Als je hiernaartoe gaat, stopt je huidige rit.</string>
     <string name="incoming_effect_keeps_riding">Je rit gaat door totdat je een zoekresultaat kiest.</string>

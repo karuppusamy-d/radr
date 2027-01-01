@@ -113,13 +113,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">待機中</string>
-    <string name="nav_status_active">Radrナビ作動中</string>
+    <string name="nav_status_active">RideHudナビ作動中</string>
     <string name="nav_status_free_roam_active">ウォッチ フリーロームマップ作動中</string>
     <string name="nav_status_perm_required">正確な位置情報の権限が必要です</string>
     <string name="nav_status_perm_required_free_roam">ウォッチ フリーロームマップには正確な位置情報の権限が必要です</string>
     <string name="nav_status_perm_revoked">位置情報の権限が取り消されました</string>
-    <string name="nav_status_open_radr">ナビを開始するにはRadrを開いてください</string>
-    <string name="nav_status_open_radr_free_roam">ウォッチ フリーロームマップを開始するにはRadrを開いてください</string>
+    <string name="nav_status_open_ridehud">ナビを開始するにはRideHudを開いてください</string>
+    <string name="nav_status_open_ridehud_free_roam">ウォッチ フリーロームマップを開始するにはRideHudを開いてください</string>
     <string name="nav_status_waiting_gps_fix">GPS測位待機中 (%1$s)</string>
     <string name="nav_status_off_route">ルート外れ - %1$s</string>
     <string name="nav_status_looking_for_route">新しいルートを検索中</string>
@@ -200,7 +200,7 @@
     <string name="incoming_received_locked">共有された場所を受信しました。停車後に開きます。</string>
     <string name="incoming_unreadable_share">その共有内容から場所を見つけられませんでした。</string>
     <string name="incoming_short_link_title">このリンクは位置情報を隠しています</string>
-    <string name="incoming_short_link_body">短縮リンクの行き先は地図サービスにしかわかりません。代わりにその場所の住所や座標をコピーし、Radrの検索欄に貼り付けてください。</string>
+    <string name="incoming_short_link_body">短縮リンクの行き先は地図サービスにしかわかりません。代わりにその場所の住所や座標をコピーし、RideHudの検索欄に貼り付けてください。</string>
     <string name="incoming_shared_place_title">共有された場所</string>
     <string name="incoming_effect_ends_ride">ここへ向かうと現在のライドは終了します。</string>
     <string name="incoming_effect_keeps_riding">検索結果を選ぶまで現在のライドを継続します。</string>

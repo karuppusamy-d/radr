@@ -17,7 +17,7 @@ tools/region-builder/build.sh --no-build --dev test                 # unit and s
 tools/region-builder/build.sh --no-build list-regions --enabled-only
 ```
 
-`/data` inside the container is `RADR_DATA_DIR` on the host (default `.tmp/region-builder/`). It holds `cache/` (downloaded extracts and Planetiler's global sources, reused across builds), `work/` (scratch, removed after a successful build unless `--keep-work`) and `out/<region_id>/<build_id>/` (finished packs). `--dev` mounts the source tree over the image's copy so code edits need no rebuild. `RADR_THREADS`, `RADR_JAVA_HEAP` and the `R2_*` variables are passed into the container by name, never on a command line.
+`/data` inside the container is `RIDEHUD_DATA_DIR` on the host (default `.tmp/region-builder/`). It holds `cache/` (downloaded extracts and Planetiler's global sources, reused across builds), `work/` (scratch, removed after a successful build unless `--keep-work`) and `out/<region_id>/<build_id>/` (finished packs). `--dev` mounts the source tree over the image's copy so code edits need no rebuild. `RIDEHUD_THREADS`, `RIDEHUD_JAVA_HEAP` and the `R2_*` variables are passed into the container by name, never on a command line.
 
 The first build on a machine also downloads Planetiler's global sources (land and water polygons, Natural Earth, QRank; 2.3 GB) into `cache/`. A state the size of Tamil Nadu builds with a 4 GB Java heap; give Docker Desktop at least 8 GB of memory.
 
@@ -36,12 +36,12 @@ The first build on a machine also downloads Planetiler's global sources (land an
 | [`schemas/`](../tools/region-builder/schemas/) | JSON Schemas for the manifest, catalog and region config, and `places.sql` for the search database |
 | [`patches/protomaps-multi-layer.patch`](../tools/region-builder/patches/protomaps-multi-layer.patch) | Lets the Protomaps `--layer` flag take a comma-separated list, so unused sources (landcover) are never downloaded |
 | [`patches/protomaps-roundabout-oneway.patch`](../tools/region-builder/patches/protomaps-roundabout-oneway.patch) | Marks untagged roundabouts as one way |
-| `radr_region_builder/cli.py` | Subcommands `build`, `verify`, `catalog`, `fetch-catalog`, `publish`, `publish-catalog`, `check-r2`, `check-storage`, `fetch-sources`, `fetch-extracts`, `list-regions` |
-| `radr_region_builder/source.py` | Download, snapshot time, clip and admin fallback |
-| `radr_region_builder/maptiles.py`, `mvt.py`, `rider_overlay.py`, `turn_restrictions.py` | Map stage |
-| `radr_region_builder/routing.py` | Routing stage |
-| `radr_region_builder/places.py` | Search stage |
-| `radr_region_builder/manifest.py`, `publish.py`, `storage.py` | Manifest, catalog, R2 upload and the total storage limit |
+| `ridehud_region_builder/cli.py` | Subcommands `build`, `verify`, `catalog`, `fetch-catalog`, `publish`, `publish-catalog`, `check-r2`, `check-storage`, `fetch-sources`, `fetch-extracts`, `list-regions` |
+| `ridehud_region_builder/source.py` | Download, snapshot time, clip and admin fallback |
+| `ridehud_region_builder/maptiles.py`, `mvt.py`, `rider_overlay.py`, `turn_restrictions.py` | Map stage |
+| `ridehud_region_builder/routing.py` | Routing stage |
+| `ridehud_region_builder/places.py` | Search stage |
+| `ridehud_region_builder/manifest.py`, `publish.py`, `storage.py` | Manifest, catalog, R2 upload and the total storage limit |
 | `tests/` | Offline unit and smoke tests (`build.sh --no-build --dev test`) |
 
 ## Pipeline
@@ -92,11 +92,11 @@ PMTiles v3, MVT tiles gzip-compressed, zoom 0-14, built from Protomaps basemap c
 | `buildings` | `height`, `min_height` for extrusions, footprints to zoom 14; the zoom 15 detail is gone with the cap |
 | `places` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom` |
 | `pois` | `kind`, `kind_detail`, `name`, `name:en`, `min_zoom`, only for rider kinds (below) and a few orientation landmarks (station, bus station, aerodrome, hospital, university, stadium, peak, attraction) |
-| `restrictions` | `kind`, `profile`, `from_bearing`, `to_bearing`; added by Radr at zoom 14 only (below) |
+| `restrictions` | `kind`, `profile`, `from_bearing`, `to_bearing`; added by RideHud at zoom 14 only (below) |
 
 These are all the attributes the app's style and offline router read. Dropped entirely: Protomaps `transit` and `landcover` (Daylight landcover is never downloaded), every other attribute including the `name:xx` translations, and non-green landuse. [`config/tile-profile.json`](../tools/region-builder/config/tile-profile.json) is the single list; change it there.
 
-Protomaps puts most fuel, parking and charging POIs at zoom 15 or 16 and never emits traffic signals, speed cameras or level crossings, so a zoom 14 cap would lose exactly the points a rider needs. A single pyosmium pass collects them from the clipped extract and writes them into zooms 13 and 14 of the `pois` layer with `kind`, `name`, `name:en` and `min_zoom` 13: `fuel`, `charging_station`, `drinking_water`, `motorcycle_repair`, `bicycle`, `bicycle_repair_station`, `parking`, `motorcycle_parking`, `bicycle_parking`, `speed_camera`, `traffic_signals`, `level_crossing`, `railway_crossing`, `hospital`, `clinic`, `pharmacy`, `police`, `toilets`, `restaurant`, `fast_food`, `cafe`, `food_court`, `atm`, `bank`, `hotel`, `motel`, `guest_house`, `hostel`, `station` (also small railway halts), `bus_station`, `aerodrome`. The app's `RIDER_POI_KINDS` and `HAZARD_POI_KINDS` decide which of them are drawn, and from which zoom. An area gets its marker at the same interior point Protomaps uses, so a hospital that Protomaps already emits is not drawn twice. The archive's metadata records the overlay counts and sample locations under `radr` so verification needs no PBF.
+Protomaps puts most fuel, parking and charging POIs at zoom 15 or 16 and never emits traffic signals, speed cameras or level crossings, so a zoom 14 cap would lose exactly the points a rider needs. A single pyosmium pass collects them from the clipped extract and writes them into zooms 13 and 14 of the `pois` layer with `kind`, `name`, `name:en` and `min_zoom` 13: `fuel`, `charging_station`, `drinking_water`, `motorcycle_repair`, `bicycle`, `bicycle_repair_station`, `parking`, `motorcycle_parking`, `bicycle_parking`, `speed_camera`, `traffic_signals`, `level_crossing`, `railway_crossing`, `hospital`, `clinic`, `pharmacy`, `police`, `toilets`, `restaurant`, `fast_food`, `cafe`, `food_court`, `atm`, `bank`, `hotel`, `motel`, `guest_house`, `hostel`, `station` (also small railway halts), `bus_station`, `aerodrome`. The app's `RIDER_POI_KINDS` and `HAZARD_POI_KINDS` decide which of them are drawn, and from which zoom. An area gets its marker at the same interior point Protomaps uses, so a hospital that Protomaps already emits is not drawn twice. The archive's metadata records the overlay counts and sample locations under `ridehud` so verification needs no PBF.
 
 **Turn restrictions.** Protomaps has none, so `turn_restrictions.py` turns OSM `type=restriction` relations into points of a `restrictions` layer at the via node, for the app's cross-region router. `kind` is `no` (this turn is banned) or `only` (every other turn is). `from_bearing` is the course a rider arrives on and `to_bearing` the one they would leave on, in whole degrees, sampled over 15 m like the router's own. `profile` is `motorcycle` or `bicycle` when the ban covers only one of them (from `restriction:motorcycle`, `restriction:bicycle`, `except` and similar tags) and is missing when it covers both. Left out: restrictions through a via way, timed ones, and those whose way passes through the junction, which leaves the arm unclear. The Valhalla tiles read the OSM relations themselves and do not use this layer.
 
@@ -136,7 +136,7 @@ Valhalla 3.9.3 intermittently segfaults when `valhalla_build_tiles` runs multi-t
 An SQLite database (schema version 1) that M3's `:offline-valhalla` `SqlitePlaceSearch` opens read-only after decompressing. It needs SQLite 3.35 or newer with FTS5; R-Tree is optional. [`schemas/places.sql`](../tools/region-builder/schemas/places.sql) is the only definition:
 
 ```sql
--- Radr offline places database (places.sqlite), the single source of truth for its schema.
+-- RideHud offline places database (places.sqlite), the single source of truth for its schema.
 -- Bump user_version on any change a reader could notice; places.py copies it into meta.schema_version.
 PRAGMA user_version = 1;
 -- "RADR" in ASCII, so a reader can tell this file from any other SQLite database.
@@ -325,7 +325,7 @@ Objects in the bucket (with an optional `R2_PREFIX`):
 | `packs/<region_id>/latest.json` (copy of the newest manifest) | `public, max-age=300` |
 | `catalog/v1/catalog.json` | `public, max-age=300` |
 
-The bucket itself, its lifecycle rule and the tokens are set up once with [`infra/r2/r2.sh`](../tools/region-builder/infra/r2/README.md); `check-r2` (run by `r2.sh keys`) writes, stats, reads and deletes a probe object under `_radr-probe/` with the builder's own S3 key and lists the prefix. Even when the write step fails, `check-r2` attempts to delete the probe (accepting "not found" if nothing was persisted) and sweeps timestamped probes older than one hour, including legacy names, under `_radr-probe/` once delete access is confirmed.
+The bucket itself, its lifecycle rule and the tokens are set up once with [`infra/r2/r2.sh`](../tools/region-builder/infra/r2/README.md); `check-r2` (run by `r2.sh keys`) writes, stats, reads and deletes a probe object under `_ridehud-probe/` with the builder's own S3 key and lists the prefix. Even when the write step fails, `check-r2` attempts to delete the probe (accepting "not found" if nothing was persisted) and sweeps timestamped probes older than one hour, including legacy names, under `_ridehud-probe/` once delete access is confirmed.
 
 `fetch-catalog` lists the parent prefix to detect a first publish. If the remote catalog is absent and the output file already exists, it stops to avoid merging stale data.
 
@@ -346,8 +346,8 @@ Staging packs are built by a [GitHub Actions workflow on free runners](github-wo
 [`monthly-build.sh`](../tools/region-builder/monthly-build.sh) runs a whole monthly build on a VM that exists only for that run, on Google Cloud or Hetzner Cloud. The one-time setup of the R2 bucket and of each provider is in [`tools/region-builder/infra/`](../tools/region-builder/infra/README.md): [`r2/`](../tools/region-builder/infra/r2/README.md), [`gcp/`](../tools/region-builder/infra/gcp/README.md) and [`hetzner/`](../tools/region-builder/infra/hetzner/README.md). GCP is the default choice while there is no Hetzner account.
 
 ```bash
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=radr-packs
-mb() { tools/region-builder/monthly-build.sh --provider gcp --project my-radr-project "$@"; }
+export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=ridehud-packs
+mb() { tools/region-builder/monthly-build.sh --provider gcp --project my-ridehud-project "$@"; }
 mb --all-enabled --dry-run                 # print the plan and the billing line, touch nothing
 mb --regions in-goa --skip-publish         # a real VM and build, nothing uploaded
 mb --all-enabled                           # the monthly run
@@ -357,20 +357,20 @@ For Hetzner, export `HCLOUD_TOKEN` and use `--provider hetzner` (with `--locatio
 
 | Flag or variable | Default | Purpose |
 |---|---|---|
-| `--provider`, `RADR_PROVIDER` | required | `gcp` or `hetzner`; there is no default, so a run never lands on the wrong cloud |
+| `--provider`, `RIDEHUD_PROVIDER` | required | `gcp` or `hetzner`; there is no default, so a run never lands on the wrong cloud |
 | `--regions a,b` or `--all-enabled` | required | Which regions to build |
 | `--dry-run` | off | Validate flags and variables and print every command with secrets redacted, using the provider's `plan` |
 | `--skip-publish` | off | Build and write `catalog.json` but upload nothing; R2 variables are then not needed |
 | `--keep-server` | off | Leave the VM for debugging (billed until deleted); the driver prints the commands to log in and delete it |
 | `--allow-dirty` | off | Start even with uncommitted changes under `tools/region-builder` (the VM still gets `git HEAD`) |
 | `--machine-type T`, `--disk-gb N`, `--spot` | provider defaults | VM size; `--spot` is GCP only, `--disk-gb` is ignored on Hetzner (the disk comes with the server type) |
-| `--project`, `--zone` (`RADR_GCP_PROJECT`, `RADR_GCP_ZONE`) | gcloud's project, `us-central1-b` | GCP only; the project is never hardcoded |
+| `--project`, `--zone` (`RIDEHUD_GCP_PROJECT`, `RIDEHUD_GCP_ZONE`) | gcloud's project, `us-central1-b` | GCP only; the project is never hardcoded |
 | `--location` (`HETZNER_LOCATION`) | `fsn1` | Hetzner only |
 | `HCLOUD_TOKEN` | required for Hetzner | Hetzner Cloud project token, Read & Write |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | required unless `--skip-publish` | R2 S3 key scoped to the bucket |
 | `R2_PREFIX` | empty | Key prefix inside the bucket |
-| `RADR_JAVA_HEAP` | `24g` | Planetiler heap |
-| `RADR_THREADS` | all vCPUs | Builder threads |
+| `RIDEHUD_JAVA_HEAP` | `24g` | Planetiler heap |
+| `RIDEHUD_THREADS` | all vCPUs | Builder threads |
 
 | Provider | Default VM | Access |
 |---|---|---|
@@ -381,7 +381,7 @@ The driver calls the provider script as a subprocess with the same commands on b
 
 What a run does:
 
-1. Refuses to start with uncommitted changes under `tools/region-builder` (the VM builds `git archive HEAD`, so the pack's `builder.git_commit` is exact), and warns about any leftover VM labelled `app=radr,role=region-builder`.
+1. Refuses to start with uncommitted changes under `tools/region-builder` (the VM builds `git archive HEAD`, so the pack's `builder.git_commit` is exact), and warns about any leftover VM labelled `app=ridehud,role=region-builder`.
 2. Installs an `EXIT` trap, creates the VM, waits for Docker on it, and ships the tool with `git archive` over SSH stdin.
 3. Builds the image on the VM and builds each region in turn, with a log per region. A failed region is logged and skipped; the others still build and publish, and the script exits 1 at the end.
 4. Streams the R2 credentials over SSH stdin into a mode 600 file in `/dev/shm`, fetches the published catalog, merges this run's packs into it, publishes each pack and then the catalog, and deletes the credentials file.
@@ -395,7 +395,7 @@ The driver reads R2 keys from the local environment and transfers them to the te
 
 ## Measured sizes
 
-Full `build` runs on 2026-12-20 from Geofabrik extracts with OSM snapshot 2026-12-18T21:21:19Z, in Docker Desktop on an arm64 Mac (10 CPUs, 8 GB VM) with `RADR_THREADS=6` and `RADR_JAVA_HEAP=4g`. Planetiler's global sources (land and water polygons, Natural Earth, QRank) were already cached; the first build on a machine downloads them once, 2.3 GB in all. Sizes in bytes; MiB = 1,048,576 bytes.
+Full `build` runs on 2026-12-20 from Geofabrik extracts with OSM snapshot 2026-12-18T21:21:19Z, in Docker Desktop on an arm64 Mac (10 CPUs, 8 GB VM) with `RIDEHUD_THREADS=6` and `RIDEHUD_JAVA_HEAP=4g`. Planetiler's global sources (land and water polygons, Natural Earth, QRank) were already cached; the first build on a machine downloads them once, 2.3 GB in all. Sizes in bytes; MiB = 1,048,576 bytes.
 
 | Region | Clipped extract | map.pmtiles | valhalla_tiles.tar.zst (tar) | places.sqlite.zst (sqlite) | Download | Installed | Build |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -407,7 +407,7 @@ Full `build` runs on 2026-12-20 from Geofabrik extracts with OSM snapshot 2026-1
 
 Small packs take 80-110 s because Planetiler spends about 70 s reading the global sources whatever the region size. Tamil Nadu is the largest launch state and lands at 239 MiB, inside the 150-350 MB budget. Routing is 59% of the download, the map 39% and search 2%. Its stage times were source 12 s, map 159 s, routing 86 s, search 32 s, verify and hash 4 s, and it ran in the 8 GB VM without running out of memory. On GCP's 8 vCPU `c4a-highmem-8` with a 24g heap, Goa took 396 s, most of it first-time downloads that later regions reuse, and came out at the same 11.6 MiB.
 
-The same regions on free GitHub runners (4 vCPU, 16 GB, `RADR_JAVA_HEAP=4g`) on 2026-12-23, OSM snapshot 2026-12-22T21:21:12Z, with the world sources already cached. "Job" includes loading the shared image and inputs.
+The same regions on free GitHub runners (4 vCPU, 16 GB, `RIDEHUD_JAVA_HEAP=4g`) on 2026-12-23, OSM snapshot 2026-12-22T21:21:12Z, with the world sources already cached. "Job" includes loading the shared image and inputs.
 
 | Region | map | routing | search | Download | Installed | Job |
 |---|---:|---:|---:|---:|---:|---:|
@@ -431,7 +431,7 @@ Verification evidence from the Tamil Nadu pack (in `build-report.json`): all eig
 
 The [region staging check](region-staging.md) takes two tiny fixture builds through publisher dry runs, local Worker grants and Android installation. It opens the installed files offline and runs both route profiles.
 
-`tools/region-builder/build.sh --no-build --dev test` runs the whole suite inside the image without network access. The tests cover clipping (enclaves, buffers, a boundary split across two extracts, mixed snapshots), the admin fallback through a real `valhalla_build_admins`, the map codec and attribute filter, Valhalla builds of a fixture with a roundabout, a turn restriction, a oneway and a footway, the places schema, Tamil and accented search, R-Tree against index results, manifest and catalog validation and merging, the region config, the CLI with stubbed stages, an end-to-end offline fixture pack build/verify/catalog/publish flow (`test_pack_e2e.py`), and the R2 probe (including failed-write persisted-probe cleanup and stale `_radr-probe/` sweeping) against both a fake rclone and real rclone over a local FakeR2 HTTP server. The shell scripts (`monthly-build.sh`, `gcp.sh`, `hetzner.sh`, `r2.sh`) are tested against fake `gcloud`, `hcloud`, `ssh`, `curl` and `docker` binaries that record their argv: command quoting through `vm-exec`, binary stdin, exit codes, the build, publish and delete order, keep-going after a failed region, idempotent setup, and that no secret reaches an argv or a log. `RADR_SKIP_VALHALLA_E2E=1` skips the fixture Valhalla builds. The shell tests also pass on the host under macOS `/bin/bash` 3.2 (`RADR_TEST_BASH=/bin/bash`, with pytest from `uvx pytest`), which is what an operator's Mac runs the driver with.
+`tools/region-builder/build.sh --no-build --dev test` runs the whole suite inside the image without network access. The tests cover clipping (enclaves, buffers, a boundary split across two extracts, mixed snapshots), the admin fallback through a real `valhalla_build_admins`, the map codec and attribute filter, Valhalla builds of a fixture with a roundabout, a turn restriction, a oneway and a footway, the places schema, Tamil and accented search, R-Tree against index results, manifest and catalog validation and merging, the region config, the CLI with stubbed stages, an end-to-end offline fixture pack build/verify/catalog/publish flow (`test_pack_e2e.py`), and the R2 probe (including failed-write persisted-probe cleanup and stale `_ridehud-probe/` sweeping) against both a fake rclone and real rclone over a local FakeR2 HTTP server. The shell scripts (`monthly-build.sh`, `gcp.sh`, `hetzner.sh`, `r2.sh`) are tested against fake `gcloud`, `hcloud`, `ssh`, `curl` and `docker` binaries that record their argv: command quoting through `vm-exec`, binary stdin, exit codes, the build, publish and delete order, keep-going after a failed region, idempotent setup, and that no secret reaches an argv or a log. `RIDEHUD_SKIP_VALHALLA_E2E=1` skips the fixture Valhalla builds. The shell tests also pass on the host under macOS `/bin/bash` 3.2 (`RIDEHUD_TEST_BASH=/bin/bash`, with pytest from `uvx pytest`), which is what an operator's Mac runs the driver with.
 
 ## Known limits and follow-ups
 

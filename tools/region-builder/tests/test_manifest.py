@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from radr_region_builder import common, manifest, publish
+from ridehud_region_builder import common, manifest, publish
 
 
 def _sample_region() -> dict:
@@ -249,7 +249,7 @@ def test_publish_dry_run_order_and_redaction(tmp_path: Path, monkeypatch: pytest
         pack_dir,
         region_id="in-goa",
         build_id="20261220T031500Z",
-        bucket="radr-packs",
+        bucket="ridehud-packs",
         prefix="prod/",
         dry_run=True,
     )
@@ -264,7 +264,7 @@ def test_publish_dry_run_order_and_redaction(tmp_path: Path, monkeypatch: pytest
     catalog_path = tmp_path / "catalog.json"
     catalog = manifest.build_catalog([doc], generated_at="2026-12-20T04:00:00Z")
     manifest.write_json(catalog_path, catalog)
-    cat_keys = publish.publish_catalog(catalog_path, bucket="radr-packs", prefix="prod/", dry_run=True)
+    cat_keys = publish.publish_catalog(catalog_path, bucket="ridehud-packs", prefix="prod/", dry_run=True)
     assert cat_keys == ["prod/catalog/v1/catalog.json"]
 
     captured = capsys.readouterr()
@@ -324,7 +324,7 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
             lambda cmd, **kw: subprocess.CompletedProcess(cmd, code, stdout="", stderr="not found"),
         )
         out = tmp_path / f"absent-{code}.json"
-        assert publish.fetch_catalog(out, bucket="radr-packs", prefix="prod") is False
+        assert publish.fetch_catalog(out, bucket="ridehud-packs", prefix="prod") is False
         assert not out.exists()
 
     # Non-404 error (e.g. auth failure exit 1) raises PipelineError.
@@ -334,7 +334,7 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
         lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="AccessDenied"),
     )
     with pytest.raises(common.PipelineError, match="AccessDenied"):
-        publish.fetch_catalog(tmp_path / "err.json", bucket="radr-packs")
+        publish.fetch_catalog(tmp_path / "err.json", bucket="ridehud-packs")
 
     # Present valid catalog: lsjson exits 0, copyto writes valid JSON, fetch_catalog returns True.
     sample_doc = _sample_manifest(tmp_path)
@@ -352,10 +352,10 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
 
     monkeypatch.setattr(publish, "run", fake_run)
     dest = tmp_path / "fetched" / "published-catalog.json"
-    assert publish.fetch_catalog(dest, bucket="radr-packs", prefix="prod/") is True
+    assert publish.fetch_catalog(dest, bucket="ridehud-packs", prefix="prod/") is True
     assert dest.is_file()
     assert json.loads(dest.read_text(encoding="ascii")) == sample_cat
-    assert any("r2:radr-packs/prod/catalog/v1/catalog.json" in c for c in calls)
+    assert any("r2:ridehud-packs/prod/catalog/v1/catalog.json" in c for c in calls)
 
     # Corrupt downloaded catalog raises PipelineError and leaves no partial file.
     def fake_run_corrupt(cmd, *, env=None, capture=False, check=True, **kw):
@@ -367,7 +367,7 @@ def test_fetch_catalog_absent_present_and_errors(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(publish, "run", fake_run_corrupt)
     bad_dest = tmp_path / "bad-catalog.json"
     with pytest.raises(common.PipelineError, match="invalid"):
-        publish.fetch_catalog(bad_dest, bucket="radr-packs")
+        publish.fetch_catalog(bad_dest, bucket="ridehud-packs")
     assert not bad_dest.exists()
     assert not bad_dest.with_name(bad_dest.name + ".part").exists()
 

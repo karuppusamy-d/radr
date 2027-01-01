@@ -87,7 +87,7 @@ def sample_commit(
 
 
 def make_meta(version: str = "1.0", sha256: str = VALID_SHA256) -> cla.ClaMetadata:
-    return cla.ClaMetadata(version=version, sha256=sha256, sign_phrase=f"I have read and agree to the Radr CLA v{version}")
+    return cla.ClaMetadata(version=version, sha256=sha256, sign_phrase=f"I have read and agree to the RideHud CLA v{version}")
 
 
 def make_entry(
@@ -110,15 +110,15 @@ class ClaToolTests(unittest.TestCase):
     def test_load_cla_metadata_from_repo_file(self) -> None:
         meta = cla.load_cla_metadata(REPO_ROOT / "CLA.md")
         self.assertEqual(meta.version, "1.0")
-        self.assertEqual(meta.sign_phrase, "I have read and agree to the Radr CLA v1.0")
+        self.assertEqual(meta.sign_phrase, "I have read and agree to the RideHud CLA v1.0")
         self.assertEqual(meta.signatures_path, "signatures/v1.0/cla.json")
         self.assertEqual(len(meta.sha256), 64)
 
     def test_matches_sign_phrase_strictly_and_recheck(self) -> None:
         meta = make_meta()
-        self.assertTrue(cla.matches_sign_phrase("  I have read and agree to the Radr CLA v1.0 \n", meta))
-        self.assertFalse(cla.matches_sign_phrase("I have read and agree to the Radr CLA v1.0.", meta))
-        self.assertFalse(cla.matches_sign_phrase("i have read and agree to the radr cla v1.0", meta))
+        self.assertTrue(cla.matches_sign_phrase("  I have read and agree to the RideHud CLA v1.0 \n", meta))
+        self.assertFalse(cla.matches_sign_phrase("I have read and agree to the RideHud CLA v1.0.", meta))
+        self.assertFalse(cla.matches_sign_phrase("i have read and agree to the ridehud cla v1.0", meta))
         self.assertFalse(cla.matches_sign_phrase("I agree to the CLA", meta))
         self.assertTrue(cla.matches_recheck(" recheck \n"))
         self.assertFalse(cla.matches_recheck("please recheck"))
@@ -564,7 +564,7 @@ class ClaToolTests(unittest.TestCase):
                     "--comment-url",
                     "https://github.com/o/r/pull/42#issuecomment-9001",
                     "--comment-body",
-                    "I have read and agree to the Radr CLA v1.0",
+                    "I have read and agree to the RideHud CLA v1.0",
                     "--commenter-id",
                     "999",
                     "--commenter-login",
@@ -613,7 +613,7 @@ class ClaToolTests(unittest.TestCase):
                     "--comment-url",
                     "https://github.com/o/r/pull/42#issuecomment-9002",
                     "--comment-body",
-                    "I have read and agree to the Radr CLA v1.0",
+                    "I have read and agree to the RideHud CLA v1.0",
                     "--comment-created-at",
                     "2026-12-21T01:00:00Z",
                     "--commenter-id",
@@ -658,7 +658,7 @@ class ClaToolTests(unittest.TestCase):
         self.assertEqual(cla_bot.count("ref: development"), 2)
         sign_section = cla_bot.split("\n  sign:\n", 1)[1]
         self.assertNotIn("concurrency:", sign_section)
-        self.assertIn("contains(github.event.comment.body, 'I have read and agree to the Radr CLA')", sign_section)
+        self.assertIn("contains(github.event.comment.body, 'I have read and agree to the RideHud CLA')", sign_section)
         self.assertIn("contains(github.event.comment.body, 'recheck')", sign_section)
         self.assertIn("COMMENT_CREATED_AT", sign_section)
 

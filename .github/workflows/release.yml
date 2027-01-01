@@ -78,13 +78,13 @@ jobs:
         run: |
           ./gradlew --console=plain cyclonedxBom
           mkdir -p "$RUNNER_TEMP/sbom"
-          cp build/reports/cyclonedx/bom.json "$RUNNER_TEMP/sbom/radr-android.cdx.json"
+          cp build/reports/cyclonedx/bom.json "$RUNNER_TEMP/sbom/ridehud-android.cdx.json"
 
       - name: Upload the SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
-          path: ${{ runner.temp }}/sbom/radr-android.cdx.json
+          path: ${{ runner.temp }}/sbom/ridehud-android.cdx.json
           if-no-files-found: error
           retention-days: 1
 
@@ -139,6 +139,6 @@ jobs:
           else
             args+=(publish)
           fi
-          if [ "$SBOM" = "true" ]; then args+=(--asset "$RUNNER_TEMP/sbom/radr-android.cdx.json"); fi
+          if [ "$SBOM" = "true" ]; then args+=(--asset "$RUNNER_TEMP/sbom/ridehud-android.cdx.json"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           python3 tools/release/release.py "${args[@]}"

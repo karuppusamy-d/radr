@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import FIXTURES, requires_osmium
-from radr_region_builder import places
-from radr_region_builder.common import VerificationError
+from ridehud_region_builder import places
+from ridehud_region_builder.common import VerificationError
 
 # Tamil strings from escapes so this file stays ASCII.
 THIRU = "\u0ba4\u0bbf\u0bb0\u0bc1"

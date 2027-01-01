@@ -5,7 +5,12 @@ plugins {
 
 android {
     sourceSets.getByName("main").res.srcDir(rootProject.file("branding/res"))
-    namespace = "com.radr.app"
+    // The same text check as the phone, on both the JVM and a watch.
+    sourceSets {
+        getByName("test").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+        getByName("androidTest").kotlin.directories.addAll(listOf("src/sharedTest/java", "../core/hud/src/sharedTest/java"))
+    }
+    namespace = "net.techbuz.ridehud"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -13,16 +18,27 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.radr.app"
+        applicationId = "net.techbuz.ridehud"
         minSdk = 30
         targetSdk = 36
-        versionCode = (rootProject.extra["radrVersionCodeBase"] as Int) * 10 + 1
-        versionName = rootProject.extra["radrVersionName"] as String
+        versionCode = (rootProject.extra["rideHudVersionCodeBase"] as Int) * 10 + 1
+        versionName = rootProject.extra["rideHudVersionName"] as String
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
+    @Suppress("UNCHECKED_CAST")
+    val uploadKey = rootProject.extra["rideHudUploadKey"] as Map<String, String>
+    val uploadSigning = if (uploadKey.isEmpty()) null else signingConfigs.create("upload") {
+        storeFile = rootProject.file(uploadKey.getValue("RIDEHUD_UPLOAD_STORE_FILE"))
+        storePassword = uploadKey.getValue("RIDEHUD_UPLOAD_STORE_PASSWORD")
+        keyAlias = uploadKey.getValue("RIDEHUD_UPLOAD_KEY_ALIAS")
+        // keytool writes PKCS12 stores, where the key and the store share one password.
+        keyPassword = storePassword
     }
 
     buildTypes {
         release {
+            signingConfig = uploadSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -83,8 +99,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -1,6 +1,6 @@
 # Offline Routing, Search and Rerouting
 
-Implemented on 2026-12-19. Radr now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not or the request fails. Place search works the other way round: installed maps first, online when the rider asks.
+Implemented on 2026-12-19. RideHud now plans routes, finds places and reroutes from the installed `.pmtiles` map alone, using the rider's real GPS position. Routes still use Stadia Maps (Valhalla) first when online access is configured, and the on-device code takes over when it is not, the request fails or the answer is slow ([Choosing a router](#choosing-a-router)). Place search works the other way round: installed maps first, online when the rider asks.
 
 This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview" route that ignored the road network, and the hard-coded Chennai origin used when no GPS fix was available.
 
@@ -8,14 +8,14 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 | Piece | File | Role |
 |---|---|---|
-| `PmtilesRoutingProvider` | [PmtilesRoutingProvider.kt](../app/src/main/java/com/radr/app/data/map/routing/PmtilesRoutingProvider.kt) | `RoutingProvider` that reads road tiles around the trip, builds a graph and runs `OfflineRouter` |
-| `RoadGraphBuilder` | [RoadGraphBuilder.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadGraphBuilder.kt) | Turns clipped tile road lines into a junction graph |
-| `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/com/radr/app/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
-| `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/com/radr/app/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
-| `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/com/radr/app/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
-| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/com/radr/app/data/navigation/FallbackProviders.kt) | Routing goes online first, then offline; place search stays offline until the rider asks for online results |
-| `RouteTracker` | [RouteTracker.kt](../app/src/main/java/com/radr/app/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
-| Rerouting | [RideRerouter.kt](../app/src/main/java/com/radr/app/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/com/radr/app/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/com/radr/app/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
+| `PmtilesRoutingProvider` | [PmtilesRoutingProvider.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/PmtilesRoutingProvider.kt) | `RoutingProvider` that reads road tiles around the trip, builds a graph and runs `OfflineRouter` |
+| `RoadGraphBuilder` | [RoadGraphBuilder.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/RoadGraphBuilder.kt) | Turns clipped tile road lines into a junction graph |
+| `OfflineRouter`, `ManeuverPlanner` | [OfflineRouter.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/OfflineRouter.kt) | A* shortest-time search and turn instructions |
+| `RoadClass`, `WorldUnits` | [RoadNetwork.kt](../app/src/main/java/net/techbuz/ridehud/data/map/routing/RoadNetwork.kt) | Road classes with per-profile speeds, and the shared web-mercator coordinate space |
+| `PmtilesPlaceSearch` | [PmtilesPlaceSearch.kt](../app/src/main/java/net/techbuz/ridehud/data/map/search/PmtilesPlaceSearch.kt) | `Geocoder` over the map's `places` and `pois` layers |
+| `FallbackRoutingProvider`, `OfflineFirstGeocoder` | [FallbackProviders.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/FallbackProviders.kt) | Routing goes online first and brings in the offline routers when the answer fails or is slow; place search stays offline until the rider asks for online results |
+| `RouteTracker` | [RouteTracker.kt](../app/src/main/java/net/techbuz/ridehud/data/navigation/RouteTracker.kt) | Distance-along-route progress and off-route detection for `ReplayNavigationEngine` |
+| Rerouting | [RideRerouter.kt](../app/src/main/java/net/techbuz/ridehud/navigation/RideRerouter.kt), [NavigationService.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationService.kt), [NavigationSessionCoordinator.kt](../app/src/main/java/net/techbuz/ridehud/navigation/NavigationSessionCoordinator.kt) | Replans from the live fix and publishes the next route revision |
 
 `AppContainer` wires both fallbacks. Every downloaded region is used at once, and the rider never picks one:
 
@@ -43,6 +43,29 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - **Clipping**: each tile's lines are clipped to the exact tile square (Liang-Barsky), dropping the 64-unit buffer so a road is not read twice.
 - **Junctions**: the tiles are simplified, so roads that meet often have no shared vertex. The builder adds a node where two lines properly cross, snaps vertices within 1.5 units of another line and dangling ends within 8 units (nearest only), and merges points within 1 unit. Bridges and tunnels only join other roads at their own ends, so a flyover does not become a junction with the road below.
 - **Graph**: junction-to-junction edges with length, class, name and oneway, kept in flat arrays with a compressed adjacency list. Built graphs are cached and reused while the next trip falls inside the same tiles.
+
+## Choosing a router
+
+`FallbackRoutingProvider` decides which router answers a new plan, a reroute, or a stop added or skipped during a ride. All times count from the start of the online request, including the wait for a sign-in token.
+
+| When | What happens |
+|---|---|
+| 0 s | The online request starts alone. If it fails, or online access does not apply, the installed Valhalla tiles are tried at once |
+| 3 s without an answer | Valhalla starts on the phone while the online request keeps running, and the first route found is used |
+| Valhalla has failed, and the online request has failed or run for 10 s | The basic PMTiles router starts. Its route is used unless the online one arrives first |
+| PMTiles has failed too | The phone keeps waiting for the online answer, so a rider without an offline map still gets a late route |
+| 60 s | The phone gives up on the online request. If nothing else worked, the rider sees the PMTiles error, as after any other failure |
+
+- **The losers stop**: as soon as a route is chosen or the caller cancels, the other routers are cancelled. For the online request this closes the HTTP call. Valhalla is interrupted, which also frees its engine for the next request, and the answer never waits for it to stop.
+- **Dead connections**: a cancelled request leaves its connection open for the next one. The routing client therefore pings it every 10 s and closes it when no answer comes, so requests do not keep going into a connection that died without closing.
+- **Monthly requests**: an online request that loses may still use one of a free rider's monthly requests, because the server may have handled it already.
+- **Access**: the plan is checked again when each Valhalla answer arrives, so a paid route that arrives after a downgrade is not used ([pro plans and ride styles](pro-plans-and-ride-styles.md#routing-and-access)).
+
+### Where a route was planned
+
+`NavigationRoute.source` names the router: `PHONE` for the installed Valhalla tiles, `PHONE_BASIC` for the map tiles, or `ONLINE`. Every router sets it. Routes from the hosted router may not be shared, so whatever is unclear counts as online: a route that nobody marked, a route saved by an older version, and a trip in which any leg came from online. A trip with a basic leg counts as basic. The value is saved with the active route.
+
+[Group rides](group-rides-route.md) use `FallbackRoutingProvider.onPhoneOnly()`, which chooses in the same way but has no online router.
 
 ## Route search
 
@@ -86,7 +109,7 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 - Arrival is within 25 m of the end of the route, or within 25 m of the destination at any point, because one-way streets and reroutes can make a route pass the destination and loop back to it. On a route that ends where it starts, the second rule waits until the rider is past halfway.
 - Off route (more than 45 m from the line) on a live ride, `NavigationService` waits 4 s, then asks the routing provider for a new route from the current fix to the original destination, with a 12 s cooldown between attempts. The status line reads "Off route - rerouting", or "Off route - reroute failed: <reason>", until the rider is back on a route.
 - Above 8 km/h the reroute passes the rider's course. The offline router adds up to 300 s for starting across or against it (free within 30 degrees, full at 90), so the new route begins on the road and in the direction the rider is already going instead of behind them. Valhalla gets it as the origin `heading`.
-- A new route goes through `NavigationSessionCoordinator.replaceRoute`, which keeps the session id, increments `routeRevision`, republishes `/radr/v1/route`, and restarts the engine. The watch redraws its route line on the higher revision, and the persisted active route is saved with it for crash recovery. Replay rides never reroute.
+- A new route goes through `NavigationSessionCoordinator.replaceRoute`, which keeps the session id, increments `routeRevision`, republishes `/ridehud/v1/route`, and restarts the engine. The watch redraws its route line on the higher revision, and the persisted active route is saved with it for crash recovery. Replay rides never reroute.
 
 ## Real location
 
@@ -100,9 +123,10 @@ This replaces two stand-ins from M1 and M2: the two-leg "local corridor preview"
 
 ## Nearby buttons
 
-Explore has Fuel, Charging, Hospital, Police and Toilets buttons under the search bar, and again inside search. The results open in a sheet with the map visible, marked on the map as well; tapping one opens its place sheet. A button lists the 15 nearest places of that type, nearest first, from the `places.sqlite` of every installed region, so a closer place across a border comes first. It needs no typing and never goes online, so it uses no monthly requests.
+Explore has Fuel, Charging, Hospital, Police, Toilets, Water, Bike repair and Motorcycle workshop buttons under the search bar, and again inside search. The results open in a sheet with the map visible, marked on the map as well; tapping one opens its place sheet. A button lists the 15 nearest places of that type, nearest first, from the `places.sqlite` of every installed region, so a closer place across a border comes first. It needs no typing and never goes online, so it uses no monthly requests.
 
 - **One type only**: `NearbyPlaces` asks `SqlitePlaceSearch.nearest` for an exact `category` and `kind`. The kind alone is not enough, because a shop that sells firewood also has the kind `fuel`. Typed words match a whole category instead, so "hospital" also lists clinics and pharmacies, and "police" also lists fire stations.
+- **Water and repairs**: Water lists drinking water, Bike repair lists public repair stands (`bicycle_repair_station`), and Motorcycle workshop lists places that repair (`motorcycle_repair`). Bicycle and motorcycle shops that OpenStreetMap only knows as sellers are left out, because the map data cannot promise a repair there. A region pack without these rows gives an empty list, and the sheet says that there are none in the installed maps.
 - **Range**: 10 km, then 50 km, then 250 km, stopping once the list is full.
 - **Along the route**: with a route or ride open, the list has up to 15 places within 5 km of the route, with the distance along it (`NearbyPlaces.findAlong`). Places within 200 m of the route come first, in the order the rider reaches them, so the next pump is never pushed out by ones far ahead. The others follow, closest to the route first. During a ride it only looks at the part still ahead, cut by the distance left in the ride and not by the closest point of the line, which on a round trip can be the way back. Off the route, the cut stays where the rider left it. It looks around points 5 km apart, at most 40 of them. Where the 15 closest places around two points leave a gap between them, as in a city, it looks again in the middle, from the rider on, until the points are 500 m apart or closer, or 80 looks are used up. It can still miss a place far ahead on a trip that is long and crowded, or one between more than 15 places packed closely together.
 - **While riding**: nearby lists lock only during active turn-by-turn navigation at 8 km/h or more when Lock Controls While Riding is on and passenger mode is off. Without a ride (including watch free roam) or below 8 km/h, nearby buttons and typed search stay open at any speed. An open list closes when the riding lock engages, unless a passenger unlocked controls for that ride.
@@ -149,7 +173,7 @@ Before turn costs, the Vandalur to Guindy route left the recorded one for its la
 
 ## Limitations
 
-- Banned turns are known only from Radr's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
+- Banned turns are known only from RideHud's own regional packs built after December 2026, which carry a `restrictions` layer. Older packs and imported Protomaps files have none, so there a route can include a turn that is banned on the ground. Bans that depend on the time of day, or that run through a connecting road, are never known.
 - Turn costs are the same everywhere; they do not yet favour left turns where traffic drives on the left, as in India.
 - Instructions use `ref` when a road has no name, so some read like "SHU88" rather than a local street name.
 - At most 1,600 tiles per trip: about 90 km in a straight line at zoom 15 and about 350 km at zoom 14. Beyond that the provider fails with "Destination is too far for offline routing". Bengaluru to Chennai (339 km) plans within a 128 MB heap, measured on a Mac JVM with an extract of the public Protomaps build; before, it failed on 256 MB. The routes stayed within 2% of the length found with every road loaded. The time on a phone has not been measured.

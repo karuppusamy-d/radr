@@ -117,13 +117,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">निष्क्रिय</string>
-    <string name="nav_status_active">Radr नेविगेशन सक्रिय</string>
+    <string name="nav_status_active">RideHud नेविगेशन सक्रिय</string>
     <string name="nav_status_free_roam_active">घड़ी फ़्री-रोम नक्शा सक्रिय</string>
     <string name="nav_status_perm_required">सटीक लोकेशन की अनुमति आवश्यक</string>
     <string name="nav_status_perm_required_free_roam">घड़ी के फ़्री-रोम नक्शे के लिए सटीक लोकेशन की अनुमति आवश्यक</string>
     <string name="nav_status_perm_revoked">लोकेशन अनुमति रद्द कर दी गई</string>
-    <string name="nav_status_open_radr">नेविगेशन शुरू करने के लिए Radr खोलें</string>
-    <string name="nav_status_open_radr_free_roam">घड़ी का फ़्री-रोम नक्शा शुरू करने के लिए Radr खोलें</string>
+    <string name="nav_status_open_ridehud">नेविगेशन शुरू करने के लिए RideHud खोलें</string>
+    <string name="nav_status_open_ridehud_free_roam">घड़ी का फ़्री-रोम नक्शा शुरू करने के लिए RideHud खोलें</string>
     <string name="nav_status_waiting_gps_fix">GPS सिग्नल का इंतज़ार (%1$s)</string>
     <string name="nav_status_off_route">रूट से बाहर - %1$s</string>
     <string name="nav_status_looking_for_route">नया रूट खोजा जा रहा है</string>
@@ -136,7 +136,7 @@
     <string name="nav_notice_rerouting">रूट बदला जा रहा है</string>
     <string name="nav_notice_no_new_route">अभी कोई नया रूट नहीं: %1$s</string>
     <string name="nav_notice_no_route_short">कोई रूट नहीं</string>
-    <string name="nav_notice_need_gps_skip_stop">स्टॉप छोड़ने से पहले Radr को GPS सिग्नल चाहिए।</string>
+    <string name="nav_notice_need_gps_skip_stop">स्टॉप छोड़ने से पहले RideHud को GPS सिग्नल चाहिए।</string>
     <string name="nav_notice_skip_stop_failed">%1$s को छोड़ा नहीं जा सका। %2$s</string>
     <string name="nav_notice_no_route_found">कोई रूट नहीं मिला।</string>
     <string name="nav_notice_already_arrived">यह सवारी पहले ही पहुँच चुकी है।</string>
@@ -145,7 +145,7 @@
         <item quantity="one">एक यात्रा में अधिकतम %1$d स्टॉप हो सकता है।</item>
         <item quantity="other">एक यात्रा में अधिकतम %1$d स्टॉप हो सकते हैं।</item>
     </plurals>
-    <string name="nav_notice_need_gps_add_stop">स्टॉप जोड़ने से पहले Radr को GPS सिग्नल चाहिए।</string>
+    <string name="nav_notice_need_gps_add_stop">स्टॉप जोड़ने से पहले RideHud को GPS सिग्नल चाहिए।</string>
     <string name="nav_notice_ride_ended">सवारी समाप्त हो गई है।</string>
     <string name="nav_notice_add_stop_failed">%1$s जोड़ा नहीं जा सका। %2$s</string>
     <string name="nav_added_stop">स्टॉप %1$s के रूप में जोड़ा गया</string>
@@ -178,11 +178,11 @@
     <!-- Incoming GPX -->
     <string name="gpx_default_name">GPX</string>
     <string name="gpx_track_end_suffix">%1$s (ट्रैक अंत)</string>
-    <string name="gpx_summary_inexact">Radr इस फ़ाइल की सटीक रेखा का पालन नहीं कर सकता। यह अंत %1$s तक अपना रूट बना सकता है।</string>
-    <string name="gpx_summary_single">Radr %1$s तक रूट की योजना बना सकता है।</string>
+    <string name="gpx_summary_inexact">RideHud इस फ़ाइल की सटीक रेखा का पालन नहीं कर सकता। यह अंत %1$s तक अपना रूट बना सकता है।</string>
+    <string name="gpx_summary_single">RideHud %1$s तक रूट की योजना बना सकता है।</string>
     <plurals name="gpx_summary_multi">
-        <item quantity="one">%1$d स्थान। Radr इससे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
-        <item quantity="other">%1$d स्थान। Radr इनसे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
+        <item quantity="one">%1$d स्थान। RideHud इससे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
+        <item quantity="other">%1$d स्थान। RideHud इनसे होकर अपना रूट बना सकता है, जिसका अंत %2$s पर होगा।</item>
     </plurals>
     <string name="gpx_effect_ends_ride">इससे आपकी मौजूदा सवारी समाप्त हो जाएगी।</string>
     <string name="gpx_effect_uses_trial">योजना बनाने में इस महीने का आपका एक मुफ़्त ऑनलाइन अनुरोध उपयोग हो सकता है।</string>
@@ -193,8 +193,8 @@
 
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
-        <item quantity="one">Radr अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
-        <item quantity="other">Radr अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
+        <item quantity="one">RideHud अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
+        <item quantity="other">RideHud अधिकतम %1$d स्टॉप की योजना बनाता है, इसलिए बाकी छोड़ दिए गए।</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">%1$d स्टॉप छोड़ दिया गया, क्योंकि लिंक में उसकी लोकेशन नहीं दी गई है।</item>
@@ -206,11 +206,11 @@
     </plurals>
     <string name="incoming_shared_location">साझा किया गया स्थान</string>
     <string name="incoming_short_link_error">इस छोटे लिंक में लोकेशन छिपी है। इसके बजाय पता या निर्देशांक पेस्ट करें।</string>
-    <string name="incoming_unreadable_link_error">Radr उस लिंक में कोई स्थान नहीं खोज सका।</string>
+    <string name="incoming_unreadable_link_error">RideHud उस लिंक में कोई स्थान नहीं खोज सका।</string>
     <string name="incoming_received_locked">साझा किया गया स्थान प्राप्त हुआ। रुकने पर यह खुल जाएगा।</string>
-    <string name="incoming_unreadable_share">Radr उस साझा की गई सामग्री में कोई स्थान नहीं खोज सका।</string>
+    <string name="incoming_unreadable_share">RideHud उस साझा की गई सामग्री में कोई स्थान नहीं खोज सका।</string>
     <string name="incoming_short_link_title">इस लिंक में लोकेशन छिपी है</string>
-    <string name="incoming_short_link_body">केवल मैप सेवा को पता होता है कि छोटा लिंक कहाँ जाता है। इसके बजाय उस स्थान का पता या निर्देशांक कॉपी करें और उन्हें Radr की खोज में पेस्ट करें।</string>
+    <string name="incoming_short_link_body">केवल मैप सेवा को पता होता है कि छोटा लिंक कहाँ जाता है। इसके बजाय उस स्थान का पता या निर्देशांक कॉपी करें और उन्हें RideHud की खोज में पेस्ट करें।</string>
     <string name="incoming_shared_place_title">साझा किया गया स्थान</string>
     <string name="incoming_effect_ends_ride">वहाँ जाने से आपकी मौजूदा सवारी समाप्त हो जाएगी।</string>
     <string name="incoming_effect_keeps_riding">जब तक आप खोज का कोई परिणाम नहीं चुनते, आपकी सवारी जारी रहेगी।</string>

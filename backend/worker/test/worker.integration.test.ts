@@ -19,7 +19,7 @@ const VALID_ROUTE_BODY = {
   directions_options: { units: "kilometers" },
 };
 
-describe("Radr backend proxy Worker integration", () => {
+describe("RideHud backend proxy Worker integration", () => {
   it("rejects unauthenticated requests with 401 and allows /health liveness checks", async () => {
     const nowMs = Date.UTC(2026, 11, 20, 8, 0, 0);
     const { env } = createTestEnv(() => nowMs);
@@ -31,7 +31,7 @@ describe("Radr backend proxy Worker integration", () => {
     });
 
     const health = await worker.fetch(
-      new Request("https://proxy.radr.test/health"),
+      new Request("https://proxy.ridehud.test/health"),
       env,
       {} as ExecutionContext
     );
@@ -39,7 +39,7 @@ describe("Radr backend proxy Worker integration", () => {
     expect(health.headers.get("Cache-Control")).toBe("no-store");
 
     const blocked = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/regions/catalog"),
+      new Request("https://proxy.ridehud.test/v1/regions/catalog"),
       env,
       {} as ExecutionContext
     );
@@ -51,7 +51,7 @@ describe("Radr backend proxy Worker integration", () => {
   it("returns 401 for malformed App Check encoding", async () => {
     const { env } = createTestEnv(() => 0);
     const worker = createWorkerHandler({ logger: new MemoryLogger() });
-    const result = await worker.fetch(new Request("https://proxy.radr.test/v1/regions/catalog", {
+    const result = await worker.fetch(new Request("https://proxy.ridehud.test/v1/regions/catalog", {
       headers: { "X-Firebase-AppCheck": "bad!.payload.signature" },
     }), env);
     expect(result.status).toBe(401);
@@ -80,12 +80,12 @@ describe("Radr backend proxy Worker integration", () => {
     const header = { alg: "RS256", typ: "JWT", kid: "test-kid-1" };
     const payload = {
       iss: "https://firebaseappcheck.googleapis.com/123456789012",
-      aud: ["projects/123456789012", "projects/radr-prod"],
+      aud: ["projects/123456789012", "projects/ridehud-prod"],
       sub: "1:123456789012:android:abcdef123456",
       iat: nowSec - 10,
       exp: nowSec + 600,
     };
-    env.FIREBASE_PROJECT_ID = "radr-prod";
+    env.FIREBASE_PROJECT_ID = "ridehud-prod";
     env.FIREBASE_APP_ID = payload.sub;
     const riderKey = await crypto.subtle.generateKey({
       name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
@@ -104,7 +104,7 @@ describe("Radr backend proxy Worker integration", () => {
     const jwt = await signToken("JWT");
 
     const rider = {
-      iss: "https://securetoken.google.com/radr-prod", aud: "radr-prod", sub: "rider-A",
+      iss: "https://securetoken.google.com/ridehud-prod", aud: "ridehud-prod", sub: "rider-A",
       email_verified: true, firebase: { sign_in_provider: "password" },
       iat: nowSec - 5, exp: nowSec + 300, auth_time: nowSec - 20,
     };
@@ -122,8 +122,8 @@ describe("Radr backend proxy Worker integration", () => {
       }
       if (url.includes(":decodeIntegrityToken")) {
         return Response.json({ tokenPayloadExternal: {
-          requestDetails: { requestPackageName: "com.radr.app", timestampMillis: String(nowMs), nonce: "changing" },
-          appIntegrity: { appRecognitionVerdict: "PLAY_RECOGNIZED", packageName: "com.radr.app" },
+          requestDetails: { requestPackageName: "net.techbuz.ridehud", timestampMillis: String(nowMs), nonce: "changing" },
+          appIntegrity: { appRecognitionVerdict: "PLAY_RECOGNIZED", packageName: "net.techbuz.ridehud" },
           deviceIntegrity: { deviceRecognitionVerdict: ["MEETS_DEVICE_INTEGRITY"] },
         } });
       }
@@ -135,7 +135,7 @@ describe("Radr backend proxy Worker integration", () => {
       return new Response("Not found", { status: 404 });
     });
 
-    const req = new Request("https://proxy.radr.test/v1/regions/catalog", {
+    const req = new Request("https://proxy.ridehud.test/v1/regions/catalog", {
       headers: { Authorization, "X-Firebase-AppCheck": jwt },
     });
     const verify = (headers: Record<string, string>) => verifier.verify(new Request(req.url, { headers }), env, nowMs);
@@ -148,6 +148,17 @@ describe("Radr backend proxy Worker integration", () => {
       payload, rider, riderKey, authFetches: () => authFetches, jwksFetches: () => jwksFetches,
     };
   }
+
+  it("accepts the rider alone only when asked to, with the same checks", async () => {
+    const { verifier, env, req, nowMs, Authorization, signToken, rider, riderKey } = await credentials();
+    const verify = (authorization: string, riderOnly?: boolean) =>
+      verifier.verify(new Request(req.url, { headers: { Authorization: authorization } }), env, nowMs, riderOnly);
+    expect(await verify(Authorization, true)).toMatchObject({ valid: true, riderVerified: true, subjectId: "firebase:ridehud-prod:rider-A" });
+    expect((await verify(Authorization)).valid).toBe(false);
+    const unverified = await signToken("JWT", { ...rider, email_verified: false }, riderKey.privateKey);
+    expect((await verify(`Bearer ${unverified}`, true)).valid).toBe(false);
+    expect((await verify("", true)).valid).toBe(false);
+  });
 
   it("coalesces cold JWKS bursts despite delayed KV visibility", async () => {
     const { verifier, env, entitlementKv, req, nowMs, authFetches, jwksFetches } = await credentials();
@@ -208,7 +219,7 @@ describe("Radr backend proxy Worker integration", () => {
     } = await credentials();
     const first = await verifier.verify(req, env, nowMs);
     expect(first.valid).toBe(true);
-    expect(first.subjectId).toBe("firebase:radr-prod:rider-A");
+    expect(first.subjectId).toBe("firebase:ridehud-prod:rider-A");
     expect(first.riderVerified).toBe(true);
     expect(first.appId).toBe(payload.sub);
     expect(first.expiresAtEpochSec).toBe(rider.exp);
@@ -222,7 +233,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     expect((await withRider({ iat: nowSec })).subjectId).toBe(first.subjectId);
     expect((await withRider({ sub: "rider-B", firebase: { sign_in_provider: "google.com" } })).subjectId)
-      .toBe("firebase:radr-prod:rider-B");
+      .toBe("firebase:ridehud-prod:rider-B");
     expect(authFetches()).toBe(1);
 
     env.FREE_RATE_LIMIT_PER_MIN = "1";
@@ -319,7 +330,7 @@ describe("Radr backend proxy Worker integration", () => {
     billing.allowReceipt("receipt-sub-1", {
       valid: true,
       tier: "PRO_SUBSCRIPTION",
-      productId: "radr_pro_annual",
+      productId: "ridehud_pro_annual",
       expiresAtEpochSec: Math.floor(currentNowMs / 1000) + 86400,
     });
 
@@ -331,24 +342,24 @@ describe("Radr backend proxy Worker integration", () => {
     });
 
     const makeReq = () =>
-      new Request("https://proxy.radr.test/v1/regions/catalog", {
+      new Request("https://proxy.ridehud.test/v1/regions/catalog", {
         headers: {
           "X-Firebase-AppCheck": "tok-pro",
           "X-Play-Purchase-Token": "receipt-sub-1",
-          "X-Play-Product-Id": "radr_pro_annual",
+          "X-Play-Product-Id": "ridehud_pro_annual",
         },
       });
 
     const r1 = await worker.fetch(makeReq(), env, {} as ExecutionContext);
     expect(r1.status).toBe(200);
-    expect(r1.headers.get("X-Radr-Tier")).toBe("PRO_SUBSCRIPTION");
+    expect(r1.headers.get("X-RideHud-Tier")).toBe("PRO_SUBSCRIPTION");
     expect(billing.calls.length).toBe(1);
 
     // Within 120s TTL: served from ENTITLEMENT_KV cache.
     currentNowMs += 60_000;
     const r2 = await worker.fetch(makeReq(), env, {} as ExecutionContext);
     expect(r2.status).toBe(200);
-    expect(r2.headers.get("X-Radr-Tier")).toBe("PRO_SUBSCRIPTION");
+    expect(r2.headers.get("X-RideHud-Tier")).toBe("PRO_SUBSCRIPTION");
     expect(billing.calls.length).toBe(1);
 
     // After TTL expires: verifier is consulted again.
@@ -398,7 +409,7 @@ describe("Radr backend proxy Worker integration", () => {
     // Send 10 route requests and 5 search requests (total 15).
     for (let i = 0; i < 10; i++) {
       const res = await worker.fetch(
-        new Request("https://proxy.radr.test/v1/route", {
+        new Request("https://proxy.ridehud.test/v1/route", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -410,13 +421,13 @@ describe("Radr backend proxy Worker integration", () => {
         {} as ExecutionContext
       );
       expect(res.status).toBe(200);
-      expect(res.headers.get("X-Radr-Quota-Remaining")).toBe(String(15 - (i + 1)));
+      expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe(String(15 - (i + 1)));
     }
 
     // Trigger an upstream 503; it must NOT consume one of the remaining 5 slots.
     failUpstreamNext = true;
     const upstreamFail = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Marina&mode=autocomplete&api_key=client_spoof", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Marina&mode=autocomplete&api_key=client_spoof", {
         headers: { "X-Firebase-AppCheck": "tok-free-trial" },
       }),
       env,
@@ -429,19 +440,19 @@ describe("Radr backend proxy Worker integration", () => {
       const mode = i % 2 === 0 ? "autocomplete" : "search";
       const res = await worker.fetch(
         new Request(
-          `https://proxy.radr.test/v1/search?text=Marina&mode=${mode}&focus.point.lat=13.05&focus.point.lon=80.28&api_key=spoof`,
+          `https://proxy.ridehud.test/v1/search?text=Marina&mode=${mode}&focus.point.lat=13.05&focus.point.lon=80.28&api_key=spoof`,
           { headers: { "X-Firebase-AppCheck": "tok-free-trial" } }
         ),
         env,
         {} as ExecutionContext
       );
       expect(res.status).toBe(200);
-      expect(res.headers.get("X-Radr-Quota-Remaining")).toBe(String(5 - (i + 1)));
+      expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe(String(5 - (i + 1)));
     }
 
     // 16th request is rejected with 429 TRIAL_QUOTA_EXCEEDED.
     const sixteenth = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Anna+Salai", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Anna+Salai", {
         headers: { "X-Firebase-AppCheck": "tok-free-trial" },
       }),
       env,
@@ -461,14 +472,14 @@ describe("Radr backend proxy Worker integration", () => {
     // Advance clock to next UTC month (Jan 1, 2027) -> quota resets cleanly.
     nowMs = Date.UTC(2027, 0, 1, 0, 5, 0);
     const nextMonth = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Anna+Salai", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Anna+Salai", {
         headers: { "X-Firebase-AppCheck": "tok-free-trial" },
       }),
       env,
       {} as ExecutionContext
     );
     expect(nextMonth.status).toBe(200);
-    expect(nextMonth.headers.get("X-Radr-Quota-Remaining")).toBe("14");
+    expect(nextMonth.headers.get("X-RideHud-Quota-Remaining")).toBe("14");
   });
 
   it("grants unlimited Stadia access to PRO_SUBSCRIPTION and gates ENABLE_STADIA_TRAFFIC", async () => {
@@ -489,7 +500,7 @@ describe("Radr backend proxy Worker integration", () => {
     billing.allowReceipt("receipt-sub", {
       valid: true,
       tier: "PRO_SUBSCRIPTION",
-      productId: "radr_pro_annual",
+      productId: "ridehud_pro_annual",
     });
 
     const forwardedBodies: Array<Record<string, unknown>> = [];
@@ -511,7 +522,7 @@ describe("Radr backend proxy Worker integration", () => {
     // Pro Subscription can exceed 15 requests/month without hitting trial cap.
     for (let i = 0; i < 18; i++) {
       const res = await worker.fetch(
-        new Request("https://proxy.radr.test/v1/route", {
+        new Request("https://proxy.ridehud.test/v1/route", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -528,8 +539,8 @@ describe("Radr backend proxy Worker integration", () => {
         {} as ExecutionContext
       );
       expect(res.status).toBe(200);
-      expect(res.headers.get("X-Radr-Quota-Remaining")).toBe("unlimited");
-      expect(res.headers.get("X-Radr-Traffic-Enabled")).toBe("false");
+      expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe("unlimited");
+      expect(res.headers.get("X-RideHud-Traffic-Enabled")).toBe("false");
     }
 
     // With ENABLE_STADIA_TRAFFIC=false, client-supplied date_time and speed_types were stripped.
@@ -538,7 +549,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     // With ENABLE_STADIA_TRAFFIC=true, PRO_SUBSCRIPTION gets live traffic enabled.
     const proTrafficRes = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/route", {
+      new Request("https://proxy.ridehud.test/v1/route", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -551,7 +562,7 @@ describe("Radr backend proxy Worker integration", () => {
       {} as ExecutionContext
     );
     expect(proTrafficRes.status).toBe(200);
-    expect(proTrafficRes.headers.get("X-Radr-Traffic-Enabled")).toBe("true");
+    expect(proTrafficRes.headers.get("X-RideHud-Traffic-Enabled")).toBe("true");
     const lastProBody = forwardedBodies[forwardedBodies.length - 1]!;
     expect(lastProBody.date_time).toEqual({ type: 0 });
     expect(lastProBody.speed_types).toEqual([
@@ -563,7 +574,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     // Even when ENABLE_STADIA_TRAFFIC=true, FREE tier never gets paid live traffic.
     const freeTrafficRes = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/route", {
+      new Request("https://proxy.ridehud.test/v1/route", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -575,7 +586,7 @@ describe("Radr backend proxy Worker integration", () => {
       {} as ExecutionContext
     );
     expect(freeTrafficRes.status).toBe(200);
-    expect(freeTrafficRes.headers.get("X-Radr-Traffic-Enabled")).toBe("false");
+    expect(freeTrafficRes.headers.get("X-RideHud-Traffic-Enabled")).toBe("false");
     const lastFreeBody = forwardedBodies[forwardedBodies.length - 1]!;
     expect(lastFreeBody.date_time).toBeUndefined();
     expect(lastFreeBody.speed_types).toBeUndefined();
@@ -597,7 +608,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     // Invalid coordinates return 400.
     const badCoords = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/route", {
+      new Request("https://proxy.ridehud.test/v1/route", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -618,7 +629,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     // Invalid search query (too short) returns 400.
     const shortQuery = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=a", {
+      new Request("https://proxy.ridehud.test/v1/search?text=a", {
         headers: { "X-Firebase-AppCheck": "tok-rl" },
       }),
       env,
@@ -628,7 +639,7 @@ describe("Radr backend proxy Worker integration", () => {
 
     // 3rd valid request hits limit, 4th is rate limited with 429 + Retry-After.
     const third = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Chennai", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Chennai", {
         headers: { "X-Firebase-AppCheck": "tok-rl" },
       }),
       env,
@@ -637,7 +648,7 @@ describe("Radr backend proxy Worker integration", () => {
     expect(third.status).toBe(200);
 
     const fourth = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Chennai", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Chennai", {
         headers: { "X-Firebase-AppCheck": "tok-rl" },
       }),
       env,
@@ -673,7 +684,7 @@ describe("Radr backend proxy Worker integration", () => {
     let binary = "";
     for (let i = 0; i < pkcs8.length; i++) binary += String.fromCharCode(pkcs8[i]!);
     const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(binary)}\n-----END PRIVATE KEY-----`;
-    env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "billing@radr.iam.gserviceaccount.com";
+    env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "billing@ridehud.iam.gserviceaccount.com";
     env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY = pem;
 
     const subjectHash = await sha256Hex("lifetime-device");
@@ -689,20 +700,20 @@ describe("Radr backend proxy Worker integration", () => {
           externalAccountIdentifiers: { obfuscatedExternalAccountId: subjectHash },
           lineItems: [
             {
-              productId: "radr_pro_annual",
+              productId: "ridehud_pro_annual",
               expiryTime: "2027-12-20T15:00:00Z",
             },
           ],
         });
       }
-      if (url.includes("/purchases/products/radr_pro_lifetime/tokens/active-life")) {
+      if (url.includes("/purchases/products/ridehud_pro_lifetime/tokens/active-life")) {
         return Response.json({ purchaseState: 0, acknowledgementState: 1, obfuscatedExternalAccountId: subjectHash });
       }
       return new Response("Not found", { status: 404 });
     });
 
     const subResult = await billingVerifier.verifyPurchase(
-      { subjectHash, purchaseToken: "active-sub", productId: "radr_pro_annual" },
+      { subjectHash, purchaseToken: "active-sub", productId: "ridehud_pro_annual" },
       env,
       nowMs
     );
@@ -710,7 +721,7 @@ describe("Radr backend proxy Worker integration", () => {
     expect(subResult.tier).toBe("PRO_SUBSCRIPTION");
 
     const lifeResult = await billingVerifier.verifyPurchase(
-      { subjectHash, purchaseToken: "active-life", productId: "radr_pro_lifetime", purchaseType: "inapp" },
+      { subjectHash, purchaseToken: "active-life", productId: "ridehud_pro_lifetime", purchaseType: "inapp" },
       env,
       nowMs
     );
@@ -730,26 +741,26 @@ describe("Radr backend proxy Worker integration", () => {
 
     for (let i = 0; i < 15; i++) {
       const res = await worker.fetch(
-        new Request("https://proxy.radr.test/v1/search?text=Marina", {
+        new Request("https://proxy.ridehud.test/v1/search?text=Marina", {
           headers: {
             "X-Firebase-AppCheck": "tok-life",
             "X-Play-Purchase-Token": "active-life",
-            "X-Play-Product-Id": "radr_pro_lifetime",
+            "X-Play-Product-Id": "ridehud_pro_lifetime",
             "X-Play-Purchase-Type": "inapp",
           },
         }),
         env
       );
       expect(res.status).toBe(200);
-      expect(res.headers.get("X-Radr-Tier")).toBe("PRO_LIFETIME");
+      expect(res.headers.get("X-RideHud-Tier")).toBe("PRO_LIFETIME");
     }
 
     const blocked = await worker.fetch(
-      new Request("https://proxy.radr.test/v1/search?text=Marina", {
+      new Request("https://proxy.ridehud.test/v1/search?text=Marina", {
         headers: {
           "X-Firebase-AppCheck": "tok-life",
           "X-Play-Purchase-Token": "active-life",
-          "X-Play-Product-Id": "radr_pro_lifetime",
+          "X-Play-Product-Id": "ridehud_pro_lifetime",
           "X-Play-Purchase-Type": "inapp",
         },
       }),

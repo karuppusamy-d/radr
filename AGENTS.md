@@ -32,7 +32,7 @@ After fixing confirmed findings from a code or security review, load [`independe
 
 ## Repository orientation
 
-Radr is a rider navigation HUD app designed around the Sidecar pattern (phone as the brain, watch as the high-contrast display). See [`docs/product-guidelines.md`](docs/product-guidelines.md) for the product architecture and HUD visual design rules. Key directories:
+RideHud is a rider navigation HUD app designed around the Sidecar pattern (phone as the brain, watch as the high-contrast display). See [`docs/product-guidelines.md`](docs/product-guidelines.md) for the product architecture and HUD visual design rules. Key directories:
 
 - [`app/`](app/) - existing Android phone module (Kotlin / Jetpack Compose scaffolding)
 - [`wear/`](wear/) - Wear OS watch module (Kotlin / Compose for Wear OS scaffolding)

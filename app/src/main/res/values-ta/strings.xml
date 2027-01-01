@@ -43,9 +43,9 @@
         <item quantity="other">%1$d பட்டியல்கள்</item>
     </plurals>
     <string name="app_scope_saved_detail">%1$s (%2$s)</string>
-    <string name="app_account_default_name">Radr ஓட்டுநர்</string>
+    <string name="app_account_default_name">RideHud ஓட்டுநர்</string>
     <string name="app_account_guest_title">விருந்தினர் பயன்முறை</string>
-    <string name="app_account_signed_out_title">Radr இல் உள்நுழைக</string>
+    <string name="app_account_signed_out_title">RideHud இல் உள்நுழைக</string>
     <string name="app_account_guest_subtitle">முதலில் சாதனத்தில் ஆஃப்லைன் பயணம். ஒத்திசைக்க எப்போது வேண்டுமானாலும் உள்நுழையவும்.</string>
     <string name="app_account_signed_out_subtitle">கிளவுட் ஒத்திசைவு &amp; Pro ரசீதுகளுக்கு விருப்பமான Firebase கணக்கு</string>
 
@@ -93,13 +93,13 @@
     <string name="lib_gpx_no_places">அந்த GPX கோப்பில் எந்த இடமும் இல்லை.</string>
     <string name="lib_gpx_exported">%1$s GPX ஆக ஏற்றுமதி செய்யப்பட்டது</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$s ஆஃப்லைன் பயன்பாட்டிற்குத் தயாராக உள்ளது.</string>
     <string name="vm_could_not_open_place">%1$s திறக்க முடியவில்லை. %2$s</string>
     <string name="vm_could_not_add_stop">%1$s சேர்க்க முடியவில்லை. %2$s</string>
     <string name="vm_new_place">புதிய இடம்</string>
     <string name="vm_kept_ride">நீங்கள் புறப்பட்டுவிட்டதால், உங்கள் பயணம் தொடர்கிறது.</string>
-    <string name="vm_still_adding_stop">Radr இன்னும் உங்கள் முந்தைய நிறுத்தத்தைச் சேர்த்துக் கொண்டிருக்கிறது. சற்று நேரத்தில் மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="vm_still_adding_stop">RideHud இன்னும் உங்கள் முந்தைய நிறுத்தத்தைச் சேர்த்துக் கொண்டிருக்கிறது. சற்று நேரத்தில் மீண்டும் முயற்சிக்கவும்.</string>
     <string name="vm_finding_route_keep_ride">%1$s க்கான வழித்தடத்தைத் தேடுகிறது. அதுவரை உங்கள் பயணம் தொடரும்.</string>
     <string name="vm_no_route_keep_ride">%1$s க்கு வழித்தடம் கிடைக்கவில்லை. உங்கள் பயணம் தொடர்கிறது.</string>
     <string name="vm_search_online_fallback">%1$s நிறுவப்பட்ட வரைபடங்கள் மட்டுமே காட்டப்படுகின்றன.</string>

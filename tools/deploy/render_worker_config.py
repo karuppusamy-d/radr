@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,11 +17,13 @@ HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:
 WORKERS_DEV_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DIGITS_RE = re.compile(r"^[0-9]+$")
 FIREBASE_PROJECT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+FIREBASE_UID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 FIREBASE_APP_ID_RE = re.compile(r"^1:([0-9]+):android:[0-9a-f]+$")
 
 WORKER_DIR = Path(__file__).resolve().parents[2] / "backend" / "worker"
 TEMPLATES = {"staging": "wrangler.staging.json", "production": "wrangler.toml"}
 
+MAX_REVIEW_ACCOUNTS = 2
 ADDRESS_VARS = ("WORKER_CUSTOM_DOMAIN", "WORKER_ROUTE_PATTERN", "WORKERS_DEV_SUBDOMAIN")
 OPTIONAL_VARS = (
     "STADIA_API_BASE_URL",
@@ -33,6 +36,7 @@ OPTIONAL_VARS = (
     "FREE_MONTHLY_TRIAL_QUOTA",
     "FREE_RATE_LIMIT_PER_MIN",
     "PRO_RATE_LIMIT_PER_MIN",
+    "RIDES_ENABLED",
 )
 
 
@@ -80,7 +84,7 @@ def _build_routes(worker_name: str, env: dict[str, str]) -> tuple[list[dict[str,
 
     subdomain = _env_val(env, "WORKERS_DEV_SUBDOMAIN").lower()
     if not WORKERS_DEV_NAME_RE.fullmatch(subdomain):
-        raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'radr' for radr.workers.dev")
+        raise ConfigError("WORKERS_DEV_SUBDOMAIN must be only the account's name, for example 'ridehud' for ridehud.workers.dev")
     return [], f"{worker_name}.{subdomain}.workers.dev"
 
 
@@ -98,6 +102,37 @@ def _check_hostname(environment: str, host: str) -> None:
         raise ConfigError(f"staging hostname {host!r} must contain 'staging'")
     if environment == "production" and "staging" in host:
         raise ConfigError(f"production hostname {host!r} must not contain 'staging'")
+
+
+def _project_id(env: dict[str, str]) -> str:
+    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
+    if not FIREBASE_PROJECT_ID_RE.fullmatch(project_id):
+        raise ConfigError("FIREBASE_PROJECT_ID must be the project ID, not its number or display name")
+    return project_id
+
+
+def _accounts(env: dict[str, str], key: str) -> set[str]:
+    accounts = {item for item in re.split(r"[\s,]+", _env_val(env, key)) if item}
+    # The value is a secret, so the message must not repeat it.
+    if not all(FIREBASE_UID_RE.fullmatch(account) for account in accounts):
+        raise ConfigError(f"{key} must list Firebase user UIDs separated by commas, not email addresses")
+    return accounts
+
+
+def _tester_hashes(environment: str, env: dict[str, str]) -> list[str]:
+    testers = _accounts(env, "TESTER_ACCOUNTS")
+    if testers and environment != "staging":
+        raise ConfigError("TESTER_ACCOUNTS gives the subscription away and is only allowed in staging")
+    # Google must be able to open the paid features in production too. The limit keeps this from becoming a tester list.
+    reviewers = _accounts(env, "REVIEW_ACCOUNTS")
+    if len(reviewers) > MAX_REVIEW_ACCOUNTS:
+        raise ConfigError(f"REVIEW_ACCOUNTS is for Google's reviewers and may list at most {MAX_REVIEW_ACCOUNTS} accounts")
+    accounts = testers | reviewers
+    if not accounts:
+        return []
+    project_id = _project_id(env)
+    # Must equal the Worker's subjectHash (attestation.ts and billing.ts).
+    return sorted(hashlib.sha256(f"firebase:{project_id}:{account}".encode()).hexdigest() for account in accounts)
 
 
 def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -> tuple[dict[str, Any], str]:
@@ -127,8 +162,14 @@ def render_config(*, environment: str, env: dict[str, str], git_ref: str = "") -
         value = _env_val(env, key)
         if value:
             template_vars[key] = value
-    if template_vars["ENABLE_STADIA_TRAFFIC"] not in ("true", "false"):
-        raise ConfigError("ENABLE_STADIA_TRAFFIC must be 'true' or 'false'")
+    for key in ("ENABLE_STADIA_TRAFFIC", "RIDES_ENABLED"):
+        if template_vars[key] not in ("true", "false"):
+            raise ConfigError(f"{key} must be 'true' or 'false'")
+
+    # A variable, because every deploy replaces it. A secret would stay on the Worker after the list is emptied.
+    testers = _tester_hashes(environment, env)
+    if testers:
+        template_vars["TESTER_SUBJECT_HASHES"] = ",".join(testers)
 
     # Wrangler resolves main relative to the config file, which is rendered outside the repository.
     config["main"] = str(WORKER_DIR / config["main"])
@@ -151,10 +192,7 @@ def build_secrets_payload(env: dict[str, str]) -> dict[str, str]:
     }
 
     # Every protected request needs a rider ID token for this project, whichever app attestation is used.
-    project_id = _require_env(env, "FIREBASE_PROJECT_ID")
-    if not FIREBASE_PROJECT_ID_RE.fullmatch(project_id):
-        raise ConfigError("FIREBASE_PROJECT_ID must be the project ID, not its number or display name")
-    payload["FIREBASE_PROJECT_ID"] = project_id
+    payload["FIREBASE_PROJECT_ID"] = _project_id(env)
 
     fb_number = _env_val(env, "FIREBASE_PROJECT_NUMBER")
     fb_app_id = _env_val(env, "FIREBASE_APP_ID")
@@ -256,6 +294,7 @@ def main(argv: list[str] | None = None) -> int:
         "routes": config["routes"],
         "workers_dev": config["workers_dev"],
         "preview_urls": config["preview_urls"],
+        "testers": len(_tester_hashes(args.environment, env)),
     }
     print(json.dumps(summary, indent=2, ensure_ascii=True))
     return 0

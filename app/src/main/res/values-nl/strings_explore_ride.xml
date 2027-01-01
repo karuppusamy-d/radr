@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">Jouw locatie</string>
     <string name="explore_dropped_pin">Geplaatste pin</string>
-    <string name="explore_search_pill_placeholder">Zoek plaatsen of tik op de kaart</string>
+    <string name="explore_search_pill_placeholder">Zoek plaatsen</string>
     <string name="explore_cd_open_search">Zoeken openen</string>
     <string name="explore_cd_search">Zoeken</string>
     <string name="explore_cd_close_search">Zoeken sluiten</string>
@@ -69,31 +69,49 @@
     <string name="nearby_label_hospital">Ziekenhuis</string>
     <string name="nearby_label_police">Politie</string>
     <string name="nearby_label_toilets">Toiletten</string>
+    <string name="nearby_label_water">Water</string>
+    <string name="nearby_label_bike_repair">Fietsreparatie</string>
+    <string name="nearby_label_moto_workshop">Motorwerkplaats</string>
     <string name="nearby_plural_fuel">tankstations</string>
     <string name="nearby_plural_charging">laadstations</string>
     <string name="nearby_plural_hospital">ziekenhuizen</string>
     <string name="nearby_plural_police">politiebureaus</string>
     <string name="nearby_plural_toilets">toiletten</string>
+    <string name="nearby_plural_water">drinkwaterpunten</string>
+    <string name="nearby_plural_bike_repair">fietsreparatiepunten</string>
+    <string name="nearby_plural_moto_workshop">motorwerkplaatsen</string>
     <string name="nearby_title_near_you_fuel">Tankstations bij jou in de buurt</string>
     <string name="nearby_title_near_you_charging">Laadstations bij jou in de buurt</string>
     <string name="nearby_title_near_you_hospital">Ziekenhuizen bij jou in de buurt</string>
     <string name="nearby_title_near_you_police">Politiebureaus bij jou in de buurt</string>
     <string name="nearby_title_near_you_toilets">Toiletten bij jou in de buurt</string>
+    <string name="nearby_title_near_you_water">Drinkwater bij jou in de buurt</string>
+    <string name="nearby_title_near_you_bike_repair">Fietsreparatie bij jou in de buurt</string>
+    <string name="nearby_title_near_you_moto_workshop">Motorwerkplaatsen bij jou in de buurt</string>
     <string name="nearby_title_along_route_fuel">Tankstations langs je route</string>
     <string name="nearby_title_along_route_charging">Laadstations langs je route</string>
     <string name="nearby_title_along_route_hospital">Ziekenhuizen langs je route</string>
     <string name="nearby_title_along_route_police">Politiebureaus langs je route</string>
     <string name="nearby_title_along_route_toilets">Toiletten langs je route</string>
+    <string name="nearby_title_along_route_water">Drinkwater langs je route</string>
+    <string name="nearby_title_along_route_bike_repair">Fietsreparatie langs je route</string>
+    <string name="nearby_title_along_route_moto_workshop">Motorwerkplaatsen langs je route</string>
     <string name="nearby_empty_near_you_fuel">Geen tankstations binnen %1$s van jou in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_near_you_charging">Geen laadstations binnen %1$s van jou in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_near_you_hospital">Geen ziekenhuizen binnen %1$s van jou in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_near_you_police">Geen politiebureaus binnen %1$s van jou in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_near_you_toilets">Geen toiletten binnen %1$s van jou in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_near_you_water">Geen drinkwater binnen %1$s van jou in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_near_you_bike_repair">Geen fietsreparatiepunten binnen %1$s van jou in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_near_you_moto_workshop">Geen motorwerkplaatsen binnen %1$s van jou in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_along_route_fuel">Geen tankstations binnen %1$s van je route in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_along_route_charging">Geen laadstations binnen %1$s van je route in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_along_route_hospital">Geen ziekenhuizen binnen %1$s van je route in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_along_route_police">Geen politiebureaus binnen %1$s van je route in je geïnstalleerde kaarten.</string>
     <string name="nearby_empty_along_route_toilets">Geen toiletten binnen %1$s van je route in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_along_route_water">Geen drinkwater binnen %1$s van je route in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_along_route_bike_repair">Geen fietsreparatiepunten binnen %1$s van je route in je geïnstalleerde kaarten.</string>
+    <string name="nearby_empty_along_route_moto_workshop">Geen motorwerkplaatsen binnen %1$s van je route in je geïnstalleerde kaarten.</string>
     <string name="nearby_cd_close">Resultaten sluiten</string>
     <string name="nearby_subtitle_on_route_ahead">Op je route, %1$s verderop</string>
     <string name="nearby_subtitle_off_route_ahead">%1$s van je route, %2$s verderop</string>
@@ -130,6 +148,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">Routeopties</string>
     <string name="trip_cd_close">Route sluiten</string>
+    <string name="trip_cd_show_details">Ritdetails tonen</string>
+    <string name="trip_cd_hide_details">Ritdetails verbergen</string>
     <string name="trip_tolls_unchecked">Op deze offline route kon niet worden gecontroleerd op tol.</string>
     <string name="trip_start_from_here">In plaats daarvan starten vanaf mijn locatie</string>
     <string name="trip_action_replay">Afspelen</string>
@@ -155,7 +175,7 @@
     <string name="trip_option_avoid_highways">Snelwegen vermijden</string>
     <string name="trip_option_avoid_tolls">Tol vermijden</string>
     <string name="trip_option_avoid_ferries">Veerboten vermijden</string>
-    <string name="trip_options_footer">Radr gebruikt er toch een als er geen andere weg is. De route wordt aangepast zodra je dit sluit.</string>
+    <string name="trip_options_footer">RideHud gebruikt er toch een als er geen andere weg is. De route wordt aangepast zodra je dit sluit.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">Wijzigingen verwerpen</string>
@@ -209,7 +229,7 @@
     <string name="map_layers_preset_daylight">Daglicht</string>
     <string name="map_layers_source_auto">Automatisch</string>
     <string name="map_layers_source_auto_detail">gedownloade regio\'s, daarna OpenFreeMap</string>
-    <string name="map_layers_source_custom_pmtiles">Aangepaste .pmtiles</string>
+    <string name="map_layers_source_custom_pmtiles">Aangepaste PMTiles</string>
     <string name="map_layers_source_tile_server">Aangepaste tileserver</string>
     <string name="map_layers_source_subtitle">%1$s: %2$s</string>
     <string name="map_layers_3d_buildings">3D-gebouwen</string>
@@ -227,19 +247,32 @@
     <string name="map_prompt_action_download_region">%1$s downloaden</string>
     <string name="map_prompt_action_choose_region">Kies een regio</string>
     <string name="map_prompt_waits_for_wifi">Je gebruikt mobiele data, dus dit wacht op Wi-Fi.</string>
+    <string name="map_prompt_route_title">Voor een deel van je route is er geen offline kaart</string>
+    <string name="map_prompt_route_body">Download wat ontbreekt voordat je vertrekt. Dan werken kaart, route en zoeken ook zonder signaal.</string>
+    <string name="map_prompt_route_no_room">Het gratis abonnement heeft geen ruimte voor alle regio\'s op deze route. Dit ontbreekt nog: %1$s.</string>
+    <string name="map_prompt_route_choose">Vink alle regio\'s aan waar je route doorheen gaat. Dan werken kaart, route en zoeken ook zonder signaal.</string>
+    <string name="map_prompt_route_needs_more">Deze route heeft meer regio\'s nodig dan er in het gratis abonnement passen.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">Je gratis abonnement heeft nog ruimte voor %1$d regio.</item>
+        <item quantity="other">Je gratis abonnement heeft nog ruimte voor %1$d regio\'s.</item>
+    </plurals>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">%1$d regio downloaden</item>
+        <item quantity="other">%1$d regio\'s downloaden</item>
+    </plurals>
     <string name="map_prompt_limit_title">Geen offline kaart voor dit gebied</string>
     <string name="map_prompt_limit_body_two">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken. De online kaart blijft hier werken.</string>
-    <string name="map_prompt_limit_body_two_with_pro">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</string>
+    <string name="map_prompt_limit_body_two_with_pro">Je hebt beide gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken. De online kaart blijft hier werken.</item>
         <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken. De online kaart blijft hier werken.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</item>
-        <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met Radr Pro. De online kaart blijft hier werken.</item>
+        <item quantity="one">Je hebt je %1$d gratis regio gebruikt. Verwijder deze om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</item>
+        <item quantity="other">Je hebt al je %1$d gratis regio\'s gebruikt. Verwijder er een om ruimte te maken, of neem onbeperkte regio\'s met RideHud Pro. De online kaart blijft hier werken.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">Kaarten beheren</string>
-    <string name="map_prompt_action_see_pro">Bekijk Radr Pro</string>
+    <string name="map_prompt_action_see_pro">Bekijk RideHud Pro</string>
     <string name="map_prompt_action_hide">Verbergen</string>
     <string name="map_prompt_action_not_now">Niet nu</string>
     <string name="map_prompt_action_dont_remind">Herinner mij niet meer</string>
@@ -358,4 +391,14 @@
     <string name="saved_ride_default_title">Rit</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">Rit verwijderen</string>
+    <string name="where_am_i_title">Waar ben ik</string>
+    <string name="where_am_i_menu_subtitle">Coördinaten om voor te lezen of te delen</string>
+    <string name="where_am_i_accuracy">Nauwkeurig tot ongeveer %1$s</string>
+    <string name="where_am_i_accuracy_unknown">Nauwkeurigheid onbekend</string>
+    <string name="where_am_i_age_now">Minder dan een minuut geleden bijgewerkt</string>
+    <string name="where_am_i_age">%1$s geleden bijgewerkt</string>
+    <string name="where_am_i_stale">Oude positie. Je kunt sindsdien verplaatst zijn.</string>
+    <string name="where_am_i_waiting">Wachten op een GPS-positie. Vrij zicht op de hemel helpt.</string>
+    <string name="where_am_i_private">RideHud stuurt dit naar niemand. Het verlaat je telefoon alleen als je het deelt.</string>
+    <string name="where_am_i_message">Mijn positie: %1$s\n%2$s\nBepaald: %3$s\n%4$s</string>
 </resources>

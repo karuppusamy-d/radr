@@ -45,14 +45,14 @@ async function setup(type: "subscription" | "inapp", initial: object) {
     },
   });
   const call = (subject = rider, path = "entitlement", token = "test-receipt") =>
-    api.fetch(new Request("https://proxy.radr.test/v1/" + path, {
+    api.fetch(new Request("https://proxy.ridehud.test/v1/" + path, {
       method: path === "entitlement" ? "POST" : "GET",
       headers: {
         "test-subject": subject, "X-Play-Purchase-Token": token, "X-Play-Purchase-Type": type,
         "X-Play-Product-Id": type === "subscription" ? "annual" : "offline",
       },
     }), env);
-  return { state, fetcher, logger, call, env };
+  return { state, fetcher, logger, api, call, env };
 }
 
 describe("verified rider billing", () => {
@@ -110,6 +110,38 @@ describe("verified rider billing", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("gives only the listed testers the subscription, and a receipt still decides", async () => {
+    const { env, state, call, fetcher } = await setup("inapp", { ...lifetime, purchaseState: 1 });
+    const tier = async (subject: string, token = "") =>
+      (await call(subject, "regions/catalog", token)).headers.get("X-RideHud-Tier");
+    expect(await tier(rider)).toBe("FREE");
+    env.TESTER_SUBJECT_HASHES = `${"0".repeat(64)},${owner}`;
+    expect(await tier(rider)).toBe("PRO_SUBSCRIPTION");
+    expect(await tier("firebase:project:RiderB")).toBe("FREE");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await tier(rider, "refunded")).toBe("FREE");
+    // Without a verified sign-in the ID can be chosen by the caller.
+    state.riderVerified = undefined;
+    expect(await tier(rider)).toBe("FREE");
+  });
+
+  it("tells a rider the plan they have without a purchase, for a day and without any product", async () => {
+    const { env, state, api, fetcher } = await setup("inapp", lifetime);
+    delete env.PLAY_PRO_LIFETIME_IDS;
+    const plan = (subject = rider) => api.fetch(new Request("https://proxy.ridehud.test/v1/entitlement", {
+      method: "POST", headers: { "test-subject": subject },
+    }), env);
+    expect(await (await plan()).json()).toEqual({ subjectHash: owner, tier: "FREE" });
+    env.TESTER_SUBJECT_HASHES = owner;
+    expect(await (await plan()).json()).toEqual({
+      subjectHash: owner, tier: "PRO_SUBSCRIPTION", expiresAtEpochSec: now / 1000 + 86_400,
+    });
+    expect(await (await plan("firebase:project:RiderB")).json()).toMatchObject({ tier: "FREE" });
+    state.riderVerified = undefined;
+    expect((await plan()).status).toBe(401);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   for (const type of ["subscription", "inapp"] as const) {
     it(type + " binds before acknowledgement and rejects replay on both sides of a cache fill", async () => {
       const { call, fetcher, logger } = await setup(type, type === "subscription" ? subscription : lifetime);
@@ -127,8 +159,8 @@ describe("verified rider billing", () => {
         expect.stringContaining("/purchases/" + path + "/tokens/test-receipt:acknowledge"),
         expect.objectContaining({ method: "POST" })
       );
-      expect((await call(other, "regions/catalog")).headers.get("X-Radr-Tier")).toBe("FREE");
-      expect((await call(rider, "regions/catalog")).headers.get("X-Radr-Tier")).toBe(expected.tier);
+      expect((await call(other, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe("FREE");
+      expect((await call(rider, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe(expected.tier);
       expect(fetcher).toHaveBeenCalledTimes(3);
       expect(logger.serialized()).not.toContain("test-receipt");
       expect(logger.serialized()).not.toContain(rider);
@@ -143,7 +175,7 @@ describe("verified rider billing", () => {
     expect(await (await call()).json()).toMatchObject({ tier: "PRO_LIFETIME" });
     state.purchase = { ...lifetime, acknowledgementState: 1, purchaseState: 1 };
     expect(await (await call()).json()).toMatchObject({ tier: "FREE" });
-    expect((await call(rider, "regions/catalog")).headers.get("X-Radr-Tier")).toBe("FREE");
+    expect((await call(rider, "regions/catalog")).headers.get("X-RideHud-Tier")).toBe("FREE");
     expect(fetcher).toHaveBeenCalledTimes(5);
   });
 

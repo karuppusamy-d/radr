@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://radr.app/schemas/region-pack/manifest.v1.schema.json",
-  "title": "Radr Region Pack Manifest",
-  "description": "Metadata, hashes, and sizes for one built Radr offline regional pack.",
+  "$id": "https://ridehud.techbuz.net/schemas/region-pack/manifest.v1.schema.json",
+  "title": "RideHud Region Pack Manifest",
+  "description": "Metadata, hashes, and sizes for one built RideHud offline regional pack.",
   "type": "object",
   "additionalProperties": false,
   "required": [

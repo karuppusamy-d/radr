@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Fluido</string>
     <string name="dim_map_motion_10ps">10 al secondo</string>
     <string name="dim_map_motion_1ps">Una al secondo</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Segnaposti e percorsi salvati</string>
     <string name="sync_scope_themes_layers">Temi personalizzati e livelli mappa</string>
@@ -158,7 +161,7 @@
     <string name="settings_safety_notice_title">Avviso di sicurezza alla guida</string>
     <string name="settings_safety_notice_subtitle">Leggi le condizioni d\'uso a mani libere</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar e privacy</string>
-    <string name="settings_footer_version">Radr v%1$s | Protocollo Sidecar v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Protocollo Sidecar v%2$d</string>
 
     <string name="settings_nav_section_profile">Profilo di percorso</string>
     <string name="settings_profile_motorcycle_title">Moto</string>
@@ -170,28 +173,45 @@
     <string name="settings_selection_use">Usa</string>
     <string name="settings_nav_section_units_audio">Unità, audio e sicurezza</string>
     <string name="settings_distance_units_title">Unità di distanza</string>
-    <string name="settings_distance_units_subtitle">Sincronizzate in tempo reale con l\'orologio via /radr/v1/settings</string>
+    <string name="settings_distance_units_subtitle">Sincronizzate in tempo reale con l\'orologio via /ridehud/v1/settings</string>
     <string name="settings_tts_title">Voce nel casco (TTS)</string>
     <string name="settings_tts_subtitle">Attenuazione audio temporanea per interfoni Bluetooth da casco</string>
+    <string name="settings_audio_test_title">Prova audio del casco</string>
+    <string name="settings_audio_test_idle">Riproduce un\'indicazione di esempio prima di partire</string>
+    <string name="settings_audio_test_playing">Riproduzione di un\'indicazione di esempio...</string>
+    <string name="settings_audio_test_played">Esempio riprodotto. Non hai sentito nulla? Controlla il volume e la connessione del casco.</string>
+    <string name="settings_audio_test_played_english">Esempio riprodotto in inglese, perché il motore vocale non ha una voce per la lingua dell\'app.</string>
+    <string name="settings_audio_test_unavailable">Nessun motore vocale funzionante trovato, quindi le indicazioni non possono essere lette. Configurane uno nelle impostazioni di sintesi vocale del telefono.</string>
+    <string name="settings_audio_test_play">Riproduci</string>
+    <string name="settings_audio_test_parked_only">Prova l\'audio del casco da fermo, senza un percorso in corso.</string>
     <string name="settings_motion_lockout_title">Blocca comandi in movimento</string>
     <string name="settings_motion_lockout_subtitle">Blocca ricerca, luoghi e modifiche mappa durante la navigazione a 8 km/h o più; i passeggeri possono sbloccarli per il percorso</string>
     <string name="settings_nav_section_screen">Schermo durante i percorsi</string>
     <string name="settings_keep_screen_on_title">Tieni schermo acceso</string>
     <string name="settings_keep_screen_on_subtitle">Impedisce lo spegnimento dello schermo durante la guida; consuma più batteria</string>
     <string name="settings_ride_lock_screen_title">Mostra percorso su schermata di blocco</string>
-    <string name="settings_ride_lock_screen_subtitle">Chiunque abbia in mano il telefono può vedere il percorso o terminarlo.</string>
+    <string name="settings_ride_lock_screen_subtitle">Chiunque abbia in mano il telefono può vedere il percorso e dove si trova il gruppo, o terminarlo.</string>
     <string name="settings_battery_saver_title">Vista guida risparmio batteria</string>
     <string name="settings_battery_saver_subtitle">Attenua su nero puro quando inattivo durante la guida e illumina prima delle svolte. Tocca ovunque per tornare. Ideale su schermi OLED.</string>
     <string name="settings_battery_saver_delay_label">Ritardo attenuazione</string>
     <string name="settings_battery_saver_layout_label">Layout attenuato</string>
     <string name="settings_dim_map_motion_label">Movimento mappa tra le svolte</string>
     <string name="settings_dim_map_motion_note">Meno aggiornamenti riducono il consumo. Vicino a una svolta la mappa resta sempre fluida.</string>
+    <string name="settings_rider_look_title">Partecipanti sulla mappa</string>
+    <string name="settings_rider_look_note">Li vedi anche sulla schermata di blocco e nella vista attenuata. Il layout attenuato «%1$s» non ha la mappa, quindi non mostra nessuno.</string>
+    <string name="rider_look_on_road">Su strada</string>
+    <string name="rider_look_pin">Pin</string>
+    <string name="rider_look_direction">Direzione</string>
+    <string name="rider_look_colors">Colori</string>
+    <string name="rider_look_dot">Punto</string>
+    <string name="settings_position_rate_title">Ogni quanto viene inviata la tua posizione</string>
+    <string name="settings_position_rate_note">Cambia la fluidità con cui gli altri ti vedono muovere, non come tu vedi loro. Meno spesso consuma meno dati e batteria. Da fermo è ogni 30 secondi.</string>
 
     <string name="settings_watch_disconnected">Nessun orologio connesso</string>
     <string name="settings_watch_checking_long">Verifica orologio\u2026</string>
     <string name="settings_watch_status_confirmed">Connesso tramite Wearable Data Layer v1 (preferenze bidirezionali)</string>
-    <string name="settings_watch_status_paired">Associato; apri Radr sull\'orologio se l\'HUD resta inattivo</string>
-    <string name="settings_watch_status_install">Installa Radr su un orologio Wear OS associato e tieni attivo il Bluetooth</string>
+    <string name="settings_watch_status_paired">Associato; apri RideHud sull\'orologio se l\'HUD resta inattivo</string>
+    <string name="settings_watch_status_install">Installa RideHud su un orologio Wear OS associato e tieni attivo il Bluetooth</string>
     <string name="settings_watch_section_free_roam">Minimappa libera sull\'orologio</string>
     <string name="settings_watch_free_roam_title">Mostra mappa senza navigazione</string>
     <string name="settings_watch_free_roam_subtitle">Invia la minimappa stradale orientata alla marcia mentre sei fermo o libero (attiva il GPS del telefono; consuma più batteria)</string>
@@ -247,17 +267,26 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">Server tile attivo: %1$s</string>
     <string name="attribution_privacy_title">Impegno per la privacy</string>
-    <string name="attribution_privacy_body_1">Zero SDK di analisi o segnalazione crash di terze parti. La navigazione offline e il Sidecar dell\'orologio girano interamente sui tuoi dispositivi senza account. La posizione viene usata solo ad app aperta o durante un percorso o sessione mappa libera nel servizio in primo piano; Radr non richiede mai la posizione in background.</string>
+    <string name="attribution_privacy_body_1">Zero SDK di analisi o segnalazione crash di terze parti. La navigazione offline e il Sidecar dell\'orologio girano interamente sui tuoi dispositivi senza account. La posizione viene usata solo ad app aperta o durante un percorso o sessione mappa libera nel servizio in primo piano; RideHud non richiede mai la posizione in background.</string>
     <string name="attribution_privacy_body_2">Fuori dalle regioni scaricate, i tile mappa vengono caricati da OpenFreeMap, che può vedere il tuo indirizzo IP e l\'area visibile sullo schermo. I tile interamente compresi in una regione scaricata non vengono mai richiesti.</string>
+    <string name="privacy_policy">Informativa sulla privacy</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Torna all\'account</string>
     <string name="account_back_to_sign_in">Torna all\'accesso</string>
-    <string name="account_default_rider_name">Utente Radr</string>
+    <string name="account_default_rider_name">Utente RideHud</string>
     <string name="account_badge_synced_time">Sincronizzato: %1$s</string>
     <string name="account_sync_now">Sincronizza ora</string>
     <string name="account_sync">Sincronizza</string>
     <string name="account_sign_out">Esci</string>
+    <string name="account_delete_title">Elimina account</string>
+    <string name="account_delete_subtitle">Rimuove il tuo account e i suoi dati online</string>
+    <string name="account_delete_heading">Eliminare il tuo account?</string>
+    <string name="account_delete_body">L\'account %1$s e i dati online associati verranno eliminati. L\'operazione non può essere annullata.</string>
+    <string name="account_delete_local">Mappe, luoghi salvati, viaggi e percorsi restano su questo telefono e RideHud continua a funzionare senza account. Lascerai l\'uscita di gruppo in corso.</string>
+    <string name="account_delete_purchases">Se hai un abbonamento, annullalo prima in Google Play. Gli acquisti restano legati all\'account eliminato e non possono essere trasferiti a uno nuovo.</string>
+    <string name="account_delete_confirm">Per confermare che sei tu, accedi ancora una volta.</string>
+    <string name="account_delete_google">Conferma con Google ed elimina</string>
     <string name="account_session_ended">La tua sessione online è scaduta. Accedi di nuovo per usare ricerca online, percorsi online e download mappe. Tutto ciò che è sul telefono continua a funzionare.</string>
     <string name="account_section_sync_controls">Controlli sincronizzazione</string>
     <string name="account_auto_sync_title">Sincronizzazione automatica su Wi-Fi / 5G</string>
@@ -268,12 +297,12 @@
     <string name="account_continue_as_guest">Continua come ospite</string>
     <string name="auth_skip_for_now">Salta per ora</string>
     <string name="auth_badge_offline_first">HUD DI GUIDA OFFLINE-FIRST</string>
-    <string name="auth_welcome_title">Benvenuto in Radr</string>
+    <string name="auth_welcome_title">Benvenuto in RideHud</string>
     <string name="auth_welcome_subtitle">Navigazione offline per moto e bici con HUD Sidecar ad alto contrasto per Wear OS.</string>
     <string name="auth_guest_note">Mappa, luoghi salvati e HUD orologio funzionano senza account. Per scaricare una regione ne serve uno.</string>
     <string name="auth_or_with_email">oppure con email</string>
     <string name="auth_verify_title">Verifica la tua email</string>
-    <string name="auth_verify_body">Apri il link di verifica nella posta in arrivo (o toccalo per tornare subito in Radr). L\'account resta bloccato finché non verifichi l\'email.</string>
+    <string name="auth_verify_body">Apri il link di verifica nella posta in arrivo (o toccalo per tornare subito in RideHud). L\'account resta bloccato finché non verifichi l\'email.</string>
     <string name="auth_checking">Verifica\u2026</string>
     <string name="auth_ive_verified">Ho verificato la mia email</string>
     <string name="auth_resend_email">Reinvia email</string>
@@ -286,14 +315,14 @@
     <string name="auth_reset_set_new_title">Imposta nuova password</string>
     <string name="auth_reset_title">Reimposta la password</string>
     <string name="auth_reset_verified_for">Reimpostazione verificata per %1$s</string>
-    <string name="auth_reset_complete_in_app">Completa la reimpostazione direttamente in Radr</string>
-    <string name="auth_reset_email_hint">Ti invieremo via email un link che puoi riaprire subito in Radr</string>
+    <string name="auth_reset_complete_in_app">Completa la reimpostazione direttamente in RideHud</string>
+    <string name="auth_reset_email_hint">Ti invieremo via email un link che puoi riaprire subito in RideHud</string>
     <string name="auth_email_label">Indirizzo email</string>
     <string name="auth_sending">Invio\u2026</string>
     <string name="auth_send_reset_email">Invia email di reimpostazione</string>
     <string name="auth_have_reset_code">Ho un link/codice di reimpostazione</string>
     <string name="auth_reset_code_label">Link o codice ricevuto via email</string>
-    <string name="auth_reset_code_placeholder">Apri il link in Radr o incolla qui</string>
+    <string name="auth_reset_code_placeholder">Apri il link in RideHud o incolla qui</string>
     <string name="auth_check">Verifica</string>
     <string name="auth_new_password_label">Nuova password</string>
     <string name="auth_password_min_length">Almeno 6 caratteri</string>
@@ -319,12 +348,12 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">No. Non te lo chiederemo quando manca una mappa offline</string>
     <string name="offline_suggest_next_reminder">Prossimo promemoria: %1$s</string>
-    <string name="offline_suggest_ask">Chiedi quando manca una mappa offline dove ti trovi</string>
-    <string name="offline_compare_pro_plans">Confronta i piani Radr Pro</string>
+    <string name="offline_suggest_ask">Chiedi quando manca una mappa offline dove ti trovi o lungo il percorso</string>
+    <string name="offline_compare_pro_plans">Confronta i piani RideHud Pro</string>
     <string name="offline_section_active_downloads">Download attivi</string>
     <string name="offline_section_downloaded_regions">Regioni scaricate</string>
-    <string name="offline_downloaded_hint">Radr le usa tutte insieme. Altrove la mappa arriva da OpenFreeMap quando hai segnale.</string>
-    <string name="offline_empty_state">Nessun download ancora, quindi Radr usa la mappa online. Scarica una regione qui sotto per guidare senza segnale.</string>
+    <string name="offline_downloaded_hint">RideHud le usa tutte insieme. Altrove la mappa arriva da OpenFreeMap quando hai segnale.</string>
+    <string name="offline_empty_state">Nessun download ancora, quindi RideHud usa la mappa online. Scarica una regione qui sotto per guidare senza segnale.</string>
     <string name="offline_badge_pro_update">Agg. Pro</string>
     <string name="offline_delete_cd">Elimina %1$s</string>
     <string name="offline_import_button">Importa regione .pmtiles</string>
@@ -335,7 +364,7 @@
     <string name="offline_storage_title">Spazio offline</string>
     <string name="offline_storage_used_and_free">%1$s usati, %2$s liberi</string>
     <string name="offline_storage_used">%1$s usati</string>
-    <string name="offline_quota_unlimited">Radr Pro: pacchetti regionali illimitati</string>
+    <string name="offline_quota_unlimited">RideHud Pro: pacchetti regionali illimitati</string>
     <string name="offline_quota_free">Piano gratuito: %1$d / %2$d pacchetti regionali</string>
     <string name="offline_badge_monthly_updates">Aggiornamenti mensili</string>
     <string name="offline_badge_quarterly_updates">Aggiornamenti trimestrali</string>
@@ -428,17 +457,17 @@
         <item quantity="many">Hai %1$d temi salvati</item>
         <item quantity="other">Hai %1$d temi salvati</item>
     </plurals>
-    <string name="studio_max_themes_body">È il limite massimo gestito da Radr. Eliminane uno che non usi più o modificane uno esistente.</string>
+    <string name="studio_max_themes_body">È il limite massimo gestito da RideHud. Eliminane uno che non usi più o modificane uno esistente.</string>
     <string name="studio_back_to_themes">Torna ai temi</string>
-    <string name="studio_upgrade_title_support">Supporta Radr Pro</string>
-    <string name="studio_upgrade_body">Creare i tuoi colori per telefono e orologio fa parte di Radr Pro. Scegliere un tema pronto è sempre gratuito.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro include:</string>
+    <string name="studio_upgrade_title_support">Supporta RideHud Pro</string>
+    <string name="studio_upgrade_body">Creare i tuoi colori per telefono e orologio fa parte di RideHud Pro. Scegliere un tema pronto è sempre gratuito.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro include:</string>
     <string name="studio_upgrade_bullet_packs">- Pacchetti regionali offline illimitati e aggiornamenti mensili</string>
     <string name="studio_upgrade_bullet_studio">- Studio temi completo per telefono e orologio con preset personalizzati</string>
     <string name="studio_upgrade_bullet_funding">- Finanzia hosting di mappe open-source e compilazioni offline</string>
     <string name="studio_upgrade_no_store">Questa build non ha uno store. Puoi usare Studio temi gratis.</string>
     <string name="studio_upgrade_honor_note">Crediamo che tutti meritino un HUD sicuro e leggibile. Passa a Pro se puoi, oppure continua senza aggiornare.</string>
-    <string name="studio_upgrade_cta">Passa a Radr Pro</string>
+    <string name="studio_upgrade_cta">Passa a RideHud Pro</string>
     <string name="studio_upgrade_continue">Continua senza aggiornare</string>
 
     <string name="studio_shown_on_radar">Mostrato sul radar</string>
@@ -472,9 +501,9 @@
     <string name="studio_theme_name_label">Nome tema</string>
     <string name="studio_save_replaces_existing">Hai già un tema con questo nome. Salvando lo sostituirai.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">Hai %1$d tema salvato, il limite massimo di Radr. Usa un nome esistente per sostituirne uno.</item>
-        <item quantity="many">Hai %1$d temi salvati, il limite massimo di Radr. Usa un nome esistente per sostituirne uno.</item>
-        <item quantity="other">Hai %1$d temi salvati, il limite massimo di Radr. Usa un nome esistente per sostituirne uno.</item>
+        <item quantity="one">Hai %1$d tema salvato, il limite massimo di RideHud. Usa un nome esistente per sostituirne uno.</item>
+        <item quantity="many">Hai %1$d temi salvati, il limite massimo di RideHud. Usa un nome esistente per sostituirne uno.</item>
+        <item quantity="other">Hai %1$d temi salvati, il limite massimo di RideHud. Usa un nome esistente per sostituirne uno.</item>
     </plurals>
 
     <string name="studio_group_route">Percorso</string>
@@ -524,7 +553,7 @@
         <item quantity="many">Il piano gratuito include %1$d pacchetti regionali, aggiornamenti trimestrali e navigazione offline standard. La modalità ospite funziona senza account.</item>
         <item quantity="other">Il piano gratuito include %1$d pacchetti regionali, aggiornamenti trimestrali e navigazione offline standard. La modalità ospite funziona senza account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Pacchetti regionali illimitati, aggiornamenti mensili, Studio temi e percorsi moto offline Tortuoso e Panoramico. Calcolo e ricerca online condividono comunque la prova gratuita.</string>
+    <string name="upgrade_lifetime_desc">Pacchetti regionali illimitati, aggiornamenti mensili, Studio temi, fino a 100 modelli di percorso e percorsi moto offline Tortuoso e Panoramico. Calcolo e ricerca online condividono comunque la prova gratuita.</string>
     <string name="upgrade_subscription_desc">Tutte le funzioni offline più calcolo percorsi e ricerca online oltre la prova gratuita. Si rinnova automaticamente fino all\'annullamento su Google Play.</string>
     <string name="upgrade_choose">Scegli %1$s</string>
     <string name="upgrade_refresh_prices">Aggiorna prezzi</string>
@@ -533,6 +562,16 @@
     <string name="upgrade_checking_prices">Verifica prezzi\u2026</string>
     <string name="upgrade_waiting_for_play">In attesa di Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prezzi non disponibili. Puoi continuare a guidare offline.</string>
+    <string name="upgrade_sign_in">Accedi con un account verificato per acquistare Pro o ripristinare un acquisto. Puoi continuare a guidare anche senza account.</string>
+    <string name="upgrade_payment_pending">Google Play non ha ancora confermato il tuo acquisto. Pro si attiverà appena lo farà.</string>
+    <string name="upgrade_canceled">Acquisto annullato.</string>
+    <string name="upgrade_not_verified">Non è stato possibile verificare il tuo acquisto. Prova a ripristinare gli acquisti.</string>
+    <string name="upgrade_prices_failed">Impossibile caricare i prezzi. Prova ad aggiornarli.</string>
+    <string name="upgrade_checkout_failed">L\'acquisto non è andato a buon fine. Aggiorna i prezzi e riprova.</string>
+    <string name="upgrade_restore_failed">Impossibile ripristinare gli acquisti. Riprova più tardi.</string>
+    <string name="upgrade_restore_unverified">Google Play ha trovato un acquisto, ma non è stato possibile verificarlo per questo account.</string>
+    <string name="upgrade_restore_none">Nessun acquisto attivo trovato.</string>
+    <string name="upgrade_restored">Acquisti ripristinati.</string>
     <string name="upgrade_terms_once">%1$s una tantum</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">%1$s al giorno</item>

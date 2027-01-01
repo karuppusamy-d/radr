@@ -97,23 +97,38 @@ export function validateRegionId(raw: string): string {
   return raw;
 }
 
+// Stops reading at the limit, because a chunked body does not declare its length.
+export async function readBodyLimited(request: Request, maxBytes: number): Promise<Uint8Array> {
+  const tooLarge = () => new HttpError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds maximum size");
+  if (Number(request.headers.get("Content-Length")) > maxBytes) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export async function parseJsonBodyLimited(
   request: Request,
   maxBytes: number,
   allowEmpty = false
 ): Promise<unknown> {
-  const contentLength = request.headers.get("Content-Length");
-  if (contentLength) {
-    const declared = Number.parseInt(contentLength, 10);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      throw new HttpError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds maximum size");
-    }
-  }
-
-  const rawText = await request.text();
-  if (new TextEncoder().encode(rawText).byteLength > maxBytes) {
-    throw new HttpError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds maximum size");
-  }
+  const rawText = new TextDecoder().decode(await readBodyLimited(request, maxBytes));
   if (!rawText.trim()) {
     if (allowEmpty) return {};
     throw new HttpError(400, "EMPTY_BODY", "Request body must not be empty");

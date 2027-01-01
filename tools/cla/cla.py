@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLA verification and signature recording for Radr pull requests."""
+"""CLA verification and signature recording for RideHud pull requests."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 from urllib import request as urllib_request
 
-BOT_COMMENT_MARKER = "<!-- radr-cla-bot -->"
+BOT_COMMENT_MARKER = "<!-- ridehud-cla-bot -->"
 BOT_ACCOUNT_LOGIN = "github-actions[bot]"
 DEFAULT_SIGNATURES_BRANCH = "cla-signatures"
 MAX_LEDGER_WRITE_ATTEMPTS = 4
@@ -87,7 +87,7 @@ class GitHubClient:
         data = None if body is None else json.dumps(body).encode("utf-8")
         headers = {
             "Accept": "application/vnd.github+json",
-            "User-Agent": "radr-cla-bot",
+            "User-Agent": "ridehud-cla-bot",
             "X-GitHub-Api-Version": "2022-11-28",
         }
         if self._token:
@@ -133,7 +133,7 @@ def load_cla_metadata(cla_path: Path) -> ClaMetadata:
     return ClaMetadata(
         version=version,
         sha256=digest,
-        sign_phrase=f"I have read and agree to the Radr CLA v{version}",
+        sign_phrase=f"I have read and agree to the RideHud CLA v{version}",
     )
 
 
@@ -419,13 +419,13 @@ def render_bot_comment(
     if result.ok:
         lines = [
             BOT_COMMENT_MARKER,
-            f"All contributors on this pull request have signed the [Radr CLA v{cla.version}]({cla_url}). Thank you!",
+            f"All contributors on this pull request have signed the [RideHud CLA v{cla.version}]({cla_url}). Thank you!",
         ]
         return "\n".join(lines)
 
     lines = [
         BOT_COMMENT_MARKER,
-        f"Thank you for your contribution! Before this pull request can be merged, every contributor must accept the [Radr CLA v{cla.version}]({cla_url}).",
+        f"Thank you for your contribution! Before this pull request can be merged, every contributor must accept the [RideHud CLA v{cla.version}]({cla_url}).",
         "",
     ]
     if result.unsigned:
@@ -743,7 +743,7 @@ def cmd_handle_comment(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Radr CLA verification and bot helper.")
+    parser = argparse.ArgumentParser(description="RideHud CLA verification and bot helper.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     common = argparse.ArgumentParser(add_help=False)

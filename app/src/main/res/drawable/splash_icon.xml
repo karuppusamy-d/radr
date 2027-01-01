@@ -2,6 +2,6 @@
     <item
         android:width="172dp"
         android:height="172dp"
-        android:drawable="@drawable/ic_radr_apex"
+        android:drawable="@drawable/ic_ridehud_apex"
         android:gravity="center" />
 </layer-list>

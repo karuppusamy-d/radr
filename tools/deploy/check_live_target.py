@@ -28,7 +28,7 @@ def check(
 ) -> None:
     # KV IDs look alike, so only the namespace title shows which environment one belongs to.
     kv_id = config["kv_namespaces"][0]["id"]
-    expected = f"radr-entitlement-{environment}"
+    expected = f"ridehud-entitlement-{environment}"
     titles = {namespace["id"]: namespace["title"] for namespace in wrangler("kv", "namespace", "list")}
     if kv_id not in titles:
         raise ConfigError("ENTITLEMENT_KV_ID is not in this Cloudflare account")

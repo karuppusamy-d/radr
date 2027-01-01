@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Hand-written Radr fixture: a small town near 80.20E 13.00N with a grid, a roundabout and rider POIs. ASCII only: non-Latin names are numeric character references. -->
-<osm version="0.6" generator="radr hand-written fixture">
+<!-- Hand-written RideHud fixture: a small town near 80.20E 13.00N with a grid, a roundabout and rider POIs. ASCII only: non-Latin names are numeric character references. -->
+<osm version="0.6" generator="ridehud hand-written fixture">
   <bounds minlat="12.9900" minlon="80.1800" maxlat="13.0900" maxlon="80.2900"/>
   <!-- Gandhi Road (west to east) -->
   <node id="1001" version="1" timestamp="2026-12-01T00:00:00Z" lat="13.0030" lon="80.1970"/>

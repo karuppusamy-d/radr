@@ -1,6 +1,10 @@
+import type { RideRoom } from "./ride-room.js";
 import type { SubjectQuota } from "./subject-quota.js";
 
-export type RadrTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
+// Member and key numbers of a ride are one byte in the position record.
+export const MAX_RIDE_NUMBER = 255;
+
+export type RideHudTier = "FREE" | "PRO_SUBSCRIPTION" | "PRO_LIFETIME";
 export type UpdateCadence = "quarterly" | "monthly";
 export type ArtifactKind = "pmtiles" | "valhalla" | "places" | "manifest";
 
@@ -8,6 +12,8 @@ export interface Env {
   REGION_BUCKET: R2Bucket;
   ENTITLEMENT_KV: KVNamespace;
   SUBJECT_QUOTA: DurableObjectNamespace<SubjectQuota>;
+  RIDE_ROOM: DurableObjectNamespace<RideRoom>;
+  RIDES_ENABLED?: string;
 
   STADIA_MAPS_API_KEY: string;
   STADIA_API_BASE_URL?: string;
@@ -37,6 +43,7 @@ export interface Env {
   FREE_MONTHLY_TRIAL_QUOTA?: string;
   FREE_RATE_LIMIT_PER_MIN?: string;
   PRO_RATE_LIMIT_PER_MIN?: string;
+  TESTER_SUBJECT_HASHES?: string;
 }
 
 export interface AttestationResult {
@@ -50,7 +57,8 @@ export interface AttestationResult {
 }
 
 export interface AttestationVerifier {
-  verify(request: Request, env: Env, nowMs: number): Promise<AttestationResult>;
+  // With riderOnly the ID token is enough, without a proof of the app.
+  verify(request: Request, env: Env, nowMs: number, riderOnly?: boolean): Promise<AttestationResult>;
 }
 
 export interface PlayPurchaseInput {
@@ -62,7 +70,7 @@ export interface PlayPurchaseInput {
 
 export interface PurchaseVerificationResult {
   valid: boolean;
-  tier: RadrTier;
+  tier: RideHudTier;
   productId?: string;
   expiresAtEpochSec?: number;
   reason?: string;
@@ -79,8 +87,9 @@ export interface PlayBillingVerifier {
 export interface AuthContext {
   subjectId: string;
   subjectHash: string;
-  tier: RadrTier;
-  attestationProvider: "firebase_app_check" | "play_integrity";
+  tier: RideHudTier;
+  // Missing where only the rider was checked, not the app.
+  attestationProvider?: "firebase_app_check" | "play_integrity";
   entitlementCached: boolean;
   expiresAtEpochSec?: number;
 }
@@ -132,7 +141,7 @@ export interface PrivacySafeLogEvent {
   route: string;
   status: number;
   durationMs: number;
-  tier?: RadrTier;
+  tier?: RideHudTier;
   subjectHashPrefix?: string;
   errorCode?: string;
   cached?: boolean;

@@ -10,27 +10,28 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 
 | Path | Transport | Direction | Trigger / Cadence | Notes |
 |---|---|---|---|---|
-| `/radr/v1/route` | `DataClient` (`setUrgent()`) | Phone -> Watch | Route start or reroute only | Route metadata (`routeId`, `routeRevision`, `destinationLabel`, `riderProfile`, `totalDistanceMeters`) plus the optional simplified `poly` route line (section 4.3); keep well under 100 KB limit |
-| `/radr/v1/session` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session lifecycle transition | Authoritative state (`IDLE`, `NAVIGATING`, `FREE_ROAM`, `OFF_ROUTE`, `REROUTING`, `ARRIVED`) and active `sessionId` |
-| `/radr/v1/nav_snapshot` | `DataClient` (`setUrgent()`) | Phone -> Watch | Maneuver change or state change only | Low-rate recovery snapshot so a reconnecting or restarted watch immediately renders current turn without waiting |
-| `/radr/v1/settings` | `DataClient` | Phone -> Watch | User changes theme, units, haptic, language or HUD prefs (debounced 260 ms) | Durable preferences (`themeId`, `unitSystem`, `hapticsEnabled`, `riderProfile`, `hudStyle`, `mirrorHazards`, `showBuildings`, optional `freeRoam`, optional `lang` BCP-47 tag where null follows watch system locale) |
-| `/radr/v1/corridor` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session start, then each time the rider moves 250 m from the last corridor origin | Nearby roads, water, buildings and hazards in origin-relative meters (section 4.4) so `:wear` never decodes map tiles |
-| `/radr/v1/theme_tokens` | `DataClient` (`setUrgent()`) | Phone -> Watch | Theme Studio change (debounced 260 ms) or forced resync | Active theme key, its 12 per-layer tokens, and every built-in plus saved custom theme (section 4.5) |
-| `/radr/v1/nav` | `MessageClient` | Phone -> Watch | Adaptive during `NAVIGATING` or `FREE_ROAM`: up to 1 Hz on change, plus mandatory 2-3s heartbeat when unchanged | Ephemeral, self-contained live maneuver + progress tick (or pose + speed tick in `FREE_ROAM`) sent to the watch node discovered via `CapabilityClient` |
-| `/radr/v1/cmd` | `MessageClient` | Watch -> Phone | User tap on watch | Idempotent commands (`SET_THEME`, `STOP_NAV`, `REQUEST_SYNC`, `SET_HUD_STYLE`, `SET_PREFS`) |
-| `/radr/v1/ack` | `MessageClient` | Phone -> Watch | Immediately after handling `/radr/v1/cmd` | Acknowledges `commandId` with `accepted` / `reason` |
-| `/radr/v1/sync` | `MessageClient` | Phone -> Watch | Response to `REQUEST_SYNC` | Full current session + maneuver snapshot, plus the latest `tokens` and `corridor` when known |
+| `/ridehud/v1/route` | `DataClient` (`setUrgent()`) | Phone -> Watch | Route start or reroute only | Route metadata (`routeId`, `routeRevision`, `destinationLabel`, `riderProfile`, `totalDistanceMeters`) plus the optional simplified `poly` route line (section 4.3); keep well under 100 KB limit |
+| `/ridehud/v1/session` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session lifecycle transition | Authoritative state (`IDLE`, `NAVIGATING`, `FREE_ROAM`, `OFF_ROUTE`, `REROUTING`, `ARRIVED`) and active `sessionId` |
+| `/ridehud/v1/nav_snapshot` | `DataClient` (`setUrgent()`) | Phone -> Watch | Maneuver change or state change only | Low-rate recovery snapshot so a reconnecting or restarted watch immediately renders current turn without waiting |
+| `/ridehud/v1/settings` | `DataClient` | Phone -> Watch | User changes theme, units, haptic, language or HUD prefs (debounced 260 ms) | Durable preferences (`themeId`, `unitSystem`, `hapticsEnabled`, `riderProfile`, `hudStyle`, `mirrorHazards`, `showBuildings`, optional `freeRoam`, optional `lang` BCP-47 tag where null follows watch system locale) |
+| `/ridehud/v1/corridor` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session start, then each time the rider moves 250 m from the last corridor origin | Nearby roads, water, buildings and hazards in origin-relative meters (section 4.4) so `:wear` never decodes map tiles |
+| `/ridehud/v1/theme_tokens` | `DataClient` (`setUrgent()`) | Phone -> Watch | Theme Studio change (debounced 260 ms) or forced resync | Active theme key, its 12 per-layer tokens, and every built-in plus saved custom theme (section 4.5) |
+| `/ridehud/v1/nav` | `MessageClient` | Phone -> Watch | Adaptive during `NAVIGATING` or `FREE_ROAM`: up to 1 Hz on change, plus mandatory 2-3s heartbeat when unchanged | Ephemeral, self-contained live maneuver + progress tick (or pose + speed tick in `FREE_ROAM`) sent to the watch node discovered via `CapabilityClient` |
+| `/ridehud/v1/riders` | `MessageClient` | Phone -> Watch | Right after each `/ridehud/v1/nav` tick, only during the directions of a group ride with live positions | The other riders for the radar (section 4.6). Never a data item, so that no place is stored |
+| `/ridehud/v1/cmd` | `MessageClient` | Watch -> Phone | User tap on watch | Idempotent commands (`SET_THEME`, `STOP_NAV`, `REQUEST_SYNC`, `SET_HUD_STYLE`, `SET_PREFS`) |
+| `/ridehud/v1/ack` | `MessageClient` | Phone -> Watch | Immediately after handling `/ridehud/v1/cmd` | Acknowledges `commandId` with `accepted` / `reason` |
+| `/ridehud/v1/sync` | `MessageClient` | Phone -> Watch | Response to `REQUEST_SYNC` | Full current session + maneuver snapshot, plus the latest `tokens` and `corridor` when known |
 
 ## 2. Capabilities and Manifest Configuration
 
 - **Capabilities (`res/values/wear.xml`)**:
-  - `:app` advertises `radr_phone_v1`.
-  - `:wear` advertises `radr_watch_v1`.
+  - `:app` advertises `ridehud_phone_v1`.
+  - `:wear` advertises `ridehud_watch_v1`.
   - Both sides discover peers via `CapabilityClient.getCapability(..., FILTER_REACHABLE)` and observe `CAPABILITY_CHANGED`. Never assume only one node is connected; prefer the nearby (`isNearby`) reachable node advertising the matching versioned capability.
-  - GMS capability replication can lag on emulators and right after install, so the phone falls back to `NodeClient.connectedNodes` (nearby first) for `/radr/v1/nav` messages. The Settings watch card shows such a node as "Paired" rather than "Connected" until the `radr_watch_v1` capability is visible.
+  - GMS capability replication can lag on emulators and right after install, so the phone falls back to `NodeClient.connectedNodes` (nearby first) for `/ridehud/v1/nav` messages. The Settings watch card shows such a node as "Paired" rather than "Connected" until the `ridehud_watch_v1` capability is visible.
 - **Watch manifest (`wear/src/main/AndroidManifest.xml`)**:
   - Set `com.google.android.wearable.standalone` to `false`.
-  - Bind `DataLayerListenerService` with `DATA_CHANGED`, `MESSAGE_RECEIVED`, and `CAPABILITY_CHANGED` intent filters using `android:scheme="wear"`, `android:host="*"`, and `android:pathPrefix="/radr/v1/"` (do not use glob wildcards like `/radr/*`).
+  - Bind `DataLayerListenerService` with `DATA_CHANGED`, `MESSAGE_RECEIVED`, and `CAPABILITY_CHANGED` intent filters using `android:scheme="wear"`, `android:host="*"`, and `android:pathPrefix="/ridehud/v1/"` (do not use glob wildcards like `/ridehud/*`).
   - While the watch HUD or watch foreground service is active, prefer lifecycle-bound `MessageClient.OnMessageReceivedListener` / `DataClient.OnDataChangedListener` registration to minimize cold service wakeups. Always copy/freeze `DataEventBuffer` data before dispatching off the callback thread.
 
 ## 3. Serialization and Versioning
@@ -42,7 +43,7 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 
 ## 4. Wire Payloads
 
-### 4.1 Live Navigation Tick (`/radr/v1/nav` and `/radr/v1/nav_snapshot`)
+### 4.1 Live Navigation Tick (`/ridehud/v1/nav` and `/ridehud/v1/nav_snapshot`)
 
 Every tick is self-contained so the watch can render without depending on earlier live messages:
 
@@ -80,33 +81,33 @@ Every tick is self-contained so the watch can render without depending on earlie
 - `legM` (optional): Length in meters of the leg that ends at the current maneuver. The watch draws the next-turn perimeter bar as `1 - distM / legM`, clamped to `0..1`, and hides it when `legM` is absent or not positive.
 - `mtype` values: `DEPART`, `TURN_LEFT`, `TURN_RIGHT`, `SLIGHT_LEFT`, `SLIGHT_RIGHT`, `SHARP_LEFT`, `SHARP_RIGHT`, `STRAIGHT`, `UTURN`, `MERGE`, `FORK`, `ROUNDABOUT`, `EXIT_ROUNDABOUT`, `ARRIVE`, with `UNKNOWN` as the decode fallback. `ARRIVE` also stands for a stop on the way: it is one when `remM - distM` is more than 30 (`arrivesAtStop`).
 
-### 4.2 Watch Commands (`/radr/v1/cmd`)
+### 4.2 Watch Commands (`/ridehud/v1/cmd`)
 
 All commands are idempotent and carry `commandId` (UUID):
 
-- `SET_THEME(commandId, themeId, tid?)`: Absolute theme selection (never relative `CYCLE_THEME`, which double-advances on retry). When `tid` (a theme key from `/radr/v1/theme_tokens`, built-in or `CUSTOM_*`) is present and known to the phone it wins; otherwise the phone falls back to `themeId`. Unknown keys and `themeId` values of `UNKNOWN` or `CUSTOM` without a valid `tid` are rejected with `invalid_theme`.
+- `SET_THEME(commandId, themeId, tid?)`: Absolute theme selection (never relative `CYCLE_THEME`, which double-advances on retry). When `tid` (a theme key from `/ridehud/v1/theme_tokens`, built-in or `CUSTOM_*`) is present and known to the phone it wins; otherwise the phone falls back to `themeId`. Unknown keys and `themeId` values of `UNKNOWN` or `CUSTOM` without a valid `tid` are rejected with `invalid_theme`.
 - `STOP_NAV(commandId, sessionId)`: Stops only the specified `sessionId`; ignored if `sessionId` does not match the active phone session. Confirmation-guarded on the watch UI to prevent accidental gloved taps.
-- `REQUEST_SYNC(commandId, knownSessionId, knownRevision)`: Requests `/radr/v1/sync` snapshot from the phone.
-- `SET_HUD_STYLE(commandId, hud)`: Absolute HUD style (`CHASE_RADAR_2D`, `CHASE_RADAR_3D`, `TURN_ONLY`). The phone persists it and republishes `/radr/v1/settings`; a missing or `UNKNOWN` value is rejected with `invalid_hud_style`.
-- `SET_PREFS(commandId, units?, haptics?, hazards?, freeRoam?)`: Bidirectional watch preference patch. Any subset of non-null fields is persisted on the phone (`RadrPreferencesRepository`), echoed back via `/radr/v1/settings`, and starts or stops the phone `FREE_ROAM` session when `freeRoam` changes; an all-null payload is rejected with `empty_prefs`. When no ride is active, `SidecarStatePublisher` handles `SET_THEME`, `SET_HUD_STYLE`, `SET_PREFS`, and `REQUEST_SYNC` so watch preferences work while idle.
+- `REQUEST_SYNC(commandId, knownSessionId, knownRevision)`: Requests `/ridehud/v1/sync` snapshot from the phone.
+- `SET_HUD_STYLE(commandId, hud)`: Absolute HUD style (`CHASE_RADAR_2D`, `CHASE_RADAR_3D`, `TURN_ONLY`). The phone persists it and republishes `/ridehud/v1/settings`; a missing or `UNKNOWN` value is rejected with `invalid_hud_style`.
+- `SET_PREFS(commandId, units?, haptics?, hazards?, freeRoam?)`: Bidirectional watch preference patch. Any subset of non-null fields is persisted on the phone (`RideHudPreferencesRepository`), echoed back via `/ridehud/v1/settings`, and starts or stops the phone `FREE_ROAM` session when `freeRoam` changes; an all-null payload is rejected with `empty_prefs`. When no ride is active, `SidecarStatePublisher` handles `SET_THEME`, `SET_HUD_STYLE`, `SET_PREFS`, and `REQUEST_SYNC` so watch preferences work while idle.
 
 ### 4.2.1 Free-Roam Watch Minimap (`SessionState.FREE_ROAM`)
 
-When `freeRoam` is enabled without active route navigation, the phone runs `NavigationService` in `SessionState.FREE_ROAM` and streams 1 Hz rider pose + speed ticks on `/radr/v1/nav` alongside 250 m road corridors on `/radr/v1/corridor`, with no `/radr/v1/route` polyline or turn maneuvers. `SessionState.FREE_ROAM.isActiveSession()` is `true` so watch freshness and `WatchNavigationService` stay active, while `WatchFreshnessEvaluator` limits `allowHaptics` to `SessionState.NAVIGATING` in both `LIVE` and `DELAYED` states (suppressing turn haptics during `FREE_ROAM`, `OFF_ROUTE`, `REROUTING`, and `ARRIVED`). Older watch builds that do not recognize `FREE_ROAM` decode it to `SessionState.UNKNOWN`, which is non-active and falls back to the idle ready screen with haptics suppressed. If the phone cannot start the foreground service (for example while backgrounded on Android 12+ or missing precise location), the phone rejects `SET_PREFS(freeRoam=true)` with `accepted=false` and republishes authoritative `/radr/v1/settings` so the watch reconciles back to off.
+When `freeRoam` is enabled without active route navigation, the phone runs `NavigationService` in `SessionState.FREE_ROAM` and streams 1 Hz rider pose + speed ticks on `/ridehud/v1/nav` alongside 250 m road corridors on `/ridehud/v1/corridor`, with no `/ridehud/v1/route` polyline or turn maneuvers. `SessionState.FREE_ROAM.isActiveSession()` is `true` so watch freshness and `WatchNavigationService` stay active, while `WatchFreshnessEvaluator` limits `allowHaptics` to `SessionState.NAVIGATING` in both `LIVE` and `DELAYED` states (suppressing turn haptics during `FREE_ROAM`, `OFF_ROUTE`, `REROUTING`, and `ARRIVED`). Older watch builds that do not recognize `FREE_ROAM` decode it to `SessionState.UNKNOWN`, which is non-active and falls back to the idle ready screen with haptics suppressed. If the phone cannot start the foreground service (for example while backgrounded on Android 12+ or missing precise location), the phone rejects `SET_PREFS(freeRoam=true)` with `accepted=false` and republishes authoritative `/ridehud/v1/settings` so the watch reconciles back to off.
 
 ```json
 { "v": 1, "cid": "cmd-uuid", "type": "SET_THEME", "theme": "CUSTOM", "tid": "CUSTOM_DUSK_RUN", "ts": 1797672000000 }
 ```
 
-The phone remains authoritative: the watch displays a subtle pending indicator until `/radr/v1/ack` or updated state arrives, and the phone deduplicates recently processed `commandId` values.
+The phone remains authoritative: the watch displays a subtle pending indicator until `/ridehud/v1/ack` or updated state arrives, and the phone deduplicates recently processed `commandId` values.
 
-### 4.3 Route Polyline (`poly` on `/radr/v1/route`)
+### 4.3 Route Polyline (`poly` on `/ridehud/v1/route`)
 
 - Encoding: Google encoded-polyline algorithm, `lat,lon` order, precision 5 (about 1.1 m), implemented by `SidecarPolyline` in `:core:protocol`.
 - Simplification: Douglas-Peucker in local meters starting at a 2 m tolerance, raised until the line fits `MAX_ROUTE_POLYLINE_POINTS` (1,500), which keeps the DataItem well under the 100 KB limit.
 - The watch decodes it once per `(sid, rev)` into a local metric plane and draws the remaining route ribbon ahead of the rider. A route that arrives before its `session` is held as pending and applied when the matching session lands.
 
-### 4.4 Corridor Geometry (`/radr/v1/corridor`)
+### 4.4 Corridor Geometry (`/ridehud/v1/corridor`)
 
 The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips features to a 700 m radius around the rider, and sends compact geometry so the watch never parses MVT or MapLibre tiles:
 
@@ -133,7 +134,7 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 - Budget: Until the JSON fits `MAX_CORRIDOR_PAYLOAD_BYTES` (48,000) the phone drops, farthest or smallest first, buildings, then paths, minor roads, water, medium roads, major roads, and finally hazards. If it still cannot fit, no corridor is sent and the watch keeps drawing the route ribbon alone.
 - Refresh: A new corridor (`seq` + 1) is sent once the rider is 250 m from the last origin. The watch accepts a corridor only for the active `sid` and holds an early one as pending, like the route.
 
-### 4.5 Theme Tokens (`/radr/v1/theme_tokens`)
+### 4.5 Theme Tokens (`/ridehud/v1/theme_tokens`)
 
 ```json
 {
@@ -164,11 +165,29 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 - Custom keys: Saved custom themes use `CUSTOM_<SLUG>` (rider name upper-cased, non-alphanumerics folded to `_`, at most 24 characters, for example `CUSTOM_DUSK_RUN`); colours an older phone app edited without saving use the key `CUSTOM`, and a name whose slug is taken or empty gets a number. Both map to `ThemeId.CUSTOM` on ticks and settings, so a peer without theme tokens keeps its current colors.
 - The watch shows `themes` in its theme switcher and sends `SET_THEME` with `tid`; the phone applies it and republishes this path. The watch keeps its theme until that answer arrives.
 
+### 4.6 Riders of a group (`/ridehud/v1/riders`)
+
+```json
+{
+  "v": 1,
+  "sid": "session-uuid",
+  "seq": 7,
+  "col": false,
+  "r": [{ "n": 3, "lat": 13.058012, "lon": 80.254031, "m": "J", "hdg": 90, "old": false }]
+}
+```
+
+- `sid`, `seq`: The session of the ticks, and a count of its own. The watch ignores another session and a `seq` that is not higher than the last one. After a lost message the next tick brings everybody again, so `REQUEST_SYNC` does not carry them.
+- `r`: All the others with a known place, at most 19. An empty list takes them off the watch, and is sent once.
+- `n`: The number of the rider in the ride, which tells them apart. `m`: An initial, never a name; absent for a dot. `hdg`: Only when the rider chose the look with a direction. `old`: The place is old. `col`: One color for each rider, by `n`.
+- The watch draws everybody as old after 5.5 seconds without a message (`RIDERS_OLD_MS`) and removes them after 7 (`RIDERS_GONE_MS`), also while ticks still come.
+- Neither side writes a place to a log: the payloads print only their name, and the watch leaves out the error of a message that it cannot read.
+
 ## 5. Heartbeat, Freshness, and Failure State Machine
 
 Never subtract `ts` generated on the phone from the watch's wall clock (device clocks can skew). Measure freshness exclusively using the **watch's monotonic `SystemClock.elapsedRealtime()`** at packet receipt:
 
-- **Heartbeat**: While `state` is `NAVIGATING`, `OFF_ROUTE`, or `REROUTING`, the phone sends `/radr/v1/nav` at least every **2.5 seconds** even when speed and distance are unchanged (for example, stopped at a traffic light or cruising on a long straight road). It only fills silence: 2.5 seconds after the last tick, never between two new positions, because repeating an old position would make the watch's countdown jump back.
+- **Heartbeat**: While `state` is `NAVIGATING`, `OFF_ROUTE`, or `REROUTING`, the phone sends `/ridehud/v1/nav` at least every **2.5 seconds** even when speed and distance are unchanged (for example, stopped at a traffic light or cruising on a long straight road). It only fills silence: 2.5 seconds after the last tick, never between two new positions, because repeating an old position would make the watch's countdown jump back.
 - **Watch freshness states**:
   - `LIVE`: Valid tick received within `<= 4s` on the watch monotonic clock; local distance countdown may interpolate smoothly using `spdKmh` between ticks. A tick for the same turn that is only a little behind the countdown (at most 4s of riding) holds the shown distance until the rider catches up, so it never counts back up.
   - `DELAYED`: `4s < age <= 7s` (or `CapabilityClient` node still reachable with missed tick): freeze distance interpolation and show subtle latency warning.
@@ -176,7 +195,7 @@ Never subtract `ts` generated on the phone from the watch's wall clock (device c
     1. Immediately suppress all turn haptics.
     2. Show `Reconnecting...` in Neon Red/Orange.
     3. Stop displaying distance as live and visually dim the last maneuver; after an additional bounded grace window (e.g. `15s` total age), clear actionable turn instructions so a moving rider is never guided by a passed junction.
-    4. On node reconnect, send `REQUEST_SYNC` and converge strictly to the phone's authoritative `/radr/v1/session` + `/radr/v1/nav_snapshot`.
+    4. On node reconnect, send `REQUEST_SYNC` and converge strictly to the phone's authoritative `/ridehud/v1/session` + `/ridehud/v1/nav_snapshot`.
   - `GPS_UNAVAILABLE`: Reported explicitly by the phone when location accuracy degrades, or in the heartbeat once no position has come for 30 s (with speed 0; a `FREE_ROAM` heartbeat keeps its state and only drops the speed); watch displays `GPS lost` without firing haptics.
   - `OFF_ROUTE` / `REROUTING`: Reported by the phone; if offline, displays `Off route - waiting for signal` and suspends obsolete maneuver instructions.
 - **Chase Radar under degraded freshness**: The next-turn perimeter bar is drawn only while `LIVE`. The radar map dims when guidance is dimmed (stale or disconnected), when GPS is lost, or when the rider is off route, and once the 15 s grace window passes the radar is replaced by a signal-lost screen so a stale map never guides a moving rider.

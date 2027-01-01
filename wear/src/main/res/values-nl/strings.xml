@@ -91,8 +91,8 @@
     <!-- Keep "Chase Radar" untranslated. -->
     <string name="free_roam_switch_radar">Schakel in Inst. naar Chase Radar voor wegen</string>
     <string name="free_roam_waiting_map">Wachten op telefoon-GPS &amp; offline kaartcorridor\u2026</string>
-    <!-- Keep "Radr" untranslated. -->
-    <string name="idle_ready">RADR GEREED</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="idle_ready">RIDEHUD GEREED</string>
     <string name="idle_start_on_phone">Start route op telefoon</string>
     <string name="idle_mode_profile">%1$s | %2$s</string>
     <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
@@ -137,12 +137,12 @@
     <!-- Ongoing activity and foreground service notifications. -->
     <string name="ongoing_free_roam_map">Vrij rijden-kaart</string>
     <string name="ongoing_maneuver_distance">%1$s %2$s</string>
-    <!-- Keep "Radr" and "HUD" untranslated. -->
-    <string name="ongoing_hud_active">Radr HUD actief</string>
-    <string name="notification_channel_hud">Radr Navigation HUD</string>
-    <string name="notification_hud_title">Radr HUD</string>
-    <string name="notification_hud_paused_title">Radr HUD gepauzeerd</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="ongoing_hud_active">RideHud actief</string>
+    <string name="notification_channel_hud">RideHud Navigatie</string>
+    <string name="notification_hud_title">RideHud</string>
+    <string name="notification_hud_paused_title">RideHud gepauzeerd</string>
     <string name="notification_hud_paused_text">Tik om navigatie-HUD te hervatten</string>
-    <string name="notification_ride_active_title">Radr-rit actief</string>
+    <string name="notification_ride_active_title">RideHud-rit actief</string>
     <string name="notification_ride_active_text">Tik om horloge-HUD te openen</string>
 </resources>

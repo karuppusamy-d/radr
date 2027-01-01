@@ -35,6 +35,8 @@ work = "2.12.0"
 credentials = "1.6.0"
 googleid = "1.2.1"
 firebaseAppCheck = "20.1.1"
+tink = "1.24.0"
+zxing = "3.6.0"
 robolectric = "4.18.1"
 robolectricAndroid32 = "17-robolectric-16653203-i7"
 robolectricAndroidAll = "17-robolectric-16653203-i7"
@@ -44,6 +46,8 @@ play-billing = { group = "com.android.billingclient", name = "billing", version.
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 robolectric-android-legacy = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroid32" }
 robolectric-android-all = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAll" }
@@ -84,6 +88,7 @@ androidx-wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", versio
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 androidx-sqlite = { group = "androidx.sqlite", name = "sqlite", version.ref = "androidxSqlite" }
 androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "androidxSqlite" }
 # Host-JVM build of the bundled SQLite (macOS, Linux, Windows natives) so FTS5 unit tests run without a device.

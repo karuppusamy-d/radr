@@ -4,20 +4,23 @@ import { enforceBillingLimit } from "./quota.js";
 import {
   HttpError,
   parsePositiveInt,
+  type AttestationResult,
   type AttestationVerifier,
   type AuthContext,
   type Env,
   type PlayBillingVerifier,
   type PlayPurchaseInput,
   type PurchaseVerificationResult,
-  type RadrTier,
+  type RideHudTier,
 } from "./types.js";
 
 const DEFAULT_ENTITLEMENT_CACHE_TTL = 300;
 const MIN_KV_TTL_SECONDS = 60;
+// The app asks again after this, so an account taken off the list loses Pro within a day.
+const GIVEN_PLAN_SECONDS = 24 * 60 * 60;
 
 interface CachedEntitlement {
-  tier: RadrTier;
+  tier: RideHudTier;
   expiresAtEpochSec: number;
 }
 
@@ -90,7 +93,7 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
     env: Env,
     nowMs: number
   ): Promise<PurchaseVerificationResult> {
-    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "com.radr.app";
+    const packageName = env.ANDROID_PACKAGE_NAME?.trim() || "net.techbuz.ridehud";
     const subProductIds = parseIdSet(env.PLAY_PRO_SUBSCRIPTION_IDS);
     const lifetimeProductIds = parseIdSet(env.PLAY_PRO_LIFETIME_IDS);
     if (!subProductIds.size && !lifetimeProductIds.size) throw billingUnavailable();
@@ -177,6 +180,11 @@ export class GooglePlayBillingVerifier implements PlayBillingVerifier {
   }
 }
 
+// Staging testers and the account for Google's reviewers. A receipt goes first, so testers can still test buying.
+function hasProWithoutPurchase(subjectHash: string, attestation: AttestationResult, env: Env): boolean {
+  return attestation.riderVerified === true && (env.TESTER_SUBJECT_HASHES ?? "").split(",").includes(subjectHash);
+}
+
 export async function authenticateAndResolveEntitlement(
   request: Request,
   env: Env,
@@ -206,7 +214,9 @@ export async function authenticateAndResolveEntitlement(
     throw new HttpError(401, "RIDER_REQUIRED", "Verified rider required");
   }
   if (rawType && !purchaseType) throw new HttpError(400, "INVALID_TYPE", "Invalid purchase type");
-  if (refresh && !purchaseToken && (!productId || !purchaseType ||
+  // With no product either, the app only asks which plan the rider has.
+  const isCheckout = refresh && !purchaseToken && (productId !== undefined || rawType !== undefined);
+  if (isCheckout && (!productId || !purchaseType ||
       !configuredProduct(env, productId, purchaseType) ||
       !env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || !env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim())) {
     throw billingUnavailable();
@@ -214,10 +224,12 @@ export async function authenticateAndResolveEntitlement(
 
   // Avoid extra Play Billing calls when no receipt token is attached.
   if (!purchaseToken) {
+    const isGiven = hasProWithoutPurchase(subjectHash, attestation, env);
     return {
       subjectId: attestation.subjectId,
       subjectHash,
-      tier: "FREE",
+      tier: isGiven ? "PRO_SUBSCRIPTION" : "FREE",
+      expiresAtEpochSec: isGiven ? Math.floor(nowMs / 1000) + GIVEN_PLAN_SECONDS : undefined,
       attestationProvider: attestation.provider,
       entitlementCached: false,
     };
@@ -246,7 +258,7 @@ export async function authenticateAndResolveEntitlement(
     env,
     nowMs
   );
-  const tier: RadrTier = result.valid ? result.tier : "FREE";
+  const tier: RideHudTier = result.valid ? result.tier : "FREE";
 
   const configuredTtl = parsePositiveInt(
     env.ENTITLEMENT_CACHE_TTL_SECONDS,

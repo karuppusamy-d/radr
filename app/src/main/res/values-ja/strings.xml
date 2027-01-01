@@ -41,9 +41,9 @@
         <item quantity="other">%1$d件のリスト</item>
     </plurals>
     <string name="app_scope_saved_detail">%2$s内に%1$s</string>
-    <string name="app_account_default_name">Radrライダー</string>
+    <string name="app_account_default_name">RideHudライダー</string>
     <string name="app_account_guest_title">ゲストモード</string>
-    <string name="app_account_signed_out_title">Radrにログイン</string>
+    <string name="app_account_signed_out_title">RideHudにログイン</string>
     <string name="app_account_guest_subtitle">ローカル優先のオフライン走行。いつでもログインして同期できます。</string>
     <string name="app_account_signed_out_subtitle">クラウド同期とPro購入履歴用の任意Firebaseアカウント</string>
 
@@ -90,7 +90,7 @@
     <string name="lib_gpx_no_places">そのGPXファイルには場所が含まれていません。</string>
     <string name="lib_gpx_exported">%1$sをGPXとしてエクスポートしました</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$sはオフラインで利用できます。</string>
     <string name="vm_could_not_open_place">%1$sを開けませんでした。%2$s</string>
     <string name="vm_could_not_add_stop">%1$sを追加できませんでした。%2$s</string>

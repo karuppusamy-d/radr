@@ -17,7 +17,7 @@ TOKEN = "cfat_topsecretTOKENvalue0123456789abcdefgh"
 S3_KEY_ID = "r2keyid_dummy_aabbccddeeff"
 S3_SECRET = "r2secret_dummy_998877665544"
 API = f"/accounts/{ACCOUNT}"
-BUCKET = f"{API}/r2/buckets/radr-packs"
+BUCKET = f"{API}/r2/buckets/ridehud-packs"
 
 FAKE_CURL = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -64,9 +64,9 @@ def err(code: int, message: str) -> dict:
 
 DEFAULT_MULTIPART_RULE = {"id": "Default Multipart Abort Rule", "enabled": True, "conditions": {"prefix": ""},
                           "abortMultipartUploadsTransition": {"condition": {"type": "Age", "maxAge": 604800}}}
-OUR_RULE = {"id": "radr-abort-multipart-1d", "enabled": True, "conditions": {"prefix": ""},
+OUR_RULE = {"id": "ridehud-abort-multipart-1d", "enabled": True, "conditions": {"prefix": ""},
             "abortMultipartUploadsTransition": {"condition": {"type": "Age", "maxAge": 86400}}}
-BUCKET_RESULT = {"name": "radr-packs", "location": "APAC", "jurisdiction": "default", "storage_class": "Standard",
+BUCKET_RESULT = {"name": "ridehud-packs", "location": "APAC", "jurisdiction": "default", "storage_class": "Standard",
                  "creation_date": "2026-12-20T00:00:00.000Z"}
 
 
@@ -95,7 +95,7 @@ class Harness:
             f = self.bin / name
             f.write_text(text)
             f.chmod(f.stat().st_mode | stat.S_IXUSR)
-        bash = os.environ.get("RADR_TEST_BASH")
+        bash = os.environ.get("RIDEHUD_TEST_BASH")
         if bash:
             # keys runs build.sh with the bash on PATH; this makes it the bash under test
             (self.bin / "bash").symlink_to(bash)
@@ -106,8 +106,8 @@ class Harness:
         base = {k: v for k, v in os.environ.items() if not k.startswith(("CLOUDFLARE_", "R2_"))}
         full = {**base, "PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_LOG": str(self.log),
                 "FAKE_ROUTES": str(self.routes_file), "CLOUDFLARE_ACCOUNT_ID": ACCOUNT, "CLOUDFLARE_API_TOKEN": TOKEN,
-                "DOCKER": str(self.bin / "docker"), "RADR_DATA_DIR": str(self.tmp / "data"),
-                "RADR_IMAGE": "radr-region-builder:dev", **env}
+                "DOCKER": str(self.bin / "docker"), "RIDEHUD_DATA_DIR": str(self.tmp / "data"),
+                "RIDEHUD_IMAGE": "ridehud-region-builder:dev", **env}
         full = {k: v for k, v in full.items() if v is not None}
         return subprocess.run(["sh", str(R2), *argv], capture_output=True, text=True, check=False, env=full)
 
@@ -209,11 +209,11 @@ def test_bucket_creates_with_the_apac_hint_turns_r2_dev_off_and_adds_the_lifecyc
     r = h.run("bucket")
     assert r.returncode == 0, r.stderr
     assert h.writes() == [f"POST {API}/r2/buckets", f"PUT {BUCKET}/domains/managed", f"PUT {BUCKET}/lifecycle"]
-    assert h.body(f"POST {API}/r2/buckets") == {"name": "radr-packs", "locationHint": "apac"}
+    assert h.body(f"POST {API}/r2/buckets") == {"name": "ridehud-packs", "locationHint": "apac"}
     assert h.body(f"PUT {BUCKET}/domains/managed") == {"enabled": False}
     # PUT replaces every rule, so the default 7-day rule must survive next to ours
     assert h.body(f"PUT {BUCKET}/lifecycle") == {"rules": [DEFAULT_MULTIPART_RULE, OUR_RULE]}
-    assert "created radr-packs, location APAC" in r.stdout
+    assert "created ridehud-packs, location APAC" in r.stdout
     assert "turned off https://pub-abc.r2.dev" in r.stdout
     assert f"https://{ACCOUNT}.r2.cloudflarestorage.com" in r.stdout
     assert_token_on_stdin_only(h, r)
@@ -223,7 +223,7 @@ def test_bucket_run_again_changes_nothing(h: Harness) -> None:
     r = h.run("bucket")
     assert r.returncode == 0, r.stderr
     assert h.writes() == []
-    assert "radr-packs exists, location apac" in r.stdout
+    assert "ridehud-packs exists, location apac" in r.stdout
     assert "already off" in r.stdout
     assert "a rule already aborts them within a day" in r.stdout
     assert r.stderr == ""
@@ -241,21 +241,21 @@ def test_bucket_replaces_a_stale_rule_of_ours_and_keeps_the_others(h: Harness) -
 
 
 def test_bucket_flags_choose_the_name_and_hint(h: Harness) -> None:
-    other = f"{API}/r2/buckets/radr-packs-staging"
+    other = f"{API}/r2/buckets/ridehud-packs-staging"
     h.routes[f"GET {other}"] = err(10006, "The specified bucket does not exist.")
-    h.routes[f"POST {API}/r2/buckets"] = ok({**BUCKET_RESULT, "name": "radr-packs-staging", "location": "WEUR"})
+    h.routes[f"POST {API}/r2/buckets"] = ok({**BUCKET_RESULT, "name": "ridehud-packs-staging", "location": "WEUR"})
     h.routes[f"GET {other}/domains/managed"] = ok({"bucketId": "b2", "domain": "pub-x.r2.dev", "enabled": False})
     h.routes[f"GET {other}/domains/custom"] = ok({"domains": []})
     h.routes[f"GET {other}/lifecycle"] = ok({"rules": [OUR_RULE]})
-    r = h.run("bucket", "--bucket", "radr-packs-staging", "--location-hint", "weur")
+    r = h.run("bucket", "--bucket", "ridehud-packs-staging", "--location-hint", "weur")
     assert r.returncode == 0, r.stderr
-    assert h.body(f"POST {API}/r2/buckets") == {"name": "radr-packs-staging", "locationHint": "weur"}
-    assert not any("buckets/radr-packs/" in k or k.endswith("buckets/radr-packs") for k in h.keys())
+    assert h.body(f"POST {API}/r2/buckets") == {"name": "ridehud-packs-staging", "locationHint": "weur"}
+    assert not any("buckets/ridehud-packs/" in k or k.endswith("buckets/ridehud-packs") for k in h.keys())
 
 
 def test_bucket_name_also_comes_from_r2_bucket(h: Harness) -> None:
-    h.run("check", R2_BUCKET="radr-packs-dev")
-    assert h.keys()[-1] == f"GET {API}/r2/buckets/radr-packs-dev"
+    h.run("check", R2_BUCKET="ridehud-packs-dev")
+    assert h.keys()[-1] == f"GET {API}/r2/buckets/ridehud-packs-dev"
 
 
 def test_an_existing_bucket_elsewhere_is_left_where_it_is_with_a_note(h: Harness) -> None:
@@ -307,7 +307,7 @@ def test_status_shows_location_access_lifecycle_and_metrics(h: Harness) -> None:
     assert r.returncode == 0, r.stderr
     for part in ("location: APAC", "jurisdiction: default", "r2.dev: off",
                  "custom domains: packs.example.com disabled (ownership active, ssl active)",
-                 "radr-abort-multipart-1d: enabled, prefix '': abort incomplete multipart uploads after 1 day\n",
+                 "ridehud-abort-multipart-1d: enabled, prefix '': abort incomplete multipart uploads after 1 day\n",
                  "Default Multipart Abort Rule: enabled, prefix '': abort incomplete multipart uploads after 7 days",
                  "standard published: 12 objects, 2.5 GB data"):
         assert part in r.stdout, part
@@ -331,8 +331,8 @@ def test_status_of_a_missing_bucket_points_at_bucket(h: Harness) -> None:
     assert "r2.sh bucket" in r.stderr
 
 
-@pytest.mark.parametrize("argv", [("--bucket", "Radr-Packs", "check"), ("--bucket", "ab", "check"),
-                                  ("--bucket", "radr-", "check"), ("--bucket", "a/b", "check"),
+@pytest.mark.parametrize("argv", [("--bucket", "RideHud-Packs", "check"), ("--bucket", "ab", "check"),
+                                  ("--bucket", "ridehud-", "check"), ("--bucket", "a/b", "check"),
                                   ("--bucket", "x" * 64, "check"), ("--location-hint", "mars", "bucket")])
 def test_bad_names_and_hints_reach_nothing(h: Harness, argv: tuple[str, ...]) -> None:
     r = h.run(*argv)
@@ -363,7 +363,7 @@ def test_keys_runs_check_r2_in_the_image_with_the_keys_in_the_environment_only(h
     assert r.returncode == 0, r.stderr
     docker = Path(f"{h.log}.docker").read_text()
     assert " build " not in docker, "keys must reuse the image (--no-build)"
-    assert docker.strip().endswith("radr-region-builder:dev check-r2")
+    assert docker.strip().endswith("ridehud-region-builder:dev check-r2")
     for name in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"):
         assert f"-e {name} " in docker
     for secret in (S3_KEY_ID, S3_SECRET):
@@ -372,15 +372,15 @@ def test_keys_runs_check_r2_in_the_image_with_the_keys_in_the_environment_only(h
     env = Path(f"{h.log}.docker-env").read_text().splitlines()
     assert f"R2_ACCOUNT_ID={ACCOUNT}" in env, "R2_ACCOUNT_ID defaults to CLOUDFLARE_ACCOUNT_ID"
     assert f"R2_SECRET_ACCESS_KEY={S3_SECRET}" in env
-    assert "R2_BUCKET=radr-packs" in env
+    assert "R2_BUCKET=ridehud-packs" in env
     assert h.calls() == [], "keys needs no Cloudflare API call"
 
 
 def test_keys_passes_on_the_check_failure(h: Harness) -> None:
-    r = h.run("keys", "--bucket", "radr-packs-dev", R2_ACCESS_KEY_ID=S3_KEY_ID, R2_SECRET_ACCESS_KEY=S3_SECRET,
+    r = h.run("keys", "--bucket", "ridehud-packs-dev", R2_ACCESS_KEY_ID=S3_KEY_ID, R2_SECRET_ACCESS_KEY=S3_SECRET,
               FAKE_DOCKER_RC="1")
     assert r.returncode == 1
-    assert "R2_BUCKET=radr-packs-dev" in Path(f"{h.log}.docker-env").read_text()
+    assert "R2_BUCKET=ridehud-packs-dev" in Path(f"{h.log}.docker-env").read_text()
 
 
 def test_keys_needs_the_s3_keys(h: Harness) -> None:

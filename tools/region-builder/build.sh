@@ -16,18 +16,18 @@ Options:
   test        run the unit and smoke tests inside the image (extra args go to pytest)
 
 Env:
-  RADR_DATA_DIR  host dir mounted at /data (default <repo>/.tmp/region-builder)
-  RADR_IMAGE     image tag (default radr-region-builder:dev)
+  RIDEHUD_DATA_DIR  host dir mounted at /data (default <repo>/.tmp/region-builder)
+  RIDEHUD_IMAGE     image tag (default ridehud-region-builder:dev)
   DOCKER         docker binary (default docker)
-  RADR_THREADS, RADR_JAVA_HEAP and R2_* are passed through by name, never on a command line.
+  RIDEHUD_THREADS, RIDEHUD_JAVA_HEAP and R2_* are passed through by name, never on a command line.
 USAGE
 }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 docker_bin="${DOCKER:-docker}"
-image="${RADR_IMAGE:-radr-region-builder:dev}"
-data_dir="${RADR_DATA_DIR:-$repo/.tmp/region-builder}"
+image="${RIDEHUD_IMAGE:-ridehud-region-builder:dev}"
+data_dir="${RIDEHUD_DATA_DIR:-$repo/.tmp/region-builder}"
 do_build=1
 dev_mount=()
 
@@ -51,8 +51,8 @@ if [[ $do_build -eq 1 ]]; then
 fi
 
 mkdir -p "$data_dir"
-env_args=(-e "RADR_GIT_COMMIT=$commit")
-for name in RADR_THREADS RADR_JAVA_HEAP R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PREFIX; do
+env_args=(-e "RIDEHUD_GIT_COMMIT=$commit")
+for name in RIDEHUD_THREADS RIDEHUD_JAVA_HEAP R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PREFIX; do
   if [[ -n "${!name:-}" ]]; then env_args+=(-e "$name"); fi
 done
 

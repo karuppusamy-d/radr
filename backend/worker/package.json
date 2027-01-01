@@ -1,9 +1,9 @@
 {
-  "name": "radr-backend-proxy",
+  "name": "ridehud-backend-proxy",
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Cloudflare Worker backend proxy protecting Radr private R2 region packs and Stadia Maps routing/search.",
+  "description": "Cloudflare Worker backend proxy protecting RideHud private R2 region packs and Stadia Maps routing/search.",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
@@ -13,10 +13,11 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261214.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "miniflare": "5.20261216.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.10.0"
   },

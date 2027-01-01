@@ -32,8 +32,8 @@ test "$(grep -c '^WARN .*2\*\*12' result)" -eq 2
 cp legacy.apk strict.aar
 expect_failure strict.aar
 
-build_so armeabi-v7a armv7a-linux-androideabi25 libradr_valhalla
-zip -q routing.apk lib/armeabi-v7a/libradr_valhalla.so
+build_so armeabi-v7a armv7a-linux-androideabi25 libridehud_valhalla
+zip -q routing.apk lib/armeabi-v7a/libridehud_valhalla.so
 expect_failure routing.apk
 build_so arm64-v8a aarch64-linux-android25 libferrostar
 zip -q arm64.apk lib/arm64-v8a/libferrostar.so

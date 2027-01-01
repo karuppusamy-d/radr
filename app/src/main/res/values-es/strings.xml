@@ -45,9 +45,9 @@
         <item quantity="other">%1$d listas</item>
     </plurals>
     <string name="app_scope_saved_detail">%1$s en %2$s</string>
-    <string name="app_account_default_name">Usuario de Radr</string>
+    <string name="app_account_default_name">Usuario de RideHud</string>
     <string name="app_account_guest_title">Modo invitado</string>
-    <string name="app_account_signed_out_title">Inicia sesión en Radr</string>
+    <string name="app_account_signed_out_title">Inicia sesión en RideHud</string>
     <string name="app_account_guest_subtitle">Rutas sin conexión con prioridad local. Inicia sesión cuando quieras para sincronizar.</string>
     <string name="app_account_signed_out_subtitle">Cuenta opcional de Firebase para sincronización en la nube y recibos Pro</string>
 
@@ -96,13 +96,13 @@
     <string name="lib_gpx_no_places">Ese archivo GPX no contiene lugares.</string>
     <string name="lib_gpx_exported">%1$s exportado como GPX</string>
 
-    <!-- RadrAppViewModel notices and errors -->
+    <!-- RideHudAppViewModel notices and errors -->
     <string name="vm_region_ready_offline">%1$s está listo para usarse sin conexión.</string>
     <string name="vm_could_not_open_place">No se pudo abrir %1$s. %2$s</string>
     <string name="vm_could_not_add_stop">No se pudo añadir %1$s. %2$s</string>
     <string name="vm_new_place">el nuevo lugar</string>
     <string name="vm_kept_ride">Ya te pusiste en marcha, así que tu ruta continúa.</string>
-    <string name="vm_still_adding_stop">Radr sigue añadiendo tu última parada. Inténtalo de nuevo en un momento.</string>
+    <string name="vm_still_adding_stop">RideHud sigue añadiendo tu última parada. Inténtalo de nuevo en un momento.</string>
     <string name="vm_finding_route_keep_ride">Buscando una ruta hacia %1$s. Mientras tanto, tu ruta continúa.</string>
     <string name="vm_no_route_keep_ride">No se encontró ninguna ruta hacia %1$s. Tu ruta continúa.</string>
     <string name="vm_search_online_fallback">%1$s Mostrando solo los mapas instalados.</string>

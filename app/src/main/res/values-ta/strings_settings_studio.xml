@@ -51,7 +51,7 @@
 
     <string name="basemap_source_automatic_title">தானியங்கி</string>
     <string name="basemap_source_automatic_desc">உங்கள் பதிவிறக்கிய பகுதிகள், மற்ற இடங்களில் ஆன்லைனில் OpenFreeMap</string>
-    <string name="basemap_source_custom_pmtiles_title">தனிப்பயன் .pmtiles</string>
+    <string name="basemap_source_custom_pmtiles_title">தனிப்பயன் PMTiles</string>
     <string name="basemap_source_custom_pmtiles_desc">உள்ளூர் அல்லது தொலைநிலை Protomaps .pmtiles தொகுப்பு</string>
     <string name="basemap_source_tile_server_title">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="basemap_source_tile_server_desc">வெக்டர் style JSON, TileJSON அல்லது XYZ ராஸ்டர் டைல் URL</string>
@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">மென்மையானது</string>
     <string name="dim_map_motion_10ps">நொடிக்கு 10 முறை</string>
     <string name="dim_map_motion_1ps">நொடிக்கு ஒருமுறை</string>
+    <string name="position_rate_2s">2 வி</string>
+    <string name="position_rate_5s">5 வி</string>
+    <string name="position_rate_10s">10 வி</string>
 
     <string name="sync_scope_saved_pins_routes">சேமித்த பின்கள் &amp; வழித்தடங்கள்</string>
     <string name="sync_scope_themes_layers">தனிப்பயன் தீம்கள் &amp; வரைபட அடுக்குகள்</string>
@@ -129,7 +132,7 @@
         <item quantity="other">%1$d பகுதிகள் பதிவிறக்கப்பட்டன, ஒன்றாகப் பயன்படுகின்றன</item>
     </plurals>
     <string name="settings_basemap_auto_subtitle">தானியங்கி: பதிவிறக்கிய பகுதிகள், பிறகு OpenFreeMap</string>
-    <string name="settings_basemap_custom_pmtiles_subtitle">தனிப்பயன் .pmtiles</string>
+    <string name="settings_basemap_custom_pmtiles_subtitle">தனிப்பயன் PMTiles</string>
     <string name="settings_basemap_tile_server_fallback">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="settings_basemap_row_subtitle">%1$s | PMTiles &amp; டைல் சேவையகங்கள்</string>
     <string name="settings_theme_studio_subtitle">ஃபோன்: %1$s | வாட்ச்: %2$s</string>
@@ -157,7 +160,7 @@
     <string name="settings_safety_notice_title">ஓட்டுநர் பாதுகாப்பு அறிவிப்பு</string>
     <string name="settings_safety_notice_subtitle">கைபடாமல் இயக்கும் விதிமுறைகளைப் பார்க்கவும்</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar &amp; தனியுரிமை</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">வழித்தடப் பிரிவு</string>
     <string name="settings_profile_motorcycle_title">மோட்டார்சைக்கிள்</string>
@@ -169,28 +172,45 @@
     <string name="settings_selection_use">பயன்படுத்து</string>
     <string name="settings_nav_section_units_audio">அலகுகள், ஒலி &amp; பாதுகாப்பு</string>
     <string name="settings_distance_units_title">தூர அலகுகள்</string>
-    <string name="settings_distance_units_subtitle">/radr/v1/settings வழியே வாட்சுடன் உடனுக்குடன் ஒத்திசைக்கப்படும்</string>
+    <string name="settings_distance_units_subtitle">/ridehud/v1/settings வழியே வாட்சுடன் உடனுக்குடன் ஒத்திசைக்கப்படும்</string>
     <string name="settings_tts_title">ஹெல்மெட் குரல் TTS</string>
     <string name="settings_tts_subtitle">Bluetooth ஹெல்மெட் இண்டர்காம்களுக்கான தற்காலிக ஒலிக் குறைப்பு</string>
+    <string name="settings_audio_test_title">ஹெல்மெட் ஒலியைச் சோதி</string>
+    <string name="settings_audio_test_idle">பயணத்திற்கு முன் ஒரு மாதிரி வழிகாட்டலை ஒலிக்கும்</string>
+    <string name="settings_audio_test_playing">மாதிரி வழிகாட்டல் ஒலிக்கிறது...</string>
+    <string name="settings_audio_test_played">மாதிரி ஒலித்தது. எதுவும் கேட்கவில்லையா? ஒலியளவையும் ஹெல்மெட் இணைப்பையும் சரிபார்க்கவும்.</string>
+    <string name="settings_audio_test_played_english">உங்கள் பேச்சு இயந்திரத்தில் செயலியின் மொழிக்கான குரல் இல்லாததால் மாதிரி ஆங்கிலத்தில் ஒலித்தது.</string>
+    <string name="settings_audio_test_unavailable">இயங்கும் பேச்சு இயந்திரம் இல்லை, எனவே வழிகாட்டல்களைப் பேச முடியாது. ஃபோனின் உரையிலிருந்து பேச்சு அமைப்புகளில் ஒன்றை அமைக்கவும்.</string>
+    <string name="settings_audio_test_play">ஒலிக்கச் செய்</string>
+    <string name="settings_audio_test_parked_only">பயணம் இல்லாமல் நிறுத்தியிருக்கும்போது ஹெல்மெட் ஒலியைச் சோதிக்கவும்.</string>
     <string name="settings_motion_lockout_title">பயணத்தின்போது கட்டுப்பாடுகளைப் பூட்டு</string>
     <string name="settings_motion_lockout_subtitle">மணிக்கு 8 km அல்லது அதற்கு மேல் செல்லும்போது தேடல், இடங்கள் மற்றும் வரைபட மாற்றங்களைப் பூட்டும்; பயணிகள் இந்தப் பயணத்திற்குத் திறக்கலாம்</string>
     <string name="settings_nav_section_screen">பயணத்தின்போது திரை</string>
     <string name="settings_keep_screen_on_title">திரையை இயக்கத்தில் வைத்திரு</string>
     <string name="settings_keep_screen_on_subtitle">பயணத்தின்போது ஃபோன் தூங்குவதைத் தடுக்கும்; கூடுதல் பேட்டரி செலவாகும்</string>
     <string name="settings_ride_lock_screen_title">பூட்டுத் திரையில் பயணத்தைக் காட்டு</string>
-    <string name="settings_ride_lock_screen_subtitle">ஃபோனை வைத்திருக்கும் எவரும் உங்கள் வழித்தடத்தைப் பார்க்கலாம் அல்லது பயணத்தை முடிக்கலாம்.</string>
+    <string name="settings_ride_lock_screen_subtitle">ஃபோனை வைத்திருக்கும் எவரும் உங்கள் வழித்தடத்தையும் உங்கள் குழு இருக்கும் இடத்தையும் பார்க்கலாம் அல்லது பயணத்தை முடிக்கலாம்.</string>
     <string name="settings_battery_saver_title">பேட்டரி சேமிப்பு பயணக் காட்சி</string>
     <string name="settings_battery_saver_subtitle">பயணத்தின்போது செயலற்ற நிலையில் முழுக் கருப்புக்கு மங்கி, திருப்பங்களுக்கு முன் ஒளிரும். திரும்ப எங்கும் தட்டவும். OLED திரைகளுக்குச் சிறந்தது.</string>
     <string name="settings_battery_saver_delay_label">தானாக மங்கும் தாமதம்</string>
     <string name="settings_battery_saver_layout_label">மங்கிய தளவமைப்பு</string>
     <string name="settings_dim_map_motion_label">திருப்பங்களுக்கு இடையே வரைபட இயக்கம்</string>
     <string name="settings_dim_map_motion_note">குறைவான புதுப்பிப்புகள் குறைந்த பேட்டரியையே பயன்படுத்தும். திருப்பம் அருகில் வரைபடம் எப்போதும் மென்மையாக நகரும்.</string>
+    <string name="settings_rider_look_title">வரைபடத்தில் ரைடர்கள்</string>
+    <string name="settings_rider_look_note">பூட்டுத் திரையின் மேலும் மங்கலான காட்சியிலும் அவர்கள் தெரிவார்கள். மங்கலான \"%1$s\" தளவமைப்பில் வரைபடம் இல்லை, எனவே அதில் யாரும் தெரிய மாட்டார்கள்.</string>
+    <string name="rider_look_on_road">சாலை</string>
+    <string name="rider_look_pin">பின்</string>
+    <string name="rider_look_direction">திசை</string>
+    <string name="rider_look_colors">நிறம்</string>
+    <string name="rider_look_dot">புள்ளி</string>
+    <string name="settings_position_rate_title">உங்கள் இருப்பிடம் எவ்வளவு அடிக்கடி அனுப்பப்படும்</string>
+    <string name="settings_position_rate_note">மற்றவர்களுக்கு நீங்கள் எவ்வளவு சீராக நகர்வதாகத் தெரியும் என்பதை இது மாற்றும்; அவர்கள் உங்களுக்குத் தெரியும் விதத்தை மாற்றாது. குறைவாக அனுப்பினால் டேட்டாவும் பேட்டரியும் மிச்சமாகும். நீங்கள் நிற்கும்போது 30 வினாடிக்கு ஒருமுறை அனுப்பப்படும்.</string>
 
     <string name="settings_watch_disconnected">வாட்ச் இணைக்கப்படவில்லை</string>
     <string name="settings_watch_checking_long">வாட்சைச் சரிபார்க்கிறது\u2026</string>
     <string name="settings_watch_status_confirmed">Wearable Data Layer v1 வழியே இணைந்துள்ளது (இருவழி விருப்பங்கள்)</string>
-    <string name="settings_watch_status_paired">இணைக்கப்பட்டுள்ளது; HUD செயலற்றதாக இருந்தால் வாட்சில் Radr ஐத் திறக்கவும்</string>
-    <string name="settings_watch_status_install">இணைத்த Wear OS வாட்சில் Radr ஐ நிறுவி Bluetooth ஐ இயக்கத்தில் வைத்திருக்கவும்</string>
+    <string name="settings_watch_status_paired">இணைக்கப்பட்டுள்ளது; HUD செயலற்றதாக இருந்தால் வாட்சில் RideHud ஐத் திறக்கவும்</string>
+    <string name="settings_watch_status_install">இணைத்த Wear OS வாட்சில் RideHud ஐ நிறுவி Bluetooth ஐ இயக்கத்தில் வைத்திருக்கவும்</string>
     <string name="settings_watch_section_free_roam">வாட்ச் ஃப்ரீ-ரோம் சிறுவரைபடம்</string>
     <string name="settings_watch_free_roam_title">வழிசெலுத்தல் இல்லாமல் வரைபடத்தைக் காட்டு</string>
     <string name="settings_watch_free_roam_subtitle">செயலற்ற நிலையில் திசைநோக்கிய சாலை சிறுவரைபடத்தை வாட்சுக்கு அனுப்பும் (ஃபோன் GPS சேவையை இயக்கும்; கூடுதல் பேட்டரி செலவாகும்)</string>
@@ -246,17 +266,26 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">செயலில் உள்ள டைல் சேவையகம்: %1$s</string>
     <string name="attribution_privacy_title">தனியுரிமை உறுதிமொழி</string>
-    <string name="attribution_privacy_body_1">மூன்றாம் தரப்புப் பகுப்பாய்வு அல்லது செயலிழப்பு அறிக்கை SDKகள் இல்லை. ஆஃப்லைன் வழிசெலுத்தலும் வாட்ச் சைட்காரும் கணக்கு இல்லாமலேயே முழுமையாக உங்கள் சாதனங்களில் இயங்கும். ஆப் திறந்திருக்கும்போதோ முன்புறச் சேவையில் பயணம் அல்லது வாட்ச் ஃப்ரீ-ரோம் அமர்வு இயங்கும்போதோ மட்டுமே இருப்பிடம் பயன்படுத்தப்படுகிறது; Radr ஒருபோதும் பின்னணி இருப்பிடத்தைக் கோருவதில்லை.</string>
+    <string name="attribution_privacy_body_1">மூன்றாம் தரப்புப் பகுப்பாய்வு அல்லது செயலிழப்பு அறிக்கை SDKகள் இல்லை. ஆஃப்லைன் வழிசெலுத்தலும் வாட்ச் சைட்காரும் கணக்கு இல்லாமலேயே முழுமையாக உங்கள் சாதனங்களில் இயங்கும். ஆப் திறந்திருக்கும்போதோ முன்புறச் சேவையில் பயணம் அல்லது வாட்ச் ஃப்ரீ-ரோம் அமர்வு இயங்கும்போதோ மட்டுமே இருப்பிடம் பயன்படுத்தப்படுகிறது; RideHud ஒருபோதும் பின்னணி இருப்பிடத்தைக் கோருவதில்லை.</string>
     <string name="attribution_privacy_body_2">நீங்கள் பதிவிறக்கிய பகுதிகளுக்கு வெளியே, OpenFreeMap இலிருந்து வரைபட டைல்கள் ஏற்றப்படும். அது உங்கள் IP முகவரியையும் திரையிலுள்ள வரைபடப் பகுதியையும் பார்க்க முடியும். பதிவிறக்கிய பகுதிக்குள் முழுமையாக உள்ள வரைபட டைல்கள் ஒருபோதும் கோரப்படுவதில்லை.</string>
+    <string name="privacy_policy">தனியுரிமைக் கொள்கை</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">கணக்கிற்குத் திரும்பு</string>
     <string name="account_back_to_sign_in">உள்நுழைவுக்குத் திரும்பு</string>
-    <string name="account_default_rider_name">Radr ஓட்டுநர்</string>
+    <string name="account_default_rider_name">RideHud ஓட்டுநர்</string>
     <string name="account_badge_synced_time">ஒத்திசைத்தது: %1$s</string>
     <string name="account_sync_now">இப்போது ஒத்திசை</string>
     <string name="account_sync">ஒத்திசை</string>
     <string name="account_sign_out">வெளியேறு</string>
+    <string name="account_delete_title">கணக்கை நீக்கு</string>
+    <string name="account_delete_subtitle">உங்கள் கணக்கையும் அதன் ஆன்லைன் தரவையும் நீக்கும்</string>
+    <string name="account_delete_heading">உங்கள் கணக்கை நீக்கவா?</string>
+    <string name="account_delete_body">%1$s கணக்கும் அதற்காகச் சேமிக்கப்பட்ட ஆன்லைன் தரவும் நீக்கப்படும். இதை மீட்டெடுக்க முடியாது.</string>
+    <string name="account_delete_local">வரைபடங்கள், சேமித்த இடங்கள், பயணத் திட்டங்கள், சவாரிகள் இந்த மொபைலிலேயே இருக்கும். கணக்கு இல்லாமலும் RideHud தொடர்ந்து இயங்கும். நீங்கள் இருக்கும் குழு சவாரியிலிருந்து வெளியேறுவீர்கள்.</string>
+    <string name="account_delete_purchases">உங்களிடம் சந்தா இருந்தால், முதலில் அதை Google Play இல் ரத்துசெய்யவும். வாங்கியவை நீக்கப்பட்ட கணக்கிலேயே இருக்கும், புதிய கணக்கிற்கு மாற்ற முடியாது.</string>
+    <string name="account_delete_confirm">இது நீங்கள்தான் என்பதை உறுதிப்படுத்த, மீண்டும் ஒருமுறை உள்நுழையவும்.</string>
+    <string name="account_delete_google">Google மூலம் உறுதிசெய்து நீக்கு</string>
     <string name="account_session_ended">உங்கள் ஆன்லைன் உள்நுழைவு முடிந்துவிட்டது. ஆன்லைன் தேடல், ஆன்லைன் வழித்தடங்கள் மற்றும் வரைபடப் பதிவிறக்கங்களுக்கு மீண்டும் உள்நுழையவும். இந்த ஃபோனில் உள்ள அனைத்தும் தொடர்ந்து இயங்கும்.</string>
     <string name="account_section_sync_controls">ஒத்திசைவுக் கட்டுப்பாடுகள்</string>
     <string name="account_auto_sync_title">Wi-Fi / 5G இல் தானாக ஒத்திசை</string>
@@ -267,12 +296,12 @@
     <string name="account_continue_as_guest">விருந்தினராகத் தொடரவும்</string>
     <string name="auth_skip_for_now">இப்போது தவிர்க்கவும்</string>
     <string name="auth_badge_offline_first">ஆஃப்லைன் முதன்மை ஓட்டுநர் HUD</string>
-    <string name="auth_welcome_title">Radr க்கு வரவேற்கிறோம்</string>
+    <string name="auth_welcome_title">RideHud க்கு வரவேற்கிறோம்</string>
     <string name="auth_welcome_subtitle">உயர் மாறுபாடு கொண்ட Wear OS சைட்கார் HUD உடன் மோட்டார்சைக்கிள் மற்றும் சைக்கிள்களுக்கான ஆஃப்லைன் வழிசெலுத்தல்.</string>
     <string name="auth_guest_note">வரைபடம், சேமித்த இடங்கள் மற்றும் வாட்ச் HUD கணக்கு இல்லாமலேயே இயங்கும். பகுதியைப் பதிவிறக்கக் கணக்கு தேவை.</string>
     <string name="auth_or_with_email">அல்லது மின்னஞ்சல் மூலம்</string>
     <string name="auth_verify_title">மின்னஞ்சலைச் சரிபார்க்கவும்</string>
-    <string name="auth_verify_body">உங்கள் இன்பாக்ஸிலுள்ள சரிபார்ப்பு இணைப்பைத் திறக்கவும் (அல்லது நேரடியாக Radr க்குத் திரும்பத் தட்டவும்). மின்னஞ்சல் சரிபார்க்கப்படும் வரை உங்கள் கணக்கு பூட்டப்பட்டிருக்கும்.</string>
+    <string name="auth_verify_body">உங்கள் இன்பாக்ஸிலுள்ள சரிபார்ப்பு இணைப்பைத் திறக்கவும் (அல்லது நேரடியாக RideHud க்குத் திரும்பத் தட்டவும்). மின்னஞ்சல் சரிபார்க்கப்படும் வரை உங்கள் கணக்கு பூட்டப்பட்டிருக்கும்.</string>
     <string name="auth_checking">சரிபார்க்கிறது\u2026</string>
     <string name="auth_ive_verified">மின்னஞ்சலைச் சரிபார்த்துவிட்டேன்</string>
     <string name="auth_resend_email">மின்னஞ்சலை மீண்டும் அனுப்பு</string>
@@ -285,14 +314,14 @@
     <string name="auth_reset_set_new_title">புதிய கடவுச்சொல்லை அமைக்கவும்</string>
     <string name="auth_reset_title">கடவுச்சொல்லை மீட்டமைக்கவும்</string>
     <string name="auth_reset_verified_for">%1$s க்கான மீட்டமைப்பு சரிபார்க்கப்பட்டது</string>
-    <string name="auth_reset_complete_in_app">Radr க்குள்ளேயே மீட்டமைப்பை முடிக்கவும்</string>
-    <string name="auth_reset_email_hint">மீண்டும் Radr இல் திறக்கக்கூடிய மீட்டமைப்பு இணைப்பை மின்னஞ்சலில் அனுப்புவோம்</string>
+    <string name="auth_reset_complete_in_app">RideHud க்குள்ளேயே மீட்டமைப்பை முடிக்கவும்</string>
+    <string name="auth_reset_email_hint">மீண்டும் RideHud இல் திறக்கக்கூடிய மீட்டமைப்பு இணைப்பை மின்னஞ்சலில் அனுப்புவோம்</string>
     <string name="auth_email_label">மின்னஞ்சல் முகவரி</string>
     <string name="auth_sending">அனுப்புகிறது\u2026</string>
     <string name="auth_send_reset_email">மீட்டமைப்பு மின்னஞ்சல் அனுப்பு</string>
     <string name="auth_have_reset_code">என்னிடம் மீட்டமைப்பு இணைப்பு/குறியீடு உள்ளது</string>
-    <string name="auth_reset_code_label">மின்னஞ்சலிலிருந்து மீட்டமைப்பு இணைப்பு அல்லது குறியீடு</string>
-    <string name="auth_reset_code_placeholder">Radr இல் இணைப்பைத் திறக்கவும் அல்லது இங்கே ஒட்டவும்</string>
+    <string name="auth_reset_code_label">மின்னஞ்சலில் வந்த மீட்டமைப்பு இணைப்பு அல்லது குறியீடு</string>
+    <string name="auth_reset_code_placeholder">RideHud இல் இணைப்பைத் திறக்கவும் அல்லது இங்கே ஒட்டவும்</string>
     <string name="auth_check">சரிபார்</string>
     <string name="auth_new_password_label">புதிய கடவுச்சொல்</string>
     <string name="auth_password_min_length">குறைந்தது 6 எழுத்துகள்</string>
@@ -318,12 +347,12 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">முடக்கம். ஆஃப்லைன் வரைபடம் இல்லாதபோது கேட்க மாட்டோம்</string>
     <string name="offline_suggest_next_reminder">அடுத்த நினைவூட்டல் %1$s</string>
-    <string name="offline_suggest_ask">நீங்கள் இருக்கும் இடத்திற்கு ஆஃப்லைன் வரைபடம் இல்லாதபோது கேள்</string>
-    <string name="offline_compare_pro_plans">Radr Pro திட்டங்களை ஒப்பிடு</string>
+    <string name="offline_suggest_ask">நீங்கள் இருக்கும் இடத்திற்கு அல்லது உங்கள் வழித்தடத்திற்கு ஆஃப்லைன் வரைபடம் இல்லாதபோது கேள்</string>
+    <string name="offline_compare_pro_plans">RideHud Pro திட்டங்களை ஒப்பிடு</string>
     <string name="offline_section_active_downloads">நடக்கும் பதிவிறக்கங்கள்</string>
     <string name="offline_section_downloaded_regions">பதிவிறக்கிய பகுதிகள்</string>
-    <string name="offline_downloaded_hint">Radr இவை அனைத்தையும் ஒன்றாகப் பயன்படுத்தும். மற்ற இடங்களில் சிக்னல் இருக்கும்போது OpenFreeMap இலிருந்து வரைபடம் வரும்.</string>
-    <string name="offline_empty_state">இன்னும் எதுவும் பதிவிறக்கப்படவில்லை, எனவே Radr ஆன்லைன் வரைபடத்தைப் பயன்படுத்துகிறது. சிக்னல் இல்லாமல் பயணிக்க கீழே ஒரு பகுதியைப் பதிவிறக்கவும்.</string>
+    <string name="offline_downloaded_hint">RideHud இவை அனைத்தையும் ஒன்றாகப் பயன்படுத்தும். மற்ற இடங்களில் சிக்னல் இருக்கும்போது OpenFreeMap இலிருந்து வரைபடம் வரும்.</string>
+    <string name="offline_empty_state">இன்னும் எதுவும் பதிவிறக்கப்படவில்லை, எனவே RideHud ஆன்லைன் வரைபடத்தைப் பயன்படுத்துகிறது. சிக்னல் இல்லாமல் பயணிக்க கீழே ஒரு பகுதியைப் பதிவிறக்கவும்.</string>
     <string name="offline_badge_pro_update">Pro புதுப்பிப்பு</string>
     <string name="offline_delete_cd">%1$s நீக்கு</string>
     <string name="offline_import_button">.pmtiles பகுதியை இறக்குமதி செய்</string>
@@ -334,7 +363,7 @@
     <string name="offline_storage_title">ஆஃப்லைன் சேமிப்பிடம்</string>
     <string name="offline_storage_used_and_free">%1$s பயன்படுத்தப்பட்டது, %2$s காலி</string>
     <string name="offline_storage_used">%1$s பயன்படுத்தப்பட்டது</string>
-    <string name="offline_quota_unlimited">Radr Pro: வரம்பற்ற பகுதித் தொகுப்புகள்</string>
+    <string name="offline_quota_unlimited">RideHud Pro: வரம்பற்ற பகுதித் தொகுப்புகள்</string>
     <string name="offline_quota_free">இலவசத் திட்டம்: %1$d / %2$d பகுதித் தொகுப்புகள்</string>
     <string name="offline_badge_monthly_updates">மாதாந்திரப் புதுப்பிப்புகள்</string>
     <string name="offline_badge_quarterly_updates">காலாண்டுப் புதுப்பிப்புகள்</string>
@@ -421,22 +450,22 @@
     <string name="studio_use_on_watch">வாட்சில் பயன்படுத்து</string>
     <string name="studio_back_to_preview">முன்னோட்டத்திற்குத் திரும்பு</string>
     <string name="studio_compare_with_current">தற்போதையதுடன் ஒப்பிடு</string>
-    <string name="studio_edit_colors">வண்ணங்களைத் திருத்து</string>
+    <string name="studio_edit_colors">வண்ணம் திருத்து</string>
     <plurals name="studio_max_themes_title">
         <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது</item>
         <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன</item>
     </plurals>
-    <string name="studio_max_themes_body">Radr வைத்திருக்கும் அதிகபட்ச எண்ணிக்கை இதுவே. பயன்படுத்தாத ஒன்றை நீக்கவும் அல்லது அவற்றில் ஒன்றைத் திருத்தவும்.</string>
+    <string name="studio_max_themes_body">RideHud வைத்திருக்கும் அதிகபட்ச எண்ணிக்கை இதுவே. பயன்படுத்தாத ஒன்றை நீக்கவும் அல்லது அவற்றில் ஒன்றைத் திருத்தவும்.</string>
     <string name="studio_back_to_themes">தீம்களுக்குத் திரும்பு</string>
-    <string name="studio_upgrade_title_support">Radr Pro க்கு ஆதரவளிக்கவும்</string>
-    <string name="studio_upgrade_body">ஃபோன் வரைபடத்திற்கும் வாட்சுக்கும் உங்கள் சொந்த வண்ணங்களை உருவாக்குவது Radr Pro இன் ஒரு பகுதி. ஆயத்தத் தீம்கள் எதையும் தேர்ந்தெடுப்பது எப்போதும் இலவசம்.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro உள்ளடக்கியவை:</string>
+    <string name="studio_upgrade_title_support">RideHud Pro க்கு ஆதரவளிக்கவும்</string>
+    <string name="studio_upgrade_body">ஃபோன் வரைபடத்திற்கும் வாட்சுக்கும் உங்கள் சொந்த வண்ணங்களை உருவாக்குவது RideHud Pro இன் ஒரு பகுதி. ஆயத்தத் தீம்கள் எதையும் தேர்ந்தெடுப்பது எப்போதும் இலவசம்.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro உள்ளடக்கியவை:</string>
     <string name="studio_upgrade_bullet_packs">- வரம்பற்ற ஆஃப்லைன் பகுதித் தொகுப்புகள் &amp; மாதாந்திரப் புதுப்பிப்புகள்</string>
     <string name="studio_upgrade_bullet_studio">- தனிப்பயன் முன்னமைவுகளுடன் முழு ஃபோன் &amp; வாட்ச் தீம் ஸ்டுடியோ</string>
     <string name="studio_upgrade_bullet_funding">- திறந்த மூல வரைபட வழங்கல் &amp; ஆஃப்லைன் வழித்தட உருவாக்கத்திற்கு நிதியளிக்கிறது</string>
     <string name="studio_upgrade_no_store">இந்தப் பதிப்பில் ஸ்டோர் இல்லை. நீங்கள் தீம் ஸ்டுடியோவை இலவசமாகப் பயன்படுத்தலாம்.</string>
     <string name="studio_upgrade_honor_note">ஒவ்வொரு ஓட்டுநருக்கும் பாதுகாப்பான, தெளிவான HUD கிடைக்க வேண்டும் என நம்புகிறோம். முடிந்தால் மேம்படுத்தவும், அல்லது மேம்படுத்தாமலேயே தொடரவும்.</string>
-    <string name="studio_upgrade_cta">Radr Pro க்கு மேம்படுத்து</string>
+    <string name="studio_upgrade_cta">RideHud Pro க்கு மேம்படுத்து</string>
     <string name="studio_upgrade_continue">மேம்படுத்தாமல் தொடரவும்</string>
 
     <string name="studio_shown_on_radar">ரேடாரில் காட்டப்படுபவை</string>
@@ -470,8 +499,8 @@
     <string name="studio_theme_name_label">தீம் பெயர்</string>
     <string name="studio_save_replaces_existing">இந்தப் பெயரில் ஏற்கெனவே ஒரு தீம் உள்ளது. சேமித்தால் அது மாற்றப்படும்.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது, அதுவே Radr வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
-        <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன, அதுவே Radr வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
+        <item quantity="one">உங்களிடம் %1$d சேமித்த தீம் உள்ளது, அதுவே RideHud வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
+        <item quantity="other">உங்களிடம் %1$d சேமித்த தீம்கள் உள்ளன, அதுவே RideHud வைத்திருக்கும் அதிகபட்சம். மாற்ற ஏற்கெனவே உள்ள பெயரைப் பயன்படுத்தவும்.</item>
     </plurals>
 
     <string name="studio_group_route">வழித்தடம்</string>
@@ -520,7 +549,7 @@
         <item quantity="one">இலவசத் திட்டத்தில் %1$d பகுதித் தொகுப்பு, காலாண்டுப் புதுப்பிப்புகள் மற்றும் வழக்கமான ஆஃப்லைன் வழிசெலுத்தல் உள்ளது. கணக்கு இல்லாமல் விருந்தினர் பயன்முறை இயங்கும்.</item>
         <item quantity="other">இலவசத் திட்டத்தில் %1$d பகுதித் தொகுப்புகள், காலாண்டுப் புதுப்பிப்புகள் மற்றும் வழக்கமான ஆஃப்லைன் வழிசெலுத்தல் உள்ளது. கணக்கு இல்லாமல் விருந்தினர் பயன்முறை இயங்கும்.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">வரம்பற்ற பகுதித் தொகுப்புகள், மாதாந்திரப் புதுப்பிப்புகள், தீம் ஸ்டுடியோ மற்றும் ஆஃப்லைன் வளைவுப் பாதை மற்றும் இயற்கை எழில் மோட்டார்சைக்கிள் வழித்தடங்கள். ஆன்லைன் வழித்தடமும் தேடலும் இன்னும் இலவசச் சோதனையைப் பகிரும்.</string>
+    <string name="upgrade_lifetime_desc">வரம்பற்ற பகுதித் தொகுப்புகள், மாதாந்திரப் புதுப்பிப்புகள், தீம் ஸ்டுடியோ, 100 பயண வார்ப்புருக்கள் வரை மற்றும் ஆஃப்லைன் வளைவுப் பாதை மற்றும் இயற்கை எழில் மோட்டார்சைக்கிள் வழித்தடங்கள். ஆன்லைன் வழித்தடமும் தேடலும் இன்னும் இலவசச் சோதனையைப் பகிரும்.</string>
     <string name="upgrade_subscription_desc">அனைத்து ஆஃப்லைன் அம்சங்களும், சோதனைக்கு அப்பாற்பட்ட ஆன்லைன் வழித்தடம் மற்றும் தேடலும். Google Play இல் ரத்து செய்யும் வரை தானாகவே புதுப்பிக்கப்படும்.</string>
     <string name="upgrade_choose">%1$s தேர்ந்தெடு</string>
     <string name="upgrade_refresh_prices">விலைகளைப் புதுப்பி</string>
@@ -529,6 +558,16 @@
     <string name="upgrade_checking_prices">விலைகளைச் சரிபார்க்கிறது\u2026</string>
     <string name="upgrade_waiting_for_play">Google Play க்காகக் காத்திருக்கிறது\u2026</string>
     <string name="upgrade_prices_unavailable">விலைகள் கிடைக்கவில்லை. தொடர்ந்து ஆஃப்லைனில் பயணிக்கலாம்.</string>
+    <string name="upgrade_sign_in">Pro வாங்க அல்லது கொள்முதலை மீட்டெடுக்க, சரிபார்க்கப்பட்ட கணக்கில் உள்நுழையவும். கணக்கு இல்லாமலும் தொடர்ந்து பயணிக்கலாம்.</string>
+    <string name="upgrade_payment_pending">Google Play உங்கள் கொள்முதலை இன்னும் உறுதிப்படுத்தவில்லை. உறுதியானதும் Pro இயக்கப்படும்.</string>
+    <string name="upgrade_canceled">கொள்முதல் ரத்து செய்யப்பட்டது.</string>
+    <string name="upgrade_not_verified">உங்கள் கொள்முதலைச் சரிபார்க்க முடியவில்லை. கொள்முதல்களை மீட்டெடுத்துப் பாருங்கள்.</string>
+    <string name="upgrade_prices_failed">விலைகளை ஏற்ற முடியவில்லை. அவற்றைப் புதுப்பித்துப் பாருங்கள்.</string>
+    <string name="upgrade_checkout_failed">கொள்முதல் நிறைவடையவில்லை. விலைகளைப் புதுப்பித்து மீண்டும் முயலவும்.</string>
+    <string name="upgrade_restore_failed">கொள்முதல்களை மீட்டெடுக்க முடியவில்லை. பிறகு மீண்டும் முயலவும்.</string>
+    <string name="upgrade_restore_unverified">Google Play ஒரு கொள்முதலைக் கண்டறிந்தது, ஆனால் இந்தக் கணக்கிற்கு அதைச் சரிபார்க்க முடியவில்லை.</string>
+    <string name="upgrade_restore_none">செயலில் உள்ள கொள்முதல்கள் இல்லை.</string>
+    <string name="upgrade_restored">கொள்முதல்கள் மீட்டெடுக்கப்பட்டன.</string>
     <string name="upgrade_terms_once">ஒருமுறை %1$s</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">நாளொன்றுக்கு %1$s</item>

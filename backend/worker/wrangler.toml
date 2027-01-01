@@ -7,7 +7,7 @@ workers_dev = false
 [vars]
 STADIA_API_BASE_URL = "https://api.stadiamaps.com"
 ENABLE_STADIA_TRAFFIC = "false"
-R2_BUCKET_NAME = "radr-packs"
+R2_BUCKET_NAME = "ridehud-packs"
 R2_CATALOG_KEY = "catalog/v1/catalog.json"
 R2_QUARTERLY_CATALOG_KEY = "catalog/v1/quarterly.json"
 R2_PREFIX = ""
@@ -17,12 +17,25 @@ FREE_REGION_QUOTA = "2"
 FREE_MONTHLY_TRIAL_QUOTA = "15"
 FREE_RATE_LIMIT_PER_MIN = "12"
 PRO_RATE_LIMIT_PER_MIN = "60"
-ANDROID_PACKAGE_NAME = "com.radr.app"
+ANDROID_PACKAGE_NAME = "net.techbuz.ridehud"
+RIDES_ENABLED = "false"
+
+# Without this Cloudflare stores the address of every request, and a search has its words and position in there.
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[observability.traces]
+enabled = false
 
 # Private Cloudflare R2 bucket storing catalog.json and regional packs.
 [[r2_buckets]]
 binding = "REGION_BUCKET"
-bucket_name = "radr-packs"
+bucket_name = "ridehud-packs"
 
 # KV namespace caching verified App Check / Play Billing tiers with a short TTL.
 [[kv_namespaces]]
@@ -33,6 +46,14 @@ id = "REPLACE_WITH_ENTITLEMENT_KV_ID"
 name = "SUBJECT_QUOTA"
 class_name = "SubjectQuota"
 
+[[durable_objects.bindings]]
+name = "RIDE_ROOM"
+class_name = "RideRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SubjectQuota"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RideRoom"]

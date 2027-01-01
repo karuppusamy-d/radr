@@ -91,7 +91,7 @@ export class StubAttestationVerifier implements AttestationVerifier {
       valid: true,
       subjectId,
       riderVerified: true,
-      appId: "com.radr.app",
+      appId: "net.techbuz.ridehud",
       provider,
       expiresAtEpochSec: Math.floor(Date.now() / 1000) + 3600,
     });
@@ -216,8 +216,16 @@ export function createTestEnv(
         const kv = {
           get: (key: string) => structuredClone(data.get(key)),
           put: (key: string, value: unknown) => data.set(key, structuredClone(value)),
+          delete: (key: string) => data.delete(key),
+          list: ({ prefix }: { prefix: string }) => [...data].filter(([key]) => key.startsWith(prefix)),
         };
-        subjects.set(id, new SubjectQuota({ storage: { kv } } as unknown as DurableObjectState, {}));
+        const storage = {
+          kv,
+          setAlarm: async () => {},
+          deleteAlarm: async () => {},
+          deleteAll: async () => data.clear(),
+        };
+        subjects.set(id, new SubjectQuota({ storage } as unknown as DurableObjectState, { SUBJECT_QUOTA: quotas } as unknown as Env));
       }
       return subjects.get(id)!;
     },
@@ -229,6 +237,8 @@ export function createTestEnv(
     REGION_BUCKET: bucket as unknown as R2Bucket,
     ENTITLEMENT_KV: entitlementKv as unknown as KVNamespace,
     SUBJECT_QUOTA: quotas as unknown as Env["SUBJECT_QUOTA"],
+    // Rides are tested in Miniflare. Any use of the binding here is a mistake and throws.
+    RIDE_ROOM: undefined as unknown as Env["RIDE_ROOM"],
     STADIA_MAPS_API_KEY: "test-stadia-secret-key-999",
     STADIA_API_BASE_URL: "https://api.stadiamaps.com",
     ENABLE_STADIA_TRAFFIC: "false",
@@ -242,9 +252,9 @@ export function createTestEnv(
     FREE_RATE_LIMIT_PER_MIN: "30",
     PRO_RATE_LIMIT_PER_MIN: "60",
     FIREBASE_PROJECT_NUMBER: "123456789012",
-    PLAY_PRO_SUBSCRIPTION_IDS: "radr_pro_annual",
-    PLAY_PRO_LIFETIME_IDS: "radr_pro_lifetime",
-    ANDROID_PACKAGE_NAME: "com.radr.app",
+    PLAY_PRO_SUBSCRIPTION_IDS: "ridehud_pro_annual",
+    PLAY_PRO_LIFETIME_IDS: "ridehud_pro_lifetime",
+    ANDROID_PACKAGE_NAME: "net.techbuz.ridehud",
     ...overrides,
   };
 

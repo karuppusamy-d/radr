@@ -5,3 +5,11 @@ defb9720b61427fdea52fb97610020e43fcc85d7:tools/region-builder/tests/test_monthly
 262161b47ff738d0f86c75de79491492f9193efc:tools/region-builder/tests/test_gcp_sh.py:generic-api-key:12
 7f699001c145f55139466ad5b2feaaad4f91998e:tools/region-builder/tests/test_r2_sh.py:generic-api-key:18
 0c185b02974c443976d920452fad7f42f4a0bcf9:tools/region-builder/tests/test_publish_probe.py:generic-api-key:17
+# Made-up keys in the group ride test vectors, used nowhere else; reviewed 2026-12-28. No commit, so that a rebase does not break the lines.
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:4
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:6
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:7
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:8
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:9
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:11
+app/src/test/resources/group-ride-vectors-v1.json:generic-api-key:63

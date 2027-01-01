@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RideHud - Group rides prototype</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--background,#0c0f14);color:var(--foreground,#e6ebf2);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+svg{display:block}
+.page{display:grid;grid-template-columns:376px minmax(0,1fr);gap:32px;align-items:start;padding:16px;max-width:1180px}
+.side{min-width:0}
+.side h1{font-size:18px;line-height:1.3;margin:0 0 4px}
+.side p{margin:0 0 8px;color:var(--muted-foreground,#a3adbf);max-width:64ch}
+.now{display:grid;grid-template-columns:232px minmax(0,1fr);gap:24px;margin:18px 0 8px;align-items:center;min-height:270px}
+.now h2{font-size:16px;margin:0 0 6px}
+.now p b{color:var(--foreground,#e6ebf2);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:6px;background:var(--secondary,#1d2430);color:var(--secondary-foreground,#e6ebf2)}
+.nowatch{height:232px;border:1px dashed var(--border,#2b3445);border-radius:50%;display:grid;place-items:center;text-align:center;color:var(--muted-foreground,#a3adbf);padding:30px;font-size:13px}
+.groups{columns:3 200px;column-gap:20px}
+.groups>div{break-inside:avoid;padding-bottom:10px}
+.groups h3{font-size:13px;margin:10px 0 4px}
+.groups ul{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.groups li button{width:100%;text-align:left;padding:5px 9px;border-radius:7px}
+.groups li button:hover{background:var(--accent,#1a202c);color:var(--accent-foreground,#e6ebf2)}
+.groups li button[aria-current=true]{background:var(--secondary,#1d2430);color:var(--secondary-foreground,#e6ebf2);font-weight:600}
+.demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.demo button{padding:7px 12px;border-radius:8px;border:1px solid var(--border,#2b3445)}
+.demo button:hover{background:var(--accent,#1a202c);color:var(--accent-foreground,#e6ebf2)}
+.demo button[aria-pressed=true]{background:var(--primary,#e6ebf2);color:var(--primary-foreground,#10141c);border-color:transparent}
+.side :focus-visible{outline:2px solid var(--ring,#6ee79c);outline-offset:2px}
+
+.phone{--sf:#111318;--sc:#1d2027;--hi:#272b33;--hh:#323640;--on:#e3e5ec;--ov:#a6adbd;--ol:#747b8c;--od:#2e3340;--pr:#6ee79c;--op:#00391b;--pc:#0c522a;--oc:#c7f9d7;--se:#273730;--os:#c5e8d4;--er:#ffb4ab;--oe:#690005;--ec:#93000a;--wa:#ffb77c;--wc:#4a2c12;--wo:#ffdcc0;--sh:0 0 0 transparent;--land:#151b24;--rd:#334459;--rm:#293648;--lake:#0e243b;--park:#17271f;--lb:#c9d2df;--rt:#38bdf8;--rk:#0b3a57;
+position:relative;width:376px;height:792px;border-radius:40px;overflow:hidden;background:var(--sf);color:var(--on);border:6px solid #05070a;box-shadow:0 14px 34px rgba(0,0,0,.35);color-scheme:dark;user-select:none;-webkit-user-select:none}
+.phone.light{--sf:#fafbfd;--sc:#f1f3f7;--hi:#eaedf3;--hh:#e2e6ee;--on:#1c2028;--ov:#565e6d;--ol:#7d8594;--od:#dde2eb;--pr:#1f7450;--op:#fff;--pc:#e1f2e8;--oc:#14422f;--se:#dfece5;--os:#284739;--er:#b3302f;--oe:#fff;--ec:#fce9e8;--wa:#8f4f17;--wc:#fbe6d3;--wo:#5c3009;--sh:0 1px 4px rgba(20,30,50,.22);--land:#f4f2ec;--rd:#fff;--rm:#fff;--lake:#b7dcf4;--park:#ddebd2;--lb:#273142;--rt:#0a7a42;--rk:#7cc79e;color-scheme:light}
+.phone :focus-visible{outline:3px solid var(--pr);outline-offset:2px}
+.map{position:absolute;inset:0;width:100%;height:100%}
+.map text{font-family:inherit;paint-order:stroke;stroke:var(--land);stroke-width:3px;fill:var(--lb);font-size:12px;font-weight:600}
+.map .pin text{stroke:none;fill:inherit}
+.sys{position:absolute;inset:0 0 auto;height:34px;padding:10px 24px 0;display:flex;justify-content:space-between;font-size:12px;font-weight:600;z-index:13;font-variant-numeric:tabular-nums}
+.home{position:absolute;left:50%;bottom:6px;width:120px;height:4px;margin-left:-60px;border-radius:4px;background:var(--on);opacity:.75;z-index:60}
+.top{position:absolute;inset:38px 12px auto;z-index:5;display:grid;gap:8px}
+.ic{display:inline-grid;place-items:center;flex:none}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.rail{position:absolute;right:12px;bottom:128px;z-index:4;display:grid;gap:10px}
+.fab{width:56px;height:56px;border-radius:50%;background:var(--sc);box-shadow:var(--sh);display:grid;place-items:center}
+.sheet{position:absolute;inset:auto 0 0;z-index:10;background:var(--sf);border-radius:28px 28px 0 0;padding:0 16px 26px;box-shadow:0 -3px 14px rgba(0,0,0,.28);max-height:712px;overflow-y:auto;scrollbar-width:none}
+.grab{height:24px;display:grid;place-items:center}
+.grab::before{content:"";width:34px;height:4px;border-radius:4px;background:var(--ol)}
+.full .btns{padding-top:4px}
+.full{position:absolute;inset:0;background:var(--sf);z-index:12;padding:38px 16px 26px;display:flex;flex-direction:column}
+.full .body{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.bar0{display:flex;align-items:center;gap:4px;margin:0 -8px 6px;min-height:48px}
+.bar0 b{font-size:20px;font-weight:600;flex:1}
+.phone h3{margin:0;font-size:22px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+.phone h4{margin:18px 0 2px;font-size:14px;font-weight:600}
+.phone p{margin:6px 0 0}
+.sub{color:var(--ov);font-size:14px;line-height:1.45}
+.btns{display:grid;gap:8px;margin-top:16px}
+.btns.two{grid-template-columns:1fr 1fr}
+.btn{min-height:52px;border-radius:26px;padding:6px 18px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:15px;line-height:1.2;background:var(--se);color:var(--os);width:100%;text-align:center}
+.btn.p{background:var(--pr);color:var(--op)}
+.btn.x{background:var(--er);color:var(--oe)}
+.btn.t{background:none;color:var(--pr)}
+.btn.sm{min-height:48px;width:auto;flex:none;padding:6px 16px;font-size:14px}
+.btn.big{min-height:60px;font-size:16px}
+.btn[disabled],.btn.p[disabled]{background:var(--hi);color:var(--ov);cursor:default}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;text-align:left}
+.row+.row{border-top:1px solid var(--od)}
+.row>span.t{flex:1;min-width:0;padding:8px 0}
+.row>span.t b{display:block;font-weight:500;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.row>span.t .sub{display:block}
+.warnt{color:var(--wa)!important}
+.fld{display:block;margin-top:12px;font-size:13px;color:var(--ov)}
+.fld input{display:block;width:100%;height:52px;margin-top:4px;border-radius:12px;border:1px solid var(--ol);background:none;padding:0 14px;font-size:16px;color:var(--on)}
+.fld input:focus{outline:2px solid var(--pr);outline-offset:-1px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--pc);color:var(--oc);display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.av.off{background:none;border:2px dashed var(--ol);color:var(--ov)}
+.av.wait{background:var(--hi);color:var(--on)}
+.av.bk{background:var(--wc);color:var(--wo)}
+.role{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--hi);color:var(--on);margin-left:6px;vertical-align:1px}
+.sw{width:50px;height:30px;border-radius:15px;border:2px solid var(--ol);background:var(--hh);position:relative;flex:none}
+.sw::before{content:"";position:absolute;left:5px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--ol)}
+[aria-checked=true] .sw{background:var(--pr);border-color:var(--pr)}
+[aria-checked=true] .sw::before{background:var(--op);transform:translateX(20px) scale(1.3)}
+.ck{width:24px;height:24px;border-radius:5px;border:2px solid var(--ol);flex:none;display:grid;place-items:center;color:transparent}
+[aria-checked=true] .ck{background:var(--pr);border-color:var(--pr);color:var(--op)}
+.note{display:flex;gap:12px;align-items:flex-start;background:var(--sc);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.45}
+.note.w{background:var(--wc);color:var(--wo)}
+.qr{background:#fff;color:#000;border-radius:20px;padding:14px;width:224px;margin:14px auto 10px}
+.ban{background:var(--pc);color:var(--oc);border-radius:24px;padding:14px 16px;display:flex;align-items:center;gap:14px;box-shadow:var(--sh)}
+.ban b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ban .rd{font-size:16px;font-weight:600}
+.line{min-height:48px;border-radius:24px;background:var(--sc);box-shadow:var(--sh);display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:16px;font-weight:600;line-height:1.25;width:100%;text-align:left}
+.line .g{flex:1}
+.line.w{background:var(--wc);color:var(--wo)}
+.spd{position:absolute;left:12px;bottom:148px;z-index:4;width:66px;height:66px;border-radius:50%;background:var(--sf);box-shadow:var(--sh);display:grid;place-content:center;text-align:center;font-size:11px;line-height:1.1}
+.spd b{font-size:24px;font-variant-numeric:tabular-nums}
+.cred{position:absolute;left:12px;bottom:120px;z-index:3;font-size:10px;font-weight:600;color:#e2e8f0;background:rgba(15,20,28,.78);border-radius:10px;padding:3px 8px}
+.bar{display:flex;align-items:center;gap:12px}
+.bar .m{flex:1;text-align:center}
+.big{font-size:26px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
+.rnd{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--hi)}
+.rnd.end{color:var(--er)}
+.scrim{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.5)}
+
+.phone.light .sys:has(+.lock){color:#eef1f6}
+.lock{position:absolute;inset:0;background:#05070b;color:#eef1f6;z-index:12;padding:84px 14px 0;text-align:center}
+.lock .clk{font-size:64px;font-weight:300;line-height:1;margin-bottom:28px;font-variant-numeric:tabular-nums}
+.notif{background:#1d2027;border-radius:22px;padding:14px 16px 8px;text-align:left;margin-bottom:10px}
+.notif .h{display:flex;gap:8px;align-items:center;font-size:12px;color:#a6adbd;margin-bottom:4px}
+.notif b{font-size:16px}
+.notif .a{display:flex;margin:6px -8px 0}
+.notif .a button{color:#6ee79c;font-weight:600;min-height:48px;padding:0 10px}
+.empty{flex:1;display:grid;align-content:center;justify-items:center;text-align:center;gap:6px;padding:0 6px}
+.empty .ic{width:72px;height:72px;border-radius:50%;background:var(--sc);margin-bottom:8px}
+.dimv{position:absolute;inset:0;background:#000;color:#39ff14;z-index:20;display:grid;align-content:center;justify-items:center;text-align:center;gap:8px;font-size:20px;font-weight:600}
+.dimv b{font-size:58px;line-height:1}
+.dimv span{color:#aab3c2;font-size:18px}
+.dimv .al{color:#ffb77c}
+.all{display:flex;flex-wrap:wrap;gap:24px;padding:16px}
+.all figure{margin:0}
+.all figcaption{padding:8px 4px;font-weight:600}
+@media (max-width:900px){.page{grid-template-columns:minmax(0,1fr);justify-items:center}.side{width:100%}}
+@media (max-width:520px){.now{grid-template-columns:minmax(0,1fr);justify-items:center}}
+@media (max-width:400px){.page{padding:8px 0}.phone{width:100%}}
+</style>
+</head>
+<body>
+<main class="page" id="page">
+<div class="phone" id="phone"></div>
+<section class="side" aria-label="About this prototype">
+<h1>Group rides</h1>
+<p>A small group rides the same route and sees who is together, who has dropped back and who has gone quiet. Buttons on the phone move through the flow. The places and people are made up.</p>
+<div class="now"><div id="watch"></div><div id="note" aria-live="polite"></div></div>
+<div class="groups" id="groups"></div>
+<div class="demo" id="demo"></div>
+</section>
+</main>
+<script>
+'use strict';
+const $=q=>document.querySelector(q);
+const P={close:'M18 6 6 18M6 6l12 12',back:'M19 12H5M12 19l-7-7 7-7',share:'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',copy:'M9 9h12v12H9zM5 15H3V3h12v2',plus:'M12 5v14M5 12h14',up:'M18 15l-6-6-6 6',down:'M6 9l6 6 6-6',right:'M9 18l6-6-6-6',check:'M5 12.5l4.5 4.500L19 7.500',
+group:'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500',flag:'M5 22V4M5 4h13l-3 4.500L18 13H5',pin:'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',bt:'M7 7l10 10-5 4V3l5 4L7 17',nosig:'M2 2l20 20M5 12.500a10 10 0 0 1 4-2.300M19 12.500a10 10 0 0 0-4.500-2.500M8.500 16a5 5 0 0 1 7 0M12 20v.1M2 8.500A15 15 0 0 1 6 6M22 8.500A15 15 0 0 0 11 5',
+clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.500 2',warn:'M12 3 2 20h20zM12 10v4M12 17v.1',map:'M1 6v16l7-4 8 4 7-4V2l-7 4-8-4zM8 2v16M16 6v16',vol:'M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7',over:'M6 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 8a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 18.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500',rt:'M8 21V11a4 4 0 0 1 4-4h8M16 3l4 4-4 4',st:'M12 21V4M6 10l6-6 6 6',leave:'M10 4H4v16h6M9 12h12M17 8l4 4-4 4',lock:'M6 11h12v10H6zM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11',route:'M6 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 8a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 18.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500',star:'M12 3l2.800 5.700 6.200.9-4.500 4.400 1 6.200-5.500-2.900-5.500 2.900 1-6.200L3 9.600l6.200-.9z',north:'M12 3l5 18-5-4-5 4z',go:'M3 11l19-9-9 19-2-8z',moon:'M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z'};
+const ic=(n,z=22,w=2)=>`<span class="ic"><svg aria-hidden="true" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg></span>`;
+const QR='M0 0h7v1h-7zM12 0h2v1h-2zM15 0h1v1h-1zM17 0h3v1h-3zM23 0h1v1h-1zM26 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h2v1h-2zM12 1h6v1h-6zM22 1h1v1h-1zM24 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM12 2h2v1h-2zM15 2h5v1h-5zM24 2h1v1h-1zM26 2h1v1h-1zM28 2h3v1h-3zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h3v1h-3zM14 3h3v1h-3zM19 3h4v1h-4zM24 3h1v1h-1zM26 3h1v1h-1zM28 3h3v1h-3zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h2v1h-2zM15 4h1v1h-1zM18 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h3v1h-3zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h4v1h-4zM13 5h4v1h-4zM18 5h1v1h-1zM20 5h3v1h-3zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h7v1h-7zM8 7h2v1h-2zM12 7h1v1h-1zM15 7h1v1h-1zM18 7h1v1h-1zM21 7h1v1h-1zM24 7h1v1h-1zM0 8h1v1h-1zM2 8h5v1h-5zM9 8h1v1h-1zM12 8h6v1h-6zM22 8h1v1h-1zM26 8h5v1h-5zM2 9h1v1h-1zM4 9h1v1h-1zM8 9h1v1h-1zM12 9h1v1h-1zM16 9h1v1h-1zM18 9h4v1h-4zM23 9h1v1h-1zM26 9h2v1h-2zM29 9h3v1h-3zM3 10h1v1h-1zM5 10h6v1h-6zM12 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h2v1h-2zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h1v1h-1zM32 10h1v1h-1zM0 11h2v1h-2zM3 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h4v1h-4zM28 11h3v1h-3zM0 12h1v1h-1zM2 12h6v1h-6zM10 12h2v1h-2zM18 12h2v1h-2zM21 12h1v1h-1zM23 12h5v1h-5zM29 12h1v1h-1zM0 13h1v1h-1zM2 13h2v1h-2zM11 13h1v1h-1zM13 13h5v1h-5zM20 13h3v1h-3zM25 13h4v1h-4zM30 13h3v1h-3zM3 14h1v1h-1zM5 14h2v1h-2zM13 14h2v1h-2zM17 14h1v1h-1zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h3v1h-3zM29 14h3v1h-3zM1 15h1v1h-1zM3 15h1v1h-1zM8 15h2v1h-2zM12 15h2v1h-2zM16 15h2v1h-2zM19 15h4v1h-4zM25 15h2v1h-2zM28 15h1v1h-1zM1 16h1v1h-1zM4 16h1v1h-1zM6 16h7v1h-7zM16 16h1v1h-1zM18 16h2v1h-2zM24 16h2v1h-2zM27 16h4v1h-4zM32 16h1v1h-1zM0 17h4v1h-4zM7 17h2v1h-2zM10 17h1v1h-1zM12 17h2v1h-2zM15 17h3v1h-3zM19 17h1v1h-1zM23 17h1v1h-1zM26 17h2v1h-2zM29 17h2v1h-2zM3 18h4v1h-4zM8 18h2v1h-2zM12 18h2v1h-2zM16 18h2v1h-2zM20 18h1v1h-1zM22 18h1v1h-1zM25 18h1v1h-1zM27 18h2v1h-2zM30 18h1v1h-1zM1 19h5v1h-5zM7 19h1v1h-1zM9 19h1v1h-1zM13 19h1v1h-1zM15 19h4v1h-4zM20 19h1v1h-1zM24 19h1v1h-1zM27 19h4v1h-4zM32 19h1v1h-1zM1 20h1v1h-1zM6 20h6v1h-6zM13 20h1v1h-1zM16 20h1v1h-1zM19 20h4v1h-4zM26 20h1v1h-1zM29 20h1v1h-1zM0 21h2v1h-2zM4 21h1v1h-1zM7 21h2v1h-2zM11 21h1v1h-1zM14 21h2v1h-2zM17 21h2v1h-2zM24 21h1v1h-1zM26 21h3v1h-3zM30 21h1v1h-1zM32 21h1v1h-1zM0 22h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h2v1h-2zM13 22h4v1h-4zM20 22h1v1h-1zM22 22h4v1h-4zM28 22h1v1h-1zM30 22h2v1h-2zM0 23h1v1h-1zM3 23h1v1h-1zM7 23h1v1h-1zM10 23h6v1h-6zM17 23h1v1h-1zM21 23h1v1h-1zM25 23h1v1h-1zM27 23h2v1h-2zM30 23h2v1h-2zM0 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM15 24h4v1h-4zM22 24h7v1h-7zM31 24h1v1h-1zM8 25h1v1h-1zM10 25h7v1h-7zM19 25h3v1h-3zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h3v1h-3zM0 26h7v1h-7zM11 26h3v1h-3zM16 26h1v1h-1zM18 26h1v1h-1zM20 26h2v1h-2zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h2v1h-2zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM11 27h1v1h-1zM13 27h2v1h-2zM16 27h1v1h-1zM19 27h6v1h-6zM28 27h3v1h-3zM32 27h1v1h-1zM0 28h1v1h-1zM2 28h3v1h-3zM6 28h1v1h-1zM8 28h1v1h-1zM13 28h1v1h-1zM18 28h2v1h-2zM21 28h1v1h-1zM24 28h6v1h-6zM31 28h2v1h-2zM0 29h1v1h-1zM2 29h3v1h-3zM6 29h1v1h-1zM8 29h2v1h-2zM11 29h2v1h-2zM14 29h4v1h-4zM20 29h3v1h-3zM24 29h2v1h-2zM28 29h2v1h-2zM31 29h1v1h-1zM0 30h1v1h-1zM2 30h3v1h-3zM6 30h1v1h-1zM8 30h5v1h-5zM14 30h1v1h-1zM17 30h3v1h-3zM25 30h3v1h-3zM29 30h2v1h-2zM0 31h1v1h-1zM6 31h1v1h-1zM11 31h1v1h-1zM13 31h2v1h-2zM16 31h10v1h-10zM28 31h3v1h-3zM0 32h7v1h-7zM8 32h1v1h-1zM10 32h1v1h-1zM12 32h3v1h-3zM17 32h1v1h-1zM19 32h1v1h-1zM22 32h2v1h-2zM25 32h3v1h-3zM30 32h2v1h-2z';
+
+// Map: a made-up hill road in metres, x east and y south. Riders are placed by distance along it.
+const C=[[0,0],[500,-900],[200,-1900],[1100,-2700],[2300,-2500],[3100,-3400],[2700,-4500],[3300,-5600],[3240,-6300],[4300,-6700],[5200,-6300],[6200,-7100],[6000,-8300],[7200,-9000]];
+const R=[];for(let i=0;i<C.length-1;i++){const a=C[i-1]||C[i],b=C[i],c=C[i+1],d=C[i+2]||c;for(let k=0;k<30;k++){const t=k/30,f=j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t);R.push([f(0),f(1)])}}R.push(C[C.length-1]);
+const CU=[0];for(let i=1;i<R.length;i++)CU[i]=CU[i-1]+Math.hypot(R[i][0]-R[i-1][0],R[i][1]-R[i-1][1]);
+const at=m=>{let i=1;while(i<R.length-1&&CU[i]<m)i++;const k=Math.min(1,(m-CU[i-1])/(CU[i]-CU[i-1])),a=R[i-1],b=R[i];return{x:a[0]+(b[0]-a[0])*k,y:a[1]+(b[1]-a[1])*k,h:Math.atan2(b[0]-a[0],a[1]-b[1])}};
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,SIDE=[];
+for(let m=200;m<CU[CU.length-1];m+=330+rnd()*260){const p=at(m),s=rnd()<.5?-1:1;let h=p.h+s*(1.1+rnd()*.8),x=p.x,y=p.y;const l=[[x,y]];for(let i=0,n=5+rnd()*7;i<n;i++){h+=(rnd()-.5)*.7;x+=Math.sin(h)*170;y-=Math.cos(h)*170;l.push([x,y])}SIDE.push(l)}
+const LAKE=[[3800,-4700],[4500,-4900],[4900,-5400],[4600,-5900],[4000,-5700],[3700,-5200]],PARK=[[-300,-3200],[900,-3700],[1500,-4700],[700,-5400],[-500,-4800]];
+const YOU=9150,REG=11900;
+function map(o){const W=364,H=780,y=o.you??YOU,me=at(y),ride=o.ride,s=ride?.42:(o.s||.044),b=ride?me.h:0,cx=ride?me.x:o.cx??3700,cy=ride?me.y:o.cy??-4500,px=W/2,py=ride?H*.62:(o.py||300),cb=Math.cos(b),sb=Math.sin(b);
+const T=(X,Y)=>{const dx=(X-cx)*s,dy=(Y-cy)*s;return[px+dx*cb+dy*sb,py-dx*sb+dy*cb]},pth=(l,z)=>'M'+l.map(q=>T(q[0],q[1]).map(v=>v.toFixed(1)).join(' ')).join('L')+(z?'z':''),w=ride?1:.55,done=[...R.filter((_,i)=>CU[i]<y),[me.x,me.y]],left=[[me.x,me.y],...R.filter((_,i)=>CU[i]>y)];
+let g=`<rect width="100%" height="100%" fill="var(--land)"/><path d="${pth(LAKE,1)}" fill="var(--lake)"/><path d="${pth(PARK,1)}" fill="var(--park)"/>`+SIDE.map(l=>`<path d="${pth(l)}" fill="none" stroke="var(--rm)" stroke-width="${6*w}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+g+=`<path d="${pth(R)}" fill="none" stroke="var(--rk)" stroke-width="${17*w}" stroke-linejoin="round"/><path d="${pth(o.plan?R:left)}" fill="none" stroke="var(--rt)" stroke-width="${10*w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+if(!o.plan&&!ride)g+=`<path d="${pth(done)}" fill="none" stroke="var(--ol)" stroke-width="${10*w}" stroke-linejoin="round"/>`;
+const mk=(m,f)=>{const p=at(m),q=T(p.x,p.y);return f(q[0],q[1])};
+const flag=(m,l,n='flag')=>mk(m,(x,Y)=>`<g><circle cx="${x}" cy="${Y}" r="14" fill="var(--on)"/><g transform="translate(${x-8} ${Y-8}) scale(.67)" fill="none" stroke="var(--sf)" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round"><path d="${P[n]}"/></g>${l?`<text x="${x+20}" y="${Y+4}">${l}</text>`:''}</g>`);
+if(o.plan){g+=flag(0,'Town Gate','pin')+flag(REG,'Hill Cafe')+mk(CU[CU.length-1],(x,Y)=>`<g><circle cx="${x}" cy="${Y}" r="12" fill="var(--er)"/><circle cx="${x}" cy="${Y}" r="4" fill="var(--oe)"/><text x="${x-16}" y="${Y+4}" text-anchor="end">Lake View Point</text></g>`)}
+if(o.reg)g+=flag(REG,'Hill Cafe');
+(o.r||[]).forEach(r=>g+=mk(y+r[1],(x,Y)=>{x+=r[4]||0;Y+=r[5]||0;const old=r[2]==='old',bk=r[2]==='bk';return `<g class="pin"><circle cx="${x}" cy="${Y}" r="15" fill="${old?'var(--sf)':bk?'var(--wc)':'var(--pc)'}" stroke="${old?'var(--ov)':bk?'var(--wa)':'var(--pr)'}" stroke-width="2.500" ${old?'stroke-dasharray="4 3"':''}/><text x="${x}" y="${Y+5}" text-anchor="middle" style="font-size:14px;font-weight:700;stroke:none;fill:${old?'var(--ov)':bk?'var(--wo)':'var(--oc)'}">${r[0]}</text>${r[3]?`<text x="${x+21}" y="${Y+5}" style="paint-order:stroke;stroke:var(--land);stroke-width:3px;fill:var(--lb)">${r[3]}</text>`:''}</g>`}));
+if(!o.plan){const q=T(me.x,me.y),a=ride?0:me.h*57.3;g+=`<g transform="translate(${q[0]} ${q[1]}) rotate(${a})"><path d="M0-20 14 14 0 7-14 14z" fill="#fff" stroke="#1D4ED8" stroke-width="3" stroke-linejoin="round"/></g>`}
+return (o.ride&&!o.sh?'':'<div class="cred" style="bottom:auto;top:40px">(c) OpenStreetMap contributors</div>')+`<svg class="map" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||'Map with the shared route'}">${g}</svg>`}
+
+const SYS=(r='82%')=>`<div class="sys" aria-hidden="true"><span>09:42</span><span>${r}</span></div>`;
+const btn=(t,to,c='',i='')=>`<button class="btn ${c}" ${to?`data-to="${to}"`:''}>${i?ic(i,20):''}${t}</button>`;
+const off=t=>`<button class="btn" disabled>${t}</button>`;
+const btns=(...b)=>`<div class="btns">${b.join('')}</div>`;
+const row=(l,t,s,r='',a='')=>`<${a?'button':'div'} class="row" ${a}>${l}<span class="t"><b>${t}</b>${s?`<span class="sub">${s}</span>`:''}</span>${r}</${a?'button':'div'}>`;
+const av=(n,c='')=>`<span class="av ${c}" aria-hidden="true">${n}</span>`;
+const CH=ic('right',18);
+const rl=t=>`<span class="role">${t}</span>`;
+const head=(t,to,i='back')=>`<div class="bar0"><button class="ib" data-to="${to}" aria-label="${i==='back'?'Back':'Close'}">${ic(i)}</button><b>${t}</b></div>`;
+const full=(t,to,b,f,i)=>SYS()+`<div class="full">${head(t,to,i)}<div class="body">${b}</div>${f||''}</div>`;
+const sheet=b=>`<div class="sheet"><div class="grab"></div>${b}</div>`;
+const note=(i,t,c='')=>`<div class="note ${c}">${ic(i,20)}<span>${t}</span></div>`;
+const RAIL=`<div class="rail">${[['north','Turn the map to north'],['vol','Mute voice'],['over','Show the whole route']].map(b=>`<button class="fab" aria-label="${b[1]}">${ic(b[0],26)}</button>`).join('')}</div>`;
+const BAR=(to='endown',more='menu')=>sheet(`<div class="bar"><button class="rnd end" data-to="${to}" aria-label="Leave or end the ride">${ic('close',28,2.4)}</button><div class="m"><div class="big">31 min</div><div class="sub">14.8 km, arrive 10:13</div></div><button class="rnd" data-to="${more}" aria-label="Ride options">${ic('up',28,2.4)}</button></div>`);
+const line=(i,t,c='',to='')=>`<${to?`button data-to="${to}"`:'div'} class="line ${c}">${ic(i,22)}<span class="g">${t}</span>${to?ic('down',20):''}</${to?'button':'div'}>`;
+// Everything a moving rider sees: turn, one group line, map, speed and the usual ride bar.
+function riding(o){const s=o.stop;return map({ride:1,r:o.r,reg:o.reg,alt:'Map facing your direction with riders on the route'})+SYS(o.sig)+`<div class="top"><div class="ban">${ic(o.turn?o.turn[2]:'rt',38,2.6)}<div><b>${o.turn?o.turn[0]:'400 m'}</b><div class="rd">${o.turn?o.turn[1]:'Turn right onto Hill Road'}</div></div></div>${o.line}</div>${RAIL}<div class="spd"><span><b>${s?0:o.v||52}</b><br>km/h</span></div><div class="cred">(c) OpenStreetMap contributors</div>${BAR(o.end,o.more)}`}
+const NEAR=[['A',330],['M',130],['J',-130],['K',-250]];
+const LISTB=(o={})=>sheet(`<h3>${o.t||'5 of 6 together'}</h3><div class="sub">${o.s||'Sunday hills'}</div><div style="margin-top:8px">`+(o.rows||[
+row(av('A'),'Asha','300 m ahead',CH,'data-to="rider"'),row(av('M'),'Meera','120 m ahead',CH,'data-to="rider"'),row(av('N'),'You'+rl('Leader'),'Sharing with 5 riders'),row(av('J'),'Joel','150 m behind',CH,'data-to="rider"'),row(av('K'),'Kiran'+rl('Sweep'),'280 m behind',CH,'data-to="rider"'),row(av('R','off'),'Ravi','No update for 2 min',CH,'data-to="oldpin"')]).join('')+`</div>`+(o.b||`<div class="btns two">${btn('Regroup stop','regroup','p','flag')}${btn('Invite','invite','','plus')}</div>`+btns(btn('Leave or end ride','endown','t'))));
+
+const AGE=row('<span class="ck">'+ic('check',16,3)+'</span>','I am 18 or older','','','role="checkbox" aria-checked="false"');
+const P1='without distances, pins, position ages and the words about location.';
+const S={
+entry:{g:'Start a ride',n:'Ride together',ph:1,who:'Leader',d:'The trip card gets one new button. A saved trip has the same button, so a leader can reuse last month\'s route.',
+p:()=>map({plan:1,py:350})+SYS()+sheet(`<h3>Lake View Point</h3><div class="sub">52 min, 24 km. One stop: Hill Cafe</div>${btns(btn('Start','riding','p','go'),btn('Ride together','create','','group'))}`)},
+create:{g:'Start a ride',n:'Create the ride',ph:1,who:'Leader',p1:'"Riders you let in see your name and when you check in at a stop."',d:'The leader agrees to the same things as everyone else. The shared route starts at a meeting point, never at the leader\'s home. The phone plans this route itself, because routes from the online service may not be shared until the provider agrees.',
+p:()=>full('Ride together','entry',`<label class="fld">Ride name<input value="Sunday hills" maxlength="40"></label><label class="fld">Your name in this ride<input value="Nila" maxlength="24"></label><h4>Shared route</h4>`+row(ic('pin'),'Meet at Town Gate','Your way there is private',`<button class="btn sm t">Change</button>`)+row(ic('route'),'To Lake View Point','24 km, stop at Hill Cafe','<button class="btn sm t" data-to="entry">See it</button>')+`<h4>While you ride</h4>`+row(ic('group'),'Riders you let in see you','Your name, position and speed, from Start ride until you leave. You see theirs. The server keeps no track.')+`<p class="sub">This is not a safety service. Nobody is watching the ride for you.</p>`,AGE+btns('<button class="btn p need" data-to="invite" disabled>Create ride</button>'))},
+invite:{g:'Start a ride',n:'Invite riders',ph:1,who:'Leader',d:'Any phone camera opens the QR code, so RideHud needs no camera permission. The link alone lets nobody in: the leader accepts each rider, and only then does their phone get the key. The code shown is an example.',
+p:()=>full('Invite riders','lobby',`<div class="qr"><svg viewBox="-1 -1 35 35" role="img" aria-label="Example QR code" shape-rendering="crispEdges"><path d="${QR}"/></svg></div><p style="text-align:center;font-size:16px;font-weight:600">Scan with the phone camera</p><p class="sub" style="text-align:center">Or send the link. You let each rider in, so a forwarded link is not enough to join.</p>${btns(btn('Send link','lobby','p','share'),btn('Copy link','','','copy'))}`,btns(btn('Make a new link','','t')),'close')},
+lobby:{g:'Start a ride',n:'Lobby, leader',ph:1,who:'Leader',d:'Nobody\'s location is shared here. The leader lets riders in, and taps a rider to make them sweep, the one who rides last. Bluetooth is offered here, while everyone is parked.',
+p1:'without the Bluetooth switch and the line about location.',
+p:()=>full('Sunday hills','entry',`<h4 style="margin-top:4px">Wants to join</h4>`+row(av('R','wait'),'Ravi','',`<button class="btn sm t">Decline</button><button class="btn sm p">Let in</button>`)+`<p class="sub" style="margin:0">RideHud does not check names. Let in only riders you expect.</p><h4>Riders (5)</h4>`+row(av('N'),'You'+rl('Leader'),'')+row(av('A'),'Asha','',CH,'data-to="rider"')+row(av('M'),'Meera','',CH,'data-to="rider"')+row(av('J'),'Joel','',CH,'data-to="rider"')+row(av('K'),'Kiran'+rl('Sweep'),'',CH,'data-to="rider"')+row(ic('bt'),'Bluetooth backup','Passes positions between nearby phones when there is no signal','<span class="sw"></span>','role="switch" aria-checked="true" data-to="btask"'),`<div class="btns two">${btn('Invite','invite','','plus')}${btn('Start ride','riding','p')}</div><p class="sub" style="text-align:center;margin-top:8px">Starting shares your location with 4 riders</p>`)},
+join:{g:'Join a ride',n:'Join and consent',ph:1,who:'Guest',p1:'"Riders in this ride see your name and when you check in at a stop. No position leaves your phone." Phase 2 asks again, because consent is given for each ride.',d:'Everything a rider needs to decide is on one screen: who sees them, what, and for how long. The meeting point stays hidden until the leader lets them in. The button stays off until they confirm their age.',
+p:()=>full('Join a ride','expired',`<h3>Sunday hills</h3><div class="sub">Led by Nila. 24 km, one regroup stop</div><label class="fld">Your name in this ride<input value="Ravi" maxlength="24"></label><h4>While you ride</h4>`+row(ic('group'),'Riders in this ride see you','Your name, position and speed. You see theirs.')+row(ic('clock'),'Only during this ride','Sharing starts when you tap Start riding. It stops when you leave, at the end, or after 12 hours.')+row(ic('lock'),'RideHud cannot read your position','It is locked on your phone and opened on theirs. The server keeps no track.')+`<p class="sub">This is not a safety service. Nobody is watching the ride for you.</p>`,AGE+btns('<button class="btn p need" data-to="waiting" disabled>Ask to join</button>'),'close')},
+waiting:{g:'Join a ride',n:'Waiting for the leader',ph:1,who:'Guest',d:'A late rider may wait until the leader stops, so the screen says why.',
+p:()=>SYS()+`<div class="full">${head('Sunday hills','join','close')}<div class="empty">${ic('clock',32)}<h3>Waiting for Nila to let you in</h3><p class="sub">If the group is already riding, Nila can answer at the next stop. You can close this screen. Open the link again to check.</p></div>${btns(btn('Cancel request','join','t'))}</div>`},
+lobbyg:{g:'Join a ride',n:'Lobby, rider',ph:1,who:'Guest',p1:'without the line about sharing location and the Bluetooth switch.',d:'The leader starting the ride does not start sharing on other phones. Each rider taps Start riding, with RideHud open in front of them.',
+p:()=>full('Sunday hills','join',note('go','Nila started the ride.')+row(ic('pin'),'Meet at Town Gate','3.4 km from you','<button class="btn sm t">Directions</button>')+row(ic('bt'),'Bluetooth backup','For when there is no signal','<span class="sw"></span>','role="switch" aria-checked="false" data-to="btask"')+`<h4>Riders (6)</h4><p style="line-height:1.7">Nila${rl('Leader')}, Asha, Meera, Joel, Kiran${rl('Sweep')} and you</p>`,btns(btn('Start riding','riding','p big'),`<p class="sub" style="text-align:center;margin:0">Shares your location with 5 riders</p>`,btn('Leave group','leave','t')))},
+riding:{g:'While riding',n:'All together',ph:2,who:'Leader',d:'The turn stays on top. The group gets one line, with no list, no chat and nothing to tap while moving. Pins show where riders last were.',
+p:()=>riding({r:[...NEAR,['R',-370]],line:line('group','All 6 together')}),w:{}},
+behind:{g:'While riding',n:'A rider falls behind',ph:3,who:'Leader',d:'The leader hears it once, between turns, and so does the sweep if the rider is behind them. <b>The rider who fell behind is not told</b>, so nobody is pushed to ride faster.',
+p:()=>riding({r:[['A',330],['M',130],['K',-250],['R',-370]],line:line('group','Joel is 1.2 km back','w')}),w:{l:'Joel 1.2 km back',tone:'w'}},
+split:{g:'While riding',n:'You are behind',ph:3,who:'Rider',d:'The same moment on Joel\'s phone. It shows the next place everyone waits, not the gap. With no regroup stop left it says "Group ride, 6 riders".',
+p:()=>riding({v:46,r:[],line:line('flag','Everyone regroups at Hill Cafe, 4 km'),end:'leave'}),w:{none:'The watch shows the group only to the leader and the sweep.'}},
+quiet:{g:'While riding',n:'A rider has no update',ph:2,who:'Leader',d:'After 45 seconds the pin turns into a dashed outline and stays where Kiran was, which is soon behind you and off the screen. Nothing buzzes or speaks yet, because a tunnel or a weak area is the usual reason.',
+p:()=>riding({r:NEAR.slice(0,3),line:line('clock','Kiran: no update for 2 min')}),w:{}},
+lost:{g:'While riding',n:'Lost contact',ph:3,who:'Leader',d:'After 3 minutes the leader and the sweep hear one short sentence. It states what RideHud knows and does not guess why.',
+p:()=>riding({r:NEAR.slice(0,3),line:line('clock','No contact with Kiran since 09:38','w')}),w:{l:'Kiran: last 09:38',tone:'w'}},
+btonly:{g:'While riding',n:'No signal, Bluetooth only',ph:4,who:'Leader',d:'Nearby phones pass on the newest position of each rider they know. Riders out of range are in the list with their age. A warning such as "Joel is 1.2 km back" replaces this line. If any phone in reach has signal, everyone it knows about comes through it.',
+p:()=>riding({sig:'No signal  79%',r:[['M',130],['J',-130],['K',-250]],line:line('bt','Bluetooth only: 3 riders nearby')}),w:{}},
+nosig:{g:'While riding',n:'No signal, no Bluetooth',ph:2,who:'Leader',d:'Directions keep working. The old pins stay behind where the riders were 4 minutes ago, and the newest one is sent when the signal returns.',
+p:()=>riding({sig:'No signal  79%',r:[],line:line('nosig','No signal. Riders as of 4 min ago')}),w:{}},
+menu:{g:'While riding',n:'Ride options',ph:2,who:'Rider',d:'Leave group is never locked, at any speed. Everything else about the group waits until the rider has stopped.',
+p:()=>map({ride:1,sh:1,r:NEAR})+SYS()+sheet(`<div class="bar"><button class="rnd end" data-to="leave" aria-label="Leave or end the ride">${ic('close',28,2.4)}</button><div class="m"><div class="big">31 min</div><div class="sub">14.8 km, arrive 10:13</div></div><button class="rnd" data-to="riding" aria-label="Hide ride options">${ic('down',28,2.4)}</button></div><div style="margin-top:12px;border-top:1px solid var(--od)">${row(ic('leave',24),'Leave group','Stops sharing your location. Directions go on.','','data-to="leave"')+row(ic('group',24),'Riders','Locked while riding',ic('lock',18))+row(ic('plus',24),'Add stop','Locked while riding',ic('lock',18))+row(ic('moon',24),'Dim view','Saves battery')}</div>`)},
+locked:{g:'While riding',n:'Phone locked',ph:2,who:'Rider',d:'The ride notification says that location is shared and with how many riders. It names nobody, because a locked phone can be seen by anyone. Leave group works from here with one tap. End ride here ends only your own directions; if you lead, the sweep or the next rider takes over.',
+p:()=>SYS()+`<div class="lock"><div class="clk">09:42</div><div class="notif"><div class="h">${ic('go',14)}RideHud</div><b>400 m, turn right</b><div style="color:#a6adbd">14.8 km left. Sharing location with 5 riders</div><div class="a"><button data-to="entry">End ride</button><button>Mute</button><button data-to="left">Leave group</button></div></div></div>`,w:{}},
+dim:{g:'While riding',n:'Dim view',ph:2,who:'Leader',d:'The battery saver view shows the group only when something is off. Its line sits under the turn. On a locked phone it shows no group line, so no name is visible to others.',
+p:()=>`<div class="dimv">${ic('rt',84,2.4)}<b>400 m</b>Hill Road<span class="al" style="margin-top:28px">Joel is 1.2 km back</span><span>14.8 km, 10:13</span></div>`,w:{amb:1}},
+stopped:{p1:P1,g:'At a stop',n:'Stopped: full list',ph:1,who:'Leader',d:'Below 8 km/h the group line opens this list. Riders are in road order. It never opens by itself, so a red light changes nothing.',
+p:()=>map({r:[['A',300],['M',120],['J',-150],['K',-280],['R',-1400,'old']],s:.2,cx:at(YOU).x,cy:at(YOU).y,py:115})+SYS()+LISTB()},
+oldpin:{g:'At a stop',n:'Where a rider was last',ph:2,who:'Leader',d:'A tap on a quiet rider shows the last known place and its time. The dashed pin does not move until something new arrives.',
+p:()=>map({s:.16,cx:at(YOU-700).x,cy:at(YOU-700).y,py:270,r:[['A',300],['J',-150],['R',-1400,'old','09:40']]})+SYS()+sheet(`<h3>Ravi</h3><div class="sub">No update for 2 min</div><div style="margin-top:8px">${row(ic('clock'),'Last heard at 09:40','1.4 km behind you, on the route')}</div>${btns(btn('Back to riders','stopped'))}`)},
+request:{p1:P1,g:'At a stop',n:'Late rider asks to join',ph:1,who:'Leader',d:'Requests wait silently while the leader rides and appear on top of the list at the next stop.',
+p:()=>map({r:[['A',300],['M',120],['J',-150],['K',-280]],s:.2,cx:at(YOU).x,cy:at(YOU).y,py:150})+SYS()+sheet(`<h4 style="margin-top:0">Wants to join</h4>${row(av('R','wait'),'Ravi','Asked at 09:31','<button class="btn sm t" data-to="stopped">Decline</button><button class="btn sm p" data-to="stopped">Let in</button>')}<p class="sub" style="margin:0 0 14px">RideHud does not check names. Let in only riders you expect.</p><h3>All 5 together</h3><div style="margin-top:4px">${row(av('A'),'Asha','300 m ahead')+row(av('M'),'Meera','120 m ahead')+row(av('N'),'You'+rl('Leader'),'Sharing with 4 riders')+row(av('J'),'Joel','150 m behind')}</div>`)},
+takeover:{p1:P1,g:'At a stop',n:'The leader is gone',ph:1,who:'Sweep',d:'If the leader has had no contact for 15 minutes, the sweep can take over while stopped, or any stopped rider if the sweep is out of reach too. Without this, nobody could end the ride or let a rider in.',
+p:()=>map({s:.2,cx:at(YOU).x,cy:at(YOU).y,py:260,r:[['A',300],['M',120]]})+SYS()+sheet(`<h3>Lead this ride?</h3><p class="sub">No contact with Nila since 09:26. As leader you can let riders in, set regroup stops and end the ride. Nila stays in the group.</p>${btns(btn('Lead the ride','stopped','p big'),btn('Not now','stopped','t big'))}`)},
+regroup:{g:'At a stop',n:'Set a regroup stop',ph:1,who:'Leader',d:'Regroup stops sit on the shared route, so nobody on the route gets new directions. A rider who left the route is led to the stop first.',
+p:()=>full('Regroup stop','stopped',row(ic('flag'),'Hill Cafe','2.8 km ahead, on the route',ic('check'),'aria-pressed="true"')+row(ic('flag'),'Fuel station, Ridge Road','6.1 km ahead, on the route','','aria-pressed="false"')+row(ic('flag'),'Lookout car park','9.4 km ahead, on the route','','aria-pressed="false"')+row(ic('pin'),'Pick on the map','Only places on the route')+note('group','Riders see a line about it from 2 km before.'),btns(btn('Set Hill Cafe','regride','p'),btn('Clear the regroup stop','stopped','t')),'close')},
+regride:{g:'At a stop',n:'Regroup stop ahead',ph:1,who:'Rider',d:'This works without live location, so it is part of the first release. The place comes from the shared route. The watch shows nothing, because it is only for the leader and the sweep.',
+p:()=>riding({reg:1,r:[],turn:['900 m','Continue on Hill Road','st'],line:line('flag','Regroup at Hill Cafe, 2 km'),end:'leave'}),w:{none:'The watch shows the group only to the leader and the sweep.'}},
+checkin:{g:'At a stop',n:'At the regroup stop',ph:1,who:'Rider',d:'In phase 1 each rider taps I am here. From phase 2, sharing riders are marked by position, and the button remains for anyone without GPS.',
+p:()=>map({s:.2,you:REG-30,cx:at(REG).x,cy:at(REG).y,py:170,reg:1})+SYS()+sheet(`<h3>Hill Cafe</h3><div class="sub">4 of 6 are here</div><div style="margin-top:8px">${row(av('N'),'Nila'+rl('Leader'),'Here since 09:51')+row(av('A'),'Asha','Here since 09:51')+row(av('M'),'Meera','Here since 09:52')+row(av('K'),'Kiran'+rl('Sweep'),'Here since 09:55')+row(av('J','wait'),'Joel','Not here yet')+row(av('R','wait'),'You','Not checked in')}</div>${btns(btn('I am here','stopped','p big','check'))}`)},
+rider:{p1:P1,g:'Leave, remove, end',n:'Rider details',ph:1,who:'Leader',d:'Only the leader sees Make sweep, Make leader and Remove.',
+p:()=>map({s:.2,cx:at(YOU).x,cy:at(YOU).y,py:240,r:[['A',300],['M',120],['J',-150],['K',-280]]})+SYS()+sheet(`<h3>Joel</h3><div class="sub">150 m behind you. Updated 4 seconds ago</div><div style="margin-top:8px">${row(ic('flag'),'Make sweep','Rides last. Kiran is sweep now','','data-to="stopped"')+row(ic('star'),'Make leader','You stay in the ride as a rider','','data-to="stopped"')+row(ic('close'),'Remove from ride','','','data-to="remove"')}</div>`)},
+remove:{p1:P1,g:'Leave, remove, end',n:'Remove a rider',ph:1,who:'Leader',d:'Removing changes the ride key on every remaining phone, so the removed phone can no longer read them. A phone without signal at that moment gets the new key when it reconnects.',
+p:()=>map({s:.2,cx:at(YOU).x,cy:at(YOU).y,py:240,r:[['A',300],['M',120],['J',-150],['K',-280]]})+SYS()+'<div class="scrim"></div>'+sheet(`<h3>Remove Joel from the ride?</h3><p class="sub">Joel stops seeing the group, and the group stops seeing Joel. Joel keeps the directions and cannot join this ride again.</p>${btns(btn('Remove Joel','stopped','x big'),btn('Keep in ride','rider','t big'))}`)},
+removed:{g:'Leave, remove, end',n:'You were removed',ph:1,who:'Rider',d:'Neutral words, and the directions are not interrupted.',
+p:()=>riding({v:48,line:line('group','You are no longer in this group'),end:'leave'}),w:{v:48}},
+leave:{p1:P1,g:'Leave, remove, end',n:'Leave the group',ph:1,who:'Rider',d:'Leaving the group and ending the directions are two different things, so both are offered.',
+p:()=>map({ride:1,sh:1,r:NEAR})+SYS()+'<div class="scrim"></div>'+sheet(`<h3>Leave Sunday hills?</h3><p class="sub">You stop sharing your location at once. The others see that you left.</p>${btns(btn('Leave group, keep directions','left','p big'),btn('Leave group and end ride','entry','x big'),btn('Stay in the group','riding','t big'))}`)},
+left:{p1:P1,g:'Leave, remove, end',n:'You left',ph:1,who:'Rider',d:'The screen confirms that sharing has stopped. Joining again needs the link and the leader.',
+p:()=>riding({v:48,line:line('check','You left. Your location is not shared'),end:'entry'}),w:{v:48}},
+endown:{p1:P1,g:'Leave, remove, end',n:'Leader leaves or ends',ph:1,who:'Leader, stopped',d:'Ending for everyone is locked while moving and then says "Stop to end for everyone", so one wrong touch cannot end the ride. Leaving hands the ride to the sweep, or without a sweep to the rider who has been in longest.',
+p:()=>map({ride:1,sh:1,r:NEAR})+SYS()+'<div class="scrim"></div>'+sheet(`<h3>You lead this ride</h3><p class="sub">5 riders are with you.</p>${btns(btn('Leave, Kiran leads','left','p big'),btn('End the ride for everyone','ended','x big'),btn('Keep riding','riding','t big'))}`)},
+ended:{g:'Leave, remove, end',n:'Ride ended',ph:1,who:'Everyone stopped',d:'Only riders who have stopped see this screen. RideHud deletes the ride on its server and the key on every phone.',
+p:()=>SYS()+`<div class="full">${head('Sunday hills','entry','close')}<div class="empty">${ic('check',34)}<h3>The ride has ended</h3><p class="sub">Nobody can see your location. The ride was deleted from RideHud's server, and no positions were kept.</p></div>${btns(btn('Done','entry','p'))}</div>`},
+endedr:{g:'Leave, remove, end',n:'Ride ended, still moving',ph:1,who:'Rider',d:'The turn stays on top and the directions go on. The line disappears after 10 seconds.',
+p:()=>riding({v:48,line:line('check','The group ride has ended'),end:'entry'}),w:{v:48}},
+declined:{g:'Problems',n:'Request declined',ph:1,who:'Guest',d:'It does not say more than this, and the leader is not asked again for the same request.',
+p:()=>SYS()+`<div class="full">${head('Join a ride','entry','close')}<div class="empty">${ic('group',32)}<h3>You were not let in</h3><p class="sub">If this is a mistake, talk to the person who sent you the link.</p></div>${btns(btn('Close','entry','p'))}</div>`},
+expired:{g:'Problems',n:'Link does not work',ph:1,who:'Guest',d:'An ended ride, a replaced link and a mistyped link look the same, so the screen gives nothing away to someone guessing.',
+p:()=>SYS()+`<div class="full">${head('Join a ride','entry','close')}<div class="empty">${ic('warn',32)}<h3>This invite no longer works</h3><p class="sub">The ride may have ended, or the leader made a new link. Ask the leader to send it again.</p></div>${btns(btn('Close','entry','p'))}</div>`},
+fullr:{g:'Problems',n:'Ride is full',ph:1,who:'Guest',
+d:'The limit is 20 riders. The leader sees the same number in the lobby.',
+p:()=>SYS()+`<div class="full">${head('Join a ride','entry','close')}<div class="empty">${ic('group',32)}<h3>Sunday hills is full</h3><p class="sub">A ride can have 20 riders. If someone leaves, open the link again.</p></div>${btns(btn('Try again','join','p'),btn('Close','entry','t'))}</div>`},
+maps:{g:'Problems',n:'Maps missing, rider',ph:1,who:'Guest',d:'The shared route brings its own turns, so a missing map is a warning, not a wall.',
+p:()=>SYS()+`<div class="full">${head('Before you ride','lobbyg')}<div class="body"><h3>Part of the route has no offline map</h3><p class="sub">9 of 24 km are outside your downloaded maps. Without signal there you still get the turns, but the map stays empty and RideHud cannot find a new way if you leave the route.</p>${row(ic('map'),'Hill District','148 MB. Uses 1 of your 2 free maps')}</div>${btns(btn('Download map','lobbyg','p'),btn('Ride without it','lobbyg','t'))}</div>`},
+mapsl:{g:'Problems',n:'Maps missing, leader',ph:1,who:'Leader',d:'Here the map is required: the leader\'s phone plans the shared route itself and cannot do that without the roads.',
+p:()=>SYS()+`<div class="full">${head('Ride together','create')}<div class="body"><h3>Download a map to share this route</h3><p class="sub">9 of 24 km are outside your downloaded maps. A group route is planned on your phone, so it needs maps for the whole way.</p>${row(ic('map'),'Hill District','148 MB. For the whole route')}</div>${btns(btn('Download map','create','p'),btn('Change the trip','entry','t'))}</div>`},
+btoff:{g:'Problems',n:'Bluetooth is off',ph:4,who:'Rider',d:'The ride works without it. The card appears only while parked.',
+p:()=>full('Sunday hills','lobbyg',note('bt','<b>Bluetooth is off.</b> Without mobile signal, you and the riders near you will not see each other.','w')+`<div class="btns two">${btn('Not now','lobbyg')}${btn('Turn on','lobbyg','p')}</div><h4>Riders (6)</h4>`+row(av('N'),'Nila'+rl('Leader'),'')+row(av('A'),'Asha','')+row(av('M'),'Meera','')+row(av('J'),'Joel','')+row(av('K'),'Kiran'+rl('Sweep'),'')+row(av('R'),'You',''),btns(btn('Start riding','riding','p big')))},
+btask:{g:'Problems',n:'Nearby devices permission',ph:4,who:'Rider',d:'Asked only when the rider turns the backup on. Saying no leaves everything else working. Phones that cannot do it see the reason instead of a switch.',
+p:()=>SYS()+`<div class="full">${head('Bluetooth backup','lobby')}<div class="body"><h3>Pass positions on without signal</h3><p class="sub">Your phone sends the group's locked positions to nearby phones and passes on theirs. It reaches roughly 100 m from phone to phone, less in traffic and hills.</p>${row(ic('bt'),'Android asks for nearby devices','RideHud uses it only to find phones in this ride')+row(ic('clock'),'Only during the ride','It uses some battery')}</div>${btns(btn('Turn on','lobby','p'),btn('Not now','lobby','t'))}</div>`},
+locoff:{g:'Problems',n:'Location denied',ph:2,who:'Rider',d:'Sharing goes both ways. A rider without location is not shown others\' positions, but keeps the route, the regroup stops and the check-in button.',
+p:()=>SYS()+`<div class="full">${head('Sunday hills','lobbyg')}<div class="empty">${ic('pin',32)}<h3>RideHud cannot use your location</h3><p class="sub">Directions and live positions need it. Without it you can still see the route and regroup stops, and check in by hand.</p></div>${btns(btn('Open Android settings','lobbyg','p'),btn('Go on without location','checkin','t'))}</div>`},
+noplan:{g:'Problems',n:'Leading needs Pro',ph:1,who:'Leader',d:'Shown only to someone who wants to lead. Joining is free.',
+p:()=>map({plan:1,py:300})+SYS()+'<div class="scrim"></div>'+sheet(`<h3>Leading a group needs the subscription</h3><p class="sub">Live rides run on RideHud's server for the whole ride. Riders you invite join free.</p>${btns(btn('See plans','','p'),btn('Share the trip as a link instead','entry'),btn('Not now','entry','t'))}`)},
+};
+
+// Watch: 192 dp face at 232 px. The group line replaces speed and arrival at the bottom for a short time and never touches the turn.
+function watch(o,sq){if(!o)return `<div class="nowatch">Nothing on the watch at this step</div>`;if(o.none)return `<div class="nowatch">${o.none}</div>`;
+const t=o.turn||['400 m','Hill Road'],a=o.amb,G=a?'#7d8a80':'#39ff14',st=o.turn?1:0;
+const road=st?'M96 210V-10':'M96 210V92Q96 78 110 76L210 64';
+const pill=o.l?`<rect x="${sq?18:24}" y="140" width="${sq?156:144}" height="28" rx="14" fill="#000" stroke="${o.tone==='w'?'#ff9a3d':G}" stroke-width="1.500"/><text x="96" y="159" text-anchor="middle" fill="${o.tone==='w'?'#ffb77c':'#fff'}" font-size="14" font-weight="700">${o.l}</text>`:a?`<text x="96" y="164" text-anchor="middle" stroke="#000" stroke-width="7" paint-order="stroke" fill="#b4beb7" font-size="14" font-weight="600">10:13</text>`:`<rect x="46" y="142" width="100" height="24" rx="12" fill="#000" stroke="${G}" stroke-width="1"/><text x="96" y="158.500" text-anchor="middle" fill="#fff" font-size="13" font-weight="700"><tspan fill="${G}">${o.v||52} km/h</tspan>  10:13</text>`;
+return `<svg width="232" height="232" viewBox="-6 -6 204 204" role="img" aria-label="Watch: ${t[0]} ${t[1]}. ${o.l||''}"><defs><clipPath id="wc">${sq?'<rect width="192" height="192" rx="34"/>':'<circle cx="96" cy="96" r="96"/>'}</clipPath></defs>${sq?'<rect x="-6" y="-6" width="204" height="204" rx="40" fill="#272c36"/>':'<circle cx="96" cy="96" r="102" fill="#272c36"/>'}<g clip-path="url(#wc)" font-family="system-ui,sans-serif"><rect width="192" height="192" fill="#000"/>${a?'':'<path d="M-5 120 80 100M20 200 60 96M130 200 118 90M-5 60 200 30M150 100 200 130" stroke="#0f4a1c" stroke-width="7" fill="none"/>'}<path d="${road}" fill="none" stroke="${G}" stroke-width="${a?5:13}" stroke-linejoin="round"/>${a?'':`<path d="${road}" fill="none" stroke="#eaffea" stroke-width="3"/>`}<path d="M96 116l10 22-10-5-10 5z" fill="${a?'#000':'#fff'}" stroke="${a?'#cdd6cf':'#000'}" stroke-width="2"/><rect x="42" y="18" width="108" height="42" rx="21" fill="#000" stroke="${G}" stroke-width="1.500"/><path d="${st?'M62 49V29M55 36l7-7 7 7':'M57 49V39a5 5 0 0 1 5-5h9M66 28l6 6-6 6'}" fill="none" stroke="${G}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="80" y="37" fill="#fff" font-size="17" font-weight="800">${t[0]}</text><text x="80" y="52" fill="${G}" font-size="12" font-weight="600">${t[1]}</text>${pill}</g></svg>`}
+
+let cur='entry',light=false,sq=false;
+const PH={1:'Phase 1: ride together',2:'Phase 2: live map',3:'Phase 3: convoy alerts',4:'Phase 4: Bluetooth backup',5:'Phase 5: watch'};
+function show(k,focus){cur=k;const s=S[k];$('#phone').className='phone'+(light?' light':'');$('#phone').innerHTML=s.p()+'<div class="home" aria-hidden="true"></div>';$('#watch').innerHTML=watch(s.w,sq);
+$('#note').innerHTML=`<h2>${s.n}</h2><div class="tags"><span class="tag">${PH[s.ph]}</span><span class="tag">You are: ${s.who.toLowerCase()}</span>${s.w&&!s.w.none?'<span class="tag">Watch: phase 5</span>':''}</div><p>${s.d}</p>${s.p1?`<p><b>In phase 1:</b> ${s.p1}</p>`:''}`;
+document.querySelectorAll('#groups button').forEach(b=>b.setAttribute('aria-current',b.dataset.k===k));
+$('#demo').innerHTML=`<button data-d="light" aria-pressed="${light}">Light app</button><button data-d="sq" aria-pressed="${sq}">Square watch</button><button data-d="prev">Previous</button><button data-d="next">Next</button>`;
+try{history.replaceState(null,'','#'+k)}catch(e){}if(focus){const b=$('#phone button:not([disabled])');b&&b.focus({preventScroll:true})}}
+$('#groups').innerHTML=[...new Set(Object.values(S).map(s=>s.g))].map(g=>`<div><h3>${g}</h3><ul>${Object.entries(S).filter(e=>e[1].g===g).map(([k,s])=>`<li><button data-k="${k}">${s.n}</button></li>`).join('')}</ul></div>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.getAttribute('role')==='checkbox'){const v=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',v);$('#phone .need').disabled=!v;return}const K=Object.keys(S);if(b.dataset.k)show(b.dataset.k);else if(b.dataset.to)show(b.dataset.to,true);else if(b.dataset.d==='light'){light=!light;show(cur)}else if(b.dataset.d==='sq'){sq=!sq;show(cur)}else if(b.dataset.d)show(K[(K.indexOf(cur)+(b.dataset.d==='next'?1:K.length-1))%K.length])});
+const h=location.hash.slice(1);
+if(h.startsWith('all')){const L=h.startsWith('all-light'),only=h.split('=')[1];document.body.innerHTML='<div class="all">'+Object.entries(S).filter(([k])=>!only||only.split(',').includes(k)).map(([k,s])=>`<figure><div class="phone${L?' light':''}">${s.p()}<div class="home"></div></div><figcaption>${s.n}</figcaption>${s.w&&!s.w.none?watch(s.w,sq):''}</figure>`).join('')+'</div>'}else show(S[h]?h:'entry');
+</script>
+</body>
+</html>

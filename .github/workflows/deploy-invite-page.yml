@@ -1,0 +1,106 @@
+# Deploy the page behind the invite links of group rides (backend/worker/src/invite-page.ts). Runbook: docs/group-rides-invite-page.md.
+name: Deploy invite page
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "GitHub Environment whose Cloudflare token and certificates are used (production requires refs/heads/main)"
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      dry_run:
+        description: "Bundle and check without deploying"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# There is only one page, so deploys from both environments wait for each other.
+concurrency:
+  group: deploy-invite-page
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy invite page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    env:
+      APP_CERT_SHA256: ${{ vars.APP_CERT_SHA256 }}
+    steps:
+      - name: Refuse production deploy off main
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deploys must run from refs/heads/main."
+          exit 1
+
+      - name: Check the certificate fingerprints
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          cert='([0-9A-F]{2}:){31}[0-9A-F]{2}'
+          if [ -z "$APP_CERT_SHA256" ] && [ "$TARGET_ENV" = "production" ]; then
+            echo "::error::Set APP_CERT_SHA256 in production, or installed apps stop opening the links."
+            exit 1
+          elif [ -z "$APP_CERT_SHA256" ]; then
+            echo "::warning::APP_CERT_SHA256 is not set, so Android will not open the links in the app by itself."
+          elif ! [[ "$APP_CERT_SHA256" =~ ^$cert(,$cert)*$ ]]; then
+            echo "::error::APP_CERT_SHA256 must be SHA-256 fingerprints like AB:CD:..., in capitals and separated by commas without spaces."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/worker/package-lock.json
+
+      - name: Install worker dependencies
+        working-directory: backend/worker
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Check the page and the Worker
+        run: |
+          python3 tools/invite-page/check_invite_page.py
+          cd backend/worker
+          npm run typecheck
+          npx vitest run test/invite-page.test.ts
+
+      - name: Deploy with Wrangler
+        working-directory: backend/worker
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: |
+          args=(deploy --config wrangler.invite.json)
+          if [ -n "$APP_CERT_SHA256" ]; then
+            args+=(--var "APP_CERT_SHA256:$APP_CERT_SHA256")
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          npx wrangler "${args[@]}"
+
+      - name: Check the live page
+        if: inputs.dry_run != true
+        run: |
+          # Asking for a new address before its DNS record exists can make the resolver remember that it is missing.
+          sleep 30
+          python3 tools/invite-page/check_live_page.py --wait 480

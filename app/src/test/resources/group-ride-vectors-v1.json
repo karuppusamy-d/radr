@@ -1,0 +1,136 @@
+{
+  "about": "Test vectors for docs/group-rides-encryption.md, made with PyNaCl and pyca/cryptography. Bytes are base64url without padding.",
+  "rideId": "BAeTewAz6PlfTG-AmN-Fhw",
+  "inviteSecret": "NdMR6e9xnJAufdIq4ET2eOJ9uwysqlD4eAjm4tuI--w",
+  "link": "https://ridehud.techbuz.net/j/1BAeTewAz6PlfTG-AmN-Fhw#NdMR6e9xnJAufdIq4ET2eOJ9uwysqlD4eAjm4tuI--w",
+  "inviteKey": "dKsg0z_owgmTjy16_kl6RysORQb6twsGxLYdITt0iho",
+  "joinToken": "onPTwPCRCQop47OrX2oOrHaghwGI5_oXK_PAmwivuWc",
+  "joinTokenHash": "rKrrZC5H1N3p9wIIqPALX9way0YtdqtE2GV6tX8COXE",
+  "leaderPrivateKey": "MIpUbagr42dMUQpOifGadImNaTWWH5khTeeSJC5JE2g",
+  "leaderPublicKey": "rar_RyuokVBMXQPpvbjcuYvGB0gJkxVmwkLRw7O0qwY",
+  "riderPrivateKey": "sDD-ehMVnSwwvrrsAtCML9FLsLCu5A8sviHlQfpdHUw",
+  "riderPublicKey": "s7i67wfKPhOfsgZNg30mNZxDdQ8AW8AciEgEVGVl0WQ",
+  "names": [
+    "Nila",
+    "\u0b95\u0bbf\u0bb0\u0ba3\u0bcd"
+  ],
+  "rideName": "Sunday hills",
+  "lengthMeters": 24310,
+  "regroupStops": 1,
+  "preview": {
+    "content": "AQAAXvYBDFN1bmRheSBoaWxscwROaWxh",
+    "sealed": "I-ayLuk2FI_AmR15SFW8CAhYPkgLHtta_6vURTnkXvzWyBJKY_ME1zEd6H20ir1xzAnt93Ejx-ngpHpT7rgtcw"
+  },
+  "joinRequest": {
+    "content": "AbO4uu8Hyj4Tn7IGTYN9JjWcQ3UPAFvAHIhIBFRlZdFkD-CuleCuv-CusOCuo-CvjQ",
+    "sealed": "QpOeUDyEzQU3z-mKxPx4oFa2mvk9PYYomjayf7b117wsBFg8wYxKk_4w4CKAimCPGUd1s-Vn1hB1HXBKyxyeDz86YR1o3u4NXhYmuFZp-SC7nuKrx3gvfCs"
+  },
+  "rideKeys": [
+    "fLySb3P1eYgymd_loveKOO0v6sxOhurWp7qvWLj6HGw",
+    "ZngDWSTVJwRX58aF2jMXbDPtUe5cWVyNGc8tYZUeqnU",
+    "fF1k4xl0zuqBHdlMmLFgvyT_8iZf8nWq9m_erMV0vRY"
+  ],
+  "boxKeys": [
+    "VryFSAausyxs4m9IZprBGra5UVw9ZSacvze4KdP2G70",
+    "9jbznMvgCtlp2y5-spS4eV6TqpmiMgsdWj3YM2VB7cM",
+    "ghIg3GnoRCK3HgyRD7LHmNGavih5D7N4BiV4wakHJtM"
+  ],
+  "itemKeys": [
+    "X8xquNj-mbCTeEyfUXdd7SR76w-Og5f8GgyJdDCPhFI",
+    "m6W2xWoRqxoo9azHl-7fnd0ubPRs9f1PMMd3BVtjeds",
+    "vU1v0G0LuWE6yxQuajspP2aXRHBh2_vRDe2JK9imWxA"
+  ],
+  "riderBoxes": [
+    {
+      "key": 0,
+      "member": 3,
+      "inner": "Qz4dXuUSYXagR2bT4gk6c3O-dHJv1e-BiDDK4Sk0R3zWIBdNWJWYLq9WzVSvDLWLB2TdlOc5UwS7yDzjkbLec2ZC58SufilKjEnv5bwp9CI",
+      "box": "x98VDacda5Sdb3ipKh7OPmoYyl04uSbkmZzM0T7B159ZHH7VOZkffWRPfwtpxJxoInacD9V4rLnySFQ4HkTrDbFjaYcbXUUDAd7cC1T6-H8LQizTufiNeSBW-URWuhccBC-CDI0e06Pjrvd8Q64yWNdrejHY27gu"
+    },
+    {
+      "key": 1,
+      "member": 3,
+      "inner": "d6UAZtQ6hFcxTCFpyhjRnL8e6X6or1gXgZyIkmpO0nY0nGAJ2fB41Z4VfwuIOlYyebv5JK60JXCvYsOuczhkRdgljR9Y28hqAmJnjbgREzY",
+      "box": "q8LfvbLFW4_BjJhN_9eut_ErWAuW-Yk_JWfhy-K4TNIKkvZeACKp4-CjBBbA0pqOtPWHo0070VT0XfBq8xbRcwpjVOrroGgfe4Z4QS6cq_gP-5_i3cD3bN6HfSCkxkX-TE_31hVW5jUFzqhRJub_5sz0gyskW1ln"
+    },
+    {
+      "key": 2,
+      "member": 3,
+      "inner": "LLM14Unhz1ZDUNoyVwKzXw2cFHnZF4Ad7UIAjhQ8YiB6INC1QZiU3R6upQw8y31UVV05EW8ftRHtzymw372U8-52TTYt7YrOFgvCLwLJRL4",
+      "box": "pJ6FpOp6i78QWT7F-zDK9Wv-8ZVIexteTGL9ypg7BtJMXFjfTyumv-ilQDPszcU0ql5wy2H7XDiwxWOCCDWzI0OwDqTI3GbsIGYODA6NvsierEvtJEXzA_60Ib2fa3ktTM72XG50HfzgQp_QYOW9_FOXJMRzVmf-"
+    }
+  ],
+  "routeKey": "BRlK_oS6r8pcXj0cyyHJL-FlLw6KSO2Jw2tV-WLA0lY",
+  "items": [
+    {
+      "kind": "roster",
+      "key": 2,
+      "content": "AQUZSv6Euq_KXF49HMshyS_hZS8OikjticNrVfliwNJWAgCtqv9HK6iRUExdA-m9uNy5i8YHSAmTFWbCQtHDs7SrBgROaWxhA7O4uu8Hyj4Tn7IGTYN9JjWcQ3UPAFvAHIhIBFRlZdFkD-CuleCuv-CusOCuo-CvjQ",
+      "sealed": "qCAb2bkXeMRTFOGOz-vwjhdcQzIHVnSqKuxUlkbLgvKCQqW3ShVJ4Wta5-F15QL9lpZBrVo_wqv4sNwTdcaVtX_mlAitXSX42orwCaAwA3voqbWd59G4M2l5vCQQ_jGhjVpqCPfyEoTcE6jRIOOQWASaTdbjGJQY2P2qHr0QFt2Ibq_dK-JN1C-rTkKcu27VZfv4JBNHgJ5PjbKnJ-ErkhI"
+    },
+    {
+      "kind": "invite",
+      "key": 2,
+      "content": "ATXTEenvcZyQLn3SKuBE9njifbsMrKpQ-HgI5uLbiPvs",
+      "sealed": "OhikWYSXz17KQDxLjZk4pefmLXQ9jWQtqPqeBEPUBHiG_kJGJ_OLkMkpyejuSVeJVd_xMKmoV7UGXvdoactoAsiMhMK-99cWbw"
+    },
+    {
+      "kind": "regroup",
+      "key": 2,
+      "content": "cmVncm91cCBjb250ZW50",
+      "sealed": "n-XuCay4geNklUP4xX0djvB7_lyGk7gMFmzdwY7VUvtD7I5jtp5dbB16kIm_tKg1QgWY4VoPaA"
+    },
+    {
+      "kind": "checkin",
+      "key": 1,
+      "member": 3,
+      "content": "Y2hlY2tpbiBjb250ZW50",
+      "sealed": "jv33wOkrrHn4gviB9M2J5oCa0XAx6uijGe7Ic4dKDGcCqnkJrzLbZli47nam4Oze0fXzJKarHA"
+    }
+  ],
+  "positionKeys": [
+    "QM1yWpTEZRl8EyGzOx1lFsC3zEa1v7GvSNSBS-oi7Tw",
+    "3c4Bucj4LUnGomQUL_nNTbXMNtGmLYvCW563ISKV9Yg",
+    "DugopqBn7q-O7T6m1y0o96aoZMkz9yUhHwopScIH7Do"
+  ],
+  "positions": [
+    {
+      "key": 1,
+      "member": 3,
+      "atSeconds": 1798417849,
+      "latitude": 10.5823917,
+      "longitude": 76.9345621,
+      "alongMeters": 12345,
+      "offLineMeters": 7,
+      "revision": 1,
+      "speedKmh": 62,
+      "headingDegrees": 90.0,
+      "accuracyMeters": 5,
+      "flags": 1,
+      "fixAgeSeconds": 1,
+      "content": "Bk6-rS3bSFUAADA5AAcAAT5ABQEAAQAAAAAAAAAAAAA",
+      "record": "AQEDazGtud63k9PKvnmDqFnw35coduM6hycZJ_D6a28rCLiHBS_f0RjTzawbLEmKy5doXHNOSKu3asmD7Su0kYUxallud6ejFB5-ci0LCg"
+    },
+    {
+      "key": 2,
+      "member": 0,
+      "atSeconds": 4294967295,
+      "latitude": -54.8019121,
+      "longitude": -179.9999999,
+      "alongMeters": 2147483647,
+      "offLineMeters": 65535,
+      "revision": 65535,
+      "speedKmh": 255,
+      "headingDegrees": 358.59375,
+      "accuracyMeters": 255,
+      "flags": 14,
+      "fixAgeSeconds": 65535,
+      "content": "31XkT5S2LgF______________w7__wAAAAAAAAAAAAA",
+      "record": "AQIA_____w4qKWeMRFO68bt5IDbEnhHYGUbQD2VIzY-Hx05b2pTmfdFeVCOv_GDbXVWukAxe0UnLMTV-tJaVu6hLk7aUqK3lrWjBkIYOyw"
+    }
+  ],
+  "route": {
+    "content": "cm91dGUgcGFja2FnZQ",
+    "sealed": "F3XmsPguVW-vZCyCja0nKdu1LTl7ma32dUPDthOyaOSopnyflDt6dtm8JDZKXnVECVB5MzI"
+  }
+}

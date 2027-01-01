@@ -118,6 +118,7 @@ jobs:
           FREE_MONTHLY_TRIAL_QUOTA: ${{ vars.FREE_MONTHLY_TRIAL_QUOTA }}
           FREE_RATE_LIMIT_PER_MIN: ${{ vars.FREE_RATE_LIMIT_PER_MIN }}
           PRO_RATE_LIMIT_PER_MIN: ${{ vars.PRO_RATE_LIMIT_PER_MIN }}
+          RIDES_ENABLED: ${{ vars.RIDES_ENABLED }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -129,6 +130,8 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY }}
           PLAY_PRO_SUBSCRIPTION_IDS: ${{ secrets.PLAY_PRO_SUBSCRIPTION_IDS }}
           PLAY_PRO_LIFETIME_IDS: ${{ secrets.PLAY_PRO_LIFETIME_IDS }}
+          TESTER_ACCOUNTS: ${{ secrets.TESTER_ACCOUNTS }}
+          REVIEW_ACCOUNTS: ${{ secrets.REVIEW_ACCOUNTS }}
         run: |
           args=(
             --environment "$TARGET_ENV"

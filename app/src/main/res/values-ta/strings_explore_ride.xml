@@ -3,7 +3,7 @@
     <!-- Explore general -->
     <string name="explore_your_location">உங்கள் இருப்பிடம்</string>
     <string name="explore_dropped_pin">குறித்த இடம்</string>
-    <string name="explore_search_pill_placeholder">இடங்களைத் தேடுங்கள் அல்லது வரைபடத்தைத் தட்டுங்கள்</string>
+    <string name="explore_search_pill_placeholder">இடங்களைத் தேடுங்கள்</string>
     <string name="explore_cd_open_search">தேடலைத் திற</string>
     <string name="explore_cd_search">தேடு</string>
     <string name="explore_cd_close_search">தேடலை மூடு</string>
@@ -38,7 +38,7 @@
 
     <!-- Search and Save Place dialog -->
     <string name="explore_search_stop_placeholder">நிறுத்தத்தைத் தேடு\u2026</string>
-    <string name="explore_search_places_placeholder">இடங்கள், முகவரிகள், முக்கிய இடங்கள் தேடு\u2026</string>
+    <string name="explore_search_places_placeholder">இடங்கள், முகவரிகளைத் தேடு\u2026</string>
     <string name="explore_chip_home_named">வீடு: %1$s</string>
     <string name="explore_chip_set_home">வீட்டை அமை</string>
     <string name="explore_chip_work_named">பணி: %1$s</string>
@@ -69,31 +69,49 @@
     <string name="nearby_label_hospital">மருத்துவமனை</string>
     <string name="nearby_label_police">காவல்</string>
     <string name="nearby_label_toilets">கழிப்பறைகள்</string>
+    <string name="nearby_label_water">குடிநீர்</string>
+    <string name="nearby_label_bike_repair">சைக்கிள் பழுது</string>
+    <string name="nearby_label_moto_workshop">மோட்டார்சைக்கிள் பட்டறை</string>
     <string name="nearby_plural_fuel">எரிபொருள் நிலையங்கள்</string>
     <string name="nearby_plural_charging">சார்ஜிங் நிலையங்கள்</string>
     <string name="nearby_plural_hospital">மருத்துவமனைகள்</string>
     <string name="nearby_plural_police">காவல் நிலையங்கள்</string>
     <string name="nearby_plural_toilets">கழிப்பறைகள்</string>
+    <string name="nearby_plural_water">குடிநீர் இடங்கள்</string>
+    <string name="nearby_plural_bike_repair">சைக்கிள் பழுதுபார்ப்பு நிலையங்கள்</string>
+    <string name="nearby_plural_moto_workshop">மோட்டார்சைக்கிள் பட்டறைகள்</string>
     <string name="nearby_title_near_you_fuel">உங்களுக்கு அருகிலுள்ள எரிபொருள் நிலையங்கள்</string>
     <string name="nearby_title_near_you_charging">உங்களுக்கு அருகிலுள்ள சார்ஜிங் நிலையங்கள்</string>
     <string name="nearby_title_near_you_hospital">உங்களுக்கு அருகிலுள்ள மருத்துவமனைகள்</string>
     <string name="nearby_title_near_you_police">உங்களுக்கு அருகிலுள்ள காவல் நிலையங்கள்</string>
     <string name="nearby_title_near_you_toilets">உங்களுக்கு அருகிலுள்ள கழிப்பறைகள்</string>
+    <string name="nearby_title_near_you_water">உங்களுக்கு அருகிலுள்ள குடிநீர்</string>
+    <string name="nearby_title_near_you_bike_repair">உங்களுக்கு அருகிலுள்ள சைக்கிள் பழுதுபார்ப்பு</string>
+    <string name="nearby_title_near_you_moto_workshop">உங்களுக்கு அருகிலுள்ள மோட்டார்சைக்கிள் பட்டறைகள்</string>
     <string name="nearby_title_along_route_fuel">வழித்தடத்திலுள்ள எரிபொருள் நிலையங்கள்</string>
     <string name="nearby_title_along_route_charging">வழித்தடத்திலுள்ள சார்ஜிங் நிலையங்கள்</string>
     <string name="nearby_title_along_route_hospital">வழித்தடத்திலுள்ள மருத்துவமனைகள்</string>
     <string name="nearby_title_along_route_police">வழித்தடத்திலுள்ள காவல் நிலையங்கள்</string>
     <string name="nearby_title_along_route_toilets">வழித்தடத்திலுள்ள கழிப்பறைகள்</string>
+    <string name="nearby_title_along_route_water">வழித்தடத்திலுள்ள குடிநீர்</string>
+    <string name="nearby_title_along_route_bike_repair">வழித்தடத்திலுள்ள சைக்கிள் பழுதுபார்ப்பு</string>
+    <string name="nearby_title_along_route_moto_workshop">வழித்தடத்திலுள்ள மோட்டார்சைக்கிள் பட்டறைகள்</string>
     <string name="nearby_empty_near_you_fuel">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் எரிபொருள் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_near_you_charging">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் சார்ஜிங் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_near_you_hospital">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் மருத்துவமனைகள் இல்லை.</string>
     <string name="nearby_empty_near_you_police">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் காவல் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_near_you_toilets">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் கழிப்பறைகள் இல்லை.</string>
+    <string name="nearby_empty_near_you_water">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் குடிநீர் இடங்கள் இல்லை.</string>
+    <string name="nearby_empty_near_you_bike_repair">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் சைக்கிள் பழுதுபார்ப்பு நிலையங்கள் இல்லை.</string>
+    <string name="nearby_empty_near_you_moto_workshop">நிறுவப்பட்ட வரைபடங்களில் %1$s க்குள் மோட்டார்சைக்கிள் பட்டறைகள் இல்லை.</string>
     <string name="nearby_empty_along_route_fuel">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் எரிபொருள் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_along_route_charging">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் சார்ஜிங் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_along_route_hospital">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் மருத்துவமனைகள் இல்லை.</string>
     <string name="nearby_empty_along_route_police">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் காவல் நிலையங்கள் இல்லை.</string>
     <string name="nearby_empty_along_route_toilets">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் கழிப்பறைகள் இல்லை.</string>
+    <string name="nearby_empty_along_route_water">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் குடிநீர் இடங்கள் இல்லை.</string>
+    <string name="nearby_empty_along_route_bike_repair">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் சைக்கிள் பழுதுபார்ப்பு நிலையங்கள் இல்லை.</string>
+    <string name="nearby_empty_along_route_moto_workshop">நிறுவப்பட்ட வரைபடங்களில் வழித்தடத்திலிருந்து %1$s க்குள் மோட்டார்சைக்கிள் பட்டறைகள் இல்லை.</string>
     <string name="nearby_cd_close">முடிவுகளை மூடு</string>
     <string name="nearby_subtitle_on_route_ahead">வழித்தடத்தில், %1$s முன்னால்</string>
     <string name="nearby_subtitle_off_route_ahead">வழித்தடத்திலிருந்து %1$s, %2$s முன்னால்</string>
@@ -130,6 +148,8 @@
     <string name="trip_arrival_and_avoid">%1$s, %2$s</string>
     <string name="trip_options_title">வழித்தட விருப்பங்கள்</string>
     <string name="trip_cd_close">வழிகாட்டுதலை மூடு</string>
+    <string name="trip_cd_show_details">பயண விவரங்களைக் காட்டு</string>
+    <string name="trip_cd_hide_details">பயண விவரங்களை மறை</string>
     <string name="trip_tolls_unchecked">இந்த ஆஃப்லைன் வழித்தடத்தில் சுங்கச்சாவடிகளைச் சரிபார்க்க முடியவில்லை.</string>
     <string name="trip_start_from_here">எனது இருப்பிடத்திலிருந்தே தொடங்கு</string>
     <string name="trip_action_replay">மறுஒலிபரப்பு</string>
@@ -155,7 +175,7 @@
     <string name="trip_option_avoid_highways">நெடுஞ்சாலைகளைத் தவிர்க்கவும்</string>
     <string name="trip_option_avoid_tolls">சுங்கச்சாவடிகளைத் தவிர்க்கவும்</string>
     <string name="trip_option_avoid_ferries">படகுகளைத் தவிர்க்கவும்</string>
-    <string name="trip_options_footer">வேறு வழி இல்லையென்றால் Radr அவற்றையே பயன்படுத்தும். இதை மூடியதும் வழித்தடம் மாறும்.</string>
+    <string name="trip_options_footer">வேறு வழி இல்லையென்றால் RideHud அவற்றையே பயன்படுத்தும். இதை மூடியதும் வழித்தடம் மாறும்.</string>
 
     <!-- Stop editor -->
     <string name="stop_editor_cd_discard">மாற்றங்களை நிராகரி</string>
@@ -209,7 +229,7 @@
     <string name="map_layers_preset_daylight">பகல்நேரம்</string>
     <string name="map_layers_source_auto">தானியங்கி</string>
     <string name="map_layers_source_auto_detail">பதிவிறக்கிய பகுதிகள், பிறகு OpenFreeMap</string>
-    <string name="map_layers_source_custom_pmtiles">தனிப்பயன் .pmtiles</string>
+    <string name="map_layers_source_custom_pmtiles">தனிப்பயன் PMTiles</string>
     <string name="map_layers_source_tile_server">தனிப்பயன் டைல் சேவையகம்</string>
     <string name="map_layers_source_subtitle">%1$s: %2$s</string>
     <string name="map_layers_3d_buildings">3D கட்டிடங்கள்</string>
@@ -227,19 +247,32 @@
     <string name="map_prompt_action_download_region">%1$s பதிவிறக்கு</string>
     <string name="map_prompt_action_choose_region">பகுதியைத் தேர்ந்தெடு</string>
     <string name="map_prompt_waits_for_wifi">நீங்கள் மொபைல் டேட்டாவில் உள்ளதால் Wi-Fi க்காகக் காத்திருக்கும்.</string>
+    <string name="map_prompt_route_title">உங்கள் வழித்தடத்தின் ஒரு பகுதிக்கு ஆஃப்லைன் வரைபடம் இல்லை</string>
+    <string name="map_prompt_route_body">புறப்படும் முன் விடுபட்ட வரைபடங்களைப் பதிவிறக்கவும். சிக்னல் இல்லாமலும் வரைபடம், வழிகாட்டுதல் மற்றும் தேடல் இயங்கும்.</string>
+    <string name="map_prompt_route_no_room">இந்த வழித்தடத்தின் எல்லாப் பகுதிகளுக்கும் இலவசத் திட்டத்தில் இடமில்லை. இன்னும் தேவை: %1$s.</string>
+    <string name="map_prompt_route_choose">உங்கள் வழித்தடம் செல்லும் எல்லாப் பகுதிகளையும் தேர்ந்தெடுக்கவும். சிக்னல் இல்லாமலும் வரைபடம், வழிகாட்டுதல் மற்றும் தேடல் இயங்கும்.</string>
+    <string name="map_prompt_route_needs_more">இந்த வழித்தடத்திற்கு இலவசத் திட்டத்தில் உள்ள இடத்தை விட அதிகப் பகுதிகள் தேவை.</string>
+    <plurals name="map_prompt_route_room">
+        <item quantity="one">இலவசத் திட்டத்தில் இன்னும் %1$d பகுதிக்கு இடம் உள்ளது.</item>
+        <item quantity="other">இலவசத் திட்டத்தில் இன்னும் %1$d பகுதிகளுக்கு இடம் உள்ளது.</item>
+    </plurals>
+    <plurals name="map_prompt_action_download_regions">
+        <item quantity="one">%1$d பகுதியைப் பதிவிறக்கு</item>
+        <item quantity="other">%1$d பகுதிகளைப் பதிவிறக்கு</item>
+    </plurals>
     <string name="map_prompt_limit_title">இந்தப் பகுதிக்கு ஆஃப்லைன் வரைபடம் இல்லை</string>
     <string name="map_prompt_limit_body_two">உங்கள் இரண்டு இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</string>
-    <string name="map_prompt_limit_body_two_with_pro">உங்கள் இரண்டு இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும் அல்லது Radr Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</string>
+    <string name="map_prompt_limit_body_two_with_pro">உங்கள் இரண்டு இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும் அல்லது RideHud Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</string>
     <plurals name="map_prompt_limit_body">
         <item quantity="one">உங்கள் %1$d இலவசப் பகுதியைப் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய அதை நீக்கவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
         <item quantity="other">உங்கள் %1$d இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
     </plurals>
     <plurals name="map_prompt_limit_body_with_pro">
-        <item quantity="one">உங்கள் %1$d இலவசப் பகுதியைப் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய அதை நீக்கவும் அல்லது Radr Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
-        <item quantity="other">உங்கள் %1$d இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும் அல்லது Radr Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
+        <item quantity="one">உங்கள் %1$d இலவசப் பகுதியைப் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய அதை நீக்கவும் அல்லது RideHud Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
+        <item quantity="other">உங்கள் %1$d இலவசப் பகுதிகளையும் பயன்படுத்திவிட்டீர்கள். இடத்தைக் காலிசெய்ய ஒன்றை நீக்கவும் அல்லது RideHud Pro உடன் வரம்பற்ற பகுதிகளைப் பெறவும். ஆன்லைன் வரைபடம் இங்கே தொடர்ந்து இயங்கும்.</item>
     </plurals>
     <string name="map_prompt_action_manage_maps">வரைபடங்களை நிர்வகி</string>
-    <string name="map_prompt_action_see_pro">Radr Pro பார்</string>
+    <string name="map_prompt_action_see_pro">RideHud Pro பார்</string>
     <string name="map_prompt_action_hide">மறை</string>
     <string name="map_prompt_action_not_now">இப்போது வேண்டாம்</string>
     <string name="map_prompt_action_dont_remind">நினைவூட்ட வேண்டாம்</string>
@@ -257,7 +290,7 @@
 
     <!-- Active ride, battery saver, and locked ride -->
     <string name="ride_state_starting">தொடங்குகிறது\u2026</string>
-    <string name="ride_state_gps_lost">GPS சிக்னல் துண்டிக்கப்பட்டது</string>
+    <string name="ride_state_gps_lost">GPS சிக்னல் இல்லை</string>
     <string name="ride_state_off_route">வழித்தடம் மாறிவிட்டது</string>
     <string name="ride_state_rerouting">புதிய வழித்தடம்\u2026</string>
     <string name="ride_state_arrived">சேர்ந்துவிட்டீர்கள்</string>
@@ -358,4 +391,14 @@
     <string name="saved_ride_default_title">பயணம்</string>
     <string name="saved_ride_subtitle">%1$s | %2$s | %3$s | %4$s</string>
     <string name="saved_cd_delete_ride">பயணத்தை நீக்கு</string>
+    <string name="where_am_i_title">நான் எங்கே இருக்கிறேன்</string>
+    <string name="where_am_i_menu_subtitle">படித்துச் சொல்ல அல்லது பகிர ஆயங்கள்</string>
+    <string name="where_am_i_accuracy">சுமார் %1$s துல்லியம்</string>
+    <string name="where_am_i_accuracy_unknown">துல்லியம் தெரியவில்லை</string>
+    <string name="where_am_i_age_now">ஒரு நிமிடத்திற்குள் புதுப்பிக்கப்பட்டது</string>
+    <string name="where_am_i_age">%1$s முன்பு புதுப்பிக்கப்பட்டது</string>
+    <string name="where_am_i_stale">பழைய இருப்பிடம். அதன் பிறகு நீங்கள் நகர்ந்திருக்கலாம்.</string>
+    <string name="where_am_i_waiting">GPS இருப்பிடத்திற்காகக் காத்திருக்கிறது. திறந்த வானம் உதவும்.</string>
+    <string name="where_am_i_private">RideHud இதை யாருக்கும் அனுப்பாது. நீங்கள் பகிரும்போது மட்டுமே ஃபோனிலிருந்து வெளியேறும்.</string>
+    <string name="where_am_i_message">எனது இருப்பிடம்: %1$s\n%2$s\nபதிவான நேரம்: %3$s\n%4$s</string>
 </resources>

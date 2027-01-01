@@ -8,7 +8,7 @@ case "${1:-}" in
     *) echo "Usage: $0 [--preflight]" >&2; exit 2 ;;
 esac
 
-unset RADR_STAGING_DIR RADR_STAGING_PORT
+unset RIDEHUD_STAGING_DIR RIDEHUD_STAGING_PORT
 for tool in node npm docker java; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
@@ -31,8 +31,8 @@ hash="$(node -e 'console.log(BigInt("0x" + require("node:crypto").createHash("md
 home_dir="${GRADLE_USER_HOME:-$HOME/.gradle}"
 if [[ "$home_dir" != /* ]]; then home_dir="$repo/$home_dir"; fi
 cache="$home_dir/wrapper/dists/${dist%.zip}/$hash"
-export RADR_STAGING_GRADLE="$cache/$release/bin/gradle"
-if [[ ! -f "$cache/$dist.ok" || ! -f "$RADR_STAGING_GRADLE" || ! -x "$RADR_STAGING_GRADLE" ]]; then
+export RIDEHUD_STAGING_GRADLE="$cache/$release/bin/gradle"
+if [[ ! -f "$cache/$dist.ok" || ! -f "$RIDEHUD_STAGING_GRADLE" || ! -x "$RIDEHUD_STAGING_GRADLE" ]]; then
     echo "Missing cached Gradle distribution or executable for $release" >&2
     exit 1
 fi
@@ -51,7 +51,7 @@ case "$endpoint" in
 esac
 unset DOCKER_CONTEXT
 export DOCKER_HOST="$endpoint"
-image="${RADR_IMAGE:-radr-region-builder:dev}"
+image="${RIDEHUD_IMAGE:-ridehud-region-builder:dev}"
 docker image inspect --format 'Local builder {{.Id}}' "$image"
 (
     cd backend/worker
@@ -65,14 +65,14 @@ echo "Local preflight passed. Live staging still needs approved bindings, secret
 if [[ "${1:-}" == --preflight ]]; then exit 0; fi
 
 mkdir -p .tmp
-RADR_STAGING_DIR="$(mktemp -d "$repo/.tmp/region-smoke.XXXXXXXX")"
-export RADR_STAGING_DIR
-trap 'rm -rf -- "$RADR_STAGING_DIR"' EXIT
+RIDEHUD_STAGING_DIR="$(mktemp -d "$repo/.tmp/region-smoke.XXXXXXXX")"
+export RIDEHUD_STAGING_DIR
+trap 'rm -rf -- "$RIDEHUD_STAGING_DIR"' EXIT
 run_fixture() {
     docker run --rm --pull=never --network none --user "$(id -u):$(id -g)" \
         -v "$repo/tools/region-builder:/opt/region-builder:ro" \
         -v "$repo/backend/worker/wrangler.staging.json:/staging.json:ro" \
-        -v "$RADR_STAGING_DIR:/data" --entrypoint python3 "$image" \
+        -v "$RIDEHUD_STAGING_DIR:/data" --entrypoint python3 "$image" \
         /opt/region-builder/infra/staging/fixture.py "$1"
 }
 run_fixture build

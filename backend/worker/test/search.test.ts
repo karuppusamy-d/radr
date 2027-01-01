@@ -18,7 +18,7 @@ function setup(reply: (url: URL) => Response) {
   };
   const worker = createWorkerHandler({ now, fetcher, attestationVerifier, logger: new MemoryLogger() });
   const get = (path: string, method = "GET") =>
-    worker.fetch(new Request("https://proxy.radr.test/v1/" + path, { method, headers: { "X-Firebase-AppCheck": "test" } }), env);
+    worker.fetch(new Request("https://proxy.ridehud.test/v1/" + path, { method, headers: { "X-Firebase-AppCheck": "test" } }), env);
   return { get, upstream };
 }
 
@@ -29,7 +29,7 @@ describe("GET /v1/search", () => {
     const { get, upstream } = setup(() => features(PALACE));
     const res = await get("search?text=Mysore+Palace&mode=autocomplete&focus.point.lat=13.05&focus.point.lon=80.28");
     expect(await res.json()).toEqual({ features: [PALACE] });
-    expect(res.headers.get("X-Radr-Search-Mode")).toBe("autocomplete");
+    expect(res.headers.get("X-RideHud-Search-Mode")).toBe("autocomplete");
     expect(upstream.map((u) => u.pathname)).toEqual(["/geocoding/v2/autocomplete"]);
     expect(Object.fromEntries(upstream[0]!.searchParams)).toEqual({
       text: "Mysore Palace", size: "6", "focus.point.lat": "13.05", "focus.point.lon": "80.28", lang: "en",
@@ -40,8 +40,8 @@ describe("GET /v1/search", () => {
     const { get, upstream } = setup((url) => (url.pathname.endsWith("/autocomplete") ? features() : features(ADDRESS)));
     const res = await get("search?text=12+Anna+Salai&mode=autocomplete");
     expect(await res.json()).toEqual({ features: [ADDRESS] });
-    expect(res.headers.get("X-Radr-Search-Mode")).toBe("search");
-    expect(res.headers.get("X-Radr-Quota-Remaining")).toBe("14");
+    expect(res.headers.get("X-RideHud-Search-Mode")).toBe("search");
+    expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe("14");
     expect(upstream.map((u) => u.pathname)).toEqual(["/geocoding/v2/autocomplete", "/geocoding/v2/search"]);
   });
 
@@ -54,7 +54,7 @@ describe("GET /v1/search", () => {
     expect((await get("search?text=12+Anna+Salai&mode=autocomplete")).status).toBe(502);
     down = false;
     const res = await get("search?text=12+Anna+Salai&mode=autocomplete");
-    expect(res.headers.get("X-Radr-Quota-Remaining")).toBe("14");
+    expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe("14");
   });
 
   it("forwards a valid language and rejects others", async () => {
@@ -72,7 +72,7 @@ describe("GET /v1/place", () => {
     const { get, upstream } = setup(() => features(located));
     const res = await get("place?id=" + encodeURIComponent(PALACE.properties.gid));
     expect(await res.json()).toEqual({ features: [located] });
-    expect(res.headers.get("X-Radr-Quota-Remaining")).toBe("14");
+    expect(res.headers.get("X-RideHud-Quota-Remaining")).toBe("14");
     expect(upstream[0]!.pathname).toBe("/geocoding/v2/place_details");
     expect(Object.fromEntries(upstream[0]!.searchParams)).toEqual({ ids: PALACE.properties.gid, lang: "en" });
   });

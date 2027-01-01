@@ -88,7 +88,7 @@ index 470bc3a..2a54fcf 100644
      }
    }
  
-+  // Radr: --layer accepts a comma-separated list so unused sources (landcover) are never downloaded.
++  // RideHud: --layer accepts a comma-separated list so unused sources (landcover) are never downloaded.
 +  static boolean wantsLayer(String layer, String name) {
 +    return layer.isEmpty() || List.of(layer.split(",")).contains(name);
 +  }

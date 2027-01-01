@@ -4,7 +4,7 @@ The monthly region build runs on a VM that exists only for that run, then upload
 
 | Folder | What it sets up | Script |
 |---|---|---|
-| [`r2/`](r2/README.md) | The `radr-packs` bucket, its lifecycle rule and the builder's S3 key check | `r2.sh check`, `bucket`, `status`, `keys` |
+| [`r2/`](r2/README.md) | The `ridehud-packs` bucket, its lifecycle rule and the builder's S3 key check | `r2.sh check`, `bucket`, `status`, `keys` |
 | [`gcp/`](gcp/README.md) | A Google Cloud project's APIs, network and IAP SSH rule, and the per-run builder VM | `gcp.sh check`, `network`, `status`, `ssh`, `cleanup` |
 | [`hetzner/`](hetzner/README.md) | A Hetzner Cloud project check and the per-run builder server | `hetzner.sh check`, `status`, `cleanup` |
 
@@ -32,13 +32,13 @@ r2() { sh tools/region-builder/infra/r2/r2.sh "$@"; }   # a function, so it work
 export CLOUDFLARE_ACCOUNT_ID=...                         # dashboard, right-hand column of any zone or of R2
 export CLOUDFLARE_API_TOKEN=...                          # admin token: see r2/README.md
 r2 check      # the token verifies and can read R2
-r2 bucket     # radr-packs, location hint apac, r2.dev access off, multipart cleanup after 1 day
+r2 bucket     # ridehud-packs, location hint apac, r2.dev access off, multipart cleanup after 1 day
 ```
 
-Then create the builder's own S3 key in the dashboard, scoped to `radr-packs` with Object Read & Write only ([r2/README.md](r2/README.md) has the clicks), and check it:
+Then create the builder's own S3 key in the dashboard, scoped to `ridehud-packs` with Object Read & Write only ([r2/README.md](r2/README.md) has the clicks), and check it:
 
 ```sh
-export R2_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID R2_BUCKET=radr-packs
+export R2_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID R2_BUCKET=ridehud-packs
 export R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
 r2 keys       # writes, reads, lists and deletes one probe object through the builder image
 ```
@@ -52,10 +52,10 @@ Keep the admin token out of later shells: the monthly build needs only the four 
 GCP:
 
 ```sh
-gcp() { sh tools/region-builder/infra/gcp/gcp.sh --project my-radr-project "$@"; }
+gcp() { sh tools/region-builder/infra/gcp/gcp.sh --project my-ridehud-project "$@"; }
 ssh-add --apple-use-keychain ~/.ssh/google_compute_engine   # only if that key has a passphrase (macOS; plain ssh-add elsewhere)
 gcp check     # signed in, SSH key usable without a prompt, project exists, compute and IAP APIs on, machine type offered, CPU quota
-gcp network   # radr-builder-vpc, radr-builder-subnet, SSH from IAP only
+gcp network   # ridehud-builder-vpc, ridehud-builder-subnet, SSH from IAP only
 ```
 
 Hetzner:
@@ -68,7 +68,7 @@ sh tools/region-builder/infra/hetzner/hetzner.sh check
 ### 3. Dry run, then a small real run, then the month
 
 ```sh
-mb() { tools/region-builder/monthly-build.sh --provider gcp --project my-radr-project "$@"; }
+mb() { tools/region-builder/monthly-build.sh --provider gcp --project my-ridehud-project "$@"; }
 mb --all-enabled --dry-run                 # the plan, every command and the billing line; touches nothing
 mb --regions in-goa --skip-publish         # a real VM and a real build, nothing uploaded
 mb --all-enabled                           # the monthly run: builds, publishes, deletes the VM
@@ -82,17 +82,17 @@ A publishing run needs `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KE
 
 ```sh
 # Once; each command asks for the value
-security add-generic-password -a "$USER" -s radr-r2-access-key-id -w
-security add-generic-password -a "$USER" -s radr-r2-secret-access-key -w
+security add-generic-password -a "$USER" -s ridehud-r2-access-key-id -w
+security add-generic-password -a "$USER" -s ridehud-r2-secret-access-key -w
 ```
 
 ```sh
 # In ~/.zshrc; the account ID and bucket name are not secret
-export RADR_GCP_PROJECT=my-radr-project
+export RIDEHUD_GCP_PROJECT=my-ridehud-project
 mb() {
-  R2_ACCOUNT_ID=<cloudflare account id> R2_BUCKET=radr-packs \
-  R2_ACCESS_KEY_ID="$(security find-generic-password -a "$USER" -s radr-r2-access-key-id -w)" \
-  R2_SECRET_ACCESS_KEY="$(security find-generic-password -a "$USER" -s radr-r2-secret-access-key -w)" \
+  R2_ACCOUNT_ID=<cloudflare account id> R2_BUCKET=ridehud-packs \
+  R2_ACCESS_KEY_ID="$(security find-generic-password -a "$USER" -s ridehud-r2-access-key-id -w)" \
+  R2_SECRET_ACCESS_KEY="$(security find-generic-password -a "$USER" -s ridehud-r2-secret-access-key -w)" \
   tools/region-builder/monthly-build.sh --provider gcp "$@"
 }
 ```
@@ -109,7 +109,7 @@ sh tools/region-builder/infra/hetzner/hetzner.sh cleanup
 
 The driver also warns at the start of every run about any leftover builder VM.
 
-With `--keep-server` the driver prints the exact commands to log in to the kept VM and to delete it. On Hetzner they carry the run's `RADR_VM_STATE_DIR`, the only copy of that run's SSH key.
+With `--keep-server` the driver prints the exact commands to log in to the kept VM and to delete it. On Hetzner they carry the run's `RIDEHUD_VM_STATE_DIR`, the only copy of that run's SSH key.
 
 ## Security
 

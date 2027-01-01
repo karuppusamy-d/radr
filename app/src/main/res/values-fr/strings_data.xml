@@ -8,23 +8,26 @@
 
     <!-- Account badge labels live in strings_settings_studio.xml to avoid duplicate definitions. -->
 
-    <string name="account_cloud_unconfigured">La synchronisation cloud n\'est pas configurée dans cette version. Radr conserve tout sur cet appareil.</string>
+    <string name="account_cloud_unconfigured">La synchronisation cloud n\'est pas configurée dans cette version. RideHud conserve tout sur cet appareil.</string>
     <string name="account_invalid_email">Saisissez une adresse e-mail valide</string>
     <string name="account_weak_password">Le mot de passe doit contenir au moins 6 caractères</string>
     <string name="account_sign_in_first">Connectez-vous pour synchroniser cet appareil</string>
     <string name="account_no_pending_verification">Connectez-vous ou créez d\'abord un compte pour vérifier votre e-mail.</string>
     <string name="account_invalid_action_code">Collez le lien complet ou le code reçu dans votre e-mail Firebase.</string>
     <string name="account_generic_failure">Un problème est survenu. Vos données restent sur cet appareil.</string>
+    <string name="account_deleted">Votre compte est supprimé.</string>
+    <string name="account_delete_other_account">C\'est un autre compte. Utilisez %1$s.</string>
+    <string name="account_delete_failed">Le compte n\'a pas pu être supprimé. Vérifiez votre connexion et réessayez, ou écrivez à %1$s.</string>
     <string name="account_verification_resent">E-mail de vérification renvoyé à %1$s. Vérifiez votre boîte de réception ou vos courriers indésirables.</string>
     <string name="account_email_not_verified_yet">L\'e-mail n\'est pas encore vérifié. Ouvrez le lien dans %1$s puis appuyez à nouveau.</string>
     <string name="account_your_email">Votre e-mail</string>
     <string name="account_email_verified">%1$s est vérifié ! Connectez-vous avec votre e-mail et votre mot de passe.</string>
-    <string name="account_password_reset_sent">E-mail de réinitialisation envoyé à %1$s. Ouvrez le lien pour revenir dans Radr ou collez le lien/code ci-dessous.</string>
+    <string name="account_password_reset_sent">E-mail de réinitialisation envoyé à %1$s. Ouvrez le lien pour revenir dans RideHud ou collez le lien/code ci-dessous.</string>
     <string name="account_password_updated">Mot de passe mis à jour ! Connectez-vous avec votre nouveau mot de passe.</string>
     <string name="account_verification_link_sent">Nous avons envoyé un lien de vérification à %1$s. Vérifiez votre e-mail pour terminer la connexion.</string>
     <string name="account_verify_before_signin">Veuillez vérifier %1$s avant de vous connecter. Vous pouvez renvoyer l\'e-mail de vérification ci-dessous.</string>
 
-    <string name="firebase_not_configured">Firebase Auth n\'est pas configuré dans cette version (FIREBASE_WEB_API_KEY manquant). Continuez en mode invité pour utiliser Radr hors ligne.</string>
+    <string name="firebase_not_configured">Firebase Auth n\'est pas configuré dans cette version (FIREBASE_WEB_API_KEY manquant). Continuez en mode invité pour utiliser RideHud hors ligne.</string>
     <string name="firebase_google_not_configured">La connexion Google n\'est pas configurée dans cette version (FIREBASE_GOOGLE_WEB_CLIENT_ID manquant). Utilisez la connexion par e-mail ou le mode invité.</string>
     <string name="firebase_network_error">Impossible de joindre Firebase Auth. Vérifiez votre connexion ou continuez en mode invité.</string>
     <string name="firebase_generic_auth_error">Échec de l\'authentification. Vérifiez vos informations et réessayez.</string>
@@ -91,6 +94,7 @@
     <string name="place_type_convenience">Supérette</string>
     <string name="place_type_motorcycle_repair">Réparation moto</string>
     <string name="place_type_bicycle_repair">Réparation vélo</string>
+    <string name="place_type_bicycle_repair_station">Station de réparation vélo</string>
     <string name="place_type_viewpoint">Point de vue</string>
     <string name="place_type_camp_site">Camping</string>
     <string name="place_type_drinking_water">Eau potable</string>
@@ -121,21 +125,27 @@
     <string name="nearby_police_plural">postes de police</string>
     <string name="nearby_toilets_label">Toilettes</string>
     <string name="nearby_toilets_plural">toilettes</string>
+    <string name="nearby_water_label">Eau</string>
+    <string name="nearby_water_plural">points d\'eau potable</string>
+    <string name="nearby_bike_repair_label">Réparation vélo</string>
+    <string name="nearby_bike_repair_plural">stations de réparation vélo</string>
+    <string name="nearby_moto_workshop_label">Atelier moto</string>
+    <string name="nearby_moto_workshop_plural">ateliers moto</string>
     <string name="nearby_error_location_off">Activez la localisation pour trouver les %1$s les plus proches.</string>
     <string name="nearby_error_region_missing">Téléchargez cette région dans Cartes hors ligne pour trouver des %1$s près de vous.</string>
     <string name="nearby_error_read_failed">Impossible de lire les %1$s dans vos cartes installées. Essayez de retélécharger la région.</string>
 
     <!-- Region catalog and downloads -->
     <string name="region_catalog_unconfigured">Le serveur de téléchargement de régions n\'est pas configuré dans cette version. Vous pouvez encore importer un .pmtiles manuellement.</string>
-    <string name="region_catalog_pro_updates">Les mises à jour mensuelles nécessitent Radr Pro (HTTP %1$d)</string>
+    <string name="region_catalog_pro_updates">Les mises à jour mensuelles nécessitent RideHud Pro (HTTP %1$d)</string>
     <string name="region_catalog_quota_reached">Quota de téléchargement atteint sur le serveur (HTTP %1$d)</string>
     <string name="region_catalog_http_failed">La requête du catalogue a échoué avec HTTP %1$d</string>
     <plurals name="region_download_quota_gate">
-        <item quantity="one">La version gratuite inclut jusqu\'à %1$d pack régional. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
-        <item quantity="many">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
-        <item quantity="other">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à Radr Pro pour des régions illimitées.</item>
+        <item quantity="one">La version gratuite inclut jusqu\'à %1$d pack régional. Supprimez un pack ou passez à RideHud Pro pour des régions illimitées.</item>
+        <item quantity="many">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à RideHud Pro pour des régions illimitées.</item>
+        <item quantity="other">La version gratuite inclut jusqu\'à %1$d packs régionaux. Supprimez un pack ou passez à RideHud Pro pour des régions illimitées.</item>
     </plurals>
-    <string name="region_download_update_locked">Les mises à jour mensuelles nécessitent Radr Pro. Votre prochaine mise à jour trimestrielle gratuite se débloque le %1$s.</string>
+    <string name="region_download_update_locked">Les mises à jour mensuelles nécessitent RideHud Pro. Votre prochaine mise à jour trimestrielle gratuite se débloque le %1$s.</string>
     <string name="region_download_insufficient_storage">Espace libre insuffisant pour %1$s (%2$s requis, %3$s libres).</string>
     <string name="region_download_failed">Échec du téléchargement</string>
     <string name="region_download_missing_manifest">Contenu du manifeste de région manquant</string>
@@ -155,7 +165,7 @@
     <string name="saved_list_pit_stops">Pauses</string>
 
     <!-- GPX codec -->
-    <string name="gpx_default_ride_name">Trajet Radr</string>
+    <string name="gpx_default_ride_name">Trajet RideHud</string>
     <string name="gpx_error_too_large">Le fichier GPX dépasse 8 Mo</string>
     <string name="gpx_error_doctype">Les fichiers GPX avec un DOCTYPE ne sont pas pris en charge</string>
     <string name="gpx_error_not_gpx">Ce n\'est pas un fichier GPX</string>

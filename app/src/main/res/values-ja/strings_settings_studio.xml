@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">滑らか</string>
     <string name="dim_map_motion_10ps">毎秒10回</string>
     <string name="dim_map_motion_1ps">毎秒1回</string>
+    <string name="position_rate_2s">2秒</string>
+    <string name="position_rate_5s">5秒</string>
+    <string name="position_rate_10s">10秒</string>
 
     <string name="sync_scope_saved_pins_routes">保存したピン・ルート</string>
     <string name="sync_scope_themes_layers">カスタムテーマ・マップレイヤー</string>
@@ -156,7 +159,7 @@
     <string name="settings_safety_notice_title">安全に関する注意</string>
     <string name="settings_safety_notice_subtitle">ハンズフリー利用の注意事項を確認</string>
     <string name="settings_attribution_subtitle">OSM、Protomaps、MapLibre、Ferrostar、プライバシー</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">ルートプロファイル</string>
     <string name="settings_profile_motorcycle_title">バイク（オートバイ）</string>
@@ -168,28 +171,45 @@
     <string name="settings_selection_use">使用</string>
     <string name="settings_nav_section_units_audio">単位・音声・安全</string>
     <string name="settings_distance_units_title">距離の単位</string>
-    <string name="settings_distance_units_subtitle">/radr/v1/settings 経由でウォッチにリアルタイム同期</string>
+    <string name="settings_distance_units_subtitle">/ridehud/v1/settings 経由でウォッチにリアルタイム同期</string>
     <string name="settings_tts_title">ヘルメット音声 TTS</string>
     <string name="settings_tts_subtitle">Bluetoothインカム向けの一時的な音量ダッキング</string>
+    <string name="settings_audio_test_title">ヘルメット音声をテスト</string>
+    <string name="settings_audio_test_idle">走行前に案内音声のサンプルを1つ再生します</string>
+    <string name="settings_audio_test_playing">サンプル音声を再生しています...</string>
+    <string name="settings_audio_test_played">サンプルを再生しました。聞こえない場合は、音量とヘルメットの接続を確認してください。</string>
+    <string name="settings_audio_test_played_english">音声エンジンにアプリの言語の音声がないため、サンプルを英語で再生しました。</string>
+    <string name="settings_audio_test_unavailable">利用できる音声エンジンが見つからないため、案内を読み上げられません。スマホのテキスト読み上げ設定で設定してください。</string>
+    <string name="settings_audio_test_play">再生</string>
+    <string name="settings_audio_test_parked_only">ヘルメット音声のテストは、停車中でライドをしていないときに行ってください。</string>
     <string name="settings_motion_lockout_title">走行中は操作をロック</string>
     <string name="settings_motion_lockout_subtitle">ナビ中の時速8 km以上で検索・場所・地図編集をロック（同乗者がそのライド限定で解除可能）</string>
     <string name="settings_nav_section_screen">ライド中の画面</string>
     <string name="settings_keep_screen_on_title">画面を常にオン</string>
     <string name="settings_keep_screen_on_subtitle">ライド中のスリープを防止します（電池消費増）</string>
     <string name="settings_ride_lock_screen_title">ロック画面にライドを表示</string>
-    <string name="settings_ride_lock_screen_subtitle">スマホを手に取った誰でもルート閲覧やライド終了ができます。</string>
+    <string name="settings_ride_lock_screen_subtitle">スマホを手に取った誰でもルートとグループの位置の閲覧やライド終了ができます。</string>
     <string name="settings_battery_saver_title">省電力ライド画面</string>
     <string name="settings_battery_saver_subtitle">操作がない間は純黒に減光し、曲がる前に明るくします。画面タップで復帰します。OLED画面で効果的です。</string>
     <string name="settings_battery_saver_delay_label">自動減光までの時間</string>
     <string name="settings_battery_saver_layout_label">減光レイアウト</string>
     <string name="settings_dim_map_motion_label">曲がるまでの地図更新</string>
     <string name="settings_dim_map_motion_note">更新が少ないほど節電できます。交差点付近では常に滑らかに動きます。</string>
+    <string name="settings_rider_look_title">マップ上のライダー</string>
+    <string name="settings_rider_look_note">ロック画面の上と減光画面にも表示されます。減光レイアウト「%1$s」にはマップがないため、ライダーは表示されません。</string>
+    <string name="rider_look_on_road">道の上</string>
+    <string name="rider_look_pin">ピン</string>
+    <string name="rider_look_direction">向き</string>
+    <string name="rider_look_colors">色分け</string>
+    <string name="rider_look_dot">点</string>
+    <string name="settings_position_rate_title">自分の位置を送る間隔</string>
+    <string name="settings_position_rate_note">ほかの人から見たあなたの動きの滑らかさが変わります。あなたから見たほかの人の動きは変わりません。間隔が長いほど通信量と電池を節約できます。停止中は30秒ごとです。</string>
 
     <string name="settings_watch_disconnected">ウォッチ未接続</string>
     <string name="settings_watch_checking_long">ウォッチを確認中\u2026</string>
     <string name="settings_watch_status_confirmed">Wearable Data Layer v1 で接続済み（双方向設定同期）</string>
-    <string name="settings_watch_status_paired">ペアリング済み。HUDが待機状態のままならウォッチ側でRadrを開いてください</string>
-    <string name="settings_watch_status_install">ペアリング済みのWear OSウォッチにRadrをインストールし、Bluetoothをオンにしてください</string>
+    <string name="settings_watch_status_paired">ペアリング済み。HUDが待機状態のままならウォッチ側でRideHudを開いてください</string>
+    <string name="settings_watch_status_install">ペアリング済みのWear OSウォッチにRideHudをインストールし、Bluetoothをオンにしてください</string>
     <string name="settings_watch_section_free_roam">ウォッチ フリーロームミニマップ</string>
     <string name="settings_watch_free_roam_title">ナビなしでも地図を表示</string>
     <string name="settings_watch_free_roam_subtitle">待機中に進行方向が上のミニマップをウォッチへ送信（GPSサービス動作のため電池消費増）</string>
@@ -247,15 +267,24 @@
     <string name="attribution_privacy_title">プライバシーへの取り組み</string>
     <string name="attribution_privacy_body_1">サードパーティの解析SDKやクラッシュ報告SDKは一切使用していません。オフラインナビとウォッチ連携はアカウント不要で端末内のみで動作します。位置情報はアプリ表示中、またはライド・ウォッチ フリーロームのフォアグラウンド実行中のみ使用し、バックグラウンド位置情報は決して要求しません。</string>
     <string name="attribution_privacy_body_2">ダウンロード済み地域の外では、OpenFreeMapから地図タイルを読み込みます。OpenFreeMapにはIPアドレスと表示中の地図範囲が伝わります。ダウンロード済み地域に完全に収まるタイルはリクエストされません。</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">アカウントへ戻る</string>
     <string name="account_back_to_sign_in">ログインへ戻る</string>
-    <string name="account_default_rider_name">Radrライダー</string>
+    <string name="account_default_rider_name">RideHudライダー</string>
     <string name="account_badge_synced_time">同期済み: %1$s</string>
     <string name="account_sync_now">今すぐ同期</string>
     <string name="account_sync">同期</string>
     <string name="account_sign_out">ログアウト</string>
+    <string name="account_delete_title">アカウントを削除</string>
+    <string name="account_delete_subtitle">アカウントとオンラインデータを削除します</string>
+    <string name="account_delete_heading">アカウントを削除しますか？</string>
+    <string name="account_delete_body">アカウント %1$s と、そのために保存されているオンラインデータを削除します。この操作は取り消せません。</string>
+    <string name="account_delete_local">マップ、保存した場所、旅程、走行記録はこの端末に残り、RideHudはアカウントなしでも引き続き使えます。参加中のグループライドからは退出します。</string>
+    <string name="account_delete_purchases">定期購入がある場合は、先にGoogle Playで解約してください。購入内容は削除したアカウントに残り、新しいアカウントには移せません。</string>
+    <string name="account_delete_confirm">ご本人確認のため、もう一度ログインしてください。</string>
+    <string name="account_delete_google">Googleで確認して削除</string>
     <string name="account_session_ended">オンラインのログインセッションが終了しました。オンライン検索・ルート・マップダウンロードを使うには再ログインしてください。端末内の機能はそのまま使えます。</string>
     <string name="account_section_sync_controls">同期設定</string>
     <string name="account_auto_sync_title">Wi-Fi / 5Gで自動同期</string>
@@ -266,12 +295,12 @@
     <string name="account_continue_as_guest">ゲストとして続ける</string>
     <string name="auth_skip_for_now">今はスキップ</string>
     <string name="auth_badge_offline_first">オフライン優先ライダーHUD</string>
-    <string name="auth_welcome_title">Radrへようこそ</string>
+    <string name="auth_welcome_title">RideHudへようこそ</string>
     <string name="auth_welcome_subtitle">高コントラストなWear OS向けHUDと連携する、バイク・自転車用オフラインナビ。</string>
     <string name="auth_guest_note">地図・保存した場所・ウォッチHUDはアカウント不要です。地域のダウンロードにはアカウントが必要です。</string>
     <string name="auth_or_with_email">またはメールで続ける</string>
     <string name="auth_verify_title">メールアドレスを認証</string>
-    <string name="auth_verify_body">受信トレイの確認リンクを開いてください（タップするとRadrに直接戻ります）。認証完了までアカウントはロックされます。</string>
+    <string name="auth_verify_body">受信トレイの確認リンクを開いてください（タップするとRideHudに直接戻ります）。認証完了までアカウントはロックされます。</string>
     <string name="auth_checking">確認中\u2026</string>
     <string name="auth_ive_verified">認証を完了しました</string>
     <string name="auth_resend_email">メールを再送</string>
@@ -284,14 +313,14 @@
     <string name="auth_reset_set_new_title">新しいパスワードを設定</string>
     <string name="auth_reset_title">パスワードをリセット</string>
     <string name="auth_reset_verified_for">%1$sのリセットを確認済み</string>
-    <string name="auth_reset_complete_in_app">Radr内でそのままリセットを完了できます</string>
-    <string name="auth_reset_email_hint">Radrに戻れるリセットリンクをメールで送信します</string>
+    <string name="auth_reset_complete_in_app">RideHud内でそのままリセットを完了できます</string>
+    <string name="auth_reset_email_hint">RideHudに戻れるリセットリンクをメールで送信します</string>
     <string name="auth_email_label">メールアドレス</string>
     <string name="auth_sending">送信中\u2026</string>
     <string name="auth_send_reset_email">リセットメールを送信</string>
     <string name="auth_have_reset_code">リセットリンク・コードを持っている</string>
     <string name="auth_reset_code_label">メールのリセットリンクまたはコード</string>
-    <string name="auth_reset_code_placeholder">Radrでリンクを開くかここに貼り付け</string>
+    <string name="auth_reset_code_placeholder">RideHudでリンクを開くかここに貼り付け</string>
     <string name="auth_check">確認</string>
     <string name="auth_new_password_label">新しいパスワード</string>
     <string name="auth_password_min_length">6文字以上</string>
@@ -317,8 +346,8 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">オフ（オフラインマップがない地域でも案内しません）</string>
     <string name="offline_suggest_next_reminder">次回のリマインダー: %1$s</string>
-    <string name="offline_suggest_ask">現在地にオフラインマップがないとき確認する</string>
-    <string name="offline_compare_pro_plans">Radr Proプランを比較</string>
+    <string name="offline_suggest_ask">現在地またはルート上にオフラインマップがないとき確認する</string>
+    <string name="offline_compare_pro_plans">RideHud Proプランを比較</string>
     <string name="offline_section_active_downloads">進行中のダウンロード</string>
     <string name="offline_section_downloaded_regions">ダウンロード済み地域</string>
     <string name="offline_downloaded_hint">ダウンロード済みの地域はまとめて使われます。それ以外は通信があるときOpenFreeMapを表示します。</string>
@@ -333,7 +362,7 @@
     <string name="offline_storage_title">オフラインストレージ</string>
     <string name="offline_storage_used_and_free">使用中 %1$s、空き %2$s</string>
     <string name="offline_storage_used">使用中 %1$s</string>
-    <string name="offline_quota_unlimited">Radr Pro: 地域パック無制限</string>
+    <string name="offline_quota_unlimited">RideHud Pro: 地域パック無制限</string>
     <string name="offline_quota_free">無料プラン: %1$d / %2$d 地域パック</string>
     <string name="offline_badge_monthly_updates">月次更新</string>
     <string name="offline_badge_quarterly_updates">四半期更新</string>
@@ -426,15 +455,15 @@
     </plurals>
     <string name="studio_max_themes_body">これが保存できる上限です。使わないテーマを削除するか、既存のテーマを編集してください。</string>
     <string name="studio_back_to_themes">テーマ一覧へ戻る</string>
-    <string name="studio_upgrade_title_support">Radr Proでサポート</string>
-    <string name="studio_upgrade_body">スマホとウォッチ用の自作カラーはRadr Proの機能です。プリセットテーマの選択はいつでも無料です。</string>
-    <string name="studio_upgrade_includes_title">Radr Proに含まれるもの:</string>
+    <string name="studio_upgrade_title_support">RideHud Proでサポート</string>
+    <string name="studio_upgrade_body">スマホとウォッチ用の自作カラーはRideHud Proの機能です。プリセットテーマの選択はいつでも無料です。</string>
+    <string name="studio_upgrade_includes_title">RideHud Proに含まれるもの:</string>
     <string name="studio_upgrade_bullet_packs">- 無制限のオフライン地域パックと月次更新</string>
     <string name="studio_upgrade_bullet_studio">- カスタムプリセット対応のフルテーマスタジオ（スマホ・ウォッチ）</string>
     <string name="studio_upgrade_bullet_funding">- オープンソース地図ホスティングとオフラインルート構築を支援</string>
     <string name="studio_upgrade_no_store">このビルドにはストア機能がないため、テーマスタジオを無料で利用できます。</string>
     <string name="studio_upgrade_honor_note">すべてのライダーに安全で見やすいHUDを届けたいと考えています。可能であればアップグレードをご検討ください。そのまま続けることもできます。</string>
-    <string name="studio_upgrade_cta">Radr Proにアップグレード</string>
+    <string name="studio_upgrade_cta">RideHud Proにアップグレード</string>
     <string name="studio_upgrade_continue">アップグレードせずに続ける</string>
 
     <string name="studio_shown_on_radar">レーダーに表示</string>
@@ -516,7 +545,7 @@
     <plurals name="upgrade_free_summary">
         <item quantity="other">無料プランには地域パック%1$d件、四半期更新、標準オフラインナビが含まれます。ゲストモードはアカウント不要で使えます。</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
+    <string name="upgrade_lifetime_desc">地域パック無制限、月次更新、テーマスタジオ、ルートのテンプレート最大100件、オフラインのワインディング・景色重視バイクルートが使えます。オンラインルート検索は引き続き無料枠と共有です。</string>
     <string name="upgrade_subscription_desc">すべてのオフライン機能に加え、無料枠を超えるオンラインルート検索が利用できます。Google Playで解約するまで自動更新されます。</string>
     <string name="upgrade_choose">%1$sを選択</string>
     <string name="upgrade_refresh_prices">価格を更新</string>
@@ -525,6 +554,16 @@
     <string name="upgrade_checking_prices">価格を確認中\u2026</string>
     <string name="upgrade_waiting_for_play">Google Play待機中\u2026</string>
     <string name="upgrade_prices_unavailable">価格を取得できません。オフライン走行はそのまま続けられます。</string>
+    <string name="upgrade_sign_in">Proの購入や購入の復元には、認証済みアカウントでサインインしてください。アカウントがなくても走行は続けられます。</string>
+    <string name="upgrade_payment_pending">Google Playがまだ購入を確認していません。確認され次第、Proが有効になります。</string>
+    <string name="upgrade_canceled">購入をキャンセルしました。</string>
+    <string name="upgrade_not_verified">購入を確認できませんでした。購入の復元をお試しください。</string>
+    <string name="upgrade_prices_failed">価格を読み込めませんでした。価格を更新してください。</string>
+    <string name="upgrade_checkout_failed">購入は完了しませんでした。価格を更新して、もう一度お試しください。</string>
+    <string name="upgrade_restore_failed">購入を復元できませんでした。後でもう一度お試しください。</string>
+    <string name="upgrade_restore_unverified">Google Playで購入が見つかりましたが、このアカウントでは確認できませんでした。</string>
+    <string name="upgrade_restore_none">有効な購入は見つかりませんでした。</string>
+    <string name="upgrade_restored">購入を復元しました。</string>
     <string name="upgrade_terms_once">%1$s（買い切り）</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="other">%1$s / %2$d日</item>

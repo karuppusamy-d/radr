@@ -117,13 +117,13 @@
 
     <!-- Navigation service statuses and rerouter notices -->
     <string name="nav_status_idle">Bereit</string>
-    <string name="nav_status_active">Radr-Navigation aktiv</string>
+    <string name="nav_status_active">RideHud-Navigation aktiv</string>
     <string name="nav_status_free_roam_active">Watch-Freie-Fahrt-Karte aktiv</string>
     <string name="nav_status_perm_required">Genauer Standort erforderlich</string>
     <string name="nav_status_perm_required_free_roam">Genauer Standort für Watch-Freie-Fahrt-Karte erforderlich</string>
     <string name="nav_status_perm_revoked">Standortberechtigung entzogen</string>
-    <string name="nav_status_open_radr">Öffne Radr, um die Navigation zu starten</string>
-    <string name="nav_status_open_radr_free_roam">Öffne Radr, um die Watch-Freie-Fahrt-Karte zu starten</string>
+    <string name="nav_status_open_ridehud">Öffne RideHud, um die Navigation zu starten</string>
+    <string name="nav_status_open_ridehud_free_roam">Öffne RideHud, um die Watch-Freie-Fahrt-Karte zu starten</string>
     <string name="nav_status_waiting_gps_fix">Warte auf GPS-Fix (%1$s)</string>
     <string name="nav_status_off_route">Route verlassen - %1$s</string>
     <string name="nav_status_looking_for_route">neue Route wird gesucht</string>
@@ -136,7 +136,7 @@
     <string name="nav_notice_rerouting">Neuberechnung</string>
     <string name="nav_notice_no_new_route">noch keine neue Route: %1$s</string>
     <string name="nav_notice_no_route_short">keine Route</string>
-    <string name="nav_notice_need_gps_skip_stop">Radr braucht ein GPS-Signal, um einen Stopp zu überspringen.</string>
+    <string name="nav_notice_need_gps_skip_stop">RideHud braucht ein GPS-Signal, um einen Stopp zu überspringen.</string>
     <string name="nav_notice_skip_stop_failed">%1$s konnte nicht übersprungen werden. %2$s</string>
     <string name="nav_notice_no_route_found">Keine Route gefunden.</string>
     <string name="nav_notice_already_arrived">Diese Fahrt hat ihr Ziel bereits erreicht.</string>
@@ -145,7 +145,7 @@
         <item quantity="one">Eine Fahrt kann bis zu %1$d Stopp enthalten.</item>
         <item quantity="other">Eine Fahrt kann bis zu %1$d Stopps enthalten.</item>
     </plurals>
-    <string name="nav_notice_need_gps_add_stop">Radr braucht ein GPS-Signal, um einen Stopp hinzuzufügen.</string>
+    <string name="nav_notice_need_gps_add_stop">RideHud braucht ein GPS-Signal, um einen Stopp hinzuzufügen.</string>
     <string name="nav_notice_ride_ended">Die Fahrt wurde beendet.</string>
     <string name="nav_notice_add_stop_failed">%1$s konnte nicht hinzugefügt werden. %2$s</string>
     <string name="nav_added_stop">Als Stopp %1$s hinzugefügt</string>
@@ -178,11 +178,11 @@
     <!-- Incoming GPX -->
     <string name="gpx_default_name">GPX</string>
     <string name="gpx_track_end_suffix">%1$s (Track-Ende)</string>
-    <string name="gpx_summary_inexact">Radr kann nicht exakt dieser Linie folgen, aber eine eigene Route zum Ende bei %1$s planen.</string>
-    <string name="gpx_summary_single">Radr kann eine Route nach %1$s planen.</string>
+    <string name="gpx_summary_inexact">RideHud kann nicht exakt dieser Linie folgen, aber eine eigene Route zum Ende bei %1$s planen.</string>
+    <string name="gpx_summary_single">RideHud kann eine Route nach %1$s planen.</string>
     <plurals name="gpx_summary_multi">
-        <item quantity="one">%1$d Ort. Radr kann eine eigene Route dorthin planen, mit Ziel %2$s.</item>
-        <item quantity="other">%1$d Orte. Radr kann eine eigene Route über sie planen, mit Ziel %2$s.</item>
+        <item quantity="one">%1$d Ort. RideHud kann eine eigene Route dorthin planen, mit Ziel %2$s.</item>
+        <item quantity="other">%1$d Orte. RideHud kann eine eigene Route über sie planen, mit Ziel %2$s.</item>
     </plurals>
     <string name="gpx_effect_ends_ride">Dadurch endet deine aktuelle Fahrt.</string>
     <string name="gpx_effect_uses_trial">Die Planung kann eine deiner kostenlosen Online-Anfragen dieses Monats verbrauchen.</string>
@@ -193,8 +193,8 @@
 
     <!-- Incoming shared locations -->
     <plurals name="incoming_left_out_max_stops">
-        <item quantity="one">Radr plant bis zu %1$d Stopp, daher wurden die übrigen ausgelassen.</item>
-        <item quantity="other">Radr plant bis zu %1$d Stopps, daher wurden die übrigen ausgelassen.</item>
+        <item quantity="one">RideHud plant bis zu %1$d Stopp, daher wurden die übrigen ausgelassen.</item>
+        <item quantity="other">RideHud plant bis zu %1$d Stopps, daher wurden die übrigen ausgelassen.</item>
     </plurals>
     <plurals name="incoming_left_out_skipped_stops">
         <item quantity="one">%1$d Stopp wurde ausgelassen, weil der Link keine Position enthält.</item>
@@ -206,11 +206,11 @@
     </plurals>
     <string name="incoming_shared_location">Geteilter Standort</string>
     <string name="incoming_short_link_error">Dieser Kurzlink verbirgt seinen Standort. Füge stattdessen die Adresse oder Koordinaten ein.</string>
-    <string name="incoming_unreadable_link_error">Radr konnte in diesem Link keinen Ort finden.</string>
+    <string name="incoming_unreadable_link_error">RideHud konnte in diesem Link keinen Ort finden.</string>
     <string name="incoming_received_locked">Geteilter Ort empfangen. Er öffnet sich, wenn du anhältst.</string>
-    <string name="incoming_unreadable_share">Radr konnte in diesem geteilten Inhalt keinen Ort finden.</string>
+    <string name="incoming_unreadable_share">RideHud konnte in diesem geteilten Inhalt keinen Ort finden.</string>
     <string name="incoming_short_link_title">Dieser Link verbirgt seinen Standort</string>
-    <string name="incoming_short_link_body">Nur der Kartendienst weiß, wohin ein Kurzlink führt. Kopiere stattdessen die Adresse oder Koordinaten des Ortes und füge sie in die Radr-Suche ein.</string>
+    <string name="incoming_short_link_body">Nur der Kartendienst weiß, wohin ein Kurzlink führt. Kopiere stattdessen die Adresse oder Koordinaten des Ortes und füge sie in die RideHud-Suche ein.</string>
     <string name="incoming_shared_place_title">Geteilter Ort</string>
     <string name="incoming_effect_ends_ride">Wenn du dorthin fährst, endet deine aktuelle Fahrt.</string>
     <string name="incoming_effect_keeps_riding">Deine Fahrt läuft weiter, bis du ein Suchergebnis auswählst.</string>

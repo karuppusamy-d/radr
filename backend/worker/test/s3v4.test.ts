@@ -7,7 +7,7 @@ describe("S3v4 R2 presigned URL signing", () => {
     const nowMs = Date.UTC(2026, 11, 20, 10, 15, 30);
     const result = await presignR2GetUrl({
       accountId: "acct1234567890",
-      bucketName: "radr-packs",
+      bucketName: "ridehud-packs",
       objectKey: "packs/in-tamil-nadu/20261201T000000Z/map.pmtiles",
       accessKeyId: "AKIAIOSFODNN7EXAMPLE",
       secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
@@ -17,7 +17,7 @@ describe("S3v4 R2 presigned URL signing", () => {
 
     const expectedSig = nodeReferenceS3v4Signature({
       host: "acct1234567890.r2.cloudflarestorage.com",
-      canonicalUri: "/radr-packs/packs/in-tamil-nadu/20261201T000000Z/map.pmtiles",
+      canonicalUri: "/ridehud-packs/packs/in-tamil-nadu/20261201T000000Z/map.pmtiles",
       accessKeyId: "AKIAIOSFODNN7EXAMPLE",
       secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
       region: "auto",
@@ -28,7 +28,7 @@ describe("S3v4 R2 presigned URL signing", () => {
 
     const parsed = new URL(result.url);
     expect(parsed.origin).toBe("https://acct1234567890.r2.cloudflarestorage.com");
-    expect(parsed.pathname).toBe("/radr-packs/packs/in-tamil-nadu/20261201T000000Z/map.pmtiles");
+    expect(parsed.pathname).toBe("/ridehud-packs/packs/in-tamil-nadu/20261201T000000Z/map.pmtiles");
     expect(parsed.searchParams.get("X-Amz-Algorithm")).toBe("AWS4-HMAC-SHA256");
     expect(parsed.searchParams.get("X-Amz-Credential")).toBe(
       "AKIAIOSFODNN7EXAMPLE/20261220/auto/s3/aws4_request"
@@ -45,7 +45,7 @@ describe("S3v4 R2 presigned URL signing", () => {
     const nowMs = Date.UTC(2026, 11, 20, 10, 0, 0);
     const tooLong = await presignR2GetUrl({
       accountId: "acct1",
-      bucketName: "radr-packs",
+      bucketName: "ridehud-packs",
       objectKey: "packs/in-tamil-nadu/20261201T000000Z/map.pmtiles",
       accessKeyId: "AKIA1",
       secretAccessKey: "secret1",
@@ -57,7 +57,7 @@ describe("S3v4 R2 presigned URL signing", () => {
 
     const tooShort = await presignR2GetUrl({
       accountId: "acct1",
-      bucketName: "radr-packs",
+      bucketName: "ridehud-packs",
       objectKey: "packs/in-tamil-nadu/20261201T000000Z/map.pmtiles",
       accessKeyId: "AKIA1",
       secretAccessKey: "secret1",
@@ -72,7 +72,7 @@ describe("S3v4 R2 presigned URL signing", () => {
     await expect(
       presignR2GetUrl({
         accountId: "acct1",
-        bucketName: "radr-packs",
+        bucketName: "ridehud-packs",
         objectKey: "regions/../secrets.json",
         accessKeyId: "AKIA1",
         secretAccessKey: "secret1",
@@ -82,7 +82,7 @@ describe("S3v4 R2 presigned URL signing", () => {
     await expect(
       presignR2GetUrl({
         accountId: "acct1",
-        bucketName: "radr-packs",
+        bucketName: "ridehud-packs",
         objectKey: "/leading-slash.pmtiles",
         accessKeyId: "AKIA1",
         secretAccessKey: "secret1",

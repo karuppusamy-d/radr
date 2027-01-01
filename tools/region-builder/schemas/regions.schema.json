@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://radr.app/schemas/region-pack/regions.v1.schema.json",
-  "title": "Radr Region Builder Configuration",
-  "description": "Declarative catalog of regions built by the Radr region-builder pipeline.",
+  "$id": "https://ridehud.techbuz.net/schemas/region-pack/regions.v1.schema.json",
+  "title": "RideHud Region Builder Configuration",
+  "description": "Declarative catalog of regions built by the RideHud region-builder pipeline.",
   "type": "object",
   "additionalProperties": false,
   "required": [

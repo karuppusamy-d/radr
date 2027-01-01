@@ -15,7 +15,7 @@ from typing import Iterator
 
 import pytest
 
-from radr_region_builder import publish
+from ridehud_region_builder import publish
 
 pytestmark = pytest.mark.skipif(shutil.which("rclone") is None, reason="rclone not installed (run tests in the image)")
 
@@ -143,7 +143,7 @@ def r2(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[FakeR2]]:
 
 
 def test_the_probe_passes_and_leaves_nothing_behind(r2: type[FakeR2]) -> None:
-    report = publish.check_bucket("radr-packs")
+    report = publish.check_bucket("ridehud-packs")
     assert report["ok"] is True, report
     assert r2.versioned == []
     assert r2.objects == {}
@@ -155,20 +155,20 @@ def test_a_failed_write_that_persisted_the_probe_is_cleaned_up_by_real_rclone(
     # Dropping NO_HEAD reproduces R2's 501 on rclone's follow-up HEAD ?versionId= after PUT already stored the probe.
     base_env = publish._r2_env
     monkeypatch.setattr(publish, "_r2_env", lambda: {k: v for k, v in base_env().items() if k != "RCLONE_CONFIG_R2_NO_HEAD"})
-    r2.objects["radr-packs/_radr-probe/20001220T050000Z.txt"] = b"earlier orphan\n"
-    report = publish.check_bucket("radr-packs")
+    r2.objects["ridehud-packs/_ridehud-probe/20001220T050000Z.txt"] = b"earlier orphan\n"
+    report = publish.check_bucket("ridehud-packs")
     assert report["ok"] is False
     assert r2.versioned, "expected rclone to hit the versioned-HEAD 501 after persisting the probe"
     assert report["steps"]["write"]["ok"] is False
     assert report["steps"]["delete"]["ok"] is True
     assert report["steps"]["delete"]["cleaned_after_failed_write"] is True
-    assert report["steps"]["delete"]["leftovers_deleted"] == ["_radr-probe/20001220T050000Z.txt"]
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["_ridehud-probe/20001220T050000Z.txt"]
     assert r2.objects == {}
 
 
 def test_a_denied_write_without_persistence_accepts_missing_probe_on_real_rclone(r2: type[FakeR2]) -> None:
     r2.deny_put = True
-    report = publish.check_bucket("radr-packs")
+    report = publish.check_bucket("ridehud-packs")
     assert report["ok"] is False
     assert report["steps"]["write"]["ok"] is False
     assert report["steps"]["delete"] == {"ok": None, "skipped": "probe not found after failed write"}
@@ -177,20 +177,20 @@ def test_a_denied_write_without_persistence_accepts_missing_probe_on_real_rclone
 
 
 def test_preexisting_probe_leftovers_are_cleaned_up_on_real_rclone(r2: type[FakeR2]) -> None:
-    r2.objects["radr-packs/catalog/v1/catalog.json"] = b"{}"
-    r2.objects["radr-packs/_radr-probe/20001220T050102Z.txt"] = b"orphan\n"
-    report = publish.check_bucket("radr-packs")
+    r2.objects["ridehud-packs/catalog/v1/catalog.json"] = b"{}"
+    r2.objects["ridehud-packs/_ridehud-probe/20001220T050102Z.txt"] = b"orphan\n"
+    report = publish.check_bucket("ridehud-packs")
     assert report["ok"] is True, report
-    assert report["steps"]["delete"]["leftovers_deleted"] == ["_radr-probe/20001220T050102Z.txt"]
+    assert report["steps"]["delete"]["leftovers_deleted"] == ["_ridehud-probe/20001220T050102Z.txt"]
     assert report["steps"]["list"]["names"] == ["catalog/"]
-    assert list(r2.objects) == ["radr-packs/catalog/v1/catalog.json"]
+    assert list(r2.objects) == ["ridehud-packs/catalog/v1/catalog.json"]
 
 
 @pytest.mark.parametrize("size", [1_000, 6 * 1024 * 1024], ids=["single-part", "multipart"])
 def test_an_upload_is_verified_without_a_versioned_head(r2: type[FakeR2], tmp_path: Path, size: int) -> None:
     pack = tmp_path / "pack.zst"
     pack.write_bytes(os.urandom(size))
-    publish._upload_one(pack, bucket="radr-packs", key="packs/tn/b1/pack.zst", cache_control="no-cache",
+    publish._upload_one(pack, bucket="ridehud-packs", key="packs/tn/b1/pack.zst", cache_control="no-cache",
                         env=publish._r2_env(), dry_run=False)
     assert r2.versioned == []
-    assert r2.objects["radr-packs/packs/tn/b1/pack.zst"] == pack.read_bytes()
+    assert r2.objects["ridehud-packs/packs/tn/b1/pack.zst"] == pack.read_bytes()

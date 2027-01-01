@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Radr</string>
+    <string name="app_name" translatable="false">RideHud</string>
 
     <!-- Maneuver labels (short uppercase for small watch screens and ongoing chip). -->
     <string name="maneuver_left">LEFT</string>
@@ -95,8 +95,8 @@
     <!-- Keep "Chase Radar" untranslated. -->
     <string name="free_roam_switch_radar">Switch to Chase Radar in Prefs to show roads</string>
     <string name="free_roam_waiting_map">Waiting for phone GPS &amp; offline map corridor\u2026</string>
-    <!-- Keep "Radr" untranslated. -->
-    <string name="idle_ready">RADR READY</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="idle_ready">RIDEHUD READY</string>
     <string name="idle_start_on_phone">Start route on phone</string>
     <string name="idle_mode_profile">%1$s | %2$s</string>
     <!-- AOD means always-on display; keep "AOD" and "HUD" untranslated. -->
@@ -141,12 +141,12 @@
     <!-- Ongoing activity and foreground service notifications. -->
     <string name="ongoing_free_roam_map">Free-roam map</string>
     <string name="ongoing_maneuver_distance">%1$s %2$s</string>
-    <!-- Keep "Radr" and "HUD" untranslated. -->
-    <string name="ongoing_hud_active">Radr HUD active</string>
-    <string name="notification_channel_hud">Radr Navigation HUD</string>
-    <string name="notification_hud_title">Radr HUD</string>
-    <string name="notification_hud_paused_title">Radr HUD paused</string>
+    <!-- Keep "RideHud" untranslated. -->
+    <string name="ongoing_hud_active">RideHud active</string>
+    <string name="notification_channel_hud">RideHud Navigation</string>
+    <string name="notification_hud_title">RideHud</string>
+    <string name="notification_hud_paused_title">RideHud paused</string>
     <string name="notification_hud_paused_text">Tap to resume navigation HUD</string>
-    <string name="notification_ride_active_title">Radr ride active</string>
+    <string name="notification_ride_active_title">RideHud ride active</string>
     <string name="notification_ride_active_text">Tap to open watch HUD</string>
 </resources>

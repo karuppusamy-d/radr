@@ -11,7 +11,7 @@ on:
         type: string
         default: ""
       publish:
-        description: "Upload the packs to radr-packs-staging; off only builds and verifies"
+        description: "Upload the packs to ridehud-packs-staging; off only builds and verifies"
         type: boolean
         default: false
 
@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RADR_DATA_DIR: ${{ github.workspace }}/region-data
-  RADR_JAVA_HEAP: 4g
+  RIDEHUD_DATA_DIR: ${{ github.workspace }}/region-data
+  RIDEHUD_JAVA_HEAP: 4g
 
 # The default shell lacks pipefail, so a failed docker save piped into zstd would pass.
 defaults:
@@ -74,12 +74,12 @@ jobs:
       - name: Build the builder image
         run: |
           for attempt in 1 2 3; do
-            docker build -t radr-region-builder:dev tools/region-builder && break
+            docker build -t ridehud-region-builder:dev tools/region-builder && break
             [ "$attempt" -lt 3 ] || exit 1
             sleep 60
           done
-          mkdir -p "$RADR_DATA_DIR"
-          docker save radr-region-builder:dev | zstd -q -T0 -o "$RADR_DATA_DIR/image.tar.zst"
+          mkdir -p "$RIDEHUD_DATA_DIR"
+          docker save ridehud-region-builder:dev | zstd -q -T0 -o "$RIDEHUD_DATA_DIR/image.tar.zst"
 
       - name: Download the OSM extracts
         env:
@@ -157,15 +157,15 @@ jobs:
 
       - name: Build and verify the pack
         run: |
-          zstd -q -dc "$RADR_DATA_DIR/image.tar.zst" | docker load
-          rm "$RADR_DATA_DIR/image.tar.zst"
+          zstd -q -dc "$RIDEHUD_DATA_DIR/image.tar.zst" | docker load
+          rm "$RIDEHUD_DATA_DIR/image.tar.zst"
           tools/region-builder/build.sh --no-build build --region "$REGION" --cached-extracts
 
       - name: Summarize the pack
         run: |
           jq -r '"| Region | Download | Stage seconds |", "|---|---:|---|",
             "| \(.region_id) | \((.files | add) / 1048576 * 10 | round / 10) MiB | \(.stage_seconds | to_entries | map("\(.key) \(.value | round)") | join(", ")) |"' \
-            "$RADR_DATA_DIR"/out/*/*/build-report.json >> "$GITHUB_STEP_SUMMARY"
+            "$RIDEHUD_DATA_DIR"/out/*/*/build-report.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Hand the pack to the publish job
         if: github.event_name == 'schedule' || inputs.publish
@@ -218,13 +218,13 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.BUILDER_R2_SECRET_ACCESS_KEY }}
           SOURCE_R2_ACCESS_KEY_ID: ${{ secrets.SOURCE_R2_ACCESS_KEY_ID }}
           SOURCE_R2_SECRET_ACCESS_KEY: ${{ secrets.SOURCE_R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: radr-packs-staging
+          R2_BUCKET: ridehud-packs-staging
           R2_PREFIX: staging
           PYTHONPATH: tools/region-builder
         run: |
-          rb() { uv run --no-project --python 3.12 --with jsonschema==4.26.0 python -m radr_region_builder "$@"; }
+          rb() { uv run --no-project --python 3.12 --with jsonschema==4.26.0 python -m ridehud_region_builder "$@"; }
           # R2's free 10 GB covers the whole account, so the production bucket counts too.
-          rb check-storage --out packs --also-bucket radr-packs --limit-gb 9
+          rb check-storage --out packs --also-bucket ridehud-packs --limit-gb 9
           rb fetch-catalog --output "$RUNNER_TEMP/published-catalog.json"
           rb catalog --out packs --output "$RUNNER_TEMP/catalog.json" --merge "$RUNNER_TEMP/published-catalog.json"
           for pack in packs/*/*/; do

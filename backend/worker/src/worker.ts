@@ -3,10 +3,12 @@ import {
   authenticateAndResolveEntitlement,
   GooglePlayBillingVerifier,
 } from "./billing.js";
+import { authenticateRider, handleDeleteAccount } from "./handlers/account.js";
 import { handleGetCatalog, handleGetManifest, handlePostDownloadUrls } from "./handlers/regions.js";
+import { handleRide, matchRideRoute } from "./handlers/rides.js";
 import { handleGetPlace, handleGetSearch, handlePostRoute } from "./handlers/stadia.js";
 import { createConsoleLogger } from "./privacy.js";
-import { enforceRateLimit } from "./quota.js";
+import { enforceRateLimit, enforceRideRateLimit } from "./quota.js";
 import {
   HttpError,
   type AuthContext,
@@ -35,6 +37,7 @@ function resolveDependencies(
 function classifyRoutePattern(pathname: string): string {
   if (pathname === "/health") return "/health";
   if (pathname === "/v1/entitlement") return "/v1/entitlement";
+  if (pathname === "/v1/account/delete") return "/v1/account/delete";
   if (pathname === "/v1/regions/catalog") return "/v1/regions/catalog";
   if (MANIFEST_ROUTE.test(pathname)) return "/v1/regions/:regionId/manifest";
   if (DOWNLOAD_URLS_ROUTE.test(pathname)) return "/v1/regions/:regionId/download-urls";
@@ -44,11 +47,20 @@ function classifyRoutePattern(pathname: string): string {
   return "/unknown";
 }
 
+// Only creating a ride needs the subscription. Without the receipt, a Play outage cannot stop a ride that is under way.
+function withoutReceipt(request: Request): Request {
+  const headers = new Headers(request.headers);
+  for (const name of ["X-Play-Purchase-Token", "X-Play-Product-Id", "X-Play-Purchase-Type"]) headers.delete(name);
+  return new Request(request.url, { headers });
+}
+
 function withSecurityHeaders(
   response: Response,
   requestId: string,
   extraHeaders?: Record<string, string>
 ): Response {
+  // A copy of an upgrade response would lose its WebSocket.
+  if (response.status === 101) return response;
   const headers = new Headers(response.headers);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
@@ -65,13 +77,13 @@ function withSecurityHeaders(
   });
 }
 
-export interface RadrWorkerHandler {
+export interface RideHudWorkerHandler {
   fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response>;
 }
 
 export function createWorkerHandler(
   dependencyOverrides?: Partial<WorkerDependencies>
-): RadrWorkerHandler {
+): RideHudWorkerHandler {
   const deps = resolveDependencies(dependencyOverrides);
 
   return {
@@ -80,7 +92,8 @@ export function createWorkerHandler(
       const requestId = crypto.randomUUID();
       const url = new URL(request.url);
       const pathname = url.pathname;
-      const routePattern = classifyRoutePattern(pathname);
+      const ride = env.RIDES_ENABLED === "true" ? matchRideRoute(pathname) : null;
+      const routePattern = ride?.pattern ?? classifyRoutePattern(pathname);
       let authCtx: AuthContext | undefined;
 
       try {
@@ -89,7 +102,7 @@ export function createWorkerHandler(
             throw new HttpError(405, "METHOD_NOT_ALLOWED", "Use GET for /health");
           }
           const ok = withSecurityHeaders(
-            Response.json({ status: "ok", service: "radr-backend-proxy" }),
+            Response.json({ status: "ok", service: "ridehud-backend-proxy" }),
             requestId
           );
           deps.logger.log({
@@ -116,15 +129,21 @@ export function createWorkerHandler(
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
         if (
-          (routePattern === "/v1/route" || routePattern === "/v1/entitlement" ||
+          (routePattern === "/v1/route" || routePattern === "/v1/entitlement" || routePattern === "/v1/account/delete" ||
             routePattern === "/v1/regions/:regionId/download-urls") &&
           request.method !== "POST"
         ) {
           throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
         }
 
-        authCtx = await authenticateAndResolveEntitlement(
-          request,
+        if (ride && !ride.methods.includes(request.method)) {
+          throw new HttpError(405, "METHOD_NOT_ALLOWED", `Method ${request.method} not allowed`);
+        }
+
+        authCtx = routePattern === "/v1/account/delete"
+          ? await authenticateRider(request, env, deps.attestationVerifier, startMs)
+          : await authenticateAndResolveEntitlement(
+          ride && routePattern !== "/v1/rides" ? withoutReceipt(request) : request,
           env,
           deps.attestationVerifier,
           deps.playBillingVerifier,
@@ -132,10 +151,16 @@ export function createWorkerHandler(
           routePattern === "/v1/entitlement"
         );
 
-        const rateLimit = await enforceRateLimit(authCtx, env, startMs);
+        const rateLimit = ride
+          ? await enforceRideRateLimit(authCtx, env, startMs)
+          : await enforceRateLimit(authCtx, env, startMs);
 
         let response: Response;
-        if (routePattern === "/v1/entitlement") {
+        if (ride) {
+          response = await handleRide(request, ride, authCtx, env, startMs);
+        } else if (routePattern === "/v1/account/delete") {
+          response = await handleDeleteAccount(request, authCtx, env, deps.fetcher);
+        } else if (routePattern === "/v1/entitlement") {
           response = Response.json({
             subjectHash: authCtx.subjectHash,
             tier: authCtx.tier,

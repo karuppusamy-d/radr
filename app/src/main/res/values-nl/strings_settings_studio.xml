@@ -51,7 +51,7 @@
 
     <string name="basemap_source_automatic_title">Automatisch</string>
     <string name="basemap_source_automatic_desc">Je gedownloade regio\'s, en overal elders online via OpenFreeMap</string>
-    <string name="basemap_source_custom_pmtiles_title">Aangepaste .pmtiles</string>
+    <string name="basemap_source_custom_pmtiles_title">Aangepaste PMTiles</string>
     <string name="basemap_source_custom_pmtiles_desc">Lokaal of extern Protomaps .pmtiles-archief</string>
     <string name="basemap_source_tile_server_title">Aangepaste tileserver</string>
     <string name="basemap_source_tile_server_desc">Vector style JSON, TileJSON of XYZ-rastertegel-URL</string>
@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Vloeiend</string>
     <string name="dim_map_motion_10ps">10 per seconde</string>
     <string name="dim_map_motion_1ps">Een keer per seconde</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Opgeslagen pins &amp; routes</string>
     <string name="sync_scope_themes_layers">Aangepaste thema\'s &amp; kaartlagen</string>
@@ -129,7 +132,7 @@
         <item quantity="other">%1$d regio\'s gedownload, samen gebruikt</item>
     </plurals>
     <string name="settings_basemap_auto_subtitle">Automatisch: gedownloade regio\'s, daarna OpenFreeMap</string>
-    <string name="settings_basemap_custom_pmtiles_subtitle">Aangepaste .pmtiles</string>
+    <string name="settings_basemap_custom_pmtiles_subtitle">Aangepaste PMTiles</string>
     <string name="settings_basemap_tile_server_fallback">Aangepaste tileserver</string>
     <string name="settings_basemap_row_subtitle">%1$s | PMTiles &amp; tileservers</string>
     <string name="settings_theme_studio_subtitle">Telefoon: %1$s | Horloge: %2$s</string>
@@ -157,7 +160,7 @@
     <string name="settings_safety_notice_title">Veiligheidsmelding voor rijders</string>
     <string name="settings_safety_notice_subtitle">Bekijk de voorwaarden voor handsfree gebruik</string>
     <string name="settings_attribution_subtitle">OSM, Protomaps, MapLibre, Ferrostar &amp; privacy</string>
-    <string name="settings_footer_version">Radr v%1$s | Sidecar Protocol v%2$d</string>
+    <string name="settings_footer_version">RideHud v%1$s | Sidecar Protocol v%2$d</string>
 
     <string name="settings_nav_section_profile">Routeprofiel</string>
     <string name="settings_profile_motorcycle_title">Motor</string>
@@ -169,28 +172,45 @@
     <string name="settings_selection_use">Gebruiken</string>
     <string name="settings_nav_section_units_audio">Eenheden, audio &amp; veiligheid</string>
     <string name="settings_distance_units_title">Afstandseenheden</string>
-    <string name="settings_distance_units_subtitle">Live gesynchroniseerd met het horloge via /radr/v1/settings</string>
+    <string name="settings_distance_units_subtitle">Live gesynchroniseerd met het horloge via /ridehud/v1/settings</string>
     <string name="settings_tts_title">Helmstem TTS</string>
     <string name="settings_tts_subtitle">Tijdelijke geluidsdemping voor Bluetooth-helmintercoms</string>
+    <string name="settings_audio_test_title">Helmaudio testen</string>
+    <string name="settings_audio_test_idle">Speelt voor je rit een voorbeeldaanwijzing af</string>
+    <string name="settings_audio_test_playing">Voorbeeldaanwijzing wordt afgespeeld...</string>
+    <string name="settings_audio_test_played">Voorbeeld afgespeeld. Niets gehoord? Controleer het volume en de helmverbinding.</string>
+    <string name="settings_audio_test_played_english">Voorbeeld in het Engels afgespeeld, omdat je spraakengine geen stem heeft voor de taal van de app.</string>
+    <string name="settings_audio_test_unavailable">Geen werkende spraakengine gevonden, dus aanwijzingen kunnen niet worden uitgesproken. Stel er een in bij de tekst-naar-spraakinstellingen van je telefoon.</string>
+    <string name="settings_audio_test_play">Afspelen</string>
+    <string name="settings_audio_test_parked_only">Test helmaudio als je stilstaat en er geen rit loopt.</string>
     <string name="settings_motion_lockout_title">Bediening vergrendelen tijdens rijden</string>
     <string name="settings_motion_lockout_subtitle">Vergrendelt zoeken, plaatsen en kaartbewerkingen tijdens navigatie vanaf 8 km/h; passagiers kunnen voor die rit ontgrendelen</string>
     <string name="settings_nav_section_screen">Scherm tijdens ritten</string>
     <string name="settings_keep_screen_on_title">Scherm aan houden</string>
     <string name="settings_keep_screen_on_subtitle">Voorkomt dat de telefoon slaapt tijdens een rit; gebruikt meer batterij</string>
     <string name="settings_ride_lock_screen_title">Rit tonen op vergrendelscherm</string>
-    <string name="settings_ride_lock_screen_subtitle">Iedereen die de telefoon vasthoudt, kan je route zien of de rit stoppen.</string>
+    <string name="settings_ride_lock_screen_subtitle">Iedereen die de telefoon vasthoudt, kan je route en je groep zien of de rit stoppen.</string>
     <string name="settings_battery_saver_title">Batterijbesparende ritweergave</string>
     <string name="settings_battery_saver_subtitle">Dimt naar diepzwart bij inactiviteit tijdens een rit en licht op voor afslagen. Tik ergens om terug te keren. Het beste op OLED-schermen.</string>
     <string name="settings_battery_saver_delay_label">Automatisch dimmen na</string>
     <string name="settings_battery_saver_layout_label">Gedimde indeling</string>
     <string name="settings_dim_map_motion_label">Kaartbeweging tussen afslagen</string>
     <string name="settings_dim_map_motion_note">Minder updates verbruiken minder batterij. De kaart beweegt altijd vloeiend vlak bij een afslag.</string>
+    <string name="settings_rider_look_title">Rijders op de kaart</string>
+    <string name="settings_rider_look_note">Je ziet ze ook boven het vergrendelscherm en in de gedimde weergave. De gedimde indeling ‘%1$s’ heeft geen kaart en toont dus niemand.</string>
+    <string name="rider_look_on_road">Op de weg</string>
+    <string name="rider_look_pin">Speld</string>
+    <string name="rider_look_direction">Richting</string>
+    <string name="rider_look_colors">Kleuren</string>
+    <string name="rider_look_dot">Stip</string>
+    <string name="settings_position_rate_title">Hoe vaak je positie wordt verstuurd</string>
+    <string name="settings_position_rate_note">Bepaalt hoe vloeiend de anderen jou zien rijden, niet hoe jij hen ziet. Minder vaak verbruikt minder data en batterij. Als je stilstaat, is het elke 30 seconden.</string>
 
     <string name="settings_watch_disconnected">Geen horloge verbonden</string>
     <string name="settings_watch_checking_long">Horloge controleren\u2026</string>
     <string name="settings_watch_status_confirmed">Verbonden via Wearable Data Layer v1 (tweerichtingsvoorkeuren)</string>
-    <string name="settings_watch_status_paired">Gekoppeld; open Radr op het horloge als de HUD inactief blijft</string>
-    <string name="settings_watch_status_install">Installeer Radr op een gekoppeld Wear OS-horloge en laat Bluetooth aan staan</string>
+    <string name="settings_watch_status_paired">Gekoppeld; open RideHud op het horloge als de HUD inactief blijft</string>
+    <string name="settings_watch_status_install">Installeer RideHud op een gekoppeld Wear OS-horloge en laat Bluetooth aan staan</string>
     <string name="settings_watch_section_free_roam">Vrij rijden-minikaart op horloge</string>
     <string name="settings_watch_free_roam_title">Kaart tonen zonder navigatie</string>
     <string name="settings_watch_free_roam_subtitle">Streamt een live wegen-minikaart in rijrichting naar je horloge zonder actieve route (gebruikt telefoon-GPS en extra batterij)</string>
@@ -228,7 +248,7 @@
     <string name="settings_dev_stat_live_ticks_value">%1$d RPCs</string>
     <string name="settings_dev_stat_snapshots">Permanente snapshots</string>
     <string name="settings_dev_stat_snapshots_value">%1$d DataItems</string>
-    <string name="settings_dev_stat_cloud_events">Cloudsynchronisatie-gebeurtenissen</string>
+    <string name="settings_dev_stat_cloud_events">Cloudsync-gebeurtenissen</string>
     <string name="settings_dev_stat_regions">Gedownloade regio\'s</string>
     <string name="settings_dev_force_resync">Volledige horlogesync forceren</string>
 
@@ -246,17 +266,26 @@
     <string name="attribution_line_format">%1$s: %2$s</string>
     <string name="attribution_active_tile_server">Actieve tileserver: %1$s</string>
     <string name="attribution_privacy_title">Privacybelofte</string>
-    <string name="attribution_privacy_body_1">Geen analyse- of crashrapportage-SDK\'s van derden. Offline navigatie en de horloge-sidecar draaien volledig op je apparaten zonder account. Locatie wordt alleen gebruikt terwijl de app open is of tijdens een actieve rit of Vrij rijden-sessie in de voorgrondservice; Radr vraagt nooit achtergrondlocatie aan.</string>
+    <string name="attribution_privacy_body_1">Geen analyse- of crashrapportage-SDK\'s van derden. Offline navigatie en de horloge-sidecar draaien volledig op je apparaten zonder account. Locatie wordt alleen gebruikt terwijl de app open is of tijdens een actieve rit of Vrij rijden-sessie in de voorgrondservice; RideHud vraagt nooit achtergrondlocatie aan.</string>
     <string name="attribution_privacy_body_2">Buiten je gedownloade regio\'s worden kaarttegels geladen van OpenFreeMap. OpenFreeMap kan je IP-adres en het zichtbare kaartgebied zien. Kaarttegels die volledig binnen een gedownloade regio vallen, worden nooit opgevraagd.</string>
+    <string name="privacy_policy">Privacybeleid</string>
 
     <!-- Account & Auth -->
     <string name="account_back_to_account">Terug naar account</string>
     <string name="account_back_to_sign_in">Terug naar inloggen</string>
-    <string name="account_default_rider_name">Radr-rijder</string>
+    <string name="account_default_rider_name">RideHud-rijder</string>
     <string name="account_badge_synced_time">Gesynchroniseerd: %1$s</string>
     <string name="account_sync_now">Nu synchroniseren</string>
     <string name="account_sync">Synchroniseren</string>
     <string name="account_sign_out">Uitloggen</string>
+    <string name="account_delete_title">Account verwijderen</string>
+    <string name="account_delete_subtitle">Verwijdert je account en de online gegevens</string>
+    <string name="account_delete_heading">Je account verwijderen?</string>
+    <string name="account_delete_body">Het account %1$s en de online gegevens die ervoor zijn bewaard, worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="account_delete_local">Kaarten, opgeslagen plaatsen, tochten en ritten blijven op deze telefoon, en RideHud blijft werken zonder account. Je verlaat de groepsrit waaraan je meedoet.</string>
+    <string name="account_delete_purchases">Heb je een abonnement? Zeg het eerst op in Google Play. Aankopen blijven bij het verwijderde account en kunnen niet naar een nieuw account worden overgezet.</string>
+    <string name="account_delete_confirm">Log nog één keer in om te bevestigen dat jij het bent.</string>
+    <string name="account_delete_google">Bevestigen met Google en verwijderen</string>
     <string name="account_session_ended">Je online sessie is verlopen. Log opnieuw in voor online zoeken, online routes en kaartdownloads. Alles op deze telefoon blijft gewoon werken.</string>
     <string name="account_section_sync_controls">Synchronisatieopties</string>
     <string name="account_auto_sync_title">Automatisch synchroniseren via Wi-Fi / 5G</string>
@@ -267,12 +296,12 @@
     <string name="account_continue_as_guest">Doorgaan als gast</string>
     <string name="auth_skip_for_now">Nu overslaan</string>
     <string name="auth_badge_offline_first">OFFLINE-FIRST RIJDER-HUD</string>
-    <string name="auth_welcome_title">Welkom bij Radr</string>
+    <string name="auth_welcome_title">Welkom bij RideHud</string>
     <string name="auth_welcome_subtitle">Offline navigatie voor motoren en fietsen met een contrastrijke Wear OS sidecar-HUD.</string>
     <string name="auth_guest_note">De kaart, opgeslagen plaatsen en horloge-HUD werken zonder account. Voor het downloaden van een regio heb je wel een account nodig.</string>
     <string name="auth_or_with_email">of met e-mail</string>
     <string name="auth_verify_title">Verifieer je e-mailadres</string>
-    <string name="auth_verify_body">Open de verificatielink in je inbox (of tik erop om direct terug te keren naar Radr). Je account blijft vergrendeld totdat je e-mailadres is geverifieerd.</string>
+    <string name="auth_verify_body">Open de verificatielink in je inbox (of tik erop om direct terug te keren naar RideHud). Je account blijft vergrendeld totdat je e-mailadres is geverifieerd.</string>
     <string name="auth_checking">Controleren\u2026</string>
     <string name="auth_ive_verified">Ik heb mijn e-mail geverifieerd</string>
     <string name="auth_resend_email">E-mail opnieuw sturen</string>
@@ -285,14 +314,14 @@
     <string name="auth_reset_set_new_title">Nieuw wachtwoord instellen</string>
     <string name="auth_reset_title">Wachtwoord resetten</string>
     <string name="auth_reset_verified_for">Reset geverifieerd voor %1$s</string>
-    <string name="auth_reset_complete_in_app">Voltooi het resetten direct in Radr</string>
-    <string name="auth_reset_email_hint">We sturen een herstellink die je direct in Radr kunt openen</string>
+    <string name="auth_reset_complete_in_app">Voltooi het resetten direct in RideHud</string>
+    <string name="auth_reset_email_hint">We sturen een herstellink die je direct in RideHud kunt openen</string>
     <string name="auth_email_label">E-mailadres</string>
     <string name="auth_sending">Verzenden\u2026</string>
     <string name="auth_send_reset_email">Herstel-e-mail sturen</string>
     <string name="auth_have_reset_code">Ik heb een herstellink/code</string>
     <string name="auth_reset_code_label">Herstellink of code uit e-mail</string>
-    <string name="auth_reset_code_placeholder">Open link in Radr of plak hier</string>
+    <string name="auth_reset_code_placeholder">Open link in RideHud of plak hier</string>
     <string name="auth_check">Controleren</string>
     <string name="auth_new_password_label">Nieuw wachtwoord</string>
     <string name="auth_password_min_length">Minimaal 6 tekens</string>
@@ -318,12 +347,12 @@
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Uit. We vragen niets als je geen offline kaart hebt</string>
     <string name="offline_suggest_next_reminder">Volgende herinnering: %1$s</string>
-    <string name="offline_suggest_ask">Vragen wanneer je geen offline kaart hebt waar je bent</string>
-    <string name="offline_compare_pro_plans">Radr Pro-abonnementen vergelijken</string>
+    <string name="offline_suggest_ask">Vragen wanneer je geen offline kaart hebt waar je bent of op je route</string>
+    <string name="offline_compare_pro_plans">RideHud Pro-abonnementen vergelijken</string>
     <string name="offline_section_active_downloads">Actieve downloads</string>
     <string name="offline_section_downloaded_regions">Gedownloade regio\'s</string>
-    <string name="offline_downloaded_hint">Radr gebruikt al deze regio\'s samen. Overal elders komt de kaart van OpenFreeMap zodra je signaal hebt.</string>
-    <string name="offline_empty_state">Nog niets gedownload, dus Radr gebruikt de online kaart. Download hieronder een regio om zonder signaal te rijden.</string>
+    <string name="offline_downloaded_hint">RideHud gebruikt al deze regio\'s samen. Overal elders komt de kaart van OpenFreeMap zodra je signaal hebt.</string>
+    <string name="offline_empty_state">Nog niets gedownload, dus RideHud gebruikt de online kaart. Download hieronder een regio om zonder signaal te rijden.</string>
     <string name="offline_badge_pro_update">Pro-update</string>
     <string name="offline_delete_cd">%1$s verwijderen</string>
     <string name="offline_import_button">.pmtiles-regio importeren</string>
@@ -334,7 +363,7 @@
     <string name="offline_storage_title">Offline opslag</string>
     <string name="offline_storage_used_and_free">%1$s gebruikt, %2$s vrij</string>
     <string name="offline_storage_used">%1$s gebruikt</string>
-    <string name="offline_quota_unlimited">Radr Pro: onbeperkte regiopakketten</string>
+    <string name="offline_quota_unlimited">RideHud Pro: onbeperkte regiopakketten</string>
     <string name="offline_quota_free">Gratis abonnement: %1$d / %2$d regiopakketten</string>
     <string name="offline_badge_monthly_updates">Maandelijkse updates</string>
     <string name="offline_badge_quarterly_updates">Kwartaalupdates</string>
@@ -426,17 +455,17 @@
         <item quantity="one">Je hebt %1$d opgeslagen thema</item>
         <item quantity="other">Je hebt %1$d opgeslagen thema\'s</item>
     </plurals>
-    <string name="studio_max_themes_body">Dat is het maximum dat Radr bewaart. Verwijder er een dat je niet meer gebruikt, of bewerk een bestaand thema.</string>
+    <string name="studio_max_themes_body">Dat is het maximum dat RideHud bewaart. Verwijder er een dat je niet meer gebruikt, of bewerk een bestaand thema.</string>
     <string name="studio_back_to_themes">Terug naar thema\'s</string>
-    <string name="studio_upgrade_title_support">Ondersteun Radr Pro</string>
-    <string name="studio_upgrade_body">Je eigen kleuren maken voor de telefoonkaart en het horloge hoort bij Radr Pro. Een kant-en-klaar thema kiezen blijft altijd gratis.</string>
-    <string name="studio_upgrade_includes_title">Radr Pro bevat:</string>
+    <string name="studio_upgrade_title_support">Ondersteun RideHud Pro</string>
+    <string name="studio_upgrade_body">Je eigen kleuren maken voor de telefoonkaart en het horloge hoort bij RideHud Pro. Een kant-en-klaar thema kiezen blijft altijd gratis.</string>
+    <string name="studio_upgrade_includes_title">RideHud Pro bevat:</string>
     <string name="studio_upgrade_bullet_packs">- Onbeperkte offline regiopakketten &amp; maandelijkse updates</string>
     <string name="studio_upgrade_bullet_studio">- Volledige telefoon- &amp; horloge-Themastudio met eigen profielen</string>
     <string name="studio_upgrade_bullet_funding">- Ondersteunt open-source kaarthosting &amp; offline routeringsbuilds</string>
     <string name="studio_upgrade_no_store">Deze build heeft geen store. Je kunt Themastudio gratis gebruiken.</string>
     <string name="studio_upgrade_honor_note">Wij vinden dat elke rijder een veilige, goed leesbare HUD verdient. Upgrade als je kunt, of ga door zonder te upgraden.</string>
-    <string name="studio_upgrade_cta">Upgraden naar Radr Pro</string>
+    <string name="studio_upgrade_cta">Upgraden naar RideHud Pro</string>
     <string name="studio_upgrade_continue">Doorgaan zonder te upgraden</string>
 
     <string name="studio_shown_on_radar">Getoond op de radar</string>
@@ -470,8 +499,8 @@
     <string name="studio_theme_name_label">Themanaam</string>
     <string name="studio_save_replaces_existing">Je hebt al een thema met deze naam. Door op te slaan wordt het vervangen.</string>
     <plurals name="studio_save_max_themes_note">
-        <item quantity="one">Je hebt %1$d opgeslagen thema, het maximum dat Radr bewaart. Gebruik een bestaande naam om er een te vervangen.</item>
-        <item quantity="other">Je hebt %1$d opgeslagen thema\'s, het maximum dat Radr bewaart. Gebruik een bestaande naam om er een te vervangen.</item>
+        <item quantity="one">Je hebt %1$d opgeslagen thema, het maximum dat RideHud bewaart. Gebruik een bestaande naam om er een te vervangen.</item>
+        <item quantity="other">Je hebt %1$d opgeslagen thema\'s, het maximum dat RideHud bewaart. Gebruik een bestaande naam om er een te vervangen.</item>
     </plurals>
 
     <string name="studio_group_route">Route</string>
@@ -520,7 +549,7 @@
         <item quantity="one">Gratis bevat %1$d regiopakket, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
         <item quantity="other">Gratis bevat %1$d regiopakketten, kwartaalupdates en standaard offline navigatie. Gastmodus werkt zonder account.</item>
     </plurals>
-    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
+    <string name="upgrade_lifetime_desc">Onbeperkte regiopakketten, maandelijkse updates, Themastudio, tot 100 ritsjablonen en offline Bochtige en Toeristische motorroutes. Online routering en zoeken delen nog wel de gratis proeflimiet.</string>
     <string name="upgrade_subscription_desc">Alle offline functies plus online routering en zoeken boven de proeflimiet. Wordt automatisch verlengd tot je opzegt in Google Play.</string>
     <string name="upgrade_choose">Kies %1$s</string>
     <string name="upgrade_refresh_prices">Prijzen vernieuwen</string>
@@ -529,6 +558,16 @@
     <string name="upgrade_checking_prices">Prijzen controleren\u2026</string>
     <string name="upgrade_waiting_for_play">Wachten op Google Play\u2026</string>
     <string name="upgrade_prices_unavailable">Prijzen zijn niet beschikbaar. Je kunt gewoon offline blijven rijden.</string>
+    <string name="upgrade_sign_in">Log in met een geverifieerd account om Pro te kopen of een aankoop te herstellen. Je kunt ook zonder account blijven rijden.</string>
+    <string name="upgrade_payment_pending">Google Play heeft je aankoop nog niet bevestigd. Zodra dat gebeurt, gaat Pro aan.</string>
+    <string name="upgrade_canceled">Aankoop geannuleerd.</string>
+    <string name="upgrade_not_verified">Je aankoop kon niet worden gecontroleerd. Probeer je aankopen te herstellen.</string>
+    <string name="upgrade_prices_failed">Prijzen konden niet worden geladen. Probeer ze te vernieuwen.</string>
+    <string name="upgrade_checkout_failed">De aankoop is niet gelukt. Vernieuw de prijzen en probeer het opnieuw.</string>
+    <string name="upgrade_restore_failed">Aankopen konden niet worden hersteld. Probeer het later opnieuw.</string>
+    <string name="upgrade_restore_unverified">Google Play heeft een aankoop gevonden, maar die kon voor dit account niet worden gecontroleerd.</string>
+    <string name="upgrade_restore_none">Geen actieve aankopen gevonden.</string>
+    <string name="upgrade_restored">Aankopen hersteld.</string>
     <string name="upgrade_terms_once">%1$s eenmalig</string>
     <plurals name="upgrade_terms_per_days">
         <item quantity="one">%1$s per dag</item>
