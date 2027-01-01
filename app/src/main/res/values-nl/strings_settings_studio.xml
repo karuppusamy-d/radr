@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Vloeiend</string>
     <string name="dim_map_motion_10ps">10 per seconde</string>
     <string name="dim_map_motion_1ps">Een keer per seconde</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Opgeslagen pins &amp; routes</string>
     <string name="sync_scope_themes_layers">Aangepaste thema\'s &amp; kaartlagen</string>
@@ -193,6 +196,8 @@
     <string name="settings_battery_saver_layout_label">Gedimde indeling</string>
     <string name="settings_dim_map_motion_label">Kaartbeweging tussen afslagen</string>
     <string name="settings_dim_map_motion_note">Minder updates verbruiken minder batterij. De kaart beweegt altijd vloeiend vlak bij een afslag.</string>
+    <string name="settings_position_rate_title">Hoe vaak je positie wordt verstuurd</string>
+    <string name="settings_position_rate_note">Bepaalt hoe vloeiend de anderen jou zien rijden, niet hoe jij hen ziet. Minder vaak verbruikt minder data en batterij. Als je stilstaat, is het elke 30 seconden.</string>
 
     <string name="settings_watch_disconnected">Geen horloge verbonden</string>
     <string name="settings_watch_checking_long">Horloge controleren\u2026</string>

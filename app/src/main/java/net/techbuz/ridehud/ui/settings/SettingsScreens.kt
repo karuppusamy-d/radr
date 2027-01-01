@@ -62,6 +62,7 @@ import net.techbuz.ridehud.data.settings.BasemapSourceType
 import net.techbuz.ridehud.data.settings.BatterySaverDelay
 import net.techbuz.ridehud.data.settings.BatterySaverLayout
 import net.techbuz.ridehud.data.settings.DimMapMotion
+import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.RideHudSettings
 import net.techbuz.ridehud.i18n.AppLanguage
 import net.techbuz.ridehud.navigation.AudioTestState
@@ -151,6 +152,8 @@ data class SettingsActions(
     val onLanguage: (AppLanguage) -> Unit = {},
     // True plays the sample direction, false ends it.
     val onVoiceTest: (Boolean) -> Unit = {},
+    // Null without group rides.
+    val onPositionRate: ((PositionRate) -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -602,6 +605,30 @@ private fun NavigationSettings(settings: RideHudSettings, voiceTest: AudioTestSt
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+
+    actions.onPositionRate?.let { onPositionRate ->
+        SectionHeading(stringResource(R.string.group_card_title))
+        SurfaceGroup {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_position_rate_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                ChoiceGroup(PositionRate.entries, settings.positionRate, onPositionRate, label = { stringResource(it.labelRes()) })
+                Text(
+                    text = stringResource(R.string.settings_position_rate_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

@@ -132,7 +132,7 @@ internal fun GroupRideState.InRide.pins(live: GroupLive?, context: Context): Lis
             isOld -> RideHudFormat.duration(context, atLeastOne(rider.placeMinutesAgo))
             else -> rider.placeMinutesAgo?.takeIf { it > 0 }?.let { RideHudFormat.duration(context, it) }
         }
-        RiderPin(rider.shownPlace ?: return@mapNotNull null, marks[rider.number] ?: return@mapNotNull null, isOld, age)
+        RiderPin(rider.number, rider.shownPlace?.let { rider.ahead ?: it } ?: return@mapNotNull null, marks[rider.number] ?: return@mapNotNull null, isOld, age)
     }
 }
 

@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">स्मूद</string>
     <string name="dim_map_motion_10ps">प्रति सेकंड 10 बार</string>
     <string name="dim_map_motion_1ps">प्रति सेकंड 1 बार</string>
+    <string name="position_rate_2s">2 सेकंड</string>
+    <string name="position_rate_5s">5 सेकंड</string>
+    <string name="position_rate_10s">10 सेकंड</string>
 
     <string name="sync_scope_saved_pins_routes">सहेजे गए पिन और रूट</string>
     <string name="sync_scope_themes_layers">कस्टम थीम और नक्शा परतें</string>
@@ -193,6 +196,8 @@
     <string name="settings_battery_saver_layout_label">धीमा लेआउट</string>
     <string name="settings_dim_map_motion_label">मोड़ों के बीच नक्शे की हलचल</string>
     <string name="settings_dim_map_motion_note">कम अपडेट से बैटरी बचती है। मोड़ के पास नक्शा हमेशा स्मूद चलता है।</string>
+    <string name="settings_position_rate_title">आपकी जगह कितनी बार भेजी जाए</string>
+    <string name="settings_position_rate_note">इससे तय होता है कि दूसरों को आप कितने स्मूद चलते दिखते हैं, न कि वे आपको कैसे दिखते हैं। कम बार भेजने से डेटा और बैटरी बचती है। रुके होने पर यह हर 30 सेकंड में जाती है।</string>
 
     <string name="settings_watch_disconnected">कोई घड़ी कनेक्ट नहीं</string>
     <string name="settings_watch_checking_long">घड़ी की जाँच हो रही है\u2026</string>

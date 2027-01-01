@@ -918,6 +918,7 @@ fun RideHudApp(
                                 onBatterySaverDelay = app::setBatterySaverDelay,
                                 onBatterySaverLayout = app::setBatterySaverLayout,
                                 onDimMapMotion = app::setDimMapMotion,
+                                onPositionRate = app::setPositionRate.takeIf { groupUi.isAvailable },
                                 onHaptics = app::setHaptics,
                                 onMirrorHazards = app::setMirrorHazards,
                                 onWatchFreeRoamMap = { enabled ->

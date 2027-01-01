@@ -82,6 +82,9 @@
     <string name="dim_map_motion_smooth">Smooth</string>
     <string name="dim_map_motion_10ps">10 a second</string>
     <string name="dim_map_motion_1ps">Once a second</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Saved Pins &amp; Routes</string>
     <string name="sync_scope_themes_layers">Custom Themes &amp; Map Layers</string>
@@ -197,6 +200,8 @@
     <string name="settings_battery_saver_layout_label">Dimmed layout</string>
     <string name="settings_dim_map_motion_label">Map movement between turns</string>
     <string name="settings_dim_map_motion_note">Fewer updates use less battery. The map always moves smoothly near a turn.</string>
+    <string name="settings_position_rate_title">How often your position is sent</string>
+    <string name="settings_position_rate_note">Changes how smoothly the others see you move, not how you see them. Less often uses less data and battery. While you stand still, it is every 30 seconds.</string>
 
     <string name="settings_watch_disconnected">No watch connected</string>
     <string name="settings_watch_checking_long">Checking watch\u2026</string>

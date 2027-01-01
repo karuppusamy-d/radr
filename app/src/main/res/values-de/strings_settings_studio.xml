@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">Flüssig</string>
     <string name="dim_map_motion_10ps">10 pro Sekunde</string>
     <string name="dim_map_motion_1ps">1 pro Sekunde</string>
+    <string name="position_rate_2s">2 s</string>
+    <string name="position_rate_5s">5 s</string>
+    <string name="position_rate_10s">10 s</string>
 
     <string name="sync_scope_saved_pins_routes">Gespeicherte Markierungen &amp; Routen</string>
     <string name="sync_scope_themes_layers">Eigene Themes &amp; Kartenebenen</string>
@@ -193,6 +196,8 @@
     <string name="settings_battery_saver_layout_label">Gedimmtes Layout</string>
     <string name="settings_dim_map_motion_label">Kartenbewegung zwischen Abbiegungen</string>
     <string name="settings_dim_map_motion_note">Weniger Aktualisierungen sparen Akku. Vor einer Abbiegung läuft die Karte immer flüssig.</string>
+    <string name="settings_position_rate_title">Wie oft deine Position gesendet wird</string>
+    <string name="settings_position_rate_note">Bestimmt, wie flüssig die anderen dich fahren sehen, nicht wie du sie siehst. Seltener spart Daten und Akku. Im Stand ist es alle 30 Sekunden.</string>
 
     <string name="settings_watch_disconnected">Keine Watch verbunden</string>
     <string name="settings_watch_checking_long">Watch wird geprüft\u2026</string>

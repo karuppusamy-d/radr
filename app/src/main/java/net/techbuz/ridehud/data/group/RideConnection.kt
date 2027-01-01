@@ -171,7 +171,7 @@ internal class RideConnection(
         const val PING_EVERY_MS = 4 * 60_000L
         const val ANSWER_WAIT_MS = 30_000L
 
-        // Even a standing rider sends more often. With the wait for the answer it takes at most 2 minutes to notice a dead connection, before anybody counts as lost.
-        const val SILENCE_MS = 45_000L
+        // With the wait for the answer it takes at most 70 seconds to notice a dead connection, before anybody counts as lost.
+        const val SILENCE_MS = 20_000L
     }
 }

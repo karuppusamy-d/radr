@@ -414,7 +414,7 @@ fun MapLibreHudView(
     }
     LaunchedEffect(style, savedPins) { style?.let { MapStyleRuntime.setPoints(it, RideHudMapLayers.SOURCE_SAVED_PINS, savedPins) } }
     LaunchedEffect(style, rider) { style?.let { MapStyleRuntime.setRider(it, rider) } }
-    ShowRiderPins(remember(style) { style?.let(::StylePins) }, tokens, density.density, riderPins)
+    ShowRiderPins(remember(style) { style?.let(::StylePins) }, tokens, density.density, glides = !paused && followMotion != DimMapMotion.ONCE_PER_SECOND, riderPins)
     LaunchedEffect(style, outlines) { style?.let { MapStyleRuntime.setRegionOutlines(it, outlines) } }
 
     val insets = with(density) {

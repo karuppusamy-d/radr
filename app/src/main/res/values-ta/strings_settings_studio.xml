@@ -78,6 +78,9 @@
     <string name="dim_map_motion_smooth">மென்மையானது</string>
     <string name="dim_map_motion_10ps">நொடிக்கு 10 முறை</string>
     <string name="dim_map_motion_1ps">நொடிக்கு ஒருமுறை</string>
+    <string name="position_rate_2s">2 வி</string>
+    <string name="position_rate_5s">5 வி</string>
+    <string name="position_rate_10s">10 வி</string>
 
     <string name="sync_scope_saved_pins_routes">சேமித்த பின்கள் &amp; வழித்தடங்கள்</string>
     <string name="sync_scope_themes_layers">தனிப்பயன் தீம்கள் &amp; வரைபட அடுக்குகள்</string>
@@ -193,6 +196,8 @@
     <string name="settings_battery_saver_layout_label">மங்கிய தளவமைப்பு</string>
     <string name="settings_dim_map_motion_label">திருப்பங்களுக்கு இடையே வரைபட இயக்கம்</string>
     <string name="settings_dim_map_motion_note">குறைவான புதுப்பிப்புகள் குறைந்த பேட்டரியையே பயன்படுத்தும். திருப்பம் அருகில் வரைபடம் எப்போதும் மென்மையாக நகரும்.</string>
+    <string name="settings_position_rate_title">உங்கள் இருப்பிடம் எவ்வளவு அடிக்கடி அனுப்பப்படும்</string>
+    <string name="settings_position_rate_note">மற்றவர்களுக்கு நீங்கள் எவ்வளவு சீராக நகர்வதாகத் தெரியும் என்பதை இது மாற்றும்; அவர்கள் உங்களுக்குத் தெரியும் விதத்தை மாற்றாது. குறைவாக அனுப்பினால் டேட்டாவும் பேட்டரியும் மிச்சமாகும். நீங்கள் நிற்கும்போது 30 வினாடிக்கு ஒருமுறை அனுப்பப்படும்.</string>
 
     <string name="settings_watch_disconnected">வாட்ச் இணைக்கப்படவில்லை</string>
     <string name="settings_watch_checking_long">வாட்சைச் சரிபார்க்கிறது\u2026</string>
