@@ -63,6 +63,8 @@ CodeQL default setup scans the code separately on every push and pull request. I
 
 Dependabot opens one grouped pull request per ecosystem each week (GitHub Actions, Gradle, npm), skipping releases younger than a week, and a security update whenever an alert has a fix. Both target the default branch, `development`, and ship with the next release; if a vulnerability cannot wait, ship its update as a [hotfix](#hotfixes) with a `security` note.
 
+Dependabot ignores `org.robolectric:android-all-instrumented`. Robolectric looks up one exact version of it per Android SDK, so when you update Robolectric, set `robolectricAndroid32` and `robolectricAndroidAll` in `gradle/libs.versions.toml` to the versions listed in its `DefaultSdkProvider`.
+
 ## Cutting a release candidate
 
 A candidate is only a tag on a commit that belongs to no branch. The branch keeps its version, its CHANGELOG and every pending note, so a candidate needs no cleanup.

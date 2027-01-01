@@ -23,5 +23,8 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.9"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }
