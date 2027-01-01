@@ -56,6 +56,13 @@ class PlaceAheadTest {
     }
 
     @Test
+    fun `a guess stays on the earth`() {
+        for (edge in listOf(GeoPoint(90.0, 0.0), GeoPoint(-90.0, 0.0), GeoPoint(10.0, 180.0))) {
+            assertNull(rider(0, 0, 0, heading = 80.0, isOnRoute = false).copy(point = edge).ahead(2_000, line))
+        }
+    }
+
+    @Test
     fun `away from the line, or on another version of it, straight on`() {
         assertNear(40, 500, rider(0, 500, 300, heading = 90.0, isOnRoute = false).ahead(2_000, line))
         assertNear(0, 540, rider(0, 500, 500).ahead(2_000, null))

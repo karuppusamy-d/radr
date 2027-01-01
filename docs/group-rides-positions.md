@@ -32,7 +32,7 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 
 - Records come and go as binary messages, and the hello has the newest of each rider. One that does not open is skipped, and the connection stays.
 - **Nothing is kept to be sent later.** `RecordLine.send` writes at once or answers false. It answers false without a network, and from a "ping" until anything is heard. The next record is made when it can be sent. What was written before the "ping" is out of the app's hands, see [Known limits](#known-limits).
-- A dead connection is noticed after at most 70 seconds, before the 3 minutes after which a rider counts as lost.
+- A dead connection is noticed after at most 80 seconds, before the 3 minutes after which a rider counts as lost.
 
 ## Sending
 
@@ -139,6 +139,11 @@ The map shows the others while the directions of the group ride run, and on the 
 - **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
 - **A pin is where its rider should be by now.** [`PlaceAhead`](../app/src/main/java/net/techbuz/ridehud/data/group/PlaceAhead.kt) goes on from the last position with its speed, along the shared line or straight on away from it, and the pin takes a second to glide there. This is a guess, so only the pins use it. The list, the gaps and the last known place stay with what was heard.
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
+- **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
+- **The dim view and the locked view have no pins.**
+
+The guess of where a rider should be has these limits:
+
 | The guess | Why |
 |---|---|
 | At most 4 seconds from the last fix on the line, and 2.5 away from it | Nobody knows more about a bend, a junction or a traffic light. Somebody who sends every 10 seconds therefore waits on the map in between. |
@@ -148,9 +153,6 @@ The map shows the others while the directions of the group ride run, and on the 
 | None for somebody who stands, has no GPS, has arrived or was not heard for 45 seconds, and away from the line none below 10 km/h | The last position is all there is |
 | Its age counts from when it came, or by the server's time when that says over 2 seconds more | A phone knows the server's time only roughly. What waited in a dead connection is still old when it comes. |
 | A way of more than 300 m is a jump | Nobody saw them ride it |
-
-- **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
-- **The dim view and the locked view have no pins.**
 
 ## The sign that this phone shares
 
@@ -182,7 +184,7 @@ A rider who shares nothing has the same notification, location requests and dire
 
 - **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
 - **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none. The [sign](#the-sign-that-this-phone-shares) and the rider list say that sharing is on in both cases.
-- **A dead connection is noticed after up to 70 seconds.** Until then the notification still says "Sharing location with 5 riders". Up to about 35 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
+- **A dead connection is noticed after up to 80 seconds.** Until then the notification still says "Sharing location with 5 riders". Up to about 30 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
 - **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
 - **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
 - **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.

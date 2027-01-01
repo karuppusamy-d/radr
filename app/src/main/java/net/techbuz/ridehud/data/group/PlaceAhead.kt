@@ -1,5 +1,6 @@
 package net.techbuz.ridehud.data.group
 
+import net.techbuz.ridehud.data.group.RiderPosition.Companion.isOnEarth
 import net.techbuz.ridehud.data.navigation.RouteLine
 import net.techbuz.ridehud.domain.group.GroupRideRules
 import net.techbuz.ridehud.domain.navigation.GeoPoint
@@ -15,7 +16,8 @@ internal fun RiderPosition.ahead(ageMs: Long, line: RouteLine?): GeoPoint? {
     if (speedKmh < GroupRideRules.AHEAD_OFF_LINE_KMH) return null
     val meters = metersIn(ageMs, GroupRideRules.AHEAD_OFF_LINE_MS)
     val course = Math.toRadians(headingDegrees)
-    return point.moved(north = cos(course) * meters, east = sin(course) * meters)
+    // A degree of longitude is next to nothing at a pole, and the position comes from another phone.
+    return point.moved(north = cos(course) * meters, east = sin(course) * meters).takeIf { it.isOnEarth() }
 }
 
 private fun RiderPosition.alongLine(ageMs: Long, line: RouteLine): GeoPoint? {
