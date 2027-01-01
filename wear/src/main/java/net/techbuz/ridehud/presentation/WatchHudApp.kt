@@ -363,6 +363,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
         if (slice.isEmpty) 0f else Math.toDegrees(atan2((slice.xs[1] - slice.xs[0]).toDouble(), (slice.ys[1] - slice.ys[0]).toDouble())).toFloat()
     }
     val animator = rememberPoseAnimator(scene, RiderPosition(lat, lon, heading), isAmbient)
+    val riders = rememberRiderGlide(if (isAmbient) emptyList() else state.riders)
 
     val context = LocalContext.current
     val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
@@ -385,6 +386,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             dimmed = isDimmed(state),
             isRound = isRound,
             modifier = Modifier.fillMaxSize(),
+            riders = { riders.current.map { it.inScene(scene, state.ridersInColors) } },
         )
         if (!isAmbient) {
             if (progress != null && state.freshness == FreshnessState.LIVE) {

@@ -11,6 +11,7 @@ import com.google.android.gms.wearable.Wearable
 import net.techbuz.ridehud.core.protocol.CommandAckPayload
 import net.techbuz.ridehud.core.protocol.CorridorPayload
 import net.techbuz.ridehud.core.protocol.NavTickPayload
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
 import net.techbuz.ridehud.core.protocol.SettingsPayload
@@ -250,8 +251,16 @@ class WearablePhoneSidecarTransport(
         scope = transportScope,
         resolveNode = { nodeCache.getIfFresh() ?: resolvePreferredWatchNodeId(NAV_DISCOVERY_TIMEOUT_MS) },
         invalidateNode = { nodeCache.invalidate(it) },
-        submitSend = ::submitNavMessage,
+        submitSend = { nodeId, tick -> submitMessage(nodeId, SidecarPaths.NAV, SidecarJson.encodeToBytes(tick)) },
         onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.NAV}", it) },
+    )
+    private val ridersDispatcher = LatestNavTickDispatcher<RidersPayload>(
+        scope = transportScope,
+        // The tick just before has looked for the watch. Without one there is nobody to send to.
+        resolveNode = { nodeCache.getIfFresh() },
+        invalidateNode = { nodeCache.invalidate(it) },
+        submitSend = { nodeId, riders -> submitMessage(nodeId, SidecarPaths.RIDERS, SidecarJson.encodeToBytes(riders)) },
+        onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.RIDERS}", it) },
     )
     private val watchCapabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
         if (info.name != SidecarCapabilities.WATCH) return@OnCapabilityChangedListener
@@ -306,10 +315,11 @@ class WearablePhoneSidecarTransport(
         navTickDispatcher.enqueue(payload)
     }
 
-    private fun submitNavMessage(nodeId: String, payload: NavTickPayload): InFlightSend {
-        val bytes = SidecarJson.encodeToBytes(payload)
+    override fun sendRiders(payload: RidersPayload) = ridersDispatcher.enqueue(payload)
+
+    private fun submitMessage(nodeId: String, path: String, bytes: ByteArray): InFlightSend {
         val completion = CompletableDeferred<Result<Unit>>()
-        messageClient.sendMessage(nodeId, SidecarPaths.NAV, bytes).addOnCompleteListener { task ->
+        messageClient.sendMessage(nodeId, path, bytes).addOnCompleteListener { task ->
             completion.complete(
                 if (task.isSuccessful) {
                     Result.success(Unit)

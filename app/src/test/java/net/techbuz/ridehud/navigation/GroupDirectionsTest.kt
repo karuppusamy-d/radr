@@ -1,12 +1,14 @@
 package net.techbuz.ridehud.navigation
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import net.techbuz.ridehud.data.group.GroupRideState
 import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.RideEnding
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RideParty
 import net.techbuz.ridehud.data.group.isDone
+import net.techbuz.ridehud.data.group.positionAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,5 +136,28 @@ class GroupDirectionsTest {
         joel.rides.leave()
         party.settle()
         assertNull(directions.plan(routeId))
+    }
+
+    @Test
+    fun `the others are those of this ride`() = runTest {
+        val party = RideParty(this, folder.root)
+        val nila = party.phone("Nila").apply { agreesToPositions = true }
+        val joel = party.phone("Joel").apply { agreesToPositions = true }
+        nila.lead()
+        nila.letIn(joel)
+        nila.rides.start().isDone()
+        party.settle()
+        val routeId = joel.routeId
+        nila.rides.positions.begin(routeId)
+        nila.rides.reportStarted()
+        party.later(2_000)
+        assertTrue(nila.rides.positions.send(positionAt(500)))
+        party.settle()
+        val directions = GroupRideDirections(joel.rides, backgroundScope)
+        assertEquals(listOf("N"), directions.riders(routeId).first { it.isNotEmpty() }.map { it.mark })
+        assertEquals(emptyList<String>(), directions.riders("group-9-other").first().map { it.mark })
+        joel.rides.leave()
+        party.settle()
+        assertEquals(emptyList<String>(), directions.riders(routeId).first().map { it.mark })
     }
 }

@@ -122,17 +122,20 @@ internal fun List<GroupRider>.marks(): Map<Int, String> {
 internal fun String.initial(): String? = trim().takeIf { it.isNotEmpty() }?.let { it.substring(0, it.offsetByCodePoints(0, 1)).uppercase() }
 
 // How old a place is stands on the pin as soon as it is a minute, also for a phone that is heard but has no GPS.
-internal fun GroupRideState.InRide.pins(live: GroupLive?, context: Context): List<RiderPin> {
+internal fun GroupRideState.InRide.pins(live: GroupLive?, context: Context): List<RiderPin> = pins(live) { rider ->
+    val placeAt = rider.placeAtMs
+    when {
+        rider.freshness == Freshness.LOST_CONTACT && placeAt != null -> RideHudFormat.clock(context, placeAt)
+        rider.freshness != Freshness.LIVE -> RideHudFormat.duration(context, atLeastOne(rider.placeMinutesAgo))
+        else -> rider.placeMinutesAgo?.takeIf { it > 0 }?.let { RideHudFormat.duration(context, it) }
+    }
+}
+
+internal fun GroupRideState.InRide.pins(live: GroupLive?, age: (LiveRider) -> String? = { null }): List<RiderPin> {
     val marks = riders.marks()
     return live?.riders.orEmpty().mapNotNull { rider ->
-        val isOld = rider.freshness != Freshness.LIVE
-        val placeAt = rider.placeAtMs
-        val age = when {
-            rider.freshness == Freshness.LOST_CONTACT && placeAt != null -> RideHudFormat.clock(context, placeAt)
-            isOld -> RideHudFormat.duration(context, atLeastOne(rider.placeMinutesAgo))
-            else -> rider.placeMinutesAgo?.takeIf { it > 0 }?.let { RideHudFormat.duration(context, it) }
-        }
-        RiderPin(rider.number, rider.shownPlace?.let { rider.ahead ?: it } ?: return@mapNotNull null, marks[rider.number] ?: return@mapNotNull null, isOld, age, rider.heading)
+        val place = rider.shownPlace?.let { rider.ahead ?: it } ?: return@mapNotNull null
+        RiderPin(rider.number, place, marks[rider.number] ?: return@mapNotNull null, isOld = rider.freshness != Freshness.LIVE, age(rider), rider.heading)
     }
 }
 

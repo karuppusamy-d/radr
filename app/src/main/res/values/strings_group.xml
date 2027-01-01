@@ -279,7 +279,7 @@
     <string name="group_live_consent_time">Only while you ride with the group</string>
     <string name="group_live_consent_time_body">Sharing starts when you tap Start riding. It ends shortly after you arrive, once you have stopped, or when you leave or the ride ends, at most 12 hours after its start. A ride is deleted when it ends.</string>
     <string name="group_live_consent_server">RideHud cannot read your position</string>
-    <string name="group_live_consent_server_body">It is encrypted on your phone and opened on the phones of the riders in this ride. The server cannot read it, nor the names, the ride name or the route. It knows which accounts are in the ride, when they start, check in and arrive, and when a phone sends its position. It keeps only the newest one of each rider, still encrypted. The server keeps no track. On the maps of the others you appear with your initial, also above the lock screen of their phones.</string>
+    <string name="group_live_consent_server_body">It is encrypted on your phone and opened on the phones of the riders in this ride. The server cannot read it, nor the names, the ride name or the route. It knows which accounts are in the ride, when they start, check in and arrive, and when a phone sends its position. It keeps only the newest one of each rider, still encrypted. The server keeps no track. On the maps of the others you appear with your initial, also on their watches and above the lock screen of their phones.</string>
     <string name="group_live_ahead">%1$s ahead</string>
     <string name="group_live_behind">%1$s behind</string>
     <string name="group_live_beside">Next to you</string>

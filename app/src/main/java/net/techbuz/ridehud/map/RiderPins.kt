@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import net.techbuz.ridehud.core.hud.RiderColors
 import net.techbuz.ridehud.core.protocol.SidecarColors
 import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.data.navigation.ReplayNavigationEngine.Companion.haversineMeters
@@ -171,15 +172,13 @@ internal object RiderPinBitmaps {
 
     // Drawn here like the letters of the stops, because a rider's own basemap may bring no font.
     fun image(pin: RiderPin, look: RiderLook): String =
-        "${RideHudMapLayers.IMAGE_RIDER_PIN_PREFIX}${if (pin.isOld) "old" else "live"}-${if (look == RiderLook.COLORS) colorOf(pin.rider) else 0}-${pin.mark}-${pin.age.orEmpty()}"
+        "${RideHudMapLayers.IMAGE_RIDER_PIN_PREFIX}${if (pin.isOld) "old" else "live"}-${if (look == RiderLook.COLORS) RiderColors.indexOf(pin.rider) else 0}-${pin.mark}-${pin.age.orEmpty()}"
 
     fun placeDp(look: RiderLook): Float = if (look == RiderLook.PIN) PLACE_DP else halfDp(look)
 
     private fun halfDp(look: RiderLook) = if (look == RiderLook.DOT) DOT_HALF_DP else RADIUS_DP + RIM_DP
 
     private fun radiusDp(look: RiderLook) = if (look == RiderLook.DOT) DOT_RADIUS_DP else RADIUS_DP
-
-    private fun colorOf(rider: Int) = rider.mod(RIDER_COLORS.size)
 
     fun colors(pin: RiderPin, style: RiderPinStyle, tokens: ThemeTokens): PinColors {
         // The theme of the dim view is dim already.
@@ -189,9 +188,8 @@ internal object RiderPinBitmaps {
             pin.isOld -> inkOn(tokens.background).let { of(tokens.background, it, rim = it) }
             // The rim of a live pin sets it off from a light map.
             style.look == RiderLook.PIN -> of(tokens.hudAccent, inkOn(tokens.hudAccent), rim = MapTokenPaint.MARKER_STROKE)
-            style.look == RiderLook.COLORS -> of(dimmed(RIDER_COLORS[colorOf(pin.rider)], style.brightness), WHITE, rim = WHITE)
-            // Not from the theme, or it would vanish on a route of the same colour.
-            else -> of(dimmed(DISC, style.brightness), DISC_INK, rim = DISC_RIM)
+            style.look == RiderLook.COLORS -> of(dimmed(RiderColors.EACH[RiderColors.indexOf(pin.rider)], style.brightness), WHITE, rim = WHITE)
+            else -> of(dimmed(RiderColors.DISC, style.brightness), RiderColors.INK, rim = RiderColors.RIM)
         }
     }
 
@@ -221,7 +219,7 @@ internal object RiderPinBitmaps {
             lineTo(middle - out, middle - up)
             close()
         }
-        Canvas(bitmap).drawPath(tip, fillPaint(dimmed(DISC_RIM, style.brightness)))
+        Canvas(bitmap).drawPath(tip, fillPaint(dimmed(RiderColors.RIM, style.brightness)))
         return bitmap
     }
 
@@ -295,15 +293,8 @@ internal object RiderPinBitmaps {
         strokeWidth = width
     }
 
-    private const val DISC = "#255430"
-    private const val DISC_RIM = "#8CE6A0"
-    private const val DISC_INK = "#DDF7E3"
-
     // From the middle of a disc to the end of its tip.
     private const val HEADING_DP = 25f
-
-    // Dark enough for a white initial, and neither red nor amber, which mean a warning.
-    val RIDER_COLORS = listOf("#2F6FED", "#8E44EC", "#0B7F7F", "#C2338B", "#5E7A12", "#8A5A3B", "#2B3A8C", "#5A6775")
 
     // As WCAG asks for text.
     private const val READABLE = 4.5

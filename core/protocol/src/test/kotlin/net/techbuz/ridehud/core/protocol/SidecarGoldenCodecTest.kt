@@ -149,4 +149,21 @@ class SidecarGoldenCodecTest {
         val truncated = SidecarJson.truncateRoadName(longName)!!
         assertEquals(SidecarConstants.MAX_ROAD_NAME_CHARS, truncated.length)
     }
+
+    @Test
+    fun ridersOfAGroupStaySmallAndNeverPrintAPlace() {
+        val golden = """{"v":1,"sid":"s-1","seq":7,"col":false,"r":[{"n":3,"lat":13.058012,"lon":80.254031,"m":"J","hdg":90,"old":false},{"n":4,"lat":13.0581,"lon":80.2541,"old":true}]}"""
+        val riders = RidersPayload(
+            sessionId = "s-1",
+            sequenceNumber = 7,
+            riders = listOf(WatchRider(3, 13.058012, 80.254031, mark = "J", headingDeg = 90), WatchRider(4, 13.0581, 80.2541, isOld = true)),
+        )
+        assertEquals(golden, SidecarJson.encodeToString(riders))
+        assertEquals(riders, SidecarJson.decodeFromString<RidersPayload>(golden))
+        assertFalse("$riders ${riders.riders}".contains("13."))
+        // A newer phone may say more.
+        assertEquals(1, SidecarJson.decodeFromString<RidersPayload>("""{"sid":"s","seq":1,"new":1,"r":[{"n":1,"lat":1.0,"lon":2.0,"x":"y"}]}""").riders.size)
+        val full = riders.copy(riders = List(19) { riders.riders[0].copy(number = it) })
+        assertTrue(SidecarJson.encodeToBytes(full).size < 2_000)
+    }
 }

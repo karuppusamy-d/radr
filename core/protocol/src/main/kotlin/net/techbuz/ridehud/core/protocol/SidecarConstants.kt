@@ -16,6 +16,10 @@ object SidecarConstants {
     const val DELAYED_THRESHOLD_MS: Long = 7_000L
     const val CLEAR_GUIDANCE_THRESHOLD_MS: Long = 15_000L
 
+    // The phone repeats the other riders with each heartbeat, so two missing in a row say that they are not where they were.
+    const val RIDERS_OLD_MS: Long = 4_000L
+    const val RIDERS_GONE_MS: Long = 7_000L
+
     // Corridor geometry is refreshed after the rider moves this far from the last corridor origin.
     const val CORRIDOR_RADIUS_M: Int = 700
     const val CORRIDOR_REFRESH_DISTANCE_M: Int = 250
@@ -37,6 +41,7 @@ object SidecarPaths {
 
     // Ephemeral live ticks and commands sent over MessageClient.
     const val NAV: String = "/ridehud/v1/nav"
+    const val RIDERS: String = "/ridehud/v1/riders"
     const val CMD: String = "/ridehud/v1/cmd"
     const val ACK: String = "/ridehud/v1/ack"
     const val SYNC: String = "/ridehud/v1/sync"

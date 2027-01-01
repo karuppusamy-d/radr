@@ -59,4 +59,4 @@ internal fun rememberPoseAnimator(scene: RadarScene, target: RiderPosition, isAm
     return animator
 }
 
-private const val POSE_SLIDE_MS = 450
+internal const val POSE_SLIDE_MS = 450

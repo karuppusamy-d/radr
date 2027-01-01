@@ -12,6 +12,7 @@ import net.techbuz.ridehud.core.protocol.ManeuverModifier
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
@@ -25,6 +26,7 @@ import net.techbuz.ridehud.core.protocol.ThemeTokensPayload
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchFreshnessEvaluator
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
+import net.techbuz.ridehud.core.protocol.WatchRider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +82,9 @@ data class WatchHudUiState(
     val legDistanceMeters: Int? = null,
     val route: RadarRoute? = null,
     val corridor: RadarCorridor? = null,
+    // The others in a group ride. Empty as soon as nobody knows where they are.
+    val riders: List<WatchRider> = emptyList(),
+    val ridersInColors: Boolean = false,
 ) {
     val hasRiderPose: Boolean get() = riderLatitude != null && riderLongitude != null
 
@@ -102,6 +107,8 @@ class WatchSidecarStore(
     private var screenModeEditedLocally: Boolean = false
     private var lastNavTickElapsedMs: Long? = null
     private var lastNavTickSessionId: String? = null
+    private var lastRiders: RidersPayload? = null
+    private var lastRidersElapsedMs: Long = 0L
 
     private val _uiState = MutableStateFlow(WatchHudUiState())
     val uiState: StateFlow<WatchHudUiState> = _uiState.asStateFlow()
@@ -398,6 +405,26 @@ class WatchSidecarStore(
         )
     }
 
+    // Riders of another session are of no use: the phone sends them again with its next tick.
+    @Synchronized
+    fun onRiders(payload: RidersPayload) {
+        val current = _uiState.value
+        if (payload.sessionId != current.activeSessionId || !current.sessionState.isActiveSession()) return
+        if (lastRiders?.let { it.sessionId == payload.sessionId && payload.sequenceNumber <= it.sequenceNumber } == true) return
+        lastRiders = payload
+        lastRidersElapsedMs = monotonicClockMs()
+        showRidersLocked(lastRidersElapsedMs)
+    }
+
+    // By itself and not with the phone's state, because messages with riders can stop while ticks still come.
+    private fun showRidersLocked(nowMs: Long) {
+        val current = _uiState.value
+        val ageMs = nowMs - lastRidersElapsedMs
+        val last = lastRiders?.takeIf { it.sessionId == current.activeSessionId && current.sessionState.isActiveSession() && ageMs <= SidecarConstants.RIDERS_GONE_MS }
+        val riders = last?.riders.orEmpty().let { all -> if (ageMs > SidecarConstants.RIDERS_OLD_MS) all.map { it.copy(isOld = true, headingDeg = null) } else all }
+        _uiState.value = current.copy(riders = riders, ridersInColors = last?.inColors == true)
+    }
+
     @Synchronized
     fun onSyncSnapshot(snapshot: SyncSnapshotPayload): HapticCueStage? {
         _uiState.value = _uiState.value.copy(isPhoneReachable = true)
@@ -471,6 +498,7 @@ class WatchSidecarStore(
                 dimGuidance = eval.dimGuidance,
                 clearGuidance = eval.clearGuidance,
             )
+            showRidersLocked(nowElapsedRealtimeMs)
         }
 
     // The countdown runs ahead when a position arrives late, so wait for the rider to catch up instead of counting up again.

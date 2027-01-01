@@ -13,6 +13,7 @@ import net.techbuz.ridehud.core.protocol.FreshnessState
 import net.techbuz.ridehud.core.protocol.HapticCueStage
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
 import net.techbuz.ridehud.core.protocol.SettingsPayload
@@ -338,6 +339,11 @@ object WatchSidecarRuntime {
                 if (shouldRequestSync) requestRecoverySync(context)
                 syncWatchServiceLifecycle(context, shouldRun)
             }.onFailure { Log.w(TAG, "Invalid nav tick", it) }
+
+            SidecarPaths.RIDERS -> runCatching {
+                store.onRiders(SidecarJson.decodeFromBytes<RidersPayload>(data))
+                // Without the error, which quotes what it could not read.
+            }.onFailure { Log.w(TAG, "Invalid riders") }
 
             SidecarPaths.SYNC -> runCatching {
                 val snapshot = SidecarJson.decodeFromBytes<SyncSnapshotPayload>(data)
