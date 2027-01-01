@@ -17,6 +17,7 @@ Do **not** stream 1 Hz navigation updates over `DataClient`. `DataClient` persis
 | `/ridehud/v1/corridor` | `DataClient` (`setUrgent()`) | Phone -> Watch | Session start, then each time the rider moves 250 m from the last corridor origin | Nearby roads, water, buildings and hazards in origin-relative meters (section 4.4) so `:wear` never decodes map tiles |
 | `/ridehud/v1/theme_tokens` | `DataClient` (`setUrgent()`) | Phone -> Watch | Theme Studio change (debounced 260 ms) or forced resync | Active theme key, its 12 per-layer tokens, and every built-in plus saved custom theme (section 4.5) |
 | `/ridehud/v1/nav` | `MessageClient` | Phone -> Watch | Adaptive during `NAVIGATING` or `FREE_ROAM`: up to 1 Hz on change, plus mandatory 2-3s heartbeat when unchanged | Ephemeral, self-contained live maneuver + progress tick (or pose + speed tick in `FREE_ROAM`) sent to the watch node discovered via `CapabilityClient` |
+| `/ridehud/v1/riders` | `MessageClient` | Phone -> Watch | Right after each `/ridehud/v1/nav` tick, only during the directions of a group ride with live positions | The other riders for the radar (section 4.6). Never a data item, so that no place is stored |
 | `/ridehud/v1/cmd` | `MessageClient` | Watch -> Phone | User tap on watch | Idempotent commands (`SET_THEME`, `STOP_NAV`, `REQUEST_SYNC`, `SET_HUD_STYLE`, `SET_PREFS`) |
 | `/ridehud/v1/ack` | `MessageClient` | Phone -> Watch | Immediately after handling `/ridehud/v1/cmd` | Acknowledges `commandId` with `accepted` / `reason` |
 | `/ridehud/v1/sync` | `MessageClient` | Phone -> Watch | Response to `REQUEST_SYNC` | Full current session + maneuver snapshot, plus the latest `tokens` and `corridor` when known |
@@ -163,6 +164,24 @@ The phone reads the active `.pmtiles` region (Protomaps v4 vector tiles), clips 
 - Built-in keys: `DUSK_SLATE` (Dusk Slate), `PHOSPHOR` (Phosphor, the default), `VOLTAGE` (Voltage), `SYNTHWAVE` (Synthwave), `WIREFRAME` (Wireframe), `PIT_LANE` (Pit Lane), `LAPIS` (Lapis), `DEEP_SWEEP` (Deep Sweep), `WET_ASPHALT` (Wet Asphalt), `MOONLESS` (Moonless). Keys equal the `ThemeId` enum names, so older peers that only understand `theme` on ticks and settings still render a matching built-in. Peers decode unrecognized wire keys as `UNKNOWN`. Saved keys outside the catalog fall back to `PHOSPHOR`. Update the phone and watch together to keep their catalogs in sync. Phone-first map themes (`ATLAS_DAY`, `ATLAS_NIGHT`) also exist in `ThemeCatalog.PHONE_BUILT_IN` for the independent phone map renderer while `ThemeCatalog.BUILT_IN` preserves the 10 OLED watch themes.
 - Custom keys: Saved custom themes use `CUSTOM_<SLUG>` (rider name upper-cased, non-alphanumerics folded to `_`, at most 24 characters, for example `CUSTOM_DUSK_RUN`); colours an older phone app edited without saving use the key `CUSTOM`, and a name whose slug is taken or empty gets a number. Both map to `ThemeId.CUSTOM` on ticks and settings, so a peer without theme tokens keeps its current colors.
 - The watch shows `themes` in its theme switcher and sends `SET_THEME` with `tid`; the phone applies it and republishes this path. The watch keeps its theme until that answer arrives.
+
+### 4.6 Riders of a group (`/ridehud/v1/riders`)
+
+```json
+{
+  "v": 1,
+  "sid": "session-uuid",
+  "seq": 7,
+  "col": false,
+  "r": [{ "n": 3, "lat": 13.058012, "lon": 80.254031, "m": "J", "hdg": 90, "old": false }]
+}
+```
+
+- `sid`, `seq`: The session of the ticks, and a count of its own. The watch ignores another session and a `seq` that is not higher than the last one. After a lost message the next tick brings everybody again, so `REQUEST_SYNC` does not carry them.
+- `r`: All the others with a known place, at most 19. An empty list takes them off the watch, and is sent once.
+- `n`: The number of the rider in the ride, which tells them apart. `m`: An initial, never a name; absent for a dot. `hdg`: Only when the rider chose the look with a direction. `old`: The place is old. `col`: One color for each rider, by `n`.
+- The watch draws everybody as old after 4 seconds without a message (`RIDERS_OLD_MS`) and removes them after 7 (`RIDERS_GONE_MS`), also while ticks still come.
+- Neither side writes a place to a log: the payloads print only their name, and the watch leaves out the error of a message that it cannot read.
 
 ## 5. Heartbeat, Freshness, and Failure State Machine
 

@@ -260,6 +260,8 @@ To measure in phase 4: range front to back between moving bikes with phones in p
 
 ## Watch
 
+The other riders are on the radar of the watch ([as built](group-rides-positions.md#on-the-watch)). The line below is not built yet.
+
 - `NavTickPayload` gets one optional field, `grp`: kind, short name, metres or time, and an alert number. Old watches ignore it (`ignoreUnknownKeys`), and old phones do not send it. It needs no new path, and it goes stale with the tick that carries it.
 - The watch builds the text in its own language. The kind uses `SafeEnumSerializer`, so an unknown kind shows nothing.
 - Leader and sweep only, and only "fell behind" and "lost contact". The line replaces speed and arrival at the bottom for 10 s, then goes. It is hidden while a turn is inside `TurnLead`, off route, or when GPS or the phone is lost.

@@ -166,6 +166,20 @@ The guess of where a rider should be has these limits:
 | Its age counts from when it came, or by the server's time when that says over 2 seconds more | A phone knows the server's time only roughly. What waited in a dead connection is still old when it comes. |
 | A way of more than 300 m is a jump | Nobody saw them ride it |
 
+## On the watch
+
+The radar of a connected watch shows the others while the directions of the group ride run. [`WatchRiderSender`](../app/src/main/java/net/techbuz/ridehud/navigation/WatchRiderSender.kt) sends them, and [`RadarRiders`](../core/hud/src/main/java/net/techbuz/ridehud/core/hud/RadarRiders.kt) draws them.
+
+- **The same riders as on the map**, from the same `pins`: the initial, whether the place is old, and where the rider should be by now. No names and no ages go to the watch.
+- **With each tick, right after it**, so the radio wakes once for both: about once a second while riding and every 2.5 seconds while standing. All of them go each time, also when nobody has moved.
+- **Only as a message**, never as a data item, because those are stored on both devices. See [the protocol](specs/sidecar-protocol.md#46-riders-of-a-group-ridehudv1riders).
+- **Nobody stays by mistake.** When this rider leaves, ends the ride or takes the precise location away, the phone says that there is nobody. In case that gets lost, the watch draws everybody as old after 4 seconds without a message and removes them after 7.
+- **The look is the one of the phone**, with one change: Pin is a disc on the road too, because a small screen has no room beside it. An old place is a dashed outline without its age.
+- **The edge shows who is not in the picture**, with a small tip that points to them: only the nearest one ahead and the nearest one behind, or it would be full of discs. Somebody whose place is under the words of the next turn or the speed counts as outside. A live rider comes before one with an old place. There is no distance, because a rider is never told that they are behind.
+- **Riders slide for as long as the map does**, so the screen is not drawn more often than without them.
+- **Not in always-on**, where Wear OS may draw only once a minute, and not in Turn-Only, which has no map.
+- A watch with an older version does not know the message and shows nobody.
+
 ## The sign that this phone shares
 
 A round sign with a pin stands at the start of the line under the turn card, in the dim view, and on the locked phone. It is there for as long as this phone shares, also without the permission for notifications. It is full while the phone is connected and a ring without a connection, so it needs no reading. TalkBack reads the words of the notification for it. It names nobody, so a locked phone may show it.
@@ -202,7 +216,7 @@ A rider who shares nothing has the same notification, location requests and dire
 - **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.
 - **Riders at the same place cover each other's pins**, for example at a regroup stop.
 - **Nothing says that a rider is in the list but shares nothing.** A rider who has not agreed has "No position received yet", like one whose first position has not come.
-- Nothing of this has run on a real phone or against the real server yet, only with made-up positions. The pins were seen on MapLibre in an emulator, over the app's own map style. Over a rider's own style they were not.
+- Nothing of this has run on a real phone or against the real server yet, only with made-up positions. The pins were seen on MapLibre in an emulator, over the app's own map style. On the watch they were only seen in pictures made by a test, not on a real watch.
 
 ## Facts for the privacy policy and the data safety form
 
