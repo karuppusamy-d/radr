@@ -35,7 +35,9 @@ During a [group ride](group-rides-positions.md) the dim view shows one line unde
 - "No signal. Riders as of 4 min ago", or "Not connected. Riders as of 4 min ago"
 - "Regroup at Hill Cafe, 1.9 km", from 2 km before the stop, also in a ride without live positions
 
-Above the lock screen the line is never there, because it can name a place. `BatterySaverRideOverlay` leaves it out when `locked` is true, whatever it is given. While this phone shares its position, a round sign with a pin stands at the top right, also above the lock screen, where the notification says the same. There are no pins of other riders.
+Above the lock screen the line is never there, because it can name a place. `BatterySaverRideOverlay` leaves it out when `locked` is true, whatever it is given. While this phone shares its position, a round sign with a pin stands at the top right, also above the lock screen, where the notification says the same.
+
+The two layouts with a map show the other riders by their initials, dimmed like the rest and [in the look that the rider chose](group-rides-positions.md#the-pins-on-the-map), also above the lock screen. Turn-Only shows nobody.
 
 ## Files
 

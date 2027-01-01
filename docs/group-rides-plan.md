@@ -231,7 +231,7 @@ Cloudflare rather than a self-hosted server: sign-in, attestation, subscription 
 
 - **Voice:** `VoiceGuidanceController.onNavTick` speaks with `QUEUE_FLUSH`, which cuts off whatever is being said. A group sentence is spoken only with no turn inside `TurnLead`, never flushes a turn, and is dropped after 30 s instead of being spoken late. It follows the ride's mute button. Any intercom that plays phone audio carries it.
 - **Notification:** "Sharing location with 5 riders" and a Leave group button on the existing ride notification. No names, as that notification is visible on a locked phone.
-- **Locked ride view and dim view:** the locked view shows no group information. The dim view shows a line only for the first four cases above, and none while the phone is locked, because `LockedRideScreen` uses the same view.
+- **Locked ride view and dim view:** the locked view shows the other riders on the map by their initials, and nothing else about the group. That was added after the first road test, and the consent says it. The dim view shows them too, except in Turn-Only, and a line only for the first four cases above, and none while the phone is locked, because `LockedRideScreen` uses the same view.
 - **Without directions running**, for example in the lobby or without location permission, the app stays connected only while it is open. It catches up when opened.
 - **Reconnecting:** wait 1, 2, 4 and up to 60 s with a random part, and try at once when Android reports a network.
 - **Text** goes through the string resources in all 10 languages, with the long-label rules in [internationalization.md](internationalization.md).
