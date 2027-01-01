@@ -1,0 +1,121 @@
+# Build the Google Play bundles of a release tag. Signing and uploading are still done by hand. Runbook: docs/play-store-release.md.
+name: Play release
+run-name: Play release ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build, such as v0.2.0-rc.1. A final needs this workflow to run on main"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+# The default shell lacks pipefail, so a failed check piped into tee would pass.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  resolve:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      properties: ${{ steps.resolve.outputs.properties }}
+    steps:
+      # Full history and tags: the check compares the tag with the branches it may come from.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag and the build values
+        id: resolve
+        env:
+          TAG: ${{ inputs.tag }}
+          PLAY_STAGING_PROPERTIES: ${{ vars.PLAY_STAGING_PROPERTIES }}
+          PLAY_PRODUCTION_PROPERTIES: ${{ vars.PLAY_PRODUCTION_PROPERTIES }}
+        run: python3 tools/release/play.py resolve --tag "$TAG" --ref "$GITHUB_REF" --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Gradle runs plugin and build-script code, so this job gets no secret and leaves the bundles unsigned.
+  build:
+    name: Build the bundles
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      # The commit that was checked, not the tag name, so nothing can move in between.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      - name: Install the pinned NDK and CMake
+        run: |
+          pin() { grep -E "^$1=" offline-valhalla/native/versions.properties | cut -d= -f2-; }
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$(pin ndkVersion)" "cmake;$(pin cmakeVersion)" < <(yes) > /dev/null
+
+      # The sources and object files are not needed afterwards, and Gradle needs the disk space.
+      - name: Compile Valhalla
+        env:
+          RIDEHUD_VALHALLA_WORK_DIR: ${{ runner.temp }}/valhalla
+        run: |
+          offline-valhalla/native/build-android-deps.sh
+          df -h "$RUNNER_TEMP"
+          rm -rf "$RIDEHUD_VALHALLA_WORK_DIR"
+
+      # In the home folder, because the file in the repository has settings of its own.
+      - name: Set the build values
+        env:
+          PROPERTIES: ${{ needs.resolve.outputs.properties }}
+        run: |
+          mkdir -p ~/.gradle
+          printf '\n%s\n' "$PROPERTIES" >> ~/.gradle/gradle.properties
+
+      - name: Build
+        run: ./gradlew --console=plain --stacktrace -Pridehud.valhalla.native=required :offline-valhalla:checkNative16KbAlignment :app:bundlePlayRelease :wear:bundleRelease
+
+      - name: Collect the bundles
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bundles"
+          phone="$RUNNER_TEMP/bundles/ridehud-phone-$VERSION-unsigned.aab"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "$phone"
+          cp wear/build/outputs/bundle/release/wear-release.aab "$RUNNER_TEMP/bundles/ridehud-watch-$VERSION-unsigned.aab"
+          # Without this library the app still runs, but routes offline only in the basic way.
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -tq "$phone" "base/lib/$abi/libridehud_valhalla.so"
+          done
+          ls -l "$RUNNER_TEMP/bundles"
+
+      - name: Upload the bundles
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundles
+          path: ${{ runner.temp }}/bundles/*.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
