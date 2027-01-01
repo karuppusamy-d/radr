@@ -27,7 +27,7 @@ NAMES = (
     *SWITCHES,
 )
 MAY_BE_EMPTY = ("PLAY_PRO_LIFETIME_IDS",)
-CANDIDATE_FILES = ("version.properties", "CHANGELOG.md", "changelog.d/")
+CANDIDATE_FILES = ("version.properties", "CHANGELOG.md")
 
 
 def version_codes(version: Version) -> tuple[int, int]:
@@ -128,7 +128,7 @@ def cmd_resolve(args: argparse.Namespace) -> None:
     backend = "production" if version.rc is None else "staging"
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(f"version={version}\nsha={sha}\nphone_code={phone}\nwatch_code={watch}\nproperties<<END_OF_PROPERTIES\n")
+            output.write(f"version={version}\nsha={sha}\nproperties<<END_OF_PROPERTIES\n")
             output.writelines(f"{key}={value}\n" for key, value in values.items())
             output.write("END_OF_PROPERTIES\n")
     print(f"### RideHud {version}\n")

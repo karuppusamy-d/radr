@@ -126,7 +126,6 @@ class ResolveTest(RepoCase):
         self.assertIn("phone 200010, watch 200011", self.resolve("v0.2.0-rc.1"))
         output = self.output.read_text()
         self.assertIn(f"sha={sha}\n", output)
-        self.assertIn("phone_code=200010\nwatch_code=200011\n", output)
         self.assertIn(f"properties<<END_OF_PROPERTIES\n{text(STAGING)}END_OF_PROPERTIES\n", output)
 
     def test_a_candidate_with_any_other_change_is_refused(self):
@@ -139,11 +138,29 @@ class ResolveTest(RepoCase):
         self.tag("0.2.0-rc.1")
         self.assertIn("was not cut from development or main", self.resolve("v0.2.0-rc.1", ok=False))
 
+    def test_a_candidate_may_be_cut_from_main(self):
+        self.git("switch", "--quiet", "main")
+        self.git("commit", "--quiet", "--allow-empty", "--message", "fix: only on main")
+        self.git("push", "--quiet")
+        self.tag("0.2.0-rc.1")
+        self.resolve("v0.2.0-rc.1")
+
+    def test_a_merge_cannot_bring_unreviewed_code_into_a_candidate(self):
+        self.git("switch", "--quiet", "--create", "feat/x")
+        self.git("commit", "--quiet", "--allow-empty", "--message", "feat: x")
+        self.git("switch", "--quiet", "development")
+        tree = self.tag("0.2.0-rc.1") + "^{tree}"
+        merge = self.git("commit-tree", tree, "-p", "development", "-p", "feat/x", "-m", "chore(release): publish 0.2.0-rc.1")
+        self.git("tag", "--force", "v0.2.0-rc.1", merge)
+        self.assertIn("was not cut from development or main", self.resolve("v0.2.0-rc.1", ok=False))
+
     def test_only_an_existing_well_formed_tag_with_its_own_version_passes(self):
         self.tag("0.2.0-rc.1", says="0.3.0-rc.1")
         self.assertIn("does not say 0.2.0-rc.1", self.resolve("v0.2.0-rc.1", ok=False))
         self.assertIn("does not exist", self.resolve("v0.2.0-rc.2", ok=False))
-        for bad in ("development", "0.2.0-rc.1", "v0.2.0-rc.01", "v0.2.0 ", "v0.2"):
+        self.git("tag", "v0.2.0-rc.01", "v0.2.0-rc.1")
+        self.assertIn("did you mean v0.2.0-rc.1", self.resolve("v0.2.0-rc.01", ok=False))
+        for bad in ("development", "0.2.0-rc.1", "v0.2.0 ", "v0.2"):
             with self.subTest(tag=bad):
                 self.resolve(bad, ok=False)
 
