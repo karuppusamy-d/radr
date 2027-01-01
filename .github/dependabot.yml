@@ -27,6 +27,9 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    # Robolectric hardcodes one of these jars per Android SDK, so a newer one breaks its offline tests. Update the pins by hand with Robolectric.
+    ignore:
+      - dependency-name: org.robolectric:android-all-instrumented
 
   - package-ecosystem: npm
     directory: /backend/worker

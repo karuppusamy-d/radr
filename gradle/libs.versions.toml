@@ -38,8 +38,9 @@ firebaseAppCheck = "20.1.1"
 tink = "1.24.0"
 zxing = "3.6.0"
 robolectric = "4.18.1"
-robolectricAndroid32 = "17-robolectric-16653203-i7"
-robolectricAndroidAll = "17-robolectric-16653203-i7"
+# The exact SDK 32 and 36 jars the Robolectric version above looks up offline; change them only together with it.
+robolectricAndroid32 = "12.1-robolectric-8229987-i7"
+robolectricAndroidAll = "16-robolectric-13921718-2-i7"
 
 [libraries]
 play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
