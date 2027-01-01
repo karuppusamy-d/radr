@@ -16,7 +16,7 @@ object SidecarConstants {
     const val DELAYED_THRESHOLD_MS: Long = 7_000L
     const val CLEAR_GUIDANCE_THRESHOLD_MS: Long = 15_000L
 
-    // The phone repeats the other riders with each heartbeat, so one lost message changes nothing and two missing in a row say that they are not where they were.
+    // The phone repeats the other riders with each heartbeat, so one lost message changes nothing, also while standing. After two nobody knows where they are.
     const val RIDERS_OLD_MS: Long = 5_500L
     const val RIDERS_GONE_MS: Long = 7_000L
 

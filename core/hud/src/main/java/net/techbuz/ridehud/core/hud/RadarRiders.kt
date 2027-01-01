@@ -32,16 +32,19 @@ data class RadarRider(val x: Float, val y: Float, val mark: String?, val color: 
 // [outDeg] says in which direction a rider outside the picture is, clockwise from the top of the screen. Null for one who is on it.
 internal class PlacedRider(val rider: RadarRider, val x: Float, val y: Float, val outDeg: Float?)
 
+// From the lower end of the words at the top to the upper end of those at the bottom, as parts of the height. For a large watch and no status.
+internal val BETWEEN_WORDS = 0.30f..0.78f
+
 internal object RadarRiderLayout {
     // All of the screen width. A disc on the ring stays between the bar around the edge and the pills.
     const val RING = 0.43f
     const val DISC = 0.042f
     private const val PIP = 0.032f
 
-    // The pills with the next turn and the speed at their widest, and the one with a status below the turn.
-    private val TURN_PILL = Pill(0.12f, 0.30f, 0.37f)
-    private val STATUS_PILL = Pill(0.30f, 0.41f, 0.37f)
-    private val SPEED_PILL = Pill(0.78f, 0.88f, 0.30f)
+    // The words of the next turn and the speed at their widest, and how far they are from the edge.
+    private const val WORDS_EDGE = 0.12f
+    private const val TURN_HALF = 0.37f
+    private const val SPEED_HALF = 0.30f
 
     private class Pill(val top: Float, val bottom: Float, val halfWidth: Float) {
         // [x] counts from the middle of the screen.
@@ -49,8 +52,8 @@ internal object RadarRiderLayout {
     }
 
     // Who is in the picture stands at their place. Of the others only the nearest one ahead and the nearest one behind are at the edge, or it would be full of discs. The last one is drawn on top.
-    fun place(riders: List<RadarRider>, camera: ChaseCamera, pose: RadarPose, isRound: Boolean, hasStatus: Boolean = false): List<PlacedRider> {
-        val pills = listOfNotNull(TURN_PILL, STATUS_PILL.takeIf { hasStatus }, SPEED_PILL)
+    fun place(riders: List<RadarRider>, camera: ChaseCamera, pose: RadarPose, isRound: Boolean, betweenWords: ClosedFloatingPointRange<Float> = BETWEEN_WORDS): List<PlacedRider> {
+        val pills = listOf(Pill(WORDS_EDGE, betweenWords.start, TURN_HALF), Pill(betweenWords.endInclusive, 1f - WORDS_EDGE, SPEED_HALF))
         val out = FloatArray(2)
         val (inside, outside) = riders.sortedWith(compareBy({ !it.isOld }, { -it.metersFrom(pose) })).map { rider ->
             camera.project(rider.x - pose.x, rider.y - pose.y, 0f, out)
@@ -63,7 +66,7 @@ internal object RadarRiderLayout {
     // A disc may be half under a pill. Nobody is between the turn and the top, where the N can be.
     private fun isInPicture(x: Float, y: Float, pills: List<Pill>, isRound: Boolean): Boolean {
         val isOnScreen = if (isRound) hypot(x, y - 0.5f) <= RING else abs(x) <= RING && abs(y - 0.5f) <= RING
-        return isOnScreen && y > TURN_PILL.top && pills.none { it.isNear(x, y, DISC / 2) }
+        return isOnScreen && y > WORDS_EDGE && pills.none { it.isNear(x, y, DISC / 2) }
     }
 
     // On the ring in the direction of the rider, or as near to it as the pills and the N leave room.

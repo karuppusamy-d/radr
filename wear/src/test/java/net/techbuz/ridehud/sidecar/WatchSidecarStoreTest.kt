@@ -970,6 +970,7 @@ class WatchSidecarStoreTest {
         nowMs += 7_001
         store.evaluateFreshness()
         assertEquals(emptyList<String>(), marks())
+        assertEquals("no place is kept", emptyList<WatchRider>(), store.lastRiders?.riders)
         store.onRiders(riders("s-1", 4, "J"))
         assertEquals(listOf("J"), marks())
         store.onRiders(riders("s-1", 5))

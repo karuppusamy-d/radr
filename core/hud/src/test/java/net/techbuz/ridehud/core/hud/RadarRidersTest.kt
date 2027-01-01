@@ -22,8 +22,8 @@ class RadarRidersTest {
         return RadarRider((right * cos(rad) + ahead * sin(rad)).toFloat(), (ahead * cos(rad) - right * sin(rad)).toFloat(), name, isOld = isOld)
     }
 
-    private fun place(style: WatchHudStyle, vararg riders: RadarRider, heading: Float = 0f, isRound: Boolean = true, hasStatus: Boolean = false) =
-        RadarRiderLayout.place(riders.toList(), ChaseCamera.create(size, size, heading, 40, style), RadarPose(0f, 0f, heading), isRound, hasStatus)
+    private fun place(style: WatchHudStyle, vararg riders: RadarRider, heading: Float = 0f, isRound: Boolean = true, betweenWords: ClosedFloatingPointRange<Float> = BETWEEN_WORDS) =
+        RadarRiderLayout.place(riders.toList(), ChaseCamera.create(size, size, heading, 40, style), RadarPose(0f, 0f, heading), isRound, betweenWords)
 
     private fun List<PlacedRider>.of(name: String) = singleOrNull { it.rider.mark == name }
 
@@ -60,17 +60,17 @@ class RadarRidersTest {
     // The words of the next turn are where somebody 150 m ahead would be.
     @Test
     fun nobodyIsUnderTheWords() {
-        for (style in styles) for (isRound in listOf(true, false)) for (hasStatus in listOf(true, false)) for (heading in listOf(0f, 50f, 180f)) for (ahead in -600..600 step 20) for (right in -600..600 step 20) {
-            val placed = place(style, rider("A", right, ahead, heading), heading = heading, isRound = isRound, hasStatus = hasStatus).single()
+        for (style in styles) for (isRound in listOf(true, false)) for (words in listOf(BETWEEN_WORDS, 0.41f..0.78f, 0.54f..0.74f)) for (heading in listOf(0f, 50f, 180f)) for (ahead in -600..600 step 20) for (right in -600..600 step 20) {
+            val placed = place(style, rider("A", right, ahead, heading), heading = heading, isRound = isRound, betweenWords = words).single()
             val (x, y) = placed.x / size to placed.y / size
             val disc = 0.044f
             val dx = abs(x - 0.5f)
-            val what = "$style $isRound $hasStatus $heading $right $ahead at $x $y"
+            val what = "$style $isRound $words $heading $right $ahead at $x $y"
             assertTrue(what, if (isRound) hypot(dx, y - 0.5f) <= 0.5f - disc + 0.001f else maxOf(dx, abs(y - 0.5f)) <= 0.5f - disc + 0.001f)
             // How far into the words the disc reaches, which are at their widest.
             val room = if (placed.outDeg == null) 0.02f else 0.041f
             fun isClear(top: Float, bottom: Float, half: Float) = hypot((dx - half).coerceAtLeast(0f), maxOf(top - y, y - bottom, 0f)) >= room
-            assertTrue(what, isClear(0.12f, if (hasStatus) 0.41f else 0.3f, 0.37f) && isClear(0.78f, 0.88f, 0.3f))
+            assertTrue(what, isClear(0.12f, words.start, 0.37f) && isClear(words.endInclusive, 0.88f, 0.3f))
             placed.outDeg?.let { assertEquals(what, 0.0, Math.IEEEremainder(it - Math.toDegrees(atan2(right.toDouble(), ahead.toDouble())), 360.0), 0.5) }
         }
     }

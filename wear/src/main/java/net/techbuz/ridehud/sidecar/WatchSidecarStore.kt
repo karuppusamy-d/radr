@@ -107,7 +107,8 @@ class WatchSidecarStore(
     private var screenModeEditedLocally: Boolean = false
     private var lastNavTickElapsedMs: Long? = null
     private var lastNavTickSessionId: String? = null
-    private var lastRiders: RidersPayload? = null
+    internal var lastRiders: RidersPayload? = null
+        private set
     private var lastRidersElapsedMs: Long = 0L
 
     private val _uiState = MutableStateFlow(WatchHudUiState())
