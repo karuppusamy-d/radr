@@ -287,6 +287,7 @@ See `docs/play-store-release.md`.
 - [ ] After the workflows reach `main`, check that CodeQL default setup analyses `actions` (the workflow files) and add it with the same API call if not.
 - [ ] Cut local release candidates in a temporary git worktree (`tools/release/release.py candidate`), so a run that fails before its commit cannot discard tracked edits made while it ran.
 - [ ] Publish signed `foss` builds and evaluate alternatives to Play Services for F-Droid distribution (`app/build.gradle.kts`).
+- [ ] Remove the `ws` override from `backend/worker/package.json` once `miniflare` itself depends on `ws` 8.23.4 or newer. As of 5.20261217.1 it pins 8.23.1, which has two denial-of-service advisories (GHSA-25qv-j4h4-x525, GHSA-w7p6-25gg-jppr).
 
 ### Deferred (v2+)
 - [x] Phone-as-HUD mode with OLED Auto-Dim: implemented as Battery Saver Ride View (pure `#000000` full-screen view with Wireframe Map, Turn-Only Minimal, and Corridor Strip layouts, pre-turn brightening, burn-in shift, lock-screen privacy, and first-ride setup popup; see `docs/battery-saver-ride-view.md`).
