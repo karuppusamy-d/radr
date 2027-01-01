@@ -564,7 +564,8 @@ class NavigationServiceTest {
 
     @Test
     fun `a rider who shares nothing notices nothing`() {
-        fun shown() = ongoing?.run { listOf(title, ongoingNote, ongoingLines, buttons, extras.getString(Notification.EXTRA_TEMPLATE), extras.getInt(Notification.EXTRA_PROGRESS)) }
+        // The time of arrival follows the real clock, which can reach the next minute between two rides.
+        fun shown() = ongoing?.run { listOf(title, ongoingNote?.replace(Regex("\\d+:\\d\\d.*"), "a time"), ongoingLines, buttons, extras.getString(Notification.EXTRA_TEMPLATE), extras.getInt(Notification.EXTRA_PROGRESS)) }
         val rides = listOf<() -> Unit>(
             { startRide(shared.route.copy(groupRouteId = null)) },
             { startRide(shared.route) },
