@@ -24,6 +24,7 @@ import net.techbuz.ridehud.data.navigation.SavedGroupWay
 import net.techbuz.ridehud.data.ridelog.RideRecorder
 import net.techbuz.ridehud.data.settings.PositionRate
 import net.techbuz.ridehud.data.settings.RideHudPreferencesRepository
+import net.techbuz.ridehud.data.settings.RiderLook
 import net.techbuz.ridehud.data.settings.ThemeStudioReducer
 import net.techbuz.ridehud.data.settings.ThemeStudioRepository
 import net.techbuz.ridehud.data.settings.ThemeStudioState
@@ -110,9 +111,14 @@ class NavigationService : Service() {
     private var groupRouteId: String? = null
     private var groupSender: GroupPositionSender? = null
     private var groupSharingJob: Job? = null
+    private var watchRiders: WatchRiderSender? = null
+    private var watchRidersJob: Job? = null
 
     @Volatile
     private var positionRate = PositionRate.DEFAULT
+
+    @Volatile
+    private var riderLook = RiderLook.DEFAULT
 
     private fun localized(): Context = AppLocales.localizedContext(this)
 
@@ -148,7 +154,12 @@ class NavigationService : Service() {
         serviceScope.launch {
             preferencesRepository.settings.map { it.unitSystem }.distinctUntilChanged().collect { coordinator?.syncUnits(it) }
         }
-        serviceScope.launch { preferencesRepository.settings.collect { positionRate = it.positionRate } }
+        serviceScope.launch {
+            preferencesRepository.settings.collect {
+                positionRate = it.positionRate
+                riderLook = it.riderLook
+            }
+        }
         // API 25-32 does not send onConfigurationChanged to services when the in-app language changes.
         serviceScope.launch {
             AppLocales.overrideTag.drop(1).collect { refreshNotificationForLocale() }
@@ -362,6 +373,9 @@ class NavigationService : Service() {
             scope = serviceScope,
         )
         val transport = container.sidecarTransport
+        val ridersOnWatch = route.groupRouteId?.takeIf { sender != null }?.let { id ->
+            WatchRiderSender(container.groupDirections.riders(id), { riderLook }, ::hasFineLocationPermission, transport::sendRiders)
+        }
         corridorExtractor?.close()
         val extractor = PmtilesCorridorExtractor { center -> container.mapCoverage.bestFileFor(center) }
         corridorExtractor = extractor
@@ -389,6 +403,7 @@ class NavigationService : Service() {
                 synchronized(wakeLockGuard) {
                     if (wakeLockOwner === newCoordinator) wakeLock.onSessionActive()
                 }
+                newCoordinator.sessionState.value?.let { ridersOnWatch?.send(it.sessionId) }
             },
         )
         synchronized(wakeLockGuard) {
@@ -420,6 +435,8 @@ class NavigationService : Service() {
         rerouteJob = rerouter?.let { mainScope.launch { it.follow() } }
         groupSender = sender
         groupSharingJob = sender?.let { mainScope.launch { shareWithGroup(it) } }
+        watchRiders = ridersOnWatch
+        watchRidersJob = ridersOnWatch?.let { serviceScope.launch { it.follow() } }
 
         tickCollectorJob?.cancel()
         tickCollectorJob = mainScope.launch {
@@ -586,6 +603,10 @@ class NavigationService : Service() {
         groupSharingJob = null
         groupSender?.stop()
         groupSender = null
+        watchRidersJob?.cancel()
+        watchRidersJob = null
+        watchRiders?.stop(coordinator?.sessionState?.value?.sessionId)
+        watchRiders = null
     }
 
     // At any speed and without a signal. The directions go on.

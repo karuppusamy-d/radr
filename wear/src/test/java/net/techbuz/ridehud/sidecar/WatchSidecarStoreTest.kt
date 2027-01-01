@@ -10,6 +10,7 @@ import net.techbuz.ridehud.core.protocol.HapticCueStage
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
@@ -23,6 +24,7 @@ import net.techbuz.ridehud.core.protocol.ThemeId
 import net.techbuz.ridehud.core.protocol.ThemeTokensPayload
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
+import net.techbuz.ridehud.core.protocol.WatchRider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -934,5 +936,64 @@ class WatchSidecarStoreTest {
         assertEquals(SessionState.FREE_ROAM, store.uiState.value.sessionState)
         assertTrue(store.uiState.value.canDrawRadar)
         assertEquals(OngoingStatusSpec.Fixed(R.string.ongoing_free_roam_map), WatchNavigationService.ongoingStatusSpec(store.uiState.value))
+    }
+
+    private fun riding(sid: String, seq: Long, state: SessionState = SessionState.NAVIGATING) =
+        NavTickPayload(sessionId = sid, routeRevision = 1, sequenceNumber = seq, timestampMs = seq, state = state)
+
+    private fun riders(sid: String, seq: Long, vararg marks: String) =
+        RidersPayload(sessionId = sid, sequenceNumber = seq, riders = marks.mapIndexed { i, mark -> WatchRider(i, 13.0, 80.0, mark, headingDeg = 90) })
+
+    @Test
+    fun theOthersAreThereAsLongAsThePhoneRepeatsThem() {
+        var nowMs = 1_000L
+        val store = WatchSidecarStore(monotonicClockMs = { nowMs })
+        fun marks() = store.uiState.value.riders.map { it.mark }
+        store.onRiders(riders("s-1", 1, "J"))
+        assertEquals("no ride yet", emptyList<String>(), marks())
+        store.onNavTick(riding("s-1", 1), fromLiveMessage = true)
+        store.onRiders(riders("s-1", 2, "J", "A"))
+        assertEquals(listOf("J", "A"), marks())
+        store.onRiders(riders("s-1", 1, "X"))
+        store.onRiders(riders("s-0", 9, "X"))
+        assertEquals("late, and of another ride", listOf("J", "A"), marks())
+
+        // Ticks go on, so only their own age says that they are old.
+        nowMs += 2 * SidecarConstants.HEARTBEAT_INTERVAL_MS + 200
+        store.evaluateFreshness()
+        assertFalse("one message was lost", store.uiState.value.riders.any { it.isOld })
+        nowMs += 800
+        store.onNavTick(riding("s-1", 2), fromLiveMessage = true)
+        assertTrue(store.uiState.value.riders.all { it.isOld && it.headingDeg == null })
+        store.onRiders(riders("s-1", 3, "J", "A"))
+        assertFalse(store.uiState.value.riders.any { it.isOld })
+        nowMs += 7_001
+        store.evaluateFreshness()
+        assertEquals(emptyList<String>(), marks())
+        assertEquals("no place is kept", emptyList<WatchRider>(), store.lastRiders?.riders)
+        store.onRiders(riders("s-1", 4, "J"))
+        assertEquals(listOf("J"), marks())
+        store.onRiders(riders("s-1", 5))
+        assertEquals("the phone says that there is nobody", emptyList<String>(), marks())
+    }
+
+    @Test
+    fun theOthersGoWithTheRide() {
+        for (next in listOf(riding("s-1", 2, SessionState.IDLE), riding("s-1", 2, SessionState.ARRIVED))) {
+            val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+            store.onNavTick(riding("s-1", 1), fromLiveMessage = true)
+            store.onRiders(riders("s-1", 1, "J"))
+            store.onNavTick(next, fromLiveMessage = true)
+            assertEquals(next.state.name, 0, store.uiState.value.riders.size)
+            store.onRiders(riders("s-1", 2, "J"))
+            assertEquals(0, store.uiState.value.riders.size)
+        }
+        val store = WatchSidecarStore(monotonicClockMs = { 1_000L })
+        store.onNavTick(riding("s-1", 1), fromLiveMessage = true)
+        store.onRiders(riders("s-1", 50, "J"))
+        store.onSessionState(SessionStatePayload(sessionId = "s-2", routeRevision = 1, state = SessionState.NAVIGATING, timestampMs = 2L))
+        assertEquals("a new ride", 0, store.uiState.value.riders.size)
+        store.onRiders(riders("s-2", 1, "J"))
+        assertEquals("it counts from the start again", 1, store.uiState.value.riders.size)
     }
 }

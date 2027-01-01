@@ -88,6 +88,34 @@ data class WatchCommandPayload(
     @SerialName("freeRoam") val freeRoamMap: Boolean? = null,
 )
 
+// The other riders of a group ride, for the radar. Only ever a message and never a data item, so that no place is stored or comes late. An empty list takes them away.
+@Serializable
+data class RidersPayload(
+    @SerialName("v") val protocolVersion: Int = SidecarConstants.PROTOCOL_VERSION,
+    @SerialName("sid") val sessionId: String,
+    @SerialName("seq") val sequenceNumber: Long,
+    // One color for each rider, by [WatchRider.number].
+    @SerialName("col") val inColors: Boolean = false,
+    @SerialName("r") val riders: List<WatchRider> = emptyList(),
+) {
+    override fun toString(): String = "RidersPayload"
+}
+
+@Serializable
+data class WatchRider(
+    @SerialName("n") val number: Int,
+    @SerialName("lat") val latitude: Double,
+    @SerialName("lon") val longitude: Double,
+    // An initial and never a name. Null for a dot.
+    @SerialName("m") val mark: String? = null,
+    // Only when the direction is to be shown and is known.
+    @SerialName("hdg") val headingDeg: Int? = null,
+    @SerialName("old") val isOld: Boolean = false,
+) {
+    // Where somebody is must not end up in a log.
+    override fun toString(): String = "WatchRider"
+}
+
 @Serializable
 data class CommandAckPayload(
     @SerialName("v") val protocolVersion: Int = SidecarConstants.PROTOCOL_VERSION,

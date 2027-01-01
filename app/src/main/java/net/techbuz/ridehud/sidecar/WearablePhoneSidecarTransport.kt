@@ -11,6 +11,7 @@ import com.google.android.gms.wearable.Wearable
 import net.techbuz.ridehud.core.protocol.CommandAckPayload
 import net.techbuz.ridehud.core.protocol.CorridorPayload
 import net.techbuz.ridehud.core.protocol.NavTickPayload
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
 import net.techbuz.ridehud.core.protocol.SettingsPayload
@@ -29,7 +30,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -40,6 +44,7 @@ internal class WatchNodeCache(
     private val monotonicClockMs: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     private var cachedNodeId: String? = null
+    private val lastNodeId = MutableStateFlow<String?>(null)
     private var cachedAtMs: Long = Long.MIN_VALUE
 
     @Synchronized
@@ -53,14 +58,19 @@ internal class WatchNodeCache(
         return nodeId
     }
 
+    // Also an entry that is due to be looked up again, for a message that is worth trying. Without one it waits for the lookup of somebody else.
+    suspend fun lastKnown(waitMs: Long): String? = lastNodeId.value ?: withTimeoutOrNull(waitMs) { lastNodeId.filterNotNull().first() }
+
     @Synchronized
     fun put(nodeId: String) {
         cachedNodeId = nodeId
+        lastNodeId.value = nodeId
         cachedAtMs = monotonicClockMs()
     }
 
     @Synchronized
     fun invalidate(nodeId: String? = null) {
+        if (nodeId == null || lastNodeId.value == nodeId) lastNodeId.value = null
         if (nodeId == null || cachedNodeId == nodeId) {
             cachedNodeId = null
             cachedAtMs = Long.MIN_VALUE
@@ -231,6 +241,16 @@ internal class LatestNavTickDispatcher<T>(
     }
 }
 
+// The ticks look for the watch and this never does. It takes the last known one, or the riders would be lost each time a lookup is due or a message failed.
+internal fun ridersDispatcher(scope: CoroutineScope, nodeCache: WatchNodeCache, submitSend: (String, RidersPayload) -> InFlightSend, onError: (Throwable) -> Unit) =
+    LatestNavTickDispatcher<RidersPayload>(
+        scope = scope,
+        resolveNode = { nodeCache.lastKnown(2 * WearablePhoneSidecarTransport.NAV_DISCOVERY_TIMEOUT_MS) },
+        invalidateNode = { nodeCache.invalidate(it) },
+        submitSend = submitSend,
+        onError = onError,
+    )
+
 // Bridges phone navigation state to the watch over Wearable Data Layer using the v1 DataClient/MessageClient split.
 class WearablePhoneSidecarTransport(
     context: Context,
@@ -250,8 +270,14 @@ class WearablePhoneSidecarTransport(
         scope = transportScope,
         resolveNode = { nodeCache.getIfFresh() ?: resolvePreferredWatchNodeId(NAV_DISCOVERY_TIMEOUT_MS) },
         invalidateNode = { nodeCache.invalidate(it) },
-        submitSend = ::submitNavMessage,
+        submitSend = { nodeId, tick -> submitMessage(nodeId, SidecarPaths.NAV, SidecarJson.encodeToBytes(tick)) },
         onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.NAV}", it) },
+    )
+    private val ridersDispatcher = ridersDispatcher(
+        scope = transportScope,
+        nodeCache = nodeCache,
+        submitSend = { nodeId, riders -> submitMessage(nodeId, SidecarPaths.RIDERS, SidecarJson.encodeToBytes(riders)) },
+        onError = { Log.w(TAG, "Failed to send message ${SidecarPaths.RIDERS}", it) },
     )
     private val watchCapabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
         if (info.name != SidecarCapabilities.WATCH) return@OnCapabilityChangedListener
@@ -306,10 +332,11 @@ class WearablePhoneSidecarTransport(
         navTickDispatcher.enqueue(payload)
     }
 
-    private fun submitNavMessage(nodeId: String, payload: NavTickPayload): InFlightSend {
-        val bytes = SidecarJson.encodeToBytes(payload)
+    override fun sendRiders(payload: RidersPayload) = ridersDispatcher.enqueue(payload)
+
+    private fun submitMessage(nodeId: String, path: String, bytes: ByteArray): InFlightSend {
         val completion = CompletableDeferred<Result<Unit>>()
-        messageClient.sendMessage(nodeId, SidecarPaths.NAV, bytes).addOnCompleteListener { task ->
+        messageClient.sendMessage(nodeId, path, bytes).addOnCompleteListener { task ->
             completion.complete(
                 if (task.isSuccessful) {
                     Result.success(Unit)

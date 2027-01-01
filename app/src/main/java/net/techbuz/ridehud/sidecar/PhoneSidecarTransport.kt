@@ -3,6 +3,7 @@ package net.techbuz.ridehud.sidecar
 import net.techbuz.ridehud.core.protocol.CommandAckPayload
 import net.techbuz.ridehud.core.protocol.CorridorPayload
 import net.techbuz.ridehud.core.protocol.NavTickPayload
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
 import net.techbuz.ridehud.core.protocol.SettingsPayload
@@ -26,4 +27,7 @@ interface PhoneSidecarTransport {
     suspend fun putThemeTokens(payload: ThemeTokensPayload) {}
 
     suspend fun putCorridor(payload: CorridorPayload) {}
+
+    // Does not wait, so nothing can come between the decision to send and the sending.
+    fun sendRiders(payload: RidersPayload) {}
 }

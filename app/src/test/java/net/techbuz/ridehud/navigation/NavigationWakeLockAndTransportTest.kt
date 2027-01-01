@@ -5,6 +5,7 @@ import net.techbuz.ridehud.data.navigation.locationRequestConfig
 import net.techbuz.ridehud.sidecar.InFlightSend
 import net.techbuz.ridehud.sidecar.LatestNavTickDispatcher
 import net.techbuz.ridehud.sidecar.WatchNodeCache
+import net.techbuz.ridehud.sidecar.ridersDispatcher
 import net.techbuz.ridehud.sidecar.runWithIpcTimeout
 import net.techbuz.ridehud.sidecar.sendWithSingleRetry
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -450,5 +452,52 @@ class NavigationWakeLockAndTransportTest {
         assertEquals(0L, halfSecond.maxUpdateDelayMs)
         assertFalse(halfSecond.waitForAccurateLocation)
         assertEquals(0f, halfSecond.minUpdateDistanceMeters)
+    }
+
+    // The ticks look the watch up again every 30 seconds or after a failure, and the riders that go right behind one must not get lost.
+    @Test
+    fun theRidersReachTheWatchWhileItIsLookedUpAgain() = runTest {
+        var nowMs = 0L
+        val cache = WatchNodeCache(ttlMs = 30_000L, monotonicClockMs = { nowMs })
+        val sentTo = mutableListOf<Pair<String, Long>>()
+        var fails = false
+        val dispatcher = ridersDispatcher(
+            scope = backgroundScope,
+            nodeCache = cache,
+            submitSend = { node, riders ->
+                sentTo += node to riders.sequenceNumber
+                deferredSend(CompletableDeferred(if (fails) Result.failure(IllegalStateException("gone")) else Result.success(Unit)))
+            },
+            onError = {},
+        )
+        fun send(sequence: Long) {
+            dispatcher.enqueue(RidersPayload(sessionId = "ride", sequenceNumber = sequence))
+            runCurrent()
+        }
+        cache.put("node-1")
+        nowMs = 40_000L
+        assertNull(cache.getIfFresh())
+        send(1)
+        assertEquals(listOf("node-1" to 1L), sentTo)
+
+        fails = true
+        send(2)
+        fails = false
+        send(3)
+        assertEquals("waits for the lookup of the tick", 2, sentTo.size)
+        cache.put("node-2")
+        runCurrent()
+        assertEquals("node-2" to 3L, sentTo.last())
+
+        cache.invalidate("node-1")
+        send(4)
+        assertEquals("an old failure says nothing about the new one", "node-2" to 4L, sentTo.last())
+
+        cache.invalidate()
+        send(5)
+        advanceTimeBy(5_000L)
+        cache.put("node-2")
+        runCurrent()
+        assertEquals("nothing old is sent once a watch is back", 4L, sentTo.last().second)
     }
 }

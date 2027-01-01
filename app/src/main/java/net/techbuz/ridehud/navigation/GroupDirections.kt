@@ -1,7 +1,11 @@
 package net.techbuz.ridehud.navigation
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import net.techbuz.ridehud.data.group.GroupRideRepository
 import net.techbuz.ridehud.data.group.GroupRideState
@@ -10,6 +14,8 @@ import net.techbuz.ridehud.data.group.GroupRouteState
 import net.techbuz.ridehud.data.group.LivePositions
 import net.techbuz.ridehud.data.group.RideMemberState
 import net.techbuz.ridehud.data.group.RidePhase
+import net.techbuz.ridehud.map.RiderPin
+import net.techbuz.ridehud.ui.group.pins
 
 // What directions on a shared route mean for the group ride. [routeId] is the one of the shared route.
 interface GroupDirections {
@@ -25,6 +31,9 @@ interface GroupDirections {
 
     // Null where nobody can share a position.
     val positions: LivePositions? get() = null
+
+    // The others in that ride as the maps of this phone show them, without an age. Empty when the rider is not in it.
+    fun riders(routeId: String): Flow<List<RiderPin>> = flowOf(emptyList())
 }
 
 internal class GroupRideDirections(private val rides: GroupRideRepository, private val scope: CoroutineScope) : GroupDirections {
@@ -36,6 +45,11 @@ internal class GroupRideDirections(private val rides: GroupRideRepository, priva
     override fun onEnded(routeId: String) = inRide(routeId) { rides.leave() }
 
     override val positions: LivePositions get() = rides.positions
+
+    override fun riders(routeId: String): Flow<List<RiderPin>> = combine(rides.state, rides.positions.live) { state, live ->
+        val ride = (state as? GroupRideState.InRide)?.takeIf { (it.route as? GroupRouteState.Ready)?.shared?.route?.routeId == routeId }
+        ride?.pins(live).orEmpty()
+    }.distinctUntilChanged()
 
     override fun plan(routeId: String): GroupPlan? {
         val ride = rides.state.value as? GroupRideState.InRide

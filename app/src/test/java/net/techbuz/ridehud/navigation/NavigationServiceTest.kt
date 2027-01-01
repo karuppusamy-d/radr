@@ -30,6 +30,7 @@ import net.techbuz.ridehud.domain.navigation.RoutingProvider
 import net.techbuz.ridehud.domain.navigation.SearchResult
 import net.techbuz.ridehud.domain.navigation.on
 import net.techbuz.ridehud.map.MapTap
+import net.techbuz.ridehud.map.RiderPin
 import net.techbuz.ridehud.map.TapSource
 import net.techbuz.ridehud.map.TappedPlace
 import net.techbuz.ridehud.sidecar.PhoneSidecarTransport
@@ -43,6 +44,7 @@ import net.techbuz.ridehud.core.protocol.CommandType
 import net.techbuz.ridehud.core.protocol.ManeuverType
 import net.techbuz.ridehud.core.protocol.NavTickPayload
 import net.techbuz.ridehud.core.protocol.RiderProfile
+import net.techbuz.ridehud.core.protocol.RidersPayload
 import net.techbuz.ridehud.core.protocol.RouteMetadataPayload
 import net.techbuz.ridehud.core.protocol.SessionState
 import net.techbuz.ridehud.core.protocol.SessionStatePayload
@@ -51,6 +53,7 @@ import net.techbuz.ridehud.core.protocol.SyncSnapshotPayload
 import net.techbuz.ridehud.core.protocol.ThemeId
 import net.techbuz.ridehud.core.protocol.UnitSystem
 import net.techbuz.ridehud.core.protocol.WatchCommandPayload
+import net.techbuz.ridehud.core.protocol.WatchRider
 import net.techbuz.ridehud.offline.valhalla.RideStyle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +62,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -122,6 +126,10 @@ class FakeWatch : PhoneSidecarTransport {
     override suspend fun sendNavTick(payload: NavTickPayload) { ticks += payload }
     override suspend fun sendCommandAck(payload: CommandAckPayload) { acks += payload }
     override suspend fun sendSyncSnapshot(payload: SyncSnapshotPayload) = Unit
+
+    // With the number of ticks before it.
+    val riders = CopyOnWriteArrayList<Pair<Int, RidersPayload>>()
+    override fun sendRiders(payload: RidersPayload) { riders += ticks.size to payload }
 }
 
 // Answers every request with the same line under a new id, keeping the stops it was asked for.
@@ -168,7 +176,9 @@ class FakeGroupDirections : GroupDirections {
     val told = CopyOnWriteArrayList<String>()
     @Volatile var plan: GroupPlan? = null
     @Volatile override var positions: LivePositions? = null
+    val riders = MutableStateFlow(emptyList<RiderPin>())
 
+    override fun riders(routeId: String): Flow<List<RiderPin>> = riders
     override fun plan(routeId: String): GroupPlan? = plan?.takeIf { it.shared.route.routeId == routeId }
     override fun onStarted(routeId: String) { told += "started $routeId" }
     override fun onArrived(routeId: String) { told += "arrived $routeId" }
@@ -518,6 +528,33 @@ class NavigationServiceTest {
     }
 
     @Test
+    fun `the watch shows the others with each tick until this rider leaves`() {
+        app.group.riders.value = listOf(RiderPin(3, at(0, 500), "J"))
+        shareRide()
+        rideTo(100)
+        await("the others on the watch") { app.watch.riders.any { it.second.riders.singleOrNull()?.mark == "J" } }
+        val ticksBefore = app.watch.riders.last().first
+        rideTo(200)
+        await("them again") { app.watch.riders.last().first > ticksBefore }
+        assertEquals(app.watch.ticks.last().sessionId, app.watch.riders.last().second.sessionId)
+
+        tap("Leave group")
+        assertEquals("at once", emptyList<WatchRider>(), app.watch.riders.last().second.riders)
+        val sent = app.watch.riders.size
+        rideTo(400)
+        idleFor(10_000)
+        assertEquals(sent, app.watch.riders.size)
+    }
+
+    @Test
+    fun `a ride without a group tells the watch of nobody`() {
+        app.group.riders.value = listOf(RiderPin(3, at(0, 500), "J"))
+        startRide()
+        rideTo(100)
+        assertEquals(0, app.watch.riders.size)
+    }
+
+    @Test
     fun `a late Leave group tap starts nothing`() {
         deliver(Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_LEAVE_GROUP))
         assertTrue(stopped)
@@ -527,7 +564,8 @@ class NavigationServiceTest {
 
     @Test
     fun `a rider who shares nothing notices nothing`() {
-        fun shown() = ongoing?.run { listOf(title, ongoingNote, ongoingLines, buttons, extras.getString(Notification.EXTRA_TEMPLATE), extras.getInt(Notification.EXTRA_PROGRESS)) }
+        // The time of arrival follows the real clock, which can reach the next minute between two rides.
+        fun shown() = ongoing?.run { listOf(title, ongoingNote?.replace(Regex("\\d+:\\d\\d.*"), "a time"), ongoingLines, buttons, extras.getString(Notification.EXTRA_TEMPLATE), extras.getInt(Notification.EXTRA_PROGRESS)) }
         val rides = listOf<() -> Unit>(
             { startRide(shared.route.copy(groupRouteId = null)) },
             { startRide(shared.route) },

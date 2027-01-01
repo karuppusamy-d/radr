@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -363,6 +365,7 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
         if (slice.isEmpty) 0f else Math.toDegrees(atan2((slice.xs[1] - slice.xs[0]).toDouble(), (slice.ys[1] - slice.ys[0]).toDouble())).toFloat()
     }
     val animator = rememberPoseAnimator(scene, RiderPosition(lat, lon, heading), isAmbient)
+    val riders = rememberRiderGlide(if (isAmbient) emptyList() else state.riders)
 
     val context = LocalContext.current
     val isFreeRoam = state.sessionState == SessionState.FREE_ROAM
@@ -372,6 +375,9 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
     // The M3 indicator observes its lambda as snapshot state; a captured plain Float would freeze the arc at its first value.
     val progressState = rememberUpdatedState(progress ?: 0f)
 
+    // Measured, because a status can need two lines and the text can be large.
+    var wordsEnd by remember { mutableFloatStateOf(0.30f) }
+    var wordsStart by remember { mutableFloatStateOf(0.78f) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         ChaseRadarCanvas(
             scene = scene,
@@ -385,6 +391,8 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             dimmed = isDimmed(state),
             isRound = isRound,
             modifier = Modifier.fillMaxSize(),
+            riders = { riders.current.map { it.inScene(scene, state.ridersInColors) } },
+            betweenWords = { wordsEnd..wordsStart },
         )
         if (!isAmbient) {
             if (progress != null && state.freshness == FreshnessState.LIVE) {
@@ -396,7 +404,8 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = maxHeight * 0.12f)
-                .fillMaxWidth(0.74f),
+                .fillMaxWidth(0.74f)
+                .onSizeChanged { wordsEnd = 0.12f + it.height.toFloat() / constraints.maxHeight },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -447,7 +456,8 @@ private fun RadarHud(state: WatchHudUiState, scene: RadarScene, isAmbient: Boole
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = maxHeight * 0.12f)
-                    .widthIn(max = maxWidth * 0.6f),
+                    .widthIn(max = maxWidth * 0.6f)
+                    .onSizeChanged { wordsStart = 0.88f - it.height.toFloat() / constraints.maxHeight },
             )
         }
     }

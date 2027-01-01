@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import net.techbuz.ridehud.core.protocol.CorridorRoadClass
 import net.techbuz.ridehud.core.protocol.ThemeTokens
 import net.techbuz.ridehud.core.protocol.WatchHudStyle
@@ -65,8 +67,13 @@ fun ChaseRadarCanvas(
     dimmed: Boolean,
     isRound: Boolean,
     modifier: Modifier = Modifier,
+    // Nobody in always-on, where a place would be old before the screen shows it.
+    riders: () -> List<RadarRider> = { emptyList() },
+    // Which part of the height the words above and below leave free. It depends on the watch, the size of its text and a status.
+    betweenWords: () -> ClosedFloatingPointRange<Float> = { BETWEEN_WORDS },
 ) {
     val palette = remember(tokens) { RadarPalette(tokens) }
+    val text = rememberTextMeasurer(cacheSize = MAX_MARKS)
     val scratch = remember { Scratch() }
     Canvas(modifier = modifier) {
         val p = pose()
@@ -74,7 +81,7 @@ fun ChaseRadarCanvas(
             drawAmbientRadar(scene, ChaseCamera.ambient(size.width, size.height, p.headingDeg, speedKmh), p, scratch)
         } else {
             val camera = ChaseCamera.create(size.width, size.height, p.headingDeg, speedKmh, style)
-            drawInteractiveRadar(scene, camera, p, palette, scratch, showBuildings, showHazards, dimmed, isRound)
+            drawInteractiveRadar(scene, camera, p, palette, scratch, showBuildings, showHazards, dimmed, isRound, riders(), betweenWords(), text)
         }
     }
 }
@@ -85,7 +92,10 @@ internal class Scratch {
     val path = Path()
 }
 
-private const val PROTOTYPE_VIEWPORT = 320f
+internal const val PROTOTYPE_VIEWPORT = 320f
+
+// One for each of the others in a full group.
+private const val MAX_MARKS = 20
 private const val PROTOTYPE_WORLD_SCALE = 1.65f
 // Real corridors are far denser than the prototype's hand-drawn grid, so strokes are thinned to stay legible.
 private const val ROAD_WIDTH_TUNE = 0.6f
@@ -107,6 +117,9 @@ internal fun DrawScope.drawInteractiveRadar(
     showHazards: Boolean,
     dimmed: Boolean,
     isRound: Boolean,
+    riders: List<RadarRider> = emptyList(),
+    betweenWords: ClosedFloatingPointRange<Float> = BETWEEN_WORDS,
+    text: TextMeasurer? = null,
 ) {
     drawRect(palette.background)
     val unit = widthUnit(camera)
@@ -169,8 +182,6 @@ internal fun DrawScope.drawInteractiveRadar(
         drawDestinationBlip(Offset(scratch.a[0], scratch.a[1]), unit * 4.2f, palette.glow, palette.core)
     }
 
-    drawRiderChevron(Offset(camera.pivotX, camera.pivotY), size.width / PROTOTYPE_VIEWPORT, palette.accent, filled = true)
-
     if (camera.is3d) {
         drawRect(
             brush = Brush.verticalGradient(
@@ -189,6 +200,11 @@ internal fun DrawScope.drawInteractiveRadar(
             radius = radius,
         ),
     )
+    // Over the dark edge, which would hide who is far ahead, and under this rider's own arrow.
+    if (text != null && riders.isNotEmpty()) {
+        drawRiders(RadarRiderLayout.place(riders, camera, pose, isRound, betweenWords), pose.headingDeg, palette.background, text, scratch.path)
+    }
+    drawRiderChevron(Offset(camera.pivotX, camera.pivotY), size.width / PROTOTYPE_VIEWPORT, palette.accent, filled = true)
     if (dimmed) drawRect(Black.copy(alpha = 0.35f))
 }
 
