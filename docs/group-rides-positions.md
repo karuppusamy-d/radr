@@ -32,7 +32,7 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 
 - Records come and go as binary messages, and the hello has the newest of each rider. One that does not open is skipped, and the connection stays.
 - **Nothing is kept to be sent later.** `RecordLine.send` writes at once or answers false. It answers false without a network, and from a "ping" until anything is heard. The next record is made when it can be sent. What was written before the "ping" is out of the app's hands, see [Known limits](#known-limits).
-- A dead connection is noticed after at most 2 minutes, before the 3 minutes after which a rider counts as lost.
+- A dead connection is noticed after at most 70 seconds, before the 3 minutes after which a rider counts as lost.
 
 ## Sending
 
@@ -41,17 +41,19 @@ Only in memory, in [`LivePositions`](../app/src/main/java/net/techbuz/ridehud/da
 | The rider | What goes out |
 |---|---|
 | Has not tapped Start riding | Nothing |
-| Rides | The newest position every 10 seconds |
+| Rides | The newest position every 2 seconds, or every 5 or 10 when the rider chose that |
 | Stands: at most 2 km/h and within 25 m of one place for 5 seconds | The same every 30 seconds, marked as standing |
 | Has had no position better than 50 m for 10 seconds | The last good one every 30 seconds, marked "no GPS" and with its age. Nothing if there never was one. |
-| Stops, sets off, or loses or finds GPS | One after 10 seconds at the latest |
+| Stops, sets off, or loses or finds GPS | One as soon as the phone knows, at most 2 seconds after the last one. It calls a rider standing after 5 seconds, and GPS lost after 10. |
 | Is back on the connection | The newest one at once, and only that one |
 | Arrives | The same as before for 30 seconds, and then until the rider has stopped (`ArrivalCountdown`). Then one last record with the arrived flag, and nothing more |
 | Leaves, ends the ride, or no longer allows precise location | Nothing from that moment |
 
+- **How often is the rider's choice**, [`PositionRate`](../app/src/main/java/net/techbuz/ridehud/data/settings/GroupRideSettings.kt), under **Settings > Navigation & Rider > Group ride**. It is read before every record, so it can be changed during a ride. It says how smoothly the others see this rider, and not how this rider sees them. There is no choice of 1 second, because the order of the records is in whole seconds.
+- **A position goes out at the moment it comes.** The sender waits for the next place that `GroupWay` has found, and looks by itself only after 1.5 seconds without one. A fixed rhythm would send places that are up to a second old, which is 25 m at 90 km/h.
 - **Along and on or off the route** come from the `GroupProgress` that [`GroupWay`](group-rides-regroup.md) already runs, never from the route of the directions, which may be a way back to the line.
 - **Leaving stops the sending first**, before anything is stored or told to the server, so it also works without a signal.
-- **Precise location is checked before each record.** An approximate location counts as none. When it is gone, the sharing ends within a second, and the notification no longer says that it is on.
+- **Precise location is checked before each record.** An approximate location counts as none. When it is gone, the sharing ends within 2 seconds, and the notification no longer says that it is on.
 - **The time in a record is the server's**, worked out from the time since the phone was switched on. A wrong or changed clock on the phone makes no difference.
 - After Android kills the app, nothing goes out until the rider opens it and taps Resume.
 
@@ -85,7 +87,7 @@ Distances are rounded to 50 m below 1 km and to 100 m above.
 | `groupRides.positions.live` | `GroupLive?`: for each other rider the freshness, when their phone was last heard, the last place and its age, whether it is on the route, and the gap; then the order, how many are together, and `staleMinutes` |
 | `groupRides.positions.sharing` | `RideSharing?`: null while this phone shares nothing, otherwise with how many riders, whether there is a connection, and whether a record has gone out on it |
 
-Both are apart from `GroupRideRepository.state`, which does not change with a position. `live` looks at the clock once a second, only while a screen collects it, and publishes only what is different. It is null in a ride without live positions and for a rider who has not agreed to them. Join it with `state` by the rider's number to get names and roles.
+Both are apart from `GroupRideRepository.state`, which does not change with a position. `live` looks when a position comes, at most four times a second, and at the clock once a second, only while a screen collects it, and publishes only what is different. It is null in a ride without live positions and for a rider who has not agreed to them. Join it with `state` by the rider's number to get names and roles.
 
 **Without precise location a rider sees nobody.** Sharing goes both ways. `GroupRideViewModel.seen` joins the two for the pages and is empty while the phone may not use the precise location, also when the permission is withdrawn while a page is open.
 
@@ -135,7 +137,18 @@ The map shows the others while the directions of the group ride run, and on the 
 - **An initial, never a name.** Riders who share an initial have a number after it, "R1" and "R2", in the order in which they joined. The list shows the same marks. A rider without a readable name has the number that the list gives them.
 - **Beside the place.** A dot and a short line show the place, and the disc is up and to the right of it. There it clears the road ahead, a road that crosses, and this rider's own arrow at the same place. The pins are below this rider, the stops and the destination, so none of these is ever covered. A road that runs up to the right goes under the disc. There the route is drawn once more above it, but faintly, so that both the route and the initial can be seen. Riders who stand together do cover each other, and then the list tells them apart.
 - **Colours** come from the map theme, and the initial is black or white, whichever has more contrast. The images are drawn on the phone, because a rider's own basemap may bring no font.
+- **A pin is where its rider should be by now.** [`PlaceAhead`](../app/src/main/java/net/techbuz/ridehud/data/group/PlaceAhead.kt) goes on from the last position with its speed, along the shared line or straight on away from it, and the pin takes a second to glide there. This is a guess, so only the pins use it. The list, the gaps and the last known place stay with what was heard.
 - **A rider who moves changes one source of the map.** `ShowRiderPins` reads the positions in a flow, so no page is composed again. When the style of the map changes, the images and places go into the new one.
+| The guess | Why |
+|---|---|
+| At most 4 seconds from the last fix on the line, and 2.5 away from it | Nobody knows more about a bend, a junction or a traffic light. Somebody who sends every 10 seconds therefore waits on the map in between. |
+| Within 60 degrees of the line goes forward, within 60 of its opposite goes back, anything between stays | A speed has no direction. Somebody who comes back to help must not seem to ride away. |
+| Searched only within 100 m of the reported distance | A line can pass a place twice |
+| Keeps its distance from the line | A pin would jump sideways whenever its rider stops |
+| None for somebody who stands, has no GPS, has arrived or was not heard for 45 seconds, and away from the line none below 10 km/h | The last position is all there is |
+| Its age counts from when it came, or by the server's time when that says over 2 seconds more | A phone knows the server's time only roughly. What waited in a dead connection is still old when it comes. |
+| A way of more than 300 m is a jump | Nobody saw them ride it |
+
 - **They cannot be tapped**, and TalkBack does not read them, because the list says the same.
 - **The dim view and the locked view have no pins.**
 
@@ -169,7 +182,7 @@ A rider who shares nothing has the same notification, location requests and dire
 
 - **The watch does not say that End ride also leaves the group.** It would need a new field in the protocol between phone and watch.
 - **A rider can swipe the notification away** on Android 14 and later. It comes back with the next turn, and when sharing starts. Without the permission for notifications there is none. The [sign](#the-sign-that-this-phone-shares) and the rider list say that sharing is on in both cases.
-- **A dead connection is noticed after up to 2 minutes.** Until then the notification still says "Sharing location with 5 riders". Up to about 10 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
+- **A dead connection is noticed after up to 70 seconds.** Until then the notification still says "Sharing location with 5 riders". Up to about 35 records can be written before the phone asks. Android may still deliver them when the signal returns, also after the rider has left. They are positions from before leaving, for the same group, and the server drops them once it knows that the rider is gone.
 - **"All together" can come and go** when somebody rides about 500 m behind the next one, because the limit is one number.
 - **Buttons are cut on narrow phones** in some languages, such as "Gruppe verlassen" at 360 dp. TalkBack reads them in full.
 - **Without precise location this phone still receives the positions of the others**, if the rider agreed, and shows none of them.
@@ -183,7 +196,7 @@ These are facts about the code, for whoever writes those texts. They cover rides
 
 **What leaves the phone**
 
-- A position record every 10 seconds while riding and every 30 seconds while standing, from Start riding until the rider leaves, ends the ride, takes the precise location away, or has arrived. After arriving it goes on for 30 seconds, and then until the rider has stopped.
+- A position record every 2 seconds while riding, or every 5 or 10 when the rider chose that, and every 30 seconds while standing, from Start riding until the rider leaves, ends the ride, takes the precise location away, or has arrived. After arriving it goes on for 30 seconds, and then until the rider has stopped.
 - Encrypted in it: latitude and longitude, distance along the shared route and away from it, speed, heading, accuracy, whether the rider is on the route, has no GPS, stands or has arrived, and the age of the GPS position.
 - Readable in it: format version, key number, the rider's number in the ride, and the time it was sent.
 - For the ride itself, encrypted: the names riders typed, the ride name, the shared route with its places, regroup stops and check-ins.
