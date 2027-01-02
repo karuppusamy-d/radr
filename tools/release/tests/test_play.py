@@ -185,6 +185,7 @@ class WorkflowTest(unittest.TestCase):
 
     def test_gradle_gets_no_secret_and_only_the_checked_commit(self):
         self.assertNotIn("secrets.", WORKFLOW)
+        self.assertEqual(re.findall(r"cache-mode:.*", WORKFLOW), ["cache-mode: read"])
         self.assertNotIn(": write", WORKFLOW)
         build = WORKFLOW[WORKFLOW.index("\n  build:\n"):]
         self.assertIn("ref: ${{ needs.resolve.outputs.sha }}\n", build)

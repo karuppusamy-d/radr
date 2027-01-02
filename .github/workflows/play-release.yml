@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 
-# Build code could otherwise write to the cache that the deploy workflows restore next to their secrets.
+# Build code could otherwise write to the cache that the deploy workflows restore.
 cache-mode: read
 
 concurrency:
