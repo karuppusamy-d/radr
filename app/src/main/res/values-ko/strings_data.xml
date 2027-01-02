@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">%1$s 주소로 인증 링크를 보냈습니다. 로그인을 마치려면 이메일을 인증하세요.</string>
     <string name="account_verify_before_signin">로그인하기 전에 %1$s 주소를 인증해 주세요. 아래에서 인증 이메일을 다시 보낼 수 있습니다.</string>
 
-    <string name="firebase_not_configured">이 빌드에는 Firebase 인증이 설정되어 있지 않습니다(FIREBASE_WEB_API_KEY 누락). 오프라인으로 RideHud을 사용하려면 게스트로 계속하세요.</string>
-    <string name="firebase_google_not_configured">이 빌드에는 Google 로그인이 설정되어 있지 않습니다(FIREBASE_GOOGLE_WEB_CLIENT_ID 누락). 이메일 로그인 또는 게스트 모드를 사용하세요.</string>
+    <string name="firebase_not_configured">이 빌드에는 Firebase 인증이 설정되어 있지 않습니다(RIDEHUD_FIREBASE_WEB_API_KEY 누락). 오프라인으로 RideHud을 사용하려면 게스트로 계속하세요.</string>
+    <string name="firebase_google_not_configured">이 빌드에는 Google 로그인이 설정되어 있지 않습니다(RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID 누락). 이메일 로그인 또는 게스트 모드를 사용하세요.</string>
     <string name="firebase_network_error">Firebase 인증 서버에 연결하지 못했습니다. 네트워크 연결을 확인하거나 게스트로 계속하세요.</string>
     <string name="firebase_generic_auth_error">인증에 실패했습니다. 입력 정보를 확인하고 다시 시도하세요.</string>
     <string name="firebase_invalid_code_error">링크 또는 코드가 잘못되었거나 만료되었습니다. 이메일에서 최신 링크를 복사하세요.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">이 링크 또는 코드가 만료되었습니다. 새 이메일을 요청한 뒤 다시 시도하세요.</string>
     <string name="firebase_error_invalid_oob">잘못되었거나 이미 사용된 코드입니다. 이메일에서 최신 링크나 코드를 복사하세요.</string>
 
-    <string name="google_signin_not_configured">이 빌드에는 Google 로그인이 설정되어 있지 않습니다. local.properties에 FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요(docs/firebase-setup.md 참조).</string>
+    <string name="google_signin_not_configured">이 빌드에는 Google 로그인이 설정되어 있지 않습니다. local.properties에 RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요(docs/firebase-setup.md 참조).</string>
     <string name="google_signin_unable_to_open">이 화면에서 Google 로그인을 열 수 없습니다. 다시 시도하거나 이메일을 사용하세요.</string>
     <string name="google_signin_unexpected_credential">Google 로그인에서 예상치 못한 인증 정보가 반환되었습니다. 이메일 로그인 또는 게스트 모드를 시도하세요.</string>
     <string name="google_signin_no_account">이 기기에 사용 가능한 Google 계정이 없습니다. Android 설정에서 추가하거나 이메일로 로그인하세요.</string>

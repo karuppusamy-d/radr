@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">Wir haben einen Bestätigungslink an %1$s gesendet. Bestätige deine E-Mail, um die Anmeldung abzuschließen.</string>
     <string name="account_verify_before_signin">Bitte bestätige %1$s vor der Anmeldung. Du kannst die Bestätigungs-E-Mail unten erneut senden.</string>
 
-    <string name="firebase_not_configured">Firebase Auth ist in diesem Build nicht konfiguriert (FIREBASE_WEB_API_KEY fehlt). Fahre als Gast fort, um RideHud offline zu nutzen.</string>
-    <string name="firebase_google_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert (FIREBASE_GOOGLE_WEB_CLIENT_ID fehlt). Nutze E-Mail oder den Gastmodus.</string>
+    <string name="firebase_not_configured">Firebase Auth ist in diesem Build nicht konfiguriert (RIDEHUD_FIREBASE_WEB_API_KEY fehlt). Fahre als Gast fort, um RideHud offline zu nutzen.</string>
+    <string name="firebase_google_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert (RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID fehlt). Nutze E-Mail oder den Gastmodus.</string>
     <string name="firebase_network_error">Firebase Auth ist nicht erreichbar. Prüfe deine Verbindung oder fahre als Gast fort.</string>
     <string name="firebase_generic_auth_error">Anmeldung fehlgeschlagen. Prüfe deine Eingaben und versuch es erneut.</string>
     <string name="firebase_invalid_code_error">Ungültiger oder abgelaufener Link oder Code. Kopiere den neuesten Link aus deiner E-Mail.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">Dieser Link oder Code ist abgelaufen. Fordere eine neue E-Mail an und versuch es erneut.</string>
     <string name="firebase_error_invalid_oob">Ungültiger oder bereits verwendeter Code. Kopiere den neuesten Link oder Code aus deiner E-Mail.</string>
 
-    <string name="google_signin_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert. Füge FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu (siehe docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">Google-Anmeldung ist in diesem Build nicht konfiguriert. Füge RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu (siehe docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">Google-Anmeldung lässt sich hier nicht öffnen. Versuch es erneut oder nutze E-Mail.</string>
     <string name="google_signin_unexpected_credential">Google-Anmeldung lieferte unerwartete Anmeldedaten. Nutze E-Mail oder den Gastmodus.</string>
     <string name="google_signin_no_account">Auf diesem Gerät ist kein Google-Konto vorhanden. Füge eines in den Android-Einstellungen hinzu oder melde dich per E-Mail an.</string>

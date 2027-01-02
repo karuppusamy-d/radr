@@ -92,7 +92,7 @@ Two repository variables, `PLAY_STAGING_PROPERTIES` and `PLAY_PRODUCTION_PROPERT
 
 `RIDEHUD_BACKEND_PROXY_URL`, `RIDEHUD_FIREBASE_WEB_API_KEY`, `RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID`, `RIDEHUD_FIREBASE_AUTH_DOMAIN`, `RIDEHUD_FIREBASE_PROJECT_ID`, `RIDEHUD_FIREBASE_APP_ID`, `PLAY_PRO_SUBSCRIPTION_IDS`, `PLAY_PRO_LIFETIME_IDS`, `RIDEHUD_GROUP_RIDES_ENABLED`, `RIDEHUD_GROUP_POSITIONS_ENABLED`
 
-- Every name must be there and no other. Only `PLAY_PRO_LIFETIME_IDS` may be empty. In `local.properties` the Firebase names also work without `RIDEHUD_`; here they do not.
+- Every name must be there and no other. Only `PLAY_PRO_LIFETIME_IDS` may be empty. The names are the same as in `local.properties`.
 - The backend URL contains `staging` for a candidate and not for a final, the rule `tools/deploy/render_worker_config.py` already uses.
 - A final needs both variables. Once both exist, the URL, project ID and app ID must differ between them. The web client ID may be the same, because [staging builds from Play need the production one](play-store-release.md#4-upload-to-internal-testing).
 - Before a candidate goes to closed testing, and in all production values, group rides and live positions follow their open items in [todo/progress.md](../todo/progress.md). The run summary shows both switches.

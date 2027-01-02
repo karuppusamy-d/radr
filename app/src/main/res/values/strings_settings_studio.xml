@@ -349,8 +349,8 @@
     <string name="auth_signing_in">Signing in\u2026</string>
     <string name="auth_create_account">Create Account</string>
     <string name="auth_sign_in">Sign In</string>
-    <string name="auth_firebase_not_configured">Firebase is not configured in this build. Use Guest mode or add FIREBASE_WEB_API_KEY and FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties.</string>
-    <string name="auth_google_not_configured">Add FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties to enable Sign in with Google.</string>
+    <string name="auth_firebase_not_configured">Firebase is not configured in this build. Use Guest mode or add RIDEHUD_FIREBASE_WEB_API_KEY and RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties.</string>
+    <string name="auth_google_not_configured">Add RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties to enable Sign in with Google.</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Off. We won\'t ask when you have no offline map</string>

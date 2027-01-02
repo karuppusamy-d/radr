@@ -341,8 +341,8 @@
     <string name="auth_signing_in">Anmeldung läuft\u2026</string>
     <string name="auth_create_account">Konto erstellen</string>
     <string name="auth_sign_in">Anmelden</string>
-    <string name="auth_firebase_not_configured">Firebase ist in diesem Build nicht konfiguriert. Nutze den Gastmodus oder füge FIREBASE_WEB_API_KEY und FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu.</string>
-    <string name="auth_google_not_configured">Füge FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu, um Google-Anmeldung zu aktivieren.</string>
+    <string name="auth_firebase_not_configured">Firebase ist in diesem Build nicht konfiguriert. Nutze den Gastmodus oder füge RIDEHUD_FIREBASE_WEB_API_KEY und RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu.</string>
+    <string name="auth_google_not_configured">Füge RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties hinzu, um Google-Anmeldung zu aktivieren.</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Aus. Wir fragen nicht nach, wenn keine Offline-Karte vorhanden ist</string>

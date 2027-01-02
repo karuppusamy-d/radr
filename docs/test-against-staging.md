@@ -33,15 +33,15 @@ Use this in the root of the checkout you build from, without quotes around the v
 ```properties
 sdk.dir=/path/to/Android/sdk
 RIDEHUD_BACKEND_PROXY_URL=https://staging.<name>.workers.dev
-FIREBASE_WEB_API_KEY=AIzaSy...
-FIREBASE_GOOGLE_WEB_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
-FIREBASE_PROJECT_ID=<firebase project ID>
-FIREBASE_APP_ID=1:123456789012:android:abc123def456
+RIDEHUD_FIREBASE_WEB_API_KEY=AIzaSy...
+RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
+RIDEHUD_FIREBASE_PROJECT_ID=<firebase project ID>
+RIDEHUD_FIREBASE_APP_ID=1:123456789012:android:abc123def456
 STADIA_MAPS_API_KEY=
 ```
 
 - Keep `STADIA_MAPS_API_KEY` empty. With a key, a debug build calls Stadia directly and skips the staging Worker.
-- `FIREBASE_PROJECT_ID` and `FIREBASE_APP_ID` must match the values the Worker was deployed with.
+- `RIDEHUD_FIREBASE_PROJECT_ID` and `RIDEHUD_FIREBASE_APP_ID` must match the values the Worker was deployed with.
 - R2, Cloudflare and service account keys never belong in this file.
 
 [Play proxy access](firebase-setup.md#7-play-proxy-access) explains what each value does.

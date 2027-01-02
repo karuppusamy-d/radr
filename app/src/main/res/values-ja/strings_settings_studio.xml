@@ -340,8 +340,8 @@
     <string name="auth_signing_in">ログイン中\u2026</string>
     <string name="auth_create_account">アカウントを作成</string>
     <string name="auth_sign_in">ログイン</string>
-    <string name="auth_firebase_not_configured">このビルドではFirebaseが未設定です。ゲストモードを使うか、local.propertiesにFIREBASE_WEB_API_KEYとFIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください。</string>
-    <string name="auth_google_not_configured">Googleログインを有効にするには、local.propertiesにFIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください。</string>
+    <string name="auth_firebase_not_configured">このビルドではFirebaseが未設定です。ゲストモードを使うか、local.propertiesにRIDEHUD_FIREBASE_WEB_API_KEYとRIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください。</string>
+    <string name="auth_google_not_configured">Googleログインを有効にするには、local.propertiesにRIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください。</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">オフ（オフラインマップがない地域でも案内しません）</string>

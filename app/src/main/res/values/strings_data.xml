@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">We sent a verification link to %1$s. Verify your email to finish signing in.</string>
     <string name="account_verify_before_signin">Please verify %1$s before signing in. You can resend the verification email below.</string>
 
-    <string name="firebase_not_configured">Firebase Auth is not configured in this build (missing FIREBASE_WEB_API_KEY). Continue as Guest to use RideHud offline.</string>
-    <string name="firebase_google_not_configured">Google Sign-In is not configured in this build (missing FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode.</string>
+    <string name="firebase_not_configured">Firebase Auth is not configured in this build (missing RIDEHUD_FIREBASE_WEB_API_KEY). Continue as Guest to use RideHud offline.</string>
+    <string name="firebase_google_not_configured">Google Sign-In is not configured in this build (missing RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode.</string>
     <string name="firebase_network_error">Could not reach Firebase Auth. Check your connection or continue as Guest.</string>
     <string name="firebase_generic_auth_error">Authentication failed. Please check your details and try again.</string>
     <string name="firebase_invalid_code_error">Invalid or expired link or code. Copy the latest link from your email.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">This link or code has expired. Request a new email and try again.</string>
     <string name="firebase_error_invalid_oob">Invalid or already used code. Copy the latest link or code from your email.</string>
 
-    <string name="google_signin_not_configured">Google Sign-In is not configured in this build. Add FIREBASE_GOOGLE_WEB_CLIENT_ID to local.properties (see docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">Google Sign-In is not configured in this build. Add RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID to local.properties (see docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">Unable to open Google Sign-In from this screen. Try again or use email.</string>
     <string name="google_signin_unexpected_credential">Google Sign-In returned an unexpected credential. Try email sign-in or Guest mode.</string>
     <string name="google_signin_no_account">No Google account is available on this device. Add one in Android Settings or sign in with email.</string>

@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">Hemos enviado un enlace de verificación a %1$s. Verifica tu correo para terminar de iniciar sesión.</string>
     <string name="account_verify_before_signin">Verifica %1$s antes de iniciar sesión. Puedes reenviar el correo de verificación abajo.</string>
 
-    <string name="firebase_not_configured">Firebase Auth no está configurado en esta versión (falta FIREBASE_WEB_API_KEY). Continúa como invitado para usar RideHud sin conexión.</string>
-    <string name="firebase_google_not_configured">El inicio de sesión con Google no está configurado en esta versión (falta FIREBASE_GOOGLE_WEB_CLIENT_ID). Usa el correo o el modo invitado.</string>
+    <string name="firebase_not_configured">Firebase Auth no está configurado en esta versión (falta RIDEHUD_FIREBASE_WEB_API_KEY). Continúa como invitado para usar RideHud sin conexión.</string>
+    <string name="firebase_google_not_configured">El inicio de sesión con Google no está configurado en esta versión (falta RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID). Usa el correo o el modo invitado.</string>
     <string name="firebase_network_error">No se pudo conectar con Firebase Auth. Comprueba tu conexión o continúa como invitado.</string>
     <string name="firebase_generic_auth_error">Error de autenticación. Revisa tus datos e inténtalo de nuevo.</string>
     <string name="firebase_invalid_code_error">Enlace o código no válido o caducado. Copia el último enlace de tu correo.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">Este enlace o código ha caducado. Solicita un correo nuevo e inténtalo de nuevo.</string>
     <string name="firebase_error_invalid_oob">Código no válido o ya usado. Copia el último enlace o código de tu correo.</string>
 
-    <string name="google_signin_not_configured">El inicio de sesión con Google no está configurado en esta versión. Añade FIREBASE_GOOGLE_WEB_CLIENT_ID en local.properties (consulta docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">El inicio de sesión con Google no está configurado en esta versión. Añade RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID en local.properties (consulta docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">No se puede abrir el inicio de sesión con Google desde esta pantalla. Inténtalo de nuevo o usa tu correo.</string>
     <string name="google_signin_unexpected_credential">El inicio de sesión con Google devolvió una credencial inesperada. Prueba con correo o en modo invitado.</string>
     <string name="google_signin_no_account">No hay ninguna cuenta de Google disponible en este dispositivo. Añade una en los ajustes de Android o entra con tu correo.</string>

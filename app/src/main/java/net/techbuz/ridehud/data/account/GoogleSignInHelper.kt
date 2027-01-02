@@ -36,7 +36,7 @@ sealed interface GoogleCredentialResult {
 // Wraps AndroidX Credential Manager to request a Google ID token with a SHA-256 bound nonce for Firebase signInWithIdp.
 object GoogleSignInHelper {
     const val NOT_CONFIGURED_MESSAGE =
-        "Google Sign-In is not configured in this build. Add FIREBASE_GOOGLE_WEB_CLIENT_ID to local.properties (see docs/firebase-setup.md)."
+        "Google Sign-In is not configured in this build. Add RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID to local.properties (see docs/firebase-setup.md)."
 
     private val secureRandom = SecureRandom()
 

@@ -575,9 +575,9 @@ class FirebaseAuthRestClient(
     companion object {
         const val DEFAULT_BASE_URL = "https://identitytoolkit.googleapis.com/v1"
         const val NOT_CONFIGURED_MESSAGE =
-            "Firebase Auth is not configured in this build (missing FIREBASE_WEB_API_KEY). Continue as Guest to use RideHud offline."
+            "Firebase Auth is not configured in this build (missing RIDEHUD_FIREBASE_WEB_API_KEY). Continue as Guest to use RideHud offline."
         const val GOOGLE_NOT_CONFIGURED_MESSAGE =
-            "Google Sign-In is not configured in this build (missing FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode."
+            "Google Sign-In is not configured in this build (missing RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID). Use email sign-in or Guest mode."
         const val NETWORK_ERROR_MESSAGE = "Could not reach Firebase Auth. Check your connection or continue as Guest."
         const val GENERIC_AUTH_ERROR = "Authentication failed. Please check your details and try again."
         const val SUPPORT_EMAIL = "support@techbuz.net"

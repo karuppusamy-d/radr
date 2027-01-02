@@ -342,8 +342,8 @@
     <string name="auth_signing_in">Connexion\u2026</string>
     <string name="auth_create_account">Créer un compte</string>
     <string name="auth_sign_in">Se connecter</string>
-    <string name="auth_firebase_not_configured">Firebase n\'est pas configuré dans cette version. Utilisez le mode invité ou ajoutez FIREBASE_WEB_API_KEY et FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties.</string>
-    <string name="auth_google_not_configured">Ajoutez FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties pour activer la connexion avec Google.</string>
+    <string name="auth_firebase_not_configured">Firebase n\'est pas configuré dans cette version. Utilisez le mode invité ou ajoutez RIDEHUD_FIREBASE_WEB_API_KEY et RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties.</string>
+    <string name="auth_google_not_configured">Ajoutez RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties pour activer la connexion avec Google.</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Désactivé. Nous ne demanderons rien sans carte hors ligne</string>
