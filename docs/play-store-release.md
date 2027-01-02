@@ -46,7 +46,7 @@ The backend URL and the `RIDEHUD_FIREBASE_*` values from `local.properties` are 
 
 ### Build them on GitHub
 
-The [Play release](../.github/workflows/play-release.yml) workflow builds both bundles from a release tag, without your `local.properties` or the upload key. It is the first step of [the plan to automate uploads](play-release-automation.md).
+The [Play release](../.github/workflows/play-release.yml) workflow builds both bundles from a release tag without your `local.properties`, signs them and uploads them to a testing track.
 
 1. Once, save the build values as the repository variable `PLAY_STAGING_PROPERTIES`, one `NAME=value` per line. All ten names must be there. They are the same as in `local.properties`. Nothing in it is secret, because every value ships inside the app:
 
@@ -68,25 +68,43 @@ The [Play release](../.github/workflows/play-release.yml) workflow builds both b
    ```
 
    A final also needs `PLAY_PRODUCTION_PROPERTIES`, with the production values.
-2. [Cut a candidate](release-process.md#cutting-a-release-candidate), then build its tag. For a final, use `--ref main`:
+2. Once, set up the Environment `play-testing` as in [the plan](play-release-automation.md#environment-play-testing).
+3. [Cut a candidate](release-process.md#cutting-a-release-candidate), then start a dry run with its tag. For a final, use `--ref main` and `-f track=closed`:
 
    ```bash
-   gh workflow run play-release.yml --ref development -f tag=v0.2.0-rc.1
+   gh workflow run play-release.yml --ref development -f tag=v0.2.0-rc.1 -f track=internal
    ```
 
-3. Read the summary of the run: version codes, backend, and whether group rides and live positions are on. Then download the bundles, which stay for 7 days:
+4. Read the summary of the run: version codes, backend, whether group rides and live positions are on, the tracks on Google Play and the release notes. A dry run signs and uploads both bundles and lets Google check them, then discards everything.
+5. Release it to the testers:
 
    ```bash
-   gh run download <run id> --name bundles
+   gh workflow run play-release.yml --ref development -f tag=v0.2.0-rc.1 -f track=internal -f dry_run=false
    ```
 
-4. Sign both with the upload key, then upload them as below:
+   Phone and watch go live together or not at all. With `-f release_status=draft` the release waits for a click in Play Console.
 
-   ```bash
-   jarsigner -keystore ~/keys/ridehud-upload.jks <bundle>.aab upload
-   ```
+The first dry run has no `PLAY_TRACKS` yet. It uploads nothing and prints the names of the tracks. Save them, the phone track first:
 
-The workflow stops when the tag was not made by the release flow, when a value is missing or belongs to the other backend, or when the phone bundle lacks the offline routing library. `tools/release/play.py` makes the first two checks.
+```bash
+printf 'internal=internal wear:internal\nclosed=<name> wear:<name>\n' | gh variable set PLAY_TRACKS -e play-testing
+```
+
+Running it again is safe. A version that is already on the track is left alone, and one that is on another track moves without a second upload, for example from internal to closed testing. Do not change anything in Play Console during a run, because that cancels the upload.
+
+The workflow stops when:
+
+- the tag was not made by the release flow, or a build value is missing or belongs to the other backend (`tools/release/play.py`);
+- the phone bundle lacks the offline routing library;
+- a bundle is signed with another key than `UPLOAD_CERT_SHA256` (`tools/release/sign-bundles.sh`);
+- the track already has a newer version, Google Play has only one of the two apps, or another track is in review (`tools/release/play_upload.py`).
+
+It never releases to production. To upload by hand instead, download the unsigned bundles, which stay for 7 days, and sign both:
+
+```bash
+gh run download <run id> --name bundles
+jarsigner -keystore ~/keys/ridehud-upload.jks -signedjar <signed>.aab <unsigned>.aab upload
+```
 
 Play accepts each `versionCode` only once, so every upload after the first needs a new version, normally a [release candidate](release-process.md#cutting-a-release-candidate).
 
