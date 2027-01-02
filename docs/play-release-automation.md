@@ -1,6 +1,6 @@
 # Plan: publish to Google Play from GitHub Actions
 
-**Status (2027-01-02):** phase 1 is built: [Play release](../.github/workflows/play-release.yml) makes the unsigned bundles of a tag. Signing and uploading are not automated yet. Until now the bundles were built on the maintainer's Mac and uploaded by hand ([play-store-release.md](play-store-release.md)).
+**Status (2027-01-02):** phases 1 and 2 are built: [Play release](../.github/workflows/play-release.yml) builds, signs and uploads the bundles of a tag ([play-store-release.md](play-store-release.md#build-them-on-github)). The upload has run only against a fake server so far, not against Google Play.
 
 ## Goal
 
@@ -61,15 +61,15 @@ Started by hand, with the inputs `tag`, `track` (`internal` or `closed`), `relea
 
 Valhalla is compiled on every run, without a cache. Releases are rare, the repository already uses about all of its 10 GB of Actions cache, and a release then trusts one thing less. Phase 1 measures the time. If it is too long, add `actions/cache` with an exact key and no `restore-keys`, filled by a job of its own: the workflow sets `cache-mode: read`, so the build job cannot save a cache.
 
-### Upload script `tools/release/play.py`
+### Upload script `tools/release/play_upload.py`
 
 A small Python script with only the standard library, tested against a fake server like `tools/deploy/`. In one edit it uploads both bundles, puts each on its own track, validates and commits.
 
 - **Right build:** the upload returns the version code. If it differs from the calculated one, the script deletes the edit. Nothing is live before the commit.
 - **Dry run:** first print the tracks and version codes Google reports, and the release notes. Without `PLAY_TRACKS` it ends there. Otherwise it does everything except the commit and deletes the edit, which [discards the uploads](https://developers.google.com/android-publisher/tracks), so the version codes stay free.
-- **Running it again:** if both codes are already on the track with the requested status, it succeeds. If both are there as `draft` and `completed` is requested, it only changes the status. If Play has both codes but not on this track, it assigns them without uploading, so a candidate can move from internal to closed testing. Any other mix stops with an explanation. If the commit gets no answer, it reads the tracks before it reports a result.
+- **Running it again:** if both codes are already on the track with the requested status, it succeeds. If both are there as `draft` and `completed` is requested, it only changes the status. If Play has both codes but not on this track, it assigns them without uploading, so a candidate can move from internal to closed testing. Any other mix, or a newer version on the track, stops with an explanation. If the commit gets no answer, it reads the tracks before it reports a result.
 - **Reviews:** it commits with `changesInReviewBehavior=ERROR_IF_IN_REVIEW`, because the default cancels a review that is already running. Uploads to internal testing then wait too while another track is in review.
-- **Release notes:** Play allows 500 characters per language, and the titles of the 44 pending notes already have about 2,000. A new `release.py play-notes` command takes the bold titles from the tag's CHANGELOG, cuts at a whole line and ends with a line that there is more. The language is the default one of the store listing.
+- **Release notes:** Play allows 500 characters per language, and the titles of the 44 pending notes already have about 2,000. The script takes the bold titles from the tag's CHANGELOG, cuts at a whole line and ends with the number of changes left out. The language is the default one of the store listing.
 
 Why not an existing tool: `r0adkll/upload-google-play` puts all files of a run on all its tracks and [always commits at the end](https://github.com/r0adkll/upload-google-play/blob/master/src/edits.ts), so phone and watch cannot share one edit. fastlane does not document Wear OS tracks. Gradle Play Publisher would bring the Play credentials into Gradle.
 
@@ -80,7 +80,7 @@ Only `development` and `main` may use it. It needs no approval: starting the run
 | Kind | Names |
 |---|---|
 | Secrets | `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD` |
-| Variables | `UPLOAD_CERT_SHA256`, `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `PLAY_TRACKS` (the real names of the four tracks) |
+| Variables | `UPLOAD_CERT_SHA256`, `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `PLAY_TRACKS` (the real names of the four tracks, one line per choice: `internal=<phone track> <watch track>`, and the same for `closed`) |
 
 **Google access without a key file.** `google-github-actions/auth` exchanges the GitHub token for a Google token that lasts an hour, with `token_format: access_token` and the scope `https://www.googleapis.com/auth/androidpublisher`; its default scope does not work for Play. The provider accepts only this repository's numeric `repository_id` together with the `environment` claim `play-testing`. Do not match on `sub`, whose format depends on when a repository was created. The service account is a new one, separate from the one that verifies purchases, and has only **Release apps to testing tracks** for this app.
 
@@ -102,7 +102,7 @@ Two repository variables, `PLAY_STAGING_PROPERTIES` and `PLAY_PRODUCTION_PROPERT
 Each phase is one pull request and is useful by itself.
 
 1. **Build in CI:** `resolve` and `build`. First run the Valhalla script on a runner from the pull request branch, with a temporary trigger that is removed before the merge, because a published tag can never get a fix. After the merge, cut the first candidate with the Release workflow on `development`. *Done when* the first candidate tag gives a phone bundle with all three libraries and a watch bundle, and the build time is known.
-2. **Testing tracks:** `publish` and `play.py`. *Done when* a dry run passes, and then a phone and a watch update from Play to the candidate, talk to each other, and the phone calculates a route offline. Only that proves the library built on Linux works.
+2. **Testing tracks:** `publish` and `play_upload.py`. *Done when* a dry run passes, and then a phone and a watch update from Play to the candidate, talk to each other, and the phone calculates a route offline. Only that proves the library built on Linux works.
 3. **Finals:** the production values. *Done when* a final is in closed testing and signs in against the production backend.
 
 With each phase, update [play-store-release.md](play-store-release.md) and [release-process.md](release-process.md). After the last one, move what is still useful from this plan there and delete it.
@@ -111,11 +111,11 @@ With each phase, update [play-store-release.md](play-store-release.md) and [rele
 
 Before phase 1:
 
-- [ ] Create the variable `PLAY_STAGING_PROPERTIES`.
+- [x] Create the variable `PLAY_STAGING_PROPERTIES`.
 
 Before phase 2:
 
-- [ ] In Google Cloud, enable the Google Play Developer, IAM, Security Token Service and IAM Service Account Credentials APIs. Create the service account and the Workload Identity provider, and give the `play-testing` identity `roles/iam.workloadIdentityUser` on the account.
+- [x] In Google Cloud, enable the Google Play Developer, IAM, Security Token Service and IAM Service Account Credentials APIs. Create the service account and the Workload Identity provider, and give the `play-testing` identity `roles/iam.workloadIdentityUser` on the account.
 - [ ] In Play Console, invite the service account under **Users and permissions** (add the read-only app information permission if the first dry run may not list tracks), and create the closed tracks for phone and watch with testers and countries.
 - [ ] Create the Environment `play-testing` with the secrets and variables above, `PLAY_TRACKS` after the first dry run.
 

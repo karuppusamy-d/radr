@@ -70,7 +70,7 @@ Dependabot ignores `org.robolectric:android-all-instrumented`. Robolectric looks
 A candidate is only a tag on a commit that belongs to no branch. The branch keeps its version, its CHANGELOG and every pending note, so a candidate needs no cleanup.
 
 1. Preview it: `python3 tools/release/release.py candidate --dry-run`.
-2. Cut it from the Actions tab: run the **Release** workflow on `development` with channel `candidate` (or run `python3 tools/release/release.py candidate` locally on a clean `development`).
+2. Cut it from the Actions tab: run the **Release** workflow on `development` with channel `candidate` (or run `python3 tools/release/release.py candidate` locally on a clean `development`). To bring it to the testers on Google Play, run [Play release](play-store-release.md#build-them-on-github) with its tag.
 3. The script detaches HEAD, folds the pending notes into CHANGELOG.md, writes `X.Y.Z-rc.N` into `version.properties`, commits, pushes only the tag, publishes a GitHub pre-release with that CHANGELOG section as its notes and the SBOM attached, and returns to the starting branch.
 
 Run locally, the script attaches no SBOM unless you pass one: generate it with `./gradlew cyclonedxBom`, copy `build/reports/cyclonedx/bom.json` to `ridehud-android.cdx.json` outside the repository, and add `--asset <path>`. The workflow does this for you.
