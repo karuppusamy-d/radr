@@ -110,11 +110,11 @@ class ResolveTest(RepoCase):
         self.git("switch", "--quiet", "development")
         return sha
 
-    def resolve(self, tag, *, ref="refs/heads/development", ok=True):
+    def resolve(self, tag, *, ref="refs/heads/development", track="internal", ok=True):
         self.output = self.tmp / "output"
         self.output.write_text("")
         env = {**self.env, "PLAY_STAGING_PROPERTIES": text(STAGING), "PLAY_PRODUCTION_PROPERTIES": text(PRODUCTION)}
-        command = [sys.executable, str(SCRIPT), "resolve", "--tag", tag, "--ref", ref, "--github-output", str(self.output)]
+        command = [sys.executable, str(SCRIPT), "resolve", "--tag", tag, "--track", track, "--ref", ref, "--github-output", str(self.output)]
         result = subprocess.run(command, cwd=self.root, env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         if not ok:
@@ -169,10 +169,11 @@ class ResolveTest(RepoCase):
         (self.root / "version.properties").write_text("version=0.2.0\n")
         self.git("commit", "--quiet", "--all", "--message", "chore(release): 0.2.0")
         self.git("tag", "--annotate", "v0.2.0", "--message", "0.2.0")
-        self.assertIn("is not on main", self.resolve("v0.2.0", ref="refs/heads/main", ok=False))
+        self.assertIn("is not on main", self.resolve("v0.2.0", ref="refs/heads/main", track="closed", ok=False))
         self.git("push", "--quiet")
         self.assertIn("run the workflow on main", self.resolve("v0.2.0", ok=False))
-        self.assertIn("Backend: production", self.resolve("v0.2.0", ref="refs/heads/main"))
+        self.assertIn("goes to the closed track", self.resolve("v0.2.0", ref="refs/heads/main", ok=False))
+        self.assertIn("Backend: production", self.resolve("v0.2.0", ref="refs/heads/main", track="closed"))
         self.assertIn(text(PRODUCTION), self.output.read_text())
 
 
@@ -190,16 +191,26 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn(f"for abi in {' '.join(abis)}; do\n", WORKFLOW)
 
     def test_gradle_gets_no_secret_and_only_the_checked_commit(self):
-        self.assertNotIn("secrets.", WORKFLOW)
+        before, publish = WORKFLOW.split("\n  publish:\n")
+        self.assertNotIn("secrets.", before)
+        self.assertNotIn(": write", before)
+        self.assertNotIn("environment:", before)
+        self.assertNotIn("gradle", publish)
+        self.assertNotIn("          ref:", publish)
+        self.assertEqual(re.findall(r"^ +\S+: write", publish, re.MULTILINE), ["      id-token: write"])
         self.assertEqual(re.findall(r"cache-mode:.*", WORKFLOW), ["cache-mode: read"])
-        self.assertNotIn(": write", WORKFLOW)
-        build = WORKFLOW[WORKFLOW.index("\n  build:\n"):]
+        build = before[before.index("\n  build:\n"):]
         self.assertIn("ref: ${{ needs.resolve.outputs.sha }}\n", build)
         self.assertNotIn("inputs.tag", build)
 
     def test_a_failed_check_is_not_hidden_by_the_summary(self):
-        self.assertIn('| tee -a "$GITHUB_STEP_SUMMARY"', WORKFLOW)
+        self.assertEqual(WORKFLOW.count('| tee -a "$GITHUB_STEP_SUMMARY"'), 2)
         self.assertRegex(WORKFLOW, re.compile(r"^defaults:\n  run:\n    shell: bash$", re.MULTILINE))
+
+
+    def test_a_run_releases_nothing_unless_it_is_asked_to(self):
+        self.assertRegex(WORKFLOW, r"dry_run:\n(?: {8}.*\n)* {8}default: true\n")
+        self.assertIn('if [ "$DRY_RUN" != "false" ]; then args+=(--dry-run); fi', WORKFLOW)
 
 
 if __name__ == "__main__":

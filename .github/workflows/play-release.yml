@@ -1,6 +1,6 @@
-# Build the Google Play bundles of a release tag. Signing and uploading are still done by hand. Runbook: docs/play-store-release.md.
+# Build the Google Play bundles of a release tag, sign them and upload them to a testing track. Production is released by hand. Runbook: docs/play-store-release.md.
 name: Play release
-run-name: Play release ${{ inputs.tag }}
+run-name: Play release ${{ inputs.tag }} to ${{ inputs.track }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   workflow_dispatch:
@@ -9,6 +9,24 @@ on:
         description: "Release tag to build, such as v0.2.0-rc.1. A final needs this workflow to run on main"
         type: string
         required: true
+      track:
+        description: "Testing track. A final goes to closed"
+        type: choice
+        options:
+          - internal
+          - closed
+        default: internal
+      release_status:
+        description: "completed reaches the testers at once; draft waits for a click in Play Console"
+        type: choice
+        options:
+          - completed
+          - draft
+        default: completed
+      dry_run:
+        description: "Build, sign and let Google check everything, but release nothing"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -46,9 +64,10 @@ jobs:
         id: resolve
         env:
           TAG: ${{ inputs.tag }}
+          TRACK: ${{ inputs.track }}
           PLAY_STAGING_PROPERTIES: ${{ vars.PLAY_STAGING_PROPERTIES }}
           PLAY_PRODUCTION_PROPERTIES: ${{ vars.PLAY_PRODUCTION_PROPERTIES }}
-        run: python3 tools/release/play.py resolve --tag "$TAG" --ref "$GITHUB_REF" --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 tools/release/play.py resolve --tag "$TAG" --track "$TRACK" --ref "$GITHUB_REF" --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Gradle runs plugin and build-script code, so this job gets no secret and leaves the bundles unsigned.
   build:
@@ -122,3 +141,59 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+
+  # The signing key and the access to Google Play exist only here, so nothing from the tag is executed: the scripts come from the commit of this workflow.
+  publish:
+    name: Sign and upload
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: play-testing
+    permissions:
+      contents: read
+      id-token: write # exchanged for a Google token that lasts an hour
+    steps:
+      # Full history and tags: the release notes are read from the commit of the tag.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundles
+          path: ${{ runner.temp }}/bundles
+
+      - name: Sign the bundles
+        env:
+          KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          CERT_SHA256: ${{ vars.UPLOAD_CERT_SHA256 }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: tools/release/sign-bundles.sh "$RUNNER_TEMP/bundles" "$VERSION"
+
+      - name: Log in to Google
+        id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+
+      - name: Upload to Google Play
+        env:
+          PLAY_TOKEN: ${{ steps.google.outputs.access_token }}
+          PLAY_TRACKS: ${{ vars.PLAY_TRACKS }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.release_status }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--version "$VERSION" --sha "$SHA" --bundles "$RUNNER_TEMP/bundles" --track "$TRACK" --status "$STATUS")
+          if [ "$DRY_RUN" != "false" ]; then args+=(--dry-run); fi
+          python3 tools/release/play_upload.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

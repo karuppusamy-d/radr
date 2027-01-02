@@ -41,6 +41,12 @@ def is_ancestor(commit: str, branch: str) -> bool:
     return run(["git", "merge-base", "--is-ancestor", commit, f"refs/remotes/origin/{branch}"], check=False).returncode == 0
 
 
+def check_track(version: Version, track: str) -> None:
+    """Testers of the internal track have staging accounts, so only candidates go there."""
+    if version.rc is None and track != "closed":
+        raise ReleaseError("a final goes to the closed track, from where it is promoted to production by hand")
+
+
 def resolve_tag(tag: str, ref: str) -> tuple[Version, str]:
     """The version and commit of a release tag, or an error when the tag is not a release this project made."""
     if not tag.startswith("v"):
@@ -123,6 +129,7 @@ def build_values(version: Version, staging: str, production: str) -> dict[str, s
 
 def cmd_resolve(args: argparse.Namespace) -> None:
     version, sha = resolve_tag(args.tag, args.ref)
+    check_track(version, args.track)
     values = build_values(version, os.environ.get(STAGING, ""), os.environ.get(PRODUCTION, ""))
     phone, watch = version_codes(version)
     backend = "production" if version.rc is None else "staging"
@@ -142,6 +149,7 @@ def parser() -> argparse.ArgumentParser:
     resolve = sub.add_parser("resolve", help="check a release tag and its build values, and print what will be built")
     resolve.add_argument("--tag", required=True, help="release tag, such as v0.2.0-rc.1")
     resolve.add_argument("--ref", required=True, help="ref the workflow runs on, such as refs/heads/main")
+    resolve.add_argument("--track", required=True, choices=("internal", "closed"), help="testing track it is meant for")
     resolve.add_argument("--github-output", help="file that receives the outputs for later jobs")
     resolve.set_defaults(func=cmd_resolve)
     return root
