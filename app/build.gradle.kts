@@ -10,6 +10,12 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.isFile) file.inputStream().use { load(it) }
 }
+// Without this, a value under its old name would be skipped in silence and the build would have no sign-in.
+val oldFirebaseNames = listOf("FIREBASE_WEB_API_KEY", "FIREBASE_GOOGLE_WEB_CLIENT_ID", "GOOGLE_WEB_CLIENT_ID", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID", "FIREBASE_APP_ID")
+    .filter(localProps::containsKey)
+check(oldFirebaseNames.isEmpty()) {
+    "local.properties: the Firebase names now start with RIDEHUD_FIREBASE_. Rename ${oldFirebaseNames.joinToString()} (docs/firebase-setup.md)."
+}
 val stadiaApiKey: String = localProps.getProperty("STADIA_MAPS_API_KEY", "").trim()
 val backendProxyUrl: String = (
     providers.gradleProperty("RIDEHUD_BACKEND_PROXY_URL").orNull
@@ -17,19 +23,15 @@ val backendProxyUrl: String = (
     ).trim()
 val firebaseWebApiKey: String = (
     providers.gradleProperty("RIDEHUD_FIREBASE_WEB_API_KEY").orNull
-        ?: localProps.getProperty("RIDEHUD_FIREBASE_WEB_API_KEY")
-        ?: localProps.getProperty("FIREBASE_WEB_API_KEY", "")
+        ?: localProps.getProperty("RIDEHUD_FIREBASE_WEB_API_KEY", "")
     ).trim()
 val firebaseGoogleWebClientId: String = (
     providers.gradleProperty("RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID").orNull
-        ?: localProps.getProperty("RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID")
-        ?: localProps.getProperty("FIREBASE_GOOGLE_WEB_CLIENT_ID")
-        ?: localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "")
+        ?: localProps.getProperty("RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID", "")
     ).trim()
 val firebaseAuthDomain: String = (
     providers.gradleProperty("RIDEHUD_FIREBASE_AUTH_DOMAIN").orNull
         ?: localProps.getProperty("RIDEHUD_FIREBASE_AUTH_DOMAIN")
-        ?: localProps.getProperty("FIREBASE_AUTH_DOMAIN")
         ?: "ridehud-app.firebaseapp.com"
     ).trim().ifEmpty { "ridehud-app.firebaseapp.com" }
 
@@ -111,8 +113,7 @@ android {
             dimension = "distribution"
             for (key in listOf("FIREBASE_PROJECT_ID", "FIREBASE_APP_ID")) {
                 val value = providers.gradleProperty("RIDEHUD_$key").orNull
-                    ?: localProps.getProperty("RIDEHUD_$key")
-                    ?: localProps.getProperty(key, "")
+                    ?: localProps.getProperty("RIDEHUD_$key", "")
                 buildConfigField("String", key, "\"${value.trim().replace("\"", "\\\"")}\"")
             }
             buildConfigField("String", "DISTRIBUTION_CHANNEL", "\"play\"")

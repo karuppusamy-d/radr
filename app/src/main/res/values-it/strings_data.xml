@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">Abbiamo inviato un link di verifica a %1$s. Verifica l\'email per completare l\'accesso.</string>
     <string name="account_verify_before_signin">Verifica %1$s prima di accedere. Puoi reinviare l\'email di verifica qui sotto.</string>
 
-    <string name="firebase_not_configured">Firebase Auth non è configurato in questa build (manca FIREBASE_WEB_API_KEY). Continua come ospite per usare RideHud offline.</string>
-    <string name="firebase_google_not_configured">L\'accesso con Google non è configurato in questa build (manca FIREBASE_GOOGLE_WEB_CLIENT_ID). Usa l\'email o la modalità ospite.</string>
+    <string name="firebase_not_configured">Firebase Auth non è configurato in questa build (manca RIDEHUD_FIREBASE_WEB_API_KEY). Continua come ospite per usare RideHud offline.</string>
+    <string name="firebase_google_not_configured">L\'accesso con Google non è configurato in questa build (manca RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID). Usa l\'email o la modalità ospite.</string>
     <string name="firebase_network_error">Impossibile raggiungere Firebase Auth. Controlla la connessione o continua come ospite.</string>
     <string name="firebase_generic_auth_error">Autenticazione non riuscita. Controlla i dati e riprova.</string>
     <string name="firebase_invalid_code_error">Link o codice non valido o scaduto. Copia l\'ultimo link ricevuto via email.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">Questo link o codice è scaduto. Richiedi una nuova email e riprova.</string>
     <string name="firebase_error_invalid_oob">Codice non valido o già usato. Copia l\'ultimo link o codice dall\'email.</string>
 
-    <string name="google_signin_not_configured">L\'accesso con Google non è configurato in questa build. Aggiungi FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties (vedi docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">L\'accesso con Google non è configurato in questa build. Aggiungi RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID in local.properties (vedi docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">Impossibile aprire l\'accesso con Google da questa schermata. Riprova o usa l\'email.</string>
     <string name="google_signin_unexpected_credential">L\'accesso con Google ha restituito una credenziale imprevista. Prova con l\'email o in modalità ospite.</string>
     <string name="google_signin_no_account">Nessun account Google disponibile su questo dispositivo. Aggiungine uno nelle impostazioni Android o accedi con l\'email.</string>

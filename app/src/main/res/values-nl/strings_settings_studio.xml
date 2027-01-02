@@ -341,8 +341,8 @@
     <string name="auth_signing_in">Inloggen\u2026</string>
     <string name="auth_create_account">Account maken</string>
     <string name="auth_sign_in">Inloggen</string>
-    <string name="auth_firebase_not_configured">Firebase is niet ingesteld in deze build. Gebruik de gastmodus of voeg FIREBASE_WEB_API_KEY en FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties.</string>
-    <string name="auth_google_not_configured">Voeg FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties om Inloggen met Google in te schakelen.</string>
+    <string name="auth_firebase_not_configured">Firebase is niet ingesteld in deze build. Gebruik de gastmodus of voeg RIDEHUD_FIREBASE_WEB_API_KEY en RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties.</string>
+    <string name="auth_google_not_configured">Voeg RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties om Inloggen met Google in te schakelen.</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">Uit. We vragen niets als je geen offline kaart hebt</string>

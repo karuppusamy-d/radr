@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">Nous avons envoyé un lien de vérification à %1$s. Vérifiez votre e-mail pour terminer la connexion.</string>
     <string name="account_verify_before_signin">Veuillez vérifier %1$s avant de vous connecter. Vous pouvez renvoyer l\'e-mail de vérification ci-dessous.</string>
 
-    <string name="firebase_not_configured">Firebase Auth n\'est pas configuré dans cette version (FIREBASE_WEB_API_KEY manquant). Continuez en mode invité pour utiliser RideHud hors ligne.</string>
-    <string name="firebase_google_not_configured">La connexion Google n\'est pas configurée dans cette version (FIREBASE_GOOGLE_WEB_CLIENT_ID manquant). Utilisez la connexion par e-mail ou le mode invité.</string>
+    <string name="firebase_not_configured">Firebase Auth n\'est pas configuré dans cette version (RIDEHUD_FIREBASE_WEB_API_KEY manquant). Continuez en mode invité pour utiliser RideHud hors ligne.</string>
+    <string name="firebase_google_not_configured">La connexion Google n\'est pas configurée dans cette version (RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID manquant). Utilisez la connexion par e-mail ou le mode invité.</string>
     <string name="firebase_network_error">Impossible de joindre Firebase Auth. Vérifiez votre connexion ou continuez en mode invité.</string>
     <string name="firebase_generic_auth_error">Échec de l\'authentification. Vérifiez vos informations et réessayez.</string>
     <string name="firebase_invalid_code_error">Lien ou code invalide ou expiré. Copiez le dernier lien reçu par e-mail.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">Ce lien ou code a expiré. Demandez un nouvel e-mail et réessayez.</string>
     <string name="firebase_error_invalid_oob">Code invalide ou déjà utilisé. Copiez le dernier lien ou code reçu par e-mail.</string>
 
-    <string name="google_signin_not_configured">La connexion Google n\'est pas configurée dans cette version. Ajoutez FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties (voir docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">La connexion Google n\'est pas configurée dans cette version. Ajoutez RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID dans local.properties (voir docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">Impossible d\'ouvrir la connexion Google depuis cet écran. Réessayez ou utilisez votre e-mail.</string>
     <string name="google_signin_unexpected_credential">La connexion Google a renvoyé un identifiant inattendu. Essayez la connexion par e-mail ou le mode invité.</string>
     <string name="google_signin_no_account">Aucun compte Google n\'est disponible sur cet appareil. Ajoutez-en un dans les paramètres Android ou connectez-vous par e-mail.</string>

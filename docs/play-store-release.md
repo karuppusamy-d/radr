@@ -42,13 +42,13 @@ The same names work as Gradle properties. With none of them set, release builds 
 - Phone: `app/build/outputs/bundle/playRelease/app-play-release.aab`
 - Watch: `wear/build/outputs/bundle/release/wear-release.aab`
 
-The backend URL and the `FIREBASE_*` values from `local.properties` are fixed in the bundle. Staging values are right for internal testing. Never promote such a bundle to production: build a new one with every production value and a new version.
+The backend URL and the `RIDEHUD_FIREBASE_*` values from `local.properties` are fixed in the bundle. Staging values are right for internal testing. Never promote such a bundle to production: build a new one with every production value and a new version.
 
 ### Build them on GitHub
 
 The [Play release](../.github/workflows/play-release.yml) workflow builds both bundles from a release tag, without your `local.properties` or the upload key. It is the first step of [the plan to automate uploads](play-release-automation.md).
 
-1. Once, save the build values as the repository variable `PLAY_STAGING_PROPERTIES`, one `NAME=value` per line. All ten names must be there, and the Firebase names need the `RIDEHUD_` prefix that `local.properties` lets you leave out. Nothing in it is secret, because every value ships inside the app:
+1. Once, save the build values as the repository variable `PLAY_STAGING_PROPERTIES`, one `NAME=value` per line. All ten names must be there. They are the same as in `local.properties`. Nothing in it is secret, because every value ships inside the app:
 
    ```properties
    RIDEHUD_BACKEND_PROXY_URL=https://<staging address>

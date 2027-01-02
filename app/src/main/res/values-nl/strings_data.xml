@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">We hebben een verificatielink gestuurd naar %1$s. Verifieer je e-mailadres om het inloggen af te ronden.</string>
     <string name="account_verify_before_signin">Verifieer %1$s voordat je inlogt. Je kunt de verificatie-e-mail hieronder opnieuw sturen.</string>
 
-    <string name="firebase_not_configured">Firebase Auth is niet ingesteld in deze build (FIREBASE_WEB_API_KEY ontbreekt). Ga door als gast om RideHud offline te gebruiken.</string>
-    <string name="firebase_google_not_configured">Google-inloggen is niet ingesteld in deze build (FIREBASE_GOOGLE_WEB_CLIENT_ID ontbreekt). Gebruik e-mailinlog of gastmodus.</string>
+    <string name="firebase_not_configured">Firebase Auth is niet ingesteld in deze build (RIDEHUD_FIREBASE_WEB_API_KEY ontbreekt). Ga door als gast om RideHud offline te gebruiken.</string>
+    <string name="firebase_google_not_configured">Google-inloggen is niet ingesteld in deze build (RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID ontbreekt). Gebruik e-mailinlog of gastmodus.</string>
     <string name="firebase_network_error">Kan Firebase Auth niet bereiken. Controleer je verbinding of ga door als gast.</string>
     <string name="firebase_generic_auth_error">Authenticatie mislukt. Controleer je gegevens en probeer het opnieuw.</string>
     <string name="firebase_invalid_code_error">Ongeldige of verlopen link of code. Kopieer de nieuwste link uit je e-mail.</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">Deze link of code is verlopen. Vraag een nieuwe e-mail aan en probeer het opnieuw.</string>
     <string name="firebase_error_invalid_oob">Ongeldige of al gebruikte code. Kopieer de nieuwste link of code uit je e-mail.</string>
 
-    <string name="google_signin_not_configured">Google-inloggen is niet ingesteld in deze build. Voeg FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties (zie docs/firebase-setup.md).</string>
+    <string name="google_signin_not_configured">Google-inloggen is niet ingesteld in deze build. Voeg RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID toe aan local.properties (zie docs/firebase-setup.md).</string>
     <string name="google_signin_unable_to_open">Kan Google-inloggen niet openen vanaf dit scherm. Probeer het opnieuw of gebruik e-mail.</string>
     <string name="google_signin_unexpected_credential">Google-inloggen gaf onverwachte inloggegevens terug. Probeer inloggen via e-mail of gastmodus.</string>
     <string name="google_signin_no_account">Er is geen Google-account beschikbaar op dit apparaat. Voeg er een toe in Android-instellingen of log in met e-mail.</string>

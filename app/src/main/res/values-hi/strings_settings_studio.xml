@@ -341,8 +341,8 @@
     <string name="auth_signing_in">साइन इन हो रहा है\u2026</string>
     <string name="auth_create_account">खाता बनाएँ</string>
     <string name="auth_sign_in">साइन इन करें</string>
-    <string name="auth_firebase_not_configured">इस बिल्ड में Firebase सेट नहीं है। अतिथि मोड उपयोग करें या local.properties में FIREBASE_WEB_API_KEY और FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें।</string>
-    <string name="auth_google_not_configured">Google साइन-इन चालू करने के लिए local.properties में FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें।</string>
+    <string name="auth_firebase_not_configured">इस बिल्ड में Firebase सेट नहीं है। अतिथि मोड उपयोग करें या local.properties में RIDEHUD_FIREBASE_WEB_API_KEY और RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें।</string>
+    <string name="auth_google_not_configured">Google साइन-इन चालू करने के लिए local.properties में RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें।</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">बंद। ऑफ़लाइन नक्शा न होने पर हम नहीं पूछेंगे</string>

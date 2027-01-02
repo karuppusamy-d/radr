@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">確認リンクを%1$sに送信しました。メールを認証してログインを完了してください。</string>
     <string name="account_verify_before_signin">ログインする前に%1$sを認証してください。下から確認メールを再送できます。</string>
 
-    <string name="firebase_not_configured">このビルドではFirebase認証が設定されていません（FIREBASE_WEB_API_KEY未設定）。ゲストモードでオフライン利用を続けてください。</string>
-    <string name="firebase_google_not_configured">このビルドではGoogleログインが設定されていません（FIREBASE_GOOGLE_WEB_CLIENT_ID未設定）。メールログインまたはゲストモードをご利用ください。</string>
+    <string name="firebase_not_configured">このビルドではFirebase認証が設定されていません（RIDEHUD_FIREBASE_WEB_API_KEY未設定）。ゲストモードでオフライン利用を続けてください。</string>
+    <string name="firebase_google_not_configured">このビルドではGoogleログインが設定されていません（RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID未設定）。メールログインまたはゲストモードをご利用ください。</string>
     <string name="firebase_network_error">Firebase認証に接続できませんでした。接続を確認するかゲストモードで続けてください。</string>
     <string name="firebase_generic_auth_error">認証に失敗しました。入力内容を確認してもう一度お試しください。</string>
     <string name="firebase_invalid_code_error">リンクまたはコードが無効か期限切れです。メール内の最新のリンクをコピーしてください。</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">このリンクまたはコードは期限切れです。新しいメールをリクエストして再試行してください。</string>
     <string name="firebase_error_invalid_oob">コードが無効か、すでに使用済みです。メール内の最新のリンクまたはコードをコピーしてください。</string>
 
-    <string name="google_signin_not_configured">このビルドではGoogleログインが設定されていません。local.propertiesにFIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください（docs/firebase-setup.md参照）。</string>
+    <string name="google_signin_not_configured">このビルドではGoogleログインが設定されていません。local.propertiesにRIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_IDを追加してください（docs/firebase-setup.md参照）。</string>
     <string name="google_signin_unable_to_open">この画面からGoogleログインを開けません。再試行するかメールをご利用ください。</string>
     <string name="google_signin_unexpected_credential">Googleログインから予期しない認証情報が返されました。メールログインまたはゲストモードをお試しください。</string>
     <string name="google_signin_no_account">この端末にGoogleアカウントがありません。Android設定で追加するか、メールでログインしてください。</string>

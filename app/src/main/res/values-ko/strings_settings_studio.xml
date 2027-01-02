@@ -340,8 +340,8 @@
     <string name="auth_signing_in">로그인 중\u2026</string>
     <string name="auth_create_account">계정 만들기</string>
     <string name="auth_sign_in">로그인</string>
-    <string name="auth_firebase_not_configured">이 빌드에는 Firebase가 설정되어 있지 않습니다. 게스트 모드를 사용하거나 local.properties에 FIREBASE_WEB_API_KEY 및 FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요.</string>
-    <string name="auth_google_not_configured">Google 로그인을 사용하려면 local.properties에 FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요.</string>
+    <string name="auth_firebase_not_configured">이 빌드에는 Firebase가 설정되어 있지 않습니다. 게스트 모드를 사용하거나 local.properties에 RIDEHUD_FIREBASE_WEB_API_KEY 및 RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요.</string>
+    <string name="auth_google_not_configured">Google 로그인을 사용하려면 local.properties에 RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID를 추가하세요.</string>
 
     <!-- Offline Maps -->
     <string name="offline_suggest_off">꺼짐. 오프라인 지도가 없어도 안내하지 않습니다</string>

@@ -27,8 +27,8 @@
     <string name="account_verification_link_sent">हमने %1$s पर सत्यापन लिंक भेजा है। साइन इन पूरा करने के लिए अपना ईमेल सत्यापित करें।</string>
     <string name="account_verify_before_signin">साइन इन करने से पहले कृपया %1$s सत्यापित करें। आप नीचे सत्यापन ईमेल फिर से भेज सकते हैं।</string>
 
-    <string name="firebase_not_configured">इस बिल्ड में Firebase Auth सेट नहीं है (FIREBASE_WEB_API_KEY मौजूद नहीं)। RideHud ऑफ़लाइन उपयोग करने के लिए अतिथि के रूप में जारी रखें।</string>
-    <string name="firebase_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है (FIREBASE_GOOGLE_WEB_CLIENT_ID मौजूद नहीं)। ईमेल साइन-इन या अतिथि मोड का उपयोग करें।</string>
+    <string name="firebase_not_configured">इस बिल्ड में Firebase Auth सेट नहीं है (RIDEHUD_FIREBASE_WEB_API_KEY मौजूद नहीं)। RideHud ऑफ़लाइन उपयोग करने के लिए अतिथि के रूप में जारी रखें।</string>
+    <string name="firebase_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है (RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID मौजूद नहीं)। ईमेल साइन-इन या अतिथि मोड का उपयोग करें।</string>
     <string name="firebase_network_error">Firebase Auth से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें या अतिथि के रूप में जारी रखें।</string>
     <string name="firebase_generic_auth_error">प्रमाणीकरण विफल रहा। कृपया अपना विवरण जाँचें और फिर से कोशिश करें।</string>
     <string name="firebase_invalid_code_error">अमान्य या समय-सीमा समाप्त लिंक या कोड। अपने ईमेल से नवीनतम लिंक कॉपी करें।</string>
@@ -45,7 +45,7 @@
     <string name="firebase_error_expired_oob">यह लिंक या कोड समाप्त हो चुका है। नया ईमेल मँगवाएँ और फिर से कोशिश करें।</string>
     <string name="firebase_error_invalid_oob">अमान्य या पहले से उपयोग किया गया कोड। अपने ईमेल से नवीनतम लिंक या कोड कॉपी करें।</string>
 
-    <string name="google_signin_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है। local.properties में FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें (देखें docs/firebase-setup.md)।</string>
+    <string name="google_signin_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है। local.properties में RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID जोड़ें (देखें docs/firebase-setup.md)।</string>
     <string name="google_signin_unable_to_open">इस स्क्रीन से Google साइन-इन खोला नहीं जा सका। फिर से कोशिश करें या ईमेल का उपयोग करें।</string>
     <string name="google_signin_unexpected_credential">Google साइन-इन से अप्रत्याशित क्रेडेंशियल मिला। ईमेल साइन-इन या अतिथि मोड आज़माएँ।</string>
     <string name="google_signin_no_account">इस डिवाइस पर कोई Google खाता उपलब्ध नहीं है। Android सेटिंग्स में एक जोड़ें या ईमेल से साइन इन करें।</string>
