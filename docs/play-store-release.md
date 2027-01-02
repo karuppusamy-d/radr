@@ -44,6 +44,50 @@ The same names work as Gradle properties. With none of them set, release builds 
 
 The backend URL and the `FIREBASE_*` values from `local.properties` are fixed in the bundle. Staging values are right for internal testing. Never promote such a bundle to production: build a new one with every production value and a new version.
 
+### Build them on GitHub
+
+The [Play release](../.github/workflows/play-release.yml) workflow builds both bundles from a release tag, without your `local.properties` or the upload key. It is the first step of [the plan to automate uploads](play-release-automation.md).
+
+1. Once, save the build values as the repository variable `PLAY_STAGING_PROPERTIES`, one `NAME=value` per line. All ten names must be there, and the Firebase names need the `RIDEHUD_` prefix that `local.properties` lets you leave out. Nothing in it is secret, because every value ships inside the app:
+
+   ```properties
+   RIDEHUD_BACKEND_PROXY_URL=https://<staging address>
+   RIDEHUD_FIREBASE_PROJECT_ID=<staging project ID>
+   RIDEHUD_FIREBASE_APP_ID=<staging app ID>
+   RIDEHUD_FIREBASE_WEB_API_KEY=<staging web API key>
+   RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID=<production web client ID>
+   RIDEHUD_FIREBASE_AUTH_DOMAIN=<staging sign-in domain>
+   PLAY_PRO_SUBSCRIPTION_IDS=<subscription ID>
+   PLAY_PRO_LIFETIME_IDS=
+   RIDEHUD_GROUP_RIDES_ENABLED=<true or false>
+   RIDEHUD_GROUP_POSITIONS_ENABLED=<true or false>
+   ```
+
+   ```bash
+   gh variable set PLAY_STAGING_PROPERTIES < play-staging.properties
+   ```
+
+   A final also needs `PLAY_PRODUCTION_PROPERTIES`, with the production values.
+2. [Cut a candidate](release-process.md#cutting-a-release-candidate), then build its tag. For a final, use `--ref main`:
+
+   ```bash
+   gh workflow run play-release.yml --ref development -f tag=v0.2.0-rc.1
+   ```
+
+3. Read the summary of the run: version codes, backend, and whether group rides and live positions are on. Then download the bundles, which stay for 7 days:
+
+   ```bash
+   gh run download <run id> --name bundles
+   ```
+
+4. Sign both with the upload key, then upload them as below:
+
+   ```bash
+   jarsigner -keystore ~/keys/ridehud-upload.jks <bundle>.aab upload
+   ```
+
+The workflow stops when the tag was not made by the release flow, when a value is missing or belongs to the other backend, or when the phone bundle lacks the offline routing library. `tools/release/play.py` makes the first two checks.
+
 Play accepts each `versionCode` only once, so every upload after the first needs a new version, normally a [release candidate](release-process.md#cutting-a-release-candidate).
 
 ## 4. Upload to internal testing

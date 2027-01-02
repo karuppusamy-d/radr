@@ -258,6 +258,7 @@ See `docs/offline-routing-and-search.md`.
 
 ### Google Play release
 See `docs/play-store-release.md`.
+- [ ] Automate uploads to the testing tracks (`docs/play-release-automation.md`). Phase 1, the build on GitHub, is in `.github/workflows/play-release.yml`. Next: save `PLAY_STAGING_PROPERTIES`, cut `v0.2.0-rc.1` and build it, then phase 2, signing and uploading.
 - [x] Create the upload key and upload the first phone and watch bundles to internal testing, then add the SHA-256 of all three Play signing keys to App Check in staging. Their SHA-1 belongs only in the production Firebase project.
 - [ ] Check that a phone with Android 17 and a watch with an older version still talk to each other when both are installed from Play, which signs for them with different keys.
 - [ ] Put the SHA-256 of all three Play signing keys, separated by commas, in `APP_CERT_SHA256` of the `production` Environment before group ride invites open in the app from Play (`docs/group-rides-invite-page.md`).
