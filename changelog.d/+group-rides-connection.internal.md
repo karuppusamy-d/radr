@@ -1,1 +1,0 @@
-Connect the phone to a group ride: requests, live events, commands that survive a restart, and leaving without a signal, behind a build switch that is off and not used by any screen yet (`docs/group-rides-connection.md`).

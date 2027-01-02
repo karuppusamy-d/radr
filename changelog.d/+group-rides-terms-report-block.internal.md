@@ -1,1 +1,0 @@
-Accept the terms of use before the first group ride, report and block a rider from the list, and say right above the button that creating or joining shares the live position (`docs/group-rides-screens.md`).
