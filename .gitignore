@@ -19,6 +19,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+.env
+.env.*
+!.env.example
 __pycache__/
 
 # Temporary and agent-local files
