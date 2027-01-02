@@ -78,6 +78,8 @@ Use `--skip-publish` to check VM setup, the image build and log retrieval before
 
 ### Keeping the R2 keys out of files
 
+[`.env.example`](../.env.example) lists the settings of a run. A `.env` file is fine for the staging bucket; for production, use the Keychain as below.
+
 A publishing run needs `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` in its environment, every time; the driver never stores them. On macOS, keep the two keys in the login Keychain and read them in the wrapper, so they exist only for each run and never in a file or your shell's exported environment:
 
 ```sh

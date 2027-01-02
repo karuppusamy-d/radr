@@ -1,0 +1,31 @@
+# Settings of the app build. Copy to local.properties, which git ignores, and fill in what you need.
+# Everything is optional: without these values the app works offline, with Guest mode only. Write values without quotes.
+
+# Android SDK folder, if ANDROID_HOME is not set.
+#sdk.dir=/path/to/Android/sdk
+
+# Backend for online search, routing and map downloads, play flavor only (docs/test-against-staging.md).
+RIDEHUD_BACKEND_PROXY_URL=
+
+# Stadia Maps key for debug builds without the backend. Keep it empty to test against the backend.
+STADIA_MAPS_API_KEY=
+
+# Sign-in and app check, all from the Firebase project that the backend uses (docs/firebase-setup.md).
+RIDEHUD_FIREBASE_WEB_API_KEY=
+RIDEHUD_FIREBASE_GOOGLE_WEB_CLIENT_ID=
+RIDEHUD_FIREBASE_AUTH_DOMAIN=
+RIDEHUD_FIREBASE_PROJECT_ID=
+RIDEHUD_FIREBASE_APP_ID=
+
+# Google Play product IDs of RideHud Pro, separated by commas (docs/play-billing.md).
+PLAY_PRO_SUBSCRIPTION_IDS=
+PLAY_PRO_LIFETIME_IDS=
+
+# Group rides, and live positions in them (docs/group-rides-server.md).
+RIDEHUD_GROUP_RIDES_ENABLED=false
+RIDEHUD_GROUP_POSITIONS_ENABLED=false
+
+# Google Play upload key. Set all three or none (docs/play-store-release.md).
+#RIDEHUD_UPLOAD_STORE_FILE=/full/path/to/ridehud-upload.jks
+#RIDEHUD_UPLOAD_STORE_PASSWORD=
+#RIDEHUD_UPLOAD_KEY_ALIAS=upload

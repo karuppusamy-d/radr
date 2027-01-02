@@ -176,6 +176,12 @@ class ResolveTest(RepoCase):
         self.assertIn(text(PRODUCTION), self.output.read_text())
 
 
+class ExampleTest(unittest.TestCase):
+    def test_the_example_has_every_build_value(self):
+        example = (REPO / "local.properties.example").read_text(encoding="utf-8")
+        self.assertEqual([name for name in play.NAMES if f"\n{name}=" not in example], [])
+
+
 class WorkflowTest(unittest.TestCase):
     def test_the_build_cannot_leave_out_valhalla(self):
         self.assertIn("-Pridehud.valhalla.native=required ", WORKFLOW)

@@ -24,7 +24,7 @@ Before including any third-party code or assets, clearly identify their source, 
 
 1. Follow the build steps in the [README](README.md#building).
 2. Enable the shared git hooks once per clone: `git config core.hooksPath .githooks`.
-3. Put any personal API keys in `local.properties`, which is git-ignored. Never commit keys, keystores or signing files.
+3. Put any personal API keys in `local.properties`, which is git-ignored. Start from [`local.properties.example`](local.properties.example). Never commit keys, keystores or signing files.
 
 ## Making a change
 

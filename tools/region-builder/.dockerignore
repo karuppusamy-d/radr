@@ -4,3 +4,6 @@
 out
 work
 cache
+# The image copies this whole folder, and keys must not end up in it.
+**/.env
+**/.env.*

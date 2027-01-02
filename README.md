@@ -27,7 +27,7 @@ RideHud is an offline-first navigation HUD for motorcycle and bicycle riders on 
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK (set `ANDROID_HOME`, or `sdk.dir` in `local.properties`). Gradle, AGP and Kotlin versions are pinned; [docs/build-toolchain.md](docs/build-toolchain.md) explains them. The native Valhalla libraries need the Android NDK version pinned in [`offline-valhalla/native/versions.properties`](offline-valhalla/native/versions.properties); see [docs/offline-valhalla-ndk.md](docs/offline-valhalla-ndk.md).
+You need JDK 17 or newer and the Android SDK (set `ANDROID_HOME`, or `sdk.dir` in `local.properties`). [`local.properties.example`](local.properties.example) lists every build setting; all of them are optional. Gradle, AGP and Kotlin versions are pinned; [docs/build-toolchain.md](docs/build-toolchain.md) explains them. The native Valhalla libraries need the Android NDK version pinned in [`offline-valhalla/native/versions.properties`](offline-valhalla/native/versions.properties); see [docs/offline-valhalla-ndk.md](docs/offline-valhalla-ndk.md).
 
 ```bash
 ./gradlew :app:assembleFossDebug     # phone app, open-source flavor
