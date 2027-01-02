@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+# Build code could otherwise write to the cache that the deploy workflows restore next to their secrets.
+cache-mode: read
+
 concurrency:
   group: play-release
   cancel-in-progress: false

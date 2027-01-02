@@ -59,7 +59,7 @@ Started by hand, with the inputs `tag`, `track` (`internal` or `closed`), `relea
    - Sign with `jarsigner`, passing the password through the environment. Compare the SHA-256 that `keytool -printcert -jarfile` prints with the expected upload certificate. Do not rely on exit codes: they are 0 for an unsigned bundle too.
    - Get a Google token, run the upload script, and delete the key file also after a failure.
 
-Valhalla is compiled on every run, without a cache. Releases are rare, the repository already uses about all of its 10 GB of Actions cache, and a release then trusts one thing less. Phase 1 measures the time. If it is too long, add `actions/cache` with an exact key and no `restore-keys`.
+Valhalla is compiled on every run, without a cache. Releases are rare, the repository already uses about all of its 10 GB of Actions cache, and a release then trusts one thing less. Phase 1 measures the time. If it is too long, add `actions/cache` with an exact key and no `restore-keys`, filled by a job of its own: the workflow sets `cache-mode: read`, so the build job cannot save a cache.
 
 ### Upload script `tools/release/play.py`
 
